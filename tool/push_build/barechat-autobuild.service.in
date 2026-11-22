@@ -1,0 +1,16 @@
+[Unit]
+Description=BareChat push build: build and test new task/* branch tips of the canon, verdict to the hub
+
+[Service]
+Type=oneshot
+User=@USER@
+EnvironmentFile=@ENVFILE@
+# Keep the automation tree on the canon master: it is where the script runs from.
+# The script never checks anything out there; branches under test go to the
+# separate build tree (PB_BUILD_TREE in the environment file), which it creates
+# itself when missing. A canon master without the script fails in ExecStart, loudly.
+ExecStartPre=/usr/bin/git -C @TREE@ checkout -q -f --detach master
+ExecStart=@TREE@/tool/push_build/push_build.sh
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=infinity

@@ -12,6 +12,7 @@ Run: python3 scripts/test_build_guard.py
 
 from __future__ import annotations
 
+import hashlib
 import os
 import stat
 import subprocess
@@ -47,6 +48,21 @@ def make_bundle_dir(parent: Path, name: str, header: str = HEADER) -> Path:
     d.mkdir(parents=True)
     (d / "BASE.txt").write_text(header + "\ncommit: x\n", encoding="utf-8")
     (d / "barechat").write_text("x")
+    return d
+
+
+def make_old_bundle_dir(parent: Path, name: str, *, commit_line: bool = True,
+                        dirs=("barechat", "lib", "data")) -> Path:
+    """The older recipe wrote no provenance header: BASE.txt opens with its own
+    text and names the commit, and the bundle holds the recipe's directories."""
+    d = parent / name
+    d.mkdir(parents=True)
+    body = "BareChat Linux bundle\n"
+    if commit_line:
+        body += "commit: abc1234\n"
+    (d / "BASE.txt").write_text(body, encoding="utf-8")
+    for sub in dirs:
+        (d / sub).mkdir()
     return d
 
 
@@ -160,6 +176,52 @@ class Prune(unittest.TestCase):
             self.assertTrue((Path(t) / "aaa1111").is_dir())
 
 
+class PruneOldFormat(unittest.TestCase):
+    """The old recipe wrote BASE.txt without the provenance header; the commit line
+    plus the bundle directories still identify a Linux bundle."""
+
+    def test_old_format_linux_bundle_is_recognised(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = Path(t)
+            make_old_bundle_dir(s, "old1111")
+            make_bundle_dir(s, "new2222")
+            r = guard(f'bg_prune_store "{t}" new2222')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual({p.name for p in s.iterdir()}, {"new2222"})
+            self.assertIn("удалено: old1111", r.stdout)
+
+    def test_old_format_kept_name_survives(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = Path(t)
+            make_old_bundle_dir(s, "old1111")
+            make_old_bundle_dir(s, "old2222")
+            r = guard(f'bg_prune_store "{t}" old2222')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual({p.name for p in s.iterdir()}, {"old2222"})
+
+    def test_old_format_signature_is_required(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = Path(t)
+            make_old_bundle_dir(s, "nocommit", commit_line=False)
+            make_old_bundle_dir(s, "nodata", dirs=("barechat", "lib"))
+            r = guard(f'bg_prune_store "{t}" keepme')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual({p.name for p in s.iterdir()}, {"nocommit", "nodata"})
+            self.assertIn("оставлено: не бандл: nocommit", r.stdout)
+            self.assertIn("оставлено: не бандл: nodata", r.stdout)
+
+    def test_service_directories_are_never_touched(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = Path(t)
+            names = ("android-x", "android-y", "desktop-pkg", "devctl-1",
+                     "debug-store", "check-store")
+            for n in names:
+                make_old_bundle_dir(s, n)
+            r = guard(f'bg_prune_store "{t}" keepme')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual({p.name for p in s.iterdir()}, set(names))
+
+
 class Deliver(unittest.TestCase):
     """The real deliver() via `build.sh deliver-only`, two different commits in a row."""
 
@@ -200,40 +262,63 @@ class Deliver(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r
 
-    @staticmethod
-    def bundles(store: Path):
-        return sorted(p.name for p in store.iterdir()
-                      if p.is_dir() and not p.is_symlink() and (p / "BASE.txt").is_file())
-
-    def test_two_deliveries_do_not_grow_the_store(self):
-        self.deliver()
-        first = self.sha()
-        self.commit("two")
-        self.deliver()
-        second = self.sha()
-        self.commit("three")
-        self.deliver()
-        third = self.sha()
-        self.assertEqual(self.bundles(self.store), [third])
-        self.assertEqual(os.readlink(self.store / "latest"), third)
-        self.assertEqual(len({first, second, third}), 3)
-        self.assertEqual((self.store / "android-notes.md").read_text(), "keep me")
-
-    def test_candidate_survives_full_or_short(self):
-        self.deliver()
-        first = self.sha()
-        self.commit("two")
-        full = subprocess.run(["git", "rev-parse", "HEAD~1"], cwd=self.repo,
+    def full_sha(self):
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo,
                               capture_output=True, text=True).stdout.strip()
-        self.deliver({"BARECHAT_CANDIDATE": full})
-        second = self.sha()
-        self.assertEqual(self.bundles(self.store), sorted([first, second]))
-        self.commit("three")
-        self.deliver({"BARECHAT_CANDIDATE": second})
-        self.assertEqual(self.bundles(self.store), sorted([second, self.sha()]))
-        self.assertEqual(os.readlink(self.store / "latest"), self.sha())
 
-    def test_remote_side_is_pruned_with_the_same_rule(self):
+    @staticmethod
+    def entries(store: Path):
+        return sorted(p.name for p in store.iterdir())
+
+    def check_one_build(self, root: Path, sha: str):
+        """`latest` is the only build here and its provenance is the given commit's."""
+        base = (root / "latest" / "BASE.txt").read_text()
+        self.assertIn(f"commit:  {sha}\n", base)
+        self.assertRegex(base, r"built_at_utc: 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+        manifest = (root / "latest" / "MANIFEST.sha256").read_text()
+        self.assertIn("./barechat", manifest)
+        self.assertEqual(len(manifest.split()[0]), 64)
+
+    def test_two_deliveries_leave_one_build_in_latest(self):
+        (self.store / "eb956ffa").mkdir()
+        (self.store / "eb956ffa" / "BASE.txt").write_text(HEADER + "\ncommit: old\n")
+        self.deliver()
+        first = self.full_sha()
+        self.assertFalse((self.bundle / "stale-from-first").exists())
+        (self.bundle / "only-in-first").write_text("1")
+        self.deliver()
+        self.assertTrue((self.store / "latest" / "only-in-first").exists())
+        (self.bundle / "only-in-first").unlink()
+        self.commit("two")
+        second = self.full_sha()
+        self.deliver()
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.entries(self.store), ["android-notes.md", "eb956ffa", "latest"])
+        self.assertFalse((self.store / "latest").is_symlink())
+        self.assertFalse((self.store / "latest" / "only-in-first").exists())
+        self.check_one_build(self.store, second)
+        self.assertEqual((self.store / "android-notes.md").read_text(), "keep me")
+        self.assertTrue((self.store / "eb956ffa" / "BASE.txt").is_file())
+
+    def test_old_symlink_latest_is_replaced_target_stays(self):
+        make_bundle_dir(self.store, "aaa1111")
+        os.symlink("aaa1111", self.store / "latest")
+        self.deliver()
+        self.assertFalse((self.store / "latest").is_symlink())
+        self.assertTrue((self.store / "aaa1111" / "BASE.txt").is_file())
+        self.check_one_build(self.store, self.full_sha())
+
+    def test_deb_goes_into_latest_with_its_sha256(self):
+        deb = Path(self.tmp.name) / "x.deb"
+        deb.write_bytes(b"deb")
+        full = {k: v for k, v in os.environ.items() if not k.startswith("BARECHAT_")}
+        full["BARECHAT_BUNDLE_STORE"] = str(self.store)
+        r = subprocess.run(["bash", str(BUILD), "deliver-only", str(self.bundle), str(deb)],
+                           cwd=self.repo, env=full, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("barechat-linux-amd64.deb", (self.store / "latest" / "MANIFEST.sha256").read_text())
+
+    def test_remote_gets_one_build_and_nothing_else_is_touched(self):
         fake = Path(self.tmp.name) / "fakessh"
         fake.write_text('#!/bin/sh\nshift\nexec sh -c "$*"\n')  # like ssh: drop the host, run the joined string in a shell
         fake.chmod(0o755)
@@ -241,18 +326,96 @@ class Deliver(unittest.TestCase):
         remote.mkdir()
         (remote / "stray.apk").write_text("x")
         make_bundle_dir(remote, "old1234")
-        make_bundle_dir(remote, "other", header="# not ours")
         env = {"BARECHAT_BUNDLE_REMOTE": f"somehost:{remote}", "BARECHAT_SSH": str(fake)}
         self.deliver(env)
-        s1 = self.sha()
         self.commit("two")
         self.deliver(env)
-        s2 = self.sha()
-        self.assertEqual(self.bundles(remote), sorted([s2, "other"]))  # "other" has a foreign header: not ours
-        self.assertTrue((remote / "other").is_dir())
-        self.assertTrue((remote / "stray.apk").is_file())
-        self.assertEqual(os.readlink(remote / "latest"), s2)
-        self.assertNotEqual(s1, s2)
+        self.assertEqual(self.entries(remote), ["latest", "old1234", "stray.apk"])
+        self.check_one_build(remote, self.full_sha())
+
+
+class CoreId(unittest.TestCase):
+    """BASE.txt carries the core-id and core sha256; `verify` prints and checks them."""
+
+    TARGET = "x86_64-unknown-linux-gnu"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = Path(self.tmp.name)
+        self.repo = t / "repo"
+        for d in ("barechat_core", "ffi-core", "vendor"):
+            (self.repo / "native" / d).mkdir(parents=True)
+            (self.repo / "native" / d / "f.rs").write_text(d)
+        for f in ("core_source_id.cmake", "core_prebuilt.cmake"):
+            (self.repo / "native" / f).write_text((REPO / "native" / f).read_text())
+        (self.repo / "pubspec.yaml").write_text("name: x\nversion: 1.0.0+1\n")
+        git(self.repo, "init", "-q")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", "one")
+        out = subprocess.run(["cmake", f"-DROOT={self.repo}", "-P",
+                              str(self.repo / "native" / "core_source_id.cmake")],
+                             capture_output=True, text=True, check=True).stdout
+        self.cid = out.split()[1]
+        self.lib = b"fake core library"
+        self.sha = hashlib.sha256(self.lib).hexdigest()
+        self.core_store = t / "corestore"
+        bdir = self.core_store / "core" / self.TARGET / self.cid
+        bdir.mkdir(parents=True)
+        (bdir / "libbarechat_core.so").write_bytes(self.lib)
+        (bdir / "MANIFEST").write_text(
+            f"source_id={self.cid}\nfile=libbarechat_core.so\nsha256={self.sha}\n")
+        self.bundle = t / "bundle"
+        (self.bundle / "lib").mkdir(parents=True)
+        (self.bundle / "lib" / "libbarechat_core.so").write_bytes(self.lib)
+        exe = self.bundle / "barechat"
+        exe.write_text("#!/bin/sh\necho barechat 1.0.0\n")
+        exe.chmod(0o755)
+        self.out = t / "out"
+
+    def run_build(self, *args, core_store=True):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("BARECHAT_")}
+        env["BARECHAT_BUNDLE_STORE"] = str(self.out)
+        if core_store:
+            env["BARECHAT_CORE_STORE"] = str(self.core_store)
+        return subprocess.run(["bash", str(BUILD), *args], cwd=self.repo, env=env,
+                              capture_output=True, text=True, timeout=120)
+
+    def deliver(self, **kw):
+        r = self.run_build("deliver-only", str(self.bundle), **kw)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return (self.out / "latest")
+
+    def test_core_id_and_sha_recorded_and_verify_prints_them(self):
+        d = self.deliver()
+        base = (d / "BASE.txt").read_text()
+        self.assertIn(f"core-id={self.cid}\n", base)
+        self.assertIn(f"core-sha256={self.sha}\n", base)
+        r = self.run_build("verify", str(d))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"core-id={self.cid}", r.stdout)
+
+    def test_verify_fails_on_tampered_core_library(self):
+        d = self.deliver()
+        (d / "lib" / "libbarechat_core.so").write_bytes(b"tampered")
+        r = self.run_build("verify", str(d))
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("does not match BASE.txt", r.stderr)
+
+    def test_bundle_core_that_is_not_the_stored_one_is_not_delivered(self):
+        (self.bundle / "lib" / "libbarechat_core.so").write_bytes(b"other")
+        r = self.run_build("deliver-only", str(self.bundle))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse((self.out / "latest" / "BASE.txt").exists())
+
+    def test_no_store_records_none_and_verify_still_passes(self):
+        d = self.deliver(core_store=False)
+        base = (d / "BASE.txt").read_text()
+        self.assertIn("core-id=none (built from source)\n", base)
+        self.assertNotIn("core-sha256=", base)
+        r = self.run_build("verify", str(d), core_store=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("core-id=none (built from source)", r.stdout)
 
 
 class RecipeCallsGuards(unittest.TestCase):

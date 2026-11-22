@@ -200,6 +200,20 @@ void main() {
       await tester.pump();
 
       expect(find.byType(BCPendingFilesBar), findsNothing);
+
+      // The send runs on a real core job that RustSdkBackend._pollSendJob
+      // polls on a 20 ms timer. Against this nonexistent room the job fails
+      // on its own, but under CPU load it is still running at the first poll,
+      // so a poll timer is pending when the test body ends and flutter_test
+      // fails with "A Timer is still pending". Let the real job finish (real
+      // time, outside fake async) and fire each poll timer (fake time) until
+      // the poll loop has seen the error and stopped.
+      for (var i = 0; i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
     });
   });
 

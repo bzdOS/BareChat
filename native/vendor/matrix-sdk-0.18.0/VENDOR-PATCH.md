@@ -55,3 +55,13 @@ caller-supplied transaction id (`Option<OwnedTransactionId>`). When `Some`,
 that id is used for the queued request instead of generating a new one;
 `None` keeps the previous behavior (`TransactionId::new()`). A new method
 `send_raw_with_txn` exposes this to callers. All other call sites pass `None`.
+
+## Reaction encryption patch
+
+`SendRawMessageLikeEvent::into_future` (`src/room/futures.rs`) no longer skips
+encryption for `m.reaction` in an encrypted room: upstream sent reactions as
+plaintext by event type. The `m.reaction` branch is removed so reactions take
+the same encrypt path as every other event (`Room::send` and `Room::send_raw`
+share it). Receiving needed no change: the SDK decrypts `m.room.encrypted`
+generically and plaintext reactions from other clients are still delivered.
+Checked by `scripts/e2ee_reaction_probe.sh` (REQ-E2EE-003).

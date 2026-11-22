@@ -1,0 +1,309 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_TEST_GUEST_LAUNCH_MODULE
+# MODULE: test_guest_launch.py
+# purpose: guest_launch.py FAIL on an unfinished session-1 script carries the
+#   task's LastTaskResult, state and whether script and report existed.
+# intent: A stub of the guest layer where the session-1 report never appears.
+# input: none (pytest)
+# output: pass/fail
+# sideEffects: none
+# usedBy: [pytest]
+# END_TEST_GUEST_LAUNCH_MODULE
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guest_agent as G  # noqa: E402
+import guest_launch as L  # noqa: E402
+
+DIAG_OUT = ("state=Ready\nlast_task_result=267011 (0x41303)\n"
+            "script_exists=True\nreport_exists=False\n")
+
+
+def _run(monkeypatch, capsys, diag_raises=False):
+    clock = [1000.0]
+    monkeypatch.setattr(L.time, "time", lambda: clock[0])
+    monkeypatch.setattr(L.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+
+    def guest_ps(script, timeout=1800):
+        if "last_task_result=" in script:
+            if diag_raises:
+                raise G.GuestError("agent gone")
+            return 0, DIAG_OUT
+        return 0, "SUCCESS\n"
+
+    def guest_read(path):
+        raise G.GuestError("no such file")
+
+    monkeypatch.setattr(G, "guest_ps", guest_ps)
+    monkeypatch.setattr(G, "guest_read", guest_read)
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null",
+                        "--run-as", "D\\u"])
+    with pytest.raises(SystemExit) as e:
+        L.main()
+    assert e.value.code == 1
+    return capsys.readouterr().out
+
+
+def test_unfinished_fail_carries_task_facts(monkeypatch, capsys):
+    out = _run(monkeypatch, capsys)
+    assert "did not finish" in out
+    assert "last_task_result=267011 (0x41303)" in out
+    assert "state=Ready" in out
+    assert "script_exists=True" in out and "report_exists=False" in out
+
+
+def test_diagnosis_failure_does_not_hide_fail(monkeypatch, capsys):
+    out = _run(monkeypatch, capsys, diag_raises=True)
+    assert "did not finish" in out and "diagnosis unavailable" in out
+
+
+def _stage(monkeypatch, capsys, start_rc, start_text):
+    seen = []
+
+    def guest_ps(script, timeout=1800):
+        seen.append(script)
+        if "/Create" in script:
+            return start_rc, start_text
+        return 0, ""
+
+    monkeypatch.setattr(G, "guest_ps", guest_ps)
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null",
+                        "--run-as", "D\\u"])
+    with pytest.raises(SystemExit) as e:
+        L.main()
+    return e.value.code, capsys.readouterr().out, seen
+
+
+def test_never_ran_task_fails_at_once(monkeypatch, capsys):
+    code, out, seen = _stage(monkeypatch, capsys, 6, "SUCCESS\nTaskName: x\n")
+    assert code == 1
+    assert "never ran" in out and "TaskName: x" in out
+    assert "did not finish" not in out   # no waiting for the report
+
+
+def test_start_script_checks_last_run_time_after_run(monkeypatch, capsys):
+    _, _, seen = _stage(monkeypatch, capsys, 6, "x")
+    start = [s for s in seen if "/Create" in s][0]
+    assert start.index("/Run") < start.index("LastRunTime")
+    assert "exit 6" in start
+
+
+# Real Russian `schtasks /Query /V /FO LIST` tail as the guest console (cp866) emits it.
+RU_QUERY = ("Имя задачи: \\bc-guest-launch\nСостояние: Готово\n"
+            "Остановить, если выполняется: Отключено\n")
+
+
+def test_decode_guest_bytes_cp866_utf8_and_garbage():
+    assert L.decode_guest_bytes(RU_QUERY.encode("cp866")) == RU_QUERY
+    assert L.decode_guest_bytes(RU_QUERY.encode("utf-8")) == RU_QUERY
+    assert isinstance(L.decode_guest_bytes(b"\xff\xfe\x00\x81"), str)
+
+
+def _never_ran_text(raw):
+    import base64
+    return ("SUCCESS\nguest_diag last_result=0x41303 last_run=1999-11-30T00:00:00 "
+            "logon=Interactive run_as=D\\u state=Ready explorer=none\n"
+            "guest_query_b64=" + base64.b64encode(raw).decode() + "\n")
+
+
+def test_never_ran_fail_is_compact_ascii_and_full_text_is_printed(monkeypatch, capsys):
+    code, out, _ = _stage(monkeypatch, capsys, 6,
+                          _never_ran_text(RU_QUERY.encode("cp866")))
+    lines = out.strip().splitlines()
+    assert code == 1
+    assert lines[-1].startswith("FAIL guest_launch: session-1 task never ran")
+    last = lines[-1]
+    assert last.isascii()
+    for k in ("state=Ready", "last_result=0x41303", "last_run=1999",
+              "logon=Interactive", "run_as=D\\u", "explorer=none"):
+        assert k in last
+    assert "diagnosis: Состояние: Готово" in out      # decoded, not mojibake
+    assert "Остановить, если выполняется: Отключено" in out
+    assert "\ufffd" not in out
+
+
+def test_start_script_emits_compact_facts_and_utf8_query():
+    start = L.START
+    assert "guest_diag" in start and "guest_query_b64=" in start
+    assert "explorer" in start and "Principal.LogonType" in start
+
+
+def _never_ran_start():
+    return L.START[L.START.index("if (-not $ran)"):]
+
+
+def test_diagnosis_probes_are_individually_bounded():
+    br = _never_ran_start()
+    assert "Wait-Job $j -Timeout $sec" in br and "'timeout'" in br
+    assert "Invoke-CimMethod" not in br and "Get-CimInstance" not in br
+    import re
+    bounds = re.findall(r"\} (\d+)\n", br)
+    assert len(bounds) == 3 and sum(int(b) for b in bounds) < 60
+    assert L.START_TIMEOUT == 120 and sum(int(b) for b in bounds) < L.START_TIMEOUT
+
+
+def test_guest_diag_is_emitted_before_the_slow_probes():
+    br = _never_ran_start()
+    first = br.index("Write-Output ($line + ' explorer=pending')")
+    assert first < br.index("Get-Process -Name explorer")
+    assert first < br.index("schtasks /Query")
+
+
+def test_start_exec_timeout_fails_distinctly_with_partial(monkeypatch, capsys):
+    class Err(G.GuestError):
+        pass
+
+    def guest_ps(script, timeout=1800):
+        if "/Create" in script:
+            e = Err("guest process 7 did not finish in 120s")
+            e.partial = "guest_diag state=Ready last_result=0x41303 explorer=pending\n"
+            raise e
+        return 0, ""
+    monkeypatch.setattr(G, "guest_ps", guest_ps)
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null", "--run-as", "D\\u"])
+    with pytest.raises(SystemExit):
+        L.main()
+    out = capsys.readouterr().out
+    assert "diagnosis timed out" in out and "state=Ready" in out
+    assert "explorer=pending" in out
+
+
+def _captured_start(monkeypatch, capsys, rc):
+    import guest_launch as L
+    seen = []
+
+    def guest_ps(script, timeout=1800):
+        seen.append(script)
+        if "Invoke-Sch /Create" in script and rc == 7:
+            return 7, "NO_SESSION1_USER\n"
+        return 0, ""
+    monkeypatch.setattr(G, "guest_ps", guest_ps)
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    # a configured bare name must not reach the script
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null",
+                        "--run-as", "fakebare"])
+    with pytest.raises(SystemExit):
+        L.main()
+    start = [x for x in seen if "Invoke-Sch /Create" in x]
+    return (start or seen)[0], capsys.readouterr().out
+
+
+def test_ru_comes_from_session1_explorer_owner(monkeypatch, capsys):
+    s, _ = _captured_start(monkeypatch, capsys, 7)
+    assert "-Name explorer -IncludeUserName" in s
+    assert "$_.SessionId -eq 1" in s
+    assert "/RU $ru /IT" in s and "$ru = Get-Session1User" in s
+    assert "fakebare" not in s and "@RUNAS@" not in s
+
+
+def test_no_session1_user_fails_distinctly(monkeypatch, capsys):
+    s, out = _captured_start(monkeypatch, capsys, 7)
+    assert "if (-not $ru)" in s and "exit 7" in s
+    # the guard comes before the task is registered
+    assert s.index("exit 7") < s.index("Invoke-Sch /Create")
+    assert "no interactive user in session 1" in out
+
+
+def test_retry_loop_never_disposes_bitmap_that_is_saved():
+    s = L.LAUNCH
+    loop = s[s.index("foreach ($try in 1..4)"):s.index("$bmp.Save(")]
+    disposes = [l.strip() for l in loop.splitlines() if "$bmp.Dispose()" in l]
+    assert disposes, "retry loop no longer disposes the bitmap"
+    # every Dispose in the loop is guarded: the last try keeps its bitmap
+    assert all(d.startswith("if ($try -lt 4)") for d in disposes), disposes
+
+
+def test_launch_script_has_each_bounded_evidence_probe_and_scrub():
+    import re
+    s = L.LAUNCH
+    assert "barechat-launch.log" in s and "Select-Object -Last $n" in s and "80" in s
+    assert "-RedirectStandardOutput" in s and "-RedirectStandardError" in s
+    assert "$q.Modules" in s and "d3d|dxgi|libEGL|libGLESv2|opengl|vulkan" in s
+    assert "Win32_VideoController" in s and "DriverVersion" in s
+    assert "Wait-Job $j -Timeout $sec" in s
+    # every probe call carries its time bound
+    bounds = re.findall(r"\} (\d+) @\(", s)
+    assert sorted(int(b) for b in bounds) == [8, 8, 10, 15]
+    assert sum(int(b) for b in bounds) <= L.EVIDENCE_BUDGET
+    # the scrub drops account names and tokens
+    assert "bc_[a-z]+_[a-z0-9]" in s
+    for w in ("access_token", "password", "Bearer"):
+        assert w in s
+    # evidence is taken both when the app died and when it is alive
+    assert s.count("Collect-Evidence $p") == 2
+
+
+def test_evidence_lines_reach_output_and_secrets_are_scrubbed(monkeypatch, capsys):
+    import hashlib
+    report = ("pid=1\nalive=1\nsession=1\nhwnd=100\nframe_size=10x10\n"
+              "frame_black=1\nframe_sha256=" + hashlib.sha256(b"png").hexdigest() + "\n"
+              "evidence: module d3d11.dll\n"
+              "evidence: video_adapter Name=Basic DriverVersion=1.0\n"
+              "evidence: user bc_alice_x1 joined\n"
+              "evidence: Authorization: Bearer abc\n"
+              "evidence: password=1\nEND\n")
+
+    def guest_read(path):
+        return b"png" if path.endswith("frame.png") else report.encode()
+
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(G, "guest_ps", lambda script, timeout=1800: (0, ""))
+    monkeypatch.setattr(G, "guest_read", guest_read)
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null", "--run-as", "D\\u"])
+    with pytest.raises(SystemExit):
+        L.main()
+    out = capsys.readouterr().out
+    assert "evidence: module d3d11.dll" in out
+    assert "evidence: video_adapter Name=Basic" in out
+    for bad in ("bc_alice_x1", "Bearer", "password"):
+        assert bad not in out
+
+
+def test_all_black_frame_is_reported_not_an_exception(monkeypatch, capsys):
+    report = ("pid=1\nalive=1\nsession=1\nhwnd=100\nframe_size=10x10\n"
+              "frame_black=1\nframe_sha256=" + __import__("hashlib").sha256(b"png").hexdigest()
+              + "\nEND\n")
+
+    def guest_read(path):
+        return b"png" if path.endswith("frame.png") else report.encode()
+
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(G, "guest_ps", lambda script, timeout=1800: (0, ""))
+    monkeypatch.setattr(G, "guest_read", guest_read)
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null",
+                        "--run-as", "D\\u"])
+    with pytest.raises(SystemExit):
+        L.main()
+    out = capsys.readouterr().out
+    assert "ALL BLACK" in out and "frame_black=1" in out
+    assert "raised" not in out and "EXCEPTION" not in out

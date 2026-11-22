@@ -347,6 +347,40 @@ void main() {
     },
   );
 
+  // REQ-PUSH-015: the Android 13+ notification-permission ask
+  // must happen once per install, not once per cold start.
+  // covers: REQ-PUSH-015
+  group(
+    'init() notification permission ask-once gate (REQ-PUSH-015)',
+    () {
+      test(
+        'a fresh install (flag unset) marks the permission ask as done',
+        () async {
+          SharedPreferences.setMockInitialValues({});
+          final useCase = PushUseCase(BareChatBackend());
+
+          await useCase.ensurePermissionAsked();
+
+          expect(await useCase.permissionAsked(), isTrue);
+          expect(useCase.permissionAskCount, 1);
+        },
+      );
+
+      test(
+        'an install that already asked (flag set) does not ask again on init',
+        () async {
+          SharedPreferences.setMockInitialValues({kPushPermissionAskedKey: true});
+          final useCase = PushUseCase(BareChatBackend());
+
+          await useCase.ensurePermissionAsked();
+
+          expect(useCase.permissionAskCount, 0);
+          expect(await useCase.permissionAsked(), isTrue);
+        },
+      );
+    },
+  );
+
   // REQ-PUSH-021: the "push not available" dialog trigger.
   // covers: REQ-PUSH-021
   test(

@@ -43,6 +43,7 @@
 import argparse
 import base64
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -205,12 +206,17 @@ BODY_FILE = r"""  $f = @PATH@
   elseif ($s.EndsWith("`n")) { $s = $s.Substring(0, $s.Length - 1) }
   Rep ('length=' + $s.Length)
   $sent = [Inp]::Type($s)
-  $s = $null"""
+  $s = $null
+  Remove-Item -LiteralPath @PATH@ -Force -ErrorAction SilentlyContinue
+  Rep ('deleted=' + [int](-not (Test-Path -LiteralPath @PATH@)))"""
 
-FINALLY_FILE = r"""  foreach ($try in 1..5) {
-    Remove-Item -LiteralPath @PATH@ -Force -ErrorAction SilentlyContinue
-    if (-not (Test-Path -LiteralPath @PATH@)) { break }
-    Start-Sleep -Milliseconds 300
+FINALLY_FILE = r"""  # File already deleted after reading; this is a safety net
+  foreach ($try in 1..5) {
+    if (Test-Path -LiteralPath @PATH@) {
+      Remove-Item -LiteralPath @PATH@ -Force -ErrorAction SilentlyContinue
+      if (-not (Test-Path -LiteralPath @PATH@)) { break }
+      Start-Sleep -Milliseconds 300
+    } else { break }
   }
   if (Test-Path -LiteralPath @PATH@) { Rep ('deleteerr=' + (Remove-Item -LiteralPath @PATH@ -Force 2>&1 | Out-String).Trim()) }
   Rep ('deleted=' + [int](-not (Test-Path -LiteralPath @PATH@)))"""
@@ -227,8 +233,9 @@ $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 @GRANTFILE@
 $null = schtasks /Delete /TN $tn /F 2>&1
+@SESSION1RU@
 $cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File @SCRIPT@'
-$r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU @RUNAS@ /IT /RL HIGHEST /F
+$r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU $ru /IT /RL HIGHEST /F
 Write-Output $r
 if (-not $schOk) { exit 4 }
 $r = Invoke-Sch /Run /TN $tn
@@ -420,10 +427,15 @@ def verdict(kind, kv, length):
 # output: report text; GuestError "cleanup <path>" when a file is still there
 # sideEffects: [guest task, guest files; deletes the task and both paths]
 # tags: [io]
-def session_report(start_ps, out, script):
+def session_report(start_ps, out, script, blob=None):
     report = ""
     try:
+        if blob is not None:
+            # inside the guard: a write that fails half way leaves a file
+            G.guest_write(script, blob)
         rc, text = G.guest_ps(start_ps, timeout=120)
+        if rc == 7:
+            raise G.GuestError(G.NO_SESSION1_USER)
         if rc != 0:
             raise G.GuestError(f"could not start the session-1 task "
                                f"({rc}): {text.strip()[-300:]}")
@@ -455,9 +467,14 @@ def session_report(start_ps, out, script):
 def scrub_guest(out, script):
     try:
         rc, text = G.guest_ps(
+            f"$null = schtasks /End /TN {task_name()} 2>&1\n"
             f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
+            f"foreach ($t in 1..5) {{\n"
             f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
             f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
+            f"if (-not ((Test-Path -LiteralPath {G.ps_quote(out)}) -or "
+            f"(Test-Path -LiteralPath {G.ps_quote(script)}))) {{ break }}\n"
+            f"Start-Sleep -Milliseconds 500 }}\n"
             f"foreach ($p in {G.ps_quote(out)}, {G.ps_quote(script)}) "
             f"{{ if (Test-Path -LiteralPath $p) {{ 'LEFT ' + $p }} }}\n"
             "'CHECKED'\n", timeout=60)
@@ -474,6 +491,8 @@ def scrub_guest(out, script):
 
 def main():
     args = parse_args(sys.argv[1:])
+    # a terminate signal must unwind through the guest cleanup too
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
     def go():
         if args.cmd == "screenshot":
@@ -481,9 +500,6 @@ def main():
         if args.cmd == "close" and not (args.name and all(
                 c.isalnum() or c in "_.-" for c in args.name)):
             raise G.GuestError("process name must be letters, digits, _ . -")
-        if not args.run_as:
-            raise G.GuestError("no account for session 1: pass --run-as "
-                               "DOMAIN\\user or set BC_GUEST_RUN_AS")
         kw, length, grant = {}, 0, ""
         if args.cmd == "click":
             kw = dict(x=args.x, y=args.y, right=args.right)
@@ -510,15 +526,15 @@ def main():
         script = out + ".ps1"
         G.guest_mkdirs(G.guest_tmp())
         text = build_script(args.cmd, **kw).replace("@OUT@", G.ps_quote(out))
-        G.guest_write(script, b"\xef\xbb\xbf" + text.encode("utf-8"))
         report = session_report(
-            START.replace("@SCHHELPER@", G.SCHTASKS_HELPER)
+            START.replace("@SESSION1RU@", G.SESSION1_RU)
+            .replace("@SCHHELPER@", G.SCHTASKS_HELPER)
             .replace("@TASK@", task_name())
             .replace("@SCRIPT@", script)
             .replace("@OUTQ@", G.ps_quote(out))
             .replace("@SCRIPTQ@", G.ps_quote(script))
-            .replace("@GRANTFILE@", grant)
-            .replace("@RUNAS@", G.ps_quote(args.run_as)), out, script)
+            .replace("@GRANTFILE@", grant), out, script,
+            blob=b"\xef\xbb\xbf" + text.encode("utf-8"))
         if "END" not in report.split():
             raise G.GuestError("session-1 script did not finish; report so "
                                "far: " + report.replace("\n", " | ")[-300:])

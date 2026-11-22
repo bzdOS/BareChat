@@ -13,13 +13,17 @@
 #   talks to the homeserver (register) or reads the credentials file (get).
 # END_SCENARIO_LIB
 
+import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
+import time
 import xml.etree.ElementTree as ET
 
 PREFIX = "bc_and_"
+BUSY_RC = 75  # device lock refusal; differs from a scenario FAIL (1) and a usage error (2)
 STAND_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "stand_accounts.sh")
 
 
@@ -53,6 +57,43 @@ def ensure(suffixes):
     return ok, failed
 
 
+# purpose: Is the existing-accounts mode switched on (env SCENARIO_EXISTING_ACCOUNTS=1)?
+def existing_mode(env):
+    return env.get("SCENARIO_EXISTING_ACCOUNTS", "") == "1"
+
+
+# purpose: Check that each short name is already recorded in the credentials
+#   file, without registering anything. Only the user-name part of a line is
+#   read; the password is never kept.
+# output: (ok_count, failed_names); a missing name or file is a failure.
+def use_existing(suffixes, accounts_file):
+    try:
+        with open(accounts_file, encoding="utf-8") as f:
+            have = {ln.split("=", 1)[0] for ln in f if "=" in ln}
+    except OSError:
+        have = set()
+    ok, failed = 0, []
+    for s in suffixes:
+        if full_name(s) in have:
+            ok += 1
+        else:
+            failed.append("%s(not in the accounts file)" % s)
+    return ok, failed
+
+
+# purpose: Is an optional step switched on (env name set to 1)? Off by default.
+def optional_on(env, name):
+    return env.get(name, "") == "1"
+
+
+SKIP_MARK = "SKIP: "
+
+
+# purpose: Is this step row a deliberate skip (reason starts with SKIP: )?
+def is_skip(row):
+    return bool(row[1]) and (row[3] or "").startswith(SKIP_MARK)
+
+
 # purpose: Password of a recorded user, via the shared script. output: str.
 def password(short):
     return stand(["get", short, "--password"])
@@ -74,6 +115,7 @@ def parse_dump(xml):
             "text": n.get("text", ""),
             "desc": n.get("content-desc", ""),
             "rid": n.get("resource-id", ""),
+            "pkg": n.get("package", ""),
             "bounds": bounds,
             "focused": n.get("focused") == "true",
             "checked": n.get("checked") == "true",
@@ -148,20 +190,236 @@ def message_received(events, sender, needle):
     return False
 
 
-# purpose: Count events that are undecryptable.
+# START_UTD_EVENTS
+# purpose: Which timeline events a reader could not decrypt, and the one
+#   summary line of a peer wait that names them.
+# input: events: console-timeline dicts, each with "type" and "event_id";
+#   peer_summary also takes cmd (wait|wait3), state (ok|FAIL), room key and
+#   whether the expected message was received.
+# output: undecryptable -> the count; utd_ids -> their event ids in timeline
+#   order; peer_summary -> `peer <cmd> <state> room=<key> got=<n>
+#   undecryptable=<n>[ utd_events=<id,id>]`. A green step that reports a count
+#   alone cannot tell whether the undecryptable event is the expected message,
+#   so the ids go into the reason line.
+# sideEffects: none.
+# END_UTD_EVENTS
 def undecryptable(events):
-    return sum(1 for e in events if e.get("type") == "m.room.encrypted")
+    return len(utd_ids(events))
 
 
-# purpose: Render the final summary line.
-# input: results: list of (name, ok). output: `scenario steps=K/N ok[; failed: a, b]`.
-def summary(results):
-    k = sum(1 for _, ok in results if ok)
-    line = "scenario steps=%d/%d ok" % (k, len(results))
-    failed = [name for name, ok in results if not ok]
-    if failed:
-        line += "; failed: " + ", ".join(failed)
-    return line
+def utd_ids(events):
+    return [e.get("event_id") or "" for e in events if e.get("type") == "m.room.encrypted"]
+
+
+def peer_summary(cmd, state, key, got, events):
+    utd = utd_ids(events)
+    return "peer %s %s room=%s got=%d undecryptable=%d%s" % (
+        cmd, state, key, got, len(utd), " utd_events=" + ",".join(utd) if utd else "")
+
+
+# purpose: Render one step verdict line.
+# output: `OK <step>` or `FAIL <step> <reason>`.
+def mark(step, ok, reason=""):
+    if ok and reason.startswith(SKIP_MARK):
+        return "SKIP %s %s" % (step, reason[len(SKIP_MARK):])
+    if ok:
+        return "OK " + step
+    return ("FAIL %s %s" % (step, reason or "no reason given")).rstrip()
+
+
+# purpose: Name what a step's evidence was taken with in each build mode.
+# input: mode: `release` (screen capture is blocked, only the dump is real)
+#   or `capture` (picture plus dump). output: the method label for the table.
+def evidence_method(mode):
+    if mode == "capture":
+        return "png+uiautomator-dump"
+    if mode == "release":
+        return "uiautomator-dump"
+    raise ValueError("unknown mode " + repr(mode))
+
+
+# purpose: Tell the build mode from `dumpsys package` text of the app: the
+#   capture build is a debug build, the release build is not debuggable.
+# output: `capture` or `release`.
+def mode_from_package_dump(text):
+    for line in text.splitlines():
+        if line.strip().startswith("flags=") and "DEBUGGABLE" in line:
+            return "capture"
+    return "release"
+
+
+# purpose: Is a PNG a single flat colour (what a blocked screen capture gives)?
+#   Decodes 8-bit grey/RGB/RGBA non-interlaced images fully and compares every
+#   pixel with the first; anything it cannot decode is reported as flat so a
+#   picture that cannot be read never counts as evidence.
+# output: True when every pixel equals the first one or the data is unreadable.
+def is_flat_png(data):
+    import zlib
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return True
+    pos, idat, ihdr = 8, b"", None
+    while pos + 8 <= len(data):
+        n = int.from_bytes(data[pos:pos + 4], "big")
+        kind = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR":
+            ihdr = body
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"IEND":
+            break
+        pos += 12 + n
+    if not ihdr or len(ihdr) < 13:
+        return True
+    w, h = int.from_bytes(ihdr[0:4], "big"), int.from_bytes(ihdr[4:8], "big")
+    depth, ctype, interlace = ihdr[8], ihdr[9], ihdr[12]
+    chans = {0: 1, 2: 3, 6: 4}.get(ctype)
+    if depth != 8 or chans is None or interlace or w == 0 or h == 0:
+        return True
+    try:
+        raw = zlib.decompress(idat)
+    except zlib.error:
+        return True
+    stride = w * chans
+    if len(raw) < h * (stride + 1):
+        return True
+    prev = bytearray(stride)
+    first = None
+    for y in range(h):
+        off = y * (stride + 1)
+        ft, line = raw[off], bytearray(raw[off + 1:off + 1 + stride])
+        for i in range(stride):
+            a = line[i - chans] if i >= chans else 0
+            b = prev[i]
+            c = prev[i - chans] if i >= chans else 0
+            if ft == 1:
+                line[i] = (line[i] + a) & 255
+            elif ft == 2:
+                line[i] = (line[i] + b) & 255
+            elif ft == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 255
+            elif ft == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 255
+            elif ft != 0:
+                return True
+        if first is None:
+            first = bytes(line[:chans])
+        if line != bytearray(first * w):
+            return False
+        prev = line
+    return True
+
+
+# purpose: Read the state word out of `cmd connectivity get-package-networking-enabled`.
+# output: True (allowed), False (blocked) or None (unreadable).
+def pkg_networking_allowed(text):
+    low = text.lower()
+    if "allow" in low or "enabled" in low and "disabled" not in low:
+        return True
+    if "deny" in low or "block" in low or "disabled" in low:
+        return False
+    return None
+
+
+# purpose: Read `cmd connectivity get-chain3-enabled`. output: True/False/None.
+def chain3_enabled(text):
+    low = text.lower()
+    if "disabled" in low or "false" in low:
+        return False
+    if "enabled" in low or "true" in low:
+        return True
+    return None
+
+
+# START_BUILD_PROVENANCE
+# purpose: Device provenance step verdict. The scenario already records the
+#   APK sha256 in the header, but without a step that FAILs on mismatch a
+#   stale install still reads green. `provenance_verdict` is the pure helper
+#   the driver calls for the first step `build_provenance` (apk_sha256 from
+#   pm path + sha256sum, no run-as, vs the expected APK file or its sha256
+#   from env/manifest). It also guards against a tampered/missing path.
+# input: expected_sha: lower-case hex sha256 of the APK that should be on
+#   device ("" when unknown); installed_sha: sha256 of base.apk on device
+#   ("" when unreadable). output: (ok, reason) for the step.
+# END_BUILD_PROVENANCE
+def provenance_verdict(expected_sha: str, installed_sha: str) -> tuple[bool, str]:
+    exp = (expected_sha or "").strip().lower()
+    got = (installed_sha or "").strip().lower()
+    if not got:
+        return False, "installed APK sha unreadable (pm path / sha256sum failed)"
+    if not exp:
+        return True, f"installed apk_sha256={got} (no expected sha to compare)"
+    if got == exp:
+        return True, f"installed apk_sha256={got} matches expected {exp[:12]}"
+    return False, f"apk sha mismatch: installed {got[:12]} != expected {exp[:12]}"
+
+# purpose: Rows are (step, ok, evidence_files, reason). Table text: a header
+#   comment line with mode and apk hash, then step x result x method x
+#   evidence x reason, tab separated.
+def steps_table(rows, mode, apk_sha):
+    method = evidence_method(mode)
+    out = ["# mode=%s apk_sha256=%s" % (mode, apk_sha), "step\tresult\tmethod\tevidence\treason"]
+    for name, ok, files, reason in rows:
+        res = "OK" if ok else "FAIL"
+        if is_skip((name, ok, files, reason)):
+            res, reason = "SKIP", reason[len(SKIP_MARK):]
+        out.append("\t".join([name, res, method, ",".join(files) or "-",
+                              (reason or "").replace("\t", " ").replace("\n", " ")]))
+    return "\n".join(out) + "\n"
+
+
+# purpose: The one result line of a run. output: `SCENARIO: OK steps=N/N ...`
+#   or `SCENARIO: FAIL steps=K/N ... failed=a,b`; no rows is a FAIL.
+def final_line(rows, mode, apk_sha):
+    sk = sum(1 for r in rows if is_skip(r))
+    k = sum(1 for r in rows if r[1]) - sk
+    n = len(rows) - sk
+    tail = "mode=%s apk=%s" % (mode, apk_sha)
+    if sk:
+        tail += " skipped=%d" % sk
+    if sk and not n:
+        return "SCENARIO: FAIL step=none-ran steps=0/0 %s failed=none-ran" % tail
+    if n and k == n:
+        return "SCENARIO: OK steps=%d/%d %s" % (k, n, tail)
+    names = [r[0] for r in rows if not r[1]]
+    failed = ",".join(names)
+    return "SCENARIO: FAIL step=%s steps=%d/%d %s failed=%s" % (
+        names[0] if names else "none-ran", k, n, tail, failed or "none-ran")
+
+
+# purpose: Run steps declared as data. A plan entry is a dict: name, fn, needs (list of
+#   step names that must have passed), dirty (a failure leaves the app in an unknown
+#   state, so reset() runs before the next step), cleanup_for (run whenever that step was
+#   attempted, pass or fail, regardless of needs). A step whose needs did not all pass is
+#   skipped with "needs <root failed step> failed". output: {name: True/False/None}
+#   (None = skipped). run(name, fn) -> bool, skip(name, why) and reset() are callbacks.
+def run_plan(plan, run, skip, reset=None):
+    status, root = {}, {}
+    for e in plan:
+        name, cleanup = e["name"], e.get("cleanup_for")
+        if cleanup:
+            if status.get(cleanup) is None:
+                status[name], root[name] = None, root.get(cleanup, cleanup)
+                skip(name, "needs %s failed" % root[name])
+                continue
+        else:
+            bad = [n for n in e.get("needs", ()) if status.get(n) is not True]
+            if bad:
+                status[name], root[name] = None, root.get(bad[0], bad[0])
+                skip(name, "needs %s failed" % root[name])
+                continue
+        ok = bool(run(name, e["fn"]))
+        status[name] = ok
+        if not ok:
+            root[name] = name
+            if e.get("dirty") and reset:
+                try:
+                    reset()
+                except Exception:
+                    pass
+    return status
 
 
 # Needle lists per UI concept; the device may run in any supported locale, so
@@ -184,7 +442,39 @@ N_COPY_USER = ["Скопировать ID пользователя", "Copy user 
 N_INVITES_CHIP = ["Приглашения", "Invites"]
 N_CLEAR = ["Очистить", "Clear"]
 N_ACCEPT = ["Принять", "Accept"]
+N_LIST_MENU = ["Фильтры", "Filters", "Ещё", "More options", "Больше", "More"]
+N_SEARCH = ["Поиск", "Search"]
 THUMBS_UP = "\U0001F44D"
+
+
+# purpose: Pick the server, username and password fields of the login screen.
+#   Keyboard up is dismissed with the back key and the screen dumped again,
+#   because the keyboard can push the password field off screen. A field is
+#   identified by a resource-id or description naming it, else by order. With
+#   fewer than three fields nothing is guessed.
+# input: dev with keyboard_shown(), adb(*args), nodes(); sleep: pause function.
+# output: (fields dict {server,user,password} or None, reason str naming the
+#   fields found: count and bounds, empty when fields were found).
+# sideEffects: may send the back key through dev.adb.
+def login_fields(dev, sleep=time.sleep):
+    if dev.keyboard_shown():
+        dev.adb("shell", "input", "keyevent", "4")
+        sleep(1)
+    edits = of_class(dev.nodes(), "EditText")
+    if len(edits) < 3:
+        found =", ".join(str(e["bounds"]) for e in edits) or "none"
+        return None, "login needs 3 input fields (server, user, password), found %d: %s" % (len(edits), found)
+    keys = (("server", ("server", "homeserver", "host")), ("user", ("user", "login", "name")),
+            ("password", ("pass", "pwd")))
+    picked = {}
+    for name, words in keys:
+        hit = [e for e in edits if any(w in (e["rid"] + " " + e["desc"]).lower() for w in words)
+               and e not in picked.values()]
+        if len(hit) == 1:
+            picked[name] = hit[0]
+    if len(picked) < 3:
+        picked = {"server": edits[0], "user": edits[-2], "password": edits[-1]}
+    return picked, ""
 
 
 # purpose: Is this the login screen (homeserver, user and password fields
@@ -198,6 +488,104 @@ def is_login_screen(nodes):
 # purpose: Is the chat list showing (header `Chats (N)`)?
 def is_chat_list(nodes):
     return find(nodes, N_CHAT_LIST) is not None and not is_login_screen(nodes)
+
+
+# purpose: Is a room still only an invite on this screen? True when a chat-list row
+#   carries the invitation badge (ПРИГЛАШЕНИЕ / INVITATION), or the invite preview
+#   screen (Preview button plus Decline button) is showing. The pending-invites filter
+#   chip "Приглашения (N)" does not count: it never contains the badge word.
+N_INVITE_BADGE = ["приглашение", "invitation"]
+N_PREVIEW = ["Предпросмотр", "Preview"]
+N_DECLINE = ["Отклонить", "Decline"]
+
+
+def invite_rows(nodes):
+    return len([n for n in nodes if n["cls"] == "Button" and visible(n)
+                and any(b in (n["text"] + "\n" + n["desc"]).lower() for b in N_INVITE_BADGE)])
+
+
+# purpose: Room name of the invite row that holds the given button: the smallest row Button
+#   (badge text) whose bounds contain the button's centre; first line of its text. "" if none.
+def invite_row_name(nodes, btn):
+    cx, cy = center(btn)
+    best = None
+    for n in nodes:
+        if n["cls"] != "Button" or n is btn or not visible(n):
+            continue
+        if not any(b in (n["text"] + "\n" + n["desc"]).lower() for b in N_INVITE_BADGE):
+            continue
+        x1, y1, x2, y2 = n["bounds"]
+        if x1 <= cx <= x2 and y1 <= cy <= y2:
+            if best is None or (x2 - x1) * (y2 - y1) < (best["bounds"][2] - best["bounds"][0]) * (best["bounds"][3] - best["bounds"][1]):
+                best = n
+    if best is None:
+        return ""
+    return (best["desc"] or best["text"]).split("\n")[0].strip()
+
+
+# purpose: True while the named room is still an invite: its row carries the badge, or the
+#   invite preview screen is up and shows that name. Other rooms are ignored.
+def room_still_invite(nodes, name):
+    if not name:
+        return True
+    for n in nodes:
+        if n["cls"] == "Button" and visible(n):
+            t = n["desc"] or n["text"]
+            if t.split("\n")[0].strip() == name and any(b in t.lower() for b in N_INVITE_BADGE):
+                return True
+    if find(nodes, N_PREVIEW, cls="Button") is not None:
+        return any(n["cls"] != "Button" and (n["text"] or n["desc"]).strip() == name for n in nodes)
+    return False
+
+
+_USER_RE = re.compile(r"bc_[A-Za-z0-9]+_[A-Za-z0-9]+")
+
+
+# purpose: Replace test user names (bc_<word>_<suffix>) by a placeholder.
+def scrub_user_names(text):
+    return _USER_RE.sub("<user>", text)
+
+
+# purpose: Lines of a logcat dump worth keeping for an accept: flutter tag, "accept invite", sync.
+def accept_log_lines(text):
+    out = [l for l in text.splitlines()
+           if "flutter" in l.lower() or "accept invite" in l.lower() or "sync" in l.lower()]
+    return scrub_user_names("\n".join(out) + ("\n" if out else ""))
+
+
+# purpose: Text of an accept logcat evidence file: adb rc/stderr header, keyword lines first,
+#   then ALL lines since the tap (last `cap`), user names scrubbed. Never silently empty.
+def accept_log_file(rc, stderr, stdout, since, cap=3000):
+    out = ["# adb rc=%s since=%s" % (rc, since)]
+    out += ["# adb stderr: " + l for l in (stderr or "").splitlines()]
+    lines = (stdout or "").splitlines()
+    if not lines:
+        if rc == 0:
+            out.append("# logcat returned no lines")
+    else:
+        if len(lines) > cap:
+            out.append("# truncated to last %d of %d lines" % (cap, len(lines)))
+            lines = lines[-cap:]
+        kw = [l for l in lines if "flutter" in l.lower()
+              or "accept invite" in l.lower() or "sync" in l.lower()]
+        out.append("# keyword lines (flutter/accept invite/sync): %d" % len(kw))
+        out += kw
+        out.append("# all lines since the tap: %d" % len(lines))
+        out += lines
+    return scrub_user_names("\n".join(out) + "\n")
+
+
+def accept_ok(nodes, accepted, want):
+    if accepted != want:
+        return False
+    return not (want == 1 and invite_pending(nodes))
+
+
+def invite_pending(nodes):
+    if find(nodes, N_INVITE_BADGE, cls="Button") is not None:
+        return True
+    return (find(nodes, N_PREVIEW, cls="Button") is not None
+            and find(nodes, N_DECLINE, cls="Button") is not None)
 
 
 # purpose: Is a chat open (back button plus composer field)?
@@ -231,6 +619,86 @@ def reaction_visible(nodes, emoji):
                for n in nodes)
 
 
+# purpose: Poll screen dumps until `check` accepts one, for at most `timeout_s`
+#   seconds from `start` (the moment of the action). `fetch` returns a dump,
+#   `now` the clock, `sleep` waits. The first dump is taken at once.
+# output: (found, last_without, first_with, last_dump): the interval in seconds
+#   since `start` in which the change appeared (last_without is 0.0 when the
+#   very first dump already had it), or found False with first_with the elapsed
+#   time at the last dump.
+def poll_dumps(fetch, check, now, sleep, start, timeout_s, interval_s=1.0):
+    last_without = 0.0
+    while True:
+        dump = fetch()
+        t = now() - start
+        if check(dump):
+            return True, last_without, t, dump
+        last_without = t
+        if t >= timeout_s:
+            return False, last_without, t, dump
+        sleep(interval_s)
+
+
+# purpose: Words for a poll_dumps result, for the evidence column.
+def poll_text(found, lo, hi, what):
+    if found:
+        return "%s shown after %.1f-%.1fs" % (what, lo, hi)
+    return "%s not shown within %.1fs" % (what, hi)
+
+
+# purpose: Latency limit of a step in milliseconds: the env value when it is a
+#   positive integer, else the default (a bad value never disables the limit).
+# input: env: mapping; name: variable; default_ms: int. output: int ms.
+def latency_limit_ms(env, name, default_ms):
+    raw = str(env.get(name, "")).strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return default_ms
+
+
+# purpose: Measure when a screen condition starts to hold, and tell a late
+#   arrival from a loss. Polls up to limit_s, then (without changing the verdict)
+#   up to late_s more to see whether it came after all. No retries: one pass.
+# input: fetch/check/now/sleep/start as poll_dumps; limit_s, late_s: seconds.
+# output: (delay_ms or None when never seen, last screen dump).
+def measure_latency(fetch, check, now, sleep, start, limit_s, late_s):
+    found, _lo, hi, dump = poll_dumps(fetch, check, now, sleep, start, limit_s)
+    if not found and late_s > 0:
+        found, _lo, hi, dump = poll_dumps(fetch, check, now, sleep, start, limit_s + late_s)
+    return (int(round(hi * 1000)) if found else None), dump
+
+
+# purpose: Verdict and words for a measured delay against its limit.
+# input: delay_ms: int or None (never seen); limit_ms: int; what: subject text;
+#   verb: `shown` or `gone`. output: (ok, note).
+def latency_verdict(delay_ms, limit_ms, what, verb="shown"):
+    if delay_ms is not None and delay_ms <= limit_ms:
+        return True, "%s %s after %d ms (limit %d ms)" % (what, verb, delay_ms, limit_ms)
+    if delay_ms is None:
+        return False, "%s not %s within %d ms, not seen later either" % (what, verb, limit_ms)
+    return False, "%s not %s within %d ms, %s late after %d ms" % (what, verb, limit_ms, verb, delay_ms)
+
+
+# purpose: Host load average text for the latency line.
+# input: path: loadavg file (injected by tests). output: first field with two
+#   decimals, or `-` when the file is unreadable or malformed.
+def host_load(path="/proc/loadavg"):
+    try:
+        with open(path) as f:
+            return "%.2f" % float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return "-"
+
+
+# purpose: Machine-readable latency line for the build journal.
+# input: load: load text, or None to read the host's now.
+# output: `DELAY <step> <delay_ms|-> <limit_ms> load=<x.xx|->`; `-` delay means never seen.
+def latency_line(step, delay_ms, limit_ms, load=None):
+    if load is None:
+        load = host_load()
+    return "DELAY %s %s %d load=%s" % (step, "-" if delay_ms is None else str(delay_ms), limit_ms, load)
+
+
 # purpose: Is the composer in edit mode showing `old` as the text being edited?
 def edit_mode(nodes, old):
     return any(visible(n) and any(e in n["desc"] for e in N_EDITING) and old in n["desc"] for n in nodes)
@@ -255,3 +723,369 @@ def allow_dialog(nodes):
 # purpose: Is the in-app "push unavailable" dialog showing?
 def push_unavailable_dialog(nodes):
     return find(nodes, N_PUSH_UNAVAILABLE) is not None
+
+
+N_DENY = ["Запретить", "Не разрешать", "Don't allow", "Don’t allow"]
+N_NO_MESSAGES = ["Пока нет сообщений", "No messages yet"]
+N_REACT_CHIP = ["реакц", "react"]
+
+
+# purpose: Is a system permission prompt on screen (any node owned by the
+#   platform permission controller package)? A re-ask of an already declined
+#   permission shows up here even when its texts differ by locale.
+def permission_prompt(nodes):
+    return any("permissioncontroller" in n.get("pkg", "").lower() for n in nodes)
+
+
+# purpose: The deny button of the system permission prompt, by resource id first
+#   (locale independent), by label second. output: node or None.
+def deny_button(nodes):
+    for n in nodes:
+        if visible(n) and n["rid"].split("/")[-1] in ("permission_deny_button", "permission_deny_and_dont_ask_again_button"):
+            return n
+    return find(nodes, N_DENY, cls="Button")
+
+
+# purpose: Verdict of one cold start from everything the dumps showed during it.
+# input: reached_list: chat list was shown; push_dialog / permission: a dump
+#   at any moment showed the in-app dialog / the system prompt;
+#   first: this is the first start after sign-in (dialogs allowed there).
+# output: (ok, reason).
+def cold_start_verdict(reached_list, push_dialog, permission, first):
+    seen = [w for w, f in (("push-unavailable dialog", push_dialog), ("system permission prompt", permission)) if f]
+    if first:
+        if not reached_list:
+            return False, "chat list not reached"
+        return True, ("shown on first start: " + ", ".join(seen)) if seen else ""
+    if seen:
+        return False, "shown again on a later cold start: " + ", ".join(seen)
+    if not reached_list:
+        return False, "chat list not reached"
+    return True, ""
+
+
+# purpose: Does the chat-list row of the room show the last message text rather
+#   than the empty-room placeholder? output: (ok, reason); reason names what
+#   the row showed (room row text only, no secrets).
+def room_preview(nodes, room_name, last_text):
+    row = None
+    for n in nodes:
+        if n["cls"] == "Button" and visible(n) and room_name in n["desc"]:
+            row = n
+            break
+    if row is None:
+        return False, "room row not in the list"
+    x1, y1, x2, y2 = row["bounds"]
+    # The preview is its own node laid over the row's box, not part of the row button.
+    shown = "\n".join(n["desc"] + "\n" + n["text"] for n in nodes if visible(n)
+                      and n["bounds"][0] >= x1 and n["bounds"][1] >= y1 and n["bounds"][2] <= x2 and n["bounds"][3] <= y2)
+    if last_text in shown:
+        return True, ""
+    if any(m in shown for m in N_NO_MESSAGES):
+        return False, "row shows the no-messages placeholder instead of the last message"
+    return False, "row does not show the last message: %s" % shown.strip()[:80].replace("\n", " | ")
+
+
+N_OWN_SENDER = ["Вы", "You"]
+N_META_LINE = ["Зашифровано", "Encrypted", "Отправлено", "Sent", "Доставлено", "Delivered",
+               "Прочитано", "Read", "Параметры", "Options", "Нажмите", "Tap", "Редактировано", "Edited"]
+
+
+# purpose: Number of visible own message bubbles that carry no text of their own:
+#   the first line names the own sender and every other line is only status or
+#   hint (encrypted, sent, delivered, tap for details). A reaction that was stored
+#   as a message shows up as exactly this.
+def empty_own_bubbles(nodes):
+    n = 0
+    for node in nodes:
+        if not visible(node) or node["cls"] != "Button":
+            continue
+        lines = [x.strip() for x in node["desc"].split("\n") if x.strip()]
+        if len(lines) < 2 or lines[0] not in N_OWN_SENDER:
+            continue
+        if all(any(m.lower() in x.lower() for m in N_META_LINE) for x in lines[1:]):
+            n += 1
+    return n
+
+
+# purpose: What the server shows for one sender in a room's raw /messages chunk.
+# input: chunk: list of raw events; sender_user: localpart of the sender.
+# output: (plain_reactions, encrypted_from_sender, other_plain_from_sender):
+#   events of type m.reaction (must be 0 in an encrypted room), events of type
+#   m.room.encrypted from the sender, and other cleartext events of the sender.
+def raw_summary(chunk, sender_user):
+    mine = [e for e in chunk if str(e.get("sender", "")).startswith("@" + sender_user + ":")]
+    plain_react = sum(1 for e in chunk if e.get("type") == "m.reaction")
+    enc = sum(1 for e in mine if e.get("type") == "m.room.encrypted")
+    other = sum(1 for e in mine if e.get("type") not in ("m.room.encrypted", "m.reaction")
+                and e.get("type", "").startswith("m.room.message"))
+    return plain_react, enc, other
+
+
+# purpose: Count decrypted reaction events from a sender in a console timeline.
+def reactions_from(events, sender_user):
+    return sum(1 for e in events if e.get("type") == "m.reaction"
+               and str(e.get("sender", "")).startswith("@" + sender_user + ":"))
+
+
+# purpose: Read the counters out of a peer `raw` summary line.
+# output: dict of ints or None when the line is not a raw summary.
+def parse_raw_line(line):
+    m = re.search(r"plain_reactions=(\d+) encrypted_from_sender=(\d+)", line or "")
+    if not m:
+        return None
+    return {"plain_reactions": int(m.group(1)), "encrypted_from_sender": int(m.group(2))}
+
+
+# purpose: Condense `dumpsys package` lines of the notification permission.
+# output: e.g. `granted=false flags=USER_SET|USER_SENSITIVE_WHEN_DENIED`, or
+#   `absent` when the permission is not listed.
+def notif_flags(text):
+    for line in text.splitlines():
+        if "POST_NOTIFICATIONS" in line and "granted=" in line:
+            g = re.search(r"granted=(\w+)", line)
+            f = re.search(r"flags=\[([^\]]*)\]", line)
+            fl = "|".join((f.group(1).split() if f else [])) or "none"
+            return "granted=%s flags=%s" % (g.group(1) if g else "?", fl)
+    return "absent"
+
+
+# purpose: Keep only barechat/sync log lines and drop anything that could carry
+#   a secret. output: text.
+def filter_log(text):
+    out = []
+    for line in text.splitlines():
+        low = line.lower()
+        if "barechat" not in low and "sync" not in low:
+            continue
+        if any(w in low for w in ("access_token", "password", "authorization", "bearer", "secret")):
+            continue
+        out.append(line)
+    return "\n".join(out) + ("\n" if out else "")
+
+
+# purpose: First pid out of `pidof` output; "" when the process is absent.
+def parse_pid(text):
+    m = re.search(r"\d+", text or "")
+    return m.group(0) if m else ""
+
+
+# purpose: Lines of a logcat dump that show the app process dying: a fatal
+#   exception or a native crash signal. A match is a crash, whatever else is alive.
+def crash_lines(text):
+    pats = ("fatal exception", "fatal signal", "sigsegv", "sigabrt", "sigbus", "backtrace:")
+    return [l.strip()[:160] for l in (text or "").splitlines() if any(p in l.lower() for p in pats)]
+
+
+# purpose: Does the screen show the system crash window ("... has stopped" / "isn't responding")?
+def crash_window(nodes):
+    needles = ("keeps stopping", "has stopped", "isn't responding", "постоянно останавлива",
+               "перестало работать", "не отвечает")
+    return any(visible(n) and any(x in (n["text"] + " " + n["desc"]).lower() for x in needles) for n in nodes)
+
+
+# purpose: The own-reaction chip: a visible button with `emoji` that reads as a reaction.
+#   Once a message has a reaction its node is a plain view, so the chip is looked up on
+#   its own, not through the message.
+def own_reaction_chip(nodes, emoji):
+    c = [n for n in nodes if n["cls"] == "Button" and reaction_visible([n], emoji)]
+    return c[0] if c else None
+
+
+SETUP = "setup: "
+
+
+# purpose: Reason text for a step that could not perform its action (not an app failure).
+def setup_failure(why):
+    return SETUP + why
+
+
+# purpose: Is a step reason a setup failure rather than an app failure?
+def is_setup_failure(reason):
+    return reason.startswith(SETUP)
+
+
+# purpose: Must the app be brought back after the redact step? True when the process
+#   is gone or was replaced, or the log shows a crash; the verdict itself is not changed.
+def needs_recovery(pid_before, pid_after, log):
+    b, a = parse_pid(pid_before), parse_pid(pid_after)
+    return (not a) or a != b or bool(crash_lines(log))
+
+
+# purpose: Verdict of the redact-reaction step. pid_before/pid_after: pidof output
+#   taken before and after; log: logcat dump since the step began; nodes: dump after.
+# output: (ok, reason).
+def redact_alive_verdict(pid_before, pid_after, log, nodes, still_shown):
+    b, a = parse_pid(pid_before), parse_pid(pid_after)
+    bad = []
+    if not b:
+        bad.append("no process before the redact")
+    elif not a:
+        bad.append("process died (was pid %s)" % b)
+    elif a != b:
+        bad.append("process restarted (pid %s -> %s)" % (b, a))
+    cl = crash_lines(log)
+    if cl:
+        bad.append("crash in log: " + cl[0])
+    if crash_window(nodes):
+        bad.append("crash window on screen")
+    if still_shown:
+        bad.append("reaction still shown after redact")
+    return (not bad), "; ".join(bad) if bad else "pid %s alive, no crash in log" % a
+
+
+# purpose: Summary of repeated deliveries. rows: (delay_seconds or None for
+#   not delivered within the window, later_delay or None).
+# output: `k/N delivered delays=..s,.. late=..`.
+def repeat_summary(rows):
+    k = sum(1 for d, _ in rows if d is not None)
+    delays = ",".join("%.0fs" % d if d is not None else "none" for d, _ in rows)
+    late = ",".join(("%.0fs" % x) if x is not None else "never" for d, x in rows if d is None) or "-"
+    return "%d/%d delivered delays=%s late=%s" % (k, len(rows), delays, late)
+
+
+# One directory per run: run-<mode>-<UTC stamp>-<pid> under a parent taken from
+# the environment. A run is built in a temporary sibling and moved into its own
+# directory at the end, also when the run fails; nothing of an earlier run is
+# read, overwritten or removed, and a crashed driver leaves no directory
+# behind. The run journal scenario.log is written into the same directory.
+MODES = ("release", "capture")
+RUN_PREFIX = "run-"
+JOURNAL_NAME = "scenario.log"
+
+
+def out_parent(environ):
+    parent = environ.get("SCENARIO_OUT_DIR", "")
+    if not parent:
+        raise SystemExit("scenario: SCENARIO_OUT_DIR is required (parent of run-<mode>-<stamp>-<pid>), not set")
+    return parent
+
+
+def begin_run(parent):
+    os.makedirs(parent, exist_ok=True)
+    work = os.path.join(parent, ".work-%d" % os.getpid())
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    os.chmod(work, 0o700)
+    return work
+
+
+def discard_run(work):
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def run_dir_name(mode, stamp, pid):
+    if mode not in MODES:
+        raise ValueError("unknown mode %r" % (mode,))
+    return "%s%s-%s-%d" % (RUN_PREFIX, mode, stamp, pid)
+
+
+def commit_run(parent, work, mode, stamp=None):
+    if stamp is None:
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    final = os.path.join(parent, run_dir_name(mode, stamp, os.getpid()))
+    if os.path.lexists(final):
+        raise FileExistsError("scenario: run directory already exists: %s" % final)
+    os.rename(work, final)
+    return final
+
+
+# START_RUN_JOURNAL
+# purpose: The run journal: every line the scenario driver prints also lands in
+#   scenario.log inside the run's own directory, so a run directory is
+#   self-contained (journal, steps.tsv, evidence).
+# input: text written to the wrapper; the wrapped stream stays the output.
+# output: every write goes to both the file and the wrapped stream.
+# sideEffects: opens the file for appending; close() flushes and closes it.
+# END_RUN_JOURNAL
+class Tee:
+    def __init__(self, path, stream):
+        self.file = open(path, "a", encoding="utf-8")
+        self.stream = stream
+
+    def write(self, text):
+        self.stream.write(text)
+        return self.file.write(text)
+
+    def flush(self):
+        self.stream.flush()
+        self.file.flush()
+
+    def close(self):
+        try:
+            self.file.flush()
+        finally:
+            self.file.close()
+
+
+def journal_file(work):
+    return os.path.join(work, JOURNAL_NAME)
+
+
+# START_DEVICE_LOCK
+# purpose: One scenario run at a time per device: an exclusive flock on a file
+#   whose path comes from SCENARIO_DEVICE_LOCK (required, no default); the
+#   holder writes its pid and a short description into that file.
+# input: env: mapping with SCENARIO_DEVICE_LOCK and optional SCENARIO_LOCK_WAIT
+#   (seconds, default 0 = refuse at once, else wait at most that long).
+# output: lock_config -> (path, wait, error); acquire_lock -> (fd, None) or
+#   (None, "device busy: lock <path> held by pid N (<what>)"); release_lock.
+# sideEffects: creates the lock file; writes the holder line into it.
+# END_DEVICE_LOCK
+def lock_config(env):
+    path = env.get("SCENARIO_DEVICE_LOCK", "")
+    if not path:
+        return None, 0, "scenario: env SCENARIO_DEVICE_LOCK is not set"
+    raw = env.get("SCENARIO_LOCK_WAIT", "") or "0"
+    try:
+        wait = float(raw)
+        if wait < 0:
+            raise ValueError(raw)
+    except ValueError:
+        return None, 0, "scenario: SCENARIO_LOCK_WAIT must be a number of seconds, got %r" % raw
+    return path, wait, None
+
+
+def lock_holder(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            text = f.read().strip()
+    except OSError:
+        text = ""
+    pid, _, what = text.partition(" ")
+    if not pid.isdigit():
+        return "?", text or "unknown run"
+    return pid, what or "unknown run"
+
+
+def acquire_lock(path, wait, what, sleep=time.sleep, clock=time.monotonic):
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    deadline = clock() + wait
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if clock() >= deadline:
+                os.close(fd)
+                pid, what_held = lock_holder(path)
+                return None, "device busy: lock %s held by pid %s (%s)" % (path, pid, what_held)
+            sleep(min(1.0, max(0.0, deadline - clock())))
+    os.ftruncate(fd, 0)
+    os.write(fd, ("%d %s\n" % (os.getpid(), what)).encode("utf-8"))
+    return fd, None
+
+
+def release_lock(fd):
+    try:
+        os.ftruncate(fd, 0)
+    finally:
+        os.close(fd)  # closing drops the flock
+
+
+_STAMP_RE = re.compile(r"\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}\Z")
+
+
+def stamp_ok(stamp):
+    """True when `stamp` is a device logcat -T time `MM-DD HH:MM:SS.mmm`; empty or an error text is not."""
+    return isinstance(stamp, str) and _STAMP_RE.match(stamp) is not None

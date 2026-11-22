@@ -1,0 +1,24 @@
+# item number -> frame name taken from the live scenario (tool/linux/wl_gates.sh run through
+# wl_scenario.sh); columns: item, frame name without .png, screen. An item that is absent here
+# or whose frame the run did not produce is written as MISSING by ux_pairs.sh. Items with no
+# suitable frame are simply left out; they are 11 (windows-only), 14, 17, 20.
+# A frame may serve several items. Item 15 has two frames in the scenario (14b-del-before-a,
+# 15-del-a); one is mapped, the after-delete frame.
+1	04-list-a	chat list, filter rows
+2	04-list-a	chat list, empty hint
+3	04-list-a	chat list, two locks in the row
+4	04-list-a	chat list, narrow column
+5	04-list-a	chat list, show-only-group-rooms control
+6	05-chat-a	opened chat, room name in the header
+7	05-chat-a	opened chat, header subtitle
+8	08-a-to-b	chat, own message sender label
+9	08-a-to-b	chat, encrypted and delivered marks in the bubble
+10	07-b-to-a	chat, incoming bubble avatar
+12	12-net-up	chat, synchronized strip after reconnect
+13	05-chat-a	chat, composer frame
+15	15-del-a	chat, deleted message
+16	08-hover-a	chat, emoji bar on hover
+18	09-react-a	chat, reaction chip
+19	08-hover-a	chat, reaction hover tooltip
+21	01-start-a	login form, unencrypted connection warning
+22	01-start-a	login form, duplicate header and link alignment

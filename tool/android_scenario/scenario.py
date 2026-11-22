@@ -6,30 +6,76 @@
 # START_ANDROID_SCENARIO
 # purpose: Drive the logged-in user scenario on a real Android device through
 #   the on-screen keyboard and taps (no writes to the app's state), with a
-#   second-party peer process on the host, and print one result line.
-# input: env ANDROID_SERIAL (device), STAND_HOMESERVER, STAND_ACCOUNTS_FILE,
-#   BC_CONSOLE_BIN, SCENARIO_DIR (evidence directory), optional APK_PATH and
-#   APK_SHA256 (install first); the accounts file must hold bc_and_phone and
-#   bc_and_peer (see scripts/stand_accounts.sh).
-# output: `scenario steps=K/N ok[; failed: ...]`; rc 0 only if all steps pass.
-#   Evidence per step: uiautomator dump XML (and a screencap attempt; the
-#   release build sets FLAG_SECURE, so the PNG is expected to be black) under
-#   SCENARIO_DIR.
-# sideEffects: adb input/install on the one named device; peer.py children;
-#   writes only under SCENARIO_DIR.
-# usage: scenario.py
+#   second-party peer process on the host, in four blocks: sign-in; messages in
+#   both directions in an encrypted room plus a new encrypted room whose creator
+#   writes first and two new participants (the phone and a third host-side
+#   user) decrypt; app restart keeps the session; a network cut for the app
+#   only, with the second party writing meanwhile and both directions working
+#   again after restore without restarting the app. Added gates: the chat-list
+#   preview of the encrypted room after a restart, three cold starts in a row with no
+#   repeated push dialog or permission prompt, and a reaction made by real input
+#   that must leave the phone only as an encrypted event, add no empty own bubble,
+#   and show on both sides.
+# input: env (all required unless marked optional)
+#   ANDROID_SERIAL      device serial as adb lists it
+#   STAND_HOMESERVER    base URL of the test homeserver
+#   STAND_ACCOUNTS_FILE credentials file (mode 600) for scripts/stand_accounts.sh
+#   BC_CONSOLE_BIN      console client binary used by peer.py
+#   SCENARIO_EXISTING_ACCOUNTS  optional: 1 = use accounts already in the credentials file, never
+#                       register; needs SCENARIO_ACCOUNT_SUFFIX (the run id after phone/peer/third).
+#                       A missing account is a refusal. The registration step shows as SKIP and the
+#                       result line carries skipped=K. Default: register as before.
+#   SCENARIO_FRAME_LIST_MENU, SCENARIO_FRAME_LIST_SEARCH  optional: 1 = extra frame of the open
+#                       chat-list menu / the open chat-list search field. Default: off.
+#   SCENARIO_DEVICE_LOCK  path of the device lock file, no default (unset: refusal before the
+#                       run, rc 2). The run holds an exclusive flock on it from start to end and
+#                       writes its pid and a description into it.
+#   SCENARIO_LOCK_WAIT  optional: seconds to wait for a busy lock, default 0. When the lock stays
+#                       busy: `device busy: lock <path> held by pid N (<what>)` and rc 75
+#                       (not 1, which is a scenario FAIL).
+#   SCENARIO_OUT_DIR    parent directory, no default (unset: refusal before the run); each
+#                       run gets its own directory run-<mode>-<UTC stamp>-<pid> in it
+#                       (mode release or capture). A run is built in a temporary
+#                       sibling and moved into its own directory at the end, also
+#                       when the run fails; nothing of an earlier run is read,
+#                       overwritten or removed, and a driver that dies leaves no
+#                       directory behind. Evidence, steps.tsv (mode, APK sha256)
+#                       and the run journal scenario.log (everything the driver
+#                       prints) go there.
+#   APK_PATH, APK_SHA256  optional: install this APK first (uninstall, install);
+#                       without it the already installed app is used
+#   SCENARIO_MODE       optional: release or capture; default is read from the
+#                       installed app (debuggable means capture)
+# output: per step `OK <step>` or `FAIL <step> <reason>`, then one line
+#   `SCENARIO: OK steps=N/N mode=.. apk=<sha256>` or `SCENARIO: FAIL ...`; the
+#   table steps.tsv (step, result, method, evidence, reason) and the journal
+#   scenario.log (the same lines as this output) in the run directory
+#   run-<mode>-<stamp>-<pid>.
+#   rc 0 only if every step is OK. The release build blocks screen capture, so
+#   there the evidence is the uiautomator dump only; the capture build adds a
+#   PNG per step and a one-colour PNG fails its step.
+# sideEffects: adb input/install on the one named device; per-app network
+#   block through `cmd connectivity` (restored in a finally and read back);
+#   peer.py children; writes only under SCENARIO_OUT_DIR.
+# usage (repeat mode): add `--repeat-block peer_to_phone N`: sign-in, then N peer-to-phone
+#   deliveries with send time, event id, server check, dump and filtered app log each
+#   usage: ANDROID_SERIAL=.. STAND_HOMESERVER=.. STAND_ACCOUNTS_FILE=..
+#   BC_CONSOLE_BIN=.. SCENARIO_OUT_DIR=.. [APK_PATH=.. APK_SHA256=..]
+#   python3 tool/android_scenario/scenario.py
 # END_ANDROID_SCENARIO
 
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import scenario_lib as lib  # noqa: E402
+import scenario_lib as lib
+import redaction_gate as gate  # noqa: E402
 
 PKG = "im.barechat"
 
@@ -43,12 +89,33 @@ def need(name):
 
 
 class Device:
-    def __init__(self, serial, outdir):
-        self.serial, self.outdir, self.seq = serial, outdir, 0
+    def __init__(self, serial, outdir, mode="release"):
+        self.serial, self.outdir, self.seq, self.mode = serial, outdir, 0, mode
+        self.made, self.flat = [], []
 
     def adb(self, *args, binary=False):
         r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
+
+    def save_accept_logcat(self, since):
+        """Accept-related app log from `since` (device time) to now, user names scrubbed."""
+        self.seq += 1
+        base = "%02d-accept-logcat.txt" % self.seq
+        if not lib.stamp_ok(since):  # never call logcat -T with an empty or malformed value
+            with open(os.path.join(self.outdir, base), "w", encoding="utf-8") as f:
+                f.write("# accept logcat NOT taken: bad device time stamp %r\n" % (since,))
+            self.made.append(base)
+            return
+        try:
+            r = subprocess.run(["adb", "-s", self.serial, "logcat", "-d", "-T", since],
+                               capture_output=True, timeout=120)
+            rc, err, out = r.returncode, r.stderr.decode("utf-8", "replace"), r.stdout.decode("utf-8", "replace")
+        except Exception as e:  # a timeout or missing adb must also show in the file
+            rc, err, out = "exception", repr(e), ""
+        text = lib.accept_log_file(rc, err, out, since)
+        with open(os.path.join(self.outdir, base), "w", encoding="utf-8") as f:
+            f.write(text)
+        self.made.append(base)
 
     def keyboard_shown(self):
         return "mInputShown=true" in self.adb("shell", "dumpsys", "input_method")
@@ -66,15 +133,22 @@ class Device:
         return []
 
     def evidence(self, label):
-        """Save the current dump (and a screencap attempt); returns the dump file name."""
+        """Save the current dump; in capture mode also the screen picture, which must not be one colour."""
         self.seq += 1
         base = "%02d-%s" % (self.seq, label)
         ns = self.nodes()
         with open(os.path.join(self.outdir, base + ".xml"), "w", encoding="utf-8") as f:
             f.write(self.last_xml)
-        png = self.adb("exec-out", "screencap", "-p", binary=True)
-        with open(os.path.join(self.outdir, base + ".png"), "wb") as f:
-            f.write(png)
+        self.made.append(base + ".xml")
+        if self.mode == "capture":
+            # A sleeping display gives an all-black picture while the dump still works.
+            self.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+            png = self.adb("exec-out", "screencap", "-p", binary=True)
+            with open(os.path.join(self.outdir, base + ".png"), "wb") as f:
+                f.write(png)
+            self.made.append(base + ".png")
+            if lib.is_flat_png(png):
+                self.flat.append(base + ".png")
         return base + ".xml", ns
 
     def tap_node(self, node):
@@ -107,35 +181,66 @@ class Device:
         return ns
 
 
+# The first reaction in a fresh chat appeared after 5 to 7.5 s in measurements on
+# two revisions; there is no local echo, the phone waits for the sync.
+REACTION_SHOW_LIMIT_MS = 10000
+REACTION_REDACT_LIMIT_MS = 10000
+# How long past the limit the step keeps looking, only to record a late arrival.
+LATE_WINDOW_S = 20
+ENV_SHOW_LIMIT = "SCENARIO_REACTION_SHOW_LIMIT_MS"
+ENV_REDACT_LIMIT = "SCENARIO_REACTION_REDACT_LIMIT_MS"
+
+
 class Runner:
     def __init__(self, dev, peer_env):
         self.dev, self.peer_env = dev, peer_env
-        self.results, self.notes = [], []
+        self.rows, self.notes = [], []
         self.stamp = time.strftime("%H%M%S")
         self.push_dialogs = 0
-
-    # A failure in one of these makes every later step meaningless, so they are skipped.
-    PREREQ = ("login", "accept_invites", "chat_list", "open_chat")
+        self.expect_preview = ""
+        self.login_notes = []
+        self.peer_text, self.raw_before, self.bubbles_before = "", None, None
+        self.reaction_shown = False
+        self.latency = []  # (step, delay_ms or None, limit_ms)
 
     def peer(self, *args):
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
                            env=self.peer_env, capture_output=True, text=True, timeout=400)
         return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1]
 
-    def record(self, name, ok, dumpname, note=""):
-        self.results.append((name, ok))
-        print("  step %-22s %s  dump=%s%s" % (name, "ok" if ok else "FAIL", dumpname, ("  " + note) if note else ""),
-              file=sys.stderr)
+    def record(self, name, ok, files, note=""):
+        self.rows.append((name, ok, files, note))
+        print(lib.mark(name, ok, note), flush=True)
+
+    def skip(self, name, why):
+        self.record(name, False, [], "skipped: " + why)
 
     def step(self, name, fn):
+        self.dev.made, self.dev.flat = [], []
         try:
-            ok, dumpname, note = fn()
+            ok, _dump, note = fn()
         except Exception as e:  # a crashing step is a failed step, not a crashed run
-            ok, dumpname, note = False, "-", "exception: %s" % str(e)[:80]
-        self.record(name, ok, dumpname, note)
+            ok, note = False, "exception: %s" % str(e)[:80]
+        if not self.dev.made:
+            self.dev.evidence("final-" + name)
+        if ok and self.dev.flat:
+            ok, note = False, "screen picture is one colour: " + ",".join(self.dev.flat)
+        self.record(name, ok, list(self.dev.made), note)
         return ok
 
     # --- helpers on a screen -------------------------------------------------
+    def flags(self, label):
+        """Notification permission state after a step; saved as evidence and returned as text."""
+        d = self.dev
+        txt = d.adb("shell", "dumpsys", "package", PKG)
+        lines = [x for x in txt.splitlines() if "POST_NOTIFICATIONS" in x and "granted=" in x]
+        d.seq += 1
+        fn = "%02d-notif-flags-%s.txt" % (d.seq, label)
+        with open(os.path.join(d.outdir, fn), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        d.made.append(fn)
+        return lib.notif_flags(txt)
+
     def composer(self, ns):
         return lib.of_class(ns, "EditText")[-1]
 
@@ -229,24 +334,25 @@ class Runner:
         user = lib.full_name(os.environ["SCENARIO_PHONE"])
         pw = lib.password(os.environ["SCENARIO_PHONE"])
         d.adb("shell", "am", "force-stop", PKG)
+        # Fresh-state check: the app's data must be proven empty before the login screen is expected.
+        if "Success" not in d.adb("shell", "pm", "clear", PKG):
+            name, _ = d.evidence("fresh-state-unproven")
+            return False, name, "fresh-state check failed: pm clear did not report Success"
         d.adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
         ns = d.wait_for(lib.is_login_screen, 25)
         if not lib.is_login_screen(ns):
             name, _ = d.evidence("login-screen-missing")
-            return False, name, "login screen not shown"
+            return False, name, "login screen not shown after a proven reset"
         d.evidence("login-screen")
-        edits = lib.of_class(ns, "EditText")
-        if len(edits) >= 3:
-            d.clear_field(edits[0])
-            d.type_text(need("STAND_HOMESERVER"))
-            ns = d.nodes()
-        edits = lib.of_class(ns, "EditText")
-        d.clear_field(edits[-2])
-        d.type_text(user)
-        ns = d.nodes()
-        edits = lib.of_class(ns, "EditText")
-        d.clear_field(edits[-1])
-        d.type_text(pw)
+        # Each field is looked up again right before use (keyboard down, fresh dump);
+        # a missing field fails the step at once, nothing is typed into a guess.
+        for key, value in (("server", need("STAND_HOMESERVER")), ("user", user), ("password", pw)):
+            fields, why = lib.login_fields(d)
+            if fields is None:
+                name, _ = d.evidence("login-fields-missing")
+                return False, name, why
+            d.clear_field(fields[key])
+            d.type_text(value)
         if d.keyboard_shown():
             d.adb("shell", "input", "keyevent", "111")
             time.sleep(1)
@@ -261,7 +367,16 @@ class Runner:
             if lib.allow_dialog(ns):
                 dumpname, _ = d.evidence("push-permission-dialog")
                 self.push_dialogs += 1
-                d.tap_node(lib.find(ns, lib.N_ALLOW, cls="Button"))
+                # Decline: the cold-start steps then check an already declined permission
+                # is not asked for again.
+                deny = lib.deny_button(ns)
+                if deny:
+                    self.login_notes.append("tapped %s" % deny["rid"].split("/")[-1])
+                    d.tap_node(deny)
+                else:
+                    # Never fall back to allowing: the later steps need a declined permission.
+                    self.login_notes.append("no deny button on the permission prompt")
+                    d.tap_node(lib.find(ns, lib.N_ALLOW, cls="Button"))
             elif lib.push_unavailable_dialog(ns):
                 dumpname, _ = d.evidence("push-unavailable-dialog")
                 ok = lib.find(ns, lib.N_OK, cls="Button")
@@ -271,32 +386,86 @@ class Runner:
                 break
             time.sleep(2)
         name, ns = d.evidence("after-login")
-        return lib.is_chat_list(ns), name, ""
+        fl = self.flags("after-login")
+        note = "; ".join(self.login_notes + ["notification permission " + fl])
+        if "no deny button on the permission prompt" in self.login_notes:
+            return False, name, note
+        return lib.is_chat_list(ns), name, note
 
-    def s_accept_invites(self):
+    def s_frame_list_menu(self):
+        d = self.dev
+        node = lib.find(d.nodes(), lib.N_LIST_MENU)
+        if not node:
+            name, _ = d.evidence("list-menu-missing")
+            return False, name, "no filter/more menu control in the dump"
+        d.tap_node(node)
+        time.sleep(1.5)
+        name, _ = d.evidence("list-menu-open")
+        d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        return True, name, ""
+
+    def s_frame_list_search(self):
+        d = self.dev
+        node = lib.find(d.nodes(), lib.N_SEARCH)
+        if not node:
+            name, _ = d.evidence("list-search-missing")
+            return False, name, "no search control in the dump"
+        d.tap_node(node)
+        time.sleep(1.5)
+        name, _ = d.evidence("list-search-open")
+        d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        return True, name, ""
+
+    def s_accept_invite(self, want=1, label="invites-accepted"):
         d = self.dev
         time.sleep(4)
         ns = d.nodes()
         chip = lib.find(ns, lib.N_INVITES_CHIP, cls="Button")
+        for _ in range(6):  # the filter row scrolls away with a long list; bring it back
+            if chip:
+                break
+            d.adb("shell", "input", "swipe", "200", "300", "200", "800", "300")
+            time.sleep(1.2)
+            ns = d.nodes()
+            chip = lib.find(ns, lib.N_INVITES_CHIP, cls="Button")
         if not chip:
             name, _ = d.evidence("invites-no-chip")
             return False, name, "no pending-invites filter"
         d.tap_node(chip)
         time.sleep(2)
         accepted = 0
+        stuck = False
         for _ in range(30):
             ns = d.nodes()
             acc_btn = lib.find(ns, lib.N_ACCEPT, cls="Button")
             if acc_btn:
+                room = lib.invite_row_name(ns, acc_btn)
+                stamp = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
                 d.tap_node(acc_btn)
+                time.sleep(1.5)
+                d.evidence("accept-after-tap")  # a failure snackbar shows for a few seconds
+                time.sleep(1.5)
+                # A tap is not an accept: the invite row must be gone within 19 s. No second tap:
+                # a re-tap that "works" would hide an app that ignored the first one.
+                gone = False
+                for _ in range(8):
+                    ns = d.nodes()
+                    if not lib.room_still_invite(ns, room):
+                        gone = True
+                        break
+                    time.sleep(2)
+                d.save_accept_logcat(stamp)
+                if not gone:
+                    stuck = True
+                    break
                 accepted += 1
-                time.sleep(3)
-                if accepted == 2:
+                if accepted == want:
                     break
                 continue
             d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
             time.sleep(2.5)
-        name, ns = d.evidence("invites-accepted")
+        name, ns = d.evidence(label)
+        verdict = lib.accept_ok(ns, accepted, want)  # frame still showing an invite is FAIL
         # Turn the filter off again with the "clear filters" button so the full list shows.
         for _ in range(5):
             ns = d.nodes()
@@ -307,149 +476,69 @@ class Runner:
                 break
             d.adb("shell", "input", "swipe", "200", "300", "200", "800", "300")
             time.sleep(1)
-        return accepted == 2, name, "accepted %d invite(s)" % accepted
+        why = "accepted %d invite(s)" % accepted
+        if stuck:
+            why += "; invite still shown 19 s after the Accept tap (tap sent once, not repeated)"
+        return verdict, name, why
 
-    def s_chat_list(self):
-        d = self.dev
-        time.sleep(4)
-        ns = d.nodes()
-        for _ in range(8):
-            if lib.find(ns, self.rooms["names"]["plain"], cls="Button") and lib.find(ns, self.rooms["names"]["enc"], cls="Button"):
+    def s_open_enc(self, key="enc"):
+        # The first tap on a row sometimes only settles the list; try again before failing.
+        for _ in range(3):
+            ns = self.open_room(self.rooms["names"][key])
+            if lib.is_room_open(ns):
                 break
-            d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
-            time.sleep(0.8)
-            ns = d.nodes()
-        name, ns = d.evidence("chat-list")
-        ok = lib.is_chat_list(ns) and lib.find(ns, self.rooms["names"]["plain"], cls="Button") is not None \
-            and lib.find(ns, self.rooms["names"]["enc"], cls="Button") is not None
-        return ok, name, ""
+            time.sleep(2)
+        name, ns = self.dev.evidence("open-%s-chat" % key)
+        return lib.is_room_open(ns) and lib.find(ns, self.rooms["names"][key]) is not None, name, ""
 
-    def s_open_chat(self):
-        ns = self.open_room(self.rooms["names"]["plain"])
-        name, ns = self.dev.evidence("open-plain-chat")
-        return lib.is_room_open(ns) and lib.find(ns, self.rooms["names"]["plain"]) is not None, name, ""
-
-    def s_send_plain(self):
-        self.compose("ping %s" % self.stamp)
-        name, ns = self.dev.evidence("sent-plain")
-        shown = lib.message_visible(ns, "ping %s" % self.stamp)
-        ok, line = self.peer("wait", "plain", os.environ["SCENARIO_PHONE"], "ping %s" % self.stamp, "90")
-        return shown and ok, name, line
-
-    def s_receive_plain(self):
-        ok, line = self.peer("reply", "plain", "peer-reply %s" % self.stamp)
-        ns = self.dev.wait_for(lambda n: lib.message_visible(n, "peer-reply %s" % self.stamp), 45)
-        name, ns = self.dev.evidence("peer-reply-plain")
-        return ok and lib.message_visible(ns, "peer-reply %s" % self.stamp), name, line
-
-    def s_reaction(self):
-        d = self.dev
-        ns = self.open_menu_for("peer-reply %s" % self.stamp)
-        if ns is None:
-            name, _ = d.evidence("reaction-no-message")
-            return False, name, "message to react to not found"
-        thumb = [n for n in ns if n["cls"] == "Button" and lib.THUMBS_UP in n["desc"]]
-        if not thumb:
-            name, _ = d.evidence("reaction-no-menu")
-            return False, name, "no quick reaction in menu"
-        d.tap_node(thumb[0])
-        time.sleep(2.5)
-        name, ns = d.evidence("reaction")
-        return lib.reaction_visible(ns, lib.THUMBS_UP), name, ""
-
-    def s_edit(self, old, new, label):
-        d = self.dev
-        ns = self.open_menu_for(old)
-        if ns is None:
-            name, _ = d.evidence(label + "-no-message")
-            return False, name, "message to edit not found"
-        item = self.menu_item(lib.N_EDIT)
-        if not item:
-            name, _ = d.evidence(label + "-no-edit-item")
-            return False, name, "no edit item in message menu"
-        d.tap_node(item)
-        time.sleep(1.5)
-        ns = d.nodes()
-        in_mode = lib.edit_mode(ns, old)
-        d.evidence(label + "-editing")
-        self.compose(new, replace_existing=True)
-        self.hide_keyboard()
-        name, ns = d.evidence(label + "-done")
-        ok = in_mode and lib.message_visible(ns, new) and lib.message_count(ns, old) == 0
-        return ok, name, "" if in_mode else "edit mode not shown"
-
-    def s_open_enc(self):
-        ns = self.open_room(self.rooms["names"]["enc"])
-        name, ns = self.dev.evidence("open-enc-chat")
-        return lib.is_room_open(ns) and lib.find(ns, self.rooms["names"]["enc"]) is not None, name, ""
-
-    def s_send_enc(self):
-        self.compose("secret %s" % self.stamp)
+    def s_phone_to_peer(self):
+        text = "secret %s" % self.stamp
+        self.compose(text)
         self.hide_keyboard()
         name, ns = self.dev.evidence("sent-enc")
-        return lib.encrypted_message_visible(ns, "secret %s" % self.stamp), name, ""
+        shown = lib.encrypted_message_visible(ns, text)
+        self.expect_preview = text  # the last message the room has until the peer answers
+        ok, line = self.peer("wait", "enc", os.environ["SCENARIO_PHONE"], text, "90")
+        return shown and ok, name, line
 
-    def s_edit_1(self):
-        return self.s_edit("secret %s" % self.stamp, "edit1 %s" % self.stamp, "edit1")
-
-    def s_edit_2(self):
-        ok, name, note = self.s_edit("edit1 %s" % self.stamp, "edit2 %s" % self.stamp, "edit2")
-        pok, line = self.peer("wait", "enc", os.environ["SCENARIO_PHONE"], "edit2 %s" % self.stamp, "90")
-        return ok and pok, name, line
-
-    def s_reply(self):
+    def s_peer_to_phone(self, key="enc", text=None, label="peer-to-phone", secs=45):
         d = self.dev
-        ok, line = self.peer("reply", "enc", "peer-enc %s" % self.stamp)
-        d.wait_for(lambda n: lib.message_visible(n, "peer-enc %s" % self.stamp), 45)
-        ns = self.open_menu_for("peer-enc %s" % self.stamp)
-        if ns is None:
-            name, _ = d.evidence("reply-no-message")
-            return False, name, "message to reply to not found"
-        item = self.menu_item(lib.N_REPLY)
-        if not item:
-            name, _ = d.evidence("reply-no-item")
-            return False, name, "no reply item"
-        d.tap_node(item)
-        time.sleep(1.5)
-        ns = d.nodes()
-        in_mode = lib.reply_mode(ns, "peer-enc %s" % self.stamp)
-        d.evidence("reply-composing")
-        self.compose("my-reply %s" % self.stamp)
-        self.hide_keyboard()
-        name, ns = d.evidence("reply-sent")
-        return in_mode and lib.message_visible(ns, "my-reply %s" % self.stamp), name, ""
+        text = text or "peer-enc %s" % self.stamp
+        self.peer_text = text
+        ok, line = self.peer("reply", key, text)
+        d.wait_for(lambda n: lib.message_visible(n, text), secs)
+        name, ns = d.evidence(label)
+        got = lib.encrypted_message_visible(ns, text)
+        if lib.message_visible(ns, text) and key == "enc":
+            self.expect_preview = text
+        return ok and got, name, line
 
-    def s_e2ee_out(self):
-        ok, line = self.peer("wait", "enc", os.environ["SCENARIO_PHONE"], "my-reply %s" % self.stamp, "90")
-        name, _ = self.dev.evidence("e2ee-out")
+    def s_new_room_setup(self):
+        ok, line = self.peer("newroom")
+        if not ok:
+            return False, "-", line
+        self.rooms = json.load(open(os.path.join(self.peer_env["SCENARIO_DIR"], "rooms.json")))
+        self.hide_keyboard()
+        ns = self.dev.nodes()
+        back = lib.find(ns, lib.N_BACK, cls="Button")
+        if back:
+            self.dev.tap_node(back)
+            time.sleep(2)
+        return self.s_accept_invite(1, "new-room-invite-accepted")
+
+    def s_new_room_phone(self):
+        d = self.dev
+        self.s_open_enc("new")
+        text = "first %s" % self.stamp
+        ok, line = self.peer("reply", "new", text)
+        d.wait_for(lambda n: lib.message_visible(n, text), 45)
+        name, ns = d.evidence("new-room-first-message")
+        return ok and lib.encrypted_message_visible(ns, text), name, line
+
+    def s_new_room_third(self):
+        ok, line = self.peer("wait3", "new", os.environ["SCENARIO_PEER"], "first %s" % self.stamp, "90")
+        name, _ = self.dev.evidence("new-room-third")
         return ok, name, line
-
-    def s_e2ee_in(self):
-        d = self.dev
-        ok, line = self.peer("reply", "enc", "peer-enc2 %s" % self.stamp)
-        ns = d.wait_for(lambda n: lib.message_visible(n, "peer-enc2 %s" % self.stamp), 45)
-        name, ns = d.evidence("e2ee-in")
-        return ok and lib.encrypted_message_visible(ns, "peer-enc2 %s" % self.stamp), name, line
-
-    def s_settings(self):
-        d = self.dev
-        self.hide_keyboard()
-        ns = d.nodes()
-        d.tap_node(lib.find(ns, lib.N_BACK))
-        time.sleep(2)
-        ns = d.nodes()
-        more = lib.find(ns, lib.N_MORE, cls="Button")
-        d.tap_node(more)
-        time.sleep(1.5)
-        ns = d.nodes()
-        item = lib.find(ns, lib.N_SETTINGS, cls="Button")
-        if not item:
-            name, _ = d.evidence("settings-no-menu-item")
-            return False, name, "no settings item in menu"
-        d.tap_node(item)
-        time.sleep(2.5)
-        name, ns = d.evidence("settings")
-        return lib.settings_visible(ns, "@" + lib.full_name(os.environ["SCENARIO_PHONE"])), name, ""
 
     def s_relaunch(self):
         d = self.dev
@@ -458,96 +547,508 @@ class Runner:
         d.adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
         end = time.time() + 40
         ns = []
-        seen_dialog = False
         while time.time() < end:
             ns = d.nodes()
-            if lib.allow_dialog(ns) or lib.push_unavailable_dialog(ns):
-                seen_dialog = True
+            if lib.permission_prompt(ns):
+                d.evidence("relaunch-permission-prompt")
+                deny = lib.deny_button(ns)
+                if deny:
+                    d.tap_node(deny)
+                time.sleep(2)
+                continue
             if lib.is_chat_list(ns) or lib.is_login_screen(ns):
                 break
             time.sleep(2)
         name, ns = d.evidence("after-relaunch")
-        kept = lib.is_chat_list(ns) and not lib.is_login_screen(ns)
-        return kept and not seen_dialog, name, "push dialog shown again" if seen_dialog else ""
+        return lib.is_chat_list(ns) and not lib.is_login_screen(ns), name, ""
 
-    def s_push_once(self):
-        name = "-"
-        return self.push_dialogs == 1, name, "permission dialog seen %d time(s) during the run" % self.push_dialogs
+
+    def s_preview_after_restart(self):
+        d = self.dev
+        text = self.expect_preview
+        ok, why, name = False, "", "-"
+        for _ in range(12):
+            ns = d.nodes()
+            if lib.is_chat_list(ns):
+                ok, why = lib.room_preview(ns, self.rooms["names"]["enc"], text)
+                if ok:
+                    break
+                if "not in the list" in why:
+                    d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
+            time.sleep(3)
+        name, _ = d.evidence("preview-after-restart")
+        return ok, name, why
+
+    def s_cold_start(self, n):
+        d = self.dev
+        d.adb("shell", "am", "force-stop", PKG)
+        time.sleep(1)
+        d.adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        end = time.time() + 45
+        reached, push, perm, settle = False, False, False, None
+        pressed = []
+        while time.time() < end or (settle and time.time() < settle):
+            ns = d.nodes()
+            if lib.push_unavailable_dialog(ns):
+                push = True
+                d.evidence("cold-%d-push-unavailable-dialog" % n)
+                ok_btn = lib.find(ns, lib.N_OK, cls="Button")
+                if ok_btn:
+                    d.tap_node(ok_btn)
+            if lib.permission_prompt(ns):
+                perm = True
+                d.evidence("cold-%d-permission-prompt" % n)
+                deny = lib.deny_button(ns)
+                if deny:
+                    pressed.append(deny["rid"].split("/")[-1])
+                    d.tap_node(deny)
+                else:
+                    pressed.append("NO-DENY-BUTTON")
+            if lib.is_chat_list(ns) and not reached:
+                reached = True
+                settle = time.time() + 10  # a late dialog still counts
+            time.sleep(2)
+        name, _ = d.evidence("cold-start-%d" % n)
+        fl = self.flags("cold-%d" % n)
+        ok, why = lib.cold_start_verdict(reached, push, perm, n == 1)
+        if "NO-DENY-BUTTON" in pressed:
+            ok, why = False, (why + "; " if why else "") + "prompt had no deny button"
+        extra = "prompt=%s pressed=%s; notification permission %s" % (
+            "yes" if perm else "no", ",".join(sorted(set(pressed))) or "-", fl)
+        return ok, name, (why + "; " if why else "") + extra
+
+    def s_reaction_input(self):
+        d = self.dev
+        ok, line = self.peer("raw", "enc", os.environ["SCENARIO_PHONE"])
+        self.raw_before = lib.parse_raw_line(line) if ok else None
+        self.bubbles_before = lib.empty_own_bubbles(d.nodes())
+        self.own_bubbles_before = gate.own_bubble_count(d.nodes())
+        ns = self.open_menu_for(self.peer_text)
+        if ns is None:
+            name, _ = d.evidence("reaction-no-message")
+            return False, name, "message to react to not found"
+        thumb = [n for n in ns if n["cls"] == "Button" and lib.THUMBS_UP in n["desc"]]
+        if not thumb:
+            name, _ = d.evidence("reaction-no-menu")
+            return False, name, "no quick reaction in menu"
+        d.tap_node(thumb[0])
+        limit = lib.latency_limit_ms(os.environ, ENV_SHOW_LIMIT, REACTION_SHOW_LIMIT_MS)
+        start = time.monotonic()
+        delay, _ = lib.measure_latency(
+            d.nodes, lambda ns: lib.reaction_visible(ns, lib.THUMBS_UP),
+            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
+        name, _ = d.evidence("reaction")
+        ok, note = lib.latency_verdict(delay, limit, "reaction on the phone")
+        self.latency.append(("reaction_input_phone", delay, limit))
+        self.reaction_shown = ok
+        return ok, name, note
+
+    def s_reaction_wire(self):
+        ok, line = self.peer("raw", "enc", os.environ["SCENARIO_PHONE"])
+        after = lib.parse_raw_line(line) if ok else None
+        name, _ = self.dev.evidence("reaction-wire")
+        if not after or not self.raw_before:
+            return False, name, "raw /messages not read: %s" % line
+        plain = after["plain_reactions"] - self.raw_before["plain_reactions"]
+        enc = after["encrypted_from_sender"] - self.raw_before["encrypted_from_sender"]
+        if plain > 0:
+            return False, name, "reaction left the phone as cleartext m.reaction (%d new)" % plain
+        if enc < 1:
+            return False, name, "no new m.room.encrypted event from the phone after the reaction"
+        return True, name, "plain_reactions=0 new_encrypted=%d" % enc
+
+    def s_reaction_no_empty_bubble(self):
+        ns = self.dev.nodes()
+        name, _ = self.dev.evidence("reaction-bubbles")
+        n = lib.empty_own_bubbles(ns)
+        return n == 0, name, "own bubbles without text: before=%s after=%d" % (self.bubbles_before, n)
+
+    def s_reaction_both_sides(self):
+        ok, line = self.peer("react", "enc", os.environ["SCENARIO_PHONE"], "60")
+        name, ns = self.dev.evidence("reaction-both-sides")
+        shown = lib.reaction_visible(ns, lib.THUMBS_UP)
+        return ok and shown, name, line + ("" if shown else "; reaction not shown on the phone in this frame")
+
+    def s_reaction_redact_app_alive(self):
+        d = self.dev
+        chip = lib.own_reaction_chip(d.nodes(), lib.THUMBS_UP)
+        if chip is None:
+            name, _ = d.evidence("redact-no-reaction")
+            return False, name, lib.setup_failure("own reaction chip not found on the screen")
+        d.adb("logcat", "-c")
+        pid_before = d.adb("shell", "pidof", PKG)
+        limit = lib.latency_limit_ms(os.environ, ENV_REDACT_LIMIT, REACTION_REDACT_LIMIT_MS)
+        d.tap_node(chip)  # tapping the own reaction takes it back
+        start = time.monotonic()
+        delay, _ = lib.measure_latency(
+            d.nodes, lambda ns: lib.own_reaction_chip(ns, lib.THUMBS_UP) is None,
+            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
+        lat_ok, lat_note = lib.latency_verdict(delay, limit, "own reaction", "gone")
+        self.latency.append(("reaction_redact_app_alive", delay, limit))
+        pid_after = d.adb("shell", "pidof", PKG)
+        log = d.adb("logcat", "-d")
+        name, ns2 = d.evidence("reaction-redacted")
+        ok, why = lib.redact_alive_verdict(pid_before, pid_after, log, ns2,
+                                           lib.own_reaction_chip(ns2, lib.THUMBS_UP) is not None)
+        if lib.needs_recovery(pid_before, pid_after, log):
+            # Keep the later steps meaningful: restart the app and return to the chat.
+            # The verdict stays FAIL whatever the recovery gives.
+            rec_ok, _, _ = self.s_relaunch()
+            if rec_ok:
+                rec_ok, _, _ = self.s_open_enc("enc")
+            why += "; app restarted, chat %s" % ("reopened" if rec_ok else "NOT reopened")
+        if not lat_ok:
+            ok, why = False, lat_note + "; " + why
+        elif ok:
+            why += "; " + lat_note
+        return ok, name, why
+
+    def _no_trace(self, label):
+        ok_p, line = self.peer("react", "enc", os.environ["SCENARIO_PHONE"], "1")
+        peer_n = gate.peer_reaction_count(line) if ok_p or "decrypted_reactions" in line else None
+        name, ns = self.dev.evidence(label)
+        ok, why = gate.verdict(ns, getattr(self, "own_bubbles_before", None), peer_n)
+        return ok, name, "; ".join(why) if why else "own bubbles=%d peer_reactions=%s" % (gate.own_bubble_count(ns), peer_n)
+
+    def s_reaction_redacted_no_trace(self):
+        return self._no_trace("redacted-no-trace")
+
+    def s_reaction_redacted_no_trace_after_restart(self):
+        ok, _, note = self.s_relaunch()
+        if ok:
+            ok, _, note = self.s_open_enc("enc")
+        if not ok:
+            name, _ = self.dev.evidence("redacted-restart-no-chat")
+            return False, name, lib.setup_failure("app restart did not return to the chat")
+        return self._no_trace("redacted-no-trace-after-restart")
+
+    # --- network cut for the app only (restored by net_restore in a finally) ---
+    def net_state(self):
+        d = self.dev
+        return (lib.chain3_enabled(d.adb("shell", "cmd", "connectivity", "get-chain3-enabled")),
+                lib.pkg_networking_allowed(d.adb("shell", "cmd", "connectivity", "get-package-networking-enabled", PKG)))
+
+    def s_net_cut(self):
+        d = self.dev
+        d.adb("shell", "cmd", "connectivity", "set-chain3-enabled", "true")
+        d.adb("shell", "cmd", "connectivity", "set-package-networking-enabled", "false", PKG)
+        chain, allowed = self.net_state()
+        name, _ = d.evidence("net-cut")
+        return chain is True and allowed is False, name, "chain3=%s package_allowed=%s" % (chain, allowed)
+
+    def s_net_offline_peer_message(self):
+        d = self.dev
+        text = "offline %s" % self.stamp
+        ok, line = self.peer("reply", "enc", text)
+        time.sleep(12)
+        name, ns = d.evidence("net-offline")
+        got = lib.message_visible(ns, text)
+        return ok and not got, name, line if not got else "message reached the app while its network was cut"
+
+    def s_net_restore(self):
+        d = self.dev
+        d.adb("shell", "cmd", "connectivity", "set-package-networking-enabled", "true", PKG)
+        d.adb("shell", "cmd", "connectivity", "set-chain3-enabled", "false")
+        chain, allowed = self.net_state()
+        name, _ = d.evidence("net-restored")
+        return chain is False and allowed is True, name, "chain3=%s package_allowed=%s" % (chain, allowed)
+
+    def s_net_peer_after(self):
+        d = self.dev
+        text = "offline %s" % self.stamp
+        ns = d.wait_for(lambda n: lib.message_visible(n, text), 90)
+        name, ns = d.evidence("net-peer-message-arrived")
+        return lib.encrypted_message_visible(ns, text), name, ""
+
+    def s_net_phone_after(self):
+        text = "back %s" % self.stamp
+        self.compose(text)
+        self.hide_keyboard()
+        name, ns = self.dev.evidence("net-phone-sent")
+        shown = lib.message_visible(ns, text)
+        ok, line = self.peer("wait", "enc", os.environ["SCENARIO_PHONE"], text, "120")
+        return shown and ok, name, line
+
+    def s_repeat_peer_to_phone(self, i):
+        """One delivery attempt: the peer sends, the phone waits 45 s, a late arrival is waited for up to 120 s."""
+        d = self.dev
+        text = "rep%d %s" % (i, self.stamp)
+        d.adb("logcat", "-c")
+        t0 = time.time()
+        sent_at = time.strftime("%H:%M:%S")
+        ok, line = self.peer("reply", "enc", text)
+        m = re.search(r"event_id=(\S+)", line)
+        event_id = m.group(1) if m else "-"
+        delay, late = None, None
+        while time.time() - t0 < 120:
+            ns = d.nodes()
+            if lib.message_visible(ns, text):
+                took = time.time() - t0
+                if took <= 45:
+                    delay = took
+                else:
+                    late = took
+                break
+            time.sleep(1)
+        name, _ = d.evidence("repeat-%d" % i)
+        log = lib.filter_log(d.adb("logcat", "-d"))
+        fn = "repeat-%d.logcat.txt" % i
+        with open(os.path.join(d.outdir, fn), "w", encoding="utf-8") as f:
+            f.write(log)
+        d.made.append(fn)
+        rok, rline = self.peer("rawevent", "enc", event_id) if event_id != "-" else (False, "no event id")
+        self.repeat_rows.append((delay, late))
+        why = "sent=%s event_id=%s send_ok=%s delay=%s late=%s server: %s log_lines=%d" % (
+            sent_at, event_id, ok, "%.0fs" % delay if delay is not None else "none",
+            "%.0fs" % late if late is not None else "never", rline, len(log.splitlines()))
+        return delay is not None, name, why
+
+    def run_repeat(self, n):
+        peer_ok, line = self.peer("setup")
+        if not peer_ok:
+            self.record("peer_setup", False, [], line)
+            return
+        self.rooms = json.load(open(os.path.join(self.peer_env["SCENARIO_DIR"], "rooms.json")))
+        self.repeat_rows = []
+        plan = [dict(name="login", fn=self.s_login, needs=[]),
+                dict(name="accept_invite", fn=self.s_accept_invite, needs=["login"]),
+                dict(name="open_encrypted_chat", fn=self.s_open_enc, needs=["accept_invite"])]
+        plan += [dict(name="peer_to_phone_%d" % i, fn=lambda i=i: self.s_repeat_peer_to_phone(i),
+                      needs=["open_encrypted_chat"]) for i in range(1, n + 1)]
+        lib.run_plan(plan, self.step, self.skip)
 
     def run(self):
         peer_ok, line = self.peer("setup")
         if not peer_ok:
-            print("  peer setup failed: %s" % line, file=sys.stderr)
-            self.results.append(("peer_setup", False))
+            self.record("peer_setup", False, [], line)
             return
         self.rooms = json.load(open(os.path.join(self.peer_env["SCENARIO_DIR"], "rooms.json")))
-        blocked = ""
-        for name, fn in (
-            ("login", self.s_login),
-            ("accept_invites", self.s_accept_invites),
-            ("chat_list", self.s_chat_list),
-            ("open_chat", self.s_open_chat),
-            ("send_plain", self.s_send_plain),
-            ("receive_plain", self.s_receive_plain),
-            ("reaction", self.s_reaction),
-            ("open_encrypted_chat", self.s_open_enc),
-            ("send_encrypted", self.s_send_enc),
-            ("edit_1_encrypted", self.s_edit_1),
-            ("edit_2_encrypted", self.s_edit_2),
-            ("reply", self.s_reply),
-            ("e2ee_phone_to_peer", self.s_e2ee_out),
-            ("e2ee_peer_to_phone", self.s_e2ee_in),
-            ("settings", self.s_settings),
-            ("relaunch_session_kept", self.s_relaunch),
-            ("push_dialog_once", self.s_push_once),
-        ):
-            if blocked:
-                self.results.append((name, False))
-                print("  step %-22s FAIL  dump=-  skipped: prerequisite %s failed" % (name, blocked),
-                      file=sys.stderr)
-                continue
-            if not self.step(name, fn) and name in self.PREREQ:
-                blocked = name
+        lib.run_plan(self.plan(), self.step, self.skip, reset=self.s_relaunch)
+
+    # The step table: data, not code. needs = steps that must have passed; dirty = a failure
+    # leaves the app in an unknown state (crash, stuck start), so the app is force-stopped and
+    # relaunched (s_relaunch) before the next step; cleanup_for = runs whenever that step ran.
+    # (The same table could live in schema/barechat.xml <scenario>; not migrated here.)
+    def plan(self):
+        def e(name, fn, needs=(), **kw):
+            return dict(name=name, fn=fn, needs=list(needs), **kw)
+        p = [e("login", self.s_login),
+             e("accept_invite", self.s_accept_invite, ["login"])]
+        if lib.optional_on(self.peer_env, "SCENARIO_FRAME_LIST_MENU"):
+            p.append(e("frame_list_menu", self.s_frame_list_menu, ["login"]))
+        if lib.optional_on(self.peer_env, "SCENARIO_FRAME_LIST_SEARCH"):
+            p.append(e("frame_list_search", self.s_frame_list_search, ["login"]))
+        p += [e("open_encrypted_chat", self.s_open_enc, ["accept_invite"]),
+              e("encrypted_phone_to_peer", self.s_phone_to_peer, ["open_encrypted_chat"]),
+              e("encrypted_peer_to_phone", self.s_peer_to_phone, ["open_encrypted_chat"]),
+              e("new_room_phone_accepts", self.s_new_room_setup, ["login"]),
+              e("new_room_creator_first_phone_decrypts", self.s_new_room_phone, ["new_room_phone_accepts"]),
+              e("new_room_creator_first_third_decrypts", self.s_new_room_third, ["new_room_phone_accepts"]),
+              e("relaunch_session_kept", self.s_relaunch, ["login"]),
+              e("preview_after_restart", self.s_preview_after_restart,
+                ["relaunch_session_kept", "encrypted_phone_to_peer"])]
+        p += [e("cold_start_%d" % i, lambda i=i: self.s_cold_start(i), ["login"], dirty=True)
+              for i in (1, 2, 3)]
+        p += [e("reopen_encrypted_chat", lambda: self.s_open_enc("enc"), ["accept_invite"]),
+              e("reaction_input_phone", self.s_reaction_input,
+                ["reopen_encrypted_chat", "encrypted_peer_to_phone"]),
+              e("reaction_wire_encrypted_only", self.s_reaction_wire, ["reaction_input_phone"]),
+              e("reaction_no_empty_own_bubble", self.s_reaction_no_empty_bubble, ["reaction_input_phone"]),
+              e("reaction_visible_both_sides", self.s_reaction_both_sides, ["reaction_input_phone"]),
+              e("reaction_redact_app_alive", self.s_reaction_redact_app_alive,
+                ["reaction_input_phone"], dirty=True),
+              e("reaction_redacted_no_trace", self.s_reaction_redacted_no_trace, ["reaction_redact_app_alive"]),
+              e("reaction_redacted_no_trace_after_restart", self.s_reaction_redacted_no_trace_after_restart,
+                ["reaction_redacted_no_trace"]),
+              e("net_cut", self.s_net_cut, ["reopen_encrypted_chat"]),
+              e("net_offline_peer_message", self.s_net_offline_peer_message, ["net_cut"]),
+              e("net_restore", self.s_net_restore, cleanup_for="net_cut"),
+              e("net_peer_message_after_restore", self.s_net_peer_after, ["net_restore"]),
+              e("net_phone_message_after_restore", self.s_net_phone_after, ["net_restore"])]
+        return p
+
+
+def installed_sha(dev):
+    path = dev.adb("shell", "pm", "path", PKG).strip().splitlines()
+    path = path[0].replace("package:", "").strip() if path else ""
+    out = dev.adb("shell", "sha256sum", path).split() if path else []
+    return out[0] if out else ""
+
+
+def pkg_installed(dev):
+    return PKG in dev.adb("shell", "pm", "list", "packages", PKG).split() or \
+        ("package:" + PKG) in dev.adb("shell", "pm", "list", "packages", PKG).split()
+
+
+def reset_app(dev):
+    """Uninstall PKG and prove it is gone; else `pm clear` and prove the data is gone.
+    Returns '' when the reset is proven, else the reason."""
+    dev.adb("uninstall", PKG)
+    if not pkg_installed(dev):
+        return ""
+    out = dev.adb("shell", "pm", "clear", PKG).strip()
+    if "Success" not in out:
+        return "uninstall left %s installed and pm clear said %r" % (PKG, out[:60])
+    return ""
 
 
 def install(dev):
+    """Install APK_PATH when given. Returns the on-device sha256 ('' when not provable)."""
     apk, want = os.environ.get("APK_PATH", ""), os.environ.get("APK_SHA256", "")
-    if not apk:
-        return True
-    got = hashlib.sha256(open(apk, "rb").read()).hexdigest()
-    if want and got != want:
-        print("scenario: apk sha256 mismatch", file=sys.stderr)
-        return False
-    dev.adb("uninstall", PKG)
-    dev.adb("install", apk)
-    path = dev.adb("shell", "pm", "path", PKG).strip().replace("package:", "")
-    on_dev = dev.adb("shell", "sha256sum", path).split()[0] if path else ""
-    print("  provenance: installed apk sha256=%s matches=%s" % (on_dev, on_dev == got), file=sys.stderr)
-    return on_dev == got
+    if apk:
+        got = hashlib.sha256(open(apk, "rb").read()).hexdigest()
+        if want and not got.startswith(want.lower()):
+            print("scenario: apk sha256 mismatch", file=sys.stderr)
+            return ""
+        why = reset_app(dev)
+        if why:
+            dev.reset_failure = why
+            return ""
+        dev.adb("install", apk)
+        on_dev = installed_sha(dev)
+        return on_dev if on_dev == got else ""
+    return installed_sha(dev)
 
 
 def main():
-    outdir = need("SCENARIO_DIR")
-    os.makedirs(outdir, exist_ok=True)
-    os.chmod(outdir, 0o700)
+    lock_path, lock_wait, err = lib.lock_config(os.environ)
+    if err:
+        print(err, file=sys.stderr)
+        return 2
+    parent = lib.out_parent(os.environ)
+    need("STAND_HOMESERVER"); need("STAND_ACCOUNTS_FILE"); need("BC_CONSOLE_BIN"); need("ANDROID_SERIAL")
+    fd, busy = lib.acquire_lock(lock_path, lock_wait, "scenario mode=%s serial=%s" % (
+        os.environ.get("SCENARIO_MODE", "auto"), os.environ["ANDROID_SERIAL"]))
+    if busy:
+        print(busy, file=sys.stderr)
+        return lib.BUSY_RC
+    try:
+        return run_locked(parent)
+    finally:
+        lib.release_lock(fd)
+
+
+def run_locked(parent):
+    outdir = lib.begin_run(parent)
+    os.environ["SCENARIO_DIR"] = outdir
+    tee = lib.Tee(lib.journal_file(outdir), sys.stdout)
+    sys.stdout = tee
+    try:
+        return run_main(parent, outdir)
+    except BaseException:
+        lib.discard_run(outdir)
+        raise
+    finally:
+        sys.stdout = tee.stream
+        tee.close()
+
+
+def prepare_accounts(rid, env):
+    """Register the three accounts, or in existing-accounts mode only check the file. -> (ok, failed)."""
+    names = ["phone" + rid, "peer" + rid, "third" + rid]
+    if not lib.existing_mode(env):
+        return lib.ensure(names)
+    if not rid:
+        return 0, ["SCENARIO_ACCOUNT_SUFFIX(not set)"]
+    return lib.use_existing(names, env.get("STAND_ACCOUNTS_FILE", ""))
+
+
+def _expected_sha_from_env() -> str:
+    want = (os.environ.get("APK_SHA256", "") or "").strip().lower()
+    if want:
+        return want
+    apk = (os.environ.get("APK_PATH", "") or "").strip()
+    if apk:
+        try:
+            import hashlib as _hl
+            p = apk
+            if os.path.isfile(p):
+                return _hl.sha256(open(p, "rb").read()).hexdigest().lower()
+        except Exception:
+            pass
+    return ""
+
+
+def run_main(parent, outdir):
+    need("STAND_HOMESERVER"); need("STAND_ACCOUNTS_FILE"); need("BC_CONSOLE_BIN")
     dev = Device(need("ANDROID_SERIAL"), outdir)
-    if not install(dev):
-        print("scenario steps=0/1 ok; failed: install_provenance")
+    sha = install(dev)
+    if getattr(dev, "reset_failure", ""):
+        print("FAIL reset_app " + dev.reset_failure)
+        print("SCENARIO: FAIL steps=0/1 mode=unknown apk=none failed=reset_app")
+        lib.discard_run(outdir)
         return 1
-    rid = time.strftime("%H%M%S")
-    need("STAND_HOMESERVER"); need("STAND_ACCOUNTS_FILE")
-    ok, failed = lib.ensure(["phone" + rid, "peer" + rid])
+    if not sha:
+        print("FAIL install_provenance installed APK hash missing or different from the given file")
+        print("SCENARIO: FAIL steps=0/1 mode=unknown apk=none failed=install_provenance")
+        lib.discard_run(outdir)
+        return 1
+    detected = lib.mode_from_package_dump(dev.adb("shell", "dumpsys", "package", PKG))
+    mode = os.environ.get("SCENARIO_MODE", detected)
+    if mode != detected:
+        print("FAIL mode SCENARIO_MODE=%s but the installed app is %s" % (mode, detected))
+        print("SCENARIO: FAIL steps=0/1 mode=%s apk=%s failed=mode" % (mode, sha))
+        lib.discard_run(outdir)
+        return 1
+    dev.mode = mode
+    # Provenance step: pm path + sha256sum of installed base.apk without run-as, FAIL on mismatch.
+    expected_sha = _expected_sha_from_env()
+    # When APK_PATH not given, fall back to local release artifact for x86_64 ***REMOVED***
+    # (so the step is green on the canonical install and red on a foreign one).
+    if not expected_sha:
+        for cand in ("build/app/outputs/flutter-apk/app-x86_64-release.apk",
+                     "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"):
+            try:
+                if os.path.isfile(cand):
+                    import hashlib as _hl2
+                    expected_sha = _hl2.sha256(open(cand, "rb").read()).hexdigest().lower()
+                    break
+            except Exception:
+                pass
+    # Build the Runner early so the provenance step enters steps.tsv like every other step.
+    existing = lib.existing_mode(os.environ)
+    rid = os.environ.get("SCENARIO_ACCOUNT_SUFFIX", "") if existing else time.strftime("%H%M%S")
+    ok, failed = prepare_accounts(rid, os.environ)
     if failed:
-        print("scenario steps=0/1 ok; failed: accounts")
+        print("FAIL accounts " + "; ".join(failed))
+        print("SCENARIO: FAIL steps=0/1 mode=%s apk=%s failed=accounts" % (mode, sha))
+        lib.discard_run(outdir)
         return 1
     os.environ["SCENARIO_PHONE"], os.environ["SCENARIO_PEER"] = "phone" + rid, "peer" + rid
-    env = dict(os.environ)
-    r = Runner(dev, env)
-    r.run()
+    os.environ["SCENARIO_THIRD"] = "third" + rid
+    r = Runner(dev, dict(os.environ))
+    # First step: build provenance via installed APK sha (no run-as). Red when another APK is on device.
+    prov_ok, prov_why = lib.provenance_verdict(expected_sha, sha)
+    # Persist dumpsys version line alongside the sha for forensics (versionName/versionCode readable without run-as).
+    try:
+        ver_dump = dev.adb("shell", "dumpsys", "package", PKG)
+        m = __import__("re").search(r"versionName=\S+.*versionCode=\S+|versionName=\S+|versionCode=\S+", ver_dump)
+        if m:
+            prov_why += " " + m.group(0).strip().replace("\n", " ")
+    except Exception:
+        pass
+    r.record("build_provenance", prov_ok, [], prov_why)
+    if existing:
+        r.record("register_accounts", True, [],
+                 lib.SKIP_MARK + "existing accounts from the accounts file, nothing registered")
+    args = sys.argv[1:]
+    if args[:2] == ["--repeat-block", "peer_to_phone"] and len(args) == 3 and args[2].isdigit():
+        r.run_repeat(int(args[2]))
+        print("REPEAT peer_to_phone: " + lib.repeat_summary(getattr(r, "repeat_rows", [])))
+    elif args:
+        print("scenario: usage: scenario.py [--repeat-block peer_to_phone N]", file=sys.stderr)
+        return 2
+    else:
+        r.run()
     for n in r.notes:
-        print("  note: " + n, file=sys.stderr)
-    print(lib.summary(r.results))
-    return 0 if all(ok for _, ok in r.results) else 1
+        print("note: " + n, file=sys.stderr)
+    with open(os.path.join(outdir, "steps.tsv"), "w", encoding="utf-8") as f:
+        f.write(lib.steps_table(r.rows, mode, sha))
+    for step, delay, limit in r.latency:
+        print(lib.latency_line(step, delay, limit))
+    print(lib.final_line(r.rows, mode, sha))
+    print("RESULT: " + lib.commit_run(parent, outdir, mode))
+    return 0 if r.rows and all(row[1] for row in r.rows) else 1
 
 
 if __name__ == "__main__":

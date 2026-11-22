@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_FFI_OVERRIDES_TPL
+// purpose: Hand-written MatrixBackend overrides spliced into the generated backend.
 // Hand-written MatrixBackend implementations. Spliced verbatim by
 // scripts/gen_ffi.py at the __AUTO_METHODS__ marker.
 // EDIT THIS FILE (not gen_ffi.py) when adding a manual override.
@@ -399,13 +400,14 @@
     final t = _toUtf8(eventType);
     final k = _toUtf8(stateKey);
     final c = _toUtf8(contentJson);
+    final op = 'send_state_event:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendStateEvent(_handle, r, t, k, c);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(t); malloc.free(k); malloc.free(c); }
+      final start = _sendStateEventStart(_handle, r, t, k, c, o);
+      if (start != 0) throw Exception(_lastFfiError('SendStateEvent'));
+    } finally { malloc.free(r); malloc.free(t); malloc.free(k); malloc.free(c); malloc.free(o); }
+    final data = await _pollSendJob(op, 'SendStateEvent');
+    return data['event_id']?.toString();
   }
 
   // REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): see the Rust
@@ -1093,14 +1095,22 @@
     );
   }
 
+  /// purpose: The reason string handed to `barechat_redact`; the native side
+  ///   rejects a NULL pointer, so "no reason" is the empty string, never nullptr.
+  /// input: reason: String? — optional redaction reason.
+  /// output: String — the reason, or '' when absent.
+  static String redactReasonArg(String? reason) => reason ?? '';
+
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) async {
     _check();
     final r = _toUtf8(roomId);
     final e = _toUtf8(eventId);
-    final reas = reason?.isNotEmpty == true ? _toUtf8(reason!) : nullptr;
+    final reas = _toUtf8(redactReasonArg(reason));
+    final op = 'redact:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final result = _redact(_handle, r, e, reas ?? nullptr);
+      final result = _redactStart(_handle, r, e, reas, o);
       // REQ-MOD-003 (bulk room-wide redact): this used to throw a bare
       // 'Redact failed' with no detail, unlike every other FFI call in this
       // file — silently discarding the real matrix-sdk error text
@@ -1112,7 +1122,10 @@
       // worth giving up on immediately) by inspecting the message text, the
       // same technique friendlyError() in ui/utils.dart already uses.
       if (result != 0) throw Exception(_lastFfiError('Redact'));
-    } finally { malloc.free(r); malloc.free(e); if (reas != nullptr) malloc.free(reas); }
+    } finally { malloc.free(r); malloc.free(e); malloc.free(reas); malloc.free(o); }
+    // A job error carries the same text the blocking call recorded for
+    // _lastFfiError (the matrix-sdk error, "invalid event id", ...).
+    await _pollSendJob(op, 'Redact');
   }
 
   @override
@@ -1261,28 +1274,31 @@
     final hasThumb = thumbnailBytes != null && thumbnailBytes.isNotEmpty;
     final thumbPtr = hasThumb ? _mallocBytes(thumbnailBytes) : nullptr;
     final thumbMime = _toUtf8(thumbnailMimeType ?? '');
+    final op = 'send_media:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final resultPtr = _sendMedia(
+      // The core copies data/thumb_data before this returns, so the buffers
+      // can be freed in the finally below while the job is still running.
+      final start = _sendMediaStart(
         _handle, r, ptr, data.length, mime, fname, cap, reply, infoJson,
-        thumbPtr, hasThumb ? thumbnailBytes.length : 0, thumbMime,
+        thumbPtr, hasThumb ? thumbnailBytes.length : 0, thumbMime, o,
       );
-      final json = _fromUtf8(resultPtr);
-      final result = jsonDecode(json) as Map<String, dynamic>;
-      if (result.containsKey('error')) throw Exception(result['error']);
-      if (result['queued'] == true) {
-        throw MessageQueuedException(result['local_id']?.toString() ?? '');
-      }
-      if (result['event_id'] == null) return null;
-      return {
-        'event_id': result['event_id'],
-        'content': result['content'] as Map<String, dynamic>?,
-      };
+      if (start != 0) throw Exception(_lastFfiError('SendMedia'));
     } finally {
       malloc.free(r); malloc.free(mime); malloc.free(fname); malloc.free(cap);
       malloc.free(reply); malloc.free(infoJson); malloc.free(ptr);
-      malloc.free(thumbMime);
+      malloc.free(thumbMime); malloc.free(o);
       if (hasThumb) malloc.free(thumbPtr);
     }
+    final result = await _pollSendJob(op, 'SendMedia');
+    if (result['queued'] == true) {
+      throw MessageQueuedException(result['local_id']?.toString() ?? '');
+    }
+    if (result['event_id'] == null) return null;
+    return {
+      'event_id': result['event_id'],
+      'content': result['content'] as Map<String, dynamic>?,
+    };
   }
 
   @override

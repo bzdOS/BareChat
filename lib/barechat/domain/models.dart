@@ -446,6 +446,27 @@ class BCEvent {
   /// True if the message is a redaction of another event (#2004)
   bool get isRedaction => eventType == 'm.room.redaction';
 
+  /// Id of the event this redaction removes, or null.
+  String? get redactsId {
+    final r = content?['redacts'];
+    return r is String && r.isNotEmpty ? r : null;
+  }
+
+  /// START_BCEVENT_IS_REACTION
+  /// purpose: True when this event is a reaction (annotation), whether
+  ///   plaintext, decrypted (`m.reaction`), or still an encrypted event whose
+  ///   cleartext relation is `m.annotation`.
+  /// intent: A reaction is never a timeline bubble, never a counted message
+  ///   and never an edit target; an encrypted room delivers it as
+  ///   `m.room.encrypted`, so the type alone is not enough.
+  /// END_BCEVENT_IS_REACTION
+  bool get isReaction {
+    if (eventType == 'm.reaction') return true;
+    if (eventType != 'm.room.encrypted') return false;
+    final relatesTo = content?['m.relates_to'];
+    return relatesTo is Map && relatesTo['rel_type'] == 'm.annotation';
+  }
+
   /// START_BCEVENT_IS_EDITED
   /// purpose: True when this event carries an edit — either it IS the
   ///   `m.replace` event (`m.relates_to.rel_type == "m.replace"`), or it is
@@ -532,9 +553,16 @@ class BCEvent {
       originServerTs: (json['origin_server_ts'] as num?)?.toInt() ?? 0,
       redacted: json['redacted'] == true,
       status: parseStatus(json['status']?.toString()),
-      content: json['content'] is Map
-          ? json['content'] as Map<String, dynamic>
-          : null,
+      content: () {
+        final c = json['content'] is Map
+            ? json['content'] as Map<String, dynamic>
+            : null;
+        final top = json['redacts'];
+        if (top is String && (c == null || c['redacts'] == null)) {
+          return <String, dynamic>{...?c, 'redacts': top};
+        }
+        return c;
+      }(),
     );
   }
 

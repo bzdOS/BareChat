@@ -16,8 +16,11 @@ cd "$(dirname "$0")/../native/barechat_core"
 export RACEFIX_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')Aa1!"
 suffix="$(date +%s | tail -c 7)$$"
 hand="$(mktemp)"
-cargo build --examples -q
-bin=target/debug/examples
+blog="$(mktemp)"
+cargo build --examples >"$blog" 2>&1 || { cat "$blog" >&2; rm -f "$blog"; echo "cargo build failed" >&2; exit 1; }
+echo "[probe] recompiled crates:"; grep -E '^ *(Compiling|Finished)' "$blog" || echo "  (none: examples were up to date)"
+rm -f "$blog"
+bin="${CARGO_TARGET_DIR:-target}/debug/examples"
 "$bin/racefix_reaction_alice" "$suffix" "$hand" &
 apid=$!
 rc=0

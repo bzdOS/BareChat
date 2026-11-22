@@ -23,16 +23,21 @@
 #     STAND_ACCOUNTS_FILE   credentials file (written by stand_accounts.sh)
 #     STAND_WIN_EXE_DIR     guest directory holding the release barechat.exe
 #     STAND_LINUX_BUNDLE    host directory of the Linux release bundle (side B)
-#     STAND_OUT             host directory for frames and the log (local only)
+#     STAND_OUT             host directory; each run gets its own subdirectory
+#                           (UTC time and pid) for frames, log and steps.tsv
 #     BC_GUEST_DOMAIN, BC_GUEST_RUN_AS   as for the guest_* commands
 #   optional: STAND_SYNC_WAIT seconds for the peer's sync (default 25)
+#     STAND_PAIR_SUFFIX     name suffix of the already registered pair of
+#                           accounts; REQUIRED, the run fails at the start
+#                           without it (the scenario never registers accounts)
 # output:
-#   one line per step, `OK <step>` or `FAIL <step> <reason>`, then the one
-#   summary line `SCENARIO: OK steps=N` or `SCENARIO: FAIL step=<name> <reason>`;
-#   exit 0/1; steps.tsv in STAND_OUT: step, result, frame path (a frame is
+#   one line per step, `OK <step>`, `SKIP <step> <reason>` or `FAIL <step>
+#   <reason>`, then the one summary line `SCENARIO: OK steps=N [skipped=K]` or
+#   `SCENARIO: FAIL step=<name> <reason> [skipped=K]`;
+#   exit 0/1; steps.tsv in the run directory (the line ends `table=<path>`): step, result, frame path (a frame is
 #   taken for every step, a step without its own gets one of side A)
 # sideEffects:
-#   - registers two throwaway accounts through scripts/stand_accounts.sh
+#   - registers no accounts: the fixed existing pair is signed in
 #   - drives the app in the guest (closes it first; if a session is found it
 #     is signed out through the menu, the way a user would)
 #   - starts and stops a Linux client on a free private display it picks
@@ -47,13 +52,16 @@
 """Windows sign-in scenario; see the module header."""
 import os
 import ipaddress
+import json
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-from urllib.parse import urlparse
+import urllib.request
+from urllib.parse import quote, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -65,14 +73,18 @@ REQUIRED_ENV = ("STAND_HOMESERVER", "STAND_ACCOUNTS_FILE", "STAND_WIN_EXE_DIR",
 
 # Order of the scenario; the runner and the tests share this one list.
 BLOCKS = (
-    ("signin", ("register", "login")),
+    ("signin", ("reset_app", "login")),
     ("messages", ("chat_list", "chat_open", "encrypt", "b_join", "recv_ba",
                   "send_ab", "edit", "reply", "settings")),
-    ("restart", ("restart", "restart_history")),
+    ("restart", ("restart", "e2ee_preview_after_restart", "restart_history")),
     ("reconnect", ("net_cut", "b_send_offline", "net_restore",
                    "recv_after_restore", "send_after_restore")),
+    ("reaction", ("e2ee_reaction", "e2ee_reaction_withdraw")),
 )
 STEPS = tuple(s for _, names in BLOCKS for s in names)
+# Steps that still run after an earlier step failed: the reaction step has a
+# known defect, and what the withdrawal does to the app is a fact of its own.
+RUN_AFTER_FAILURE = ("e2ee_reaction_withdraw",)
 FW_PREFIX = "bc-scn-"   # prefix of the one guest firewall rule of a run
 
 # Screen points of the guest (1280x720), measured on the release window.
@@ -98,6 +110,30 @@ B_SEARCH = (640, 104)
 B_ACCEPT = (352, 243)
 B_ROOM = (400, 207)
 B_COMPOSER = (640, 688)
+B_START_WAIT = 30            # seconds side B's window may take to appear
+B_FORM_WAIT = 15             # seconds the sign-in form may take to appear or go
+# The reaction and its withdrawal aim at what the frame shows (a peer bubble,
+# the emoji row, the chip), never at fixed points.
+WITHDRAW_CHIP_BOX = (250, 158, 310, 195)   # where the chip's blue lay once
+WITHDRAW_CHIP_MIN_PX = 300          # blue pixels a reaction chip has at least
+GUEST_FRAME = (1280, 720)           # size of a frame of the guest's screen
+CHIP_BELOW_BUBBLE = 30              # px a chip may hang below its bubble
+A_BUBBLE_BOX = (0, 100, 1280, 600)   # A: between the header and the composer
+B_BUBBLE_BOX = (0, 70, 1280, 605)    # B: the same, in B's own frame
+# The withdrawn message must not turn into a redaction bubble. LIMIT: the host
+# tesseract has only the eng pack, so the Russian phrase is read only by luck;
+# it can make the step red, never green — green rests on the bubble count and
+# the chip, which do not depend on language.
+DELETED_WORDS = ("сообщение удалено", "message deleted")
+PEER_BUBBLE_GREY = (205, 235)       # grey level of a peer bubble
+PEER_BUBBLE_MIN = (60, 20)          # smallest width, height of a peer bubble
+EMOJI_MIN_ROW = 3                   # coloured glyphs that make a row of emoji
+EMOJI_SIZE = (10, 40)               # px a glyph of the row may measure
+HANG_WORDS = ("not responding", "stopped working", "problem caused",
+              "не отвечает", "перестала работать", "прекращена")
+ROOM_ROW_BOX = (0, 330, 1280, 420)
+STALE_PREVIEWS = ("no messages yet", "пока нет сообщений")
+PASSWORD_STEP = "guest_password_absent"   # last row of the table, after cleanup
 
 
 # CONTRACT: raised by a step -> run_steps -> FAIL line naming the step
@@ -108,6 +144,10 @@ class StepFail(Exception):
     """A step's check failed; the message is the reason."""
 
 
+class StepSkip(Exception):
+    """A step has nothing to do in this setup; the message is the reason."""
+
+
 # CONTRACT: environ -> dict of required settings, or StepFail naming the gaps
 def load_config(environ):
     """Required settings from the environment; nothing is defaulted."""
@@ -116,6 +156,11 @@ def load_config(environ):
         raise StepFail("not set: " + ", ".join(missing))
     cfg = {k: environ[k].strip() for k in REQUIRED_ENV}
     cfg["sync_wait"] = int(environ.get("STAND_SYNC_WAIT", "25"))
+    cfg["pair"] = environ.get("STAND_PAIR_SUFFIX", "").strip()
+    if not cfg["pair"]:
+        raise StepFail("STAND_PAIR_SUFFIX is not set: the scenario needs "
+                       "the fixed existing pair of accounts and never "
+                       "registers new ones")
     return cfg
 
 
@@ -151,6 +196,33 @@ def own_xvfb_pid(display, lock_text, cmdline):
     return None
 
 
+# CONTRACT: pid -> start time ticks from /proc, or None when there is no such process
+def proc_start(pid):
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            f = fh.read().rsplit(b") ", 1)[1].split()
+        return None if f[0] == b"Z" else f[19]   # a zombie is already gone
+    except (OSError, IndexError):
+        return None
+
+
+# CONTRACT: {pid: start ticks}, grace seconds -> pids still alive; only a pid
+# whose start time is still the recorded one is signalled (TERM, then KILL)
+def stop_recorded(owned, grace=3.0, sleep=time.sleep):
+    def ours():
+        return [p for p, t in owned.items() if t and proc_start(p) == t]
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid in ours():
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        end = time.time() + (grace if sig == signal.SIGTERM else 1.0)
+        while ours() and time.time() < end:
+            sleep(0.1)
+    return ours()
+
+
 # CONTRACT: stand base URL -> the IP literal of its host, or StepFail
 def stand_address(url):
     """The rule blocks an address; the guest has no name service to rely on."""
@@ -183,28 +255,38 @@ def fw_count(text):
 
 
 # CONTRACT: (name -> callable) in order -> (ok, steps done, failed name, reason)
-def run_steps(steps):
-    """Run the steps in order; stop at the first failure."""
+def run_steps(steps, after_failure=()):
+    """Run the steps in order; stop at the first failure, except that the
+    steps named in after_failure still run. The result names the first one."""
     done = 0
+    first = None
     for name, fn in steps:
+        if first and name not in after_failure:
+            break
         try:
             fn()
         except StepFail as exc:
-            return False, done, name, str(exc)
+            first = first or (name, str(exc))
+            continue
         except Exception as exc:   # any other error is a failed step, not a crash
-            return False, done, name, f"{type(exc).__name__}: {exc}"
-        done += 1
+            first = first or (name, f"{type(exc).__name__}: {exc}")
+            continue
+        if not first:
+            done += 1
+    if first:
+        return False, done, first[0], first[1]
     return True, done, "", ""
 
 
-# CONTRACT: run_steps result -> the one summary line
-def summary_line(ok, done, failed, reason):
+# CONTRACT: run_steps result, number of skipped steps -> the one summary line
+def summary_line(ok, done, failed, reason, skipped=0):
+    tail = f" skipped={skipped}" if skipped else ""
     if ok:
-        return f"SCENARIO: OK steps={done}"
+        return f"SCENARIO: OK steps={done}" + tail
     line = f"SCENARIO: FAIL step={failed}"
     if reason:
         line += " " + " ".join(reason.split())[:160]
-    return line
+    return line + tail
 
 
 # CONTRACT: (check, timeout, interval, clock, sleep) -> True once check() holds
@@ -225,6 +307,310 @@ def contains(text, needle):
     return fold(needle) in fold(text)
 
 
+# CONTRACT: (/messages chunk, ids known before) -> the events that are new
+def new_events(chunk, known):
+    """Events of the chunk whose id was not seen before the reaction."""
+    return [e for e in chunk if e.get("event_id") not in known]
+
+
+# CONTRACT: (new events, sender id of A) -> reasons the reaction was not sent
+#   encrypted, empty when it was; point 1 of the reaction gate
+def reaction_wire_problems(events, sender):
+    """A's new events on the wire: no open m.reaction, some m.room.encrypted."""
+    mine = [e for e in events if e.get("sender") == sender]
+    out = []
+    if any(e.get("type") == "m.reaction" for e in mine):
+        out.append("point 1: A sent an open m.reaction into the encrypted room")
+    if not any(e.get("type") == "m.room.encrypted" for e in mine):
+        out.append("point 1: no m.room.encrypted from A among the new events")
+    return out
+
+
+# CONTRACT: pixel access, x, y -> the pixel has the blue of an own bubble
+def blue_px(px, x, y):
+    return px[x, y][2] > px[x, y][0] + 50 and px[x, y][2] > px[x, y][1] + 25
+
+
+# CONTRACT: png path, crop box -> for every own (blue) bubble in the right half
+#   the number of white text lines inside it, top to bottom
+def own_bubble_lines(path, box=(640, 40, 1280, 575)):
+    """A message bubble has its text line plus the time and the status lines;
+    one with only the last two is empty."""
+    from PIL import Image
+    img = Image.open(path).convert("RGB").crop(box)
+    w, h = img.size
+    px = img.load()
+    blue = [sum(1 for x in range(w) if blue_px(px, x, y)) >= 40
+            for y in range(h)]
+    spans, top, gap = [], None, 0
+    for y in range(h):
+        if blue[y]:
+            top, gap, last = (y if top is None else top), 0, y
+        elif top is not None:
+            gap += 1
+            if gap > 6:
+                spans.append((top, last))
+                top = None
+    if top is not None:
+        spans.append((top, last))
+    out = []
+    for a, b in spans:
+        if b - a < 15:   # a thin blue line is a border
+            continue
+        xs = [x for y in range(a, b + 1) for x in range(w) if blue_px(px, x, y)]
+        x0, x1 = min(xs) + 4, max(xs) - 4
+        rows = [y for y in range(a + 2, b - 1) if sum(
+            1 for x in range(x0, x1) if min(px[x, y]) > 200) >= 3]
+        lines = 0
+        for i, y in enumerate(rows):
+            if i == 0 or y - rows[i - 1] > 2:
+                lines += 1
+        out.append(lines)
+    return out
+
+
+# CONTRACT: png path, crop box -> height of the tallest run of rows that hold a
+#   narrow strip of blue, left half of the window: the reaction chip of a peer
+#   bubble (peer bubbles are grey, so nothing else is blue there)
+def reaction_chip_height(path, box=(0, 100, 640, 575)):
+    from PIL import Image
+    img = Image.open(path).convert("RGB").crop(box)
+    w, h = img.size
+    px = img.load()
+    best = run = 0
+    for y in range(h):
+        n = sum(1 for x in range(w) if blue_px(px, x, y))
+        run = run + 1 if 15 <= n <= 120 else 0
+        best = max(best, run)
+    return best
+
+
+# CONTRACT: set of (x, y) cells -> list of 4-connected components, each as
+#   (min x, min y, max x, max y, cell count)
+def components(cells, step=1):
+    seen, out = set(), []
+    for start in cells:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack, x0, y0, x1, y1, n = [start], start[0], start[1], start[0], start[1], 0
+        while stack:
+            x, y = stack.pop()
+            n += 1
+            x0, x1, y0, y1 = min(x0, x), max(x1, x), min(y0, y), max(y1, y)
+            for nb in ((x + step, y), (x - step, y), (x, y + step),
+                       (x, y - step)):
+                if nb in cells and nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        out.append((x0, y0, x1, y1, n))
+    return out
+
+
+# CONTRACT: png path -> (x, y) centre of the lowest grey peer bubble in the
+#   window body, or None; the own bubble is blue and is never taken
+def find_peer_bubble(path, step=1):
+    box = peer_bubble_box(path, step)
+    if box is None:
+        return None
+    return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
+
+
+# CONTRACT: png path -> (x0, y0, x1, y1) of the lowest grey peer bubble, or None
+def peer_bubble_box(path, step=1):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    px = img.load()
+    lo, hi = PEER_BUBBLE_GREY
+    cells = set()
+    for y in range(40, min(h, 665), step):
+        for x in range(0, w, step):
+            r, g, b = px[x, y]
+            if lo <= r <= hi and max(r, g, b) - min(r, g, b) <= 6:
+                cells.add((x, y))
+    best = None
+    for x0, y0, x1, y1, n in components(cells, step):
+        bw, bh = x1 - x0, y1 - y0
+        if bw < PEER_BUBBLE_MIN[0] or bh < PEER_BUBBLE_MIN[1]:
+            continue
+        if n * step * step < 0.4 * bw * bh:   # a frame or a line, not a bubble
+            continue
+        if best is None or y1 > best[3]:
+            best = (x0, y0, x1, y1)
+    return best
+
+
+# CONTRACT: png path, y of the right click, pick -> (x, y) centre of the
+#   pick-th (from 0, left to right) coloured glyph of the row of emoji above
+#   y, or None when no row of at least EMOJI_MIN_ROW glyphs is there
+def find_reaction_emoji(path, y, pick=1, **_):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    px = img.load()
+    top, bottom = max(40, y - 160), max(40, y - 2)
+    cells = set()
+    for yy in range(top, min(h, bottom)):
+        for xx in range(w):
+            r, g, b = px[xx, yy]
+            if max(r, g, b) - min(r, g, b) >= 60:
+                cells.add((xx, yy))
+    lo, hi = EMOJI_SIZE
+    glyphs = [((x0 + x1) / 2, (y0 + y1) / 2)
+              for x0, y0, x1, y1, n in components(cells)
+              if lo <= x1 - x0 <= hi and lo <= y1 - y0 <= hi]
+    rows = []
+    for g in sorted(glyphs, key=lambda p: p[1]):
+        if rows and abs(rows[-1][0][1] - g[1]) <= 8:
+            rows[-1].append(g)
+        else:
+            rows.append([g])
+    rows = [r for r in rows if len(r) >= EMOJI_MIN_ROW]
+    if not rows:
+        return None
+    row = sorted(max(rows, key=len))
+    if pick >= len(row):
+        return None
+    return round(row[pick][0]), round(row[pick][1])
+
+
+# START_FIND_REACTION_CHIP
+# CONTRACT: png path -> (x, y) centre of the one reaction chip on the lowest
+#   peer bubble, or None when the frame is not GUEST_FRAME, there is no peer
+#   bubble, no chip in its band, or more than one: without certainty nothing
+#   is clicked.
+# Band: bx0..bx1 by by0..by1+CHIP_BELOW_BUBBLE of that bubble. A blue patch of
+#   at least WITHDRAW_CHIP_MIN_PX counts only lying ENTIRELY inside it: a link,
+#   an avatar or a button reaching out of the band is not a chip, whatever its
+#   centre says, and must not keep a withdrawn reaction "visible". The scan
+#   stays wider than the band on purpose — cut to the band it would only see
+#   the part of such a block inside the band and take it for a chip.
+def find_reaction_chip(path):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    if (w, h) != GUEST_FRAME:
+        return None
+    bubble = peer_bubble_box(path)
+    if bubble is None:
+        return None
+    bx0, by0, bx1, by1 = bubble
+    px = img.load()
+    cells = {(x, y) for y in range(40, min(h, 665)) for x in range(w // 2)
+             if blue_px(px, x, y)}
+    chips = [c for c in components(cells)
+             if c[4] >= WITHDRAW_CHIP_MIN_PX
+             and bx0 <= c[0] and c[2] <= bx1
+             and by0 <= c[1] and c[3] <= by1 + CHIP_BELOW_BUBBLE]
+    if len(chips) != 1:
+        return None
+    x0, y0, x1, y1, n = chips[0]
+    return round((x0 + x1) / 2), round((y0 + y1) / 2)
+# END_FIND_REACTION_CHIP
+
+
+# CONTRACT: tesseract tsv text (scale 2), room name -> y on the screen of the
+#   middle of the first word holding the name, or None
+def row_y_from_tsv(tsv, name):
+    for line in tsv.splitlines()[1:]:
+        f = line.split("\t")
+        if len(f) < 12 or name.lower() not in f[11].lower():
+            continue
+        try:
+            return (int(f[7]) + int(f[9]) // 2) // 2
+        except ValueError:
+            continue
+    return None
+
+
+# CONTRACT: guest output of APP_STATE_PS -> (alive, responding)
+def parse_app_state(text):
+    m = re.search(r"BCPROC (\d+) ?(.*)", text)
+    if not m or int(m.group(1)) == 0:
+        return False, False
+    return True, "False" not in m.group(2)
+
+
+APP_STATE_PS = (
+    "$p = @(Get-Process -Name barechat -ErrorAction SilentlyContinue)\n"
+    "'BCPROC ' + $p.Count + ' ' + (($p | ForEach-Object "
+    "{ [string]$_.Id + ':' + [string]$_.Responding }) -join ',')\n")
+
+CRASH_PS = """\
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$since = [datetime]::ParseExact(@SINCE@, 'yyyy-MM-dd HH:mm:ss', $null)
+'GUEST LOCAL ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001; StartTime=$since} -ErrorAction SilentlyContinue |
+  Where-Object { $_.Message -match 'barechat' } | Sort-Object TimeCreated | ForEach-Object {
+  'EVENT ' + $_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss') + ' Id ' + $_.Id
+  $_.Message }
+foreach ($d in 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive', 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue') {
+  Get-ChildItem -LiteralPath $d -Directory -Filter '*barechat*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -ge $since } | ForEach-Object {
+    'WER ' + $_.FullName + ' ' + $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+    Get-Content -LiteralPath (Join-Path $_.FullName 'Report.wer') -ErrorAction SilentlyContinue } }
+'DONE'
+"""
+
+
+# CONTRACT: png path -> number of own bubbles that hold no message text
+def empty_own_bubbles(path):
+    return sum(1 for n in own_bubble_lines(path) if n <= 2)
+
+
+# START_BUBBLE_COUNT
+# CONTRACT: png path, box -> number of message bubbles in the box: runs of rows
+#   with a wide span of own blue (right half) or peer grey (left half). A step
+#   that withdraws a reaction must not grow it: a redaction bubble would.
+def bubble_count(path, box):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    px = img.load()
+    lo, hi = PEER_BUBBLE_GREY
+    x0, y0, x1, y1 = box
+    mid = (x0 + x1) // 2
+    total = 0
+    for half, test in (((x0, mid), lambda p: lo <= p[0] <= hi
+                        and max(p) - min(p) <= 6),
+                       ((mid, x1), lambda p: p[2] > p[0] + 50
+                        and p[2] > p[1] + 25)):
+        gap, inside = 0, False
+        for y in range(y0, y1):
+            n = sum(1 for x in range(*half) if test(px[x, y]))
+            if n >= 60:
+                if not inside:
+                    total += 1
+                inside, gap = True, 0
+            elif inside:
+                gap += 1
+                if gap > 6:
+                    inside = False
+    return total
+# END_BUBBLE_COUNT
+
+
+# CONTRACT: ([name, ticks] of left-over files, run start ticks|None) -> FAIL
+#   reason or ""; files older than the run start are named as earlier ones
+def password_files_reason(left, start):
+    if not left:
+        return ""
+    old = [n for n, t in left if start is not None and int(t) < start]
+    now = [n for n, t in left if n not in old]
+    parts = []
+    if now:
+        parts.append("input files of this run: " + ", ".join(now))
+    if old:
+        parts.append("earlier input files, from before this run: "
+                     + ", ".join(old))
+    return "; ".join(parts)
+
+
+# CONTRACT: ocr text of a room row -> the preview shows no last message
+def preview_is_empty(text):
+    return any(contains(text, s) for s in STALE_PREVIEWS)
+
+
 # CONTRACT: ocr text of the window body -> the sign-in form is on screen
 def login_form_visible(body_text):
     """The form shows the Latin word BareChat in its logo; no other screen does."""
@@ -232,13 +618,13 @@ def login_form_visible(body_text):
 
 
 # CONTRACT: png path, crop box -> lower-cased OCR text, both polarities
-def ocr(path, box=None):
+def ocr(path, box=None, scale=2):
     """Latin text of a frame; white-on-blue bubbles need the inverted pass."""
     from PIL import Image, ImageOps
     img = Image.open(path).convert("L")
     if box:
         img = img.crop(box)
-    img = img.resize((img.width * 2, img.height * 2))
+    img = img.resize((img.width * scale, img.height * scale))
     out = []
     tmp = path + ".ocr.png"
     try:
@@ -259,16 +645,35 @@ class Scenario:
     def __init__(self, cfg):
         self.cfg = cfg
         self.run = time.strftime("%H%M%S")
-        self.out = cfg["STAND_OUT"]
-        os.makedirs(self.out, mode=0o700, exist_ok=True)
-        os.chmod(self.out, 0o700)
+        root = cfg["STAND_OUT"]
+        os.makedirs(root, mode=0o700, exist_ok=True)
+        os.chmod(root, 0o700)
+        # one directory per run, never an existing one
+        label = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) \
+            + f"-{os.getpid()}"
+        self.out, n = os.path.join(root, label), 1
+        while True:
+            try:
+                os.mkdir(self.out, 0o700)
+                break
+            except FileExistsError:
+                n += 1
+                self.out = os.path.join(root, f"{label}-{n}")
         self.log = os.path.join(self.out, f"scenario-{self.run}.log")
         self.room = f"scen-{self.run}"
-        self.ua, self.ub = f"wa{self.run}", f"wb{self.run}"
+        self.pair = cfg.get("pair", "")   # the fixed existing accounts
+        tag = self.pair or self.run
+        self.ua, self.ub = f"wa{tag}", f"wb{tag}"
+        self.domain = None   # of the user ids, learned from a login answer
+        self.skipped = []    # steps that had nothing to do
         self.disp = None   # picked in b_join
         self.pid_x = None
         self.cleanup_left = ""
         self.pid_b = None
+        self.t0 = time.time()
+        self.snap = os.path.join(self.out, "leftover.snap")
+        self.guest_t0 = None   # guest clock at the start, ticks
+        self.owned = {}   # pid -> start ticks of each host process we started
         self.fw_name = None      # set before the rule is made, cleared when gone
         self.last_frame = None
         self.rows = []           # (step, result, frame path)
@@ -286,9 +691,13 @@ class Scenario:
     def tool(self, script, *args, stdin=None):
         cmd = [sys.executable, os.path.join(HERE, script), *map(str, args)]
         res = subprocess.run(cmd, capture_output=True, text=True, env=self.env,
-                             input=stdin, timeout=300)
-        line = (res.stdout.strip().splitlines() or [""])[-1]
+                             input=stdin, timeout=300, errors="replace")
+        lines = res.stdout.strip().splitlines()
+        line = (lines or [""])[-1]
         self.say(f"{script} {args[0] if args else ''} -> {line}")
+        if res.returncode != 0 or not line.startswith("OK"):
+            for extra in lines[:-1]:   # the whole diagnosis stays in the log
+                self.say(f"  {script}: {extra}")
         if res.returncode != 0 or not line.startswith("OK"):
             raise StepFail(f"{script}: {line or res.stderr.strip()[-120:]}")
         return line
@@ -368,16 +777,6 @@ class Scenario:
         return poll(lambda: contains(ocr(shoot(name)), needle), t)
 
     # -- steps ------------------------------------------------------------
-    def register(self):
-        for suffix in (self.ua, self.ub):
-            res = subprocess.run(
-                [os.path.join(REPO, "scripts", "stand_accounts.sh"),
-                 "register", suffix], capture_output=True, text=True,
-                env=self.env)
-            self.say(f"register {suffix}: rc={res.returncode}")
-            if res.returncode != 0:
-                raise StepFail(f"could not register {suffix}")
-
     def start_app(self):
         exe = self.cfg["STAND_WIN_EXE_DIR"].rstrip("\\/") + "\\barechat.exe"
         try:
@@ -388,6 +787,16 @@ class Scenario:
         self.tool("guest_launch.py", "--exe", exe, "--frame",
                   os.path.join(self.out, f"launch-{self.run}.png"),
                   "--wait", 15)
+
+    def reset_app(self):
+        """Close the app, then delete its persisted state in the session-1
+        user's profile, so the login step starts from the sign-in form."""
+        try:
+            self.gi("close", "barechat")
+            time.sleep(3)
+        except StepFail:
+            pass   # nothing was running; guest_reset_app refuses if it still is
+        self.tool("guest_reset_app.py")
 
     def login(self):
         self.start_app()
@@ -423,14 +832,50 @@ class Scenario:
         self.click(GROUP_NAME)
         self.type_a(self.room)
         self.click(GROUP_INVITE)
-        self.type_a(f"@{self.user(self.ub)}:localhost")
+        self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
         self.click(GROUP_CREATE)
         time.sleep(10)
         if not contains(ocr(self.frame_a("03-chat-list")), self.room):
             raise StepFail("the new room is not in the chat list")
 
+    def server_domain(self):
+        """The domain of the user ids: what the login answer of B says."""
+        if self.domain is None:
+            ans = self.api("POST", "/login", body={
+                "type": "m.login.password", "password": self.secret(self.ub),
+                "identifier": {"type": "m.id.user", "user": self.user(self.ub)}})
+            try:
+                uid = ans.get("user_id", "")
+                if ":" not in uid:
+                    raise StepFail("the login answer has no user id")
+                self.domain = uid.split(":", 1)[1]
+            finally:
+                try:
+                    self.api("POST", "/logout", ans.get("access_token"), {})
+                except Exception as exc:
+                    self.say(f"domain api logout: {exc}")
+        return self.domain
+
+    def open_room(self):
+        """Click the row of the scenario room, found in the frame by its name."""
+        path = self.frame_a("04a-list")
+        from PIL import Image
+        img = Image.open(path).convert("L")
+        big = path + ".tsv.png"
+        try:
+            img.resize((img.width * 2, img.height * 2)).save(big)
+            res = subprocess.run(["tesseract", big, "-", "--psm", "11", "tsv"],
+                                 capture_output=True, text=True, timeout=120)
+        finally:
+            if os.path.exists(big):
+                os.unlink(big)
+        y = row_y_from_tsv(res.stdout, self.room)
+        if y is None:
+            raise StepFail("the room is not in the list on screen")
+        self.click((FIRST_ROOM[0], y))
+
     def chat_open(self):
-        self.click(FIRST_ROOM)
+        self.open_room()
         time.sleep(4)
         if not contains(ocr(self.frame_a("04-chat")), "scen"):
             raise StepFail("the room did not open")
@@ -461,15 +906,9 @@ class Scenario:
         if res.returncode != 0 or not m:
             raise StepFail("side B did not start: " + res.stderr.strip()[-100:])
         self.pid_b = int(m.group(1))
+        self.owned[self.pid_b] = proc_start(self.pid_b)
         self.find_xvfb()
-        time.sleep(6)
-        self.xdo("key", "ctrl+a")
-        self.type_b(self.cfg["STAND_HOMESERVER"].rstrip("/"))
-        self.xdo("key", "Tab")
-        self.type_b(self.user(self.ub))
-        self.xdo("key", "Tab")
-        self.xdo("type", "--delay", "25", "--file", "-", stdin=self.secret(self.ub))
-        self.xdo("key", "Return")
+        self.b_sign_in()
         time.sleep(15)
         self.click_b(B_SEARCH)
         self.type_b(self.room)
@@ -481,6 +920,65 @@ class Scenario:
         time.sleep(4)
         if not contains(ocr(self.frame_b("06b-b-chat")), "scen-"):
             raise StepFail("side B did not open the room")
+
+    def b_window(self):
+        """Id of side B's window on its display, or None while there is none."""
+        res = subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
+                              "."], env={**self.env, "DISPLAY": self.disp},
+                             capture_output=True, text=True, timeout=30)
+        ids = res.stdout.split()
+        return ids[0] if res.returncode == 0 and ids else None
+
+    def b_focus(self):
+        """Wait for side B's window, then give it the keyboard focus."""
+        end = time.time() + B_START_WAIT
+        wid = self.b_window()
+        while wid is None and time.time() < end:
+            time.sleep(1)
+            wid = self.b_window()
+        if wid is None:
+            raise StepFail("side B has no window on its display")
+        self.xdo("windowfocus", "--sync", wid)
+
+    def b_form(self):
+        """Wait for the sign-in form itself, not just a window, then focus it."""
+        end = time.time() + B_START_WAIT
+        while True:
+            self.b_focus()
+            if login_form_visible(ocr(self.frame_b("06a-b-login"))):
+                return
+            if time.time() >= end:
+                raise StepFail("side B did not show its sign-in form")
+            time.sleep(1)
+
+    def b_type_user(self, user):
+        """Type the login into B's field; retype when it did not land."""
+        fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+        for attempt in range(3):
+            self.b_focus()
+            if attempt:
+                self.xdo("key", "ctrl+a")
+            self.type_b(user)
+            time.sleep(1)
+            if fold(user) in fold(ocr(self.frame_b("06a-b-login"))):
+                return
+        raise StepFail("the login is not in the field after 3 tries")
+
+    def b_sign_in(self):
+        """Fill B's sign-in form; the form leaving the frame proves it landed."""
+        self.b_form()
+        self.xdo("key", "ctrl+a")
+        self.type_b(self.cfg["STAND_HOMESERVER"].rstrip("/"))
+        self.xdo("key", "Tab")
+        self.b_type_user(self.user(self.ub))
+        self.b_focus()
+        self.xdo("key", "Tab")
+        self.xdo("type", "--delay", "25", "--file", "-", stdin=self.secret(self.ub))
+        self.xdo("key", "Return")
+        if not poll(lambda: not login_form_visible(
+                ocr(self.frame_b("06-login-gone"))),
+                B_FORM_WAIT, 1, sleep=time.sleep):
+            raise StepFail("the sign-in form is still on screen after the login")
 
     def recv_ba(self):
         # A's client learns that B joined only from B's first message, so B
@@ -552,12 +1050,271 @@ class Scenario:
             raise StepFail("the room is not in the list after the restart")
 
     def restart_history(self):
-        self.click(FIRST_ROOM)
+        self.open_room()
         time.sleep(4)
         text = ocr(self.frame_a("12b-history"))
         for needle in ("hello from b", "hello from a"):
             if not contains(text, needle):
                 raise StepFail(f"history after the restart lacks: {needle}")
+
+    def api(self, method, path, token=None, body=None):
+        """One call of the client API as a plain HTTP request -> parsed JSON."""
+        url = self.cfg["STAND_HOMESERVER"].rstrip("/") + "/_matrix/client/v3" + path
+        req = urllib.request.Request(
+            url, method=method,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        if token:
+            req.add_header("Authorization", "Bearer " + token)
+        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with op.open(req, timeout=30) as resp:
+            return json.loads(resp.read() or b"{}")
+
+    def b_messages(self):
+        """The raw /messages of the scenario room as side B reads it."""
+        tok = self.api("POST", "/login", body={
+            "type": "m.login.password", "password": self.secret(self.ub),
+            "identifier": {"type": "m.id.user", "user": self.user(self.ub)}}
+        )["access_token"]
+        try:
+            for rid in self.api("GET", "/joined_rooms", tok)["joined_rooms"]:
+                st = self.api("GET", f"/rooms/{quote(rid, safe='')}/state", tok)
+                if any(e.get("type") == "m.room.name"
+                       and e["content"].get("name") == self.room for e in st):
+                    return self.api(
+                        "GET", f"/rooms/{quote(rid, safe='')}/messages"
+                        "?dir=b&limit=30", tok)["chunk"]
+            raise StepFail("B does not see the scenario room through the API")
+        finally:
+            try:
+                self.api("POST", "/logout", tok, {})
+            except Exception as exc:
+                self.say(f"B api logout: {exc}")
+
+    def e2ee_preview_after_restart(self):
+        text = ocr(self.frame_a("12a-preview"), ROOM_ROW_BOX)
+        self.say(f"preview ocr: {text[:120]}")
+        if preview_is_empty(text):
+            raise StepFail("the encrypted room preview says there are no "
+                           "messages after the restart")
+        if not contains(text, "reply from a") and not contains(text, "after"):
+            raise StepFail("the room preview does not show the last message")
+
+    def e2ee_reaction(self):
+        # the room is open since the reconnect block; B's bubble is the first
+        before = self.b_messages()
+        known = {e.get("event_id") for e in before}
+        shot = self.frame_a("16a-before-react")
+        empty_before = empty_own_bubbles(shot)
+        peer = find_peer_bubble(shot)
+        if peer is None:
+            raise StepFail("no peer bubble in the frame to react to")
+        self.click(peer, right=True)
+        time.sleep(1.5)
+        emoji = find_reaction_emoji(self.frame_a("16b-toolbar"), peer[1])
+        if emoji is None:
+            raise StepFail("no row of emoji after the right click")
+        self.click(emoji)
+        time.sleep(3)
+        # Close the reaction panel before anything looks for the chip: an open
+        # panel sits over the bubble and would intercept the withdraw click.
+        self.gi("key", "Escape")
+        time.sleep(1)
+        problems = []
+        sender = f"@{self.user(self.ua)}:{self.server_domain()}"
+        wire = None
+        for _ in range(3):   # the event may take a moment to reach the server
+            wire = new_events(self.b_messages(), known)
+            if any(e.get("sender") == sender for e in wire):
+                break
+            time.sleep(self.cfg["sync_wait"] / 5)
+        problems += reaction_wire_problems(wire, sender)
+        frame = self.frame_a("16c-after-react")
+        empty_after = empty_own_bubbles(frame)
+        if empty_after > empty_before:
+            problems.append(f"point 2: A shows {empty_after} empty own "
+                            f"bubble(s) after the reaction, {empty_before} "
+                            "before")
+        if reaction_chip_height(frame) < 15 and not any(
+                contains(ocr(frame, (0, 100, 640, 575), k), "reaction")
+                for k in (3, 5)):
+            problems.append("point 3: A shows no reaction on B's message")
+        if not self.wait_text(self.frame_b, "16d-b-reaction", "reaction"):
+            problems.append("point 3: B shows no reaction on B's message")
+        if problems:
+            raise StepFail("; ".join(problems))
+
+    def app_state(self):
+        """(alive, responding) of A's app process in the guest, read-only."""
+        rc, text = self.ps(APP_STATE_PS)
+        self.say(f"app state: {' '.join(text.split())[:100]}")
+        return parse_app_state(text)
+
+    def guest_clock(self):
+        """The guest's local time "yyyy-MM-dd HH:mm:ss", or None."""
+        try:
+            rc, text = self.ps("'GCLOCK ' + (Get-Date).ToString("
+                               "'yyyy-MM-dd HH:mm:ss')\n")
+        except Exception:
+            return None
+        m = re.search(r"GCLOCK (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", text)
+        return m.group(1) if m else None
+
+    def save_crash_evidence(self, since):
+        """Event-log text and WER entries about the app since the guest time
+        `since` into the run directory (read-only on the guest) -> file name."""
+        import guest_agent
+        name = f"crash-evidence-{self.run}.txt"
+        since = since or "2000-01-01 00:00:00"
+        try:
+            rc, text = self.ps(CRASH_PS.replace(
+                "@SINCE@", guest_agent.ps_quote(since)))
+        except Exception as exc:
+            text = f"could not read the guest: {exc}"
+        with open(os.path.join(self.out, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return name
+
+    def b_chip_gone(self, frame=None):
+        """B's frame holds no "reaction" label at either OCR scale (the whole
+        frame: a crop of it was seen to lose the word that is there)."""
+        frame = frame or self.frame_b("17d-b-chip")
+        return not any(contains(ocr(frame, None, k), "reaction")
+                       for k in (2, 3))
+
+    # START_WITHDRAW_VIEW
+    def withdraw_view_problems(self, tag, frame_a, frame_b, count_a, count_b,
+                               chips=True):
+        """No grown bubble count and no "Сообщение удалено" on A's frame and
+        B's, and (when `chips`) no reaction; `tag` names the moment. A missing
+        chip is judged by pixels, the deleted text by OCR: a wrong phrase can
+        make the step red, never green."""
+        from PIL import Image
+
+        def sized(path):
+            with Image.open(path) as im:
+                return im.size == GUEST_FRAME
+        out = []
+        if chips and find_reaction_chip(frame_a):
+            out.append(f"(c) reaction chip on A {tag}")
+        if not sized(frame_a):
+            out.append(f"(c) A {tag} could not be judged: frame size is not "
+                       f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
+        else:
+            n = bubble_count(frame_a, A_BUBBLE_BOX)
+            if n > count_a:
+                out.append(f"bubble count {count_a}->{n} on A {tag}")
+            if any(contains(ocr(frame_a, (0, 40, 1280, 665)), w)
+                   for w in DELETED_WORDS):
+                out.append(f"deleted-message bubble on A {tag}")
+        if chips and not self.b_chip_gone(frame_b):
+            out.append(f"(c) reaction chip on B {tag}")
+        if not sized(frame_b):
+            out.append(f"(c) B {tag} could not be judged: frame size is not "
+                       f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
+        else:
+            n = bubble_count(frame_b, B_BUBBLE_BOX)
+            if n > count_b:
+                out.append(f"bubble count {count_b}->{n} on B {tag}")
+            if any(contains(ocr(frame_b), w) for w in DELETED_WORDS):
+                out.append(f"deleted-message bubble on B {tag}")
+        return out
+    # END_WITHDRAW_VIEW
+
+    def e2ee_reaction_withdraw(self):
+        # A takes back its own reaction; the app has to stay alive and the
+        # chip has to go from both sides
+        since = self.guest_clock()
+        before = self.frame_a("17a-before-withdraw")
+        chip = find_reaction_chip(before)
+        if chip is None:
+            raise StepFail("no reaction chip in the frame to take back")
+        count_a = bubble_count(before, A_BUBBLE_BOX)
+        count_b = bubble_count(self.frame_b("17e-b-before"), B_BUBBLE_BOX)
+        self.say(f"bubbles before withdraw: A {count_a}, B {count_b}")
+        self.click(chip)
+        time.sleep(3)
+        alive, responding = self.app_state()
+        if not alive:
+            name = self.save_crash_evidence(since)
+            raise StepFail("(a) A's app process is gone after the withdrawal; "
+                           f"guest crash evidence in {name}")
+        problems = []
+        try:
+            frame = self.frame_a("17b-after-withdraw")
+        except StepFail as exc:
+            raise StepFail(f"(b) no screenshot of A's window: {exc}")
+        if not responding:
+            problems.append("(b) A's window does not respond")
+        elif any(contains(ocr(frame), w) for w in HANG_WORDS):
+            problems.append("(b) A shows a hang or error window")
+        # CONTRACT: a frame that is not GUEST_FRAME proves nothing about the
+        #   chip (find_reaction_chip answers None for it), so "gone" needs a
+        #   frame of the right size; a wrong-sized last frame fails the step
+        seen = {}
+
+        def chip_gone_on_a():
+            from PIL import Image
+            path = self.frame_a("17c-a-chip")
+            with Image.open(path) as im:
+                seen["size"] = im.size
+            if seen["size"] != GUEST_FRAME:
+                return False
+            return find_reaction_chip(path) is None
+        if not poll(chip_gone_on_a, self.cfg["sync_wait"]):
+            if seen.get("size") != GUEST_FRAME:
+                problems.append(
+                    "(c) the chip on A could not be judged: frame size "
+                    f"{seen.get('size')} is not "
+                    f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
+            else:
+                problems.append("(c) the chip is still shown on A")
+        if not poll(lambda: self.b_chip_gone(), self.cfg["sync_wait"] * 2):
+            problems.append("(c) the chip is still shown on B")
+        problems += self.withdraw_view_problems(
+            "after withdraw", frame, self.frame_b("17g-b-after"),
+            count_a, count_b, chips=False)
+        if not self.app_state()[0]:
+            name = self.save_crash_evidence(since)
+            problems.append(f"(a) app process gone later; evidence {name}")
+        else:
+            try:   # the same three facts after a restart of A
+                self.restart()
+                self.open_room()
+                time.sleep(4)
+                problems += self.withdraw_view_problems(
+                    "after restart", self.frame_a("17h-a-restart"),
+                    self.frame_b("17i-b-restart"), count_a, count_b)
+            except StepFail as exc:
+                problems.append(f"restart of A for the re-check: {exc}")
+        if problems:
+            raise StepFail("; ".join(problems))
+
+    def guest_now(self):
+        """UTC ticks on the guest's own clock, or None when it cannot be read."""
+        try:
+            rc, text = self.ps("'TICKS ' + [DateTime]::UtcNow.Ticks\n")
+        except Exception:
+            return None
+        m = re.search(r"TICKS (\d+)", text)
+        return int(m.group(1)) if m else None
+
+    def guest_password_absent(self):
+        """The files that carried a typed password into the guest are gone."""
+        import guest_agent
+        tmp = guest_agent.guest_tmp()
+        rc, text = self.ps(
+            f"Get-ChildItem -LiteralPath '{tmp}' -Filter 'input*' "
+            "-ErrorAction SilentlyContinue | ForEach-Object "
+            "{ 'LEFT ' + $_.Name + ' ' + $_.LastWriteTimeUtc.Ticks }\n"
+            "'CHECKED'\n")
+        if "CHECKED" not in text:
+            raise StepFail("could not look at the guest input scratch")
+        left = [ln[5:].split() for ln in text.splitlines()
+                if ln.startswith("LEFT ")]
+        reason = password_files_reason(left, self.guest_t0)
+        if reason:
+            raise StepFail(reason)
 
     def fw_block(self):
         address = stand_address(self.cfg["STAND_HOMESERVER"])
@@ -618,6 +1375,8 @@ class Scenario:
                 self.pid_x = own_xvfb_pid(self.disp, lock, fh.read())
         except (OSError, ValueError):
             self.pid_x = None
+        if self.pid_x:
+            self.owned[self.pid_x] = proc_start(self.pid_x)
 
     def cleanup(self):
         if self.fw_name:   # first: whatever happened, the guest net is restored
@@ -626,14 +1385,32 @@ class Scenario:
             except Exception as exc:
                 self.say(f"firewall cleanup: {exc}")
                 self.cleanup_left = "firewall"
-        if self.pid_b:
-            subprocess.run(["kill", str(self.pid_b)], capture_output=True)
-        if self.pid_x:   # only the server this run started, found by its pid
-            subprocess.run(["kill", str(self.pid_x)], capture_output=True)
+        # only what this run started, by recorded pid and start time
+        left = stop_recorded(self.owned)
+        if left:
+            self.say(f"host cleanup: still alive {left}")
+            self.cleanup_left = self.cleanup_left or "host " + \
+                " ".join(str(p) for p in left)
         try:
             self.gi("close", "barechat")
         except StepFail:
             pass
+
+    def leftover(self, *args):
+        """The shared leftover tool with these arguments -> (rc, its line)."""
+        res = subprocess.run([sys.executable, os.path.join(
+            REPO, "scripts", "leftover_check.py"), *args],
+            capture_output=True, text=True, timeout=60)
+        return res.returncode, (res.stdout or res.stderr).strip()
+
+    def end_check(self):
+        """After cleanup nothing of ours may be left, whoever started it."""
+        rc, text = self.leftover("check", "--since", self.snap)
+        if rc != 0:
+            self.say(f"leftover check: rc={rc} {text}")
+            m = re.search(r"pid=([\d,]+)", text)
+            self.cleanup_left = self.cleanup_left or "host " + (
+                m.group(1) if m else f"check-rc{rc}")
 
     def wrapped(self, idx, name, fn=None):
         """The step plus its frame, its line and its row in the table."""
@@ -645,6 +1422,12 @@ class Scenario:
                 fn()
                 if self.last_frame is None:
                     self.frame_a(f"s{idx:02d}-{name}")
+            except StepSkip as exc:
+                self.skipped.append(name)
+                reason = " ".join(str(exc).split())[:160]
+                self.record(name, "SKIP", self.last_frame,
+                            "SKIP " + name + " " + reason)
+                return
             except Exception as exc:
                 frame = self.last_frame
                 try:
@@ -673,17 +1456,53 @@ class Scenario:
     def steps(self):
         return [(n, self.wrapped(i + 1, n)) for i, n in enumerate(STEPS)]
 
+    def check_password_absent(self):
+        """Last row, after the cleanup and whatever the outcome -> reason|''."""
+        try:
+            self.guest_password_absent()
+        except Exception as exc:
+            reason = " ".join(str(exc).split())[:160]
+            self.record(PASSWORD_STEP, "FAIL", "-", f"FAIL {PASSWORD_STEP} {reason}")
+            self.write_table()
+            return reason
+        self.record(PASSWORD_STEP, "OK", "-", "OK " + PASSWORD_STEP)
+        self.write_table()
+        return ""
+
     def execute(self):
         """Run all steps, always clean up and write the table -> (line, rc)."""
+        self.guest_t0 = self.guest_now()
+        rc, text = self.leftover("snapshot", self.snap)   # state before the run
+        if rc != 0:
+            line = f"SCENARIO: FAIL leftover snapshot rc={rc} {text}"
+            self.say(line)
+            return line, 1
+        def on_signal(num, frame):
+            raise KeyboardInterrupt(f"signal {num}")
+        old = {n: signal.signal(n, on_signal)
+               for n in (signal.SIGINT, signal.SIGTERM)}
+        pw_reason = ""
         try:
-            ok, done, failed, reason = run_steps(self.steps())
+            ok, done, failed, reason = run_steps(self.steps(), RUN_AFTER_FAILURE)
         finally:
-            self.cleanup()
-            self.write_table()
+            for n, h in old.items():
+                signal.signal(n, signal.SIG_IGN)   # no second signal mid-cleanup
+            try:
+                self.cleanup()
+                self.end_check()
+                pw_reason = self.check_password_absent()
+            finally:
+                table = self.write_table()
+                for n, h in old.items():
+                    signal.signal(n, h)
         if self.cleanup_left:
             line = f"SCENARIO: FAIL cleanup {self.cleanup_left}"
+        elif pw_reason and ok:
+            line = f"SCENARIO: FAIL step={PASSWORD_STEP} {pw_reason}"
+            ok = False
         else:
-            line = summary_line(ok, done, failed, reason)
+            line = summary_line(ok, done, failed, reason, len(self.skipped))
+        line += f" table={table}"
         self.say(line)
         return line, 0 if ok and not self.cleanup_left else 1
 

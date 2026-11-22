@@ -21,6 +21,11 @@
 #     which reads like a toolchain problem and is only a PATH problem.
 #   * PUB_CACHE, pointing at ONE pub cache (see docs/LINUX-BUILD-QUIRKS.md for
 #     why more than one is a trap rather than a fallback).
+#   * BARECHAT_ONNX_ARCHIVE and BARECHAT_ONNX_SHA256: the pinned ONNX Runtime
+#     .tgz and its sha256. The build verifies and extracts it (onnx_seed.sh)
+#     and fails when either is missing or wrong; it never downloads.
+#   * BARECHAT_WEBRTC_ARCHIVE and BARECHAT_WEBRTC_SHA256: the pinned libwebrtc
+#     zip and its sha256 (archive_seed.sh), same contract.
 #
 #   export PATH="$FLUTTER_ROOT/bin:$HOME/.cargo/bin:$PATH"
 #   export PUB_CACHE=<the single pub cache>
@@ -105,39 +110,87 @@ set -euo pipefail
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
-# Is the bundle directory about to be reused for a fresh build?
-#
-# `flutter build linux` stages the whole bundle into its own output directory, and
-# `stage` then ADDS the two plugin libraries by COPYING them in. A copy overwrites
-# a file of the same name and quietly keeps a file of any other name -- so a
-# leftover `libonnxruntime.so.1.16.0` from an earlier plugin version survives into
-# a bundle whose `libonnxruntime.so.1.22.0` is this build's, and the two differ in
-# more than a digit. Nothing downstream notices: `verify` walks the bundle and
-# finds a real library at every path, the receipt prints the tree it staged from,
-# and the cross-machine run still fails on the target. Deleting the directory by
-# hand before each run was what kept the recipe honest, which makes the recipe
-# unreproducible by exactly the command it is meant to document.
-#
-# So the directory this script writes into is checked BEFORE the build, not after:
-# once a stale library is in the output tree, the build has already inherited it.
-# Only the two files `stage` ever puts there by hand are grounds for refusal --
-# everything else under lib/ is the Flutter build's own output and is expected to
-# be present on a rebuild. A refusal names every offending file and points at
-# --clean, which is the same contract the webrtc lookup below follows when it
-# finds nothing to stage.
-assert_bundle_clean() {
-  local bundle="$1" listed='' file
-  [ -d "$bundle/lib" ] || return 0
-  for file in "$bundle"/lib/libonnxruntime.so* "$bundle"/lib/libwebrtc.so; do
-    [ -f "$file" ] || continue
-    listed="$listed${listed:+
-}$(basename "$file")"
-  done
-  [ -n "$listed" ] || return 0
-  printf 'stage: bundle/lib already holds libraries this recipe stages by hand:\n%s\n' \
-    "$(printf '%s\n' "$listed" | sed 's/^/  /')" >&2
-  printf 'A build into this directory would inherit them, and `verify` would pass\non the leftovers rather than on this build. Re-run with --clean, or pick a\nfresh bundle directory.\n' >&2
-  return 1
+# Stage log: one TSV line per stage (stage, started_at in UTC, seconds) appended
+# to $BARECHAT_STAGE_LOG (default build/linux/stages.log). A stage with nothing
+# to do is not skipped here; the build tool's own up-to-date check makes it a
+# short number in the log.
+timed() {
+  local name="$1" t0 t1 started rc=0 log
+  shift
+  log="${BARECHAT_STAGE_LOG:-build/linux/stages.log}"
+  mkdir -p "$(dirname "$log")"
+  started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  t0="$(date +%s.%N)"
+  # A subshell with its own errexit: a plain `"$@" || rc=$?` would switch
+  # errexit off inside the function and let a failed step pass.
+  set +e
+  ( set -e; "$@" )
+  rc=$?
+  set -e
+  t1="$(date +%s.%N)"
+  printf '%s\t%s\t%s\n' "$name" "$started" \
+    "$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.1f", b-a}')" >> "$log"
+  return "$rc"
+}
+
+# Build id of a checkout: <short sha>[+dirty]@<commit time, UTC>. Deterministic
+# per commit on purpose: a wall-clock stamp passed as --dart-define changes on
+# every run and forces the whole Dart compile again, which is the opposite of
+# an incremental build.
+build_id_for_head() {
+  local sha when dirty=
+  sha="$(git rev-parse --short=12 HEAD)"
+  when="$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%S --format=%cd HEAD)"
+  git diff --quiet HEAD -- . ':!.barechat-build-tree' || dirty='+dirty'
+  printf '%s%s@%s' "$sha" "$dirty" "$when"
+}
+
+# The compiled app must carry the stamp of the commit being built. After an
+# incremental build the bundle can hold a libapp.so from an earlier run if a
+# build step was skipped; reading the stamp back out of the shipped libapp.so is
+# the proof, a BASE.txt label is not.
+check_build_id() {
+  local libapp="$1" want="$2" found
+  [ -f "$libapp" ] || { printf 'BUILD-ID RED: no %s\n' "$libapp" >&2; return 1; }
+  found="$(strings -n 8 "$libapp" | grep -F -o -m1 -- "$want" || true)"
+  if [ "$found" != "$want" ]; then
+    printf 'BUILD-ID RED: %s does not carry %s (stamps present: %s)\n' "$libapp" "$want" \
+      "$(strings -n 8 "$libapp" | grep -E '^[0-9a-f]{7,}(\+dirty)?@20[0-9]{2}-' | head -3 | tr '\n' ' ')" >&2
+    return 1
+  fi
+  printf 'BUILD-ID GREEN: %s carries %s\n' "$libapp" "$want"
+}
+
+# Stage 1: the prebuilt Rust core for these sources is in the store and intact.
+# CMake repeats the check at build time; doing it first names a missing core
+# before flutter spends minutes, and puts the core step in the stage log.
+core_check() {
+  local store="${BARECHAT_CORE_STORE:-}"
+  [ -n "$store" ] || { printf 'core: BARECHAT_CORE_STORE not set; the CMake default store applies\n'; return 0; }
+  cmake -DROOT="$(pwd)" -DSTORE="$store" -DTARGET=x86_64-unknown-linux-gnu \
+    -DDEST="$(mktemp -d)/core" -P native/core_prebuilt.cmake
+}
+
+# Stage 3: package the verified bundle as a .deb and read the stamp back out of
+# the package contents.
+pack_deb() {
+  local bundle="$1" deb="$2" want="$3" version tmp
+  version="$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')"
+  bash scripts/build-deb.sh "$bundle" amd64 "$version" "$deb"
+  tmp="$(mktemp -d)"
+  dpkg-deb -x "$deb" "$tmp"
+  check_build_id "$tmp/usr/lib/barechat/lib/libapp.so" "$want" || { rm -rf "$tmp"; return 1; }
+  rm -rf "$tmp"
+}
+
+# Everything after flutter: stage plugin libs, rpaths, launcher, verification.
+finish_bundle() {
+  local out="$1"
+  stage build/linux/x64/release "$out" "$(pwd)"
+  normalize_rpaths "$out"
+  stage_launch_script "$out" "$(pwd)"
+  verify "$out"
+  bash tool/linux/verify_self_contained.sh "$out"
 }
 
 # Every dependency of the shipped binary and of every plugin .so must resolve to
@@ -267,7 +320,7 @@ stage() {
   # versions is not stale, it is ambiguous, and which one loads is the dynamic
   # linker's choice rather than the recipe's. This is also the half that still
   # bites `verify` on its own -- a bundle polluted by hand has never been through
-  # assert_bundle_clean, and verify's job is to grade what it is handed.
+  # `stage`, and verify's job is to grade what it is handed.
   #
   # `-type f` is doing real work here. A correctly staged ONNX runtime is a trio
   # -- libonnxruntime.so, libonnxruntime.so.1 and libonnxruntime.so.1.22.0 --
@@ -357,16 +410,16 @@ stage_launch_script() {
   printf 'staged launch script -> %s/barechat.sh\n' "$bundle"
 }
 
-# Deliver the bundle to the artifact store, and to the remote target if one is
-# configured.
+# Deliver the bundle (and the .deb, when one was built) to the artifact store,
+# and to the remote target if one is configured.
 #
-# The bundle is copied under the commit it was built from, which is the one
-# identity that never collides: a version string repeats on every build of the
-# same release, and a bundle that overwrites its predecessor cannot be told
-# apart from it after the fact. The short sha is the directory name; the full
-# sha, the pubspec version and the build time go into BASE.txt, and every file
-# in the bundle is listed in MANIFEST.sha256 so a delivered bundle can be checked
-# against what the recipe put there.
+# The store holds exactly ONE build: the directory `latest`, replaced in place
+# by every delivery. There are no directories named after a commit; what the
+# directory holds is told by BASE.txt (full commit sha, UTC build time) and
+# MANIFEST.sha256 (sha256 of every file, the .deb included). Directories already
+# in the store, whatever their names, are never touched. A `latest` left by the
+# older layout as a symlink is replaced by a real directory; the directory it
+# pointed at stays.
 #
 # Both destinations are the environment's, not the recipe's: the store
 # root (BARECHAT_BUNDLE_STORE) and the remote (BARECHAT_BUNDLE_REMOTE,
@@ -376,29 +429,20 @@ stage_launch_script() {
 # location -- a build whose log carries that notice was built and
 # verified, only not archived.
 deliver() {
-  local bundle="$1"
+  local bundle="$1" deb="${2:-}"
   local store="${BARECHAT_BUNDLE_STORE:-}"
   if [ -z "$store" ]; then
     printf 'deliver: BARECHAT_BUNDLE_STORE not set -- skipping the\nartifact-store delivery (set it to deliver every build)\n' >&2
     return 0
   fi
-  local sha dest cand keep
-  sha="$(git rev-parse --short HEAD)"
-  dest="$store/$sha"
+  local dest="$store/latest"
+  mkdir -p "$store"
+  [ ! -L "$dest" ] || rm -f -- "$dest"
   mkdir -p "$dest"
-  rsync -a --delete "$bundle/" "$dest/"
+  rsync -a --checksum --delete "$bundle/" "$dest/"
+  [ -z "$deb" ] || cp -p "$deb" "$dest/barechat-linux-amd64.deb"
   write_provenance "$dest" "$bundle"
   printf 'delivered %s -> %s\n' "$bundle" "$dest"
-  # The store holds `latest` plus the candidate and nothing else of this
-  # recipe's: older bundles are removed here, not by whoever notices the disk.
-  cand="${BARECHAT_CANDIDATE:-}"
-  keep=("$sha")
-  if [ -n "$cand" ]; then
-    cand="$(git rev-parse --short "$cand" 2>/dev/null || printf '%s' "${cand:0:${#sha}}")"
-    [ "$cand" = "$sha" ] || keep+=("$cand")
-  fi
-  bg_set_latest "$store" "$sha"
-  bg_prune_store "$store" "${keep[@]}"
   local remote="${BARECHAT_BUNDLE_REMOTE:-}"
   if [ -n "$remote" ]; then
     local rhost="${remote%%:*}" rpath="${remote#*:}"
@@ -406,26 +450,53 @@ deliver() {
       || die "deliver: BARECHAT_BUNDLE_REMOTE must look like host:/path, got: $remote"
     local -a ssh_cmd
     read -r -a ssh_cmd <<<"${BARECHAT_SSH:-ssh}"
-    # The remote keeps the same rule. The pruning code is shipped as text over
-    # `ssh host bash -s`, not copied to the host as a file.
-    "${ssh_cmd[@]}" "$rhost" "mkdir -p -- $(printf '%q' "$rpath")"
-    rsync -a --delete -e "${ssh_cmd[*]}" "$dest/" "$remote/$sha/"
-    printf 'delivered %s -> %s/%s\n' "$dest" "$remote" "$sha"
-    {
-      declare -f bg_prune_store bg_set_latest
-      printf 'export BG_BUNDLE_MARKER=%q BG_BUNDLE_HEADER=%q BG_LATEST_NAME=%q\n' \
-        "${BG_BUNDLE_MARKER:-BASE.txt}" "${BG_BUNDLE_HEADER:-$BG_LINUX_BUNDLE_HEADER}" \
-        "${BG_LATEST_NAME:-latest}"
-      printf 'set -e\nbg_set_latest %q %q\nbg_prune_store %q' "$rpath" "$sha" "$rpath"
-      printf ' %q' "${keep[@]}"
-      printf '\n'
-    } | "${ssh_cmd[@]}" "$rhost" bash -s
+    "${ssh_cmd[@]}" "$rhost" "mkdir -p -- $(printf '%q' "$rpath/latest")"
+    rsync -a --checksum --delete -e "${ssh_cmd[*]}" "$dest/" "$remote/latest/"
+    printf 'delivered %s -> %s/latest\n' "$dest" "$remote"
+  fi
+}
+
+# The core-id (the store key core_check resolved) and the sha256 of the core
+# library, as BASE.txt lines. Without a store the core was built from source.
+# With one, the bundle's own libbarechat_core.so must be the stored file.
+core_provenance() {
+  local bundle="$1" store="${BARECHAT_CORE_STORE:-}" line id sha have
+  if [ -z "$store" ]; then
+    printf 'core-id=none (built from source)'
+    return 0
+  fi
+  line="$(cmake -DROOT="$(pwd)" -DSTORE="$store" -DTARGET=x86_64-unknown-linux-gnu \
+    -DDEST="$(mktemp -d)/core" -P native/core_prebuilt.cmake | grep '^core-prebuilt ')" || return 1
+  id="$(printf '%s' "$line" | awk '{print $3}')"
+  sha="$(printf '%s' "$line" | awk '{print $4}')"
+  [ -n "$id" ] && [ -n "$sha" ] || return 1
+  have="$(sha256sum "$bundle/lib/libbarechat_core.so" 2>/dev/null | awk '{print $1}')"
+  [ "$have" = "$sha" ] || { printf 'core: bundle core sha256 %s is not the stored %s\n' "${have:-missing}" "$sha" >&2; return 1; }
+  printf 'core-id=%s\ncore-sha256=%s' "$id" "$sha"
+}
+
+# verify's part: print the recorded core-id and check the bundle's core library
+# against the recorded sha256. A bundle without BASE.txt (not delivered yet) or
+# without a core-sha256 line (core-id=none) has nothing to compare.
+verify_core_id() {
+  local bundle="$1" base="$1/BASE.txt" id sha have
+  [ -f "$base" ] || return 0
+  id="$(grep -m1 '^core-id=' "$base" || true)"
+  [ -n "$id" ] || return 0
+  printf '%s\n' "$id"
+  sha="$(sed -n 's/^core-sha256=//p' "$base" | head -n1)"
+  [ -n "$sha" ] || return 0
+  have="$(sha256sum "$bundle/lib/libbarechat_core.so" 2>/dev/null | awk '{print $1}')"
+  if [ "$have" != "$sha" ]; then
+    printf 'FAIL core library sha256 %s does not match BASE.txt %s\n' "${have:-missing}" "$sha" >&2
+    return 1
   fi
 }
 
 write_provenance() {
   local dest="$1" bundle="$2"
-  local commit version
+  local commit version core_lines
+  core_lines="$(core_provenance "$bundle")" || die "provenance: cannot record the core id"
   commit="$(git rev-parse HEAD)"
   version="$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//')"
   {
@@ -434,8 +505,9 @@ write_provenance() {
     printf 'pubspec version: %s\n' "$version"
     printf 'version from inside the bundle: %s\n' \
       "$("$bundle/barechat" --version 2>/dev/null || printf unknown)"
-    printf 'built:  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf 'recipe: bash tool/linux/build.sh build --clean\n'
+    printf 'built_at_utc: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'recipe: bash tool/linux/build.sh build\n'
+    printf '%s\n' "$core_lines"
   } > "$dest/BASE.txt"
   (cd "$dest" && find . -type f ! -name MANIFEST.sha256 -print \
     | sort | xargs sha256sum > MANIFEST.sha256)
@@ -445,6 +517,7 @@ case "${1:-build}" in
   verify)
     [ "$#" -ge 2 ] || die "usage: $0 verify <bundle-dir>"
     verify "$2"
+    verify_core_id "$2"
     ;;
   build)
     # The subcommand comes off first: reading arguments positionally while it
@@ -479,33 +552,51 @@ case "${1:-build}" in
       # --clean into "rebuild the world" by accident.
       rm -rf -- "$out"
       printf 'cleaned %s\n' "$out"
-    else
-      assert_bundle_clean "$out"
     fi
     bg_require_build_tree "$(pwd)"
     bg_require_free_space "$(pwd)"
+    # Incremental by contract: nothing under build/ or .dart_tool/ is removed
+    # here. Only --clean (explicit, bundle directory only) deletes anything.
+    # A stale ONNX/WebRTC library left in the bundle by an earlier build is
+    # caught after the fact by the one-file-per-pattern check in `stage`.
+    stamp="$(build_id_for_head)"
+    timed core core_check
+    # flutter_onnxruntime's CMake would download the ONNX Runtime archive; seed
+    # its build dir from the pinned local archive (sha256 verified, no network
+    # fallback) so it finds the extracted tree and downloads nothing.
+    timed onnx_seed bash "$(dirname "${BASH_SOURCE[0]}")/onnx_seed.sh" \
+      build/linux/x64/release/plugins/flutter_onnxruntime/onnxruntime
+    # Same for flutter_webrtc's libwebrtc zip: placed where its CMake looks first.
+    timed webrtc_seed bash "$(dirname "${BASH_SOURCE[0]}")/archive_seed.sh" webrtc "$(pwd)"
     PUB_CACHE="${PUB_CACHE:?PUB_CACHE must point at ONE pub cache; see docs/LINUX-BUILD-QUIRKS.md}" \
-      flutter build linux --release "$@"
-    stage build/linux/x64/release "$out" "$(pwd)"
-    normalize_rpaths "$out"
-    stage_launch_script "$out" "$(pwd)"
-    verify "$out"
-    # The strict one: every .so in the bundle, and a system base that is a list
-    # rather than "anything under /usr/lib". Kept separate from `verify` above
-    # because it is stricter, and a stricter check next to a looser one is how
-    # the looser one stays honest.
-    bash tool/linux/verify_self_contained.sh "$out"
+      timed flutter_build_linux flutter build linux --release \
+        "--dart-define=BARECHAT_BUILD_ID=$stamp" "$@"
+    # `finish_bundle`: stage plugin libs, rpaths, launcher, verify and the
+    # strict self-containment check (verify_self_contained.sh: every .so, a
+    # system base that is a list).
+    timed bundle_finish finish_bundle "$out"
+    check_build_id "$out/lib/libapp.so" "$stamp"
+    if [ -n "${BARECHAT_DEB_OUT:-}" ]; then
+      timed deb pack_deb "$out" "$BARECHAT_DEB_OUT" "$stamp"
+    fi
     # The recipe ends by delivering what it just proved: the bundle goes
-    # to the artifact store under the commit it was built from, and to
+    # to the artifact store's single `latest` directory, and to
     # the remote target when BARECHAT_BUNDLE_REMOTE names one. Both
     # destinations come from the environment; without the store the
     # build is still verified and the log says the delivery was skipped.
-    deliver "$out"
+    deliver "$out" "${BARECHAT_DEB_OUT:-}"
+    ;;
+  check-build-id)
+    [ "$#" -eq 3 ] || die "usage: $0 check-build-id <libapp.so> <stamp>"
+    check_build_id "$2" "$3"
+    ;;
+  stamp)
+    build_id_for_head
     ;;
   deliver-only)
     # Deliver an already built bundle (used by tests and for re-delivery).
     [ "$#" -ge 2 ] || die "usage: $0 deliver-only <bundle-dir>"
-    deliver "$2"
+    deliver "$2" "${3:-}"
     ;;
   *)
     # bundle-dir is the build's OWN bundle directory (default

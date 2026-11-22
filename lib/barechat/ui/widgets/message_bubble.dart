@@ -36,6 +36,7 @@ import 'package:go_router/go_router.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:intl/intl.dart' as intl;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds;
 import 'package:url_launcher/url_launcher.dart';
 
 /// Build a matrix.to permalink for a room, or (when [eventId] is given) a
@@ -419,6 +420,147 @@ class BCMessageBubble extends StatelessWidget {
           )
         : null;
 
+    // The sender's avatar sits BESIDE the bubble (first message of a run).
+    final Widget avatarWidget = Padding(
+      // REQ-L10N-002: direction-aware — this gap sits
+      // between the avatar and the sender name that
+      // follows it in reading order, so it needs to move
+      // with the ambient Directionality (Row's own child
+      // order already mirrors for free) rather than always
+      // being a physical-right gap.
+      padding: const EdgeInsetsDirectional.only(end: 2),
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Tooltip(
+          // FC: discoverability hint for the existing
+          // view-profile tap on the sender avatar. Only shown
+          // when a profile callback is wired up, so the hint is
+          // never misleading.
+          // REQ-PLAT-025: the small "new" dot drawn over this
+          // avatar (isNew, below) had no semantic label of its
+          // own — folding its meaning into this Tooltip's
+          // existing message (rather than nesting a second
+          // Tooltip around just the dot) is the accessible
+          // fix, since VoiceOver reads this whole tappable
+          // avatar as one merged element regardless.
+          message: _avatarSemanticsLabel(
+            onViewProfile,
+            isNew,
+            l10n,
+          ),
+          // REQ-THEME-019: was a bare GestureDetector —
+          // reachable by mouse/touch only, invisible to
+          // keyboard focus traversal despite being the only
+          // way to open a sender's profile. Same fix as
+          // theme_settings.dart's swatches: Material + InkWell
+          // is focusable and Enter/Space-activatable by
+          // default. The avatar's own letter-fallback Text is
+          // excluded from semantics so it doesn't duplicate
+          // into this Semantics node's label (same reasoning
+          // as image_filter_editor.dart's filter chips); the
+          // presence dot keeps its own nested Tooltip label
+          // since that's independent, not-always-present info.
+          child: Semantics(
+            button: onViewProfile != null,
+            label: _avatarSemanticsLabel(
+              onViewProfile,
+              isNew,
+              l10n,
+            ),
+            // REQ-THEME-019 (focus visibility, WCAG 2.1 SC
+            // 2.4.7): was a plain Material/InkWell here.
+            // Verified empirically (test/barechat/
+            // focus_visibility_test.dart) that Tab-focusing
+            // this InkWell repainted zero pixels within its
+            // own bounds — this avatar's own content (border
+            // ring + badges below) is fully opaque and
+            // exactly fills the InkWell's ink-clip circle,
+            // and Flutter's Material paints ink features
+            // (splashes/hover/focus highlights) *underneath*
+            // its child, not on top (see
+            // `_RenderInkFeatures.paint` in the Flutter SDK's
+            // material.dart: ink features paint first, then
+            // `super.paint` paints the child) — so no
+            // `focusColor` choice could ever make the
+            // default highlight visible here, unlike the
+            // color-only fixes elsewhere for this same
+            // requirement. `_AvatarFocusRing` below paints an
+            // explicit ring driven by `InkWell`'s own
+            // `onFocusChange` instead.
+            child: _AvatarFocusRing(
+              onTap: () => onViewProfile?.call(),
+              ringColor: theme.colorScheme.primary,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.all(1),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _senderColor(event.senderId),
+                          width: 2,
+                        ),
+                      ),
+                      child: BCAvatar(
+                        radius: 8,
+                        avatarUrl: senderAvatarUrl,
+                        name: shortSenderId(
+                          event.senderId ?? '',
+                        ),
+                        resolveMxc: resolveMxc,
+                      ),
+                    ),
+                  ),
+                  if (isNew)
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  // REQ-CHAT-060: sender presence dot (online/
+                  // away/offline), bottom-right of the avatar so
+                  // it doesn't collide with the top-right "new
+                  // message" dot above.
+                  if (presenceColor(senderPresence) != null)
+                    Positioned(
+                      bottom: -1,
+                      right: -1,
+                      child: Tooltip(
+                        message: presenceLabel(senderPresence),
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: presenceColor(
+                              senderPresence,
+                            ),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.colorScheme.surface,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     final bubble = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: 6,
@@ -429,7 +571,7 @@ class BCMessageBubble extends StatelessWidget {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
-          if (!grouped)
+          if (!grouped && !outgoing)
             Padding(
               // REQ-L10N-002: direction-aware (was physical `left`/`right`
               // tied to `outgoing`) — matches this Column's own
@@ -437,164 +579,14 @@ class BCMessageBubble extends StatelessWidget {
               // the inset from the screen edge lands on the correct side
               // once Directionality is RTL, not just in LTR.
               padding: EdgeInsetsDirectional.only(
-                start: outgoing ? 0 : 12,
+                start: 0,
                 end: outgoing ? 12 : 0,
                 bottom: 2,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!outgoing)
-                    Padding(
-                      // REQ-L10N-002: direction-aware — this gap sits
-                      // between the avatar and the sender name that
-                      // follows it in reading order, so it needs to move
-                      // with the ambient Directionality (Row's own child
-                      // order already mirrors for free) rather than always
-                      // being a physical-right gap.
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Tooltip(
-                          // FC: discoverability hint for the existing
-                          // view-profile tap on the sender avatar. Only shown
-                          // when a profile callback is wired up, so the hint is
-                          // never misleading.
-                          // REQ-PLAT-025: the small "new" dot drawn over this
-                          // avatar (isNew, below) had no semantic label of its
-                          // own — folding its meaning into this Tooltip's
-                          // existing message (rather than nesting a second
-                          // Tooltip around just the dot) is the accessible
-                          // fix, since VoiceOver reads this whole tappable
-                          // avatar as one merged element regardless.
-                          message: _avatarSemanticsLabel(
-                            onViewProfile,
-                            isNew,
-                            l10n,
-                          ),
-                          // REQ-THEME-019: was a bare GestureDetector —
-                          // reachable by mouse/touch only, invisible to
-                          // keyboard focus traversal despite being the only
-                          // way to open a sender's profile. Same fix as
-                          // theme_settings.dart's swatches: Material + InkWell
-                          // is focusable and Enter/Space-activatable by
-                          // default. The avatar's own letter-fallback Text is
-                          // excluded from semantics so it doesn't duplicate
-                          // into this Semantics node's label (same reasoning
-                          // as image_filter_editor.dart's filter chips); the
-                          // presence dot keeps its own nested Tooltip label
-                          // since that's independent, not-always-present info.
-                          child: Semantics(
-                            button: onViewProfile != null,
-                            label: _avatarSemanticsLabel(
-                              onViewProfile,
-                              isNew,
-                              l10n,
-                            ),
-                            // REQ-THEME-019 (focus visibility, WCAG 2.1 SC
-                            // 2.4.7): was a plain Material/InkWell here.
-                            // Verified empirically (test/barechat/
-                            // focus_visibility_test.dart) that Tab-focusing
-                            // this InkWell repainted zero pixels within its
-                            // own bounds — this avatar's own content (border
-                            // ring + badges below) is fully opaque and
-                            // exactly fills the InkWell's ink-clip circle,
-                            // and Flutter's Material paints ink features
-                            // (splashes/hover/focus highlights) *underneath*
-                            // its child, not on top (see
-                            // `_RenderInkFeatures.paint` in the Flutter SDK's
-                            // material.dart: ink features paint first, then
-                            // `super.paint` paints the child) — so no
-                            // `focusColor` choice could ever make the
-                            // default highlight visible here, unlike the
-                            // color-only fixes elsewhere for this same
-                            // requirement. `_AvatarFocusRing` below paints an
-                            // explicit ring driven by `InkWell`'s own
-                            // `onFocusChange` instead.
-                            child: _AvatarFocusRing(
-                              onTap: () => onViewProfile?.call(),
-                              ringColor: theme.colorScheme.primary,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  ExcludeSemantics(
-                                    child: Container(
-                                      padding: const EdgeInsets.all(1),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: _senderColor(event.senderId),
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: BCAvatar(
-                                        radius: 8,
-                                        avatarUrl: senderAvatarUrl,
-                                        name: shortSenderId(
-                                          event.senderId ?? '',
-                                        ),
-                                        resolveMxc: resolveMxc,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isNew)
-                                    Positioned(
-                                      top: -2,
-                                      right: -2,
-                                      child: Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: BoxDecoration(
-                                          color: theme.colorScheme.primary,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                  // REQ-CHAT-060: sender presence dot (online/
-                                  // away/offline), bottom-right of the avatar so
-                                  // it doesn't collide with the top-right "new
-                                  // message" dot above.
-                                  if (presenceColor(senderPresence) != null)
-                                    Positioned(
-                                      bottom: -1,
-                                      right: -1,
-                                      child: Tooltip(
-                                        message: presenceLabel(senderPresence),
-                                        child: Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: BoxDecoration(
-                                            color: presenceColor(
-                                              senderPresence,
-                                            ),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: theme.colorScheme.surface,
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  outgoing
-                      ? Tooltip(
-                          message:
-                              l10n?.chatViewYourMessageTooltip ??
-                              'This is your message.',
-                          child: Text(
-                            l10n?.you ?? 'You',
-                            style: TextStyle(fontSize: 12, color: color),
-                          ),
-                        )
-                      : Flexible(
+                  Flexible(
                           child: Tooltip(
                             // FC: the header name is a hover target for the
                             // full Matrix ID; long-pressing it copies the ID
@@ -662,21 +654,6 @@ class BCMessageBubble extends StatelessWidget {
                             ),
                           ),
                         ),
-                  if (_isRedacted)
-                    Padding(
-                      // REQ-L10N-002: direction-aware — this gap separates
-                      // the tag from whatever header content precedes it
-                      // (avatar/name/"You") in reading order.
-                      padding: const EdgeInsetsDirectional.only(start: 6),
-                      child: Text(
-                        l10n?.chatViewRedactedTag ?? '(redacted)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontStyle: FontStyle.italic,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
                   if (bridgeName != null)
                     Padding(
                       // REQ-L10N-002: direction-aware — same reasoning as
@@ -873,6 +850,14 @@ class BCMessageBubble extends StatelessWidget {
                           ],
                         ),
                         child: SelectionArea(
+                          // The app's own message panel handles right-click and
+                          // long-press; on desktop the stock selection menu
+                          // ("Select all") would open on top of it.
+                          contextMenuBuilder: (ctx, state) => _isDesktop
+                              ? const SizedBox.shrink()
+                              : AdaptiveTextSelectionToolbar.selectableRegion(
+                                  selectableRegionState: state,
+                                ),
                           child: _constrainedBubble(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1916,36 +1901,6 @@ class BCMessageBubble extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 2,
-                                          ),
-                                          child: Tooltip(
-                                            message:
-                                                l10n?.chatViewReactionsChipsHintTooltip ??
-                                                '',
-                                            child: Text(
-                                              l10n?.chatViewReactionsListLabel ??
-                                                  '',
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                color: outgoing
-                                                    ? theme
-                                                          .colorScheme
-                                                          .onPrimary
-                                                          .withValues(
-                                                            alpha: 0.5,
-                                                          )
-                                                    : theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant
-                                                          .withValues(
-                                                            alpha: 0.6,
-                                                          ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
                                         Wrap(
                                           spacing: 4,
                                           runSpacing: 2,
@@ -1959,13 +1914,16 @@ class BCMessageBubble extends StatelessWidget {
                                             top: 2,
                                           ),
                                           child: Tooltip(
-                                            message: _reactionsTotal == 1
-                                                ? '1 reaction on this message'
-                                                : '$_reactionsTotal reactions on this message',
+                                            message:
+                                                l10n?.chatViewReactionsChipsHintTooltip ??
+                                                '',
                                             child: Text(
-                                              _reactionsTotal == 1
-                                                  ? '1 reaction'
-                                                  : '$_reactionsTotal reactions',
+                                              l10n?.chatViewReactionsCount(
+                                                    _reactionsTotal,
+                                                  ) ??
+                                                  (_reactionsTotal == 1
+                                                      ? '1 reaction'
+                                                      : '$_reactionsTotal reactions'),
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 color: outgoing
@@ -2056,6 +2014,7 @@ class BCMessageBubble extends StatelessWidget {
                                       ),
                                     ),
                                   ),
+                                if (!_isRedacted)
                                 Padding(
                                   // B5: the footer row (timestamp + status
                                   // icons) of a media bubble is inset the
@@ -2067,8 +2026,11 @@ class BCMessageBubble extends StatelessWidget {
                                     left: isImage ? 8 : 0,
                                     right: isImage ? 8 : 0,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                  child: Wrap(
+                                    // A Row overflowed on narrow screens (lock + caption + time + status);
+                                    // Wrap breaks the footer onto a second line instead.
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       if (!outgoing && onlyEmoji) ...[
                                         Text(
@@ -2080,43 +2042,6 @@ class BCMessageBubble extends StatelessWidget {
                                                 .colorScheme
                                                 .onSurfaceVariant
                                                 .withValues(alpha: 0.6),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                      ],
-                                      if (encrypted) ...[
-                                        Tooltip(
-                                          message:
-                                              l10n?.chatViewEncryptedTooltip ??
-                                              'This message is encrypted end-to-end',
-                                          child: Icon(
-                                            Icons.lock_outline,
-                                            size: 10,
-                                            // On an outgoing bubble the fill is
-                                            // `primary`; content there uses `onPrimary`.
-                                            color: outgoing
-                                                ? theme.colorScheme.onPrimary
-                                                : theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Tooltip(
-                                          message:
-                                              l10n?.chatViewEncryptedTooltip ??
-                                              'This message is encrypted end-to-end',
-                                          child: Text(
-                                            l10n?.encrypted ?? 'Encrypted',
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              color: outgoing
-                                                  ? theme.colorScheme.onPrimary
-                                                  : theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant
-                                                        .withValues(alpha: 0.6),
-                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 4),
@@ -2148,15 +2073,19 @@ class BCMessageBubble extends StatelessWidget {
                                                       theme.colorScheme.primary,
                                                 ),
                                                 const SizedBox(width: 2),
-                                                Text(
-                                                  l10n?.chatViewMentionsYouLabel ??
-                                                      'mentions you',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
+                                                Flexible(
+                                                  child: Text(
+                                                    l10n?.chatViewMentionsYouLabel ??
+                                                        'mentions you',
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: theme
+                                                          .colorScheme
+                                                          .primary,
+                                                    ),
                                                   ),
                                                 ),
                                               ],
@@ -2191,15 +2120,19 @@ class BCMessageBubble extends StatelessWidget {
                                                       theme.colorScheme.primary,
                                                 ),
                                                 const SizedBox(width: 2),
-                                                Text(
-                                                  l10n?.chatViewPinned ??
-                                                      'Pinned',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
+                                                Flexible(
+                                                  child: Text(
+                                                    l10n?.chatViewPinned ??
+                                                        'Pinned',
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: theme
+                                                          .colorScheme
+                                                          .primary,
+                                                    ),
                                                   ),
                                                 ),
                                               ],
@@ -2284,6 +2217,10 @@ class BCMessageBubble extends StatelessWidget {
                                                 child: Column(
                                                   mainAxisSize:
                                                       MainAxisSize.min,
+                                                  // Centred in the 48dp tap box so the
+                                                  // time sits on the status icon's line.
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
@@ -2377,6 +2314,29 @@ class BCMessageBubble extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(width: 4),
+                                      // Encryption indicator: small and quiet, on the
+                                      // time's own line.
+                                      if (encrypted) ...[
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewEncryptedTooltip ??
+                                              'This message is encrypted end-to-end',
+                                          child: Icon(
+                                            Icons.lock_outline,
+                                            size: 10,
+                                            semanticLabel:
+                                                l10n?.encrypted ?? 'Encrypted',
+                                            // On an outgoing bubble the fill is
+                                            // `primary`; content there uses `onPrimary`.
+                                            color: outgoing
+                                                ? theme.colorScheme.onPrimary
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                      ],
                                       // REQ-E2EE-010: visible countdown while a
                                       // self-destruct timer is armed on this message
                                       // and it hasn't expired yet — see
@@ -2410,15 +2370,19 @@ class BCMessageBubble extends StatelessWidget {
                                                     .withValues(alpha: 0.8),
                                               ),
                                               const SizedBox(width: 2),
-                                              Text(
-                                                BCMessageBubble.selfDestructCountdownLabel(
-                                                  selfDestructAt,
-                                                  DateTime.now(),
-                                                ),
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: theme.colorScheme.error
-                                                      .withValues(alpha: 0.8),
+                                              Flexible(
+                                                child: Text(
+                                                  BCMessageBubble.selfDestructCountdownLabel(
+                                                    selfDestructAt,
+                                                    DateTime.now(),
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: theme.colorScheme.error
+                                                        .withValues(alpha: 0.8),
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -2450,6 +2414,7 @@ class BCMessageBubble extends StatelessWidget {
                                             child: Text(
                                               l10n?.chatViewEditedTag ??
                                                   'edited',
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 color: theme
@@ -2491,14 +2456,18 @@ class BCMessageBubble extends StatelessWidget {
                                                     .onSurfaceVariant,
                                               ),
                                               const SizedBox(width: 2),
-                                              Text(
-                                                l10n?.chatViewSearchResultBadge ??
-                                                    'Search result',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
+                                              Flexible(
+                                                child: Text(
+                                                  l10n?.chatViewSearchResultBadge ??
+                                                      'Search result',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -2535,13 +2504,14 @@ class BCMessageBubble extends StatelessWidget {
                                                               'Not sent — tap to retry',
                                                           child: _StatusIcon(
                                                             event.status,
+                                                            color: theme.colorScheme.onPrimary,
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
                                                 )
-                                              : _StatusIcon(event.status),
+                                              : _StatusIcon(event.status, color: theme.colorScheme.onPrimary),
                                         ),
                                         if (event.status ==
                                             BCEventStatus.sending) ...[
@@ -2553,6 +2523,7 @@ class BCMessageBubble extends StatelessWidget {
                                             child: Text(
                                               l10n?.chatViewSendingLabel ??
                                                   'Sending...',
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 color: theme
@@ -2573,36 +2544,11 @@ class BCMessageBubble extends StatelessWidget {
                                           Text(
                                             l10n?.chatViewNotSentTapToRetry ??
                                                 'Not sent — tap to retry',
+                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontSize: 9,
                                               color: theme.colorScheme.error
                                                   .withValues(alpha: 0.9),
-                                            ),
-                                          ),
-                                        ],
-                                        if (event.status ==
-                                            BCEventStatus.sent) ...[
-                                          const SizedBox(width: 3),
-                                          Tooltip(
-                                            message:
-                                                l10n?.chatViewSentDeliveredTooltip ??
-                                                'Sent and delivered',
-                                            child: Text(
-                                              l10n?.chatViewDeliveredLabel ??
-                                                  'Delivered',
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                // B4: this caption only ever renders on an
-                                                // outgoing bubble (the enclosing block is
-                                                // `if (outgoing)`), whose fill is
-                                                // `primary`. `onSurfaceVariant` blended at
-                                                // 0.6 over it measured far below WCAG AA —
-                                                // use the role meant for `primary` content
-                                                // instead of pushing the wrong color's
-                                                // alpha up.
-                                                color:
-                                                    theme.colorScheme.onPrimary,
-                                              ),
                                             ),
                                           ),
                                         ],
@@ -2622,6 +2568,7 @@ class BCMessageBubble extends StatelessWidget {
                                             child: Text(
                                               l10n?.chatViewWaitingToSend ??
                                                   'Waiting to send…',
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 color: theme
@@ -2732,7 +2679,21 @@ class BCMessageBubble extends StatelessWidget {
       ),
     );
 
-    Widget result = bubble;
+    // Incoming: avatar beside the bubble; later messages of the same run keep
+    // the bubble column aligned with a blank slot of the same width.
+    Widget result = outgoing
+        ? bubble
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(start: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                grouped ? const SizedBox(width: 50) : avatarWidget,
+                Flexible(child: bubble),
+              ],
+            ),
+          );
     if (outgoing && event.status == BCEventStatus.error && onRetry != null) {
       result = Tooltip(
         message:
@@ -2789,7 +2750,11 @@ class BCMessageBubble extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: wrapped,
+      child: Semantics(
+        identifier: ChatIds.messageBubble,
+        container: true,
+        child: wrapped,
+      ),
     );
   }
 
@@ -6637,41 +6602,6 @@ class BCMessageBubble extends StatelessWidget {
                         ),
                       ),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 24,
-                        minHeight: 24,
-                      ),
-                      icon: Icon(
-                        Icons.link,
-                        size: 13,
-                        color: textColor.withValues(alpha: 0.6),
-                      ),
-                      tooltip:
-                          l10n?.chatViewCopyMessageLinkTooltip2 ??
-                          'Copy link to this message',
-                      onPressed: () => _copyQuoteLink(context),
-                    ),
-                    const SizedBox(width: 2),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 24,
-                        minHeight: 24,
-                      ),
-                      icon: Icon(
-                        Icons.content_copy,
-                        size: 13,
-                        color: textColor.withValues(alpha: 0.6),
-                      ),
-                      tooltip:
-                          l10n?.chatViewCopyQuotedTextTooltip ??
-                          'Copy quoted text',
-                      onPressed: () => _copyQuoteText(context, body),
-                    ),
                   ],
                 ),
               ],
@@ -6693,55 +6623,11 @@ class BCMessageBubble extends StatelessWidget {
   }
 
   /// Copy a permalink to the quoted message and confirm via SnackBar.
-  void _copyQuoteLink(BuildContext context) {
-    // Assigned to a non-nullable local first (rather than passed inline)
-    // so this still asserts/crashes loudly if ever called without a real
-    // threadRoot (this button only ever renders for a message that has
-    // one) instead of `permalinkFor`'s now-optional [String? eventId]
-    // (REQ-ROOM-012's room-only permalink form) silently swallowing a
-    // violated precondition into a room-only link.
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final threadRootId = event.threadRoot!;
-    final url = permalinkFor(roomId, threadRootId);
-    Clipboard.setData(ClipboardData(text: url));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n?.roomDirectoryLinkCopied ?? 'Link copied'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-  }
+  static bool get _isDesktop =>
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.macOS;
 
-  /// Copy the quoted message's body text to the clipboard and confirm via
-  /// SnackBar. Mirrors [_copyQuoteLink] but copies what the quote preview
-  /// actually shows (the stripped plain-text body) rather than a permalink.
-  void _copyQuoteText(BuildContext context, String text) {
-    final l10n = Localizations.of<L10n>(context, L10n);
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            l10n?.chatViewQuotedTextCopiedMessage ?? 'Quoted text copied',
-          ),
-          duration: Duration(seconds: 2),
-        ),
-      );
-  }
-
-  /// Cap the bubble width for text bodies so long lines don't stretch across
-  /// very wide screens; other body types keep their own sizing. The cap is
-  /// applied to the bubble content only, not the surrounding row.
-  ///
-  /// B5 (supersedes the old REQ-MEDIA-008 fill-the-bubble note here):
-  /// images are still excluded from the TEXT cap, but their bubble no longer
-  /// stretches to the Container's full width either — _ImageContent sizes
-  /// the media block to the image's declared width (capped by the feed),
-  /// with placeholder cards the same content-derived width, and the bubble
-  /// hugs that content.
   Widget _constrainedBubble({required Widget child}) {
     if (isImage) return child;
     final isTextLike =
@@ -9209,7 +9095,10 @@ class BCReadMarkerDivider extends StatelessWidget {
 
 class _StatusIcon extends StatelessWidget {
   final BCEventStatus status;
-  const _StatusIcon(this.status);
+
+  /// Paint colour; the icon sits on the outgoing bubble's own fill.
+  final Color? color;
+  const _StatusIcon(this.status, {this.color});
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -9220,7 +9109,7 @@ class _StatusIcon extends StatelessWidget {
           height: 12,
           child: CircularProgressIndicator(
             strokeWidth: 1.5,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: color ?? theme.colorScheme.onSurfaceVariant,
           ),
         );
       case BCEventStatus.error:
@@ -9233,7 +9122,10 @@ class _StatusIcon extends StatelessWidget {
         return Icon(
           Icons.check,
           size: 12,
-          color: theme.colorScheme.onSurfaceVariant,
+          semanticLabel:
+              Localizations.of<L10n>(context, L10n)?.chatViewDeliveredLabel ??
+              'Delivered',
+          color: color ?? theme.colorScheme.onSurfaceVariant,
         );
       // REQ-CHAT-064/065: durably queued (matrix-sdk's own persisted send
       // queue), not yet confirmed — will keep retrying on its own, so this
@@ -9243,7 +9135,7 @@ class _StatusIcon extends StatelessWidget {
         return Icon(
           Icons.schedule,
           size: 12,
-          color: theme.colorScheme.onSurfaceVariant,
+          color: color ?? theme.colorScheme.onSurfaceVariant,
         );
     }
   }

@@ -59,6 +59,8 @@ class SlotRun(unittest.TestCase):
             p.write_text(body)
             p.chmod(0o755)
         self.hublog = t / "hub.log"
+        self.meminfo = t / "meminfo"
+        self.write_meminfo(20, 50)
         self.gradlelog = t / "gradle.log"
         self.log = t / "cmd.log"
         self.marker = t / "ran"
@@ -68,6 +70,7 @@ class SlotRun(unittest.TestCase):
             FAKE_HUB_LOG=str(self.hublog),
             FAKE_GRADLE_LOG=str(self.gradlelog),
             FAKE_SLOT="free",
+            SLOT_MEMINFO=str(self.meminfo),
             SLOT_POLL="1",
         )
 
@@ -82,60 +85,85 @@ class SlotRun(unittest.TestCase):
         return subprocess.run(self.args(*cmd, wait=wait), env=self.env,
                               capture_output=True, text=True, timeout=60)
 
-    def hub_calls(self):
-        return self.hublog.read_text().splitlines() if self.hublog.exists() else []
+    def write_meminfo(self, avail_gb, swap_gb):
+        self.meminfo.write_text(f"MemTotal: 99999999 kB\nMemAvailable: {avail_gb * 1048576} kB\n"
+                                f"SwapFree: {swap_gb * 1048576} kB\n")
 
-    def released(self):
-        return [c for c in self.hub_calls() if c.startswith("release LOCK-42")]
+    # START_TEST_SLOT_RUN_MEMGATE
+    # purpose: Tests of the memory gate: refuse below either threshold, wait
+    #   until both are above, thresholds as parameters, runs in parallel.
+    # intent: Meminfo is a file the test writes (SLOT_MEMINFO), never the host's.
+    # context: Without the gate (the pre-gate script) these tests are red.
+    # END_TEST_SLOT_RUN_MEMGATE
+    def test_low_memory_wait_zero_exits_75_without_running(self):
+        self.write_meminfo(4, 60)
+        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="0")
+        self.assertEqual(r.returncode, 75, r.stdout + r.stderr)
+        self.assertRegex(r.stdout.strip(), r"^low-memory: MemAvailable 4 GB \(min 8\)")
+        self.assertFalse(self.marker.exists())
 
-    def test_claim_released_when_command_fails(self):
-        r = self.run_script("false")
-        self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertTrue(any(c.startswith("claim barechat heavy-build-slot") for c in self.hub_calls()))
-        self.assertEqual(len(self.released()), 1, self.hub_calls())
+    def test_low_swap_wait_zero_exits_75_without_running(self):
+        self.write_meminfo(40, 10)
+        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="0")
+        self.assertEqual(r.returncode, 75, r.stdout + r.stderr)
+        self.assertIn("free swap 10 GB (min 30)", r.stdout)
+        self.assertFalse(self.marker.exists())
 
-    def test_claim_released_on_sigterm(self):
-        p = subprocess.Popen(self.args("sleep", "30"), env=self.env,
+    def test_enough_memory_runs(self):
+        self.write_meminfo(8, 30)
+        r = self.run_script("sh", "-c", f"touch {self.marker}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.marker.exists())
+
+    def test_thresholds_are_parameters(self):
+        self.write_meminfo(4, 10)
+        r = subprocess.run(["bash", str(SCRIPT), "--min-mem-gb", "2", "--min-swap-gb", "5", "--log",
+                            str(self.log), "--", "sh", "-c", f"touch {self.marker}"],
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.marker.exists())
+        self.marker.unlink()
+        self.env["SLOT_MIN_MEM_GB"] = "5"
+        r = self.run_script("sh", "-c", f"touch {self.marker}")
+        self.assertEqual(r.returncode, 75)
+        self.assertFalse(self.marker.exists())
+
+    def test_wait_starts_once_memory_rises(self):
+        self.write_meminfo(1, 1)
+        p = subprocess.Popen(self.args("sh", "-c", f"touch {self.marker}", wait="1"), env=self.env,
                              stdout=subprocess.PIPE, text=True)
-        for _ in range(100):  # wait until the command really runs
-            if any(c.startswith("claim barechat") for c in self.hub_calls()):
+        time.sleep(2.5)
+        self.assertFalse(self.marker.exists(), "must wait while memory is short")
+        self.write_meminfo(20, 50)
+        out, _ = p.communicate(timeout=30)
+        self.assertEqual(p.returncode, 0, out)
+        self.assertTrue(self.marker.exists())
+
+    def test_two_runs_go_in_parallel(self):
+        self.write_meminfo(20, 50)
+        a, b = self.marker.with_name("a"), self.marker.with_name("b")
+        def cmd(mine, other):
+            return ["sh", "-c", f"touch {mine}; i=0; while [ ! -e {other} ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; [ -e {other} ]"]
+        ea = dict(self.env); eb = dict(self.env)
+        pa = subprocess.Popen(["bash", str(SCRIPT), "--log", str(self.log) + "a", "--", *cmd(a, b)], env=ea, stdout=subprocess.PIPE, text=True)
+        pb = subprocess.Popen(["bash", str(SCRIPT), "--log", str(self.log) + "b", "--", *cmd(b, a)], env=eb, stdout=subprocess.PIPE, text=True)
+        pa.communicate(timeout=30); pb.communicate(timeout=30)
+        self.assertEqual((pa.returncode, pb.returncode), (0, 0), "each saw the other running")
+
+    def test_sigterm_stops_the_command(self):
+        self.write_meminfo(20, 50)
+        p = subprocess.Popen(self.args("sh", "-c", f"touch {self.marker}; sleep 30"), env=self.env,
+                             stdout=subprocess.PIPE, text=True)
+        for _ in range(100):
+            if self.marker.exists():
                 break
             time.sleep(0.1)
-        time.sleep(0.5)
         t0 = time.time()
         p.send_signal(signal.SIGTERM)
         out, _ = p.communicate(timeout=20)
         self.assertLess(time.time() - t0, 10)
-        self.assertEqual(len(self.released()), 1, self.hub_calls())
         self.assertEqual(p.returncode, 143)
         self.assertEqual(len(out.splitlines()), 1, out)
-
-    def test_busy_with_wait_zero_exits_75_without_running(self):
-        self.env["FAKE_SLOT"] = "busy"
-        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="0")
-        self.assertEqual(r.returncode, 75, r.stderr)
-        lines = r.stdout.splitlines()
-        self.assertEqual(len(lines), 1, r.stdout)
-        self.assertRegex(lines[0], r"^busy: other-role since 2026-11-15 06:00$")
-        self.assertFalse(self.marker.exists())
-        self.assertFalse(any(c.startswith("claim barechat") for c in self.hub_calls()))
-
-    def test_busy_when_own_role_holds_slot_exits_75_without_running(self):
-        self.env["FAKE_SLOT"] = "own"
-        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="0")
-        self.assertEqual(r.returncode, 75, r.stdout + r.stderr)
-        self.assertRegex(r.stdout.strip(), r"^busy: tester since 2026-11-15 06:00$")
-        self.assertFalse(self.marker.exists())
-        self.assertFalse(any(c.startswith("claim barechat") for c in self.hub_calls()))
-
-    def test_wait_keeps_waiting_while_own_role_holds_slot(self):
-        self.env["FAKE_SLOT"] = "own"
-        self.env["FAKE_OWN_CHECKS"] = "2"  # held for two checks, then free
-        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="1")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue(self.marker.exists())
-        checks = [c for c in self.hub_calls() if c.startswith("claim check")]
-        self.assertGreaterEqual(len(checks), 3, checks)
 
     def test_summary_is_one_line_and_takes_flutter_result(self):
         script = r"printf '00:01 +1: a\r00:02 +3 -1: Some tests failed.\nlog tail line\n'"

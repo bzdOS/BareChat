@@ -7,13 +7,26 @@
 # purpose: Second-party chat participant for the device scenario, run as its
 #   own host process (the console client of the core) logged in as a second
 #   sandbox user: sets up the shared rooms, waits for and decrypts the
-#   phone's messages, and replies.
-# input: env STAND_HOMESERVER, STAND_ACCOUNTS_FILE, BC_CONSOLE_BIN, SCENARIO_DIR;
-#   argv: setup | wait ROOM_KEY SENDER_SHORT TEXT [SECONDS] | reply ROOM_KEY TEXT
-# output: one summary line per call, e.g. `peer wait ok room=enc got=1`;
+#   phone's messages, and replies. A third sandbox user (SCENARIO_THIRD) is
+#   the second new participant of the creator-writes-first room.
+# input: env STAND_HOMESERVER (stand base URL), STAND_ACCOUNTS_FILE (credentials
+#   file, mode 600), BC_CONSOLE_BIN (console client binary), SCENARIO_DIR (run
+#   directory), SCENARIO_PEER, SCENARIO_PHONE, SCENARIO_THIRD (user suffixes
+#   already registered through the stand account script);
+#   argv: setup | newroom | wait ROOM_KEY SENDER_SHORT TEXT [SECONDS]
+#   | wait3 ROOM_KEY SENDER_SHORT TEXT [SECONDS] | reply ROOM_KEY TEXT
+#   | raw ROOM_KEY SENDER_SHORT | rawevent ROOM_KEY EVENT_ID | react ROOM_KEY SENDER_SHORT [SECONDS]
+#   (raw reads the room's /messages as the server returns it, through its own
+#   short-lived login; react waits for a decrypted reaction from the sender)
+#   (wait3 reads the room as the third user). One command from the driver:
+#   scenario.py starts this file itself; run it by hand only to debug.
+# output: one summary line per call, e.g. `peer wait ok room=enc got=1`, and
+#   when the reader could not decrypt an event its id too,
+#   `... undecryptable=1 utd_events=$id`;
 #   rc 0 ok, 1 not ok, 2 usage.
 # sideEffects: runs the console client (HTTP to the homeserver, per-user
-#   store under SCENARIO_DIR/peer-store); setup creates two rooms; writes
+#   store under SCENARIO_DIR/peer-store); setup creates one encrypted room,
+#   newroom another (both invite the phone user); writes
 #   SCENARIO_DIR/rooms.json (room ids only, no secrets).
 # END_SCENARIO_PEER
 
@@ -42,7 +55,7 @@ def console(user, pw, args, store_name):
     d = os.path.join(env("SCENARIO_DIR"), "peer-store", store_name)
     os.makedirs(d, exist_ok=True)
     key = base64.b64encode(hashlib.sha256(("bc_and-store-" + store_name).encode()).digest()).decode()
-    e = dict(os.environ, BARECHAT_DB_PATH=d, BARECHAT_STORE_KEY=key)
+    e = dict(os.environ, BARECHAT_DB_PATH=d, BARECHAT_STORE_KEY=key, BARECHAT_HS=env("STAND_HOMESERVER"))
     for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"):
         e.pop(k, None)
     # Password goes on argv of a short-lived child (console tool's own contract).
@@ -67,6 +80,41 @@ class Accounts:
 def accounts():
     env("STAND_ACCOUNTS_FILE")
     return Accounts()
+
+
+# purpose: Raw /messages chunk of a room as the peer's server connection returns
+#   it (no decryption), through a short-lived login of its own that is logged
+#   out again. output: list of events; raises RuntimeError without secrets.
+def raw_messages(user, pw, room_id):
+    import urllib.parse
+    import urllib.request
+    base = env("STAND_HOMESERVER").rstrip("/") + "/_matrix/client/v3"
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def call(method, path, body=None, token=None):
+        h = {"Content-Type": "application/json"}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        rq = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                    headers=h, method=method)
+        with op.open(rq, timeout=60) as r:
+            return json.loads(r.read().decode() or "{}")
+
+    try:
+        tok = call("POST", "/login", {"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+                                       "password": pw, "initial_device_display_name": "scenario-raw"})["access_token"]
+    except Exception as ex:
+        raise RuntimeError("raw login failed: %s" % type(ex).__name__)
+    try:
+        r = call("GET", "/rooms/%s/messages?dir=b&limit=200" % urllib.parse.quote(room_id, safe=""), token=tok)
+        return r.get("chunk", [])
+    except Exception as ex:
+        raise RuntimeError("raw messages failed: %s" % type(ex).__name__)
+    finally:
+        try:
+            call("POST", "/logout", {}, token=tok)
+        except Exception:
+            pass
 
 
 def rooms_path():
@@ -98,7 +146,7 @@ def main(argv):
             print("peer setup failed: login: %s" % me.get("error"))
             return 1
         domain = uid.split(":", 1)[1]
-        for key, enc in (("plain", False), ("enc", True)):
+        for key, enc in (("enc", True),):
             args = ["create-room", "bc_and %s %s" % (key, stamp)] + (["--encrypt"] if enc else [])
             r = console(peer_u, a[peer_u], args, peer_u)
             if not r.get("ok"):
@@ -110,31 +158,102 @@ def main(argv):
                 print("peer setup failed: invite %s: %s" % (key, inv.get("error")))
                 return 1
             rooms[key] = rid
-        rooms["names"] = {"plain": "bc_and plain %s" % stamp, "enc": "bc_and enc %s" % stamp}
+        rooms["names"] = {"enc": "bc_and enc %s" % stamp}
         with open(rooms_path(), "w") as f:
             json.dump(rooms, f)
-        print("peer setup ok rooms=2")
+        print("peer setup ok rooms=1")
         return 0
     rooms = json.load(open(rooms_path()))
-    if cmd == "wait" and len(argv) >= 4:
+    third_u = lib.full_name(os.environ.get("SCENARIO_THIRD", "third"))
+    if cmd == "newroom":
+        # A fresh encrypted room: the creator invites the phone and the third user; the third
+        # user joins from the host now, the phone joins from its own screen afterwards.
+        if third_u not in a:
+            print("peer newroom FAIL: third account missing")
+            return 1
+        me = console(peer_u, a[peer_u], ["login"], peer_u)
+        uid = ((me.get("session") or {}).get("user_id")) or ""
+        domain = uid.split(":", 1)[1] if ":" in uid else ""
+        stamp = time.strftime("%H%M%S")
+        name = "bc_and new %s" % stamp
+        r = console(peer_u, a[peer_u], ["create-room", name, "--encrypt"], peer_u)
+        if not r.get("ok") or not domain:
+            print("peer newroom FAIL: create: %s" % r.get("error"))
+            return 1
+        rid = r["room_id"]
+        for who in (phone_u, third_u):
+            inv = console(peer_u, a[peer_u], ["invite", rid, "@%s:%s" % (who, domain)], peer_u)
+            if not inv.get("ok"):
+                print("peer newroom FAIL: invite: %s" % inv.get("error"))
+                return 1
+        j = console(third_u, a[third_u], ["join", rid], third_u)
+        if not j.get("ok"):
+            print("peer newroom FAIL: third join: %s" % j.get("error"))
+            return 1
+        # A fresh console client uploads its device keys only when it syncs; until then the
+        # creator cannot share the room key with it and its first read stays undecryptable.
+        sy = console(third_u, a[third_u], ["sync"], third_u)
+        if not sy.get("ok"):
+            print("peer newroom FAIL: third sync: %s" % sy.get("error"))
+            return 1
+        rooms["new"] = rid
+        rooms["names"]["new"] = name
+        with open(rooms_path(), "w") as f:
+            json.dump(rooms, f)
+        print("peer newroom ok")
+        return 0
+    if cmd in ("wait", "wait3") and len(argv) >= 4:
         key, sender, text = argv[1], lib.full_name(argv[2]), argv[3]
         secs = int(argv[4]) if len(argv) > 4 else 90
+        viewer = third_u if cmd == "wait3" else peer_u
         deadline = time.time() + secs
         events = []
         while True:
-            r = console(peer_u, a[peer_u], ["timeline", rooms[key], "30"], peer_u)
+            r = console(viewer, a[viewer], ["timeline", rooms[key], "30"], viewer)
             events = r.get("events", [])
             uid = [e["sender"] for e in events if e.get("sender", "").startswith("@" + sender + ":")]
             full = uid[0] if uid else ""
             if full and lib.message_received(events, full, text):
-                print("peer wait ok room=%s got=1 undecryptable=%d" % (key, lib.undecryptable(events)))
+                print(lib.peer_summary(cmd, "ok", key, 1, events))
                 return 0
             if time.time() > deadline:
-                print("peer wait FAIL room=%s got=0 undecryptable=%d" % (key, lib.undecryptable(events)))
+                print(lib.peer_summary(cmd, "FAIL", key, 0, events))
                 return 1
+    if cmd == "raw" and len(argv) >= 3:
+        try:
+            chunk = raw_messages(peer_u, a[peer_u], rooms[argv[1]])
+        except RuntimeError as ex:
+            print("peer raw FAIL room=%s %s" % (argv[1], ex))
+            return 1
+        plain, enc, other = lib.raw_summary(chunk, lib.full_name(argv[2]))
+        print("peer raw ok room=%s plain_reactions=%d encrypted_from_sender=%d plain_messages_from_sender=%d"
+              % (argv[1], plain, enc, other))
+        return 0
+    if cmd == "rawevent" and len(argv) >= 3:
+        try:
+            chunk = raw_messages(peer_u, a[peer_u], rooms[argv[1]])
+        except RuntimeError as ex:
+            print("peer rawevent FAIL room=%s %s" % (argv[1], ex))
+            return 1
+        hit = [e for e in chunk if e.get("event_id") == argv[2]]
+        print("peer rawevent %s room=%s present=%d type=%s" % ("ok" if hit else "FAIL", argv[1], len(hit),
+                                                              hit[0].get("type") if hit else "-"))
+        return 0 if hit else 1
+    if cmd == "react" and len(argv) >= 3:
+        secs = int(argv[3]) if len(argv) > 3 else 60
+        deadline = time.time() + secs
+        n = 0
+        while True:
+            r = console(peer_u, a[peer_u], ["timeline", rooms[argv[1]], "50"], peer_u)
+            n = lib.reactions_from(r.get("events", []), lib.full_name(argv[2]))
+            if n or time.time() > deadline:
+                break
+            time.sleep(5)
+        print("peer react %s room=%s decrypted_reactions=%d" % ("ok" if n else "FAIL", argv[1], n))
+        return 0 if n else 1
     if cmd == "reply" and len(argv) >= 3:
         r = console(peer_u, a[peer_u], ["send", rooms[argv[1]], argv[2]], peer_u)
-        print("peer reply %s room=%s" % ("ok" if r.get("ok") else "FAIL", argv[1]))
+        print("peer reply %s room=%s event_id=%s" % ("ok" if r.get("ok") else "FAIL", argv[1], r.get("event_id", "-")))
         return 0 if r.get("ok") else 1
     print("peer: bad arguments", file=sys.stderr)
     return 2

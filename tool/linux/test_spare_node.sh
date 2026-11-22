@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_TEST_SPARE_NODE
+# purpose: Offline test of spare_node.sh and spare_node_run.sh: no ssh, no node. The "node" is a set of
+#   temporary directories and SPARE_SSH is a stub that runs the remote command locally.
+# intent: Checks that push puts a build with BASE.txt and MANIFEST on the node together with the
+#   scenario sources and the launcher, refuses a build whose MANIFEST does not match on the node,
+#   refuses a sha that is not HEAD, keeps only the new, the previous and the last green build and
+#   prints `removed: name, sha, reason` for the rest, that pull fetches the whole scn directory and
+#   keeps the last 5, and that spare_node_run.sh refuses on the canary and on heat, writes GREEN and
+#   ends with the GATE/REPEAT/SCENARIO line. Prints `TEST: OK n/n` or `TEST: FAIL k of n: names`.
+# context: FED_MUTATE=manifest|retention|prune|run applies one deliberate defect to the copy of
+#   spare_node.sh under test (the check removed); the test must then turn red.
+# END_TEST_SPARE_NODE
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+fails=""; total=0
+chk() { total=$((total+1)); [ "$2" = "$3" ] || fails="$fails ${1// /_}"; [ "$2" = "$3" ] || printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; }
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+R="$T/repo"; mkdir -p "$R/tool/linux" "$T/node/store" "$T/node/src" "$T/node/runs" "$T/pull" "$T/bundle/lib"
+git -c init.defaultBranch=master init -q "$R"
+printf 'name: x\nversion: 1.0.0+1\n' > "$R/pubspec.yaml"
+cp "$here"/build.sh "$here"/spare_node.sh "$here"/spare_node_run.sh "$R/tool/linux/"
+mkdir -p "$R/scripts"; cp "$here/../../scripts/build_guard.sh" "$R/scripts/"
+printf 'scenario\n' > "$R/tool/linux/wl_scenario.sh"
+mkdir -p "$R/tool/showcase"; printf 'seed\n' > "$R/tool/showcase/seed.py"
+printf 'accounts\n' > "$R/scripts/stand_accounts.sh"; printf 'leftover\n' > "$R/scripts/leftover_check.py"
+case "${FED_MUTATE:-}" in
+  manifest) sed -i '/sha256sum -c --quiet/,/not kept/d' "$R/tool/linux/spare_node.sh" ;;
+  retention) sed -i 's|  rm -rf -- "\$store/\$d" "\$srcroot/wl-scn-src-\$d"||' "$R/tool/linux/spare_node.sh" ;;
+  run) sed -i '/no GATE= line from the node/d' "$R/tool/linux/spare_node.sh" ;;
+  prune) sed -i 's|rm -rf -- "\${PULL_DIR:?}/\$d"; ||' "$R/tool/linux/spare_node.sh" ;;
+esac
+printf 'x' > "$T/bundle/lib/libx.so"
+# the bundle needs an executable barechat: a copy of a system binary keeps its mode
+cp /bin/true "$T/bundle/barechat"
+cat > "$T/fakessh" <<EOS
+cmd="\$1"
+if [ -f "$T/tamper" ] && case "\$cmd" in *"sha256sum -c"*) true;; *) false;; esac; then
+  d="\$(printf '%s' "\$cmd" | sed -n "s/^cd '\\([^']*\\)'.*/\\1/p")"; echo junk >> "\$d/lib/libx.so"
+fi
+exec sh -c "\$cmd"
+EOS
+export SPARE_SSH="bash $T/fakessh" SPARE_BUNDLE="$T/bundle" SPARE_STORE="$T/node/store" SPARE_SRC_ROOT="$T/node/src" \
+  SPARE_RUNS="$T/node/runs" SPARE_PULL_DIR="$T/pull"
+F="$R/tool/linux/spare_node.sh"
+commit() { printf '%s\n' "$1" > "$R/c.txt"; git -C "$R" add -A; git -C "$R" commit -q -m "$1"; git -C "$R" rev-parse HEAD; }
+push() { bash "$F" push "$1" 2>"$T/err"; local r=$?; cat "$T/err" >&2; return $r; }
+
+A="$(commit a)"; A8="${A:0:8}"
+out="$(push "$A")"; rc=$?
+chk "push A rc" "$rc" 0
+chk "build on node" "$([ -f "$T/node/store/$A8/BASE.txt" ] && [ -f "$T/node/store/$A8/MANIFEST.sha256" ] && echo y)" y
+chk "BASE.txt has the full sha" "$(grep -c "^commit:  $A" "$T/node/store/$A8/BASE.txt")" 1
+chk "scenario sources on node" "$(cat "$T/node/src/wl-scn-src-$A8/tool/linux/wl_scenario.sh" 2>/dev/null)" scenario
+chk "scripts the scenario calls are on node" "$(cat "$T/node/src/wl-scn-src-$A8/scripts/stand_accounts.sh" "$T/node/src/wl-scn-src-$A8/scripts/leftover_check.py" 2>/dev/null | tr '\n' ' ')" "accounts leftover "
+chk "showcase sources on node (the lite run seeds from them)" "$(cat "$T/node/src/wl-scn-src-$A8/tool/showcase/seed.py" 2>/dev/null)" seed
+chk "launcher installed" "$(cmp -s "$here/spare_node_run.sh" "$T/node/store/spare_node_run.sh" && echo y)" y
+printf '%s\n' "$A8" > "$T/node/store/GREEN"
+sleep 1; B="$(commit b)"; push "$B" >/dev/null
+sleep 1; C="$(commit c)"; push "$C" >/dev/null
+sleep 1; D="$(commit d)"; out="$(push "$D")"; B8="${B:0:8}"
+chk "removed line names build, sha, reason" "$(printf '%s\n' "$out" | grep -c "^removed: $B8, $B, ")" 1
+have="$(cd "$T/node/store" && ls -d */ | tr -d / | sort | tr '\n' ' ')"
+want="$(printf '%s\n' "$A8" "${C:0:8}" "${D:0:8}" | sort | tr '\n' ' ')"
+chk "node keeps new, previous, last green only" "$have" "$want"
+chk "removed build's sources gone" "$([ -d "$T/node/src/wl-scn-src-$B8" ] && echo y || echo n)" n
+
+# a MANIFEST that does not match on the node: refused, nothing kept
+: > "$T/tamper"; sleep 1; E="$(commit e)"; push "$E" >/dev/null; rc=$?
+chk "mismatching MANIFEST: push fails" "$([ "$rc" != 0 ] && echo y)" y
+chk "mismatching MANIFEST: build not kept" "$([ -d "$T/node/store/${E:0:8}" ] && echo y || echo n)" n
+rm -f "$T/tamper"
+# a sha that is not HEAD
+push "$A" >/dev/null; rc=$?
+chk "sha other than HEAD refused" "$([ "$rc" != 0 ] && echo y)" y
+
+# pull
+for i in 1 2 3 4 5 6 7; do d="$T/node/runs/scn-2026010$i-120000"; mkdir -p "$d/run"; echo s > "$d/steps.tsv"; echo app > "$d/app-b.log"; echo in > "$d/run/wl_input.log"; done
+for i in 1 2 3 4 5 6 7; do out="$(bash "$F" pull "scn-2026010$i-120000" 2>&1)"; done
+chk "pull brings the whole directory" "$(cat "$T/pull/scn-20260107-120000/app-b.log" "$T/pull/scn-20260107-120000/run/wl_input.log" | tr '\n' ' ')" "app in "
+chk "pull keeps the last 5" "$(ls "$T/pull" | wc -l)" 5
+chk "pull says what it removed" "$(printf '%s\n' "$out" | grep -c '^removed: scn-20260102-120000, ')" 1
+bash "$F" pull ../x >/dev/null 2>&1; chk "bad scn-id refused" "$?" 1
+bash "$F" pull scn-nope >/dev/null 2>&1; chk "missing run refused" "$?" 1
+
+# spare_node_run.sh
+S8=abcdef01; mkdir -p "$T/node/store/$S8" "$T/node/src/wl-scn-src-$S8/tool/linux"
+printf 'echo "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
+printf 'shift 4; exec "$@"\n' > "$T/sdrun"
+export FR_SYSTEMD_RUN="bash $T/sdrun" FR_SAMPLE=1 WL_GATES=1 WL_R_N=3
+: > "$T/canary"
+FR_CANARY="$T/canary" bash "$here/spare_node_run.sh" $S8 >/dev/null 2>&1; chk "canary refuses" "$?" 2
+printf 'echo 90\n' > "$T/hot"
+FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/hot" bash "$here/spare_node_run.sh" $S8 >/dev/null 2>&1; chk "heat refuses" "$?" 2
+printf 'echo 60\n' > "$T/cool"
+out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 2>&1)"; rc=$?
+chk "green run rc" "$rc" 0
+chk "last line GATE REPEAT SCENARIO" "$(printf '%s\n' "$out" | tail -1 | sed "s|table=.*||")" "GATE=1 REPEAT=3 SCENARIO=OK steps=3 "
+chk "GREEN written" "$(cat "$T/node/store/GREEN")" "$S8"
+chk "sampler copied to the run" "$([ -f "$T/node/runs/scn-x/sampler.tsv" ] && echo y)" y
+# a plain VAR=value line in FR_ENV_FILE reaches the scenario process
+printf 'WL_PROBE=from-env-file\n' > "$T/wl.env"
+printf 'echo "probe=${WL_PROBE:-unset}"\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
+out="$(FR_ENV_FILE="$T/wl.env" FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 2>&1)"
+chk "env file settings reach the scenario" "$(printf '%s\n' "$out" | grep -c '^probe=from-env-file$')" 1
+printf 'echo "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
+
+# run verb: an already pushed build (D) runs through the node's launcher
+cp "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh" "$T/node/src/wl-scn-src-${D:0:8}/tool/linux/wl_scenario.sh"
+out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>/dev/null)"; rc=$?
+chk "run verb rc" "$rc" 0
+chk "run verb prints the GATE line only" "$(printf '%s\n' "$out" | sed "s|table=.*||")" "GATE=1 REPEAT=3 SCENARIO=OK steps=3 "
+chk "run verb: GREEN is the run build" "$(cat "$T/node/store/GREEN")" "${D:0:8}"
+out="$(FR_CANARY="$T/canary" bash "$F" run "$D" 2>/dev/null)"; rc=$?
+chk "run verb: canary refusal fails with rc 1" "$rc" 1
+chk "run verb: canary refusal prints no GATE line" "$out" ""
+bash "$F" run "$E" >/dev/null 2>&1; chk "run verb: unpushed build refused" "$([ $? != 0 ] && echo y)" y
+
+# lite mode: console check, the plain GUI scenario once, showcase check; WL_GATES=1 and WL_R_N=3 are still
+# exported from above, lite must neither pass the gates on nor repeat
+L="$T/node/src/wl-scn-src-$S8/tool/linux"
+printf 'echo "gates=${WL_GATES-unset}"\n[ ! -f "%s/gui_fail" ] || { echo "SCENARIO: FAIL step=login_a table=$WL_OUT/scn-x/steps.tsv"; exit 1; }\necho "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' "$T" > "$L/wl_scenario.sh"
+printf '[ ! -f "%s/fail_$1" ] || { echo "LITE $1: FAIL stub"; exit 1; }\necho "LITE $1: OK stub"\n' "$T" > "$L/wl_lite_checks.sh"
+lite() { FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" SPARE_MODE=lite bash "$here/spare_node_run.sh" $S8 2>&1; }
+printf 'old\n' > "$T/node/store/GREEN"
+out="$(lite)"; rc=$?
+chk "lite green rc" "$rc" 0
+chk "lite green: last line" "$(printf '%s\n' "$out" | tail -1 | sed "s|table=[^ ]*||")" "GATE=0 REPEAT=1 SCENARIO=OK steps=3  console=ok gui=ok showcase=ok"
+chk "lite runs the plain scenario (gates not passed on)" "$(printf '%s\n' "$out" | grep -c '^gates=unset$')" 1
+chk "lite ran all three parts" "$(printf '%s\n' "$out" | grep -c '^LITE ')" 2
+chk "lite green: GREEN written" "$(cat "$T/node/store/GREEN")" "$S8"
+printf 'old\n' > "$T/node/store/GREEN"; : > "$T/fail_console"
+out="$(lite)"; rc=$?; rm -f "$T/fail_console"
+chk "lite console fail: rc 1" "$rc" 1
+chk "lite console fail: parts named" "$(printf '%s\n' "$out" | tail -1 | sed 's|.*  *\(console=\)|\1|')" "console=FAIL gui=ok showcase=ok"
+chk "lite console fail: SCENARIO is FAIL with a table" "$(printf '%s\n' "$out" | tail -1 | grep -c 'SCENARIO=FAIL step=lite_console steps=3 table=')" 1
+chk "lite console fail: GREEN untouched" "$(cat "$T/node/store/GREEN")" old
+: > "$T/fail_showcase"; out="$(lite)"; rc=$?; rm -f "$T/fail_showcase"
+chk "lite showcase fail: rc 1 and part named" "$rc $(printf '%s\n' "$out" | tail -1 | sed 's|.*  *\(console=\)|\1|')" "1 console=ok gui=ok showcase=FAIL"
+: > "$T/gui_fail"; out="$(lite)"; rc=$?; rm -f "$T/gui_fail"
+chk "lite gui fail: rc 1 and part named" "$rc $(printf '%s\n' "$out" | tail -1 | sed 's|.*  *\(console=\)|\1|')" "1 console=ok gui=FAIL showcase=ok"
+chk "lite gui fail: scenario line keeps the gui failure" "$(printf '%s\n' "$out" | tail -1 | grep -c 'SCENARIO=FAIL step=login_a table=')" 1
+out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/hot" SPARE_MODE=lite bash "$here/spare_node_run.sh" $S8 2>&1)"; rc=$?
+chk "lite keeps the heat guard" "$rc $(printf '%s\n' "$out" | grep -c '^LITE ')" "2 0"
+SPARE_MODE=bogus FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 >/dev/null 2>&1; chk "bad SPARE_MODE refused" "$?" 2
+# the run verb hands the mode to the node's launcher; unset keeps the full scenario
+cp "$L/wl_scenario.sh" "$L/wl_lite_checks.sh" "$T/node/src/wl-scn-src-${D:0:8}/tool/linux/"
+out="$(SPARE_MODE=lite FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>/dev/null)"
+chk "run verb: SPARE_MODE=lite reaches the launcher" "$(printf '%s\n' "$out" | grep -c 'console=ok gui=ok showcase=ok')" 1
+out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>/dev/null)"
+chk "run verb: no SPARE_MODE keeps the full scenario" "$(printf '%s\n' "$out" | grep -c 'console=')" 0
+SPARE_MODE=bogus bash "$F" run "$D" >/dev/null 2>&1; chk "run verb: bad SPARE_MODE refused" "$([ $? != 0 ] && echo y)" y
+
+if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; exit 0; fi
+echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1

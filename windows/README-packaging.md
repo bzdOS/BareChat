@@ -15,7 +15,7 @@ Read it alongside:
 - [`windows/CMakeLists.txt`](CMakeLists.txt) — how the Rust core is built and where the DLL lands
 - [`windows/installer/barechat.iss`](installer/barechat.iss) — the Inno Setup script
 - `msix_config:` in [`../pubspec.yaml`](../pubspec.yaml) — MSIX metadata
-- [`../scripts/build-windows.ps1`](../scripts/build-windows.ps1) — a thin convenience wrapper around `flutter build windows`
+- [`../tool/windows/build.ps1`](../tool/windows/build.ps1) — the one Windows build recipe (incremental, no `flutter clean`); in the guest it runs through `tool/windows/guest_build.py`
 
 ## Status at a glance
 

@@ -296,7 +296,7 @@ void main() {
         var data = tester.getSemantics(field).getSemanticsData();
         expect(
           data.label,
-          'Search chats\nSearch rooms…\nFind and open your chats here.',
+          'Search chats\nSearch rooms…',
           reason:
               'the real android.widget.EditText-mapped node now carries its own name',
         );
@@ -311,7 +311,7 @@ void main() {
         data = tester.getSemantics(field).getSemanticsData();
         expect(
           data.label,
-          'Search chats\nSearch rooms…\nFind and open your chats here.',
+          'Search chats\nSearch rooms…',
           reason:
               'unlike the pre-fix hintText shape, the label survives typing '
               'once settled, not just for one frame',

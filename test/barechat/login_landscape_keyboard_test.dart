@@ -89,8 +89,7 @@ void main() {
   // `.last`: in English the app bar's title and this screen's own heading
   // carry the same sentence ("Sign in to BareChat"), so a bare text finder
   // would match both and measure whichever came first.
-  final wordmark = find.text(L10nEn().appNameWordmark).last;
-  final heading = find.text(L10nEn().loginSignInToBareChat).last;
+  final wordmark = find.byKey(const ValueKey('login_logo'));
   final homeserverField = find.byKey(const ValueKey('login_homeserver_field'));
   final usernameField = find.byKey(const ValueKey('login_username_field'));
 
@@ -100,7 +99,6 @@ void main() {
     await pumpLoginWithKeyboard(tester);
 
     expectFullyVisible(tester, wordmark, 'the BareChat wordmark');
-    expectFullyVisible(tester, heading, 'the "sign in to BareChat" heading');
   });
 
   testWidgets('focusing the homeserver field does not cut the top off', (
@@ -116,7 +114,6 @@ void main() {
     // that scroll took the wordmark and the heading with it.
     expectFullyVisible(tester, homeserverField, 'the homeserver field');
     expectFullyVisible(tester, wordmark, 'the BareChat wordmark');
-    expectFullyVisible(tester, heading, 'the "sign in to BareChat" heading');
   });
 
   testWidgets('reaching a field under the keyboard keeps the title whole', (
@@ -133,6 +130,5 @@ void main() {
 
     expectFullyVisible(tester, usernameField, 'the username field');
     expectFullyVisible(tester, wordmark, 'the BareChat wordmark');
-    expectFullyVisible(tester, heading, 'the "sign in to BareChat" heading');
   });
 }

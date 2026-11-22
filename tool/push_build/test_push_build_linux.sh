@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_PUSH_BUILD_LINUX_TEST
+# purpose: Check the Linux step of push_build.sh with a stub spare_node.sh and stub build.
+# intent: Covers: off by default (no call, no line); one master sha gives the Android verdict in the
+#   journal and a Linux line (build, then push, run, pull of that sha, the scn id taken from the
+#   GATE line); a Linux run that fails, a failing build and a failing push each give a FAIL Linux
+#   line naming the step while the Android verdict stays OK; a failing Android pipeline does not
+#   stop the Linux line; the evidence is pulled even after a red run.
+# context: Usage: tool/push_build/test_push_build_linux.sh [script]   (defaults to the push_build.sh
+#   next to this file; a falsification passes a mutated copy). Prints one summary line.
+# END_PUSH_BUILD_LINUX_TEST
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT="${1:-$HERE/push_build.sh}"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+fail=0; total=0; names=""
+chk() { total=$((total+1)); if [ "$2" != "$3" ]; then fail=$((fail+1)); names="$names [$1]"; printf 'FAIL %s: want [%s] got [%s]\n' "$1" "$3" "$2" >&2; fi; }
+
+C="$T/canon.git"; S="$T/state"
+git -c init.defaultBranch=master init -q --bare "$C"
+newm() {
+  local p t n
+  if p="$(git -C "$C" rev-parse -q --verify refs/heads/master)"; then
+    t="$(git -C "$C" rev-parse "$p^{tree}")"
+    n="$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git -C "$C" commit-tree "$t" -p "$p" -m "m $RANDOM")"
+  else
+    t="$(git -C "$C" hash-object -t tree -w /dev/null)"
+    n="$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git -C "$C" commit-tree "$t" -m root)"
+  fi
+  git -C "$C" update-ref refs/heads/master "$n"; printf '%s' "$n"
+}
+# Android pipeline stub: rc from $T/android_rc (default 0)
+printf '#!/bin/sh\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null || echo 0)"\n' "$T" > "$T/pipe.sh"
+printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
+# Linux build stub: fails when $T/build_fail exists
+printf '#!/bin/sh\n[ ! -f "%s/build_fail" ]\n' "$T" > "$T/lbuild.sh"
+# spare_node.sh stub: logs the verb and its argument; push fails when $T/push_fail exists; run prints a
+# GATE line and returns $T/run_rc (default 0)
+cat > "$T/fed.sh" <<EOF
+echo "\$1 \$2" >> "$T/fedlog"
+[ "\$1" != run ] || echo "\${SPARE_MODE-unset}" >> "$T/modelog"
+case "\$1" in
+  push) [ ! -f "$T/push_fail" ] ;;
+  run) echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9 table=/var/tmp/wl-runs/scn-20260101-101010/steps.tsv"; exit "\$(cat "$T/run_rc" 2>/dev/null || echo 0)" ;;
+  pull) exit 0 ;;
+esac
+EOF
+printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
+export PB_REQUIRED_PLATFORMS=android   # these checks look at the Linux step alone; the run status is in test_push_build_gate3.sh
+export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
+# guard stub: refuses with the rc in $T/guard_rc, else runs the build command it is given
+printf '[ -f "%s/guard_rc" ] && exit "$(cat "%s/guard_rc")"\nexec "$@"\n' "$T" "$T" > "$T/guard.sh"
+export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh"
+J="$S/journal.tsv"
+# the Android row of the run's verdict3 (the journal status now covers all platforms)
+verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
+fedverbs() { cut -d' ' -f1 "$T/fedlog" 2>/dev/null | tr '\n' ' '; }
+reset() { rm -f "$T/modelog" "$T/fedlog" "$T/hub" "$T/build_fail" "$T/push_fail" "$T/run_rc" "$T/android_rc" "$T/guard_rc" "$T/canary"; }
+
+newm >/dev/null; bash "$SCRIPT"   # baseline
+
+# off by default
+reset; M1="$(newm)"; unset PB_LINUX
+bash "$SCRIPT"
+chk "off: Android verdict" "$(verdict "$M1")" OK
+chk "off: spare_node.sh not called" "$(fedverbs)" ""
+chk "off: no linux line" "$(ls "$S"/master/linux.line 2>/dev/null | wc -l)" 0
+
+# on, all green: one sha, an Android line and a Linux line
+reset; export PB_LINUX=1; M2="$(newm)"
+bash "$SCRIPT"
+chk "on: Android verdict" "$(verdict "$M2")" OK
+chk "on: spare node verbs in order" "$(fedverbs)" "push run pull "
+chk "on: push and run got the same sha" "$(awk '$1!="pull" {print $2}' "$T/fedlog" | sort -u)" "$M2"
+chk "on: run was started in lite mode by default" "$(cat "$T/modelog")" lite
+chk "on: pull got the scn id from the GATE line" "$(grep '^pull' "$T/fedlog")" "pull scn-20260101-101010"
+chk "on: linux line OK" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX OK step=-"
+chk "on: hub has the Android note and the Linux note" "$(grep -c 'push_build master' "$T/hub"):$(grep -c 'push_build linux .*: OK' "$T/hub")" "1:1"
+
+# Linux run red: Android stays OK, evidence still pulled
+reset; echo 1 > "$T/run_rc"; M3="$(newm)"
+bash "$SCRIPT"
+chk "run red: Android verdict intact" "$(verdict "$M3")" OK
+chk "run red: linux FAIL step=run" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=run"
+chk "run red: pull still done" "$(fedverbs)" "push run pull "
+
+# Linux build red: nothing pushed
+reset; : > "$T/build_fail"; M4="$(newm)"
+bash "$SCRIPT"
+chk "build red: Android verdict intact" "$(verdict "$M4")" OK
+chk "build red: linux FAIL step=build" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=build"
+chk "build red: spare node not called" "$(fedverbs)" ""
+
+# push red
+reset; : > "$T/push_fail"; M5="$(newm)"
+bash "$SCRIPT"
+chk "push red: Android verdict intact" "$(verdict "$M5")" OK
+chk "push red: linux FAIL step=push" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=push"
+chk "push red: no run" "$(fedverbs)" "push "
+
+# Android red does not stop Linux
+reset; echo 1 > "$T/android_rc"; M6="$(newm)"
+bash "$SCRIPT"
+chk "android red: verdict FAIL" "$(verdict "$M6")" FAIL
+chk "android red: Linux still ran" "$(fedverbs)" "push run pull "
+chk "android red: linux line OK" "$(cut -d' ' -f1,2 "$S/master/linux.line")" "LINUX OK"
+
+# guard refusal (stub exit 2): step guard, Android intact, nothing built or pushed
+reset; echo 2 > "$T/guard_rc"; M7="$(newm)"
+bash "$SCRIPT"
+chk "guard stub refusal: Android verdict intact" "$(verdict "$M7")" OK
+chk "guard stub refusal: linux FAIL step=guard" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=guard"
+chk "guard stub refusal: spare node not called" "$(fedverbs)" ""
+
+# the real guarded_build.sh: it needs a running parent (this test itself), no ffmpeg, a fake thermal zone
+# (the stub build tree is empty, so the wrapper is named by path; the real default is the tree's own copy)
+export PB_LINUX_GUARD_CMD="bash $HERE/../linux/guarded_build.sh --nvr-parent ^bash.[^.]*test_push_build_linux --"
+mkdir -p "$T/thermal/thermal_zone0"; echo x86_pkg_temp > "$T/thermal/thermal_zone0/type"; echo 50000 > "$T/thermal/thermal_zone0/temp"
+export GUARD_MIN_AGE=0 GUARD_MIN_FFMPEG=0 GUARD_WAIT_MAX=0 \
+  GUARD_CANARY="$T/canary" GUARD_THERMAL_ROOT="$T/thermal" GUARD_LOG="$T/guard.tsv"
+reset; M8="$(newm)"
+bash "$SCRIPT"
+chk "real guard, clear: linux line OK" "$(cut -d' ' -f1,2 "$S/master/linux.line")" "LINUX OK"
+reset; : > "$T/canary"; M9="$(newm)"
+bash "$SCRIPT"
+chk "canary: Android verdict intact" "$(verdict "$M9")" OK
+chk "canary: linux FAIL step=guard" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=guard"
+chk "canary: spare node not called" "$(fedverbs)" ""
+reset; echo 90000 > "$T/thermal/thermal_zone0/temp"; M10="$(newm)"
+bash "$SCRIPT"
+chk "heat: Android verdict intact" "$(verdict "$M10")" OK
+chk "heat: linux FAIL step=guard" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=guard"
+echo 50000 > "$T/thermal/thermal_zone0/temp"
+reset; : > "$T/build_fail"; M11="$(newm)"
+bash "$SCRIPT"
+chk "real guard, build fails: step=build not guard" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=build"
+
+if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
+echo "TEST: FAIL $fail of $total:$names"; exit 1

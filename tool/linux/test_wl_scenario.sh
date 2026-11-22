@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_TEST_WL_SCENARIO
+# purpose: Offline test of wl_scenario.sh with stubs for sway, swaymsg, wtype, grim, ImageMagick,
+#   tesseract, curl, the keyring and session bus, the app, the server scripts, the peer and the
+#   accounts script. Frames are text files named after the step; the OCR stub prints them.
+# intent: Checks the order of the blocks, that the server is stopped and started, that every
+#   recorded process is gone after a failure in the middle, that the server is brought back when
+#   the run dies while it is down, that the last line names the failing step, and that a password
+#   is never in any argv. Prints `TEST: OK n/n` or `TEST: FAIL k of n: <names>`, exit 0/1.
+# context: STAND_TEST_WL_DIR points at another copy of tool/linux (default: this one); the test
+#   builds a mutated copy itself when WL_TEST_MUTATE=1 (a deliberately broken scenario: the
+#   stop.sh call removed), which must turn the test red.
+# END_TEST_WL_SCENARIO
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; dir="${STAND_TEST_WL_DIR:-$here}"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+SECRET=pw-Sekret-9f3k
+RUN=123456; ROOM="scn-$RUN"
+# the scenario under test lives in a copy so that it finds its own repo layout
+mkdir -p "$tmp/repo/tool" "$tmp/repo/scripts"; cp -r "$dir" "$tmp/repo/tool/linux"
+if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then sed -i '/WL_HS_DIR\/stop.sh/d' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+scn="$tmp/repo/tool/linux/wl_scenario.sh"
+mkdir -p "$tmp/bin" "$tmp/hs" "$tmp/fix" "$tmp/out"; ev="$tmp/events"; : >"$ev"
+# --- stubs ---
+w() { cat >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
+w sway <<S
+#!/bin/sh
+echo \$\$ >>"$tmp/sway.pids"
+: >"\$XDG_RUNTIME_DIR/wayland-1"; : >"\$XDG_RUNTIME_DIR/sway-ipc.1.sock"
+exec sleep 60
+S
+w swaymsg <<S
+#!/bin/sh
+echo "swaymsg \$*" >>"$ev"
+S
+w wtype <<S
+#!/bin/sh
+echo "wtype \$*" >>"$ev"
+for a in "\$@"; do [ "\$a" = - ] && cat >>"$tmp/stdin"; done
+exit 0
+S
+w grim <<S
+#!/bin/sh
+f="$tmp/fix/\$(basename "\$1" .png)"
+if [ -f "\$f" ]; then sed "s/@ROOM@/$ROOM/g; s/@RUN@/$RUN/g" "\$f" >"\$1"; else echo unknown-screen >"\$1"; fi
+S
+w magick <<'S'
+#!/bin/sh
+for a in "$@"; do last="$a"; done
+cp "$1" "$last"
+S
+w identify <<'S'
+#!/bin/sh
+case "$*" in *'%w %h'*) echo "956 1000" ;; *) echo 1000 ;; esac
+S
+w tesseract <<'S'
+#!/bin/sh
+img="$1"; base="$2"
+case "$*" in
+  *tsv) i=0; : >"$base.tsv"
+        for word in $(cat "$img"); do i=$((i+1)); printf '5\t1\t1\t1\t1\t1\t%s\t%s\t60\t20\t90\t%s\n' $((i*70)) $((i*30)) "$word" >>"$base.tsv"; done ;;
+  *) cat "$img" ;;
+esac
+S
+w curl <<S
+#!/bin/sh
+[ -e "$tmp/hs/up" ]
+S
+w dbus-run-session <<'S'
+#!/bin/sh
+shift
+export DBUS_SESSION_BUS_ADDRESS=unix:path=none
+exec "$@"
+S
+w gnome-keyring-daemon <<'S'
+#!/bin/sh
+cat >/dev/null
+S
+w app <<S
+#!/bin/sh
+echo \$\$ >>"$tmp/app.pids"
+echo "first frame rendered"
+exec sleep 60
+S
+w sudo <<S
+#!/bin/sh
+echo "sudo \$*" >>"$ev"
+shift 3
+exec "\$@"
+S
+mkdir -p "$tmp/bundle"; cp "$tmp/bin/app" "$tmp/bundle/barechat"
+cat >"$tmp/hs/start.sh" <<S
+#!/bin/sh
+echo "start.sh" >>"$ev"; [ -n "\$MATRIX_HS_TOKEN_SECRET" ] && echo "start-env secret-set" >>"$ev"; : >"$tmp/hs/up"
+S
+cat >"$tmp/hs/stop.sh" <<S
+#!/bin/sh
+echo "stop.sh" >>"$ev"; rm -f "$tmp/hs/up"
+S
+chmod +x "$tmp/hs/"*.sh; : >"$tmp/hs/up"
+cat >"$tmp/peer" <<S
+#!/bin/sh
+echo "peer \$*" >>"$ev"
+case "\$1" in
+  login) cat >>"$tmp/peer.stdin"; echo "tok-\$2-SECRETTOKEN" >"\$3"; echo "logged in" ;;
+  logout) echo "logged out" ;;
+  create) echo '!room_x:stub.invalid' ;;
+  enc) echo plain ;;
+  joined) echo joined ;;
+  decline-old) echo "declined 5" ;;
+  wait) echo "found sender=x" ;;
+  *) echo sent ;;
+esac
+S
+cat >"$tmp/accounts" <<S
+#!/bin/sh
+echo "accounts \$1 \$2" >>"$ev"
+[ "\$1" = get ] && echo "$SECRET"
+exit 0
+S
+cat >"$tmp/leftover.py" <<'S'
+print("LEFTOVER: none")
+S
+chmod +x "$tmp/peer" "$tmp/accounts"
+# --- frame fixtures: what each frame of a good run shows ---
+f() { printf '%s\n' "$2" >"$tmp/fix/$1"; }
+good_fixtures() {
+  f 01-start-a "вход в barechat имя пользователя"
+  f 02-login-a "чаты поиск комнат"
+  f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания @ROOM@ принять"
+  f 04-list-a "чаты поиск комнат @ROOM@ принять"
+  f 05-chat-a "@ROOM@ не защищена сквозным шифрованием сообщение..."
+  f 06-chat-room-state "@ROOM@ не защищена сквозным шифрованием сообщение..."
+  f typed-a_to_b "сообщение hello-from-a-@RUN@"
+  f 07-b-to-a "hello-from-b-@RUN@ сообщение"
+  f 08-a-to-b "hello-from-a-@RUN@ сообщение"
+  f 09-restart-a "чаты поиск комнат @ROOM@"
+  f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ сообщение"
+  f 11-net-down "нет сети поиск комнат"
+  f 12-net-up "@ROOM@ hello-from-b-@RUN@ hello-from-a-@RUN@ сообщение..."
+  f typed-send_after "сообщение after-outage-a-@RUN@"
+  f 13-send-after "after-outage-a-@RUN@ сообщение"
+  f 14-recv-after "after-outage-b-@RUN@ сообщение"
+}
+run_scn() { # run_scn <outdir>: the scenario with all stubs on PATH; prints its last line
+  PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
+    WL_ACCOUNTS="$tmp/acc" WL_OUT="$1" STAND_WL_PARENT=parent STAND_WL_CONF="$tmp/conf" \
+    WL_RUN_ID=$RUN WL_USER_A=fixa WL_USER_B=fixb WL_PEER_CMD="$tmp/peer" WL_ACCOUNTS_CMD="$tmp/accounts" WL_LEFTOVER_CHECK="$tmp/leftover.py" \
+    WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "$scn" 2>>"$tmp/stderr" | tail -1
+}
+n=0; bad=""
+t() { local name="$1"; shift; n=$((n + 1)); "$@" >/dev/null 2>&1 || bad="$bad $name"; }
+fin() { if [ -z "$bad" ]; then echo "TEST: OK $n/$n"; exit 0; fi; echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; }
+alive() { local p; for p in $(cat "$1" 2>/dev/null); do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
+none_alive() { [ -s "$1" ] && ! alive "$1"; }
+
+# ---- 1: a good run ----
+good_fixtures
+last1="$(run_scn "$tmp/out1")"
+table1="$(ls -d "$tmp"/out1/scn-*/steps.tsv 2>/dev/null | head -1)"
+[ -n "${WL_TEST_DEBUG:-}" ] && { echo "last1=$last1" >&2; cat "$table1" >&2; tail -5 "$tmp/stderr" >&2; }
+t ok_line test "${last1%% table=*}" = "SCENARIO: OK steps=13"
+t table_exists test -s "${table1:-none}"
+order="$(cut -f1 "$table1" | tr '\n' ' ')"
+t block_order test "$order" = "leftover_start start_a login_a invite_a join_a room_state b_to_a a_to_b restart_a restart_chat net_down net_up send_after recv_after leftover_end "
+t every_row_ok bash -c '! cut -f2 "$0" | grep -qv OK' "$table1"
+t frames_distinct bash -c 'test "$(cut -f3 "$0" | grep . | sort | uniq | wc -l)" = "$(cut -f3 "$0" | grep -c .)"' "$table1"
+t stop_then_start bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2 | tr "\n" " " | grep -q "^stop.sh start.sh $"' "$ev"
+t server_up_after test -e "$tmp/hs/up"
+t sway_gone none_alive "$tmp/sway.pids"
+t app_gone none_alive "$tmp/app.pids"
+t restarted_app_twice test "$(wc -l <"$tmp/app.pids")" = 2
+# secrets: never in an argv (stubs log every argv), only on stdin
+t secret_not_in_argv bash -c '! grep -q "$0" "$1"' "$SECRET" "$ev"
+t secret_on_stdin grep -q "$SECRET" "$tmp/stdin"
+# the pair is fixed and pre-existing: no register verb may ever reach the accounts script, and the named pair is the one used
+t no_register_verb bash -c '! grep -q "^accounts register" "$0"' "$ev"
+t fixed_pair_used bash -c 'grep -q "^accounts get fixa" "$0" && grep -q "^accounts get fixb" "$0"' "$ev"
+t room_per_run grep -q "^peer create .* scn-$RUN " "$ev"
+t peer_password_stdin grep -q "$SECRET" "$tmp/peer.stdin"
+t no_secret_in_table bash -c '! grep -rq "$0" "$1"' "$SECRET" "$tmp/out1"
+t typed_a_message grep -q "hello-from-a-$RUN" "$tmp/stdin"
+# tokens: none left in the run dir, each logged-in session logged out, no token text in the run dir
+tok_clean() { # tok_clean <outdir> <ev>: no .tok* file, no token text, a logout per login on a token path that is gone
+  local o="$1" e="$2" f
+  [ -z "$(find "$o" -name '.tok*' 2>/dev/null)" ] || return 1
+  ! grep -rq SECRETTOKEN "$o" || return 1
+  [ "$(grep -c '^peer login ' "$e")" -ge 1 ] && [ "$(grep -c '^peer logout ' "$e")" = "$(grep -c '^peer login ' "$e")" ] || return 1
+  for f in $(grep '^peer logout ' "$e" | cut -d' ' -f3); do [ ! -e "$f" ] || return 1; done
+}
+t tokens_cleaned_after_pass tok_clean "$tmp/out1" "$ev"
+t logout_for_both_tokens test "$(grep -c '^peer logout ' "$ev")" = 2
+# ---- 2: dies in the middle (the restarted app never shows the list) ----
+: >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+f 09-restart-a "вход в barechat имя пользователя"
+last2="$(run_scn "$tmp/out2")"
+t fail_line_names_step test "${last2%% table=*}" = "SCENARIO: FAIL step=restart_a"
+t fail_row_in_table bash -c 'tail -1 "$0" | cut -f1,2 | grep -qx "restart_a	FAIL"' "$(ls -d "$tmp"/out2/scn-*/steps.tsv | head -1)"
+t trap_swept_sway none_alive "$tmp/sway.pids"
+t trap_swept_app none_alive "$tmp/app.pids"
+t no_stop_before_failure bash -c '! grep -q "^stop.sh" "$0"' "$ev"
+t tokens_cleaned_after_fail tok_clean "$tmp/out2" "$ev"
+t logout_for_both_tokens_on_fail test "$(grep -c '^peer logout ' "$ev")" = 2
+# ---- 3: dies while the server is down: it must be started again ----
+good_fixtures; f 11-net-down "ничего не показано"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last3="$(run_scn "$tmp/out3")"
+t fail3_line test "${last3%% table=*}" = "SCENARIO: FAIL step=net_down"
+t server_restored_by_trap test -e "$tmp/hs/up"
+t start_called_after_stop bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2 | tr "\n" " " | grep -q "^stop.sh start.sh $"' "$ev"
+# ---- 4: a frame that does not show the state is not a pass ----
+good_fixtures; f 12-net-up "нет сети поиск комнат"; : >"$ev"
+last4="$(run_scn "$tmp/out4")"
+t fail4_net_up test "${last4%% table=*}" = "SCENARIO: FAIL step=net_up"
+# a frame that is neither the chat nor the list (blank, no marker) is not a pass either
+good_fixtures; f 12-net-up "ничего не показано"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last4b="$(run_scn "$tmp/out4b")"
+t fail4b_net_up_blank test "${last4b%% table=*}" = "SCENARIO: FAIL step=net_up"
+# ---- 5: with a token secret file the server is restarted with it, secret only inside the shell ----
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+printf 'TokSecretValue77' >"$tmp/tokfile"
+last5="$(WL_HS_TOKEN_SECRET_FILE="$tmp/tokfile" WL_HS_USER=nobodyx run_scn "$tmp/out5")"
+t secret_run_ok test "${last5%% table=*}" = "SCENARIO: OK steps=13"
+t secret_restart_first bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2 | tr "\n" " " | grep -q "^stop.sh start.sh stop.sh start.sh $"' "$ev"
+t secret_exported_to_start test "$(grep -c "^start-env secret-set" "$ev")" = 2
+t secret_value_not_in_argv bash -c '! grep -q "$0" "$1"' TokSecretValue77 "$ev"
+t secret_row_in_table grep -q "^server_secret	OK" "$(ls -d "$tmp"/out5/scn-*/steps.tsv | head -1)"
+# ---- 6: the server is down before the run: the scenario starts it itself and passes ----
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up"
+last6="$(run_scn "$tmp/out6")"
+t selfstart_run_ok test "${last6%% table=*}" = "SCENARIO: OK steps=13"
+t selfstart_first_event bash -c 'grep "^stop.sh\|^start.sh" "$0" | head -1 | grep -qx "start.sh"' "$ev"
+t selfstart_server_left_up test -e "$tmp/hs/up"
+
+# ---- 7: a leftover invite from an earlier run is not this run's invite ----
+good_fixtures; f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания lite-654321 принять"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last7="$(run_scn "$tmp/out7")"
+t foreign_invite_fails_invite_a test "${last7%% table=*}" = "SCENARIO: FAIL step=invite_a"
+t foreign_invite_reason_named bash -c 'grep -q "^invite_a	FAIL.*foreign invites" "$0"' "$(ls -d "$tmp"/out7/scn-*/steps.tsv | head -1)"
+good_fixtures; f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания lite-654321 @ROOM@ принять"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last7b="$(run_scn "$tmp/out7b")"
+t own_invite_among_foreign_passes test "${last7b%% table=*}" = "SCENARIO: OK steps=13"
+
+# ---- 8: OCR reads the Latin prefix as Cyrillic; the run's digits decide ----
+cyr_row() { printf 'чаты поиск комнат приглашения требуют вашего внимания $сп-%s принять' "$1"; }
+good_fixtures; f 03-invite-a "$(cyr_row $RUN)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last8="$(run_scn "$tmp/out8")"
+t cyrillic_prefix_own_digits_pass test "${last8%% table=*}" = "SCENARIO: OK steps=13"
+good_fixtures; f 03-invite-a "$(cyr_row 654321)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last8b="$(run_scn "$tmp/out8b")"
+t cyrillic_prefix_foreign_digits_fail test "${last8b%% table=*}" = "SCENARIO: FAIL step=invite_a"
+good_fixtures; f 03-invite-a "$(cyr_row 1${RUN}7)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last8c="$(run_scn "$tmp/out8c")"
+t digits_inside_longer_number_fail test "${last8c%% table=*}" = "SCENARIO: FAIL step=invite_a"
+# ---- 9: A's leftover scn-/lite- invites are declined before B creates the room ----
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last9="$(run_scn "$tmp/out9")"
+t decline_called_with_own_room bash -c 'grep -q "^peer decline-old .*/a scn-'"$RUN"'$" "$0"' "$ev"
+t decline_before_create bash -c 'grep -n "^peer decline-old\|^peer create" "$0" | cut -d: -f2 | cut -d" " -f2 | tr "\n" " " | grep -q "^decline-old create $"' "$ev"
+t decline_count_in_note bash -c 'grep -q "^invite_a	OK.*leftover invites of A: declined 5" "$0"' "$(ls -d "$tmp"/out9/scn-*/steps.tsv | head -1)"
+
+fin

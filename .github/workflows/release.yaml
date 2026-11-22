@@ -81,7 +81,16 @@ jobs:
           ./flutter/bin/flutter doctor
       - uses: dtolnay/rust-toolchain@stable
       - run: ./flutter/bin/flutter pub get
-      - run: ./flutter/bin/flutter build linux --target-platform linux-${{ matrix.arch }}
+      - name: Build Linux bundle (stage + verify)
+        # The recipe, not a bare `flutter build linux`: `stage` adds the two
+        # plugin libraries CMake does not install (libonnxruntime.so.*,
+        # libwebrtc.so), `normalize_rpaths` points them at $ORIGIN, `verify`
+        # refuses a bundle whose loader resolves them outside it, and
+        # `verify_self_contained.sh` runs the same check over every .so
+        # against a system base that is a list. A bare `flutter build linux`
+        # leaves a bundle that starts on the build machine (dev-only RUNPATHs
+        # still resolve there) and dies at load on the target.
+        run: ./flutter/bin/flutter pub get && bash tool/linux/build.sh build "build/linux/${{ matrix.arch }}/release/bundle"
       - name: Create archive
         run: tar -czf barechat-linux-${{ matrix.arch }}.tar.gz -C build/linux/${{ matrix.arch }}/release/bundle/ .
       - name: Upload to release

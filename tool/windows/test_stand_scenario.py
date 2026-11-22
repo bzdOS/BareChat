@@ -20,7 +20,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stand_scenario as S  # noqa: E402
 
-ENV = {k: "x" for k in S.REQUIRED_ENV}
+ENV = {**{k: "x" for k in S.REQUIRED_ENV}, "STAND_PAIR_SUFFIX": "p1"}
 
 
 def test_each_required_variable_is_required_without_default():
@@ -63,16 +63,17 @@ def test_unexpected_exception_is_a_failed_step_not_a_crash():
 
 
 def test_step_order_is_the_documented_scenario():
-    assert S.STEPS == ("register", "login", "chat_list", "chat_open",
+    assert S.STEPS == ("reset_app", "login", "chat_list", "chat_open",
                        "encrypt", "b_join", "recv_ba", "send_ab", "edit",
-                       "reply", "settings", "restart", "restart_history",
-                       "net_cut", "b_send_offline", "net_restore",
-                       "recv_after_restore", "send_after_restore")
+                       "reply", "settings", "restart", "e2ee_preview_after_restart",
+                       "restart_history", "net_cut", "b_send_offline", "net_restore",
+                       "recv_after_restore", "send_after_restore",
+                       "e2ee_reaction", "e2ee_reaction_withdraw")
 
 
 def test_blocks_come_in_order_and_the_cut_is_the_last_block():
     assert [b for b, _ in S.BLOCKS] == ["signin", "messages", "restart",
-                                        "reconnect"]
+                                        "reconnect", "reaction"]
     names = list(S.STEPS)
     assert names.index("login") < names.index("send_ab") \
         < names.index("restart") < names.index("restart_history") \
@@ -157,6 +158,116 @@ def test_accounts_use_the_win_prefix_for_the_script_and_the_names(tmp_path):
     assert sc.user("wa1") == "bc_win_wa1"
 
 
+class FakeB:
+    """Side B's screen: a window shows first, the form only after form_after
+    frames; typed text lands in the field only once the form is on screen."""
+
+    def __init__(self, sc, lose_first=0, window_after=0, form_after=0,
+                 password_lands=True):
+        self.calls, self.lose = [], lose_first
+        self.searches, self.window_after = 0, window_after
+        self.frames, self.form_after = 0, form_after
+        self.typed, self.logged_in = [], False
+        self.password_lands, self.first_type_frames = password_lands, None
+        sc.disp, sc.pid_b = ":99", 1
+        sc.xdo = self.xdo
+        sc.type_b = lambda text: self.xdo("type", text)
+        sc.b_window = self.window
+        sc.frame_b = self.frame
+        sc.ocr_text = lambda name: self.text()
+
+    def window(self):
+        self.searches += 1
+        return "77" if self.searches > self.window_after else None
+
+    def frame(self, name):
+        self.frames += 1
+        return name
+
+    def form(self):
+        return not self.logged_in and self.frames >= self.form_after
+
+    def text(self):
+        if self.logged_in:
+            return "scen- room list " + " ".join(self.typed)
+        head = "barechat sign in " if self.form() else "loading "
+        return head + " ".join(self.typed)
+
+    def xdo(self, *args, stdin=None):
+        self.calls.append(args)
+        if args[0] == "type":
+            if self.first_type_frames is None:
+                self.first_type_frames = self.frames
+            if self.lose > 0:
+                self.lose -= 1
+            elif self.form():
+                self.typed.append(args[1])
+        elif args[0] == "key" and args[1] == "Return" and self.form() \
+                and self.password_lands:
+            self.logged_in = True
+
+
+def _b(tmp_path, monkeypatch, **kw):
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    fb = FakeB(sc, **kw)
+    monkeypatch.setattr(S, "ocr", lambda name, *a, **k: fb.text())
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, fb
+
+
+def test_b_waits_for_its_window_then_focuses_it(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, window_after=2)
+    sc.b_focus()
+    assert fb.searches == 3
+    assert ("windowfocus", "--sync", "77") in fb.calls
+
+
+def test_b_without_a_window_is_a_clear_failure(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, window_after=10 ** 9)
+    monkeypatch.setattr(S, "B_START_WAIT", 0)
+    with pytest.raises(S.StepFail, match="no window"):
+        sc.b_focus()
+
+
+def test_b_login_lost_once_is_retyped_and_seen(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, lose_first=1)
+    sc.b_type_user("bc_win_wb1")
+    assert [a for a in fb.calls if a[0] == "type"] == [
+        ("type", "bc_win_wb1")] * 2
+
+
+def test_b_login_never_landing_fails_after_three_tries(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, lose_first=99)
+    with pytest.raises(S.StepFail, match="not in the field after 3"):
+        sc.b_type_user("bc_win_wb1")
+    assert len([a for a in fb.calls if a[0] == "type"]) == 3
+
+
+def test_b_sign_in_waits_for_the_form_not_only_the_window(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, form_after=3)
+    monkeypatch.setattr(sc, "secret", lambda suffix: "pw")
+    monkeypatch.setattr(S, "B_FORM_WAIT", 0)
+    sc.b_sign_in()
+    assert fb.first_type_frames is not None
+    assert fb.first_type_frames >= 3
+    assert fb.logged_in
+
+
+def test_b_without_the_form_is_a_clear_failure(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, form_after=10 ** 9)
+    monkeypatch.setattr(S, "B_START_WAIT", 0)
+    with pytest.raises(S.StepFail, match="sign-in form"):
+        sc.b_form()
+
+
+def test_b_sign_in_fails_when_the_form_does_not_go_away(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, password_lands=False)
+    monkeypatch.setattr(sc, "secret", lambda suffix: "pw")
+    monkeypatch.setattr(S, "B_FORM_WAIT", 0)
+    with pytest.raises(S.StepFail, match="still on screen"):
+        sc.b_sign_in()
+
+
 class FakeGuest:
     """The guest's firewall as a set of rule names, behind Scenario.ps."""
 
@@ -165,6 +276,8 @@ class FakeGuest:
         self.removal_works = removal_works
 
     def ps(self, script):
+        if "-Filter 'input*'" in script:   # the password-file look
+            return 0, "CHECKED\n"
         name = script.split("-DisplayName '")[1].split("'")[0]
         if "New-NetFirewallRule" in script:
             self.rules.add(name)
@@ -179,6 +292,7 @@ def _scenario(tmp_path, guest, monkeypatch):
                      "STAND_HOMESERVER": "http://" + ".".join(
                          ["10", "0", "0", "7"]) + ":8448"})
     sc.ps = guest.ps
+    sc.leftover = lambda *a: (0, "LEFTOVER: none")
     sc.gi = lambda *a, **k: "OK"
     sc.frame_a = lambda name: _fake_frame(sc, name)
     return sc
@@ -189,6 +303,10 @@ def _fake_frame(sc, name):
     open(path, "wb").write(b"png")
     sc.last_frame = path
     return path
+
+
+def _bare(line):
+    return line.split(" table=")[0]
 
 
 def _run(sc, steps):
@@ -205,7 +323,7 @@ def test_failing_step_after_the_cut_still_removes_the_rule(tmp_path,
     def boom():
         raise S.StepFail("B did not show it")
     line, rc = _run(sc, [("net_cut", sc.net_cut), ("boom", boom)])
-    assert (line, rc) == ("SCENARIO: FAIL step=boom B did not show it", 1)
+    assert (_bare(line), rc) == ("SCENARIO: FAIL step=boom B did not show it", 1)
     assert guest.rules == set() and sc.fw_name is None
 
 
@@ -214,7 +332,7 @@ def test_rule_that_cannot_be_removed_is_a_cleanup_failure(tmp_path,
     guest = FakeGuest(removal_works=False)
     sc = _scenario(tmp_path, guest, monkeypatch)
     line, rc = _run(sc, [("net_cut", sc.net_cut)])
-    assert (line, rc) == ("SCENARIO: FAIL cleanup firewall", 1)
+    assert (_bare(line), rc) == ("SCENARIO: FAIL cleanup firewall", 1)
     assert len(guest.rules) == 1
 
 
@@ -248,13 +366,14 @@ def test_table_has_a_row_with_a_frame_for_every_step(tmp_path, monkeypatch):
     steps.insert(S.STEPS.index("net_cut"), ("net_cut", sc.net_cut))
     steps.insert(S.STEPS.index("net_restore"), ("net_restore", sc.net_restore))
     line, rc = _run(sc, steps)
-    assert (line, rc) == (f"SCENARIO: OK steps={len(S.STEPS)}", 0)
+    assert (_bare(line), rc) == (f"SCENARIO: OK steps={len(S.STEPS)}", 0)
     rows = [r.split("\t") for r in
             open(os.path.join(sc.out, "steps.tsv")).read().splitlines()]
     assert rows[0] == ["step", "result", "frame"]
-    assert [r[0] for r in rows[1:]] == list(S.STEPS)
-    for _, result, frame in rows[1:]:
-        assert result == "OK" and os.path.isfile(frame)
+    assert [r[0] for r in rows[1:]] == list(S.STEPS) + [S.PASSWORD_STEP]
+    for name, result, frame in rows[1:]:
+        assert result == "OK"
+        assert name == S.PASSWORD_STEP or os.path.isfile(frame)
 
 
 def test_failed_step_row_has_its_frame_and_the_run_stops(tmp_path,
@@ -265,8 +384,1088 @@ def test_failed_step_row_has_its_frame_and_the_run_stops(tmp_path,
         raise S.StepFail("nope")
     line, rc = _run(sc, [("one", lambda: None), ("two", boom),
                          ("three", lambda: None)])
-    assert rc == 1 and line == "SCENARIO: FAIL step=two nope"
+    assert rc == 1 and _bare(line) == "SCENARIO: FAIL step=two nope"
     rows = [r.split("\t") for r in
             open(os.path.join(sc.out, "steps.tsv")).read().splitlines()[1:]]
-    assert [(r[0], r[1]) for r in rows] == [("one", "OK"), ("two", "FAIL")]
-    assert all(os.path.isfile(r[2]) for r in rows)
+    assert [(r[0], r[1]) for r in rows] == [("one", "OK"), ("two", "FAIL"),
+                                          (S.PASSWORD_STEP, "OK")]
+    assert all(os.path.isfile(r[2]) for r in rows[:2])
+
+
+# -- the three new gates ---------------------------------------------------
+A_ID = "@bc_win_wa1:localhost"
+
+
+def _ev(kind, sender=A_ID, eid=None):
+    return {"type": kind, "sender": sender, "event_id": eid or kind}
+
+
+def test_wire_gate_fails_on_open_reaction_and_passes_on_encrypted_only():
+    open_r = [_ev("m.reaction", eid="r"), _ev("m.room.encrypted", eid="e")]
+    bad = S.reaction_wire_problems(S.new_events(open_r, {"old"}), A_ID)
+    assert bad and "m.reaction" in bad[0]
+    good = S.reaction_wire_problems(
+        S.new_events([_ev("m.room.encrypted", eid="e")], {"old"}), A_ID)
+    assert good == []
+    # nothing at all from A is a failure too, an old event is not new
+    assert S.reaction_wire_problems([], A_ID)
+    assert S.new_events([_ev("m.reaction", eid="old")], {"old"}) == []
+    # a reaction of the other side is not A's
+    assert S.reaction_wire_problems(
+        [_ev("m.reaction", sender="@b:x"), _ev("m.room.encrypted")],
+        A_ID) == []
+
+
+def test_preview_gate_recognises_the_empty_text_in_both_languages():
+    assert S.preview_is_empty("scen-1 No messages yet 12:00")
+    assert S.preview_is_empty("scen-1 Пока нет сообщений")
+    assert not S.preview_is_empty("scen-1 reply from a 12:00")
+
+
+def _bubbles(tmp_path, texts, name="b.png"):
+    """Own bubbles as blue boxes; texts = white lines inside each of them."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (250, 250, 250))
+    d = ImageDraw.Draw(img)
+    for i, lines in enumerate(texts):
+        y = 100 + i * 110
+        d.rectangle((800, y, 1200, y + 90), fill=(30, 90, 200))
+        for k in range(lines):
+            d.rectangle((820, y + 10 + k * 20, 900, y + 18 + k * 20),
+                        fill=(255, 255, 255))
+    path = str(tmp_path / name)
+    img.save(path)
+    return path
+
+
+def test_empty_bubble_is_a_bubble_with_only_time_and_status_lines(tmp_path):
+    assert S.own_bubble_lines(_bubbles(tmp_path, [3, 3])) == [3, 3]
+    assert S.empty_own_bubbles(_bubbles(tmp_path, [3, 3], "c.png")) == 0
+    assert S.empty_own_bubbles(_bubbles(tmp_path, [3, 2], "d.png")) == 1
+    assert S.empty_own_bubbles(_bubbles(tmp_path, [], "e.png")) == 0
+    # a bubble that scrolls out of view is not an empty one
+    assert S.empty_own_bubbles(_bubbles(tmp_path, [3], "f.png")) == 0
+
+
+def test_reaction_chip_is_a_blue_strip_in_the_left_half(tmp_path):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (250, 250, 250))
+    p0 = str(tmp_path / "n.png")
+    img.save(p0)
+    ImageDraw.Draw(img).rounded_rectangle((260, 170, 300, 200), 8,
+                                          fill=(30, 90, 200))
+    p1 = str(tmp_path / "y.png")
+    img.save(p1)
+    assert S.reaction_chip_height(p0) == 0
+    assert S.reaction_chip_height(p1) >= 15
+
+
+class Api:
+    """Side B's API: login, rooms, name state, /messages (canned)."""
+
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+
+    def __call__(self, method, path, token=None, body=None):
+        if path == "/login":
+            return {"access_token": "t", "user_id": "@wb1:localhost"}
+        if path == "/joined_rooms":
+            return {"joined_rooms": ["!r:x"]}
+        if path.endswith("/state"):
+            return [{"type": "m.room.name", "content": {"name": "scen-0"}}]
+        if "/messages" in path:
+            return {"chunk": self.chunks.pop(0) if len(self.chunks) > 1
+                    else self.chunks[0]}
+        return {}
+
+
+def test_user_id_domain_comes_from_the_login_answer(tmp_path, monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room, sc.ua, sc.ub = "scen-0", "wa1", "wb1"
+    sc.secret = lambda s: "pw"
+    calls = []
+
+    def api(method, path, token=None, body=None):
+        calls.append(path)
+        if path == "/login":
+            return {"access_token": "t", "user_id": "@x:stand.example"}
+        return {}
+    sc.api = api
+    typed = []
+    sc.click = lambda *a, **k: None
+    sc.type_a = typed.append
+    sc.frame_a = lambda name: "f"
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2: sc.room)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    sc.chat_list()
+    assert typed[-1] == f"@{sc.user('wb1')}:stand.example"
+    assert sc.server_domain() == "stand.example"
+    assert calls == ["/login", "/logout"]   # asked once, logged out
+
+
+def test_skipped_steps_are_named_in_the_summary_line(tmp_path, monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+
+    def skip():
+        raise S.StepSkip("existing pair")
+    line, rc = _run(sc, [("one", lambda: None), ("two", skip)])
+    assert _bare(line) == "SCENARIO: OK steps=2 skipped=1"
+    assert S.summary_line(False, 1, "x", "r", 2) == "SCENARIO: FAIL step=x r skipped=2"
+    assert S.summary_line(True, 3, "", "") == "SCENARIO: OK steps=3"
+
+
+def test_skipped_step_is_a_skip_row_and_listed(tmp_path, monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+
+    def skip():
+        raise S.StepSkip("nothing to do")
+    _run(sc, [("one", lambda: None), ("two", skip)])
+    assert sc.skipped == ["two"]
+    assert ("two", "SKIP", "-") in sc.rows
+
+
+def test_missing_pair_fails_the_run_at_the_start_with_the_reason(
+        monkeypatch, capsys):
+    env = {k: v for k, v in ENV.items() if k != "STAND_PAIR_SUFFIX"}
+    for bad in (None, "", "  "):
+        e = dict(env) if bad is None else {**env, "STAND_PAIR_SUFFIX": bad}
+        with pytest.raises(S.StepFail, match="STAND_PAIR_SUFFIX"):
+            S.load_config(e)
+    monkeypatch.setattr(S.os, "environ", env)
+    monkeypatch.setattr(S, "Scenario", lambda *a, **k: pytest.fail("started"))
+    assert S.main() == 1
+    out = capsys.readouterr().out
+    assert out.startswith("SCENARIO: FAIL step=config ")
+    assert "STAND_PAIR_SUFFIX" in out
+
+
+def test_no_register_step_method_or_call_exists(tmp_path, monkeypatch):
+    assert "register" not in S.STEPS
+    assert not hasattr(S.Scenario, "register")
+    seen = []
+
+    def run(argv, *a, **k):
+        seen.append(list(argv))
+        assert "register" not in list(argv)
+        raise RuntimeError("no process in this test")
+
+    class Opener:
+        def open(self, req, timeout=None):
+            seen.append(req.full_url)
+            assert "/register" not in req.full_url
+            raise RuntimeError("no http in this test")
+
+    monkeypatch.setattr(S.subprocess, "run", run)
+    monkeypatch.setattr(S.urllib.request, "build_opener",
+                        lambda *a: Opener())
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1,
+                     "pair": "pp"})
+    for name in S.STEPS:
+        try:
+            getattr(sc, name)()
+        except Exception:
+            pass   # no guest here; only the calls it tried are of interest
+    assert not [x for x in seen if "register" in str(x).replace(str(tmp_path), "")]
+
+
+def test_pair_suffix_reaches_the_config_trimmed():
+    assert S.load_config({**ENV, "STAND_PAIR_SUFFIX": "  p1 "})["pair"] == "p1"
+
+
+def test_pair_names_the_accounts_else_the_run_tag(tmp_path, monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    assert (sc.ua, sc.ub) == (f"wa{sc.run}", f"wb{sc.run}")
+    sp = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "p"), "sync_wait": 1,
+                     "pair": "pp"})
+    assert (sp.ua, sp.ub) == ("wapp", "wbpp")
+
+
+def _tsv(*rows):
+    head = "\t".join(["level"] * 12)
+    lines = [head]
+    for top, height, text in rows:
+        f = ["5", "1", "1", "1", "1", "1", "0", str(top), "10", str(height),
+             "90", text]
+        lines.append("\t".join(f))
+    return "\n".join(lines)
+
+
+def test_row_y_is_the_middle_of_the_matching_word_at_screen_scale():
+    tsv = _tsv((100, 20, "other"), (300, 40, "Scen-7"))
+    assert S.row_y_from_tsv(tsv, "scen-7") == (300 + 40 // 2) // 2
+    assert S.row_y_from_tsv(tsv, "absent") is None
+    short = _tsv((300, 40, "scen-7")) + "\n1\t2\t3\tscen-7"
+    assert S.row_y_from_tsv(short, "nope") is None
+    assert S.row_y_from_tsv("h\n1\t2\t3\tscen-7", "scen-7") is None
+
+
+def _room_scenario(tmp_path, monkeypatch, tsv):
+    from PIL import Image
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    png = str(tmp_path / "list.png")
+    Image.new("RGB", (20, 20)).save(png)
+    sc.frame_a = lambda name: png
+    clicks = []
+    sc.click = clicks.append
+    monkeypatch.setattr(S.subprocess, "run", lambda *a, **k:
+                        type("R", (), {"stdout": tsv})())
+    return sc, clicks
+
+
+def test_open_room_clicks_the_found_row(tmp_path, monkeypatch):
+    sc, clicks = _room_scenario(tmp_path, monkeypatch,
+                                _tsv((300, 40, "x"), (500, 60, "SCEN-ROW")))
+    sc.room = "scen-row"
+    sc.open_room()
+    assert clicks == [(S.FIRST_ROOM[0], (500 + 30) // 2)]
+
+
+def test_open_room_without_the_room_is_a_failed_step(tmp_path, monkeypatch):
+    sc, clicks = _room_scenario(tmp_path, monkeypatch, _tsv((300, 40, "x")))
+    with pytest.raises(S.StepFail, match="not in the list"):
+        sc.open_room()
+    assert clicks == []
+
+
+def _react_scenario(tmp_path, monkeypatch, after, preview_ok=True,
+                    bubbles=(0, 0), page=("1 reaction",), chip=20):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room, sc.ua, sc.ub = "scen-0", "wa1", "wb1"
+    sc.secret = lambda s: "pw"
+    sc.api = Api([[_ev("m.room.encrypted", eid="old")], after])
+    counts = iter(bubbles)
+    monkeypatch.setattr(S, "empty_own_bubbles", lambda p: next(counts))
+    monkeypatch.setattr(S, "reaction_chip_height", lambda p: chip)
+    monkeypatch.setattr(S, "find_reaction_emoji", lambda p, y, **k: (290, 274))
+    monkeypatch.setattr(S, "find_peer_bubble", lambda p, **k: (352, 320))
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2: " ".join(page))
+    sc.frame_b = lambda name: _fake_frame(sc, name)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc
+
+
+def test_reaction_step_fails_naming_point_1_on_an_open_reaction(tmp_path,
+                                                                monkeypatch):
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.reaction", eid="n"),
+                          _ev("m.room.encrypted", eid="old")])
+    with pytest.raises(S.StepFail, match="point 1.*m.reaction"):
+        sc.e2ee_reaction()
+
+
+def test_reaction_step_passes_with_encrypted_event_only(tmp_path, monkeypatch):
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")])
+    sc.e2ee_reaction()
+
+
+def test_reaction_step_closes_the_panel_with_esc_before_the_checks(
+        tmp_path, monkeypatch):
+    """Esc follows the emoji click: the open panel sits over the bubble and
+    would intercept the withdraw click."""
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")])
+    calls = []
+    sc.gi = lambda *a, **k: calls.append(a) or "OK"
+    sc.e2ee_reaction()
+    assert ("key", "Escape") in calls
+    assert calls.index(("key", "Escape")) > calls.index(("click", 290, 274))
+
+
+def test_reaction_step_names_point_2_for_an_empty_bubble(tmp_path,
+                                                         monkeypatch):
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")], bubbles=(0, 1))
+    with pytest.raises(S.StepFail, match="point 2"):
+        sc.e2ee_reaction()
+
+
+def test_reaction_step_names_point_3_when_no_side_shows_it(tmp_path,
+                                                           monkeypatch):
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")], page=("hello",),
+                         chip=0)
+    with pytest.raises(S.StepFail, match="point 3: A.*point 3: B"):
+        sc.e2ee_reaction()
+
+
+def test_preview_step_fails_on_no_messages_yet_and_passes_on_text(
+        tmp_path, monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setattr(S, "ocr", lambda p, box=None: "scen-1 no messages yet")
+    with pytest.raises(S.StepFail, match="no messages"):
+        sc.e2ee_preview_after_restart()
+    monkeypatch.setattr(S, "ocr", lambda p, box=None: "scen-1 reply from a")
+    sc.e2ee_preview_after_restart()
+
+
+class PwGuest:
+    def __init__(self, left):
+        self.left = left
+
+    def ps(self, script):
+        if "UtcNow" in script:
+            return 0, "TICKS 1000\n"
+        assert "-Filter 'input*'" in script
+        return 0, (f"LEFT {self.left}\n" if self.left else "") + "CHECKED\n"
+
+
+def test_password_file_left_in_the_guest_is_a_failed_last_row(tmp_path,
+                                                              monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.ps = PwGuest("input42.ps1 5000").ps
+    line, rc = _run(sc, [("one", lambda: None)])
+    assert rc == 1 and line.startswith(f"SCENARIO: FAIL step={S.PASSWORD_STEP}")
+    assert "input42.ps1" in line and "of this run" in line
+    sc = _scenario(tmp_path / "y", FakeGuest(), monkeypatch)
+    sc.ps = PwGuest("input7.ps1 10").ps   # older than the guest start (1000)
+    line, rc = _run(sc, [("one", lambda: None)])
+    assert rc == 1 and "from before this run: input7.ps1" in line
+    sc = _scenario(tmp_path / "x", FakeGuest(), monkeypatch)
+    sc.ps = PwGuest(None).ps
+    line, rc = _run(sc, [("one", lambda: None)])
+    assert (_bare(line), rc) == ("SCENARIO: OK steps=1", 0)
+
+
+# -- host cleanup of recorded processes -------------------------------------
+import signal as _signal  # noqa: E402
+import subprocess as _sp  # noqa: E402
+
+
+def _sleeper():
+    return _sp.Popen(["sleep", "300"])
+
+
+def _gone(p):
+    return p.poll() is not None
+
+
+def _hostscn(tmp_path, monkeypatch, procs, steps):
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path)})
+    sc.fw_name = None
+    monkeypatch.setattr(sc, "gi", lambda *a, **k: None)
+    sc.leftover = lambda *a: (0, "LEFTOVER: none")
+    sc.ps = lambda script: (0, "CHECKED\n")   # no guest in these tests
+    for p in procs:
+        sc.owned[p.pid] = S.proc_start(p.pid)
+    monkeypatch.setattr(sc, "steps", lambda: steps)
+    return sc
+
+
+def test_recorded_processes_stop_on_success(tmp_path, monkeypatch):
+    p, q = _sleeper(), _sleeper()
+    sc = _hostscn(tmp_path, monkeypatch, [p, q], [("a", lambda: None)])
+    try:
+        line, rc = sc.execute()
+        assert _bare(line) == "SCENARIO: OK steps=1" and rc == 0
+        assert _gone(p) and _gone(q)
+    finally:
+        p.kill(), q.kill()
+
+
+def test_recorded_processes_stop_on_exception_in_cleanup_path(tmp_path, monkeypatch):
+    p = _sleeper()
+
+    def boom():
+        raise RuntimeError("x")
+    sc = _hostscn(tmp_path, monkeypatch, [p], [("a", boom)])
+    try:
+        line, rc = sc.execute()
+        assert rc == 1 and line.startswith("SCENARIO: FAIL step=a")
+        assert _gone(p)
+    finally:
+        p.kill()
+
+
+def test_recorded_processes_stop_on_signal(tmp_path, monkeypatch):
+    p = _sleeper()
+
+    def hit():
+        os.kill(os.getpid(), _signal.SIGTERM)
+    sc = _hostscn(tmp_path, monkeypatch, [p], [("a", hit)])
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            sc.execute()
+        assert _gone(p)
+    finally:
+        p.kill()
+
+
+def test_foreign_process_with_a_recorded_pid_is_not_touched(tmp_path, monkeypatch):
+    mine, foreign = _sleeper(), _sleeper()
+    sc = _hostscn(tmp_path, monkeypatch, [mine], [("a", lambda: None)])
+    sc.owned[foreign.pid] = "1"   # the pid now belongs to someone else
+    try:
+        sc.execute()
+        assert _gone(mine) and not _gone(foreign)
+    finally:
+        mine.kill(), foreign.kill()
+
+
+def test_survivor_gives_fail_cleanup_host(tmp_path, monkeypatch):
+    p = _sleeper()
+    sc = _hostscn(tmp_path, monkeypatch, [p], [("a", lambda: None)])
+    monkeypatch.setattr(S, "stop_recorded", lambda owned: list(owned))
+    try:
+        line, rc = sc.execute()
+        assert _bare(line) == f"SCENARIO: FAIL cleanup host {p.pid}" and rc == 1
+    finally:
+        p.kill()
+
+
+def test_each_run_has_its_own_directory_and_table(tmp_path, monkeypatch):
+    root = tmp_path / "o"
+    lines = []
+    for _ in range(2):
+        sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+        line, rc = _run(sc, [("one", lambda: None)])
+        lines.append(line)
+        if len(lines) == 1:
+            first = line.split(" table=")[1]
+            before = open(first).read()
+    t1, t2 = (ln.split(" table=")[1] for ln in lines)
+    assert t1 != t2 and os.path.isfile(t1) and os.path.isfile(t2)
+    assert os.path.dirname(t1) != os.path.dirname(t2)
+    assert len([d for d in os.listdir(root)
+                if os.path.isdir(root / d)]) == 2
+    assert not (root / "steps.tsv").exists()
+    assert open(t1).read() == before
+    assert oct(os.stat(os.path.dirname(t2)).st_mode & 0o777) == "0o700"
+
+
+def test_snapshot_failure_before_start_is_red_and_runs_no_step(tmp_path,
+                                                               monkeypatch):
+    sc = _hostscn(tmp_path, monkeypatch, [], [("a", lambda: None)])
+    sc.leftover = lambda *a: (2, "bad argument")
+    line, rc = sc.execute()
+    assert rc == 1 and line.startswith("SCENARIO: FAIL leftover snapshot")
+    assert sc.rows == []
+
+
+def test_snapshot_then_check_since_it_are_both_called(tmp_path, monkeypatch):
+    sc = _hostscn(tmp_path, monkeypatch, [], [("a", lambda: None)])
+    calls = []
+    sc.leftover = lambda *a: (calls.append(a) or (0, "LEFTOVER: none"))
+    line, rc = sc.execute()
+    assert rc == 0
+    assert calls[0] == ("snapshot", sc.snap)
+    assert calls[-1] == ("check", "--since", sc.snap)
+    assert os.path.dirname(sc.snap) == sc.out
+
+
+def test_check_exit_1_or_2_after_cleanup_is_a_red_run(tmp_path, monkeypatch):
+    for code, text, tail in ((1, "LEFTOVER: n=1 pid=77", "host 77"),
+                             (2, "bad argument", "host check-rc2")):
+        sc = _hostscn(tmp_path / str(code), monkeypatch, [],
+                      [("a", lambda: None)])
+        sc.leftover = lambda *a, c=code, x=text: (
+            (0, "LEFTOVER: none") if a[0] == "snapshot" else (c, x))
+        line, rc = sc.execute()
+        assert rc == 1 and line.startswith("SCENARIO: FAIL cleanup " + tail)
+
+
+def test_files_older_than_the_run_are_named_as_earlier_ones():
+    assert S.password_files_reason([], 1000) == ""
+    r = S.password_files_reason([["a.ps1", "500"], ["b.ps1", "2000"]], 1000)
+    assert "earlier input files, from before this run: a.ps1" in r
+    assert "input files of this run: b.ps1" in r
+    assert "this run" in S.password_files_reason([["a", "1"]], None)
+
+
+# -- withdraw point ---------------------------------------------------------
+WCHIP_BOX = (258, 163, 299, 189)   # where _wframe draws the chip
+WCHIP_CENTRE = ((WCHIP_BOX[0] + WCHIP_BOX[2]) // 2,
+                (WCHIP_BOX[1] + WCHIP_BOX[3]) // 2)
+
+
+def _wframe(tmp_path, name, bubble=True, chip=True, dx=0, dy=0):
+    """A frame with a peer bubble and a chip on it (dx, dy shift both)."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    d = ImageDraw.Draw(img)
+    if bubble:
+        d.rectangle((246 + dx, 112 + dy, 459 + dx, 282 + dy),
+                    fill=(226, 226, 226))
+    if chip:
+        x0, y0, x1, y1 = WCHIP_BOX
+        d.rounded_rectangle((x0 + dx, y0 + dy, x1 + dx, y1 + dy), 8,
+                            fill=(23, 96, 165))
+    path = str(tmp_path / name)
+    img.save(path)
+    return path
+
+
+class WGuest:
+    """The guest's process table and event log behind Scenario.ps."""
+
+    def __init__(self, alive=True, responding=True, dies_on_click=False):
+        self.alive, self.responding = alive, responding
+        self.dies_on_click = dies_on_click
+        self.scripts = []
+
+    def ps(self, script):
+        self.scripts.append(script)
+        if "Get-Process" in script:
+            if not self.alive:
+                return 0, "BCPROC 0 \n"
+            return 0, f"BCPROC 1 4276:{self.responding}\n"
+        if "GCLOCK" in script:
+            return 0, "GCLOCK 2026-11-17 11:40:00\n"
+        if "Get-WinEvent" in script:
+            return 0, ("GUEST LOCAL 2026-11-17 11:41:00\nEVENT 2026-11-17 "
+                       "11:40:30 Id 1000\nFaulting application barechat.exe\n"
+                       "DONE\n")
+        return 0, ""
+
+
+def _wscenario(tmp_path, monkeypatch, guest=None, a_frames=("ok",),
+               b_text="nothing here", ocr_a="", chip_after=False):
+    """a_frames: names of frames A gives in turn; 'ok' = bubble and chip as
+    calibrated for the first (before), then bubble only."""
+    guest = guest or WGuest()
+    sc = _scenario(tmp_path, guest, monkeypatch)
+    sc.cfg["sync_wait"] = 0
+    sc.guest = guest
+    sc.clicks = []
+    sc.click = lambda pt, right=False: (
+        sc.clicks.append(pt), setattr(guest, "alive", not guest.dies_on_click
+                                      and guest.alive))
+    seq = [_wframe(tmp_path, "before.png")] + [
+        _wframe(tmp_path, f"after{i}.png", chip=chip_after)
+        for i in range(6)]
+    it = iter(seq)
+
+    def frame_a(name):
+        sc.last_frame = next(it)
+        return sc.last_frame
+    sc.frame_a = frame_a
+    def frame_b(name):
+        sc.last_frame = _wframe(tmp_path, f"b-{name}.png", chip=False)
+        return sc.last_frame
+    sc.frame_b = frame_b
+    sc.restart = lambda: None
+    sc.open_room = lambda: None
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2:
+                        b_text if "17d-b-chip" in p
+                        else ocr_a)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc
+
+
+def test_withdraw_passes_when_alive_responsive_and_chip_gone(tmp_path,
+                                                             monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    sc.e2ee_reaction_withdraw()
+    assert sc.clicks == [WCHIP_CENTRE]
+
+
+def test_withdraw_positive_process_alive_is_read_from_the_guest(tmp_path,
+                                                                monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    sc.e2ee_reaction_withdraw()
+    assert any("Get-Process -Name barechat" in x for x in sc.guest.scripts)
+    assert not [f for f in os.listdir(sc.out) if f.startswith("crash-")]
+
+
+def test_withdraw_positive_window_responds_and_shows_no_error(tmp_path,
+                                                              monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch, ocr_a="scen-1 hello from b")
+    sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_positive_chip_gone_on_both_sides(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch, b_text="after restore from a")
+    sc.e2ee_reaction_withdraw()
+    after = _wframe(tmp_path, "z.png", chip=False)
+    assert S.find_reaction_chip(after) is None
+
+
+def test_bubble_count_counts_the_message_bubbles(tmp_path):
+    one = _wframe(tmp_path, "bc1.png", chip=False)
+    assert S.bubble_count(one, S.A_BUBBLE_BOX) == 1
+    two = _wdraw(one, [(900, 400, 1100, 440)])
+    assert S.bubble_count(two, S.A_BUBBLE_BOX) == 2
+    blank = _wframe(tmp_path, "bc3.png", bubble=False, chip=False)
+    assert S.bubble_count(blank, S.A_BUBBLE_BOX) == 0
+
+
+def test_withdraw_fails_when_the_bubble_count_grows(tmp_path, monkeypatch):
+    """The withdrawal must not add a bubble (a redaction bubble would): the
+    counter is read before the click and compared after it."""
+    sc = _wscenario(tmp_path, monkeypatch)
+    before = _wframe(tmp_path, "wb.png")
+    grown = _wdraw(_wframe(tmp_path, "wg.png", chip=False),
+                   [(900, 400, 1100, 440)])
+    gone = [_wframe(tmp_path, f"wgc{i}.png", chip=False) for i in range(6)]
+    frames = iter([before, grown] + gone)
+    sc.frame_a = lambda name: setattr(sc, "last_frame", next(frames)) \
+        or sc.last_frame
+    assert S.bubble_count(grown, S.A_BUBBLE_BOX) \
+        == S.bubble_count(before, S.A_BUBBLE_BOX) + 1
+    with pytest.raises(S.StepFail,
+                       match=r"bubble count \d+->\d+ on A after withdraw"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_fails_on_the_deleted_message_text(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+
+    def ocr(p, box=None, scale=2):
+        if box == (0, 40, 1280, 665):
+            return "сообщение удалено"
+        if "17d-b-chip" in p:
+            return "nothing here"
+        return ""
+    monkeypatch.setattr(S, "ocr", ocr)
+    with pytest.raises(S.StepFail,
+                       match=r"deleted-message bubble on A after withdraw"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_rechecks_the_same_facts_after_a_restart(tmp_path,
+                                                           monkeypatch):
+    """Blocker: the app has to be seen again after a restart — the chip, the
+    bubble count and the deleted-message text are judged a second time."""
+    sc = _wscenario(tmp_path, monkeypatch)
+    calls = []
+    sc.restart = lambda: calls.append("restart")
+    sc.open_room = lambda: calls.append("open")
+
+    seen = {"a_views": 0}
+
+    def ocr(p, box=None, scale=2):
+        if box == (0, 40, 1280, 665):
+            seen["a_views"] += 1
+            return ("сообщение удалено" if seen["a_views"] >= 2 else "")
+        if "17d-b-chip" in p:
+            return "nothing here"
+        return ""
+    monkeypatch.setattr(S, "ocr", ocr)
+    with pytest.raises(S.StepFail,
+                       match=r"deleted-message bubble on A after restart"):
+        sc.e2ee_reaction_withdraw()
+    assert calls == ["restart", "open"]
+
+
+def test_withdraw_fails_and_saves_evidence_when_the_process_is_dead(
+        tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch, guest=WGuest(dies_on_click=True))
+    sc.guest.dies_on_click = False
+    orig = sc.click
+
+    def click(pt, right=False):
+        orig(pt)
+        sc.guest.alive = False
+    sc.click = click
+    with pytest.raises(S.StepFail, match=r"\(a\).*gone after the withdrawal.*crash-evidence"):
+        sc.e2ee_reaction_withdraw()
+    text = open(os.path.join(sc.out, f"crash-evidence-{sc.run}.txt")).read()
+    assert "Faulting application barechat.exe" in text
+    # read-only on the guest: nothing but queries was sent
+    for script in sc.guest.scripts:
+        assert not any(w in script for w in ("Remove-", "Stop-", "Set-",
+                                             "Out-File", "New-Item"))
+
+
+def test_withdraw_fails_when_the_chip_is_still_on_a(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch, chip_after=True)
+    with pytest.raises(S.StepFail, match=r"\(c\).*still shown on A"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_fails_when_the_gone_frame_has_another_size(tmp_path,
+                                                             monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    frames = [_wframe(tmp_path, "pre.png"),
+              _wframe(tmp_path, "mid.png", chip=False)] + [
+        _wdraw(_wframe(tmp_path, f"odd{i}.png", chip=False), [],
+               size=(1000, 600)) for i in range(6)]
+    it = iter(frames)
+    sc.frame_a = lambda name: setattr(sc, "last_frame", next(it)) or \
+        sc.last_frame
+    with pytest.raises(S.StepFail, match=r"\(c\).*size"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_fails_when_the_chip_is_still_on_b(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch, b_text="offline from b 1 reaction")
+    with pytest.raises(S.StepFail, match=r"\(c\).*still shown on B"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_fails_when_the_window_does_not_respond(tmp_path,
+                                                         monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch, guest=WGuest(responding=False))
+    with pytest.raises(S.StepFail, match=r"\(b\)"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_fails_on_an_error_window_in_the_frame(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch,
+                    ocr_a="BareChat has stopped working".lower())
+    with pytest.raises(S.StepFail, match=r"\(b\)"):
+        sc.e2ee_reaction_withdraw()
+
+
+def _wdraw(path, boxes, size=None):
+    """Blue blocks drawn over a frame; size: a frame of another size."""
+    from PIL import Image, ImageDraw
+    img = Image.open(path).convert("RGB")
+    if size:
+        img = img.crop((0, 0) + size)
+    d = ImageDraw.Draw(img)
+    for box in boxes:
+        d.rectangle(box, fill=(23, 96, 165))
+    img.save(path)
+    return path
+
+
+def _w_no_chip(tmp_path):
+    return _wframe(tmp_path, "a.png", chip=False)
+
+
+def _w_chip_outside_the_bubble(tmp_path):
+    return _wdraw(_wframe(tmp_path, "b.png", chip=False), [(40, 400, 100, 430)])
+
+
+def _w_two_chips(tmp_path):
+    return _wdraw(_wframe(tmp_path, "c.png"), [(258, 220, 299, 246)])
+
+
+def _w_frame_of_another_size(tmp_path):
+    return _wdraw(_wframe(tmp_path, "d.png"), [], size=(1000, 600))
+
+
+def _w_no_bubble_at_all(tmp_path):
+    return _wframe(tmp_path, "e.png", bubble=False)
+
+
+def _stray_box_below_the_bubble(tmp_path, name):
+    """A blue block entirely below the peer bubble, hanging further than the
+    30 px a chip may hang: outside the bubble, centre inside its band."""
+    p = _wframe(tmp_path, name, chip=False)
+    bx0, _, _, by1 = S.peer_bubble_box(p)
+    return _wdraw(p, [(bx0 + 54, by1 + 1, bx0 + 154, by1 + 58)])
+
+
+def _w_stray_block_below_the_bubble(tmp_path):
+    return _stray_box_below_the_bubble(tmp_path, "h.png")
+
+
+@pytest.mark.parametrize("make", [_w_no_chip, _w_chip_outside_the_bubble,
+                                  _w_two_chips, _w_frame_of_another_size,
+                                  _w_no_bubble_at_all,
+                                  _w_stray_block_below_the_bubble])
+def test_withdraw_without_certainty_never_clicks(tmp_path, monkeypatch, make):
+    sc = _wscenario(tmp_path, monkeypatch)
+    bad = make(tmp_path)
+    assert S.find_reaction_chip(bad) is None
+    sc.frame_a = lambda name: bad
+    with pytest.raises(S.StepFail, match="no reaction chip"):
+        sc.e2ee_reaction_withdraw()
+    assert sc.clicks == []
+
+
+def test_a_stray_blue_block_outside_the_bubble_is_not_the_chip(tmp_path):
+    p = _wdraw(_wframe(tmp_path, "f.png"), [(40, 400, 100, 430)])
+    assert (60 * 30) >= S.WITHDRAW_CHIP_MIN_PX
+    assert S.find_reaction_chip(p) == WCHIP_CENTRE   # the chip, not the block
+
+
+def _chip_patch(area, bubble):
+    """A blue rectangle of exactly `area` px, wholly inside the bubble band."""
+    bx0, by0, bx1, by1 = bubble
+    height = next(h for h in range(15, 1, -1) if area % h == 0)
+    width = area // height
+    x0 = bx0 + 20
+    y1 = by1 + S.CHIP_BELOW_BUBBLE - 2
+    y0 = y1 - height + 1
+    box = (x0, y0, x0 + width - 1, y1)
+    assert (box[2] - box[0] + 1) * (box[3] - box[1] + 1) == area
+    assert bx0 <= box[0] and box[2] <= bx1
+    assert by0 <= box[1] and box[3] <= by1 + S.CHIP_BELOW_BUBBLE
+    return box
+
+
+@pytest.mark.parametrize("delta", [0, -1])
+def test_withdraw_is_calibrated_by_the_chip_size_at_this_step(
+        tmp_path, monkeypatch, delta):
+    """The calibration belongs to this scenario point: a chip of exactly 300
+    px is what the step clicks and takes back; one pixel less is not a chip,
+    so the step refuses without clicking. A drifted size or a comparison off
+    by one moves the click or the refusal, and this check goes red."""
+    assert S.WITHDRAW_CHIP_MIN_PX == 300   # recalibrate the two together
+    area = 300 + delta
+    bubble = S.peer_bubble_box(_wframe(tmp_path, "cal.png", chip=False))
+    box = _chip_patch(area, bubble)
+    before = _wdraw(_wframe(tmp_path, "cb.png", chip=False), [box])
+    assert S.peer_bubble_box(before) == bubble
+    sc = _wscenario(tmp_path, monkeypatch)
+    gone = [_wframe(tmp_path, f"cg{i}.png", chip=False) for i in range(6)]
+    frames = iter([before] + gone)
+    sc.frame_a = lambda name: setattr(sc, "last_frame", next(frames)) \
+        or sc.last_frame
+    centre = (round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2))
+    if delta == 0:
+        sc.e2ee_reaction_withdraw()
+        assert sc.clicks == [centre]
+    else:
+        assert S.find_reaction_chip(before) is None
+        with pytest.raises(S.StepFail, match="no reaction chip"):
+            sc.e2ee_reaction_withdraw()
+        assert sc.clicks == []
+
+
+def _w_stray_block(kind, bubble):
+    """A stray blue block outside the bubble band on one axis only."""
+    bx0, by0, bx1, by1 = bubble
+    if kind == "x":     # centre inside the y band, left of the bubble
+        return (bx0 - 20 - 60, (by0 + by1) // 2 - 15,
+                bx0 - 20, (by0 + by1) // 2 + 15)
+    top = by1 + S.CHIP_BELOW_BUBBLE + 20    # inside by x, below the band
+    return ((bx0 + bx1) // 2 + 20, top, (bx0 + bx1) // 2 + 80, top + 30)
+
+
+@pytest.mark.parametrize("kind", ["x", "y"])
+@pytest.mark.parametrize("chip", [True, False])
+def test_a_stray_block_outside_the_band_on_one_axis_is_not_the_chip(
+        tmp_path, kind, chip):
+    p = _wframe(tmp_path, "g.png", chip=chip)
+    bubble = S.peer_bubble_box(p)
+    bx0, by0, bx1, by1 = bubble
+    block = _w_stray_block(kind, bubble)
+    assert (block[2] - block[0] + 1) * (block[3] - block[1] + 1) \
+        >= S.WITHDRAW_CHIP_MIN_PX
+    assert block[2] < 640                       # left half, so it is seen
+    cx, cy = (block[0] + block[2]) / 2, (block[1] + block[3]) / 2
+    if kind == "x":
+        assert not bx0 <= cx <= bx1 and by0 <= cy <= by1 + S.CHIP_BELOW_BUBBLE
+        assert block[2] < bx0 - 1               # apart from the bubble
+    else:
+        assert bx0 <= cx <= bx1 and cy > by1 + S.CHIP_BELOW_BUBBLE
+        assert block[1] > by1 + 1               # apart from the bubble
+    p = _wdraw(p, [block])
+    assert S.peer_bubble_box(p) == bubble
+    assert S.find_reaction_chip(p) == (WCHIP_CENTRE if chip else None)
+
+
+def test_a_stray_block_whose_centre_is_in_the_band_is_not_the_chip(tmp_path):
+    """The band takes a patch only whole: a block that hangs past
+    CHIP_BELOW_BUBBLE has its centre in the band and is still not a chip."""
+    p = _wframe(tmp_path, "i.png", chip=False)
+    bubble = S.peer_bubble_box(p)
+    bx0, by0, bx1, by1 = bubble
+    block = (bx0 + 54, by1 + 1, bx0 + 154, by1 + 58)
+    assert block[1] > by1                       # outside the bubble
+    assert (block[2] - block[0] + 1) * (block[3] - block[1] + 1) \
+        >= S.WITHDRAW_CHIP_MIN_PX
+    assert block[2] < 640                       # left half, so it is seen
+    cx, cy = (block[0] + block[2]) / 2, (block[1] + block[3]) / 2
+    assert bx0 <= cx <= bx1                     # a centre rule reads it
+    assert by0 <= cy <= by1 + S.CHIP_BELOW_BUBBLE
+    assert block[3] > by1 + S.CHIP_BELOW_BUBBLE  # but it leaves the band
+    p = _wdraw(p, [block])
+    assert S.peer_bubble_box(p) == bubble
+    assert S.find_reaction_chip(p) is None
+
+
+@pytest.mark.parametrize("dx,dy", [(0, 0), (20, 0), (-20, 0), (0, 20),
+                                   (0, -20), (20, -20), (-20, 13)])
+def test_withdraw_clicks_the_chip_where_it_is_not_where_it_was(
+        tmp_path, monkeypatch, dx, dy):
+    sc = _wscenario(tmp_path, monkeypatch)
+    moved = _wframe(tmp_path, "moved.png", dx=dx, dy=dy)
+    assert S.find_reaction_chip(moved) == (round(278.5 + dx), 176 + dy)
+    frames = iter([moved] + [_wframe(tmp_path, f"a{i}.png", chip=False)
+                             for i in range(6)])
+    sc.frame_a = lambda name: setattr(sc, "last_frame", next(frames)) \
+        or sc.last_frame
+    sc.e2ee_reaction_withdraw()
+    assert sc.clicks == [(round(278.5 + dx), 176 + dy)]
+
+
+def _panel(tmp_path, name, dx=0, dy=0, n=5, bubble_chip=True):
+    """A frame after the right click: a white panel of n coloured emoji
+    (20 px, 36 px apart) above a grey bubble that carries a blue chip."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    d = ImageDraw.Draw(img)
+    d.rectangle((246, 300, 459, 340), fill=(226, 226, 226))
+    if bubble_chip:   # a coloured chip near the panel: not an emoji row
+        d.rounded_rectangle((258, 330, 299, 350), 8, fill=(23, 96, 165))
+    cols = [(250, 200, 30), (220, 40, 40), (40, 160, 60), (240, 130, 20),
+            (150, 60, 180)]
+    for i in range(n):
+        x = 240 + dx + i * 36
+        d.ellipse((x, 240 + dy, x + 20, 260 + dy), fill=cols[i % 5])
+    path = str(tmp_path / name)
+    img.save(path)
+    return path
+
+
+@pytest.mark.parametrize("dx,dy", [(0, 0), (20, 0), (-20, 0), (0, 18),
+                                   (0, -20), (-20, 18)])
+def test_emoji_row_is_found_where_it_is_and_the_second_is_picked(
+        tmp_path, dx, dy):
+    p = _panel(tmp_path, "p.png", dx, dy)
+    assert S.find_reaction_emoji(p, 324) == (240 + dx + 36 + 10, 250 + dy)
+    assert S.find_reaction_emoji(p, 324, pick=0) == (240 + dx + 10, 250 + dy)
+
+
+def _chat(tmp_path, name, dx=0, dy=0, peer=True):
+    """A chat frame: a grey peer bubble with dark text, an own blue bubble
+    on the right and a blue chip under a higher peer bubble."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    d = ImageDraw.Draw(img)
+    d.rectangle((246, 150, 420, 185), fill=(226, 226, 226))    # higher peer
+    d.rectangle((900, 400, 1100, 440), fill=(23, 96, 165))     # own bubble
+    if peer:
+        d.rectangle((246 + dx, 300 + dy, 459 + dx, 340 + dy),
+                    fill=(226, 226, 226))
+        d.rectangle((260 + dx, 315 + dy, 400 + dx, 322 + dy), fill=(20, 20, 20))
+    path = str(tmp_path / name)
+    img.save(path)
+    return path
+
+
+@pytest.mark.parametrize("dx,dy", [(0, 0), (20, 0), (-20, 0), (0, 20),
+                                   (0, -20), (20, 20), (-20, -20)])
+def test_peer_bubble_is_found_where_it_is(tmp_path, dx, dy):
+    p = _chat(tmp_path, "c.png", dx, dy)
+    assert S.find_peer_bubble(p) == (352 + dx, 320 + dy)
+
+
+def test_no_peer_bubble_is_none_and_the_own_blue_one_is_not_taken(tmp_path):
+    p = _chat(tmp_path, "n.png", peer=False)
+    assert S.find_peer_bubble(p) == (333, 168)   # only the higher peer bubble
+    assert S.find_peer_bubble(str(_blank(tmp_path))) is None
+
+
+def _blank(tmp_path):
+    from PIL import Image
+    p = tmp_path / "blank.png"
+    Image.new("RGB", (1280, 720), (249, 249, 249)).save(str(p))
+    return p
+
+
+@pytest.mark.parametrize("dx,dy", [(20, 0), (-20, 0), (0, 20), (0, -20)])
+def test_reaction_right_click_lands_on_the_shifted_bubble(tmp_path,
+                                                          monkeypatch, dx, dy):
+    real = S.find_peer_bubble
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")])
+    monkeypatch.setattr(S, "find_peer_bubble", real)
+    shifted = _chat(tmp_path, "s.png", dx, dy)
+    sc.frame_a = lambda name: shifted if name == "16a-before-react" \
+        else _fake_frame(sc, name)
+    seen = []
+    sc.gi = lambda *a, **k: seen.append(a) or "OK"
+    sc.e2ee_reaction()
+    assert seen[0] == ("click", "--right", 352 + dx, 320 + dy)
+
+
+def test_a_lone_coloured_glyph_is_not_a_row_of_emoji(tmp_path):
+    assert S.find_reaction_emoji(_panel(tmp_path, "q.png", n=2), 324) is None
+    assert S.find_reaction_emoji(_panel(tmp_path, "r.png", n=0), 324) is None
+
+
+def test_the_old_fixed_points_would_miss_a_shifted_panel(tmp_path):
+    # the point the constant scheme clicked (290, 256) is off the second
+    # emoji once the panel moves 18 px down: the finder follows it
+    p = _panel(tmp_path, "s.png", dy=18)
+    x, y = S.find_reaction_emoji(p, 324)
+    assert abs(y - 256) > 10 and abs(x - 286) <= 4
+
+
+def test_withdraw_step_runs_after_a_failed_reaction_step():
+    seen = []
+
+    def boom():
+        raise S.StepFail("reaction defect")
+    steps = [("e2ee_reaction", boom),
+             ("e2ee_reaction_withdraw", lambda: seen.append("w")),
+             ("later", lambda: seen.append("later"))]
+    ok, done, failed, reason = S.run_steps(steps, S.RUN_AFTER_FAILURE)
+    assert (ok, failed, reason, seen) == (False, "e2ee_reaction",
+                                          "reaction defect", ["w"])
+
+
+def test_withdraw_step_is_its_own_row_after_the_reaction_step():
+    assert S.STEPS[-2:] == ("e2ee_reaction", "e2ee_reaction_withdraw")
+
+
+def test_tool_failure_keeps_whole_diagnosis_in_log_and_last_line_in_fail(tmp_path):
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    fake = tmp_path / "fake_tool.py"
+    fake.write_text(
+        "print('diagnosis: Состояние: Готово')\n"
+        "print('diagnosis: Остановить, если выполняется: Отключено')\n"
+        "print('FAIL guest_launch: never ran state=Ready last_result=0x41303')\n"
+        "raise SystemExit(1)\n", encoding="utf-8")
+    S_HERE = S.HERE
+    S.HERE = str(tmp_path)
+    try:
+        with pytest.raises(S.StepFail) as e:
+            sc.tool("fake_tool.py", "--x")
+    finally:
+        S.HERE = S_HERE
+    assert str(e.value) == ("fake_tool.py: FAIL guest_launch: never ran "
+                            "state=Ready last_result=0x41303")
+    log = open(sc.log, encoding="utf-8").read()
+    assert "Состояние: Готово" in log
+    assert "Остановить, если выполняется: Отключено" in log
+
+
+def test_reset_app_is_the_first_step_and_before_login():
+    assert S.STEPS[0] == "reset_app"
+    assert S.STEPS.index("reset_app") < S.STEPS.index("login")
+    assert S.BLOCKS[0] == ("signin", ("reset_app", "login"))
+    assert callable(S.Scenario.reset_app)
+
+
+def _reset_login_events(tmp_path, monkeypatch, reset_fails=None):
+    """Run reset_app then login with every guest call recorded."""
+    guest = FakeGuest()
+    sc = _scenario(tmp_path, guest, monkeypatch)
+    events = []
+    sc.gi = lambda *a, **k: events.append(("gi",) + a)
+    sc.body_a = lambda path: "form"
+    sc.secret = lambda suffix: "pw"
+    sc.frame_a = lambda name: _fake_frame(sc, name)
+    forms = iter([True, False, False])
+    monkeypatch.setattr(S, "login_form_visible", lambda text: next(forms))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+
+    def tool(script, *args, stdin=None):
+        events.append(("tool", script) + args)
+        if script == "guest_reset_app.py" and reset_fails:
+            raise S.StepFail(f"{script}: {reset_fails}")
+        return "OK"
+    sc.tool = tool
+    line, rc = _run(sc, [("reset_app", sc.reset_app), ("login", sc.login)])
+    return events, line, rc
+
+
+def test_reset_runs_before_the_login_step_launches_the_app(tmp_path,
+                                                           monkeypatch):
+    events, line, rc = _reset_login_events(tmp_path, monkeypatch)
+    assert (_bare(line), rc) == ("SCENARIO: OK steps=2", 0)
+    tools = [e[1] for e in events if e[0] == "tool"]
+    assert tools == ["guest_reset_app.py", "guest_launch.py"]
+    # the app is closed before the reset, nothing but the close in between
+    assert events[0] == ("gi", "close", "barechat")
+    assert events.index(("tool", "guest_reset_app.py")) == 1
+
+
+def test_failed_reset_fails_distinctly_and_login_never_starts(tmp_path,
+                                                              monkeypatch):
+    events, line, rc = _reset_login_events(
+        tmp_path, monkeypatch,
+        reset_fails="FAIL guest_reset_app: could not delete x: busy")
+    assert rc == 1
+    assert _bare(line) == ("SCENARIO: FAIL step=reset_app guest_reset_app.py: "
+                           "FAIL guest_reset_app: could not delete x: busy")
+    assert not [e for e in events if e[0] == "tool"
+                and e[1] == "guest_launch.py"]
+    assert not [e for e in events if e[0] == "gi" and e[1] in ("click", "type")]

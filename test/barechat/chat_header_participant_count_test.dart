@@ -145,7 +145,7 @@ void main() {
       );
 
       expect(
-        find.text('· 2 сообщ. · 2 участника'),
+        find.text('2 сообщ. · 2 участника'),
         findsOneWidget,
         reason:
             'two distinct senders — the local user and one other — are in '
@@ -169,7 +169,7 @@ void main() {
     );
 
     expect(
-      find.text('· 0 сообщ. · 1 участник'),
+      find.text('0 сообщ. · 1 участник'),
       findsOneWidget,
       reason:
           'the client being in the room is itself a fact: one '
@@ -221,7 +221,7 @@ void main() {
       // subtitle uses), never echoing the server's 0.
       expect(find.textContaining('0 участников'), findsNothing);
       expect(
-        find.textContaining('Эта комната содержит 1 участник'),
+        find.textContaining('В комнате 1 участник'),
         findsOneWidget,
       );
     },

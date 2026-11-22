@@ -48,6 +48,7 @@ import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -57,6 +58,7 @@ import 'package:intl/intl.dart' as intl;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds;
 import 'chat_controller.dart';
 
 /// REQ-ROOM-012: what kind of thing a composer `@`-autocomplete row
@@ -438,7 +440,6 @@ abstract class BCChatViewState extends State<BCChatView>
   // is down, so the "offline" banner must not flash during that window.
   bool _resyncPending = false;
   Timer? _resumeGraceTimer;
-  DateTime? _lastSyncAt;
   String? _lastSyncError;
   bool _joiningRoom = false;
   bool _uploading = false;
@@ -2109,7 +2110,6 @@ class BCChatViewController extends BCChatViewState
     _resumeGraceTimer?.cancel();
     _resyncPending = false;
     _offlineTimer?.cancel();
-    _lastSyncAt = DateTime.now();
     _initialSyncDone = true;
     _offlineTimer = Timer(const Duration(seconds: 45), () {
       if (mounted && _syncOnline) setState(() => _syncOnline = false);
@@ -2508,7 +2508,11 @@ class BCChatViewController extends BCChatViewState
     }
     final me = _backend.userId;
     if (me != null && me.isNotEmpty) senders.add(me);
-    return senders.length;
+    // A freshly joined room has no messages yet: the sync-reported count is
+    // the floor so the header does not say "1" with two people inside.
+    return senders.length > _ctrl.memberCount
+        ? senders.length
+        : _ctrl.memberCount;
   }
 
   /// Muted '· N members' segment for the app-bar subtitle. Resolves the
@@ -2533,15 +2537,10 @@ class BCChatViewController extends BCChatViewState
     final l10n = L10n.of(context);
     for (final r in _backend.rooms) {
       if (r.id != widget.roomId) continue;
-      final shape = r.isDirectChat
+      // Encryption is said once, by the banner above the timeline.
+      return r.isDirectChat
           ? l10n.chatViewDirectMessage
           : l10n.chatViewEmptyRoomShapeGroup(_participantCount);
-      // An unread encryption state must not read as "not encrypted".
-      if (!_ctrl.encryptionKnown) return shape;
-      final crypto = _ctrl.isEncrypted
-          ? l10n.roomSettingsEndToEndEncrypted
-          : l10n.chatViewCryptoNotE2ee;
-      return l10n.chatViewEmptyRoomSummary(shape, crypto);
     }
     return l10n.chatViewRoomFallback(widget.roomId);
   }
@@ -2558,7 +2557,11 @@ class BCChatViewController extends BCChatViewState
   /// now.
   String get _subtitleSuffix {
     final l10n = L10n.of(context);
-    final base = l10n.chatViewMsgsCount(_ctrl.events.length);
+    // The localized segments carry their own '· ' separator; the first one
+    // of the line has nothing before it.
+    final base = l10n
+        .chatViewMsgsCount(_ctrl.messageCount)
+        .replaceFirst(RegExp(r'^\s*·\s*'), '');
     final replies = _threadReplyCount;
     var suffix = replies == 0
         ? base
@@ -4425,7 +4428,6 @@ class BCChatViewController extends BCChatViewState
     return AnimatedBuilder(
       animation: _focusNode,
       builder: (context, _) {
-        final focused = _focusNode.hasFocus;
         return AnimatedContainer(
           // REQ-PLAT-038: honor the system reduce-motion preference for
           // this animation too — see motion_prefs.dart. A zero duration
@@ -4437,11 +4439,14 @@ class BCChatViewController extends BCChatViewState
           margin: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
+            // Visible focus stays (REQ-THEME focus indicators) but quiet: one
+            // 1dp line in the theme's outline colour, nothing else. Unfocused
+            // the same 1dp edge is transparent, so the layout never shifts.
             border: Border.all(
-              color: focused
-                  ? Theme.of(context).colorScheme.primary
+              color: _focusNode.hasFocus
+                  ? Theme.of(context).colorScheme.outline
                   : Colors.transparent,
-              width: focused ? 2 : 1,
+              width: 1,
             ),
           ),
           child: child,
@@ -5027,13 +5032,33 @@ class BCChatViewController extends BCChatViewState
     // there (the "known, accepted" overflow the chat_view_* tests drained —
     // accepted no longer). Size the slot for what it actually holds; the
     // same arithmetic feeds the narrow-layout actions tray budget below.
-    const roomHeaderLeadingWidth =
-        48 + 4 + 48 + 8 + 48.0;
+    // The room name is measured with the style it is drawn in; the slot grows to
+    // fit it, capped so the actions keep their room.
+    final roomHeaderNamePainter = TextPainter(
+      text: TextSpan(
+        text: c.roomName ?? widget.roomId,
+        style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+            .merge(const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final roomHeaderNameWidth = (roomHeaderNamePainter.width + 12).clamp(
+      48.0,
+      MediaQuery.sizeOf(context).width * 0.4,
+    );
+    roomHeaderNamePainter.dispose();
+    // The leading slot holds back + avatar; the name moved into the title.
+    const roomHeaderLeadingWidth = 48.0 + 48.0;
     // ux-finding: below this viewport width the room-header actions move
     // into a horizontally-scrollable tray (see the actions: site below).
     final roomHeaderNarrow = MediaQuery.sizeOf(context).width < 600;
     final roomHeaderRawBudget =
-        MediaQuery.sizeOf(context).width - roomHeaderLeadingWidth - 120;
+        MediaQuery.sizeOf(context).width -
+        roomHeaderLeadingWidth -
+        roomHeaderNameWidth -
+        120;
     final roomHeaderActionsBudget = roomHeaderRawBudget < 96.0
         ? 96.0
         : roomHeaderRawBudget;
@@ -6495,14 +6520,61 @@ class BCChatViewController extends BCChatViewState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // One subtitle line: member count, message count, unread, encryption.
-                          Text(
-                            _subtitleSuffix,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurfaceVariant,
+                          // The room name sits in the title column, directly above
+                          // the subtitle, so both share one left edge.
+                          Semantics(
+                            button: true,
+                            label: l10n.chatViewRoomSettingsLabel(
+                              c.roomName ?? widget.roomId,
+                            ),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                onTap: () => context.push(
+                                  '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                                ),
+                                // Name and subtitle are one tap area, at least 48dp tall.
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 160,
+                                    minHeight: 48,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        c.roomName ?? widget.roomId,
+                                        key: const ValueKey(
+                                          'chatHeaderRoomName',
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      // One subtitle line: member count, message count, unread, encryption.
+                                      Text(
+                                        _subtitleSuffix,
+                                        key: const ValueKey(
+                                          'chatHeaderSubtitle',
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color:
+                                              theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                           if (_headerExpanded) ...[
@@ -6862,38 +6934,6 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
-                  ),
-                ),
-                // Move room name into the leading row (next to avatar).
-                Flexible(
-                  child: Semantics(
-                    button: true,
-                    label: l10n.chatViewRoomSettingsLabel(
-                      c.roomName ?? widget.roomId,
-                    ),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        onTap: () => context.push(
-                          '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 0),
-                          child: SizedBox(
-                            height: 48,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minWidth: 48),
-                              child: Text(
-                                c.roomName ?? widget.roomId,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   ),
                 ),
               ],
@@ -7392,48 +7432,39 @@ class BCChatViewController extends BCChatViewState
                                                 ),
                                               ),
                                             ],
-                                            const SizedBox(height: 8),
-                                            // REQ-THEME-037: the link's tap target was a bare text line, so the
-                                            // node measured 25.5 tall — tappable, and far under
-                                            // Material's 48. The target is now a full-height row
-                                            // while the text itself stays 12pt.
-                                            Semantics(
-                                              button: true,
-                                              label: l10n
-                                                  .chatViewOrTryRoomDirectory,
-                                              child: Material(
-                                                type: MaterialType.transparency,
-                                                child: ConstrainedBox(
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                        minHeight: 48,
-                                                      ),
-                                                  child: Center(
-                                                    child: InkWell(
-                                                      onTap: () => context.push(
-                                                        '/bc/directory',
-                                                      ),
-                                                      child: ExcludeSemantics(
-                                                        child: Text(
-                                                          l10n.chatViewOrTryRoomDirectory,
-                                                          style: TextStyle(
-                                                            fontSize: 12,
-                                                            color: theme
-                                                                .colorScheme
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
                                           ],
                                         ],
                                       ),
                                     )
-                                  : ListView.builder(
+                                  : ShaderMask(
+                                    // A bubble scrolled half under the header
+                                    // would leave its lower strip as a blank
+                                    // card on the page: the top edge of the
+                                    // list fades out instead.
+                                    blendMode: BlendMode.dstIn,
+                                    shaderCallback: (bounds) =>
+                                        const LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Color(0x00FFFFFF),
+                                            Color(0xFFFFFFFF),
+                                          ],
+                                          stops: [0.0, 1.0],
+                                        ).createShader(
+                                          Rect.fromLTWH(
+                                            bounds.left,
+                                            bounds.top,
+                                            bounds.width,
+                                            bounds.height < 24
+                                                ? bounds.height
+                                                : 24,
+                                          ),
+                                        ),
+                                    child: Semantics(
+                                      identifier: ChatIds.messageList,
+                                      container: true,
+                                      child: ListView.builder(
                                       controller: _scrollController,
                                       reverse: true,
                                       padding: compactMode
@@ -7777,25 +7808,6 @@ class BCChatViewController extends BCChatViewState
                                             child: messageWidget,
                                           );
                                         }
-                                        if (!outgoing && c.isEncrypted) {
-                                          messageWidget = Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              messageWidget,
-                                              Positioned(
-                                                top: -2,
-                                                left: 0,
-                                                child: Icon(
-                                                  Icons.lock_outline,
-                                                  size: 10,
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                              ),
-                                            ],
-                                          );
-                                        }
                                         // Keyed by event id, not by index: indices shift
                                         // whenever a page is prepended, and a jump that
                                         // resolved to the wrong row would be worse than one
@@ -7934,7 +7946,7 @@ class BCChatViewController extends BCChatViewState
                                                     ),
                                                   ],
                                                 ),
-                                              _HoverReactionBar(
+                                              HoverReactionBar(
                                                 outgoing: outgoing,
                                                 reactingToBody:
                                                     event.caption ?? event.body,
@@ -7993,6 +8005,8 @@ class BCChatViewController extends BCChatViewState
                                         );
                                       },
                                     ),
+                                    ),
+                                  ),
                             ),
                             // REQ-CHAT-040: the sticky-day label and the scroll-%
                             // FAB are Positioned inside the list Stack, so without
@@ -8454,33 +8468,6 @@ class BCChatViewController extends BCChatViewState
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (c.isEncrypted)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 18,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.lock_outline,
-                                      size: 12,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      l10n.encrypted,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             if (_isSending)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -8611,8 +8598,10 @@ class BCChatViewController extends BCChatViewState
                       // connected yet — the initial sync window — and `_syncOnline` starts
                       // false, so an ungated check printed "Sending disabled · offline" at
                       // ~+2s and hid it again at ~+27s when the first sync landed, with the
-                      // network never down. `_lastSyncAt` is set by the first sync, so it
-                      // is exactly the "we have been online at least once" gate.
+                      // network never down. `_initialSyncDone` is set by the first sync, so it
+                      // is exactly the "we have been online at least once" gate. There is
+                      // deliberately no "synced just now" counterpart: a status that is
+                      // true all the time is noise, only a real lapse is shown.
                       // REQ-CHAT-040: sync-status text floats in the FAB column
                       // over the bottom of the message list, so without a
                       // substrate it renders directly over message bubbles.
@@ -8657,41 +8646,13 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
-                      if (_syncOnline && _lastSyncAt != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Material(
-                            color: theme.colorScheme.surfaceContainerLowest,
-                            borderRadius: BorderRadius.circular(12),
-                            child:
-                                // REQ-THEME-040: same live-region reasoning as the
-                                // offline line above.
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        l10n.chatViewSyncedJustNow,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                          ),
+                      // Sync is healthy: nothing is drawn, but the state stays a live
+                      // region (REQ-THEME-040) so a return from offline is announced.
+                      if (_syncOnline && _initialSyncDone)
+                        Semantics(
+                          liveRegion: true,
+                          label: l10n.chatViewSyncedJustNow,
+                          child: const SizedBox.shrink(),
                         ),
                       if (_joiningRoom)
                         Padding(
@@ -9253,8 +9214,10 @@ class _ForwardRoomPickerState extends State<_ForwardRoomPicker> {
   }
 }
 
-/// Desktop hover quick-reactions bar over a message (FC #2631).
-class _HoverReactionBar extends StatefulWidget {
+/// purpose: Desktop hover quick-reactions bar over a message; kept inside the
+/// visible area and dismissed after an emoji is picked.
+@visibleForTesting
+class HoverReactionBar extends StatefulWidget {
   final bool outgoing;
   final void Function(String) onReact;
   final VoidCallback? onReply;
@@ -9267,7 +9230,7 @@ class _HoverReactionBar extends StatefulWidget {
   /// — same idea as message_bubble.dart's `_quickReactions`/
   /// `BCEmojiPicker.reactingToBody`, applied to the desktop hover bar.
   final String? reactingToBody;
-  const _HoverReactionBar({
+  const HoverReactionBar({
     required this.outgoing,
     required this.onReact,
     this.onReply,
@@ -9278,10 +9241,12 @@ class _HoverReactionBar extends StatefulWidget {
   });
 
   @override
-  State<_HoverReactionBar> createState() => _HoverReactionBarState();
+  State<HoverReactionBar> createState() => HoverReactionBarState();
 }
 
-class _HoverReactionBarState extends State<_HoverReactionBar> {
+/// purpose: State of [HoverReactionBar]: hover flag and top-edge placement.
+@visibleForTesting
+class HoverReactionBarState extends State<HoverReactionBar> {
   bool _hover = false;
 
   /// Fallback defaults for this hover bar's row — see [_quick]
@@ -9300,7 +9265,7 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
 
   @override
   Widget build(BuildContext context) {
-    // A11y: _HoverReactionBar is intentionally pointer-hover-gated and
+    // A11y: HoverReactionBar is intentionally pointer-hover-gated and
     // unreachable by keyboard focus. All actions (react, reply, reply
     // privately, copy) are accessible via the bubble long-press context
     // menu, so no keyboard focus path is needed here.
@@ -9312,7 +9277,9 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
           widget.child,
           if (_hover)
             Positioned(
-              top: -16,
+              // Inside the row: the Stack clips and hit-tests only its own bounds, so a
+              // bar hanging above the row was cut off and its top could not be tapped.
+              top: 2,
               right: widget.outgoing ? 0 : null,
               left: widget.outgoing ? null : 0,
               child: Container(
@@ -9335,7 +9302,11 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
                         button: true,
                         label: L10n.of(context).chatViewReactWithLabel(e),
                         child: InkWell(
-                          onTap: () => widget.onReact(e),
+                          onTap: () {
+                            widget.onReact(e);
+                            Tooltip.dismissAllToolTips();
+                            setState(() => _hover = false);
+                          },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 3,

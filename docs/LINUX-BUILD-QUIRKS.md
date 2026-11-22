@@ -138,3 +138,10 @@ pass. Vendor a fork under `third_party/` and add an override, as done for
 `flutter_onnxruntime` and `receive_sharing_intent`. A pub-cache edit is invisible to
 `git`, disappears on `flutter pub cache repair`, and makes the next clean machine
 fail for no visible reason.
+
+## Accepting a branch
+
+Leads accept branches only through `scripts/accept_in_tree.sh <rev> -- <command...>`.
+It runs the command in a detached throwaway worktree and always removes it with
+`git worktree remove` (never `rm -rf`), printing one `ACCEPT-TREE:` summary line.
+Hand-made trees are not allowed: one could not be deleted and left 177 MB behind.

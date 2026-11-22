@@ -5,8 +5,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fixture tests for build-android-release.sh (fake flutter, nothing built).
 
-* order: guard, appbundle, guard, split-per-abi apk, 16 KB check, delivery;
-  the second guard really runs between the two builds;
+* order: guard, split-per-abi apk, 16 KB check, delivery; the app bundle is
+  built only with --with-aab (then guard again between the two builds);
+* the stage journal gets one line per stage, also for a failing stage;
 * a failing 16 KB check, and one that says SKIPPED (nothing measured), stop
   the recipe and deliver nothing;
 * BASE.txt: full commit sha, both build commands, signing mode (release key or
@@ -24,22 +25,83 @@ import unittest
 from test_build_android_capture_apk import TreeCase
 
 
+ALL3 = 'android-arm,android-arm64,android-x64'
+
+
 class ReleaseTest(TreeCase):
     script_name = 'build-android-release.sh'
+
+    def apk_call(self):
+        return [l for l in self.flutter_calls().splitlines() if l.startswith('build apk')][0]
+
+    def test_release_default_carries_all_three_abis(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('--target-platform ' + ALL3 + ' ', self.apk_call())
+
+    def test_target_platform_switch_narrows_to_one(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env(BARECHAT_ANDROID_TARGET_PLATFORMS='android-x64'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('--target-platform android-x64 ', self.apk_call())
+        self.assertNotIn('android-arm', self.apk_call())
+
+    def test_bad_target_platform_value_refused(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env(BARECHAT_ANDROID_TARGET_PLATFORMS='x; rm'))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(self.flutter_calls().count('build apk'), 0)
 
     def env(self, **kw):
         e = {'BARECHAT_BUNDLE_STORE': self.store, 'BARECHAT_BUILD_ID': 'rid'}
         e.update(kw)
         return e
 
-    def test_order_and_second_guard_between_builds(self):
+    def test_default_builds_only_split_apks(self):
         self.commit()
         r = self.run_script(env_extra=self.env())
         self.assertEqual(r.returncode, 0, r.stderr)
         lines = self.flutter_calls().splitlines()
+        self.assertEqual([l for l in lines if l.startswith(('pub', 'build', 'check'))],
+                         ['pub get',
+                          'build apk --release --split-per-abi --target-platform ' + ALL3 + ' --dart-define=BARECHAT_BUILD_ID=rid',
+                          'check_16kb_alignment ran'])
+        d = os.path.join(self.store, 'android-release-latest')
+        self.assertFalse(any(f.endswith('.aab') for f in os.listdir(d)))
+        self.assertIn('not built', self.base_txt())
+
+    def test_unknown_argument_refused(self):
+        self.commit()
+        r = self.run_script('--bogus', env_extra=self.env())
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(self.flutter_calls(), '')
+
+    def test_stage_journal_lines_and_failure_still_logged(self):
+        self.commit()
+        r = self.run_script('--with-aab', env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        j = os.path.join(self.root, '.buildlogs', 'android-stages.log')
+        with open(j) as fh:
+            names = [l.split()[0] for l in fh.read().splitlines()]
+        self.assertEqual(names, ['stage=pub_get', 'stage=core_prepare',
+                                 'stage=appbundle', 'stage=core_prepare',
+                                 'stage=apk_split_per_abi', 'stage=check_16kb',
+                                 'stage=deliver'])
+        os.remove(j)
+        r = self.run_script(env_extra=self.env(FAKE_16KB_RC='1'))
+        self.assertNotEqual(r.returncode, 0)
+        with open(j) as fh:
+            self.assertIn('stage=check_16kb', fh.read())
+
+    def test_order_and_second_guard_between_builds(self):
+        self.commit()
+        r = self.run_script('--with-aab', env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = self.flutter_calls().splitlines()
         want = ['pub get',
                 'build appbundle --release --dart-define=BARECHAT_BUILD_ID=rid',
-                'build apk --release --split-per-abi --dart-define=BARECHAT_BUILD_ID=rid',
+                'build apk --release --split-per-abi --target-platform ' + ALL3 + ' --dart-define=BARECHAT_BUILD_ID=rid',
                 'staging_at_apk=0',
                 'check_16kb_alignment ran']
         self.assertEqual([l for l in lines if l.startswith(
@@ -77,7 +139,7 @@ class ReleaseTest(TreeCase):
     def test_base_txt_contents_debug_signing(self):
         self.commit()
         full = self.git('rev-parse', 'HEAD')
-        r = self.run_script(env_extra=self.env())
+        r = self.run_script('--with-aab', env_extra=self.env())
         self.assertEqual(r.returncode, 0, r.stderr)
         base = self.base_txt()
         self.assertIn('commit: ' + full, base)
@@ -110,7 +172,7 @@ class ReleaseTest(TreeCase):
         short = self.commit()
         self.seed_store(self.store)
         os.makedirs(os.path.join(self.store, 'android-latest'))
-        r = self.run_script(env_extra=self.env(BARECHAT_CANDIDATE_SHA=short))
+        r = self.run_script('--with-aab', env_extra=self.env(BARECHAT_CANDIDATE_SHA=short))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.android_entries(), sorted([
             'android-latest', 'android-release-latest',
@@ -141,7 +203,7 @@ class ReleaseTest(TreeCase):
         open(os.path.join(wt, '.barechat-build-tree'), 'w').close()
         r = self.run_script(script=script, cwd=wt, env_extra=self.env())
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('build appbundle', self.flutter_calls())
+        self.assertIn('build apk', self.flutter_calls())
 
     def test_c_low_space_stops(self):
         self.commit()
@@ -167,7 +229,7 @@ class ReleaseTest(TreeCase):
 
     def test_heavy_steps_under_nice_ionice(self):
         self.commit()
-        r = self.run_script(env_extra=self.env())
+        r = self.run_script('--with-aab', env_extra=self.env())
         self.assertEqual(r.returncode, 0, r.stderr)
         prio = open(self.prio).read().splitlines()
         wrapped = [l for l in prio if l.startswith('nice -n 19 ionice -c3 flutter build')]

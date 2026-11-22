@@ -97,7 +97,18 @@ if (System.getenv("BARECHAT_CORE_BUILD_FROM_SOURCE") == "1") {
         "armeabi-v7a": "armv7-linux-androideabi",
         "x86_64"     : "x86_64-linux-android",
     ]
-    def prebuiltTasks = abis.collect { abi, rustTarget ->
+    // Only the ABIs being built need a core: Flutter passes them as the
+    // `target-platform` property; no property (plain gradle/IDE) means all.
+    // The mapping lives in abi_select.py (tested by
+    // scripts/test_rust_builder_abi_select.py); a failure there fails the build.
+    def tpArg = project.hasProperty("target-platform") ? project.property("target-platform").toString() : ""
+    def selProc = [System.getenv("BARECHAT_PYTHON") ?: "python3", new File(projectDir, "abi_select.py").absolutePath, tpArg].execute()
+    def selOut = selProc.text
+    if (selProc.waitFor() != 0) {
+        throw new GradleException("abi_select.py failed for target-platform '${tpArg}'")
+    }
+    def wantedAbis = selOut.readLines().collect { it.trim() }.findAll { !it.isEmpty() }
+    def prebuiltTasks = abis.findAll { abi, rustTarget -> wantedAbis.contains(abi) }.collect { abi, rustTarget ->
         tasks.register("prebuiltBarechatCore_${abi.replace('-', '_')}", Exec) {
             // No outputs declared on purpose: it must run every build, because
             // the source id is recomputed each time.

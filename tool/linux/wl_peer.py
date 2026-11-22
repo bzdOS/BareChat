@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_WL_PEER
+# purpose: Console Matrix client for the second side of the wayland scenario: sign in,
+#   create a room, send, wait for a message, read the room's encryption state.
+# intent: Passwords come on stdin only; the access token is written to a 600 file, never
+#   printed. Every command prints one short line and exits 0 on success, 1 otherwise.
+# context: Env WL_HS_URL (homeserver base URL). Used by wl_scenario.sh.
+# END_WL_PEER
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("WL_HS_URL", "").rstrip("/")
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def call(method, path, token=None, body=None, timeout=20):
+    """One request; returns (status, parsed json or {})."""
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(BASE + path, data=data, method=method)
+    req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    try:
+        with OPENER.open(req, timeout=timeout) as r:
+            raw = r.read()
+            return r.status, json.loads(raw or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+    except (urllib.error.URLError, OSError):
+        return 0, {}
+
+
+def token_of(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+def q(s):
+    return urllib.parse.quote(s, safe="")
+
+
+def cmd_login(user, tokfile):
+    pw = sys.stdin.read().strip()
+    st, js = call("POST", "/_matrix/client/v3/login", body={
+        "type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+        "password": pw, "initial_device_display_name": "scenario peer"})
+    if st != 200 or "access_token" not in js:
+        print("login failed http=%s" % st)
+        return 1
+    fd = os.open(tokfile, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(js["access_token"])
+    print("logged in")
+    return 0
+
+
+def cmd_logout(tokfile):
+    if not os.path.isfile(tokfile):
+        print("no token")
+        return 0
+    st, _ = call("POST", "/_matrix/client/v3/logout", token_of(tokfile), {})
+    if st != 200:
+        print("logout failed http=%s" % st)
+        return 1
+    print("logged out")
+    return 0
+
+
+def cmd_create(tokfile, name, invitee="", enc=""):
+    body = {"name": name, "preset": "private_chat"}
+    if invitee:
+        body["invite"] = [invitee]
+    if enc == "enc":
+        body["initial_state"] = [{"type": "m.room.encryption", "state_key": "",
+                                  "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]
+    st, js = call("POST", "/_matrix/client/v3/createRoom", token_of(tokfile), body)
+    if st != 200 or "room_id" not in js:
+        print("create failed http=%s" % st)
+        return 1
+    print(js["room_id"])
+    return 0
+
+
+def cmd_send(tokfile, room, body):
+    txn = "t%d" % int(time.time() * 1000)
+    st, js = call("PUT", "/_matrix/client/v3/rooms/%s/send/m.room.message/%s" % (q(room), txn),
+                  token_of(tokfile), {"msgtype": "m.text", "body": body})
+    print("sent" if st == 200 else "send failed http=%s" % st)
+    return 0 if st == 200 else 1
+
+
+def cmd_wait(tokfile, room, needle, secs, sender_part=""):
+    end = time.time() + float(secs)
+    tok = token_of(tokfile)
+    st = 0
+    while True:
+        st, js = call("GET", "/_matrix/client/v3/rooms/%s/messages?dir=b&limit=30" % q(room), tok)
+        for ev in js.get("chunk", []) if st == 200 else []:
+            if ev.get("type") == "m.room.message" and needle in ev.get("content", {}).get("body", "") \
+                    and sender_part in ev.get("sender", ""):
+                print("found sender=%s" % ev["sender"])
+                return 0
+        if time.time() >= end:
+            print("not found (last http=%s)" % st)
+            return 1
+        time.sleep(2)
+
+
+def raw_summary(chunk, sender_part):
+    """What the server shows for one sender: (plain m.reaction events anywhere, encrypted events
+    from the sender, redactions from the sender, cleartext m.room.message from the sender)."""
+    mine = [e for e in chunk if sender_part in str(e.get("sender", ""))]
+    return (sum(1 for e in chunk if e.get("type") == "m.reaction"),
+            sum(1 for e in mine if e.get("type") == "m.room.encrypted"),
+            sum(1 for e in mine if e.get("type") == "m.room.redaction"),
+            sum(1 for e in mine if e.get("type") == "m.room.message"))
+
+
+def cmd_raw(tokfile, room, sender_part):
+    """Raw /messages of the room as the server returns it (no decryption), counted per kind."""
+    st, js = call("GET", "/_matrix/client/v3/rooms/%s/messages?dir=b&limit=200" % q(room), token_of(tokfile))
+    if st != 200:
+        print("raw failed http=%s" % st)
+        return 1
+    pr, en, rd, pm = raw_summary(js.get("chunk", []), sender_part)
+    print("raw ok plain_reactions=%d encrypted_from_sender=%d redactions_from_sender=%d plain_messages_from_sender=%d"
+          % (pr, en, rd, pm))
+    return 0
+
+
+def cmd_redact(tokfile, room, sender_part):
+    """Redact the newest not yet redacted message of the sender (an m.room.encrypted or m.room.message
+    event; in an encrypted room the body cannot be matched, the newest one is the one just sent)."""
+    tok = token_of(tokfile)
+    st, js = call("GET", "/_matrix/client/v3/rooms/%s/messages?dir=b&limit=50" % q(room), tok)
+    if st != 200:
+        print("redact failed: messages http=%s" % st)
+        return 1
+    for ev in js.get("chunk", []):
+        if sender_part in str(ev.get("sender", "")) and ev.get("type") in ("m.room.encrypted", "m.room.message") \
+                and "redacted_because" not in ev.get("unsigned", {}):
+            txn = "r%d" % int(time.time() * 1000)
+            st, _ = call("PUT", "/_matrix/client/v3/rooms/%s/redact/%s/%s" % (q(room), q(ev["event_id"]), txn),
+                         tok, {"reason": "scenario delete gate"})
+            print("redacted %s" % ev["event_id"] if st == 200 else "redact failed http=%s" % st)
+            return 0 if st == 200 else 1
+    print("redact failed: no message of the sender")
+    return 1
+
+
+def cmd_enc(tokfile, room):
+    st, js = call("GET", "/_matrix/client/v3/rooms/%s/state/m.room.encryption" % q(room), token_of(tokfile))
+    if st == 200 and js.get("algorithm"):
+        print("encrypted %s" % js["algorithm"])
+    elif st == 404:
+        print("plain")
+    else:
+        print("unknown http=%s" % st)
+        return 1
+    return 0
+
+
+def cmd_joined(tokfile, room, user, secs):
+    """Wait until the user appears among the joined members of the room."""
+    end = time.time() + float(secs)
+    tok = token_of(tokfile)
+    while True:
+        st, js = call("GET", "/_matrix/client/v3/rooms/%s/joined_members" % q(room), tok)
+        if st == 200 and user in js.get("joined", {}):
+            print("joined")
+            return 0
+        if time.time() >= end:
+            print("not joined")
+            return 1
+        time.sleep(2)
+
+
+def cmd_decline_old(tokfile, keep):
+    """Leave every pending invite to a room named scn-* or lite-* except the room named keep."""
+    tok = token_of(tokfile)
+    flt = json.dumps({"room": {"timeline": {"limit": 0}, "state": {"limit": 0}, "ephemeral": {"types": []}},
+                      "presence": {"types": []}, "account_data": {"types": []}})
+    st, js = call("GET", "/_matrix/client/v3/sync?timeout=0&filter=" + q(flt), tok, timeout=60)
+    if st != 200:
+        print("sync failed http=%s" % st)
+        return 1
+    done = 0
+    for rid, info in (js.get("rooms", {}).get("invite", {}) or {}).items():
+        name = ""
+        for ev in info.get("invite_state", {}).get("events", []):
+            if ev.get("type") == "m.room.name":
+                name = ev.get("content", {}).get("name", "") or ""
+        if name == keep or not name.startswith(("scn-", "lite-")):
+            continue
+        st, _ = call("POST", "/_matrix/client/v3/rooms/%s/leave" % q(rid), tok, {})
+        if st != 200:
+            print("decline failed http=%s" % st)
+            return 1
+        done += 1
+    print("declined %d" % done)
+    return 0
+
+
+def main(argv):
+    if not BASE or len(argv) < 2:
+        print("usage: WL_HS_URL=<url> wl_peer.py login|create|send|wait|enc|joined|raw|redact|decline-old ...")
+        return 2
+    c, a = argv[1], argv[2:]
+    table = {"login": (cmd_login, 2), "create": (cmd_create, 2), "send": (cmd_send, 3),
+             "wait": (cmd_wait, 4), "enc": (cmd_enc, 2), "joined": (cmd_joined, 4),
+             "raw": (cmd_raw, 3), "redact": (cmd_redact, 3), "decline-old": (cmd_decline_old, 2),
+             "logout": (cmd_logout, 1)}
+    if c not in table or len(a) < table[c][1]:
+        print("bad command")
+        return 2
+    return table[c][0](*a)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

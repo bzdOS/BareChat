@@ -58,7 +58,12 @@ param(
     # switch here the only way to point a build at one was setting the variable
     # in the guest by hand and hoping it survived into MSBuild's environment.
     # BC_CORE_STORE is the environment route.
-    [string]$CoreStore = $(if ($env:BC_CORE_STORE) { $env:BC_CORE_STORE } else { "" })
+    [string]$CoreStore = $(if ($env:BC_CORE_STORE) { $env:BC_CORE_STORE } else { "" }),
+    # Incremental builds: when every input is unchanged the bundle is left as it
+    # is, and that is reported as up to date instead of failing. The caller
+    # (guest_build.py) then proves the bundle is the right revision by the sha
+    # inside data\app.so; without this switch an untouched bundle stays an error.
+    [switch]$AllowUpToDate
 )
 
 $ErrorActionPreference = "Stop"
@@ -609,9 +614,39 @@ Write-Log "Running flutter pub get --offline..."
 # build dead on its first stderr line, exit 1 with nothing in the log.
 $previousPreference = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
-$pubGetResult = & $flutterPath pub get --offline 2>&1
+#
+# Skipped when nothing it reads has changed: the digest of every pubspec.yaml
+# and of pubspec.lock (the app's and the path-dependency forks') is stored in
+# .dart_tool after a green run, and a matching digest with the resolved
+# package_config.json still in place means pub get would only rewrite what is
+# already there. Any difference, or a missing stamp, runs the real pub get.
+$pubDigestInputs = @((Join-Path $workDir "pubspec.yaml"), (Join-Path $workDir "pubspec.lock"))
+$thirdParty = Join-Path $workDir "third_party"
+if (Test-Path $thirdParty) {
+    $pubDigestInputs += @(Get-ChildItem -Path $thirdParty -Filter pubspec.yaml -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(build|\.dart_tool|example)\\' } |
+        Sort-Object FullName | ForEach-Object { $_.FullName })
+}
+$pubDigestText = ($pubDigestInputs | Where-Object { Test-Path $_ } | ForEach-Object {
+    "{0}={1}" -f $_, (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join "`n"
+$pubDigestBytes = [Text.Encoding]::UTF8.GetBytes($pubDigestText)
+$pubDigest = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($pubDigestBytes))) -replace '-', ''
+$pubStamp = Join-Path $workDir ".dart_tool\bc_pub_get.stamp"
+$pubConfig = Join-Path $workDir ".dart_tool\package_config.json"
+$pubStampText = ""
+if (Test-Path $pubStamp) { $pubStampText = (Get-Content -LiteralPath $pubStamp -Raw).Trim() }
+if ((Test-Path $pubConfig) -and $pubStampText -eq $pubDigest) {
+    Write-Log "pub get skipped: no pubspec or lock changed since the last green resolution."
+    $pubGetResult = @()
+    $pubGetExitCode = 0
+} else {
+    $pubGetResult = & $flutterPath pub get --offline 2>&1
+    $pubGetExitCode = $LASTEXITCODE
+    if ($pubGetExitCode -eq 0 -and (Test-Path (Split-Path $pubStamp))) {
+        Set-Content -LiteralPath $pubStamp -Value $pubDigest -Encoding ASCII
+    }
+}
 $ErrorActionPreference = $previousPreference
-$pubGetExitCode = $LASTEXITCODE
 Write-Log ("pub get completed with exit code: {0}" -f $pubGetExitCode)
 
 if ($pubGetExitCode -ne 0) {
@@ -740,6 +775,53 @@ try {
     Write-Log ("Memory state unavailable: {0}" -f $_.Exception.Message)
 }
 
+# The -v output of a successful build is not kept in the log, so a build that
+# is slow cannot be explained afterwards. Every line is also written, stamped
+# with the time it arrived, to a trace file beside the log; the lines are still
+# returned to the caller unchanged.
+$buildTracePath = $logFile -replace '\.log$', '.build-trace.txt'
+function Invoke-FlutterBuildTraced {
+    param([string[]]$Arguments)
+    $writer = New-Object System.IO.StreamWriter($buildTracePath, $true)
+    $writer.AutoFlush = $true
+    try {
+        & $flutterPath @Arguments 2>&1 | ForEach-Object {
+            $writer.WriteLine(("[{0}] {1}" -f (Get-Date -Format "HH:mm:ss.ff"), ("$_" -replace "\r?\n", " ")))
+            $_
+        }
+    } finally {
+        $writer.Dispose()
+    }
+}
+
+# Stop any process running from THIS tree's build\windows output dir. A barechat.exe
+# left running from build\windows\x64\runner\<cfg> keeps barechat_core.dll mapped,
+# and CMake install then fails with "Permission denied". Matched by full executable
+# path prefix (case-insensitive), never by name: copies elsewhere must survive.
+function Stop-StaleBuildProcesses {
+    param([string]$BuildRoot)
+    $prefix = ([System.IO.Path]::GetFullPath($BuildRoot)).TrimEnd('\') + '\'
+    $stale = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.Path -and $_.Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+    })
+    foreach ($p in $stale) {
+        Write-Log ("Stopping stale process from the build dir: PID {0} {1}" -f $p.Id, $p.Path)
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    }
+    if ($stale.Count -eq 0) { return }
+    $deadline = (Get-Date).AddSeconds(10)
+    do {
+        $alive = @($stale | Where-Object { Get-Process -Id $_.Id -ErrorAction SilentlyContinue })
+        if ($alive.Count -eq 0) { return }
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+    foreach ($p in $alive) {
+        Write-Log ("FAIL: process still running from the build dir after 10 s: PID {0} {1}" -f $p.Id, $p.Path)
+    }
+    exit 1
+}
+Stop-StaleBuildProcesses -BuildRoot (Join-Path $workDir "build\windows")
+
 Write-Log ("Running flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
 # --no-pub is load-bearing, not an optimisation. `flutter build` runs its own
 # pub get unless told not to, and THAT one goes to the network (it fetches
@@ -752,7 +834,7 @@ Write-Log ("Running flutter build windows --$buildMode --no-pub$extraArgsSuffix.
 # progress to stderr, so this is the call that trips it.
 $previousPreference = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
-$buildResult = & $flutterPath build windows --$buildMode --no-pub -v @extraArgs 2>&1
+$buildResult = Invoke-FlutterBuildTraced -Arguments (@("build", "windows", "--$buildMode", "--no-pub", "-v") + $extraArgs)
 $ErrorActionPreference = $previousPreference
 $buildExitCode = $LASTEXITCODE
 Write-Log ("build completed with exit code: {0}" -f $buildExitCode)
@@ -804,7 +886,7 @@ if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Pa
         Write-Log ("Retrying flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
         $previousPreference = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
-        $buildResult = & $flutterPath build windows --$buildMode --no-pub -v @extraArgs 2>&1
+        $buildResult = Invoke-FlutterBuildTraced -Arguments (@("build", "windows", "--$buildMode", "--no-pub", "-v") + $extraArgs)
         $ErrorActionPreference = $previousPreference
         $buildExitCode = $LASTEXITCODE
         Write-Log ("build (retry) completed with exit code: {0}" -f $buildExitCode)
@@ -891,7 +973,9 @@ foreach ($rel in $bundleFiles) {
     }
 }
 
-if (-not (Test-Path $artifactPath) -or $freshArtifacts.Count -eq 0) {
+if ($AllowUpToDate -and (Test-Path $artifactPath) -and $freshArtifacts.Count -eq 0) {
+    Write-Log "Up to date: no input changed, bundle left as it was (-AllowUpToDate)."
+} elseif (-not (Test-Path $artifactPath) -or $freshArtifacts.Count -eq 0) {
     Write-Log "FAIL: nothing rebuilt by this run."
     Write-Log ("  None of {0} in {1} was written since this run started" -f ($bundleFiles -join ", "), $releaseDir)
     Write-Log ("  ({0} UTC). The build reported success but MSBuild found every input" -f $runStartedUtc.ToString("yyyy-MM-dd HH:mm:ss"))
@@ -903,7 +987,7 @@ if (-not (Test-Path $artifactPath) -or $freshArtifacts.Count -eq 0) {
     exit 1
 }
 
-Write-Log ("Artifact is fresh: {0}" -f ($freshArtifacts -join ", "))
+if ($freshArtifacts.Count) { Write-Log ("Artifact is fresh: {0}" -f ($freshArtifacts -join ", ")) }
 # END_ARTIFACT_FRESHNESS
 
 # A Release bundle is the one that gets handed to other machines, and without the

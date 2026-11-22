@@ -123,6 +123,26 @@ class SyncUseCase {
   Stream<BCSyncResult> get onSync => _syncController.stream;
   Stream<String> get onSyncError => _errorController.stream;
 
+  /// REQ-AUTH-013 (hard logout, no requirement of its own): fires once when the server ended the session for good.
+  /// Sync is already stopped when it fires.
+  final _sessionEndedController = StreamController<void>.broadcast();
+  Stream<void> get onSessionEnded => _sessionEndedController.stream;
+  bool _sessionEndedEmitted = false;
+
+  /// Returns true (after stopping sync and emitting [onSessionEnded] once)
+  /// when the backend reports a hard logout.
+  bool _checkSessionEnded() {
+    final Object b = _backend;
+    if (b is! SessionEndedSource) return false;
+    if (!(b as SessionEndedSource).sessionEnded) return false;
+    if (!_sessionEndedEmitted) {
+      _sessionEndedEmitted = true;
+      stop();
+      _sessionEndedController.add(null);
+    }
+    return true;
+  }
+
   /// REQ-CALL-002/003: real Matrix VoIP call-signaling events
   /// (m.call.invite/answer/candidates/hangup/reject) noticed in a room's
   /// [BCRoom.newEvents] during a poll. This is how an incoming call ever
@@ -400,8 +420,30 @@ class SyncUseCase {
       // Nothing persists BCSyncResult.nextBatch (it is read only by this
       // file's own poll loop), so this cannot corrupt a saved sync position.
       _syncController.add(BCSyncResult('', rooms: store.rooms));
+      await _hydrateMissingPreviews();
     } catch (_) {
       // Best-effort — see doc comment above.
+    }
+  }
+
+  /// After a restart the SDK's in-memory latest-event cache is empty, so an
+  /// encrypted room arrives from the local store with no latest event and the
+  /// list would claim "no messages" although the (decryptable) history is
+  /// there. Read the newest event of each such room from the local timeline
+  /// and put it into the store as the preview. Best-effort per room.
+  Future<void> _hydrateMissingPreviews() async {
+    for (final room in store.rooms.toList()) {
+      if (room.latestEvent != null || room.membership != BCMembership.join) {
+        continue;
+      }
+      try {
+        final res = await _backend.getMessages(room.id, limit: 1);
+        if (res.events.isEmpty) continue;
+        // Newest first, the convention of ChatController.lastEventId.
+        if (store.hydratePreview(room.id, res.events.first)) {
+          _syncController.add(BCSyncResult('', rooms: store.rooms));
+        }
+      } catch (_) {}
     }
   }
 
@@ -487,10 +529,12 @@ class SyncUseCase {
         // "Sending disabled · offline" clears even on empty long-poll responses.
         _syncController.add(BCSyncResult(result.nextBatch, rooms: store.rooms));
       }
+      if (_checkSessionEnded()) return;
       _schedulePoll(_pollInterval());
     } catch (e) {
       _consecutiveErrors++;
       _errorController.add(e.toString());
+      if (_checkSessionEnded()) return;
       _schedulePoll(_backoff(_consecutiveErrors));
     }
   }
@@ -522,6 +566,14 @@ class SyncUseCase {
         // in the UI) can retry.
         _autoJoiningRoomIds.remove(room.id);
       }
+    }
+  }
+
+  /// purpose: A join succeeded in the core: show the room as joined now
+  /// instead of waiting for a sync tick to move it out of the invite bucket.
+  void markJoined(String roomId) {
+    if (store.markJoined(roomId)) {
+      _syncController.add(BCSyncResult('', rooms: store.rooms));
     }
   }
 

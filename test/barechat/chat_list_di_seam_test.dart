@@ -333,8 +333,9 @@ void main() {
         await pumpChatList(tester, rooms, size: const Size(1200, 800));
         expect(tester.takeException(), isNull);
 
-        // The centred maxWidth:800 column's left edge at a 1200px window.
-        const columnLeft = 200.0;
+        // UX 242: the column cap is 1200dp, so at a 1200px window the
+        // column fills the window and its left edge is 0.
+        const columnLeft = 0.0;
 
         // The body's own left line: every header-chrome sliver (hint,
         // search bar, filter chips, summaries) pads 12px inside the
