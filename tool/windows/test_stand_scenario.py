@@ -1354,6 +1354,19 @@ def test_no_peer_bubble_is_none_and_the_own_blue_one_is_not_taken(tmp_path):
     assert S.find_peer_bubble(str(_blank(tmp_path))) is None
 
 
+def test_grey_composer_pill_is_not_taken_for_the_peer_bubble(tmp_path):
+    from PIL import ImageDraw
+    p = _blank(tmp_path)
+    from PIL import Image
+    img = Image.open(str(p)).convert("RGB")
+    d = ImageDraw.Draw(img)
+    grey = (225, 225, 225)
+    d.rectangle((300, 330, 416, 380), fill=grey)     # peer bubble
+    d.rectangle((405, 610, 970, 656), fill=grey)     # composer pill
+    img.save(str(p))
+    assert S.find_peer_bubble(str(p)) == (358, 355)
+
+
 def _blank(tmp_path):
     from PIL import Image
     p = tmp_path / "blank.png"
@@ -1990,3 +2003,172 @@ def test_menu_item_missing_fails_and_clicks_nothing_more(tmp_path, monkeypatch):
     with pytest.raises(S.StepFail, match="menu item Настройки not found"):
         sc.click_menu_item("Настройки")
     assert clicks == [S.MENU]
+
+
+def _reply_scenario(tmp_path, monkeypatch, peer, after):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    clicks, typed = [], []
+    sc.click = lambda p, right=False: clicks.append((p, right))
+    sc.type_a = typed.append
+    sc.gi = lambda *a, **k: None
+    sc.frame_a = lambda name: name
+    sc.server_domain = lambda: "srv"
+    monkeypatch.setattr(S, "find_peer_bubble", lambda path, step=1: peer)
+    calls = []
+
+    def msgs():
+        calls.append(1)
+        return [{"event_id": "old", "sender": "@x:srv"}] if len(calls) == 1 \
+            else [{"event_id": "old", "sender": "@x:srv"}] + after
+    sc.b_messages = msgs
+    monkeypatch.setattr(S, "ocr", lambda path, box=None, scale=2, lang="eng":
+                        sc.room)
+    sc.tsv_a = lambda path: (_ for _ in ()).throw(OSError())
+    monkeypatch.setattr(S, "find_reply_arrow", lambda path, peer: (411, 303))
+    # B's OCR would "see" the text (a notification popup) in every case
+    sc.wait_text = lambda *a, **k: True
+    return sc, clicks
+
+
+def test_reply_right_clicks_the_found_bubble(tmp_path, monkeypatch):
+    sc, clicks = _reply_scenario(tmp_path, monkeypatch, (358, 327), [
+        {"event_id": "n", "sender": f"@{_scenario_user(tmp_path, monkeypatch)}:srv",
+         "type": "m.room.encrypted"}])
+    sc.reply()
+    assert clicks[0] == ((358, 327), True)
+    assert clicks[1][0] == (411, 303)
+
+
+def _room_ok(sc, monkeypatch, header, words=None):
+    monkeypatch.setattr(S, "ocr", lambda path, box=None, scale=2, lang="eng":
+                        header)
+    sc.tsv_a = lambda path: (_ for _ in ()).throw(OSError()) \
+        if words is None else words
+
+
+def test_reply_without_an_arrow_fails_and_clicks_nothing_more(
+        tmp_path, monkeypatch):
+    sc, clicks = _reply_scenario(tmp_path, monkeypatch, (358, 327), [])
+    monkeypatch.setattr(S, "find_reply_arrow", lambda path, peer: None)
+    with pytest.raises(S.StepFail, match="no reply arrow in the toolbar"):
+        sc.reply()
+    assert clicks == [((358, 327), True)]
+
+
+def _toolbar(tmp_path, name, arrow=True, emoji=True):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    d = ImageDraw.Draw(img)
+    d.rectangle((246, 310, 420, 400), fill=(226, 226, 226))   # bubble
+    if emoji:
+        d.rounded_rectangle((241, 288, 417, 318), 14, fill=(255, 255, 255))
+        cols = [(250, 200, 30), (220, 40, 40), (40, 160, 60), (240, 130, 20),
+                (150, 60, 180)]
+        for i, cx in enumerate((259, 290, 321, 352, 382)):
+            d.rectangle((cx - 10, 293, cx + 10, 313), fill=cols[i])
+        if arrow:
+            d.polygon([(402, 303), (412, 295), (412, 311)], fill=(40, 40, 40))
+            d.rectangle((411, 301, 420, 305), fill=(40, 40, 40))
+    p = str(tmp_path / name)
+    img.save(p)
+    return p
+
+
+def test_reply_arrow_found_at_its_centre(tmp_path):
+    x, y = S.find_reply_arrow(_toolbar(tmp_path, "a.png"), (358, 352))
+    assert abs(x - 411) <= 4 and abs(y - 303) <= 3
+
+
+def test_reply_arrow_none_without_toolbar_or_without_arrow(tmp_path):
+    assert S.find_reply_arrow(_toolbar(tmp_path, "n.png", emoji=False),
+                              (358, 352)) is None
+    assert S.find_reply_arrow(_toolbar(tmp_path, "m.png", arrow=False),
+                              (358, 352)) is None
+
+
+def test_reply_fails_when_a_left_the_room_and_types_nothing(
+        tmp_path, monkeypatch):
+    sc, clicks = _reply_scenario(tmp_path, monkeypatch, (358, 327), [])
+    _room_ok(sc, monkeypatch, "prevxA 123")
+    typed = []
+    sc.type_a = typed.append
+    with pytest.raises(S.StepFail, match="A left the scenario room.*prevxA"):
+        sc.reply()
+    assert typed == [] and (S.COMPOSER, False) not in clicks
+
+
+def _scenario_user(tmp_path, monkeypatch):
+    return _scenario(tmp_path, FakeGuest(), monkeypatch).user(
+        _scenario(tmp_path, FakeGuest(), monkeypatch).ua)
+
+
+def test_reply_without_a_bubble_fails(tmp_path, monkeypatch):
+    sc, clicks = _reply_scenario(tmp_path, monkeypatch, None, [])
+    with pytest.raises(S.StepFail, match="no peer bubble"):
+        sc.reply()
+    assert clicks == []
+
+
+def test_reply_not_in_the_room_fails_despite_notification_ocr(
+        tmp_path, monkeypatch):
+    sc, clicks = _reply_scenario(tmp_path, monkeypatch, (358, 327), [])
+    with pytest.raises(S.StepFail, match="did not arrive in the scenario room"):
+        sc.reply()
+
+
+def test_reply_event_arrived_rules():
+    assert not S.reply_event_arrived([])
+    assert S.reply_event_arrived([{"type": "m.room.encrypted"}])
+    assert S.reply_event_arrived(
+        [{"type": "m.room.message", "content": {"body": "Reply from A"}}])
+    assert not S.reply_event_arrived(
+        [{"type": "m.room.message", "content": {"body": "other"}}])
+
+
+def _aevent_scenario(tmp_path, monkeypatch, after):
+    """A step run where B's OCR sees the text (a notification) always."""
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    sc.click = lambda *a, **k: None
+    sc.type_a = lambda t: None
+    sc.gi = lambda *a, **k: None
+    sc.frame_a = lambda name: name
+    sc.server_domain = lambda: "srv"
+    sc.await_text_a = lambda *a, **k: None
+    calls = []
+
+    def msgs():
+        calls.append(1)
+        old = [{"event_id": "old", "sender": "@x:srv"}]
+        return old if len(calls) == 1 else old + after
+    sc.b_messages = msgs
+    sc.frame_b = lambda name: name
+    sc.wait_text = lambda *a, **k: True
+    return sc
+
+
+def _mine(tmp_path, monkeypatch, eid="n"):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    return {"event_id": eid, "sender": f"@{sc.user(sc.ua)}:srv",
+            "type": "m.room.encrypted"}
+
+
+@pytest.mark.parametrize("step,msg", [
+    ("send_ab", "A's message did not arrive"),
+    ("edit", "A's edit did not arrive"),
+    ("send_after_restore", "after the network came back did not arrive")])
+def test_a_event_step_fails_without_a_new_room_event_despite_ocr(
+        tmp_path, monkeypatch, step, msg):
+    sc = _aevent_scenario(tmp_path, monkeypatch,
+                          [{"event_id": "o", "sender": "@other:srv"}])
+    with pytest.raises(S.StepFail, match=msg):
+        getattr(sc, step)()
+
+
+@pytest.mark.parametrize("step", ["send_ab", "edit", "send_after_restore"])
+def test_a_event_step_passes_on_a_new_event_of_a(tmp_path, monkeypatch, step):
+    sc = _aevent_scenario(tmp_path, monkeypatch,
+                          [_mine(tmp_path, monkeypatch)])
+    sc.wait_text = lambda *a, **k: False   # OCR does not decide
+    getattr(sc, step)()

@@ -129,8 +129,14 @@ ROOM_MENU_SETTINGS = (1096, 355)
 ENABLE_ENCRYPTION = (640, 189)
 ENABLE_CONFIRM = (886, 393)
 COMPOSER = (690, 633)
-PEER_BUBBLE = (330, 207)     # first message of the room, written by side B
-BUBBLE_REPLY = (413, 140)    # reply icon of the toolbar that opens on it
+# A right click on a peer bubble opens NO PopupMenu: it opens a white pill
+# toolbar above the bubble's top-left, with 5 coloured emoji and, as its LAST
+# item, a dark grey reply arrow. MEASURED on frame 10b-toolbar-a of run
+# 20261122T203933Z (1280x720): bubble about x 306..411 y 310..400, pill about
+# x 241..417 y 288..318, emoji centres x ~259,290,321,352,382 at y 303, arrow
+# centre about (411, 303). There is no "Ответить" text; find_reply_arrow
+# locates the arrow by pixels, there is no fixed offset.
+HEADER_BOX = (60, 20, 700, 100)      # A: room name in the chat header
 # Screen points of side B (Linux, 1280x800).
 B_SEARCH = (640, 104)
 # B_ACCEPT (inline "Принять" of the search result row) and B_ROOM (the row's
@@ -167,6 +173,10 @@ B_BUBBLE_BOX = (0, 70, 1280, 605)    # B: the same, in B's own frame
 # the chip, which do not depend on language.
 DELETED_WORDS = ("сообщение удалено", "message deleted")
 PEER_BUBBLE_GREY = (205, 235)       # grey level of a peer bubble
+# The chat body ends above the composer divider (measured at y 601 on frame
+# 10b-toolbar-a of run 20261122T202243Z); the composer text field below it is
+# the same grey as a peer bubble and is always the lowest grey component.
+CHAT_BODY_BOTTOM = 600
 PEER_BUBBLE_MIN = (60, 20)          # smallest width, height of a peer bubble
 EMOJI_MIN_ROW = 3                   # coloured glyphs that make a row of emoji
 EMOJI_SIZE = (10, 40)               # px a glyph of the row may measure
@@ -354,6 +364,18 @@ def new_events(chunk, known):
     return [e for e in chunk if e.get("event_id") not in known]
 
 
+# CONTRACT: A's new events of the room -> True when one is the reply: an
+#   encrypted event (the content is not readable by the server API), or a
+#   readable one whose body holds "reply from A"
+def reply_event_arrived(events):
+    for e in events:
+        if e.get("type") == "m.room.encrypted":
+            return True
+        if "reply from a" in str(e.get("content", {}).get("body", "")).lower():
+            return True
+    return False
+
+
 # CONTRACT: (new events, sender id of A) -> reasons the reaction was not sent
 #   encrypted, empty when it was; point 1 of the reaction gate
 def reaction_wire_problems(events, sender):
@@ -449,7 +471,7 @@ def components(cells, step=1):
 
 
 # CONTRACT: png path -> (x, y) centre of the lowest grey peer bubble in the
-#   window body, or None; the own bubble is blue and is never taken
+#   chat body (above CHAT_BODY_BOTTOM, never the composer), or None; the own bubble is blue and is never taken
 def find_peer_bubble(path, step=1):
     box = peer_bubble_box(path, step)
     if box is None:
@@ -457,7 +479,8 @@ def find_peer_bubble(path, step=1):
     return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
 
 
-# CONTRACT: png path -> (x0, y0, x1, y1) of the lowest grey peer bubble, or None
+# CONTRACT: png path -> (x0, y0, x1, y1) of the lowest grey peer bubble above
+#   CHAT_BODY_BOTTOM (the grey composer field below it is not scanned), or None
 def peer_bubble_box(path, step=1):
     from PIL import Image
     img = Image.open(path).convert("RGB")
@@ -465,7 +488,7 @@ def peer_bubble_box(path, step=1):
     px = img.load()
     lo, hi = PEER_BUBBLE_GREY
     cells = set()
-    for y in range(40, min(h, 665), step):
+    for y in range(40, min(h, CHAT_BODY_BOTTOM), step):
         for x in range(0, w, step):
             r, g, b = px[x, y]
             if lo <= r <= hi and max(r, g, b) - min(r, g, b) <= 6:
@@ -514,6 +537,31 @@ def find_reaction_emoji(path, y, pick=1, **_):
     if pick >= len(row):
         return None
     return round(row[pick][0]), round(row[pick][1])
+
+
+# CONTRACT: png path, peer = the right-clicked point -> (x, y) centre of the
+#   dark low-saturation glyph right of the last coloured emoji of the toolbar
+#   row above peer, or None when there is no such row or no such glyph
+def find_reply_arrow(path, peer):
+    from PIL import Image
+    n = 0
+    while find_reaction_emoji(path, peer[1], pick=n) is not None:
+        n += 1
+    if n == 0:
+        return None
+    lx, ly = find_reaction_emoji(path, peer[1], pick=n - 1)
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    px = img.load()
+    pts = [(x, y)
+           for y in range(max(0, ly - 14), min(h, ly + 15))
+           for x in range(lx + 12, min(w, lx + 60))
+           if max(px[x, y]) < 120 and max(px[x, y]) - min(px[x, y]) < 40]
+    if len(pts) < 15:
+        return None
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return round((min(xs) + max(xs)) / 2), round((min(ys) + max(ys)) / 2)
 
 
 # START_FIND_REACTION_CHIP
@@ -1238,13 +1286,15 @@ class Scenario:
             raise StepFail("A did not show B's message")
 
     def send_ab(self):
+        before = self.room_event_ids()
         self.click(COMPOSER)
         self.type_a("hello from A")
         self.gi("key", "Enter")
-        if not self.wait_text(self.frame_b, "08-b-received", "hello from a"):
-            raise StepFail("B did not show A's message")
+        self.await_new_a_event(before, "A's message")
+        self.frame_b("08-b-received")   # for the record, OCR does not decide
 
     def edit(self):
+        before = self.room_event_ids()
         self.type_a("to edit")
         self.gi("key", "Enter")
         time.sleep(3)
@@ -1254,20 +1304,41 @@ class Scenario:
         self.gi("key", "Enter")
         self.await_text_a("09-edit-a", "to edit v1",
                           "the edited text is not shown", "edit")
-        if not self.wait_text(self.frame_b, "09b-edit-b", "to edit v1"):
-            raise StepFail("B did not show the edit")
+        self.await_new_a_event(before, "A's edit")
+        self.frame_b("09b-edit-b")   # for the record, OCR does not decide
+
+    def require_room_a(self, frame):
+        """StepFail unless A's header still shows the scenario room."""
+        text = ocr(self.frame_a(frame), HEADER_BOX, lang="rus+eng")
+        if not contains(text, self.room):
+            raise StepFail("A left the scenario room during reply: "
+                           f"header shows {text.strip()[:80]}")
 
     def reply(self):
-        self.click(PEER_BUBBLE, right=True)   # opens the message toolbar
+        known = self.room_event_ids()
+        peer = find_peer_bubble(self.frame_a("10-before-reply-a"))
+        if peer is None:
+            raise StepFail("no peer bubble in the frame to reply to")
+        self.click(peer, right=True)   # opens the message toolbar
         time.sleep(1.5)
-        self.click(BUBBLE_REPLY)
+        arrow = find_reply_arrow(self.frame_a("10b-toolbar-a"), peer)
+        if arrow is None:
+            raise StepFail("no reply arrow in the toolbar after the right click")
+        self.click(arrow)
         time.sleep(1.5)
+        self.require_room_a("10c-room-a")
         self.click(COMPOSER)
         self.type_a("reply from A")
         self.gi("key", "Enter")
         time.sleep(3)
-        if not self.wait_text(self.frame_b, "10-reply-b", "reply from a"):
-            raise StepFail("B did not show the reply")
+        self.frame_a("10a-reply-a")
+        # Judged by the room data, not by OCR of B's frame: a desktop
+        # notification of another room carries the same words. The room is
+        # encrypted, so the proof is a new event of A in THIS room (a body
+        # is checked too when the event is readable).
+        mine = self.await_new_a_event(known, "the reply", fail=False)
+        if not reply_event_arrived(mine):
+            raise StepFail("the reply did not arrive in the scenario room")
 
     def settings(self):
         self.click(BACK)
@@ -1319,6 +1390,31 @@ class Scenario:
         op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with op.open(req, timeout=30) as resp:
             return json.loads(resp.read() or b"{}")
+
+    def room_event_ids(self):
+        """Ids of the scenario room's events now, taken before A acts."""
+        return {e.get("event_id") for e in self.b_messages()}
+
+    def await_new_a_event(self, before_ids, what, tries=3, fail=True):
+        """A's events in the scenario room that are not in before_ids.
+
+        Judged by the room data, not by OCR of B's frame: a desktop
+        notification of another room carries the same words. The room is
+        encrypted, so the proof is a NEW event of A's sender in THIS room;
+        what it says is not proven. fail=False returns the (maybe empty)
+        list instead of raising."""
+        sender = f"@{self.user(self.ua)}:{self.server_domain()}"
+        mine = []
+        for _ in range(tries):
+            mine = [e for e in new_events(self.b_messages(), before_ids)
+                    if e.get("sender") == sender]
+            if mine:
+                break
+            time.sleep(self.cfg["sync_wait"] / 5)
+        if fail and not mine:
+            raise StepFail(f"{what} did not arrive in the scenario room: no "
+                           "new event of A in it")
+        return mine
 
     def b_messages(self):
         """The raw /messages of the scenario room as side B reads it."""
@@ -1606,14 +1702,13 @@ class Scenario:
                            "came back")
 
     def send_after_restore(self):
+        before = self.room_event_ids()
         self.click(COMPOSER)
         self.type_a("after restore from A")
         self.gi("key", "Enter")
-        if not self.wait_text(self.frame_b, "15-b-received",
-                              "after restore from a",
-                              self.cfg["sync_wait"] * 4):
-            raise StepFail("B did not show A's message sent after the "
-                           "network came back")
+        self.await_new_a_event(before, "A's message sent after the network "
+                               "came back", tries=20)
+        self.frame_b("15-b-received")   # for the record, OCR does not decide
 
     def find_xvfb(self):
         n = self.disp[1:]
