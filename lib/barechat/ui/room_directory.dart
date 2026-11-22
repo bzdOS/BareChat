@@ -25,6 +25,21 @@ class BCRoomDirectory extends StatefulWidget {
   State<BCRoomDirectory> createState() => _BCRoomDirectoryState();
 }
 
+/// A non-200 answer from the public room directory endpoint.
+class _DirectoryHttpError implements Exception {
+  _DirectoryHttpError(this.statusCode);
+  final int statusCode;
+}
+
+String _errorText(L10n l10n, Object error) {
+  if (error is _DirectoryHttpError) {
+    return error.statusCode == 404
+        ? l10n.roomDirectoryNotOffered
+        : l10n.roomDirectoryServerError(error.statusCode);
+  }
+  return l10n.roomDirectoryLoadFailed;
+}
+
 class _BCRoomDirectoryState extends State<BCRoomDirectory> {
   final BareChatBackend _backend = BareChatBackend();
   final ScrollController _scrollController =
@@ -32,7 +47,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
   List<Map<String, dynamic>> _rooms = [];
   bool _loading = true;
   bool _loadingMore = false;
-  String? _error;
+  Object? _error;
   String _query = '';
   String _server = '';
   String? _nextBatch;
@@ -130,8 +145,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
         },
         body: jsonEncode(_body()),
       );
-      if (resp.statusCode != 200)
-        throw Exception('Directory error: ${resp.statusCode}');
+      if (resp.statusCode != 200) throw _DirectoryHttpError(resp.statusCode);
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
@@ -144,7 +158,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _error = e;
       });
     }
   }
@@ -170,8 +184,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
         },
         body: jsonEncode(_body(since: _nextBatch)),
       );
-      if (resp.statusCode != 200)
-        throw Exception('Directory error: ${resp.statusCode}');
+      if (resp.statusCode != 200) throw _DirectoryHttpError(resp.statusCode);
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       if (!mounted) return;
       final chunk = (data['chunk'] as List? ?? []).cast<Map<String, dynamic>>();
@@ -442,7 +455,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       : _error != null
                       ? Center(
                           child: Text(
-                            l10n.errorWithMessage('$_error'),
+                            _errorText(l10n, _error!),
                             style: TextStyle(color: theme.colorScheme.error),
                           ),
                         )

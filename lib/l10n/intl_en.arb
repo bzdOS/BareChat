@@ -5098,7 +5098,18 @@
     "roomDirectorySearchTooltip": "Find a public room",
     "roomDirectorySearching": "Searching...",
     "roomDirectoryServerHelp": "Leave blank to search your homeserver, or enter another server to search there instead.",
-    "roomDirectoryServerHint": "Server (matrix.org)",
+    "roomDirectoryNotOffered": "This server does not offer a public room directory.",
+    "roomDirectoryServerError": "The server replied with error {code}",
+    "@roomDirectoryServerError": {
+        "type": "String",
+        "placeholders": {
+            "code": {
+                "type": "int"
+            }
+        }
+    },
+    "roomDirectoryLoadFailed": "Could not load the room directory.",
+    "roomDirectoryServerHint": "Server (empty = your own server)",
     "roomDirectoryShowOnlyNew": "Show only new",
     "roomDirectorySpaceTooltip": "This is a space, not a room",
     "roomDirectorySubtitle": "{count, plural, =0{Directory} other{Directory ({count})}}",
