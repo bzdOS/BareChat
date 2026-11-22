@@ -94,6 +94,29 @@ MENU_SETTINGS = (1064, 503)
 MENU_LOGOUT = (1070, 615)
 LOGOUT_CONFIRM = (710, 393)
 LOGIN_SERVER = (895, 227)
+# Username and password fields of the same form, measured on a real 1280x720
+# frame with the plain-HTTP warning line present (boxes y 300-346 and 360-413).
+LOGIN_USER = (895, 323)
+# Text area of the homeserver field on the no-banner layout (frame 01c of a
+# real run: box x 701-1090, y 187-235, label on the top border). An error
+# banner pushes the form down, so this is read before the sign-in is sent.
+LOGIN_SERVER_BOX = (745, 196, 1085, 230)
+# Flutter needs a moment after a click to focus a text field; keys sent at once
+# are lost (real run 20261122T173250Z: 15 chars sent, username field empty).
+FIELD_FOCUS_SETTLE = 1.0
+LOGIN_PASSWORD = (895, 387)
+# inside the username box, clear of its border and floating label (checked on
+# a real frame: the login reads here at every scale, in a wider crop it does not)
+LOGIN_USER_BOX = (705, 308, 1085, 342)
+# input area of the password box (y 360-413): below its floating label, left of
+# the eye icon, above the tooltip that opens under the focused field. On a real
+# probe frame it reads empty (dot only); an empty focused field would show its hint.
+LOGIN_PASSWORD_BOX = (705, 368, 1035, 406)
+PROBE = "x"   # one harmless character typed to prove the password focus
+PROBE_REFUSED = "password field not focused; password not typed"
+PASSWORD_LABEL = "пароль"      # floating label of the unfocused password field
+PASSWORD_HINT = "ваш пароль"   # what the focused empty password field shows
+SECRET_REFUSED = "sign-in form not filled as expected; password not typed"
 GROUP_NAME = (640, 284)
 GROUP_INVITE = (640, 396)
 GROUP_CREATE = (711, 464)
@@ -110,8 +133,21 @@ B_SEARCH = (640, 104)
 B_ACCEPT = (352, 243)
 B_ROOM = (400, 207)
 B_COMPOSER = (640, 688)
+# Measured on frame 06a-b-login of run 20261122T180137Z (1280x720): username
+# box x 701-1089 y 269-315, password box x 701-1089 y 329-383, centres below.
+# B_SEARCH/B_ACCEPT/B_ROOM/B_COMPOSER above were NOT re-measured (no frame).
+B_LOGIN_USER = (895, 292)
+B_LOGIN_PASSWORD = (895, 356)
 B_START_WAIT = 30            # seconds side B's window may take to appear
-B_FORM_WAIT = 15             # seconds the sign-in form may take to appear or go
+LOGIN_WAIT = 60              # seconds a sign-in may take after the password
+LOGIN_POLL = 3               # seconds between frames while it does
+STEP_WAIT = 45               # seconds a screen may take to show a step's result
+STEP_POLL = 3                # seconds between frames while it does
+# Words of an error under the form (heuristic, rus/eng); the message is the
+# OCR text around the first of them, login masked.
+LOGIN_ERROR_WORDS = ("неверн", "ошибк", "не удалось", "отклонен", "invalid",
+                     "incorrect", "error", "forbidden", "failed",
+                     "что-то пошло не так", "проверьте адрес")
 # The reaction and its withdrawal aim at what the frame shows (a peer bubble,
 # the emoji row, the chip), never at fixed points.
 WITHDRAW_CHIP_BOX = (250, 158, 310, 195)   # where the chip's blue lay once
@@ -617,8 +653,77 @@ def login_form_visible(body_text):
     return contains(body_text, "barechat")
 
 
+def homeserver_host(url):
+    """Host part of a homeserver address: no scheme, port or path."""
+    rest = url.strip().split("://", 1)[-1]
+    return rest.split("/", 1)[0].rsplit(":", 1)[0].lower()
+
+
+def host_in_text(host, text):
+    """The host (ip digits and dots, or a name) is read in the OCR text of the
+    homeserver field; spaces OCR puts inside it do not count."""
+    return bool(host) and host in text.lower().replace(" ", "")
+
+
+def mask_logins(text):
+    """Every login-shaped word of the OCR text becomes <login>."""
+    return re.sub(r"\b\w{2}_win_\w+", "<login>", text)
+
+
+def signin_state(user, text):
+    """OCR text after the password was sent -> (state, detail): "gone" (no
+    form), "error" (an error text on the form; detail is its masked snippet),
+    "progress" (the server-confirmed line shows, the button spins) or "form"."""
+    if not login_form_visible(text):
+        return "gone", ""
+    low = text.lower()
+    for word in LOGIN_ERROR_WORDS:
+        at = low.find(word)
+        if at >= 0:
+            snippet = " ".join(text[max(0, at - 20):at + 80].split())
+            return "error", mask_logins(snippet)
+    if contains(text, "подтверждено"):
+        return "progress", ""
+    return "form", ""
+
+
+def login_in_text(user, text):
+    """The typed login is in the OCR text. OCR misreads letters at the start
+    of the login (the real run read bc_ as be_), so the first 3 characters
+    are not compared; the rest, with the run digits, must match exactly."""
+    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    return fold(user)[3:] in fold(text)
+
+
+def form_ready_for_secret(user, text):
+    """OCR text of the sign-in form: the login is in the form and the password
+    field is there, showing its label. An unfocused empty field shows only the
+    label "Пароль"; the hint "ваш пароль" appears once it has focus."""
+    return login_in_text(user, text) and contains(text, PASSWORD_LABEL)
+
+
+def password_field_took_probe(user, text):
+    """Whole-window OCR text after the probe (side B, no field geometry): it
+    went to the password field when it did not follow the login and the hint
+    is gone. A tooltip with the hint words fools this; side A uses crops."""
+    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    in_user = (fold(user)[3:] + PROBE) in fold(text)
+    return not in_user and not contains(text, PASSWORD_HINT)
+
+
+def probe_landed_in_password_crop(user, user_crop, password_crop):
+    """Side A, from the two field crops alone. Refuse when the username crop
+    shows the login followed by the probe, or when the password crop still
+    shows its hint or label (an empty focused field; the tooltip under the
+    field is outside the crop)."""
+    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    if (fold(user)[3:] + PROBE) in fold(user_crop):
+        return False
+    return not contains(password_crop, PASSWORD_LABEL)
+
+
 # CONTRACT: png path, crop box -> lower-cased OCR text, both polarities
-def ocr(path, box=None, scale=2):
+def ocr(path, box=None, scale=2, lang="eng"):
     """Latin text of a frame; white-on-blue bubbles need the inverted pass."""
     from PIL import Image, ImageOps
     img = Image.open(path).convert("L")
@@ -630,7 +735,7 @@ def ocr(path, box=None, scale=2):
     try:
         for variant in (img, ImageOps.invert(img)):
             variant.save(tmp)
-            res = subprocess.run(["tesseract", tmp, "-", "--psm", "11"],
+            res = subprocess.run(["tesseract", tmp, "-", "-l", lang, "--psm", "11"],
                                  capture_output=True, text=True, timeout=120)
             out.append(res.stdout)
     finally:
@@ -813,16 +918,81 @@ class Scenario:
             if not login_form_visible(self.body_a(self.frame_a("01b-out"))):
                 raise StepFail("could not reach the sign-in form")
         self.click(LOGIN_SERVER)
+        time.sleep(FIELD_FOCUS_SETTLE)   # keys sent at once are lost
         self.gi("key", "Ctrl+A")
         self.type_a(self.cfg["STAND_HOMESERVER"].rstrip("/"))
-        self.gi("key", "Tab")
+        time.sleep(FIELD_FOCUS_SETTLE)
+        self.click(LOGIN_USER)
+        time.sleep(FIELD_FOCUS_SETTLE)   # focus first, then type once
         self.type_a(self.user(self.ua))
-        self.gi("key", "Tab")
+        time.sleep(1)
+        # the username field on its own: whole-window OCR missed a login in a
+        # focused field (frame of a real run), a crop of the box reads it
+        shot = self.frame_a("01c-user-typed")
+        server = ocr(shot, LOGIN_SERVER_BOX, 2, lang="rus+eng")
+        if not host_in_text(homeserver_host(self.cfg["STAND_HOMESERVER"]),
+                            server):
+            raise StepFail("homeserver not in field")
+        typed = ocr(shot, LOGIN_USER_BOX, 2, lang="rus+eng")
+        if not login_in_text(self.user(self.ua), typed):
+            raise StepFail("username not in field")
+        form = ocr(shot, (0, 40, 1280, 665), lang="rus+eng")
+        if not form_ready_for_secret(self.user(self.ua), form + " " + typed):
+            raise StepFail(SECRET_REFUSED)
+        self.click(LOGIN_PASSWORD)
+        self.type_a(PROBE)
+        time.sleep(1)
+        shot = self.frame_a("01d-probe")
+        if not probe_landed_in_password_crop(
+                self.user(self.ua),
+                ocr(shot, LOGIN_USER_BOX, 2, lang="rus+eng"),
+                ocr(shot, LOGIN_PASSWORD_BOX, 2, lang="rus+eng")):
+            raise StepFail(PROBE_REFUSED)
+        self.gi("key", "BackSpace")
         self.gi("type", "--stdin", stdin=self.secret(self.ua))
         self.gi("key", "Enter")
-        time.sleep(14)
-        if login_form_visible(self.body_a(self.frame_a("02-after-login"))):
-            raise StepFail("the sign-in form is still on screen")
+        self.await_signin(self.user(self.ua),
+                          lambda: self.body_a(self.frame_a("02-after-login")))
+
+    def await_signin(self, user, grab):
+        """Poll frames until the sign-in form is gone, an error shows under
+        it, or LOGIN_WAIT runs out. The elapsed time is counted from the
+        waits, so a slow OCR only makes the real wait longer."""
+        waited = 0
+        while True:
+            time.sleep(LOGIN_POLL)
+            waited += LOGIN_POLL
+            state, detail = signin_state(user, grab())
+            if state == "gone":
+                self.say(f"sign-in took about {waited}s")
+                return
+            if state == "error":
+                raise StepFail(f"sign-in refused: {detail}")
+            if waited >= LOGIN_WAIT:
+                what = ("sign-in still in progress" if state == "progress"
+                        else "sign-in form still on screen")
+                raise StepFail(f"{what} after {waited}s")
+
+    def await_frame(self, shoot, ok, fail, noun):
+        """Bounded poll for a step that a single frame cannot decide: shoot()
+        a frame every STEP_POLL seconds until ok(frame path) is true, for up to
+        STEP_WAIT seconds. ok may raise StepFail itself to fail at once. The
+        elapsed time is the sum of the waits (slow OCR only lengthens it)."""
+        waited = 0
+        while True:
+            if ok(shoot()):
+                self.say(f"{noun} shown after {waited}s")
+                return
+            if waited >= STEP_WAIT:
+                raise StepFail(f"{fail} after {waited}s")
+            time.sleep(STEP_POLL)
+            waited += STEP_POLL
+
+    def await_text_a(self, name, needle, fail, noun=None):
+        """await_frame on side A's frame: its OCR holds needle."""
+        self.await_frame(lambda: self.frame_a(name),
+                         lambda path: contains(ocr(path), needle),
+                         fail, noun or needle)
 
     def chat_list(self):
         self.click(MENU)
@@ -834,9 +1004,8 @@ class Scenario:
         self.click(GROUP_INVITE)
         self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
         self.click(GROUP_CREATE)
-        time.sleep(10)
-        if not contains(ocr(self.frame_a("03-chat-list")), self.room):
-            raise StepFail("the new room is not in the chat list")
+        self.await_text_a("03-chat-list", self.room,
+                          "the new room is not in the chat list", "room")
 
     def server_domain(self):
         """The domain of the user ids: what the login answer of B says."""
@@ -876,9 +1045,7 @@ class Scenario:
 
     def chat_open(self):
         self.open_room()
-        time.sleep(4)
-        if not contains(ocr(self.frame_a("04-chat")), "scen"):
-            raise StepFail("the room did not open")
+        self.await_text_a("04-chat", "scen", "the room did not open", "chat")
 
     def encrypt(self):
         self.click(MENU)
@@ -917,9 +1084,9 @@ class Scenario:
         self.click_b(B_ACCEPT)
         time.sleep(6)
         self.click_b(B_ROOM)
-        time.sleep(4)
-        if not contains(ocr(self.frame_b("06b-b-chat")), "scen-"):
-            raise StepFail("side B did not open the room")
+        self.await_frame(lambda: self.frame_b("06b-b-chat"),
+                         lambda path: contains(ocr(path), "scen-"),
+                         "side B did not open the room", "B chat")
 
     def b_window(self):
         """Id of side B's window on its display, or None while there is none."""
@@ -953,14 +1120,18 @@ class Scenario:
 
     def b_type_user(self, user):
         """Type the login into B's field; retype when it did not land."""
-        fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
         for attempt in range(3):
             self.b_focus()
+            self.click_b(B_LOGIN_USER)
+            time.sleep(FIELD_FOCUS_SETTLE)
             if attempt:
                 self.xdo("key", "ctrl+a")
             self.type_b(user)
             time.sleep(1)
-            if fold(user) in fold(ocr(self.frame_b("06a-b-login"))):
+            text = ocr(self.frame_b("06a-b-login"))
+            if not login_form_visible(text):
+                raise StepFail("B's sign-in form not on screen")
+            if login_in_text(user, text):
                 return
         raise StepFail("the login is not in the field after 3 tries")
 
@@ -969,16 +1140,24 @@ class Scenario:
         self.b_form()
         self.xdo("key", "ctrl+a")
         self.type_b(self.cfg["STAND_HOMESERVER"].rstrip("/"))
-        self.xdo("key", "Tab")
         self.b_type_user(self.user(self.ub))
         self.b_focus()
-        self.xdo("key", "Tab")
+        if not form_ready_for_secret(self.user(self.ub), ocr(
+                self.frame_b("06b-b-form-filled"), lang="rus+eng")):
+            raise StepFail(SECRET_REFUSED)
+        self.click_b(B_LOGIN_PASSWORD)
+        time.sleep(FIELD_FOCUS_SETTLE)
+        self.type_b(PROBE)
+        time.sleep(1)
+        if not password_field_took_probe(self.user(self.ub), ocr(
+                self.frame_b("06c-b-probe"), lang="rus+eng")):
+            raise StepFail(PROBE_REFUSED)
+        self.xdo("key", "BackSpace")
         self.xdo("type", "--delay", "25", "--file", "-", stdin=self.secret(self.ub))
         self.xdo("key", "Return")
-        if not poll(lambda: not login_form_visible(
-                ocr(self.frame_b("06-login-gone"))),
-                B_FORM_WAIT, 1, sleep=time.sleep):
-            raise StepFail("the sign-in form is still on screen after the login")
+        self.await_signin(self.user(self.ub),
+                          lambda: ocr(self.frame_b("06-login-gone"),
+                                      lang="rus+eng"))
 
     def recv_ba(self):
         # A's client learns that B joined only from B's first message, so B
@@ -1005,10 +1184,8 @@ class Scenario:
         time.sleep(1)
         self.type_a(" v1")
         self.gi("key", "Enter")
-        time.sleep(4)
-        text = ocr(self.frame_a("09-edit-a"))
-        if not contains(text, "to edit v1"):
-            raise StepFail("the edited text is not shown")
+        self.await_text_a("09-edit-a", "to edit v1",
+                          "the edited text is not shown", "edit")
         if not self.wait_text(self.frame_b, "09b-edit-b", "to edit v1"):
             raise StepFail("B did not show the edit")
 
@@ -1030,10 +1207,10 @@ class Scenario:
         self.click(MENU)
         time.sleep(1)
         self.click(MENU_SETTINGS)
-        time.sleep(3)
         # the run's unique suffix: OCR misreads the underscores of the full name
-        if not contains(ocr(self.frame_a("11-settings")), self.ua):
-            raise StepFail("the settings page does not show the account")
+        self.await_text_a("11-settings", self.ua,
+                          "the settings page does not show the account",
+                          "settings")
         self.click(BACK)
         time.sleep(2)
 
@@ -1041,21 +1218,28 @@ class Scenario:
         self.gi("close", "barechat")
         time.sleep(4)
         self.start_app()
-        text = ocr(self.frame_a("12-restart"))
-        if login_form_visible(ocr(os.path.join(self.out,
-                                f"12-restart-{self.run}.png"),
-                                (0, 40, 1280, 665))):
-            raise StepFail("the sign-in form after the restart")
-        if not contains(text, self.room):
-            raise StepFail("the room is not in the list after the restart")
+        def room_listed(path):
+            if login_form_visible(ocr(path, (0, 40, 1280, 665))):
+                raise StepFail("the sign-in form after the restart")
+            return contains(ocr(path), self.room)
+        self.await_frame(lambda: self.frame_a("12-restart"), room_listed,
+                         "the room is not in the list after the restart",
+                         "room after restart")
 
     def restart_history(self):
         self.open_room()
-        time.sleep(4)
-        text = ocr(self.frame_a("12b-history"))
-        for needle in ("hello from b", "hello from a"):
-            if not contains(text, needle):
-                raise StepFail(f"history after the restart lacks: {needle}")
+        needles = ("hello from b", "hello from a")
+        seen = []
+
+        def both(path):
+            text = ocr(path)
+            seen[:] = [n for n in needles if not contains(text, n)]
+            return not seen
+        try:
+            self.await_frame(lambda: self.frame_a("12b-history"), both,
+                             "history", "history")
+        except StepFail:
+            raise StepFail(f"history after the restart lacks: {seen[0]}")
 
     def api(self, method, path, token=None, body=None):
         """One call of the client API as a plain HTTP request -> parsed JSON."""

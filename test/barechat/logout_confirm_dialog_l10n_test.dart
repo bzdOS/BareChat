@@ -50,6 +50,11 @@ void main() {
     // l10n loads each locale through a deferred library; that load needs
     // real async, which the fake-async test zone never provides.
     await tester.runAsync(() => L10n.delegate.load(locale));
+    // The "more" menu has grown past the default 800x600 surface, which
+    // pushed the Logout entry off-screen; use a tall viewport.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(app(locale));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chatlist_popup_room_options')));

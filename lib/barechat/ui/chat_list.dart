@@ -280,7 +280,7 @@ abstract class BCChatListState extends State<BCChatList>
       final aUnread = _isUnread(a) ? 1 : 0;
       final bUnread = _isUnread(b) ? 1 : 0;
       if (aUnread != bUnread) return bUnread - aUnread;
-      final byTime = b.latestEventTime.compareTo(a.latestEventTime);
+      final byTime = b.sortTime.compareTo(a.sortTime);
       if (byTime != 0) return byTime;
       return x.$1.compareTo(y.$1);
     });

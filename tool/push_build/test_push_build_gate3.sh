@@ -46,6 +46,7 @@ printf 'echo "OK guest_release: sha=abc"\n' > "$T/winbuild.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
 export PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" PB_SPARE_CMD="bash $T/fed.sh"
+printf 'x\n' > "$T/stand.acc"; export STAND_ACCOUNTS_FILE="$T/stand.acc"   # the Windows step needs a readable stand accounts file
 export PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn.sh"
 unset PB_REQUIRED_PLATFORMS PB_LINUX PB_WINDOWS
 reset() { rm -f "$T/hub" "$T/lbuild_fail" "$T/ping_fail"; }

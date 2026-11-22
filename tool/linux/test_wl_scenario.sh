@@ -44,6 +44,9 @@ S
 w grim <<S
 #!/bin/sh
 f="$tmp/fix/\$(basename "\$1" .png)"
+if [ -f "\$f.late" ] && [ -f "\$f.seen" ]; then f="\$f.late"; fi
+[ -f "\$f.late" ] && : >"\$f.seen"
+if [ -f "\$f.search" ] && [ "\$(grep -o -F "$ROOM" "$tmp/stdin" 2>/dev/null | wc -l)" -ge "\$(cat "$tmp/search_min")" ]; then f="\$f.search"; fi
 if [ -f "\$f" ]; then sed "s/@ROOM@/$ROOM/g; s/@RUN@/$RUN/g" "\$f" >"\$1"; else echo unknown-screen >"\$1"; fi
 S
 w magick <<'S'
@@ -124,13 +127,17 @@ cat >"$tmp/leftover.py" <<'S'
 print("LEFTOVER: none")
 S
 chmod +x "$tmp/peer" "$tmp/accounts"
+echo 999999 >"$tmp/search_min"
 # --- frame fixtures: what each frame of a good run shows ---
 f() { printf '%s\n' "$2" >"$tmp/fix/$1"; }
 good_fixtures() {
   f 01-start-a "вход в barechat имя пользователя"
   f 02-login-a "чаты поиск комнат"
-  f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания @ROOM@ принять"
-  f 04-list-a "чаты поиск комнат @ROOM@ принять"
+  f 03-search-a "чаты поиск комнат"
+  # the filtered list as on the real stand: the room digits are in the search field, in the
+  # '1 комната соответствует' line and in the row title; the Accept button is under the row
+  f 03-invite-a "чаты поиск комнат приглашения @ROOM@ 1 комната соответствует @ROOM@ принять отклонить"
+  f 04-list-a "чаты поиск комнат @ROOM@ 1 комната соответствует @ROOM@ принять"
   f 05-chat-a "@ROOM@ не защищена сквозным шифрованием сообщение..."
   f 06-chat-room-state "@ROOM@ не защищена сквозным шифрованием сообщение..."
   f typed-a_to_b "сообщение hello-from-a-@RUN@"
@@ -181,6 +188,12 @@ t fixed_pair_used bash -c 'grep -q "^accounts get fixa" "$0" && grep -q "^accoun
 t room_per_run grep -q "^peer create .* scn-$RUN " "$ev"
 t peer_password_stdin grep -q "$SECRET" "$tmp/peer.stdin"
 t no_secret_in_table bash -c '! grep -rq "$0" "$1"' "$SECRET" "$tmp/out1"
+# clicks on the filtered list: the stub OCR puts word number i at x=(i*70+30)/2
+click_xs="$(grep -o 'cursor set [0-9]* ' "$ev" | cut -d' ' -f3 | tr '\n' ' ')"
+# join_a presses the Accept button (word 10 of 03-invite-a: x=365), not a row found by digits
+t join_clicks_accept_button test "$(echo $click_xs | cut -d' ' -f2)" = 365
+# opening the joined room takes the LOWEST digit match (row title, word 8 of 04-list-a: x=295), not the search field
+t open_clicks_lowest_room_match test "$(echo $click_xs | cut -d' ' -f3)" = 295
 t typed_a_message grep -q "hello-from-a-$RUN" "$tmp/stdin"
 # tokens: none left in the run dir, each logged-in session logged out, no token text in the run dir
 tok_clean() { # tok_clean <outdir> <ev>: no .tok* file, no token text, a logout per login on a token path that is gone
@@ -203,6 +216,28 @@ t trap_swept_app none_alive "$tmp/app.pids"
 t no_stop_before_failure bash -c '! grep -q "^stop.sh" "$0"' "$ev"
 t tokens_cleaned_after_fail tok_clean "$tmp/out2" "$ev"
 t logout_for_both_tokens_on_fail test "$(grep -c '^peer logout ' "$ev")" = 2
+# ---- 2b: the room is missing from the first frame after the restart and shows in a later one ----
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late; : >"$ev"
+f 09-restart-a "чаты поиск комнат"; f 09-restart-a.late "чаты поиск комнат @ROOM@"
+last2b="$(run_scn "$tmp/out2b")"; tbl2b="$(ls -d "$tmp"/out2b/scn-*/steps.tsv | head -1)"
+t late_room_passes test "${last2b%% *}" = "SCENARIO:" -a "$(printf '%s' "$last2b" | grep -c 'FAIL')" = 0
+t late_room_delay_in_note bash -c 'grep -q "^restart_a	OK.*room shown after [1-9][0-9]*s" "$0"' "$tbl2b"
+# ---- 2c: the room never shows: fail only after the wait, naming the step ----
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late; : >"$ev"
+f 09-restart-a "чаты поиск комнат"
+last2c="$(run_scn "$tmp/out2c")"
+t absent_room_fails test "${last2c%% table=*}" = "SCENARIO: FAIL step=restart_a"
+t absent_room_reason bash -c 'grep -q "^restart_a	FAIL.*not shown within [1-9][0-9]*s" "$0"' "$(ls -d "$tmp"/out2c/scn-*/steps.tsv | head -1)"
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late
+# ---- 2d: the room is below unread rooms and shows only after typing into the search field ----
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp"/fix/*.search; : >"$ev"; base2d="$(grep -o -F "$ROOM" "$tmp/stdin" 2>/dev/null | wc -l)"; echo $((base2d + 2)) >"$tmp/search_min"
+f 09-restart-a "чаты поиск комнат scn-0001 scn-0002"; f 09-restart-a.search "чаты поиск комнат @ROOM@"
+last2d="$(run_scn "$tmp/out2d")"; tbl2d="$(ls -d "$tmp"/out2d/scn-*/steps.tsv | head -1)"
+t search_only_room_passes test "${last2d%% table=*}" = "SCENARIO: OK steps=13"
+t search_only_room_note bash -c 'grep -q "^restart_a	OK.*found through search" "$0"' "$tbl2d"
+t search_types_room_after_restart test "$(grep -o -F "$ROOM" "$tmp/stdin" | wc -l)" -ge $((base2d + 2))
+rm -f "$tmp"/fix/*.search; echo 999999 >"$tmp/search_min"
+good_fixtures
 # ---- 3: dies while the server is down: it must be started again ----
 good_fixtures; f 11-net-down "ничего не показано"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last3="$(run_scn "$tmp/out3")"
@@ -259,5 +294,56 @@ last9="$(run_scn "$tmp/out9")"
 t decline_called_with_own_room bash -c 'grep -q "^peer decline-old .*/a scn-'"$RUN"'$" "$0"' "$ev"
 t decline_before_create bash -c 'grep -n "^peer decline-old\|^peer create" "$0" | cut -d: -f2 | cut -d" " -f2 | tr "\n" " " | grep -q "^decline-old create $"' "$ev"
 t decline_count_in_note bash -c 'grep -q "^invite_a	OK.*leftover invites of A: declined 5" "$0"' "$(ls -d "$tmp"/out9/scn-*/steps.tsv | head -1)"
+
+# ---- 10: the run's room is found through the app's search field, not the first viewport ----
+t search_types_run_room bash -c 'grep -q "scn-'"$RUN"'" "$0"' "$tmp/stdin"
+t search_clicks_field_before_invite_wait bash -c 'grep -c "^swaymsg .*cursor press" "$0" | grep -qv "^0$"' "$ev"
+# ---- 11: decline-old against a stub homeserver: the reported count is real and a survivor is a failure ----
+cat >"$tmp/hs11.py" <<'S'
+import http.server, json, sys
+mode = sys.argv[2]
+left = set()
+inv = {"!o1:x": "scn-111", "!o2:x": "lite-222", "!k:x": "scn-keep", "!f:x": "other-room"}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, js):
+        b = json.dumps(js).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        out = {}
+        for r, n in inv.items():
+            if r in left: continue
+            out[r] = {"invite_state": {"events": [{"type": "m.room.name", "content": {"name": n}}]}}
+        self._send({"rooms": {"invite": out}})
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0)); self.rfile.read(n)
+        if mode == "ok":
+            left.add(self.path.split("/rooms/")[1].split("/")[0].replace("%21", "!").replace("%3A", ":"))
+        self._send({})
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+S
+echo tok >"$tmp/tok11"
+for m in ok stuck; do
+  p11=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+  python3 "$tmp/hs11.py" "$p11" $m & srv11=$!; sleep 1
+  eval "r11_$m=\"\$(WL_HS_URL=http://127.0.0.1:$p11 python3 "$dir/wl_peer.py" decline-old "$tmp/tok11" scn-keep 2>&1)\"; rc11_$m=\$?"
+  kill $srv11; wait $srv11 2>/dev/null
+done
+t decline_real_count_ok bash -c 'echo "$0" | grep -q "^declined 2"' "$r11_ok"
+t decline_ok_reports_none_remaining bash -c 'echo "$0" | grep -q "remaining 0"' "$r11_ok"
+t decline_survivor_fails bash -c '[ "$0" != 0 ]' "$rc11_stuck"
+t decline_survivor_named bash -c 'echo "$0" | grep -q "still pending"' "$r11_stuck"
+
+# ---- 12: the composer hint is faint and OCR misses it; the unique message text is the proof ----
+good_fixtures
+f 07-b-to-a "hello-from-b-@RUN@ 1 сообщ."
+f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ 2 сообщ."
+f 14-recv-after "after-outage-b-@RUN@ 3 сообщ."
+: >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last12="$(run_scn "$tmp/out12")"
+t no_hint_ocr_still_passes test "${last12%% table=*}" = "SCENARIO: OK steps=13"
+# and a frame without the message is still not a pass, hint or no hint
+good_fixtures; f 07-b-to-a "сообщение"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last12b="$(run_scn "$tmp/out12b")"
+t no_message_fails_b_to_a test "${last12b%% table=*}" = "SCENARIO: FAIL step=b_to_a"
 
 fin

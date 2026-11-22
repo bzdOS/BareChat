@@ -27,7 +27,7 @@ class RoomStore {
 
   List<BCRoom> get rooms {
     final list = _rooms.values.toList();
-    list.sort((a, b) => b.latestEventTime.compareTo(a.latestEventTime));
+    list.sort((a, b) => b.sortTime.compareTo(a.sortTime));
     return list;
   }
 
@@ -147,8 +147,19 @@ class RoomStore {
           isFavourite: room.isFavourite,
           isLowPriority: room.isLowPriority,
           isArchived: room.isArchived,
-          latestEvent: room.latestEvent,
-          latestEventTime: room.latestEventTime,
+          // A tick reporting no cached last event (empty SDK cache after a
+          // restart) says nothing: keep the preview hydrated from the local
+          // timeline instead of erasing it and sinking the room.
+          latestEvent: (room.latestEvent == null && room.latestEventTime == 0)
+              ? existing.latestEvent
+              : room.latestEvent,
+          latestEventTime:
+              (room.latestEvent == null && room.latestEventTime == 0)
+                  ? existing.latestEventTime
+                  : room.latestEventTime,
+          joinedAtTime: room.joinedAtTime > 0
+              ? room.joinedAtTime
+              : existing.joinedAtTime,
           memberCount: room.memberCount,
           typingUserIds: room.typingUserIds,
           spaceChildren: room.spaceChildren,

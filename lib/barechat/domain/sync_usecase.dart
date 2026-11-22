@@ -69,7 +69,30 @@ typedef _PendingMessage = ({
 /// blocks on a long-running FFI call.
 ///
 /// Incremental batches are merged into [RoomStore]; [rooms] is the merged list.
+/// Restart-path ordering diagnostics: one line per room (at most 40) giving the
+/// last 6 characters of the room id, the sort inputs and whether a preview
+/// exists. No user ids, names or message bodies. Format:
+/// `BCSORT <stage> <idsuffix> let=<latestEventTime> join=<joinedAtTime> ev=<null|set>`
+@visibleForTesting
+List<String> restartSortLines(String stage, List<BCRoom> rooms) {
+  final out = <String>[];
+  for (final r in rooms.take(40)) {
+    final sfx = r.id.length > 6 ? r.id.substring(r.id.length - 6) : r.id;
+    final ev = r.latestEvent == null ? 'null' : 'set';
+    out.add('BCSORT $stage $sfx let=${r.latestEventTime} '
+        'join=${r.joinedAtTime} ev=$ev');
+  }
+  return out;
+}
+
+void _logRestartSort(String stage, List<BCRoom> rooms) {
+  for (final l in restartSortLines(stage, rooms)) {
+    debugPrint(l);
+  }
+}
+
 class SyncUseCase {
+  bool _firstMergeLogged = false;
   final MatrixBackend _backend;
   final String Function(String mxc)? _resolveMxc;
 
@@ -416,6 +439,7 @@ class SyncUseCase {
       final cached = await _backend.getRooms();
       if (cached.isEmpty || !store.isEmpty) return;
       store.merge(cached);
+      _logRestartSort('seed', store.rooms);
       // Empty nextBatch: this is not a sync response and carries no token.
       // Nothing persists BCSyncResult.nextBatch (it is read only by this
       // file's own poll loop), so this cannot corrupt a saved sync position.
@@ -445,6 +469,7 @@ class SyncUseCase {
         }
       } catch (_) {}
     }
+    _logRestartSort('hydrated', store.rooms);
   }
 
   /// User-configurable "sync check interval" (default 1s, matching prior
@@ -523,6 +548,10 @@ class SyncUseCase {
           await _autoAcceptInvites(result.rooms);
           // Merge incremental updates into the full list.
           store.merge(result.rooms);
+          if (!_firstMergeLogged) {
+            _firstMergeLogged = true;
+            _logRestartSort('merge1', store.rooms);
+          }
           if (_updatesBadge) _updateBadge();
         }
         // Emit on every successful poll (not just when rooms changed) so

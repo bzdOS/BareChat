@@ -163,6 +163,15 @@ class BCRoom {
   final String? fullyRead;
   final BCEvent? latestEvent;
   final int latestEventTime;
+
+  /// Server timestamp of the user's own membership event in this room (its
+  /// creation or join), 0 when unknown. Only the ordering fallback for a room
+  /// with no cached last event; see [sortTime].
+  final int joinedAtTime;
+
+  /// The chat-list ordering key: the last event's time, else the time the
+  /// user became a member (a room just created or joined has no message yet).
+  int get sortTime => latestEventTime > 0 ? latestEventTime : joinedAtTime;
   final int memberCount;
   final List<String> typingUserIds;
   bool isMuted = false;
@@ -246,6 +255,7 @@ class BCRoom {
     this.fullyRead,
     this.latestEvent,
     this.latestEventTime = 0,
+    this.joinedAtTime = 0,
     this.memberCount = 0,
     this.typingUserIds = const [],
     this.newEvents = const [],
@@ -288,6 +298,7 @@ class BCRoom {
           ? BCEvent.fromJson(json['latest_event'] as Map<String, dynamic>)
           : null,
       latestEventTime: (json['latest_event_time'] as num?)?.toInt() ?? 0,
+      joinedAtTime: (json['joined_at'] as num?)?.toInt() ?? 0,
       memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
       typingUserIds:
           (json['typing_user_ids'] as List?)?.cast<String>() ?? const [],
@@ -328,6 +339,7 @@ class BCRoom {
     bool? isArchived,
     BCEvent? latestEvent,
     int? latestEventTime,
+    int? joinedAtTime,
     int? memberCount,
     List<String>? typingUserIds,
     List<String>? spaceChildren,
@@ -365,6 +377,7 @@ class BCRoom {
       fullyRead: fullyRead,
       latestEvent: latestEvent ?? this.latestEvent,
       latestEventTime: latestEventTime ?? this.latestEventTime,
+      joinedAtTime: joinedAtTime ?? this.joinedAtTime,
       memberCount: memberCount ?? this.memberCount,
       typingUserIds: typingUserIds ?? this.typingUserIds,
       newEvents: newEvents ?? const [],
