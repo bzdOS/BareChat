@@ -88,10 +88,13 @@ RUN_AFTER_FAILURE = ("e2ee_reaction_withdraw",)
 FW_PREFIX = "bc-scn-"   # prefix of the one guest firewall rule of a run
 
 # Screen points of the guest (1280x720), measured on the release window.
+MENU_MIN_X = 640            # the menu is a popup in the right half
 MENU = (1232, 67)            # three-dot menu, top right
-MENU_NEW_GROUP = (1100, 191)
-MENU_SETTINGS = (1064, 503)
-MENU_LOGOUT = (1070, 615)
+# overflow-menu items are found on a frame by their Russian label (l10n keys
+# chatListNewGroupMenuItem, settings, logout in lib/l10n/intl_ru.arb)
+MENU_NEW_GROUP_LABEL = "Новая группа"
+MENU_SETTINGS_LABEL = "Настройки"
+MENU_LOGOUT_LABEL = "Выйти"
 LOGOUT_CONFIRM = (710, 393)
 LOGIN_SERVER = (895, 227)
 # Username and password fields of the same form, measured on a real 1280x720
@@ -130,12 +133,14 @@ PEER_BUBBLE = (330, 207)     # first message of the room, written by side B
 BUBBLE_REPLY = (413, 140)    # reply icon of the toolbar that opens on it
 # Screen points of side B (Linux, 1280x800).
 B_SEARCH = (640, 104)
-B_ACCEPT = (352, 243)
-B_ROOM = (400, 207)
+# B_ACCEPT (inline "Принять" of the search result row) and B_ROOM (the row's
+# room name) were measured on frame 06-b-invite of run 20261122T184644Z.
+B_ACCEPT = (152, 223)
+B_ROOM = (165, 193)
 B_COMPOSER = (640, 688)
 # Measured on frame 06a-b-login of run 20261122T180137Z (1280x720): username
 # box x 701-1089 y 269-315, password box x 701-1089 y 329-383, centres below.
-# B_SEARCH/B_ACCEPT/B_ROOM/B_COMPOSER above were NOT re-measured (no frame).
+# B_COMPOSER above was NOT re-measured (no frame); B_SEARCH is confirmed working.
 B_LOGIN_USER = (895, 292)
 B_LOGIN_PASSWORD = (895, 356)
 B_START_WAIT = 30            # seconds side B's window may take to appear
@@ -546,17 +551,47 @@ def find_reaction_chip(path):
 # END_FIND_REACTION_CHIP
 
 
+# CONTRACT: tesseract tsv text (scale 2) -> [(line key, text, x0, y0, x1, y1)]
+#   of every word, in screen pixels
+def tsv_words(tsv):
+    out = []
+    for line in tsv.splitlines()[1:]:
+        f = line.split("\t")
+        if len(f) < 12 or not f[11].strip():
+            continue
+        try:
+            x, y, w, h = (int(f[i]) for i in (6, 7, 8, 9))
+            key = tuple(int(f[i]) for i in (1, 2, 3, 4))
+        except ValueError:
+            continue
+        out.append((key, f[11], x // 2, y // 2, (x + w) // 2, (y + h) // 2))
+    return out
+
+
 # CONTRACT: tesseract tsv text (scale 2), room name -> y on the screen of the
 #   middle of the first word holding the name, or None
 def row_y_from_tsv(tsv, name):
-    for line in tsv.splitlines()[1:]:
-        f = line.split("\t")
-        if len(f) < 12 or name.lower() not in f[11].lower():
-            continue
-        try:
-            return (int(f[7]) + int(f[9]) // 2) // 2
-        except ValueError:
-            continue
+    for _, text, _, y0, _, y1 in tsv_words(tsv):
+        if name.lower() in text.lower():
+            return (y0 + y1) // 2
+    return None
+
+
+# CONTRACT: tesseract tsv text (scale 2), label, min x -> (x, y) centre on the
+#   screen of the words of the label (consecutive, one line, case folded,
+#   right of min x), or None
+def label_centre_from_tsv(tsv, label, min_x=0):
+    need = [w.lower() for w in label.split()]
+    words = [w for w in tsv_words(tsv) if w[2] >= min_x]
+    for i in range(len(words) - len(need) + 1):
+        run = words[i:i + len(need)]
+        if all(r[0] == run[0][0] for r in run) and \
+                [r[1].lower().strip(".,:;") for r in run] == need:
+            x0 = min(r[2] for r in run)
+            x1 = max(r[4] for r in run)
+            y0 = min(r[3] for r in run)
+            y1 = max(r[5] for r in run)
+            return ((x0 + x1) // 2, (y0 + y1) // 2)
     return None
 
 
@@ -909,9 +944,7 @@ class Scenario:
         if not login_form_visible(body):   # an old session: sign out like a user
             self.click(BACK)   # a left-over run may sit inside a room
             time.sleep(2)
-            self.click(MENU)
-            time.sleep(1)
-            self.click(MENU_LOGOUT)
+            self.click_menu_item(MENU_LOGOUT_LABEL)
             time.sleep(1.5)
             self.click(LOGOUT_CONFIRM)
             time.sleep(5)
@@ -995,9 +1028,7 @@ class Scenario:
                          fail, noun or needle)
 
     def chat_list(self):
-        self.click(MENU)
-        time.sleep(1)
-        self.click(MENU_NEW_GROUP)
+        self.click_menu_item(MENU_NEW_GROUP_LABEL)
         time.sleep(2)
         self.click(GROUP_NAME)
         self.type_a(self.room)
@@ -1024,6 +1055,31 @@ class Scenario:
                 except Exception as exc:
                     self.say(f"domain api logout: {exc}")
         return self.domain
+
+    def tsv_a(self, path):
+        """Tesseract TSV of a frame of side A, scale 2, Russian and English."""
+        from PIL import Image
+        img = Image.open(path).convert("L")
+        big = path + ".tsv.png"
+        try:
+            img.resize((img.width * 2, img.height * 2)).save(big)
+            res = subprocess.run(["tesseract", big, "-", "-l", "rus+eng",
+                                  "--psm", "11", "tsv"],
+                                 capture_output=True, text=True, timeout=120)
+        finally:
+            if os.path.exists(big):
+                os.unlink(big)
+        return res.stdout
+
+    def click_menu_item(self, label):
+        """Open the overflow menu, find the item on a frame by its label."""
+        self.click(MENU)
+        time.sleep(1)
+        centre = label_centre_from_tsv(self.tsv_a(self.frame_a("11a-menu")),
+                                       label, MENU_MIN_X)
+        if centre is None:
+            raise StepFail(f"menu item {label} not found")
+        self.click(centre)
 
     def open_room(self):
         """Click the row of the scenario room, found in the frame by its name."""
@@ -1081,11 +1137,23 @@ class Scenario:
         self.type_b(self.room)
         time.sleep(2.5)
         self.frame_b("06-b-invite")
+        self.b_accept_and_open()
+
+    def b_accept_and_open(self):
+        """Accept the invite, wait until it is gone, open the room: the chat
+        view shows the composer hint and no invite button."""
         self.click_b(B_ACCEPT)
-        time.sleep(6)
+        self.await_frame(lambda: self.frame_b("06a-b-accepted"),
+                         lambda path: not contains(
+                             ocr(path, lang="rus+eng"), "принять"),
+                         "side B invite was not accepted", "invite gone")
         self.click_b(B_ROOM)
-        self.await_frame(lambda: self.frame_b("06b-b-chat"),
-                         lambda path: contains(ocr(path), "scen-"),
+
+        def in_chat(path):
+            text = ocr(path, lang="rus+eng")
+            return contains(text, "сообщение") and \
+                not contains(text, "принять")
+        self.await_frame(lambda: self.frame_b("06b-b-chat"), in_chat,
                          "side B did not open the room", "B chat")
 
     def b_window(self):
@@ -1204,9 +1272,7 @@ class Scenario:
     def settings(self):
         self.click(BACK)
         time.sleep(2)
-        self.click(MENU)
-        time.sleep(1)
-        self.click(MENU_SETTINGS)
+        self.click_menu_item(MENU_SETTINGS_LABEL)
         # the run's unique suffix: OCR misreads the underscores of the full name
         self.await_text_a("11-settings", self.ua,
                           "the settings page does not show the account",
