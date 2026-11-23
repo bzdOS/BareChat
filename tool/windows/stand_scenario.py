@@ -111,6 +111,8 @@ LOGIN_FIELD_NAMES = {"server": "homeserver", "user": "username",
                      "password": "password"}
 PARK_POINT = (200, 400)   # empty page area: the pointer leaves the form
 FOCUS_TRIES = 3
+TYPE_TRIES = 2   # typing + read-back rounds of type_and_verify
+GROUP_NOT_CREATED = "; the group was not created"
 FOCUS_MIN_BLUE = 50   # focused field border: blue exceeds red by this much
 PROBE = "x"   # one harmless character typed to prove the password focus
 PROBE_REFUSED = "password field not focused; password not typed"
@@ -894,6 +896,88 @@ def field_has_text(path, box, text):
     return len(digits) >= 4 and digits in re.sub(r"\D", "", got)
 
 
+# the composer is a grey pill, no border, on a 249 page: 226 when idle (frame
+# s06-b_join-fail), 217 when it has the focus (frame s08-send_ab-fail of run
+# 20261123T053326Z, where a peer bubble sat 18 px above it)
+COMPOSER_FILLS = (226, 217)
+COMPOSER_MIN_WIDTH = 300
+
+
+# CONTRACT: png path -> (x0, y0, x1, y1) of the message composer pill: the
+#   lowest block, in the lower part of the window, of rows in which the pill
+#   grey (226, neutral) covers most of a span 300 px or more wide (typed text
+#   and the hint interrupt the fill, they do not end the block). None when no
+#   such block is on the frame.
+def find_composer(path):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    gray = img.convert("L")
+    top, bottom, x0, x1 = 540, 665, 250, 1100
+    rows = []
+    for y in range(top, bottom):
+        xs = [x for x in range(x0, x1)
+              if min(abs(gray.getpixel((x, y)) - f)
+                     for f in COMPOSER_FILLS) <= 4
+              and max(img.getpixel((x, y))) - min(img.getpixel((x, y))) <= 4]
+        if not xs:
+            continue
+        clusters, cur = [], [xs[0]]   # icons beside the pill are 20+ px away
+        for x in xs[1:]:
+            if x - cur[-1] > 14:
+                clusters.append(cur)
+                cur = []
+            cur.append(x)
+        clusters.append(cur)
+        xs = max(clusters, key=lambda c: c[-1] - c[0])
+        if len(xs) >= 150 and xs[-1] - xs[0] >= COMPOSER_MIN_WIDTH \
+                and len(xs) >= 0.6 * (xs[-1] - xs[0]):
+            rows.append((y, xs[0], xs[-1]))
+    if rows:   # a grey bubble just above has another left edge than the pill
+        rows = [r for r in rows if abs(r[1] - rows[-1][1]) <= 30]
+    blocks, cur = [], []
+    for r in rows:
+        if cur and r[0] - cur[-1][0] > 24:   # a band of text rows is a gap
+            blocks.append(cur)
+            cur = []
+        cur.append(r)
+    if cur:
+        blocks.append(cur)
+    # the composer ends at the window's bottom edge (y 657 of 665), a bubble
+    # of the same grey higher up does not
+    blocks = [b for b in blocks if 25 <= b[-1][0] - b[0][0] + 1 <= 80
+              and b[-1][0] >= 640]
+    if not blocks:
+        return None
+    b = blocks[-1]
+    # the median edges: a few rows reach a neighbouring icon or the watermark
+    med = lambda v: sorted(v)[len(v) // 2]
+    return (med([r[1] for r in b]), b[0][0], med([r[2] for r in b]),
+            b[-1][0] + 1)
+
+
+# CONTRACT: png path -> composer box; StepFail when the frame has none
+def composer_box(path):
+    box = find_composer(path)
+    if box is None:
+        raise StepFail("message composer not found on the frame")
+    return box
+
+
+# CONTRACT: png path, field box -> True when dark dots (a masked secret) are
+#   in the lower part of the field. Never OCR: the pixels are only counted.
+def field_has_secret(path, box):
+    from PIL import Image
+    img = Image.open(path).convert("L")
+    x0, y0, x1, y1 = box
+    top = y0 + (y1 - y0) * 4 // 10   # the floated label is above this
+    crop = img.crop((x0 + 12, top, x1 - 40, y1 - 4))
+    dark = sum(crop.histogram()[:90])
+    return dark >= SECRET_MIN_DARK
+
+
+SECRET_MIN_DARK = 60   # eight dots are far above this, an empty field is 0
+
+
 # CONTRACT: field box -> (x, y) centre
 def field_centre(box):
     return (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
@@ -970,6 +1054,31 @@ def word_centre_from_tsv(tsv, name):
         if name.lower() in text.lower():
             return ((x0 + x1) // 2, (y0 + y1) // 2)
     return None
+
+
+# With a room search on, side B's list shows the room name three times: in the
+# search field (y about 103), in the line "1 комната соответствует «name»" (y
+# about 163) and as the row title (y about 194); measured on frame 06e-b-rows
+# of run 20261123T045710Z. The search field lies above this y.
+B_ROW_MIN_Y = 125
+MATCH_HINT_WORDS = ("соответству", "matches")
+
+
+# CONTRACT: tesseract tsv text (scale 2), room name, min y -> (x, y) centre on
+#   the screen of the row title: a word that IS the name (case folded, «»
+#   quotes and punctuation stripped), with its top at or below min_y, on a line
+#   that holds no match-hint word. The lowest such word, or None.
+def room_title_centre(tsv, name, min_y=B_ROW_MIN_Y):
+    strip = lambda s: re.sub(r"^[\W_]+|[\W_]+$", "", s.lower())
+    words = tsv_words(tsv)
+    hint_lines = {key for key, text, *_ in words
+                  if any(h in text.lower() for h in MATCH_HINT_WORDS)}
+    found = [w for w in words if strip(w[1]) == strip(name)
+             and w[3] >= min_y and w[0] not in hint_lines]
+    if not found:
+        return None
+    _, _, x0, y0, x1, y1 = max(found, key=lambda w: w[3])
+    return ((x0 + x1) // 2, (y0 + y1) // 2)
 
 
 # CONTRACT: lower-cased OCR text of side B's list -> True while a filter chip
@@ -1328,17 +1437,63 @@ class Scenario:
     def focus_field(self, name, names, frame_name):
         """Click the field of a fresh frame and confirm on another fresh frame
         that it took focus; click again up to FOCUS_TRIES times, then fail."""
+        self.verify_focus(f"{LOGIN_FIELD_NAMES[name]} field",
+                          lambda p: find_login_fields(p, names)[name],
+                          frame_name)
+
+    def verify_focus(self, label, locate, frame_name, tail="", focused=None):
+        """The one focus step of every input: locate(frame path) gives the
+        field box on a fresh frame, click its centre, confirm the focus colour
+        on another fresh frame; click again up to FOCUS_TRIES times, then fail
+        naming the field. Frames: <frame_name>-pre and <frame_name>-<n>."""
         for attempt in range(FOCUS_TRIES):
-            fields = find_login_fields(self.frame_a(f"{frame_name}-pre"),
-                                       names)
-            self.click(field_centre(fields[name]))
+            box = locate(self.frame_a(f"{frame_name}-pre"))
+            self.click(field_centre(box))
             time.sleep(FIELD_FOCUS_SETTLE)
             shot = self.frame_a(f"{frame_name}-{attempt + 1}")
-            fields = find_login_fields(shot, names)
-            if field_focused(shot, fields[name]):
-                return fields
-        raise StepFail(f"{LOGIN_FIELD_NAMES[name]} field did not take focus "
-                       f"after {FOCUS_TRIES} clicks")
+            if (focused or field_focused)(shot, locate(shot)):
+                return
+        raise StepFail(f"{label} did not take focus after {FOCUS_TRIES} "
+                       f"clicks{tail}")
+
+    def type_and_verify(self, label, locate, text, frame_name, typed_frame,
+                        mismatch, tail="", secret=False, tries=TYPE_TRIES,
+                        click=True, expect=None, focused=None):
+        """The one typing step of an input: focus the field (verify_focus),
+        type, read the field back on a fresh frame and compare it with text.
+        A mismatch selects all and types again, up to `tries` times, then
+        StepFail with `mismatch`. A secret is judged only by dots being in the
+        field (field_has_secret): it is never read by OCR nor put in a message.
+        Nothing is typed unless the focus is confirmed. click=False keeps the
+        focus the caller has (an edit box opened by a key): no click, and the
+        text read back is `expect` (the whole field after the typing), which
+        is also what a retry types after Ctrl+A. `focused` replaces the
+        focus-colour test for a field that has none."""
+        for attempt in range(tries):
+            if click:
+                self.verify_focus(label, locate, frame_name, tail, focused)
+            if attempt:
+                self.gi("key", "Ctrl+A")   # replace what the lost typing left
+            self.type_a(expect if attempt and expect is not None else text)
+            time.sleep(FIELD_FOCUS_SETTLE)
+            shot = self.frame_a(typed_frame)
+            box = locate(shot)
+            if (field_has_secret(shot, box) if secret else
+                    field_has_text(shot, box, text if expect is None
+                                   else expect)):
+                return
+        raise StepFail(mismatch)
+
+    def type_composer(self, text, click=True, expect=None):
+        """Type into the message composer and prove it before Enter: the box
+        is found on a fresh frame (composer_box; StepFail if it is not on the
+        frame, nothing is typed blind), the text is read back, and a mismatch
+        is retyped. The composer has no focus colour, so the read-back is the
+        proof that the typing landed."""
+        self.type_and_verify(
+            "composer", composer_box, text, "composer-focus", "composer-typed",
+            "the typed text is not in the message composer; nothing was sent",
+            click=click, expect=expect, focused=lambda p, b: True)
 
     def login(self):
         self.start_app()
@@ -1446,31 +1601,27 @@ class Scenario:
         confirm on another fresh frame that it took focus; click again up to
         FOCUS_TRIES times, then fail. Real run 20261123T004406Z: the click and
         the typing of the room name were lost, the field stayed empty."""
-        for attempt in range(FOCUS_TRIES):
-            fields = find_group_fields(self.frame_a(f"{frame_name}-pre"))
-            self.click(field_centre(fields[name]))
-            time.sleep(FIELD_FOCUS_SETTLE)
-            shot = self.frame_a(f"{frame_name}-{attempt + 1}")
-            fields = find_group_fields(shot)
-            if field_focused(shot, fields[name]):
-                return
-        raise StepFail(f"{GROUP_FIELD_LABELS[name]} field of the New Group "
-                       f"dialog did not take focus after {FOCUS_TRIES} "
-                       "clicks; the group was not created")
+        self.verify_focus(f"{GROUP_FIELD_LABELS[name]} field of the New Group "
+                          "dialog",
+                          lambda p: find_group_fields(p)[name], frame_name,
+                          GROUP_NOT_CREATED)
 
     def fill_group_dialog(self):
-        """Fill room name and invite, proving each step on a fresh frame; the
-        room name must be read back from its field before Create is pressed."""
-        self.focus_group_field("name", "03a-name-focus")
-        self.type_a(self.room)
-        time.sleep(FIELD_FOCUS_SETTLE)
-        shot = self.frame_a("03a-name-typed")
-        if not field_has_text(shot, find_group_fields(shot)["name"], self.room):
-            raise StepFail("the room name is not in the Room name field "
-                           "after typing; the group was not created")
-        self.focus_group_field("invite", "03a-invite-focus")
-        self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
-        time.sleep(FIELD_FOCUS_SETTLE)
+        """Fill room name and invite with type_and_verify: each is read back
+        from its field before Create is pressed."""
+        self.type_and_verify(
+            f"{GROUP_FIELD_LABELS['name']} field of the New Group dialog",
+            lambda p: find_group_fields(p)["name"], self.room,
+            "03a-name-focus", "03a-name-typed",
+            "the room name is not in the Room name field after typing"
+            + GROUP_NOT_CREATED, GROUP_NOT_CREATED)
+        self.type_and_verify(
+            f"{GROUP_FIELD_LABELS['invite']} field of the New Group dialog",
+            lambda p: find_group_fields(p)["invite"],
+            f"@{self.user(self.ub)}:{self.server_domain()}",
+            "03a-invite-focus", "03a-invite-typed",
+            "the invitee is not in the Invite users field after typing"
+            + GROUP_NOT_CREATED, GROUP_NOT_CREATED)
 
     def chat_list(self):
         self.click_menu_item(MENU_NEW_GROUP_LABEL)
@@ -1644,7 +1795,7 @@ class Scenario:
         """Centre of the scenario room's row on a fresh frame of side B, found
         by its name; a fixed point once hit a filter chip instead."""
         path = self.frame_b("06e-b-rows")
-        centre = word_centre_from_tsv(self.tsv_b(path), self.room)
+        centre = room_title_centre(self.tsv_b(path), self.room)
         if centre is None:
             raise StepFail(f"side B list has no row for {self.room}")
         return centre
@@ -1735,20 +1886,20 @@ class Scenario:
 
     def send_ab(self):
         before = self.room_event_ids()
-        self.click(COMPOSER)
-        self.type_a("hello from A")
+        self.type_composer("hello from A")
         self.gi("key", "Enter")
         self.await_new_a_event(before, "A's message")
         self.frame_b("08-b-received")   # for the record, OCR does not decide
 
     def edit(self):
         before = self.room_event_ids()
-        self.type_a("to edit")
+        self.type_composer("to edit", click=False)
         self.gi("key", "Enter")
         time.sleep(3)
         self.gi("key", "Up")
         time.sleep(1)
-        self.type_a(" v1")
+        # the edit box opens holding the old text: the whole box is proven
+        self.type_composer(" v1", click=False, expect="to edit v1")
         self.gi("key", "Enter")
         self.await_text_a("09-edit-a", "to edit v1",
                           "the edited text is not shown", "edit")
@@ -1775,8 +1926,7 @@ class Scenario:
         self.click(arrow)
         time.sleep(1.5)
         self.require_room_a("10c-room-a")
-        self.click(COMPOSER)
-        self.type_a("reply from A")
+        self.type_composer("reply from A")
         self.gi("key", "Enter")
         time.sleep(3)
         self.frame_a("10a-reply-a")
@@ -2171,8 +2321,7 @@ class Scenario:
 
     def send_after_restore(self):
         before = self.room_event_ids()
-        self.click(COMPOSER)
-        self.type_a("after restore from A")
+        self.type_composer("after restore from A")
         self.gi("key", "Enter")
         self.await_new_a_event(before, "A's message sent after the network "
                                "came back", tries=20)

@@ -56,6 +56,21 @@ def _plain_group_dialog(monkeypatch):
     monkeypatch.setattr(S.Scenario, "fill_group_dialog", plain)
 
 
+REAL_TYPE_COMPOSER = S.Scenario.type_composer
+
+
+@pytest.fixture(autouse=True)
+def _plain_composer(monkeypatch):
+    # the step tests run on frames which are names, not images: the composer
+    # typing is the plain click and type of before; the tests of
+    # type_composer itself use REAL_TYPE_COMPOSER on drawn frames
+    def plain(self, text, click=True, expect=None):
+        if click:
+            self.click(S.COMPOSER)
+        self.type_a(text)
+    monkeypatch.setattr(S.Scenario, "type_composer", plain)
+
+
 @pytest.fixture(autouse=True)
 def _fake_login_locator(monkeypatch):
     def fake(path, names=("server", "user", "password")):
@@ -3079,3 +3094,423 @@ def test_b_room_row_absent_is_a_clear_failure(tmp_path, monkeypatch):
     with pytest.raises(S.StepFail, match="no row for scen-77"):
         sc.b_accept_and_open()
     assert clicks == [S.B_ACCEPT]
+
+
+# -- type_and_verify: the one typing step, on drawn frames ---------------------
+class _Screen:
+    """A drawn New Group dialog that reacts: a click focuses the field under
+    it (the first `lose_clicks` clicks are lost), typing writes `modes`[n]
+    into the focused field ("ok" the text, "wrong" other text, "lost" nothing,
+    "dots" a masked secret)."""
+
+    def __init__(self, tmp_path, sc, modes, lose_clicks=0):
+        self.tmp, self.sc, self.modes = tmp_path, sc, list(modes)
+        self.lose, self.focused, self.typed, self.dots = lose_clicks, None, {}, set()
+        self.n, self.log = 0, []
+        sc.click = self.click
+        sc.type_a = self.type_a
+        sc.frame_a = self.frame_a
+        sc.gi = lambda *a, **k: self.log.append(("gi",) + a)
+
+    def click(self, pt, right=False):
+        self.log.append(("click", pt))
+        if self.lose > 0:
+            self.lose -= 1
+            return
+        for name, b in GROUP_BOXES.items():
+            if b[1] <= pt[1] <= b[3]:
+                self.focused = name
+
+    def type_a(self, text):
+        self.log.append(("type", text))
+        mode = self.modes.pop(0) if self.modes else "ok"
+        if self.focused is None:
+            return
+        if mode == "ok":
+            self.typed[self.focused] = text
+        elif mode == "wrong":
+            self.typed[self.focused] = "qqqq wwww"
+        elif mode == "dots":
+            self.dots.add(self.focused)
+
+    def frame_a(self, name):
+        self.n += 1
+        p = str(self.tmp / f"{self.n}-{name}.png")
+        _group_dialog(p, self.focused, self.typed)
+        if self.dots:
+            img = Image.open(p)
+            d = ImageDraw.Draw(img)
+            for name_, b in GROUP_BOXES.items():
+                if name_ in self.dots:
+                    for i in range(8):
+                        cx = b[0] + 30 + i * 16
+                        d.ellipse((cx - 4, 285, cx + 4, 293), fill=(20, 20, 20))
+            img.save(p)
+        return p
+
+
+def _tv(tmp_path, monkeypatch, modes, lose_clicks=0, text="scen-123456",
+        secret=False):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setattr(S, "field_focused", REAL_FIELD_FOCUSED)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    scr = _Screen(tmp_path, sc, modes, lose_clicks)
+    call = lambda: sc.type_and_verify(
+        "Room name field", lambda p: S.find_group_fields(p)["name"], text,
+        "t-focus", "t-typed", "text not in the Room name field",
+        secret=secret)
+    return sc, scr, call
+
+
+@needs_ocr
+def test_type_and_verify_passes_when_the_read_back_matches(tmp_path,
+                                                           monkeypatch):
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["ok"])
+    call()
+    assert [e for e in scr.log if e[0] == "type"] == [("type", "scen-123456")]
+    assert not [e for e in scr.log if e[0] == "gi"]
+
+
+@needs_ocr
+def test_type_and_verify_retypes_after_a_wrong_read_back(tmp_path,
+                                                         monkeypatch):
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["wrong", "ok"])
+    call()
+    assert len([e for e in scr.log if e[0] == "type"]) == 2
+    assert ("gi", "key", "Ctrl+A") in scr.log   # the wrong text is replaced
+    assert scr.typed["name"] == "scen-123456"
+
+
+@needs_ocr
+def test_type_and_verify_fails_when_the_text_never_reads_back(tmp_path,
+                                                              monkeypatch):
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["wrong", "lost"])
+    with pytest.raises(S.StepFail, match="text not in the Room name field"):
+        call()
+    assert len([e for e in scr.log if e[0] == "type"]) == S.TYPE_TRIES
+
+
+def test_type_and_verify_never_types_when_focus_is_never_confirmed(
+        tmp_path, monkeypatch):
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["ok"], lose_clicks=99)
+    with pytest.raises(S.StepFail,
+                       match="Room name field did not take focus after 3"):
+        call()
+    assert not [e for e in scr.log if e[0] == "type"]
+
+
+def test_type_and_verify_regains_focus_by_clicking_again(tmp_path,
+                                                         monkeypatch):
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["ok"], lose_clicks=2)
+    monkeypatch.setattr(S, "field_has_text", lambda p, b, t: True)
+    call()
+    assert len([e for e in scr.log if e[0] == "click"]) == 3
+
+
+def _no_ocr(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("a secret field was read by OCR")
+    monkeypatch.setattr(S, "ocr", boom)
+    monkeypatch.setattr(S, "tsv_of", boom)
+
+
+def test_type_and_verify_secret_is_judged_by_dots_and_never_ocred(
+        tmp_path, monkeypatch):
+    _no_ocr(monkeypatch)
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["dots"], text="s3cr3t-value",
+                        secret=True)
+    call()   # dots present: passes without any OCR
+
+
+def test_type_and_verify_secret_fails_without_dots_and_does_not_leak(
+        tmp_path, monkeypatch):
+    _no_ocr(monkeypatch)
+    sc, scr, call = _tv(tmp_path, monkeypatch, ["lost", "lost"],
+                        text="s3cr3t-value", secret=True)
+    with pytest.raises(S.StepFail) as exc:
+        call()
+    assert "s3cr3t" not in str(exc.value)
+    assert len([e for e in scr.log if e[0] == "type"]) == S.TYPE_TRIES
+
+
+def test_field_has_secret_tells_dots_from_an_empty_field(tmp_path):
+    p = _group_dialog(tmp_path / "e.png", focused="name")
+    box = S.find_group_fields(p)["name"]
+    assert not S.field_has_secret(p, box)
+    img = Image.open(p)
+    d = ImageDraw.Draw(img)
+    for i in range(8):
+        d.ellipse((530 + i * 16 - 4, 285, 530 + i * 16 + 4, 293),
+                  fill=(20, 20, 20))
+    img.save(p)
+    assert S.field_has_secret(p, box)
+
+
+# -- message composer: locator and verified typing -----------------------------
+COMPOSER_BOX = (405, 609, 970, 657)
+REAL_COMPOSER = "/var/tmp/barechat/frames-composer/s06-b_join-fail-035946.png"
+
+
+def _composer_frame(path, text=None, present=True, bubble=False):
+    """Drawn chat window: page 249, composer pill 226 with the hint or the
+    typed text, icons left and a mic right (grey marks near the pill)."""
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    d = ImageDraw.Draw(img)
+    font = ImageFont.truetype(FONT_FILE, 18)
+    if bubble:   # a peer bubble in the message area: same grey, higher up
+        d.rounded_rectangle((300, 300, 700, 400), 14, fill=(226, 226, 226))
+    for cx in (281, 333, 381):
+        d.ellipse((cx - 9, 624, cx + 9, 642), fill=(60, 60, 60))
+    d.ellipse((990, 622, 1006, 644), fill=(30, 90, 170))
+    if present:
+        d.rounded_rectangle(COMPOSER_BOX, 24, fill=(226, 226, 226))
+        d.text((425, 622), text or "Message...",
+               fill=(20, 20, 20) if text else (110, 110, 110), font=font)
+    img.save(path)
+    return str(path)
+
+
+@pytest.mark.parametrize("text", [None, "hello from A",
+                                  "to edit v1 and a rather long line of text"])
+def test_composer_is_found_empty_or_with_text(tmp_path, text):
+    x0, y0, x1, y1 = S.find_composer(_composer_frame(tmp_path / "c.png", text))
+    assert abs(x0 - 405) <= 14 and abs(x1 - 970) <= 14   # corners round
+    assert abs(y0 - 609) <= 3 and abs(y1 - 657) <= 3
+
+
+def test_composer_is_not_found_without_it_or_in_a_peer_bubble(tmp_path):
+    p = _composer_frame(tmp_path / "n.png", present=False, bubble=True)
+    assert S.find_composer(p) is None
+    with pytest.raises(S.StepFail, match="composer not found"):
+        S.composer_box(p)
+    # and with the bubble present the composer below it is still the one found
+    q = _composer_frame(tmp_path / "b.png", bubble=True)
+    assert S.find_composer(q)[1] >= 600
+
+
+def test_composer_is_found_on_the_real_empty_frame(tmp_path):
+    try:
+        with open(REAL_COMPOSER, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        pytest.skip("real composer frame not on this host")
+    p = tmp_path / "real.png"
+    p.write_bytes(data)
+    x0, y0, x1, y1 = S.find_composer(str(p))
+    assert (x0, y0, x1, y1) == (405, 609, 970, 657) or (
+        abs(x0 - 405) <= 3 and abs(x1 - 970) <= 3 and abs(y0 - 609) <= 3
+        and abs(y1 - 657) <= 3)
+
+
+class _CScreen:
+    """Drawn chat window that reacts to typing: modes[n] is "ok" (the text
+    lands), "wrong" (other text), "lost" (nothing) for the n-th typing; Ctrl+A
+    clears the field first."""
+
+    def __init__(self, tmp_path, sc, modes, present=True, start=""):
+        self.tmp, self.modes, self.present = tmp_path, list(modes), present
+        self.text, self.n, self.log, self.clear = start, 0, [], False
+        sc.click = lambda pt, right=False: self.log.append(("click", pt))
+        sc.type_a = self.type_a
+        sc.frame_a = self.frame_a
+        sc.gi = lambda *a, **k: self.log.append(("gi",) + a)
+
+    def type_a(self, text):
+        self.log.append(("type", text))
+        mode = self.modes.pop(0) if self.modes else "ok"
+        if ("gi", "key", "Ctrl+A") in self.log[:-1] and self.clear is False:
+            pass
+        base = "" if self._cleared() else self.text
+        self.text = base + {"ok": text, "wrong": "qqqq wwww", "lost": ""}[mode]
+
+    def _cleared(self):
+        # a Ctrl+A directly before this typing replaces the field content
+        return len(self.log) >= 2 and self.log[-2] == ("gi", "key", "Ctrl+A")
+
+    def frame_a(self, name):
+        self.n += 1
+        return _composer_frame(self.tmp / f"{self.n}.png", self.text or None,
+                               self.present)
+
+
+def _ctype(tmp_path, monkeypatch, modes, **kw):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, _CScreen(tmp_path, sc, modes, **kw)
+
+
+@needs_ocr
+def test_composer_typing_passes_when_the_read_back_matches(tmp_path,
+                                                           monkeypatch):
+    sc, scr = _ctype(tmp_path, monkeypatch, ["ok"])
+    REAL_TYPE_COMPOSER(sc, "hello from A")
+    assert [e for e in scr.log if e[0] == "type"] == [("type", "hello from A")]
+    assert not [e for e in scr.log if e[0] == "gi"]
+    assert [e for e in scr.log if e[0] == "click"]   # the pill was clicked
+
+
+@needs_ocr
+def test_composer_typing_retypes_after_a_mismatch(tmp_path, monkeypatch):
+    sc, scr = _ctype(tmp_path, monkeypatch, ["wrong", "ok"])
+    REAL_TYPE_COMPOSER(sc, "hello from A")
+    assert ("gi", "key", "Ctrl+A") in scr.log
+    assert scr.text == "hello from A"
+
+
+@needs_ocr
+def test_send_never_presses_enter_when_the_text_never_reads_back(
+        tmp_path, monkeypatch):
+    sc, scr = _ctype(tmp_path, monkeypatch, ["wrong", "lost"])
+    sc.room_event_ids = lambda: set()
+    monkeypatch.setattr(S.Scenario, "type_composer", REAL_TYPE_COMPOSER)
+    with pytest.raises(S.StepFail, match="not in the message composer"):
+        sc.send_ab()
+    assert ("gi", "key", "Enter") not in scr.log
+
+
+def test_composer_not_on_the_frame_fails_before_any_typing(tmp_path,
+                                                           monkeypatch):
+    sc, scr = _ctype(tmp_path, monkeypatch, ["ok"], present=False)
+    with pytest.raises(S.StepFail, match="composer not found"):
+        REAL_TYPE_COMPOSER(sc, "hello from A")
+    assert not [e for e in scr.log if e[0] in ("type", "click")]
+
+
+@needs_ocr
+def test_composer_edit_box_is_proven_as_a_whole_without_a_click(
+        tmp_path, monkeypatch):
+    # the edit box opens holding "to edit"; " v1" is appended, the whole is read
+    sc, scr = _ctype(tmp_path, monkeypatch, ["ok"], start="to edit")
+    REAL_TYPE_COMPOSER(sc, " v1", click=False, expect="to edit v1")
+    assert scr.text == "to edit v1"
+    assert not [e for e in scr.log if e[0] == "click"]
+
+
+# -- side B's room row with a room search on ----------------------------------
+def _lines_tsv(*rows):
+    """rows: (line number, top at scale 2, text); one block, one line each."""
+    head = "\t".join(["level"] * 12)
+    out = [head]
+    for ln, top, text in rows:
+        out.append("\t".join(["5", "1", "1", "1", str(ln), "1", "0", str(top),
+                              "10", "20", "90", text]))
+    return "\n".join(out)
+
+
+SEARCH_ROOM = "scen-045710"
+SEARCH_TSV = (  # y at screen scale: 103, 163 (hint), 194 (row title)
+    (9, 206, "scen-045710"), (15, 322, "комната"), (15, 322, "соответствует"),
+    (15, 322, "«scen-045710»"), (18, 388, "scen-045710"),
+    (19, 430, "Пока нет сообщений"))
+
+
+def test_room_title_is_the_row_not_the_search_field_nor_the_hint():
+    c = S.room_title_centre(_lines_tsv(*SEARCH_TSV), SEARCH_ROOM)
+    assert c is not None and c[1] == (388 + 10) // 2
+    # the old rule took the first word that holds the name: the search field
+    old = S.word_centre_from_tsv(_lines_tsv(*SEARCH_TSV), SEARCH_ROOM)
+    assert old[1] == (206 + 10) // 2
+
+
+def test_without_a_row_title_there_is_no_centre_only_search_and_hint():
+    tsv = _lines_tsv(*[r for r in SEARCH_TSV if r[0] != 18])
+    assert S.room_title_centre(tsv, SEARCH_ROOM) is None
+
+
+def test_the_lowest_of_several_row_titles_wins_and_quotes_are_stripped():
+    tsv = _lines_tsv((9, 206, "scen-045710"), (18, 388, "«Scen-045710»"),
+                     (30, 600, "scen-045710"))
+    assert S.room_title_centre(tsv, SEARCH_ROOM)[1] == (600 + 10) // 2
+    # a longer word that merely holds the name is not the row title
+    assert S.room_title_centre(_lines_tsv((18, 388, "scen-0457101")),
+                               SEARCH_ROOM) is None
+
+
+def test_b_room_centre_raises_when_only_search_and_hint_show(tmp_path,
+                                                             monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = SEARCH_ROOM
+    sc.frame_b = lambda name: "f.png"
+    sc.tsv_b = lambda p: _lines_tsv(*[r for r in SEARCH_TSV if r[0] != 18])
+    with pytest.raises(S.StepFail, match="no row for scen-045710"):
+        sc.b_room_centre()
+    sc.tsv_b = lambda p: _lines_tsv(*SEARCH_TSV)
+    assert sc.b_room_centre()[1] == (388 + 10) // 2
+
+
+B_ROWS_FRAME = "/var/tmp/barechat/frames-win-0157/06e-b-rows-045710.png"
+
+
+@needs_ocr
+def test_real_b_rows_frame_picks_the_row_title_where_the_old_rule_failed(
+        tmp_path):
+    try:
+        with open(B_ROWS_FRAME, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        pytest.skip("real frame not on this host")
+    p = tmp_path / "rows.png"
+    p.write_bytes(data)
+    tsv = S.tsv_of(str(p))
+    _, y = S.room_title_centre(tsv, SEARCH_ROOM)
+    assert 188 <= y <= 200
+    # master's rule: the first word holding the name is the search field
+    assert S.word_centre_from_tsv(tsv, SEARCH_ROOM)[1] < S.B_ROW_MIN_Y
+
+
+# -- composer: a focused (darker) pill with a peer bubble just above ----------
+WIN_FRAMES_0233 = "/var/tmp/barechat/frames-win-0233"
+
+
+def _frame_copy(tmp_path, name):
+    try:
+        with open(os.path.join(WIN_FRAMES_0233, name), "rb") as fh:
+            data = fh.read()
+    except OSError:
+        pytest.skip("real frame not on this host")
+    p = tmp_path / name
+    p.write_bytes(data)
+    return str(p)
+
+
+def test_composer_is_found_on_the_real_focused_frame_with_a_bubble_above(
+        tmp_path):
+    # real run 20261123T053326Z: pill grey 217 (focused), bubble ends 18 px
+    # above it; master's locator (fill 226 only) returned None here
+    x0, y0, x1, y1 = S.find_composer(
+        _frame_copy(tmp_path, "s08-send_ab-fail-053326.png"))
+    assert abs(x0 - 405) <= 4 and abs(x1 - 970) <= 4
+    assert abs(y0 - 609) <= 2 and abs(y1 - 657) <= 2
+
+
+def test_no_composer_on_the_real_room_list_frame(tmp_path):
+    p = _frame_copy(tmp_path, "06e-b-rows-053326.png")
+    assert S.find_composer(p) is None
+    with pytest.raises(S.StepFail, match="composer not found"):
+        S.composer_box(p)
+
+
+@pytest.mark.parametrize("fill", [226, 217])
+@pytest.mark.parametrize("bubble_bottom", [None, 591])
+def test_drawn_composer_in_both_greys_with_a_bubble_just_above(
+        tmp_path, fill, bubble_bottom):
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    d = ImageDraw.Draw(img)
+    if bubble_bottom:
+        d.rounded_rectangle((306, bubble_bottom - 50, 520, bubble_bottom), 12,
+                            fill=(226, 226, 226))
+    d.rounded_rectangle(COMPOSER_BOX, 24, fill=(fill,) * 3)
+    d.text((425, 622), "Message...", fill=(110, 110, 110),
+           font=ImageFont.truetype(FONT_FILE, 18))
+    img.save(tmp_path / "w.png")
+    x0, y0, x1, y1 = S.find_composer(str(tmp_path / "w.png"))
+    assert abs(x0 - 405) <= 14 and abs(x1 - 970) <= 14
+    assert abs(y0 - 609) <= 3 and abs(y1 - 657) <= 3
+
+
+def test_a_grey_bubble_alone_is_not_a_composer(tmp_path):
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    ImageDraw.Draw(img).rounded_rectangle((306, 541, 700, 591), 12,
+                                          fill=(217, 217, 217))
+    img.save(tmp_path / "b.png")
+    assert S.find_composer(str(tmp_path / "b.png")) is None
