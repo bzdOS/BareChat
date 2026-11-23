@@ -43,7 +43,7 @@ echo "\$1 \$2" >> "$T/fedlog"
 [ "\$1" != run ] || echo "\${SPARE_MODE-unset}" >> "$T/modelog"
 case "\$1" in
   push) [ ! -f "$T/push_fail" ] ;;
-  run) echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9 table=/var/tmp/wl-runs/scn-20260101-101010/steps.tsv"; exit "\$(cat "$T/run_rc" 2>/dev/null || echo 0)" ;;
+  run) echo "\$(cat "$T/gate_line" 2>/dev/null || echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9") table=/var/tmp/wl-runs/scn-20260101-101010/steps.tsv"; exit "\$(cat "$T/run_rc" 2>/dev/null || echo 0)" ;;
   pull) exit 0 ;;
 esac
 EOF
@@ -74,7 +74,7 @@ bash "$SCRIPT"
 chk "on: Android verdict" "$(verdict "$M2")" OK
 chk "on: spare node verbs in order" "$(fedverbs)" "push run pull "
 chk "on: push and run got the same sha" "$(awk '$1!="pull" {print $2}' "$T/fedlog" | sort -u)" "$M2"
-chk "on: run was started in lite mode by default" "$(cat "$T/modelog")" lite
+chk "on: run was started in full mode by default" "$(cat "$T/modelog")" full
 chk "on: pull got the scn id from the GATE line" "$(grep '^pull' "$T/fedlog")" "pull scn-20260101-101010"
 chk "on: linux line OK" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX OK step=-"
 chk "on: hub has the Android note and the Linux note" "$(grep -c 'push_build master' "$T/hub"):$(grep -c 'push_build linux .*: OK' "$T/hub")" "1:1"
@@ -136,6 +136,24 @@ echo 50000 > "$T/thermal/thermal_zone0/temp"
 reset; : > "$T/build_fail"; M11="$(newm)"
 bash "$SCRIPT"
 chk "real guard, build fails: step=build not guard" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=build"
+
+# full mode needs a gated green GATE line; the stub prints what $T/gate_line holds
+gl() { printf '%s' "$1" > "$T/gate_line"; }
+lv() { cut -d' ' -f1,2,3 "$S/master/linux.line"; }
+reset; gl "GATE=0 REPEAT=20 SCENARIO=OK steps=9"; M12="$(newm)"; bash "$SCRIPT"
+chk "full, GATE=0: LINUX FAIL step=ungated" "$(lv)" "LINUX FAIL step=ungated"
+chk "full, GATE=0: Android verdict intact" "$(verdict "$M12")" OK
+reset; gl "GATE=1 REPEAT=0 SCENARIO=OK steps=9"; M13="$(newm)"; bash "$SCRIPT"
+chk "full, REPEAT=0: ungated" "$(lv)" "LINUX FAIL step=ungated"
+reset; gl "GATE=1 REPEAT=20 SCENARIO=FAIL step=x steps=9"; M14="$(newm)"; bash "$SCRIPT"
+chk "full, SCENARIO=FAIL on rc 0: not OK" "$(lv | cut -d' ' -f1,2)" "LINUX FAIL"
+reset; gl "GATE=1 REPEAT=20 SCENARIO=OK steps=9"; M15="$(newm)"; bash "$SCRIPT"
+chk "full, gated green: LINUX OK" "$(lv)" "LINUX OK step=-"
+# explicit lite keeps the short run and accepts GATE=0 REPEAT=1
+reset; gl "GATE=0 REPEAT=1 SCENARIO=OK steps=3"; M16="$(newm)"; PB_SPARE_MODE=lite bash "$SCRIPT"
+chk "lite explicit: mode passed" "$(cat "$T/modelog")" lite
+chk "lite explicit: GATE=0 accepted" "$(lv)" "LINUX OK step=-"
+rm -f "$T/gate_line"
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total:$names"; exit 1

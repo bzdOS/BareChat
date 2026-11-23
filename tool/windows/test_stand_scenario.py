@@ -22,6 +22,53 @@ import stand_scenario as S  # noqa: E402
 
 ENV = {**{k: "x" for k in S.REQUIRED_ENV}, "STAND_PAIR_SUFFIX": "p1"}
 
+# The old fixed login points, now only the fake locator's answer for the
+# scenario tests that run on frames which are not images: the scenario clicks
+# the centre of whatever find_login_fields returns, and the fake returns the
+# boxes of the old layout (A: frame 01c, B: frame 06a-b-login of a real run).
+OLD_A_FIELDS = {"server": (701, 187, 1090, 235), "user": (701, 300, 1090, 346),
+                "password": (701, 360, 1090, 413)}
+OLD_B_FIELDS = {"server": (701, 156, 1090, 204), "user": (701, 269, 1090, 315),
+                "password": (701, 329, 1090, 383)}
+OLD_LOGIN_SERVER = S.field_centre(OLD_A_FIELDS["server"])
+OLD_LOGIN_USER = S.field_centre(OLD_A_FIELDS["user"])
+OLD_LOGIN_PASSWORD = S.field_centre(OLD_A_FIELDS["password"])
+OLD_B_LOGIN_USER = S.field_centre(OLD_B_FIELDS["user"])
+OLD_B_LOGIN_PASSWORD = S.field_centre(OLD_B_FIELDS["password"])
+OLD_LOGIN_SERVER_BOX = S.field_crop("server", OLD_A_FIELDS["server"])
+OLD_LOGIN_USER_BOX = S.field_crop("user", OLD_A_FIELDS["user"])
+OLD_LOGIN_PASSWORD_BOX = S.field_crop("password", OLD_A_FIELDS["password"])
+REAL_FIND_LOGIN_FIELDS = S.find_login_fields
+REAL_FIELD_FOCUSED = S.field_focused
+REAL_FILL_GROUP_DIALOG = S.Scenario.fill_group_dialog
+
+
+@pytest.fixture(autouse=True)
+def _plain_group_dialog(monkeypatch):
+    # chat_list tests run on frames which are names, not images: the dialog
+    # fill is the plain click and type of before; its own tests below use
+    # REAL_FILL_GROUP_DIALOG on drawn frames
+    def plain(self):
+        self.click(S.GROUP_NAME)
+        self.type_a(self.room)
+        self.click(S.GROUP_INVITE)
+        self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
+    monkeypatch.setattr(S.Scenario, "fill_group_dialog", plain)
+
+
+@pytest.fixture(autouse=True)
+def _fake_login_locator(monkeypatch):
+    def fake(path, names=("server", "user", "password")):
+        boxes = OLD_B_FIELDS if "-b-" in str(path) else OLD_A_FIELDS
+        return {n: boxes[n] for n in names}
+    monkeypatch.setattr(S, "find_login_fields", fake)
+
+
+@pytest.fixture(autouse=True)
+def _fake_focus_check(monkeypatch):
+    # frames of the login-flow tests are names, not images
+    monkeypatch.setattr(S, "field_focused", lambda path, box: True)
+
 
 def test_each_required_variable_is_required_without_default():
     for key in S.REQUIRED_ENV:
@@ -194,7 +241,7 @@ class FakeB:
         # unfocused: label only; focused and empty: hint; after the probe the
         # masked dot replaces the hint and the label floats up
         pw = ("пароль " if self.probed or self.moved != tuple(
-            map(str, S.B_LOGIN_PASSWORD)) else "ваш пароль ")
+            map(str, OLD_B_LOGIN_PASSWORD)) else "ваш пароль ")
         head = "barechat sign in " + pw if self.form() else "loading "
         return head + " ".join(self.typed)
 
@@ -207,7 +254,7 @@ class FakeB:
                 self.first_type_frames = self.frames
             # the probe, after a click on the password field, lands masked
             if args[1] == S.PROBE and self.moved == tuple(
-                    map(str, S.B_LOGIN_PASSWORD)):
+                    map(str, OLD_B_LOGIN_PASSWORD)):
                 self.probed = True
             elif self.lose > 0:
                 self.lose -= 1
@@ -650,7 +697,10 @@ def _react_scenario(tmp_path, monkeypatch, after, preview_ok=True,
     monkeypatch.setattr(S, "reaction_chip_height", lambda p: chip)
     monkeypatch.setattr(S, "find_reaction_emoji", lambda p, y, **k: (290, 274))
     monkeypatch.setattr(S, "find_peer_bubble", lambda p, **k: (352, 320))
-    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2: " ".join(page))
+    # B's frame is not an image here: only the word signal is in play
+    monkeypatch.setattr(S, "find_b_reaction_chip", lambda p: None)
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2, lang="eng":
+                        " ".join(page))
     sc.frame_b = lambda name: _fake_frame(sc, name)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     return sc
@@ -684,6 +734,33 @@ def test_reaction_step_closes_the_panel_with_esc_before_the_checks(
     assert calls.index(("key", "Escape")) > calls.index(("click", 290, 274))
 
 
+def test_reaction_step_sends_no_escape_when_the_row_is_already_closed(
+        tmp_path, monkeypatch):
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")])
+    rows = iter([(290, 274), None])   # toolbar open, then closed by the click
+    monkeypatch.setattr(S, "find_reaction_emoji", lambda p, y, **k: next(rows))
+    calls = []
+    sc.gi = lambda *a, **k: calls.append(a) or "OK"
+    sc.e2ee_reaction()
+    assert ("click", 290, 274) in calls
+    assert ("key", "Escape") not in calls
+
+
+def test_reaction_step_accepts_the_russian_reaction_text(tmp_path,
+                                                         monkeypatch):
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")],
+                         page=("1 реакция",), chip=0)
+    sc.e2ee_reaction()
+
+
+def test_reaction_word_matches_russian_and_english_only():
+    assert S.has_reaction_word("Foo 1 реакция · больше всего")
+    assert S.has_reaction_word("1 reaction")
+    assert not S.has_reaction_word("ответ 2 участника hello from a")
+
+
 def test_reaction_step_names_point_2_for_an_empty_bubble(tmp_path,
                                                          monkeypatch):
     sc = _react_scenario(tmp_path, monkeypatch,
@@ -701,14 +778,69 @@ def test_reaction_step_names_point_3_when_no_side_shows_it(tmp_path,
         sc.e2ee_reaction()
 
 
+def _ptsv(*rows):
+    """Scale-2 tesseract tsv: rows of (word, x, y) in screen pixels."""
+    head = "\t".join(["level", "page_num", "block_num", "par_num",
+                      "line_num", "word_num", "left", "top", "width",
+                      "height", "conf", "text"])
+    body = [f"5\t1\t1\t1\t{i}\t1\t{x * 2}\t{y * 2}\t100\t30\t90\t{w}"
+            for i, (w, x, y) in enumerate(rows)]
+    return "\n".join([head] + body)
+
+
+def _preview_scenario(tmp_path, monkeypatch, tsv, text):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = "scen-2"
+    sc.tsv_a = lambda path: tsv
+    calls = []
+
+    def ocr(p, box=None, scale=2, lang="eng"):
+        calls.append((box, lang))
+        return text
+    monkeypatch.setattr(S, "ocr", ocr)
+    return sc, calls
+
+
+ROWS = _ptsv(("scen-1", 20, 284), ("scen-2", 20, 352))
+
+
 def test_preview_step_fails_on_no_messages_yet_and_passes_on_text(
         tmp_path, monkeypatch):
-    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
-    monkeypatch.setattr(S, "ocr", lambda p, box=None: "scen-1 no messages yet")
+    sc, _ = _preview_scenario(tmp_path, monkeypatch, ROWS,
+                              "scen-2 no messages yet")
     with pytest.raises(S.StepFail, match="no messages"):
         sc.e2ee_preview_after_restart()
-    monkeypatch.setattr(S, "ocr", lambda p, box=None: "scen-1 reply from a")
+    sc, _ = _preview_scenario(tmp_path, monkeypatch, ROWS,
+                              "scen-2 reply from a")
     sc.e2ee_preview_after_restart()
+
+
+def test_preview_band_is_below_this_rooms_name_not_a_fixed_row(
+        tmp_path, monkeypatch):
+    sc, calls = _preview_scenario(tmp_path, monkeypatch, ROWS,
+                                  "scen-2 reply from a")
+    sc.e2ee_preview_after_restart()
+    (box, lang), = calls
+    assert lang == "rus+eng"
+    assert box[1] == 342 and box[3] == 397  # name top 352: -10 .. +45
+    assert S.room_row_band(ROWS, "scen-1") == (0, 274, 1280, 329)
+
+
+def test_preview_step_fails_when_the_room_is_not_in_the_list(
+        tmp_path, monkeypatch):
+    sc, calls = _preview_scenario(tmp_path, monkeypatch,
+                                  _ptsv(("other", 20, 284)), "reply from a")
+    with pytest.raises(S.StepFail, match="scenario room is not in the chat"):
+        sc.e2ee_preview_after_restart()
+    assert calls == []
+
+
+def test_preview_step_fails_on_a_russian_stale_phrase_in_the_band(
+        tmp_path, monkeypatch):
+    sc, _ = _preview_scenario(tmp_path, monkeypatch, ROWS,
+                              "scen-2 пока нет сообщений")
+    with pytest.raises(S.StepFail, match="no messages"):
+        sc.e2ee_preview_after_restart()
 
 
 class PwGuest:
@@ -957,7 +1089,7 @@ def _wscenario(tmp_path, monkeypatch, guest=None, a_frames=("ok",),
     sc.frame_b = frame_b
     sc.restart = lambda: None
     sc.open_room = lambda: None
-    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2:
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2, lang="eng":
                         b_text if "17d-b-chip" in p
                         else ocr_a)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
@@ -1001,9 +1133,10 @@ def test_bubble_count_counts_the_message_bubbles(tmp_path):
     assert S.bubble_count(blank, S.A_BUBBLE_BOX) == 0
 
 
-def test_withdraw_fails_when_the_bubble_count_grows(tmp_path, monkeypatch):
-    """The withdrawal must not add a bubble (a redaction bubble would): the
-    counter is read before the click and compared after it."""
+def test_withdraw_ignores_a_grown_bubble_count(tmp_path, monkeypatch):
+    """Removing the chip shrinks B's bubble and scrolls one more bubble of A
+    into view (3->4 on run 20261122T214737Z): that is not a new message, so
+    the step no longer judges the bubble count."""
     sc = _wscenario(tmp_path, monkeypatch)
     before = _wframe(tmp_path, "wb.png")
     grown = _wdraw(_wframe(tmp_path, "wg.png", chip=False),
@@ -1014,15 +1147,54 @@ def test_withdraw_fails_when_the_bubble_count_grows(tmp_path, monkeypatch):
         or sc.last_frame
     assert S.bubble_count(grown, S.A_BUBBLE_BOX) \
         == S.bubble_count(before, S.A_BUBBLE_BOX) + 1
-    with pytest.raises(S.StepFail,
-                       match=r"bubble count \d+->\d+ on A after withdraw"):
+    sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_view_judges_b_at_its_own_frame_size(tmp_path, monkeypatch):
+    """B's window is 1280x800: no refusal for the size; the reaction word on
+    B fails the view, its absence passes it (both directions)."""
+    sc = _wscenario(tmp_path, monkeypatch)
+    a = _wframe(tmp_path, "va.png", chip=False)
+    b = _wdraw(_wframe(tmp_path, "vb.png", chip=False), [], size=(1280, 720))
+    from PIL import Image
+    Image.new("RGB", (1280, 800), (250, 250, 250)).save(b)
+    text = {"t": "scen 1 \u0440\u0435\u0430\u043a\u0446\u0438\u044f"}
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2, lang="eng":
+                        text["t"] if p == b else "")
+    assert sc.withdraw_view_problems("t", a, b) == \
+        ["(c) reaction chip on B t"]
+    text["t"] = "scen 6 messages"
+    assert sc.withdraw_view_problems("t", a, b) == []
+
+
+def test_withdraw_view_fails_on_a_chip_on_a(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    with_chip = _wframe(tmp_path, "vc.png")
+    without = _wframe(tmp_path, "vn.png", chip=False)
+    b = _wframe(tmp_path, "vbb.png", chip=False)
+    monkeypatch.setattr(S, "ocr", lambda *a, **k: "")
+    assert sc.withdraw_view_problems("t", with_chip, b) == \
+        ["(c) reaction chip on A t"]
+    assert sc.withdraw_view_problems("t", without, b) == []
+
+
+def test_withdraw_closes_an_open_toolbar_only_while_it_is_open(tmp_path,
+                                                                 monkeypatch):
+    for opened, keys in ((True, [("key", "Escape")]), (False, [])):
+        sc = _wscenario(tmp_path, monkeypatch)
+        seen = []
+        sc.gi = lambda *a: seen.append(a)
+        monkeypatch.setattr(S, "find_reaction_emoji",
+                            lambda path, y, pick=1, **_: (290, 400)
+                            if opened else None)
         sc.e2ee_reaction_withdraw()
+        assert seen == keys
 
 
 def test_withdraw_fails_on_the_deleted_message_text(tmp_path, monkeypatch):
     sc = _wscenario(tmp_path, monkeypatch)
 
-    def ocr(p, box=None, scale=2):
+    def ocr(p, box=None, scale=2, lang="eng"):
         if box == (0, 40, 1280, 665):
             return "сообщение удалено"
         if "17d-b-chip" in p:
@@ -1045,7 +1217,7 @@ def test_withdraw_rechecks_the_same_facts_after_a_restart(tmp_path,
 
     seen = {"a_views": 0}
 
-    def ocr(p, box=None, scale=2):
+    def ocr(p, box=None, scale=2, lang="eng"):
         if box == (0, 40, 1280, 665):
             seen["a_views"] += 1
             return ("сообщение удалено" if seen["a_views"] >= 2 else "")
@@ -1568,7 +1740,7 @@ def test_a_empty_username_field_is_refused_before_the_password_field(
         sc.login()
     assert _secret_sent(calls) == []
     clicks = [tuple(c[0][1:]) for c in calls if c[0][0] == "click"]
-    assert S.LOGIN_PASSWORD not in clicks
+    assert OLD_LOGIN_PASSWORD not in clicks
     # the probe "x" is never typed
     assert [c[0] for c in calls].count(("type", "x")) == 0
 
@@ -1584,8 +1756,8 @@ def test_a_username_is_read_from_its_own_crop_box(tmp_path, monkeypatch):
         sc.login()
     except S.StepFail:
         pass
-    assert boxes[0] == S.LOGIN_SERVER_BOX
-    assert boxes[1] == S.LOGIN_USER_BOX
+    assert boxes[0] == OLD_LOGIN_SERVER_BOX
+    assert boxes[1] == OLD_LOGIN_USER_BOX
 
 
 def _secret_sent(calls):
@@ -1608,7 +1780,7 @@ def test_a_login_fields_are_clicked_by_their_own_points(tmp_path, monkeypatch):
     except S.StepFail:
         pass
     clicks = [tuple(c[0][1:]) for c in calls if c[0][0] == "click"]
-    assert S.LOGIN_USER in clicks and S.LOGIN_PASSWORD in clicks
+    assert OLD_LOGIN_USER in clicks and OLD_LOGIN_PASSWORD in clicks
 
 
 @pytest.mark.parametrize("form", [
@@ -1661,11 +1833,11 @@ def test_a_tooltip_with_the_hint_words_outside_the_crop_does_not_refuse(
     sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
 
     def by_box(path, box=None, *a, **k):
-        if box == S.LOGIN_SERVER_BOX:
+        if box == OLD_LOGIN_SERVER_BOX:
             return "10.0.0.7:8448"
-        if box == S.LOGIN_USER_BOX:
+        if box == OLD_LOGIN_USER_BOX:
             return "bc_win_wa123456"
-        if box == S.LOGIN_PASSWORD_BOX:
+        if box == OLD_LOGIN_PASSWORD_BOX:
             return ""
         return "barechat bc_win_wa123456 пароль " + TOOLTIP
     monkeypatch.setattr(S, "ocr", by_box)
@@ -1744,9 +1916,10 @@ def _a_screens(tmp_path, monkeypatch, texts):
 def test_chat_list_waits_for_the_room_that_shows_up_late(tmp_path, monkeypatch):
     # real run: first frame lists only older rooms, a later one has the new
     sc, notes, shots = _a_screens(tmp_path, monkeypatch,
-                                  ["older room", "older room", "scen-123456"])
+                                  ["older room", "older room", "older room", "older room",
+                                   "scen-123456"])   # 2 record frames first
     sc.chat_list()
-    assert len(shots) == 3
+    assert len(shots) == 3 + 2   # plus the two record frames 03a, 03b
     assert notes == [f"room shown after {2 * S.STEP_POLL}s"]
 
 
@@ -1756,6 +1929,62 @@ def test_chat_list_without_the_room_fails_with_the_waited_time(
     with pytest.raises(S.StepFail, match=rf"the new room is not in the chat "
                                          rf"list after {S.STEP_WAIT}s"):
         sc.chat_list()
+
+
+def _server_a(sc, rooms, calls, raise_on=None):
+    sc.secret = lambda suffix: "pw"
+    sc.user = lambda suffix: "u"
+
+    def api(method, path, tok=None, body=None):
+        calls.append((method, path))
+        if raise_on and path == raise_on:
+            raise OSError("down")
+        if path == "/login":
+            return {"access_token": "t"}
+        if path == "/joined_rooms":
+            return {"joined_rooms": list(rooms)}
+        if path.endswith("/state"):
+            return [{"type": "m.room.name", "content": {"name": rooms[
+                __import__("urllib.parse").parse.unquote(path.split("/")[2])]}}]
+        return {}
+    sc.api = api
+
+
+def test_chat_list_failure_says_room_exists_on_server(tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    calls = []
+    _server_a(sc, {"!r:x": "scen-123456"}, calls)
+    with pytest.raises(S.StepFail, match="exists on the server"):
+        sc.chat_list()
+    assert ("POST", "/logout") in calls
+
+
+def test_chat_list_failure_says_room_was_not_created(tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    calls = []
+    _server_a(sc, {"!r:x": "other"}, calls)
+    with pytest.raises(S.StepFail, match="was not created"):
+        sc.chat_list()
+    assert ("POST", "/logout") in calls
+
+
+def test_chat_list_failure_keeps_message_when_server_check_raises(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    calls = []
+    _server_a(sc, {}, calls, raise_on="/joined_rooms")
+    with pytest.raises(S.StepFail, match=rf"the new room is not in the chat "
+                       rf"list after {S.STEP_WAIT}s.*server check failed: "
+                       "OSError"):
+        sc.chat_list()
+    assert ("POST", "/logout") in calls
+
+
+def test_chat_list_takes_the_two_record_frames_in_order(tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["scen-123456"])
+    sc.chat_list()
+    assert shots[:3] == ["03a-group-dialog", "03b-after-create",
+                         "03-chat-list"]
 
 
 def test_restart_waits_for_the_room_and_fails_at_once_on_the_form(
@@ -1784,7 +2013,7 @@ def test_history_after_restart_names_what_is_still_missing(
 
 
 def test_a_password_crop_is_the_tight_box_inside_the_field():
-    x0, y0, x1, y1 = S.LOGIN_PASSWORD_BOX
+    x0, y0, x1, y1 = OLD_LOGIN_PASSWORD_BOX
     assert 360 < y0 < y1 < 413 and x1 < 1050   # inside the border, left of the eye
 
 
@@ -1849,7 +2078,7 @@ def test_login_waits_for_focus_after_clicking_the_username_field(
     monkeypatch.setattr(S, "ocr", lambda *a, **k: next(texts))
     monkeypatch.setattr(S.time, "sleep", lambda s: log.append(("sleep", s)))
     _run(sc, [("login", sc.login)])
-    i = log.index(("gi", "click") + tuple(S.LOGIN_USER))
+    i = log.index(("gi", "click") + tuple(OLD_LOGIN_USER))
     nxt = log[i + 1]
     assert nxt[0] == "sleep" and nxt[1] >= S.FIELD_FOCUS_SETTLE > 0
     assert log[i + 2] == ("gi", "type", sc.user(sc.ua))
@@ -1866,7 +2095,7 @@ def test_login_waits_for_focus_after_clicking_the_homeserver_field(
         sc.login()
     except S.StepFail:
         pass
-    i = log.index(("gi", "click") + tuple(S.LOGIN_SERVER))
+    i = log.index(("gi", "click") + tuple(OLD_LOGIN_SERVER))
     assert log[i + 1][0] == "sleep" and log[i + 1][1] >= S.FIELD_FOCUS_SETTLE > 0
     assert log[i + 2] == ("gi", "key", "Ctrl+A")
 
@@ -1900,8 +2129,8 @@ def test_signin_banner_about_a_wrong_address_is_an_error_at_once(banner):
 
 def test_b_login_points_lie_inside_the_measured_boxes():
     # boxes measured on frame 06a-b-login of run 20261122T180137Z
-    for pt, box in ((S.B_LOGIN_USER, (701, 269, 1089, 315)),
-                    (S.B_LOGIN_PASSWORD, (701, 329, 1089, 383))):
+    for pt, box in ((OLD_B_LOGIN_USER, (701, 269, 1089, 315)),
+                    (OLD_B_LOGIN_PASSWORD, (701, 329, 1089, 383))):
         assert box[0] < pt[0] < box[2] and box[1] < pt[1] < box[3]
 
 
@@ -1911,7 +2140,7 @@ def test_b_login_every_attempt_clicks_field_settles_then_types(
     monkeypatch.setattr(S.time, "sleep",
                         lambda s: fb.calls.append(("sleep", s)))
     sc.b_type_user("bc_win_wb1")
-    pt = tuple(map(str, S.B_LOGIN_USER))
+    pt = tuple(map(str, OLD_B_LOGIN_USER))
     seq = [a for a in fb.calls if a[0] in ("mousemove", "type", "sleep")]
     moves = [i for i, a in enumerate(seq)
              if a[0] == "mousemove" and tuple(a[1:3]) == pt]
@@ -1932,10 +2161,14 @@ def _join_tail(tmp_path, monkeypatch, texts):
         last[0] = next(texts, last[0])
         return last[0]
     clicks = []
+    sc.room = "scen-1"
     monkeypatch.setattr(S, "ocr", nxt)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     monkeypatch.setattr(sc, "frame_b", lambda name: name)
     monkeypatch.setattr(sc, "click_b", clicks.append)
+    # the room row, as the OCR boxes (scale 2) would give it: centre B_ROOM
+    monkeypatch.setattr(sc, "tsv_b", lambda path: _menu_tsv(
+        ("scen-1", 1, 1, 2 * S.B_ROOM[0] - 40, 2 * S.B_ROOM[1] - 10, 80, 20)))
     return sc, clicks
 
 
@@ -2172,3 +2405,677 @@ def test_a_event_step_passes_on_a_new_event_of_a(tmp_path, monkeypatch, step):
                           [_mine(tmp_path, monkeypatch)])
     sc.wait_text = lambda *a, **k: False   # OCR does not decide
     getattr(sc, step)()
+
+
+# ---- sign-in field locator and B reaction chip --
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+needs_ocr = pytest.mark.skipif(
+    shutil.which("tesseract") is None or not os.path.exists(FONT_FILE),
+    reason="no tesseract or DejaVu font")
+REAL_RUN = ("/var/lib/barechat-autobuild/master/windows/scn/"
+            "20261122T220904Z-3694149")
+needs_real = pytest.mark.skipif(not os.path.isdir(REAL_RUN),
+                                reason="real run frames not on this host")
+
+
+def _form(path, left, top, width=390, size=(1280, 720), gap=60, logo=False,
+          banner=False, fields=3):
+    """Synthetic sign-in form: labelled outlined fields stacked from `top`,
+    label floating on the border (server) or resting inside (password)."""
+    img = Image.new("RGB", size, (250, 250, 250))
+    d = ImageDraw.Draw(img)
+    small = ImageFont.truetype(FONT_FILE, 14)
+    big = ImageFont.truetype(FONT_FILE, 18)
+    if logo:
+        d.rectangle((left + width // 2 - 15, top - 70, left + width // 2 + 15,
+                     top - 40), outline=(30, 90, 160), width=3)
+    y = top
+    for i, (label, resting) in enumerate((("Домашний сервер", False),
+                                          ("Имя пользователя", False),
+                                          ("Пароль", True))[:fields]):
+        d.rectangle((left, y, left + width, y + 47), outline=(110, 110, 110))
+        if resting:
+            d.text((left + 16, y + 12), label, fill=(80, 80, 80), font=big)
+        else:
+            d.rectangle((left + 12, y - 8, left + 12 + 8 * len(label) + 8,
+                         y + 8), fill=(250, 250, 250))
+            d.text((left + 16, y - 9), label, fill=(80, 80, 80), font=small)
+            d.text((left + 16, y + 14), "http://10.0.0.7:8448",
+                   fill=(30, 30, 30), font=big)
+        y += 47 + gap if not (banner and i == 0) else 47 + gap + 40
+        if banner and i == 0:
+            d.text((left + 20, y - gap - 28), "Соединение не шифруется",
+                   fill=(190, 30, 30), font=big)
+    img.save(path)
+    return str(path), (left, top, width)
+
+
+@needs_ocr
+def test_login_fields_are_found_in_the_old_right_half_layout(tmp_path):
+    p, _ = _form(tmp_path / "old.png", 701, 187, banner=True)
+    f = REAL_FIND_LOGIN_FIELDS(p)
+    assert set(f) == {"server", "user", "password"}
+    for name, (x0, y0, x1, y1) in f.items():
+        assert abs(x0 - 701) <= 3 and abs(x1 - 1091) <= 3
+    assert f["server"][1] < f["user"][1] < f["password"][1]
+    assert abs(f["server"][1] - 187) <= 3 and abs(f["password"][3] - 48 - 
+                                                   f["password"][1]) <= 3
+
+
+@needs_ocr
+def test_login_fields_are_found_in_the_new_centred_column_without_logo(
+        tmp_path):
+    # new layout: one column maxWidth 448 centred at x=640, no logo, so the
+    # fields start higher; nothing here is a point of the old layout
+    left = 640 - 224
+    p, _ = _form(tmp_path / "new.png", left, 120, width=448)
+    f = REAL_FIND_LOGIN_FIELDS(p)
+    for name, (x0, y0, x1, y1) in f.items():
+        assert abs(x0 - left) <= 3 and abs(x1 - (left + 448)) <= 3
+        cx, cy = S.field_centre(f[name])
+        assert abs(cx - 640) <= 3
+    assert abs(f["server"][1] - 120) <= 3
+    assert abs(S.field_centre(f["user"])[1] - (120 + 107 + 24)) <= 4
+    assert S.field_centre(f["password"])[1] > S.field_centre(f["user"])[1]
+    # the text areas lie inside their fields
+    for name, box in f.items():
+        x0, y0, x1, y1 = S.field_crop(name, box)
+        assert box[0] < x0 < x1 < box[2] and box[1] < y0 < y1 < box[3]
+
+
+@needs_ocr
+def test_login_locator_raises_without_a_form(tmp_path):
+    img = Image.new("RGB", (1280, 720), (250, 250, 250))
+    d = ImageDraw.Draw(img)
+    d.text((100, 100), "Чаты и комнаты", fill=(30, 30, 30),
+           font=ImageFont.truetype(FONT_FILE, 20))
+    img.save(tmp_path / "nf.png")
+    with pytest.raises(S.StepFail, match="homeserver"):
+        REAL_FIND_LOGIN_FIELDS(str(tmp_path / "nf.png"))
+
+
+@needs_ocr
+def test_login_locator_names_the_field_that_is_missing(tmp_path):
+    p, _ = _form(tmp_path / "two.png", 701, 187, fields=2)
+    with pytest.raises(S.StepFail, match="password"):
+        REAL_FIND_LOGIN_FIELDS(p)
+    assert set(REAL_FIND_LOGIN_FIELDS(p, ("server", "user"))) == {
+        "server", "user"}
+
+
+@needs_ocr
+def test_login_locator_needs_the_label_not_just_borders(tmp_path):
+    # falsification: a frame with the three bordered boxes but no label text
+    p, _ = _form(tmp_path / "lab.png", 701, 187)
+    img = Image.open(p)
+    ImageDraw.Draw(img).rectangle((690, 170, 1100, 240), fill=(250, 250, 250))
+    ImageDraw.Draw(img).rectangle((701, 187, 1091, 234), outline=(110, 110, 110))
+    img.save(p)
+    with pytest.raises(S.StepFail, match="homeserver"):
+        REAL_FIND_LOGIN_FIELDS(p)
+
+
+@needs_real
+@needs_ocr
+@pytest.mark.parametrize("frame,boxes", [
+    ("01c-user-typed-010904.png", OLD_A_FIELDS),
+    ("01-start-010904.png", OLD_A_FIELDS),
+    ("01d-probe-010904.png", OLD_A_FIELDS),
+    ("06a-b-login-010904.png", OLD_B_FIELDS),
+    ("06b-b-form-filled-010904.png", OLD_B_FIELDS),
+    ("06c-b-probe-010904.png", OLD_B_FIELDS)])
+def test_real_old_frames_login_centres_lie_inside_the_old_boxes(frame, boxes):
+    f = REAL_FIND_LOGIN_FIELDS(os.path.join(REAL_RUN, frame))
+    for name in ("server", "user", "password"):
+        cx, cy = S.field_centre(f[name])
+        x0, y0, x1, y1 = boxes[name]
+        assert x0 < cx < x1 and y0 < cy < y1, (frame, name, cx, cy)
+        crop = S.field_crop(name, f[name])
+        assert x0 <= crop[0] and crop[2] <= x1 and y0 <= crop[1] < crop[3] <= y1
+
+
+@needs_real
+@needs_ocr
+def test_real_non_form_frame_has_no_login_fields():
+    with pytest.raises(S.StepFail, match="homeserver"):
+        REAL_FIND_LOGIN_FIELDS(os.path.join(REAL_RUN,
+                                            "03-chat-list-010904.png"))
+
+
+TOOLTIP_RUN = ("/var/lib/barechat-autobuild/master/windows/scn/"
+               "20261122T232302Z-1109031/01a-server-typed-022302.png")
+needs_tooltip_run = pytest.mark.skipif(not os.path.exists(TOOLTIP_RUN),
+                                       reason="real tooltip frame absent")
+
+
+@needs_tooltip_run
+@needs_ocr
+def test_real_frame_with_a_tooltip_over_the_form_gives_the_true_boxes():
+    f = REAL_FIND_LOGIN_FIELDS(TOOLTIP_RUN)
+    assert 295 <= f["user"][1] <= 303 and 344 <= f["user"][3] <= 350
+    assert 355 <= f["password"][1] <= 363 and 410 <= f["password"][3] <= 418
+
+
+FOCUS_RUN = ("/var/lib/barechat-autobuild/master/windows/scn/"
+             "20261123T000828Z-2121781")
+needs_focus_run = pytest.mark.skipif(not os.path.isdir(FOCUS_RUN),
+                                     reason="real run frames not on this host")
+
+
+def _focus_frame(name):
+    return os.path.join(FOCUS_RUN, name + "-030828.png")
+
+
+@needs_focus_run
+@needs_ocr
+def test_real_b_frame_with_a_focused_server_field_gives_the_true_boxes():
+    # the focused field's small blue label is not read by OCR; the form is
+    # found by its three equal-width boxes
+    f = REAL_FIND_LOGIN_FIELDS(_focus_frame("06a-b-login"))
+    assert 153 <= f["server"][1] <= 160 and 200 <= f["server"][3] <= 206
+    assert 265 <= f["user"][1] <= 271 and 313 <= f["user"][3] <= 319
+    assert 325 <= f["password"][1] <= 331 and 381 <= f["password"][3] <= 387
+    for box in f.values():
+        assert 698 <= box[0] <= 706 and 1084 <= box[2] <= 1092
+
+
+@needs_focus_run
+@needs_ocr
+@pytest.mark.parametrize("frame", ["01-start", "01a-server-typed",
+                                   "01c-user-typed"])
+def test_real_a_frames_still_give_the_true_boxes(frame):
+    f = REAL_FIND_LOGIN_FIELDS(_focus_frame(frame))
+    assert 184 <= f["server"][1] <= 190 and 232 <= f["server"][3] <= 238
+    assert 296 <= f["user"][1] <= 302 and 344 <= f["user"][3] <= 350
+    assert 356 <= f["password"][1] <= 362 and 410 <= f["password"][3] <= 418
+
+
+@needs_focus_run
+@needs_ocr
+@pytest.mark.parametrize("frame", ["03-chat-list", "04-chat", "05-encrypted"])
+def test_real_non_form_frames_of_the_focus_run_raise(frame):
+    with pytest.raises(S.StepFail, match="homeserver"):
+        REAL_FIND_LOGIN_FIELDS(_focus_frame(frame))
+
+
+@needs_focus_run
+def test_real_focus_run_frame_is_not_found_by_label_ocr_alone():
+    # falsification of the premise: OCR of the whole frame does not read the
+    # focused label, so an anchor on that label cannot find this form
+    words = [w[1].lower() for w in S.tsv_words(
+        S.tsv_of(_focus_frame("06a-b-login")))]
+    assert not any(w.startswith(("домашн", "сервер", "homeserver"))
+                   for w in words)
+
+
+@needs_tooltip_run
+def test_real_focus_colour_tells_focused_from_unfocused():
+    fn = REAL_FIELD_FOCUSED
+    assert fn(TOOLTIP_RUN, (701, 187, 1088, 234))        # server: focused
+    assert not fn(TOOLTIP_RUN, (703, 299, 1087, 347))    # user: not
+
+
+def test_focus_check_fails_clearly_when_the_click_never_focuses(
+        tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    monkeypatch.setattr(S, "field_focused", lambda path, box: False)
+    with pytest.raises(S.StepFail, match="username field did not take focus"):
+        sc.login()
+    assert [c for c in calls if c[0][:1] == ("type",)] == [
+        c for c in calls if c[0] == ("type", HS.rstrip("/"))]
+    assert not _secret_sent(calls)
+
+
+def test_focus_check_retries_the_click_and_then_types(tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    answers = iter([False, True, True])
+    monkeypatch.setattr(S, "field_focused",
+                        lambda path, box: next(answers, True))
+    try:
+        sc.login()
+    except S.StepFail:
+        pass
+    clicks = [tuple(c[0][1:]) for c in calls if c[0][0] == "click"]
+    assert clicks.count(OLD_LOGIN_USER) == 2
+
+
+def test_pointer_leaves_the_form_before_the_server_typed_frame(
+        tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    order = []
+    sc.gi = lambda *a, stdin=None: order.append(a)
+    sc.frame_a = lambda name: order.append(("frame", name)) or name
+    try:
+        sc.login()
+    except S.StepFail:
+        pass
+    assert order.index(("click", *S.PARK_POINT)) < order.index(
+        ("frame", "01a-server-typed"))
+
+
+# -- B's own bubble --------------------------------------------------------
+BLUE = (36, 95, 166)
+
+
+def _heart(d, cx, cy, fill=(25, 25, 25)):
+    d.ellipse((cx - 6, cy - 5, cx, cy + 1), fill=fill)
+    d.ellipse((cx, cy - 5, cx + 6, cy + 1), fill=fill)
+    d.polygon([(cx - 6, cy - 1), (cx + 6, cy - 1), (cx, cy + 7)], fill=fill)
+
+
+def _own_bubble(path, size=(1280, 800), chip=True, badge=False, red=False,
+                label="1"):
+    img = Image.new("RGB", size, (250, 250, 250))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((821, 382, 1033, 533), 12, fill=BLUE)
+    f = ImageFont.truetype(FONT_FILE, 15)
+    d.text((833, 395), "offline from B", fill=(255, 255, 255), font=f)
+    d.text((833, 488), "1 мин назад", fill=(255, 255, 255), font=f)
+    if chip:
+        w = 28 if not label else 44
+        d.rounded_rectangle((833, 418, 833 + w, 440), 10, fill=(235, 235, 235))
+        _heart(d, 846, 429, (210, 30, 40) if red else (25, 25, 25))
+        if label:
+            d.text((862, 421), label, fill=(25, 25, 25), font=f)
+    if badge:
+        d.rounded_rectangle((900, 487, 962, 507), 10, fill=(235, 235, 235))
+        d.text((906, 489), "изменено", fill=(60, 60, 60),
+               font=ImageFont.truetype(FONT_FILE, 11))
+    img.save(path)
+    return str(path)
+
+
+@pytest.mark.parametrize("kw", [{}, {"label": ""}, {"red": True},
+                                {"size": (1280, 720)}])
+def test_b_chip_is_found_inside_the_own_bubble(tmp_path, kw):
+    c = S.find_b_reaction_chip(_own_bubble(tmp_path / "c.png", **kw))
+    assert c is not None and 833 < c[0] < 880 and 418 < c[1] < 440
+
+
+@pytest.mark.parametrize("kw", [{"chip": False},
+                                {"chip": False, "badge": True}])
+def test_b_chip_is_absent_without_a_pill_and_an_edit_badge_is_not_one(
+        tmp_path, kw):
+    assert S.find_b_reaction_chip(_own_bubble(tmp_path / "n.png", **kw)) is None
+
+
+def test_b_chip_is_not_taken_from_a_grey_peer_bubble(tmp_path):
+    img = Image.new("RGB", (1280, 800), (250, 250, 250))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((306, 380, 500, 500), 12, fill=(225, 225, 225))
+    d.rounded_rectangle((318, 418, 346, 440), 10, fill=(245, 245, 245))
+    _heart(d, 331, 429)
+    img.save(tmp_path / "p.png")
+    assert S.find_b_reaction_chip(str(tmp_path / "p.png")) is None
+
+
+@needs_real
+@pytest.mark.parametrize("frame,present", [
+    ("16d-b-reaction-010904.png", True),
+    ("17g-b-after-010904.png", False), ("17i-b-restart-010904.png", False),
+    ("17d-b-chip-010904.png", False)])
+def test_real_b_frames_chip_present_and_withdrawn(frame, present):
+    c = S.find_b_reaction_chip(os.path.join(REAL_RUN, frame))
+    assert (c is not None) == present
+    if present:
+        assert 833 <= c[0] <= 860 and 418 <= c[1] <= 440
+
+
+def _b_scn(tmp_path, monkeypatch, chip, word):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setattr(S, "find_b_reaction_chip",
+                        lambda p: (1, 1) if chip else None)
+    monkeypatch.setattr(S, "ocr", lambda *a, **k:
+                        "1 реакция" if word else "hello")
+    return sc
+
+
+@pytest.mark.parametrize("chip,word,shown", [
+    (True, False, True), (False, True, True), (True, True, True),
+    (False, False, False)])
+def test_b_judges_the_reaction_by_chip_or_word(tmp_path, monkeypatch, chip,
+                                               word, shown):
+    sc = _b_scn(tmp_path, monkeypatch, chip, word)
+    assert sc.b_shows_reaction("f.png") is shown
+    assert sc.b_chip_gone("f.png") is (not shown)
+
+
+# -- A-side finders do not depend on the avatar row or the bubble height ------
+def _a_chat(path, avatar, bubble_h):
+    img = Image.new("RGB", (1280, 720), (250, 250, 250))
+    d = ImageDraw.Draw(img)
+    bottom = 400
+    top = bottom - bubble_h
+    d.rounded_rectangle((306, top, 460, bottom), 12, fill=(225, 225, 225))
+    d.rounded_rectangle((318, top + 14, 346, top + 36), 10, fill=BLUE)
+    if avatar == "above":    # old: avatar and name on a row above the bubble
+        d.ellipse((250, top - 30, 272, top - 8), outline=(120, 80, 70), width=2)
+    else:                    # new: avatar bottom-aligned beside the bubble
+        d.ellipse((250, bottom - 24, 272, bottom - 2), outline=(120, 80, 70),
+                  width=2)
+    img.save(path)
+    return str(path), (332, top + 25)
+
+
+@pytest.mark.parametrize("avatar,h", [("above", 100), ("beside", 72),
+                                      ("beside", 100), ("above", 72)])
+def test_a_side_chip_and_bubble_finders_ignore_avatar_row_and_height(
+        tmp_path, avatar, h):
+    p, centre = _a_chat(tmp_path / "a.png", avatar, h)
+    box = S.peer_bubble_box(p)
+    assert box is not None and abs(box[0] - 306) <= 2 and abs(box[3] - 400) <= 2
+    assert abs(box[3] - box[1] - h) <= 3
+    assert S.find_peer_bubble(p) == (round((box[0] + box[2]) / 2),
+                                     round((box[1] + box[3]) / 2))
+    c = S.find_reaction_chip(p)
+    assert c is not None and abs(c[0] - centre[0]) <= 2 \
+        and abs(c[1] - centre[1]) <= 2
+
+
+# -- New Group dialog: focus and text are proven on frames ---------------------
+GREY_BORDER = (176, 176, 176)
+FOCUS_BORDER = (23, 96, 165)
+GROUP_BOXES = {"name": (513, 259, 766, 307), "topic": (513, 315, 766, 363),
+               "invite": (513, 371, 766, 418)}
+
+
+def _group_dialog(path, focused=None, typed=None):
+    """Drawn New Group dialog over a dimmed page (scrim darker than the grey
+    field borders, as on a real frame); the focused field has a blue border,
+    typed maps a field to the text drawn in it."""
+    img = Image.new("RGB", (1280, 720), (150, 150, 150))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((485, 188, 795, 507), 28, fill=(232, 232, 232))
+    font = ImageFont.truetype(FONT_FILE, 17)
+    for name, (x0, y0, x1, y1) in GROUP_BOXES.items():
+        col = FOCUS_BORDER if name == focused else GREY_BORDER
+        d.rounded_rectangle((x0, y0, x1, y1), 10, outline=col,
+                            width=2 if name == focused else 1)
+        text = (typed or {}).get(name)
+        d.text((x0 + 14, y0 + 13), text or {"name": "Room name",
+               "topic": "Topic", "invite": "Invite"}[name],
+               fill=(20, 20, 20) if text else (110, 110, 110), font=font)
+    img.save(path)
+    return str(path)
+
+
+@needs_ocr
+def test_group_fields_are_found_by_their_borders(tmp_path):
+    f = S.find_group_fields(_group_dialog(tmp_path / "g.png"))
+    assert set(f) == {"name", "topic", "invite"}
+    for name, (x0, y0, x1, y1) in f.items():
+        gx0, gy0, gx1, gy1 = GROUP_BOXES[name]
+        # the straight part of a rounded border starts after the corner
+        assert abs(x0 - gx0) <= 12 and abs(x1 - gx1) <= 12
+        assert abs(y0 - gy0) <= 3 and abs(y1 - gy1) <= 3
+
+
+def test_group_fields_raise_on_a_frame_without_the_dialog(tmp_path):
+    Image.new("RGB", (1280, 720), (250, 250, 250)).save(tmp_path / "e.png")
+    with pytest.raises(S.StepFail, match="New Group dialog fields"):
+        S.find_group_fields(str(tmp_path / "e.png"))
+
+
+@needs_ocr
+def test_group_focus_and_text_are_told_apart_in_both_directions(tmp_path):
+    # defect present: name field unfocused and empty; defect gone: focused
+    # with the name in it
+    bad = _group_dialog(tmp_path / "bad.png", focused="invite",
+                        typed={"invite": "@bc_win_wb123456:srv"})
+    good = _group_dialog(tmp_path / "good.png", focused="name",
+                         typed={"name": "scen-123456"})
+    fb, fg = S.find_group_fields(bad), S.find_group_fields(good)
+    assert not REAL_FIELD_FOCUSED(bad, fb["name"])
+    assert REAL_FIELD_FOCUSED(bad, fb["invite"])
+    assert REAL_FIELD_FOCUSED(good, fg["name"])
+    assert not S.field_has_text(bad, fb["name"], "scen-123456")
+    assert S.field_has_text(good, fg["name"], "scen-123456")
+    assert S.field_has_text(bad, fb["invite"], "bc_win_wb123456")
+
+
+REAL_GROUP_FAIL = ("/var/lib/barechat-autobuild/master/windows/scn/"
+                   "20261123T004406Z-2905207/03a-group-dialog-034406.png")
+
+
+@pytest.fixture
+def real_group_fail(tmp_path):
+    # the run dir rotates every autobuild tick: read the bytes once, here,
+    # and skip when they cannot be read (not only when the path is absent)
+    try:
+        with open(REAL_GROUP_FAIL, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        pytest.skip("real failing frame not on this host")
+    if not data:
+        pytest.skip("real failing frame unreadable")
+    p = tmp_path / "real-03a.png"
+    p.write_bytes(data)
+    return str(p)
+
+
+@needs_ocr
+def test_real_failing_group_frame_has_an_empty_unfocused_room_name(
+        real_group_fail):
+    p = real_group_fail
+    f = S.find_group_fields(p)
+    assert not REAL_FIELD_FOCUSED(p, f["name"])
+    assert REAL_FIELD_FOCUSED(p, f["invite"])
+    assert not S.field_has_text(p, f["name"], "scen-034406")
+    assert not S.field_has_text(p, f["name"], "scen-030828")
+
+
+NARROW_BOXES = {"name": (529, 259, 750, 307), "topic": (529, 315, 750, 363),
+                "invite": (529, 371, 750, 419)}
+
+
+def _group_states(path, boxes, floated=(), focused=None):
+    """Drawn dialog like a real narrow one: a field whose label floated has a
+    gap cut in its top border (so that border line is too short to be seen)
+    and the small label sits on the border; the others show a placeholder."""
+    img = Image.new("RGB", (1280, 720), (150, 150, 150))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((485, 188, 795, 507), 28, fill=(232, 232, 232))
+    big, small = (ImageFont.truetype(FONT_FILE, 17),
+                  ImageFont.truetype(FONT_FILE, 12))
+    for name, (x0, y0, x1, y1) in boxes.items():
+        on = name == focused
+        d.rounded_rectangle((x0, y0, x1, y1), 10,
+                            outline=FOCUS_BORDER if on else GREY_BORDER,
+                            width=2 if on else 1)
+        if name in floated:
+            d.rectangle((x0 + 12, y0 - 3, x0 + 120, y0 + 3), fill=(232, 232, 232))
+            d.text((x0 + 16, y0 - 8), "Label", fill=(23, 96, 165), font=small)
+        else:
+            d.text((x0 + 14, y0 + 13), "Placeholder", fill=(110, 110, 110),
+                   font=big)
+    img.save(path)
+    return str(path)
+
+
+@needs_ocr
+@pytest.mark.parametrize("boxes", [GROUP_BOXES, NARROW_BOXES])
+@pytest.mark.parametrize("floated,focused", [
+    ((), None), (("name",), "name"), (("invite",), "invite"),
+    (("name", "invite"), "invite"), (("name",), None),
+    (("invite",), None), (("name", "topic", "invite"), "topic")])
+def test_group_fields_are_found_in_every_label_state(
+        tmp_path, boxes, floated, focused):
+    p = _group_states(tmp_path / "s.png", boxes, floated, focused)
+    f = S.find_group_fields(p)
+    assert list(f) == ["name", "topic", "invite"]
+    for name, (x0, y0, x1, y1) in f.items():
+        gx0, gy0, gx1, gy1 = boxes[name]
+        assert abs(y0 - gy0) <= 3 and abs(y1 - gy1) <= 3, (name, f)
+        assert abs(x0 - gx0) <= 12 and abs(x1 - gx1) <= 12, (name, f)
+    for name in f:
+        assert REAL_FIELD_FOCUSED(p, f[name]) == (name == focused), (name, f)
+
+
+def test_group_fields_not_taken_from_lines_that_are_not_a_stack(tmp_path):
+    # falsification: one lone bordered box is not the dialog
+    img = Image.new("RGB", (1280, 720), (232, 232, 232))
+    ImageDraw.Draw(img).rounded_rectangle(
+        (529, 259, 750, 307), 10, outline=GREY_BORDER)
+    img.save(tmp_path / "one.png")
+    with pytest.raises(S.StepFail, match="New Group dialog fields"):
+        S.find_group_fields(str(tmp_path / "one.png"))
+
+
+WIN_FRAMES = "***REMOVED***/frames-win-0127"
+
+
+@needs_ocr
+def test_real_frames_with_a_floated_invite_label_find_all_fields(tmp_path):
+    frames = {}
+    for n, who in (("s03-chat_list-fail-042740.png", "invite"),
+                   ("03a-name-typed-042740.png", "name"),
+                   ("03a-invite-focus-1-042740.png", "invite")):
+        try:
+            with open(os.path.join(WIN_FRAMES, n), "rb") as fh:
+                data = fh.read()
+        except OSError:
+            pytest.skip("real frames not on this host")
+        p = tmp_path / n
+        p.write_bytes(data)
+        frames[str(p)] = who
+    for p, who in frames.items():
+        f = S.find_group_fields(p)
+        assert list(f) == ["name", "topic", "invite"]
+        assert f["name"][1] < f["topic"][1] < f["invite"][1]
+        assert REAL_FIELD_FOCUSED(p, f[who])
+        assert not REAL_FIELD_FOCUSED(p, f["topic"])
+
+
+def _group_scn(tmp_path, monkeypatch, focused, has_text):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room, sc.ua, sc.ub = "scen-123456", "wa1", "wb1"
+    sc.server_domain = lambda: "srv"
+    log = []
+    sc.click = lambda pt, right=False: log.append(("click", pt))
+    sc.type_a = lambda t: log.append(("type", t))
+    sc.frame_a = lambda name: log.append(("frame", name)) or name
+    monkeypatch.setattr(S, "find_group_fields", lambda p: dict(GROUP_BOXES))
+    monkeypatch.setattr(S, "field_focused", lambda p, b: focused(b))
+    monkeypatch.setattr(S, "field_has_text", lambda p, b, t: has_text(b))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, log
+
+
+def test_group_fill_clicks_each_field_confirms_focus_then_types(
+        tmp_path, monkeypatch):
+    sc, log = _group_scn(tmp_path, monkeypatch, lambda b: True,
+                         lambda b: True)
+    REAL_FILL_GROUP_DIALOG(sc)
+    ev = [e for e in log if e[0] != "frame"]
+    assert ev == [("click", S.field_centre(GROUP_BOXES["name"])),
+                  ("type", "scen-123456"),
+                  ("click", S.field_centre(GROUP_BOXES["invite"])),
+                  ("type", "@bc_win_wb1:srv")]
+    # focus is confirmed on a frame taken after the click, before typing
+    i = log.index(("click", S.field_centre(GROUP_BOXES["name"])))
+    assert log[i + 1][0] == "frame" and log[i + 2] == ("type", "scen-123456")
+
+
+def test_group_fill_retries_the_click_then_types(tmp_path, monkeypatch):
+    answers = iter([False, False, True])
+    sc, log = _group_scn(tmp_path, monkeypatch,
+                         lambda b: b != GROUP_BOXES["name"] or next(answers),
+                         lambda b: True)
+    REAL_FILL_GROUP_DIALOG(sc)
+    clicks = [e for e in log if e == ("click", S.field_centre(
+        GROUP_BOXES["name"]))]
+    assert len(clicks) == 3
+
+
+@pytest.mark.parametrize("field,label", [("name", "Room name"),
+                                         ("invite", "Invite users")])
+def test_group_fill_fails_when_a_field_never_takes_focus(
+        tmp_path, monkeypatch, field, label):
+    sc, log = _group_scn(tmp_path, monkeypatch,
+                         lambda b: b != GROUP_BOXES[field], lambda b: True)
+    with pytest.raises(S.StepFail, match=f"{label} field.*did not take focus"):
+        REAL_FILL_GROUP_DIALOG(sc)
+    assert [e for e in log if e[0] == "click"].count(
+        ("click", S.field_centre(GROUP_BOXES[field]))) == S.FOCUS_TRIES
+    assert ("type", "@bc_win_wb1:srv") not in log
+
+
+def test_chat_list_does_not_press_create_when_the_name_is_not_in_the_field(
+        tmp_path, monkeypatch):
+    sc, log = _group_scn(tmp_path, monkeypatch, lambda b: True,
+                         lambda b: False)
+    sc.click_menu_item = lambda label: None
+    monkeypatch.setattr(S.Scenario, "fill_group_dialog",
+                        REAL_FILL_GROUP_DIALOG)
+    with pytest.raises(S.StepFail, match="room name is not in the Room name"):
+        sc.chat_list()
+    assert ("click", S.GROUP_CREATE) not in log
+    assert ("frame", "03a-group-dialog") not in log
+
+
+def _b_list(tmp_path, monkeypatch, texts, tsvs):
+    """B's list after the accept: OCR text and TSV per fresh frame."""
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    sc.room = "scen-77"
+    texts, tsvs = iter(texts), iter(tsvs)
+    lt, lv = [""], [""]
+    clicks = []
+
+    def nxt(*a, **k):
+        lt[0] = next(texts, lt[0])
+        return lt[0]
+
+    def tv(path):
+        lv[0] = next(tsvs, lv[0])
+        return lv[0]
+    monkeypatch.setattr(S, "ocr", nxt)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sc, "frame_b", lambda name: name)
+    monkeypatch.setattr(sc, "click_b", clicks.append)
+    monkeypatch.setattr(sc, "tsv_b", tv)
+    return sc, clicks
+
+
+def test_b_room_row_is_clicked_where_the_ocr_found_it(tmp_path, monkeypatch):
+    rows = _menu_tsv(("Other", 1, 1, 100, 100, 80, 20),
+                     ("scen-77", 2, 1, 300, 500, 100, 40))
+    sc, clicks = _b_list(tmp_path, monkeypatch,
+                         ["Принять", "x", "scen-77 list", "Сообщение"], [rows])
+    sc.b_accept_and_open()
+    assert clicks == [S.B_ACCEPT, (175, 260)]
+
+
+def test_b_active_filter_is_cleared_before_the_row_is_clicked(
+        tmp_path, monkeypatch):
+    chip = _menu_tsv(("Показано", 1, 1, 100, 100, 80, 20),
+                     ("Очистить", 2, 1, 400, 600, 100, 40))
+    rows = _menu_tsv(("scen-77", 1, 1, 300, 500, 100, 40))
+    sc, clicks = _b_list(
+        tmp_path, monkeypatch,
+        ["Принять", "x", "Показано 0 из 28 Очистить", "scen-77 list",
+         "Сообщение"],
+        [chip, rows])
+    sc.b_accept_and_open()
+    assert clicks == [S.B_ACCEPT, (225, 310), (175, 260)]
+
+
+def test_b_filter_that_stays_on_fails_and_clicks_no_room(
+        tmp_path, monkeypatch):
+    chip = _menu_tsv(("Очистить", 1, 1, 400, 600, 100, 40))
+    sc, clicks = _b_list(tmp_path, monkeypatch,
+                         ["x", "Очистить", "Очистить"], [chip])
+    monkeypatch.setattr(S, "STEP_WAIT", 0)
+    with pytest.raises(S.StepFail, match="filter was not cleared"):
+        sc.b_accept_and_open()
+    assert clicks == [S.B_ACCEPT, (225, 310)]
+
+
+def test_b_room_row_absent_is_a_clear_failure(tmp_path, monkeypatch):
+    rows = _menu_tsv(("Other", 1, 1, 100, 100, 80, 20))
+    sc, clicks = _b_list(tmp_path, monkeypatch,
+                         ["Принять", "x", "list"], [rows])
+    with pytest.raises(S.StepFail, match="no row for scen-77"):
+        sc.b_accept_and_open()
+    assert clicks == [S.B_ACCEPT]

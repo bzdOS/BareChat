@@ -108,6 +108,16 @@ printf 'echo "probe=${WL_PROBE:-unset}"\n' > "$T/node/src/wl-scn-src-$S8/tool/li
 out="$(FR_ENV_FILE="$T/wl.env" FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 2>&1)"
 chk "env file settings reach the scenario" "$(printf '%s\n' "$out" | grep -c '^probe=from-env-file$')" 1
 printf 'echo "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
+# full mode is gated: unset, empty and an env file without the keys all mean WL_GATES=1 and 20 repeats;
+# an explicit value still wins; lite never gates
+gfull() { env -u WL_GATES -u WL_R_N "$@" FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 2>&1 | tail -1 | sed "s|table=.*||"; }
+chk "full, nothing set: gated with 20 repeats" "$(gfull)" "GATE=1 REPEAT=20 SCENARIO=OK steps=3 "
+chk "full, empty values: gated with 20 repeats" "$(gfull WL_GATES= WL_R_N=)" "GATE=1 REPEAT=20 SCENARIO=OK steps=3 "
+printf 'WL_PROBE=x\n' > "$T/nokeys.env"
+chk "full, env file without the keys: gated" "$(gfull FR_ENV_FILE="$T/nokeys.env")" "GATE=1 REPEAT=20 SCENARIO=OK steps=3 "
+printf 'WL_GATES=0\nWL_R_N=2\n' > "$T/off.env"
+chk "full, env file may override" "$(gfull FR_ENV_FILE="$T/off.env")" "GATE=0 REPEAT=2 SCENARIO=OK steps=3 "
+chk "explicit SPARE_MODE=full is the same" "$(gfull SPARE_MODE=full)" "GATE=1 REPEAT=20 SCENARIO=OK steps=3 "
 
 # run verb: an already pushed build (D) runs through the node's launcher
 cp "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh" "$T/node/src/wl-scn-src-${D:0:8}/tool/linux/wl_scenario.sh"

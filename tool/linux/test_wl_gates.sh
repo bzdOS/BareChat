@@ -19,7 +19,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"; trap 'kill $srv 2>/dev/null; rm -rf "$tmp"' EXIT
 cp "$here/wl_gates_lib.sh" "$tmp/lib.sh"
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then
-  sed -i 's/\[ "\$pr" -gt 0 \]/[ "$pr" -gt 99 ]/; s/\*"пока нет сообщений"\*|\*"no messages yet"\*/*"zzz-never"*/; s/\*реакци\*|\*reaction\*|\*нажмите\*/*zzz-never*/; s/-ge 20 \]/-ge 999999 ]/; s/\[ -n "\$t" \] \&\&/[ -n "" ] \&\&/; s/\*"\$5"\*) why="\${why:+\$why; }text still shown on A"/*"zzz-never"*) why="x"/; s/\[ "\$ma" -gt 0 \]/[ "$ma" -gt -9 ]/; s/\[ "\$6" = "\$7" \] ||/[ 1 = 1 ] ||/' "$tmp/lib.sh"
+  sed -i 's/-threshold 75% -negate/-threshold 99% -negate/' "$tmp/lib.sh"
+  sed -i 's/\[ "\$pr" -gt 0 \]/[ "$pr" -gt 99 ]/; s/\*"пока нет сообщений"\*|\*"no messages yet"\*/*"zzz-never"*/; s/\*реакци\*|\*reaction\*|\*нажмите\*/*zzz-never*/; s/-ge 20 \]/-ge 999999 ]/; s/n < 200/n < 999999/; s/\[ -n "\$t" \] \&\&/[ -n "" ] \&\&/; s/\*"\$5"\*) why="\${why:+\$why; }text still shown on A"/*"zzz-never"*) why="x"/; s/\[ "\$ma" -gt 0 \]/[ "$ma" -gt -9 ]/; s/\[ "\$6" = "\$7" \] ||/[ 1 = 1 ] ||/' "$tmp/lib.sh"
 fi
 # shellcheck source=/dev/null
 . "$tmp/lib.sh"
@@ -144,6 +145,78 @@ t del_blocked_count_unread dv "$dA1" "$dB1" 3 "" BLOCKED
 t del_blocked_never_appeared test "$(g_delete_verdict "чаты" "$dB0" "$dA1" "$dB1" del-1 3 3 api | cut -c1-7)" = BLOCKED
 t del_red_marker_already_before test "$(g_delete_verdict "$dA1 del-1" "$dB0" "$dA1 del-1" "$dB1" del-1 3 3 api | cut -c1-3)" = RED
 t del_row_names_path test -n "$(g_delete_verdict "$dA0" "$dB0" "$dA1" "$dB1" del-1 3 3 api | grep 'path api')"
+# the hover bar: generated frames (a real frame carries a login and is never committed). A bar-free frame
+# has an orange sender name and a bubble; the bar frame adds a white pill with four yellow emoji and a
+# grey tooltip; the chip frame has one yellow emoji only. The detector must see the bar on the second
+# frame and neither on the first nor on the single chip, and must name the first emoji's x.
+mkdir -p "$tmp/bar"
+magick -size 636x1051 xc:'#fafafa' -fill '#e6e6e6' -draw 'roundrectangle 68,883 227,977 12,12' \
+  -fill '#f08a1c' -draw 'circle 22,872 22,862' "$tmp/bar/free.png" 2>/dev/null
+magick "$tmp/bar/free.png" -fill white -draw 'roundrectangle 4,862 222,896 17,17' -fill '#ffcc40' \
+  -draw 'circle 20,879 20,869' -draw 'circle 46,879 46,869' -draw 'circle 73,879 73,869' -draw 'circle 102,879 102,869' \
+  -fill '#707070' -draw 'roundrectangle 60,928 236,950 4,4' "$tmp/bar/open.png" 2>/dev/null
+magick "$tmp/bar/free.png" -fill '#ffcc40' -draw 'circle 90,950 90,945' "$tmp/bar/chip.png" 2>/dev/null
+t bar_none_on_free_frame test -z "$(g_bar_find "$tmp/bar/free.png")"
+t bar_none_on_single_chip test -z "$(g_bar_find "$tmp/bar/chip.png")"
+t bar_seen_on_open_frame test -n "$(g_bar_find "$tmp/bar/open.png")"
+t bar_first_emoji_x test "$(g_bar_find "$tmp/bar/open.png" | cut -d' ' -f1)" -ge 10 -a "$(g_bar_find "$tmp/bar/open.png" | cut -d' ' -f1)" -le 20
+t bar_outside_band_not_seen test -z "$(g_bar_find "$tmp/bar/open.png" 900 1000)"
+# ---- deleted marker in own (blue, light text) bubbles: generated frames ----
+# A blue own bubble with white text must be read; a frame whose blue bubble holds other white text must
+# count 0; a grey peer bubble with dark text is still read by the plain path; an empty frame counts 0.
+mkdir -p "$tmp/mk"
+if have_ocr; then
+  magick -size 636x1051 xc:'#fafafa' -fill '#245ca5' -draw 'roundrectangle 443,932 628,977 14,14' \
+    -fill white -pointsize 16 -annotate +460+960 'Сообщение удалено' "$tmp/mk/own_del.png" 2>/dev/null
+  magick -size 636x1051 xc:'#fafafa' -fill '#245ca5' -draw 'roundrectangle 443,932 628,977 14,14' \
+    -fill white -pointsize 16 -annotate +460+960 'hello-from-b-1' "$tmp/mk/own_text.png" 2>/dev/null
+  magick -size 636x1051 xc:'#fafafa' -fill '#e6e6e6' -draw 'roundrectangle 8,932 193,977 14,14' \
+    -fill '#202020' -pointsize 16 -annotate +25+960 'Сообщение удалено' "$tmp/mk/peer_del.png" 2>/dev/null
+  mk_own="$(g_deleted_marks "$(g_ocr_marks_text "$tmp/mk/own_del.png")")"
+  mk_txt="$(g_deleted_marks "$(g_ocr_marks_text "$tmp/mk/own_text.png")")"
+  mk_peer="$(g_deleted_marks "$(g_ocr_marks_text "$tmp/mk/peer_del.png")")"
+  mk_blank="$(g_deleted_marks "$(g_ocr_marks_text "$here/testdata/b_list_noroom.png")")"
+else mk_own=x; mk_txt=x; mk_peer=x; mk_blank=x; bad="$bad ocr_tools_missing_marks"; fi
+t marks_own_blue_bubble_read test "$mk_own" = 1
+t marks_own_blue_other_text_zero test "$mk_txt" = 0
+t marks_peer_grey_bubble_read test "$mk_peer" = 1
+t marks_unrelated_frame_zero test "$mk_blank" = 0
+t marks_max_over_lines test "$(g_deleted_marks "$(printf 'x\nсообщение удалено\nсообщение удалено')")" = 1
+# ---- ui_login: never types without a fresh frame showing the form (functions cut out of the sources) ----
+sed -n '/^has_all() {/,/^}/p' "$here/wl_scenario.sh" >"$tmp/ul.sh"
+sed -n '/^login_state() {/,/^}/p;/^ui_login() {/,/^}/p' "$here/wl_gates.sh" >>"$tmp/ul.sh"
+if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then sed -i "s/\[ \"\$st\" = form \] || return 1/:/" "$tmp/ul.sh"; fi
+# shellcheck source=/dev/null
+. "$tmp/ul.sh"
+FORM='вход в barechat имя пользователя'; LIST='поиск комнат чаты'; CHAT='сообщение отправить'
+# frames come from the queue $@ of login_run (the last one repeats); wl_input records its calls
+login_run() {
+  frames=("$@"); fi=0; : >"$tmp/calls"; WL_HS_URL=http://x; out="$tmp"
+  shot() { last_frame="${frames[$(( fi < ${#frames[@]} ? fi : ${#frames[@]} - 1 ))]}"; fi=$((fi + 1)); }
+  ocr() { printf '%s' "$1"; }
+  sleep() { :; }
+  pw_of() { echo pw; }
+  wl_input() { printf '%s %s\n' "$1" "${2:-}" >>"$tmp/calls"; [ "$1" = type ] && cat >/dev/null; return 0; }
+  ui_login u1 st; lrc=$?
+  calls="$(cat "$tmp/calls")"; ntype=$(grep -c '^type ' "$tmp/calls")
+}
+login_run "$FORM" "$LIST"
+t login_form_seen_types test "$ntype" = 3 -a "$lrc" = 0
+t login_presses_return test -n "$(printf '%s' "$calls" | grep '^key Return')"
+login_run "$FORM" "$CHAT"
+t login_chat_after_attempt1_no_second_typing test "$ntype" = 3 -a "$lrc" = 0
+login_run "$CHAT"
+t login_chat_at_start_types_nothing test "$ntype" = 0 -a "$lrc" = 0
+login_run "пусто"
+t login_no_form_no_typing_fails test "$ntype" = 0 -a "$lrc" = 1
+login_run "$FORM" "пусто"
+t login_form_gone_unknown_fails_without_more_typing test "$ntype" = 3 -a "$lrc" = 1
+login_run "$FORM" "spinner" "spinner" "$LIST"
+t login_transient_other_then_ready_succeeds test "$ntype" = 3 -a "$lrc" = 0
+login_run "$FORM" "spinner"
+t login_other_for_whole_wait_fails test "$ntype" = 3 -a "$lrc" = 1
+login_run "$FORM"
+t login_form_stays_retries_then_fails test "$ntype" = 9 -a "$lrc" = 1
 kill "$srv" 2>/dev/null
 if [ -z "$bad" ]; then echo "TEST: OK $n/$n"; exit 0; fi
 echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1
