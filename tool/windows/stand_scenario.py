@@ -96,25 +96,22 @@ MENU_NEW_GROUP_LABEL = "Новая группа"
 MENU_SETTINGS_LABEL = "Настройки"
 MENU_LOGOUT_LABEL = "Выйти"
 LOGOUT_CONFIRM = (710, 393)
-LOGIN_SERVER = (895, 227)
-# Username and password fields of the same form, measured on a real 1280x720
-# frame with the plain-HTTP warning line present (boxes y 300-346 and 360-413).
-LOGIN_USER = (895, 323)
-# Text area of the homeserver field on the no-banner layout (frame 01c of a
-# real run: box x 701-1090, y 187-235, label on the top border). An error
-# banner pushes the form down, so this is read before the sign-in is sent.
-LOGIN_SERVER_BOX = (745, 196, 1085, 230)
+# The sign-in fields are never fixed points: find_login_fields locates each on
+# the frame by its label (the form moves with the layout and with the plain-HTTP
+# warning line). LOGIN_FIELD_INSET is how far the text area of a field lies
+# inside its box (left, top, right, bottom), measured on frame 01c of a real
+# run: the server field has an icon on the left, the password field an eye on
+# the right, a floating label sits on the top border.
 # Flutter needs a moment after a click to focus a text field; keys sent at once
 # are lost (real run 20261122T173250Z: 15 chars sent, username field empty).
 FIELD_FOCUS_SETTLE = 1.0
-LOGIN_PASSWORD = (895, 387)
-# inside the username box, clear of its border and floating label (checked on
-# a real frame: the login reads here at every scale, in a wider crop it does not)
-LOGIN_USER_BOX = (705, 308, 1085, 342)
-# input area of the password box (y 360-413): below its floating label, left of
-# the eye icon, above the tooltip that opens under the focused field. On a real
-# probe frame it reads empty (dot only); an empty focused field would show its hint.
-LOGIN_PASSWORD_BOX = (705, 368, 1035, 406)
+LOGIN_FIELD_INSET = {"server": (44, 9, -5, -5), "user": (4, 8, -5, -4),
+                     "password": (4, 8, -55, -7)}
+LOGIN_FIELD_NAMES = {"server": "homeserver", "user": "username",
+                     "password": "password"}
+PARK_POINT = (200, 400)   # empty page area: the pointer leaves the form
+FOCUS_TRIES = 3
+FOCUS_MIN_BLUE = 50   # focused field border: blue exceeds red by this much
 PROBE = "x"   # one harmless character typed to prove the password focus
 PROBE_REFUSED = "password field not focused; password not typed"
 PASSWORD_LABEL = "пароль"      # floating label of the unfocused password field
@@ -144,11 +141,7 @@ B_SEARCH = (640, 104)
 B_ACCEPT = (152, 223)
 B_ROOM = (165, 193)
 B_COMPOSER = (640, 688)
-# Measured on frame 06a-b-login of run 20261122T180137Z (1280x720): username
-# box x 701-1089 y 269-315, password box x 701-1089 y 329-383, centres below.
 # B_COMPOSER above was NOT re-measured (no frame); B_SEARCH is confirmed working.
-B_LOGIN_USER = (895, 292)
-B_LOGIN_PASSWORD = (895, 356)
 B_START_WAIT = 30            # seconds side B's window may take to appear
 LOGIN_WAIT = 60              # seconds a sign-in may take after the password
 LOGIN_POLL = 3               # seconds between frames while it does
@@ -182,7 +175,6 @@ EMOJI_MIN_ROW = 3                   # coloured glyphs that make a row of emoji
 EMOJI_SIZE = (10, 40)               # px a glyph of the row may measure
 HANG_WORDS = ("not responding", "stopped working", "problem caused",
               "не отвечает", "перестала работать", "прекращена")
-ROOM_ROW_BOX = (0, 330, 1280, 420)
 STALE_PREVIEWS = ("no messages yet", "пока нет сообщений")
 PASSWORD_STEP = "guest_password_absent"   # last row of the table, after cleanup
 
@@ -356,6 +348,16 @@ def poll(check, timeout, interval=5, clock=time.time, sleep=time.sleep):
 def contains(text, needle):
     fold = lambda s: re.sub(r"\s+", " ", s.lower()).strip()
     return fold(needle) in fold(text)
+
+
+# the app is Russian ("1 реакция"); an English build says "reaction"
+REACTION_WORDS = ("реакци", "reaction")
+
+
+# CONTRACT: OCR text -> True when it holds the word for a reaction in either
+#   UI language
+def has_reaction_word(text):
+    return any(contains(text, w) for w in REACTION_WORDS)
 
 
 # CONTRACT: (/messages chunk, ids known before) -> the events that are new
@@ -599,6 +601,310 @@ def find_reaction_chip(path):
 # END_FIND_REACTION_CHIP
 
 
+# START_FIND_B_REACTION_CHIP
+# CONTRACT: png path (B's own frame, any size) -> (x, y) centre of the lightest
+#   reaction pill inside an own (blue) bubble on the right half of the frame,
+#   or None. The pill is a solid light patch 20..80 x 14..40 px, at least
+#   half filled, blue on both sides of it, with one to three dark or red
+#   glyphs (the heart, a count) inside; a badge with a word ("изменено")
+#   has many more and is not a chip; the white text of the bubble is made of small separate
+#   glyphs and is never that big. Several pills: the first from the top.
+def find_b_reaction_chip(path):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    px = img.load()
+    x_lo = w // 2
+    blue = {(x, y) for y in range(40, h) for x in range(x_lo, w)
+            if blue_px(px, x, y)}
+    bubbles = [c for c in components(blue)
+               if c[2] - c[0] >= 60 and c[3] - c[1] >= 30]
+    found = []
+    for bx0, by0, bx1, by1, _ in bubbles:
+        light = {(x, y) for y in range(by0, by1) for x in range(bx0, bx1)
+                 if min(px[x, y]) >= 200 and max(px[x, y]) - min(px[x, y]) <= 40
+                 and max(px[x, y]) < 252}
+        for x0, y0, x1, y1, n in components(light):
+            bw, bh = x1 - x0, y1 - y0
+            if not (20 <= bw <= 56 and 14 <= bh <= 40) or n < 0.5 * bw * bh:
+                continue
+            if not (x0 > bx0 + 2 and x1 < bx1 - 2 and y0 > by0 + 2
+                    and y1 < by1 - 2):
+                continue
+            ym = (y0 + y1) // 2
+            if not (blue_px(px, x0 - 3, ym) and blue_px(px, x1 + 2, ym)):
+                continue
+            marks = {(x, y) for y in range(y0, y1) for x in range(x0, x1)
+                     if (max(px[x, y]) < 150
+                         and max(px[x, y]) - min(px[x, y]) <= 40)
+                     or (px[x, y][0] > 170 and px[x, y][1] < 100
+                         and px[x, y][2] < 110)}
+            glyphs = [g for g in components(marks) if g[4] >= 4]
+            if sum(g[4] for g in glyphs) >= 12 and 1 <= len(glyphs) <= 3:
+                found.append((y0, round((x0 + x1) / 2), round((y0 + y1) / 2)))
+    if not found:
+        return None
+    found.sort()
+    return found[0][1], found[0][2]
+# END_FIND_B_REACTION_CHIP
+
+
+# CONTRACT: png path, lang -> tesseract tsv of the frame at scale 2
+def tsv_of(path, lang="rus+eng"):
+    from PIL import Image
+    img = Image.open(path).convert("L")
+    big = path + ".tsv.png"
+    try:
+        img.resize((img.width * 2, img.height * 2)).save(big)
+        res = subprocess.run(["tesseract", big, "-", "-l", lang,
+                              "--psm", "11", "tsv"],
+                             capture_output=True, text=True, timeout=120)
+    finally:
+        if os.path.exists(big):
+            os.unlink(big)
+    return res.stdout
+
+
+def _border_lines(img, x0, x1, y0, y1, min_dark=200, dark=175):
+    """Horizontal field borders in the window: [(y, left, right)] of every
+    line (y = its first row; a tooltip touching a border makes it thick) with
+    at least min_dark dark pixels in a row, dense over its span (a row of text
+    is not); left and right are the ends of the widest dark cluster (gaps up to
+    150 px: the floating label cuts a gap into the top border)."""
+    gray = img.convert("L").crop((x0, y0, x1, y1))
+    w, h = gray.size
+    data = gray.load()
+    rows = []
+    for y in range(h):
+        xs = [x for x in range(w) if data[x, y] < dark]
+        if len(xs) < min_dark:
+            continue
+        clusters, cur = [], [xs[0]]
+        for x in xs[1:]:
+            if x - cur[-1] > 150:
+                clusters.append(cur)
+                cur = []
+            cur.append(x)
+        clusters.append(cur)
+        best = max(clusters, key=len)
+        if len(best) >= min_dark and len(best) >= 0.65 * (best[-1] - best[0]):
+            rows.append((y + y0, best[0] + x0, best[-1] + x0))
+    lines, cur = [], []
+    for r in rows:
+        if cur and r[0] - cur[-1][0] > 1:
+            lines.append(cur)
+            cur = []
+        cur.append(r)
+    if cur:
+        lines.append(cur)
+    return [(g[0][0], min(r[1] for r in g), max(r[2] for r in g))
+            for g in lines]
+
+
+def _field_pairs(lines, start):
+    """Consecutive (top, bottom) border pairs from lines[start]: the bottom is
+    the first later line 36..72 px below the top with the same left edge (lines
+    nearer than that are the selection or the text inside the field); stops
+    when a top finds no bottom."""
+    out, i = [], start
+    while i < len(lines):
+        a = lines[i]
+        j = next((k for k in range(i + 1, len(lines))
+                  if 36 <= lines[k][0] - a[0] <= 72
+                  and abs(lines[k][1] - a[1]) <= 4), None)
+        if j is None:
+            break
+        b = lines[j]
+        out.append((min(a[1], b[1]), a[0], max(a[2], b[2]), b[0] + 1))
+        i = j + 1
+    return out
+
+
+# CONTRACT: png path, names -> {name: (x0, y0, x1, y1)} box on the frame of the
+#   sign-in field of each of `names` ("server", "user", "password"). The form
+#   is found by its structure: a stack of bordered boxes 300..600 px wide with
+#   one left and right edge, the top one being the homeserver field, then the
+#   username and password fields, the form's own order. The stack counts as
+#   the form only when OCR of the server box reads its label or its address
+#   (grey and red channel: a focused field's small blue label is read only in
+#   red). A field not found raises StepFail naming it; there is no
+#   fixed-point fallback, and a frame without the form raises.
+def find_login_fields(path, names=("server", "user", "password")):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    lines = [ln for ln in _border_lines(img, 0, img.width, 0, img.height)
+             if 300 <= ln[2] - ln[1] <= 600]
+    rejected = []
+    for k, a in enumerate(lines):
+        if any(a is r for r in rejected):
+            continue
+        # the form is a stack of bordered boxes of one width; a tooltip or a
+        # line of warning text over the form does not match that width
+        lines_k = [ln for ln in lines[k:]
+                   if abs(ln[1] - a[1]) <= 6 and abs(ln[2] - a[2]) <= 6]
+        pairs = _field_pairs(lines_k, 0)
+        if len(pairs) < 2:
+            continue
+        found = dict(zip(("server", "user", "password"), pairs))
+        if not _server_box_reads(img, found["server"]):
+            # the lower boxes of a stack that is not a form must not be
+            # tried as the server field
+            rejected.extend(lines_k)
+            continue
+        for name in names:
+            if name not in found:
+                raise StepFail("sign-in field not found on the frame: "
+                               f"{LOGIN_FIELD_NAMES[name]}")
+        return {n: found[n] for n in names}
+    raise StepFail("sign-in field not found on the frame: homeserver")
+
+
+# CONTRACT: PIL RGB image, server field box -> True when OCR of the box (and
+#   the strip over its top border) reads the field's label or the address in
+#   it. The grey and the red channel are both tried: small blue text (the
+#   floating label of a focused field, the address) is dark in red only.
+def _server_box_reads(img, box):
+    x0, y0, x1, y1 = box
+    crop = img.crop((x0 - 10, max(0, y0 - 18), x1 + 10, y1 + 2))
+    for chan in (crop.convert("L"), crop.split()[0]):
+        big = os.path.join(tempfile.gettempdir(),
+                           f"bc-srv-{os.getpid()}-{id(chan)}.png")
+        try:
+            chan.resize((chan.width * 3, chan.height * 3)).save(big)
+            for psm in ("7", "6"):
+                res = subprocess.run(["tesseract", big, "-", "-l", "rus+eng",
+                                      "--psm", psm], capture_output=True,
+                                     text=True, timeout=60)
+                if re.search(r"http|://|домашн|сервер|homeserver",
+                             res.stdout.lower()):
+                    return True
+        finally:
+            if os.path.exists(big):
+                os.unlink(big)
+    return False
+
+
+# CONTRACT: png path, field box -> True when the field border is drawn in the
+#   focus colour (blue; an unfocused field has a grey border)
+def field_focused(path, box):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    x = box[2] - 40
+    for y in range(box[1] - 1, box[1] + 3):
+        r, _, b = img.getpixel((x, y))
+        if b - r >= FOCUS_MIN_BLUE:
+            return True
+    return False
+
+
+# The New Group dialog sits over a dimmed list: its field borders are grey 176
+# (a real frame), so a darker-than-175 test misses them while the dimmed page
+# outside the dialog is darker still. The search is therefore cut to the
+# dialog's own columns, around the click points of its fields.
+GROUP_DIALOG_HALF = 140
+GROUP_FIELD_NAMES = ("name", "topic", "invite")
+GROUP_FIELD_LABELS = {"name": "Room name", "invite": "Invite users"}
+
+
+# CONTRACT: png path -> {"name", "topic", "invite": (x0, y0, x1, y1)} boxes of
+#   the three bordered fields of the New Group dialog, found on the frame (a
+#   stack of three boxes of one width 200..270 px inside the dialog columns);
+#   StepFail when the stack is not on the frame
+def find_group_fields(path):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    cx = GROUP_NAME[0]
+    lines = [ln for ln in _border_lines(img, cx - GROUP_DIALOG_HALF,
+                                        cx + GROUP_DIALOG_HALF, 100, 600,
+                                        min_dark=150, dark=190)
+             if 200 <= ln[2] - ln[1] <= 270]
+    for k in range(len(lines)):   # a stray line above the stack is skipped
+        pairs = _field_pairs(lines, k)
+        if len(pairs) >= 3:
+            return dict(zip(GROUP_FIELD_NAMES, pairs))
+    boxes = _group_boxes_on_grid(lines)
+    if boxes is None:
+        raise StepFail("New Group dialog fields not found on the frame")
+    return dict(zip(GROUP_FIELD_NAMES, boxes))
+
+
+# CONTRACT: border lines [(y, left, right)] -> three field boxes (x0, y0, x1,
+#   y1) or None. A field with a floated label (focused, or holding text) has
+#   a gap in its top border, so that line is too short to be seen: the stack
+#   is then read from the complete pairs (top and bottom line) plus single
+#   lines, each single line being taken as the top or as the bottom of a
+#   field of the same height, whichever puts it on the stack's pitch.
+def _group_boxes_on_grid(lines):
+    # a field is about 47 px high: a pair taller than 52 is the bottom of one
+    # field with the top of the next
+    best = []
+    for k in range(len(lines)):
+        pairs = []
+        for p in _field_pairs(lines, k):
+            if p[3] - p[1] > 52:
+                break
+            pairs.append(p)
+        if len(pairs) > len(best):
+            best = pairs
+    uniq = []
+    pairs = best
+    for p in pairs:
+        if not any(abs(p[1] - q[1]) <= 2 for q in uniq):
+            uniq.append(p)
+    if not uniq:
+        # every top border has a floated label: three bottom lines one pitch
+        # apart (a field is 47 px high by default)
+        for a in lines:
+            nxt = [b for b in lines if 50 <= b[0] - a[0] <= 62]
+            for b in nxt:
+                c = [c for c in lines if abs((c[0] - b[0]) - (b[0] - a[0])) <= 3]
+                if c:
+                    return [(ln[1], ln[0] - 46, ln[2], ln[0] + 1)
+                            for ln in (a, b, c[0])]
+        return None
+    uniq.sort(key=lambda p: p[1])
+    h = sorted(p[3] - p[1] for p in uniq)[len(uniq) // 2]
+    pitch = uniq[1][1] - uniq[0][1] if len(uniq) > 1 else 56
+    base = uniq[0][1]
+    boxes = list(uniq)
+    used = {p[1] for p in uniq} | {p[3] - 1 for p in uniq}
+    for y, left, right in lines:
+        if any(abs(y - u) <= 2 for u in used):
+            continue
+        on_grid = lambda top: min(abs((top - base) - pitch * k)
+                                  for k in range(-3, 4)) <= 4
+        if on_grid(y - h + 1) and not on_grid(y):
+            boxes.append((left, y - h + 1, right, y + 1))
+        elif on_grid(y):
+            boxes.append((left, y, right, y + h))
+        used.add(y)
+    boxes.sort(key=lambda b: b[1])
+    return boxes[:3] if len(boxes) >= 3 else None
+
+
+# CONTRACT: png path, field box, text -> True when OCR of the inside of the
+#   field holds the text (OCR misreads letters of a login: the digits of the
+#   text, 4 or more, are accepted on their own)
+def field_has_text(path, box, text):
+    inner = (box[0] + 6, box[1] + 6, box[2] - 6, box[3] - 6)
+    got = ocr(path, inner, 3)
+    if contains(got, text):
+        return True
+    digits = re.sub(r"\D", "", text)
+    return len(digits) >= 4 and digits in re.sub(r"\D", "", got)
+
+
+# CONTRACT: field box -> (x, y) centre
+def field_centre(box):
+    return (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
+
+
+# CONTRACT: field name, field box -> crop box of the text area inside it
+def field_crop(name, box):
+    l, t, r, b = LOGIN_FIELD_INSET[name]
+    return box[0] + l, box[1] + t, box[2] + r, box[3] + b
+
+
 # CONTRACT: tesseract tsv text (scale 2) -> [(line key, text, x0, y0, x1, y1)]
 #   of every word, in screen pixels
 def tsv_words(tsv):
@@ -625,6 +931,20 @@ def row_y_from_tsv(tsv, name):
     return None
 
 
+# CONTRACT: tesseract tsv text (scale 2), room name -> crop box (x0, y0, x1, y1)
+#   of that room's one row (name line + preview line), or None. Measured on
+#   frame 12a-preview of run 20261122T205350Z (1280x720): rows are ~68 px apart,
+#   the name's box top is ~284 and the preview line ends ~330, so the band runs
+#   from 10 px above the name's top to 45 px below it and stops short of the
+#   next row's name. The fixed band of the old code read the SECOND row (an
+#   older run's room), because this run's room is the first row.
+def room_row_band(tsv, name):
+    for _, text, _, y0, _, _ in tsv_words(tsv):
+        if name.lower() in text.lower():
+            return (0, max(0, y0 - 10), 1280, y0 + 45)
+    return None
+
+
 # CONTRACT: tesseract tsv text (scale 2), label, min x -> (x, y) centre on the
 #   screen of the words of the label (consecutive, one line, case folded,
 #   right of min x), or None
@@ -641,6 +961,21 @@ def label_centre_from_tsv(tsv, label, min_x=0):
             y1 = max(r[5] for r in run)
             return ((x0 + x1) // 2, (y0 + y1) // 2)
     return None
+
+
+# CONTRACT: tesseract tsv text (scale 2), room name -> (x, y) centre on the
+#   screen of the first word holding the name, or None
+def word_centre_from_tsv(tsv, name):
+    for _, text, x0, y0, x1, y1 in tsv_words(tsv):
+        if name.lower() in text.lower():
+            return ((x0 + x1) // 2, (y0 + y1) // 2)
+    return None
+
+
+# CONTRACT: lower-cased OCR text of side B's list -> True while a filter chip
+#   is on (the clear link or the "shown 0 of" line is there)
+def b_filter_active(text):
+    return contains(text, "очистить") or contains(text, "показано 0 из")
 
 
 # CONTRACT: guest output of APP_STATE_PS -> (alive, responding)
@@ -959,10 +1294,14 @@ class Scenario:
         self.type_b(text)
         self.xdo("key", "Return")
 
-    def wait_text(self, shoot, name, needle, timeout=None):
-        """Re-shoot until the frame's OCR holds needle; True/False."""
+    def wait_text(self, shoot, name, needle, timeout=None, lang=None):
+        """Re-shoot until the frame's OCR holds needle (a str, or a tuple of
+        alternatives); True/False."""
         t = self.cfg["sync_wait"] * 2 if timeout is None else timeout
-        return poll(lambda: contains(ocr(shoot(name)), needle), t)
+        needles = (needle,) if isinstance(needle, str) else needle
+        kw = {"lang": lang} if lang else {}
+        return poll(lambda: any(contains(ocr(shoot(name), **kw), n)
+                                for n in needles), t)
 
     # -- steps ------------------------------------------------------------
     def start_app(self):
@@ -986,9 +1325,25 @@ class Scenario:
             pass   # nothing was running; guest_reset_app refuses if it still is
         self.tool("guest_reset_app.py")
 
+    def focus_field(self, name, names, frame_name):
+        """Click the field of a fresh frame and confirm on another fresh frame
+        that it took focus; click again up to FOCUS_TRIES times, then fail."""
+        for attempt in range(FOCUS_TRIES):
+            fields = find_login_fields(self.frame_a(f"{frame_name}-pre"),
+                                       names)
+            self.click(field_centre(fields[name]))
+            time.sleep(FIELD_FOCUS_SETTLE)
+            shot = self.frame_a(f"{frame_name}-{attempt + 1}")
+            fields = find_login_fields(shot, names)
+            if field_focused(shot, fields[name]):
+                return fields
+        raise StepFail(f"{LOGIN_FIELD_NAMES[name]} field did not take focus "
+                       f"after {FOCUS_TRIES} clicks")
+
     def login(self):
         self.start_app()
-        body = self.body_a(self.frame_a("01-start"))
+        shot = self.frame_a("01-start")
+        body = self.body_a(shot)
         if not login_form_visible(body):   # an old session: sign out like a user
             self.click(BACK)   # a left-over run may sit inside a room
             time.sleep(2)
@@ -996,38 +1351,49 @@ class Scenario:
             time.sleep(1.5)
             self.click(LOGOUT_CONFIRM)
             time.sleep(5)
-            if not login_form_visible(self.body_a(self.frame_a("01b-out"))):
+            shot = self.frame_a("01b-out")
+            if not login_form_visible(self.body_a(shot)):
                 raise StepFail("could not reach the sign-in form")
-        self.click(LOGIN_SERVER)
+        fields = find_login_fields(shot, ("server",))
+        self.click(field_centre(fields["server"]))
         time.sleep(FIELD_FOCUS_SETTLE)   # keys sent at once are lost
         self.gi("key", "Ctrl+A")
         self.type_a(self.cfg["STAND_HOMESERVER"].rstrip("/"))
         time.sleep(FIELD_FOCUS_SETTLE)
-        self.click(LOGIN_USER)
-        time.sleep(FIELD_FOCUS_SETTLE)   # focus first, then type once
+        # a tooltip of the server field stays while the pointer is over it
+        self.click(PARK_POINT)
+        time.sleep(FIELD_FOCUS_SETTLE)
+        # the plain-HTTP warning line appears now and moves the form: look again
+        find_login_fields(self.frame_a("01a-server-typed"), ("server", "user"))
+        self.focus_field("user", ("server", "user"), "01b-user-focus")
         self.type_a(self.user(self.ua))
         time.sleep(1)
         # the username field on its own: whole-window OCR missed a login in a
-        # focused field (frame of a real run), a crop of the box reads it
+        # focused field (frame of a real run), a crop of it reads it
         shot = self.frame_a("01c-user-typed")
-        server = ocr(shot, LOGIN_SERVER_BOX, 2, lang="rus+eng")
+        fields = find_login_fields(shot)
+        server_box = field_crop("server", fields["server"])
+        user_box = field_crop("user", fields["user"])
+        pass_box = field_crop("password", fields["password"])
+        server = ocr(shot, server_box, 2, lang="rus+eng")
         if not host_in_text(homeserver_host(self.cfg["STAND_HOMESERVER"]),
                             server):
             raise StepFail("homeserver not in field")
-        typed = ocr(shot, LOGIN_USER_BOX, 2, lang="rus+eng")
+        typed = ocr(shot, user_box, 2, lang="rus+eng")
         if not login_in_text(self.user(self.ua), typed):
             raise StepFail("username not in field")
         form = ocr(shot, (0, 40, 1280, 665), lang="rus+eng")
         if not form_ready_for_secret(self.user(self.ua), form + " " + typed):
             raise StepFail(SECRET_REFUSED)
-        self.click(LOGIN_PASSWORD)
+        self.focus_field("password", ("server", "user", "password"),
+                         "01c2-pass-focus")
         self.type_a(PROBE)
         time.sleep(1)
         shot = self.frame_a("01d-probe")
         if not probe_landed_in_password_crop(
                 self.user(self.ua),
-                ocr(shot, LOGIN_USER_BOX, 2, lang="rus+eng"),
-                ocr(shot, LOGIN_PASSWORD_BOX, 2, lang="rus+eng")):
+                ocr(shot, user_box, 2, lang="rus+eng"),
+                ocr(shot, pass_box, 2, lang="rus+eng")):
             raise StepFail(PROBE_REFUSED)
         self.gi("key", "BackSpace")
         self.gi("type", "--stdin", stdin=self.secret(self.ua))
@@ -1075,16 +1441,77 @@ class Scenario:
                          lambda path: contains(ocr(path), needle),
                          fail, noun or needle)
 
+    def focus_group_field(self, name, frame_name):
+        """Click a field of the New Group dialog found on a fresh frame and
+        confirm on another fresh frame that it took focus; click again up to
+        FOCUS_TRIES times, then fail. Real run 20261123T004406Z: the click and
+        the typing of the room name were lost, the field stayed empty."""
+        for attempt in range(FOCUS_TRIES):
+            fields = find_group_fields(self.frame_a(f"{frame_name}-pre"))
+            self.click(field_centre(fields[name]))
+            time.sleep(FIELD_FOCUS_SETTLE)
+            shot = self.frame_a(f"{frame_name}-{attempt + 1}")
+            fields = find_group_fields(shot)
+            if field_focused(shot, fields[name]):
+                return
+        raise StepFail(f"{GROUP_FIELD_LABELS[name]} field of the New Group "
+                       f"dialog did not take focus after {FOCUS_TRIES} "
+                       "clicks; the group was not created")
+
+    def fill_group_dialog(self):
+        """Fill room name and invite, proving each step on a fresh frame; the
+        room name must be read back from its field before Create is pressed."""
+        self.focus_group_field("name", "03a-name-focus")
+        self.type_a(self.room)
+        time.sleep(FIELD_FOCUS_SETTLE)
+        shot = self.frame_a("03a-name-typed")
+        if not field_has_text(shot, find_group_fields(shot)["name"], self.room):
+            raise StepFail("the room name is not in the Room name field "
+                           "after typing; the group was not created")
+        self.focus_group_field("invite", "03a-invite-focus")
+        self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
+        time.sleep(FIELD_FOCUS_SETTLE)
+
     def chat_list(self):
         self.click_menu_item(MENU_NEW_GROUP_LABEL)
         time.sleep(2)
-        self.click(GROUP_NAME)
-        self.type_a(self.room)
-        self.click(GROUP_INVITE)
-        self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
+        self.fill_group_dialog()
+        self.frame_a("03a-group-dialog")   # for the record only
         self.click(GROUP_CREATE)
-        self.await_text_a("03-chat-list", self.room,
-                          "the new room is not in the chat list", "room")
+        time.sleep(2)
+        self.frame_a("03b-after-create")   # for the record only
+        try:
+            self.await_text_a("03-chat-list", self.room,
+                              "the new room is not in the chat list", "room")
+        except StepFail as exc:
+            try:
+                found = self.a_has_room()
+            except Exception as err:
+                raise StepFail(f"{exc} (server check failed: "
+                               f"{type(err).__name__})") from exc
+            raise StepFail(f"{exc}: " + (
+                "the new room exists on the server but is not in the chat list"
+                if found else "the new room was not created on the server "
+                "(the create dialog did not create it)")) from exc
+
+    def a_has_room(self):
+        """Does a room named like the scenario room exist among A's joined."""
+        tok = self.api("POST", "/login", body={
+            "type": "m.login.password", "password": self.secret(self.ua),
+            "identifier": {"type": "m.id.user", "user": self.user(self.ua)}}
+        )["access_token"]
+        try:
+            for rid in self.api("GET", "/joined_rooms", tok)["joined_rooms"]:
+                st = self.api("GET", f"/rooms/{quote(rid, safe='')}/state", tok)
+                if any(e.get("type") == "m.room.name"
+                       and e["content"].get("name") == self.room for e in st):
+                    return True
+            return False
+        finally:
+            try:
+                self.api("POST", "/logout", tok, {})
+            except Exception as exc:
+                self.say(f"A api logout: {exc}")
 
     def server_domain(self):
         """The domain of the user ids: what the login answer of B says."""
@@ -1106,18 +1533,7 @@ class Scenario:
 
     def tsv_a(self, path):
         """Tesseract TSV of a frame of side A, scale 2, Russian and English."""
-        from PIL import Image
-        img = Image.open(path).convert("L")
-        big = path + ".tsv.png"
-        try:
-            img.resize((img.width * 2, img.height * 2)).save(big)
-            res = subprocess.run(["tesseract", big, "-", "-l", "rus+eng",
-                                  "--psm", "11", "tsv"],
-                                 capture_output=True, text=True, timeout=120)
-        finally:
-            if os.path.exists(big):
-                os.unlink(big)
-        return res.stdout
+        return tsv_of(path)
 
     def click_menu_item(self, label):
         """Open the overflow menu, find the item on a frame by its label."""
@@ -1195,7 +1611,8 @@ class Scenario:
                          lambda path: not contains(
                              ocr(path, lang="rus+eng"), "принять"),
                          "side B invite was not accepted", "invite gone")
-        self.click_b(B_ROOM)
+        self.b_clear_filter()
+        self.click_b(self.b_room_centre())
 
         def in_chat(path):
             text = ocr(path, lang="rus+eng")
@@ -1203,6 +1620,34 @@ class Scenario:
                 not contains(text, "принять")
         self.await_frame(lambda: self.frame_b("06b-b-chat"), in_chat,
                          "side B did not open the room", "B chat")
+
+    def tsv_b(self, path):
+        """Tesseract TSV of a frame of side B (same recipe as side A's)."""
+        return self.tsv_a(path)
+
+    def b_clear_filter(self):
+        """A filter chip left on (the click after the accept can hit one) hides
+        the room: clear it, then check on a fresh frame that it is gone."""
+        path = self.frame_b("06c-b-list")
+        if not b_filter_active(ocr(path, lang="rus+eng")):
+            return
+        centre = label_centre_from_tsv(self.tsv_b(path), "Очистить")
+        if centre is None:
+            raise StepFail("side B list is filtered, no clear link found")
+        self.click_b(centre)
+        self.await_frame(lambda: self.frame_b("06d-b-unfiltered"),
+                         lambda p: not b_filter_active(
+                             ocr(p, lang="rus+eng")),
+                         "side B list filter was not cleared", "no filter")
+
+    def b_room_centre(self):
+        """Centre of the scenario room's row on a fresh frame of side B, found
+        by its name; a fixed point once hit a filter chip instead."""
+        path = self.frame_b("06e-b-rows")
+        centre = word_centre_from_tsv(self.tsv_b(path), self.room)
+        if centre is None:
+            raise StepFail(f"side B list has no row for {self.room}")
+        return centre
 
     def b_window(self):
         """Id of side B's window on its display, or None while there is none."""
@@ -1238,7 +1683,8 @@ class Scenario:
         """Type the login into B's field; retype when it did not land."""
         for attempt in range(3):
             self.b_focus()
-            self.click_b(B_LOGIN_USER)
+            fields = find_login_fields(self.frame_b("06a-b-login"), ("user",))
+            self.click_b(field_centre(fields["user"]))
             time.sleep(FIELD_FOCUS_SETTLE)
             if attempt:
                 self.xdo("key", "ctrl+a")
@@ -1258,10 +1704,12 @@ class Scenario:
         self.type_b(self.cfg["STAND_HOMESERVER"].rstrip("/"))
         self.b_type_user(self.user(self.ub))
         self.b_focus()
+        filled = self.frame_b("06b-b-form-filled")
         if not form_ready_for_secret(self.user(self.ub), ocr(
-                self.frame_b("06b-b-form-filled"), lang="rus+eng")):
+                filled, lang="rus+eng")):
             raise StepFail(SECRET_REFUSED)
-        self.click_b(B_LOGIN_PASSWORD)
+        fields = find_login_fields(filled, ("password",))
+        self.click_b(field_centre(fields["password"]))
         time.sleep(FIELD_FOCUS_SETTLE)
         self.type_b(PROBE)
         time.sleep(1)
@@ -1438,7 +1886,13 @@ class Scenario:
                 self.say(f"B api logout: {exc}")
 
     def e2ee_preview_after_restart(self):
-        text = ocr(self.frame_a("12a-preview"), ROOM_ROW_BOX)
+        frame = self.frame_a("12a-preview")
+        band = room_row_band(self.tsv_a(frame), self.room)
+        if band is None:
+            raise StepFail("the scenario room is not in the chat list after "
+                           "the restart")
+        # Russian stale previews ("Пока нет сообщений") need rus+eng OCR
+        text = ocr(frame, band, lang="rus+eng")
         self.say(f"preview ocr: {text[:120]}")
         if preview_is_empty(text):
             raise StepFail("the encrypted room preview says there are no "
@@ -1462,10 +1916,15 @@ class Scenario:
             raise StepFail("no row of emoji after the right click")
         self.click(emoji)
         time.sleep(3)
-        # Close the reaction panel before anything looks for the chip: an open
-        # panel sits over the bubble and would intercept the withdraw click.
-        self.gi("key", "Escape")
-        time.sleep(1)
+        # The click normally closes the toolbar itself, and Escape on a closed
+        # toolbar pops the chat route; so press it only while the emoji row is
+        # still open (an open row would intercept the withdraw click).
+        if find_reaction_emoji(self.frame_a("16c-panel"), peer[1]) is not None:
+            self.say("emoji row still open after the click: Escape")
+            self.gi("key", "Escape")
+            time.sleep(1)
+        else:
+            self.say("emoji row closed by the click: no Escape")
         problems = []
         sender = f"@{self.user(self.ua)}:{self.server_domain()}"
         wire = None
@@ -1482,10 +1941,12 @@ class Scenario:
                             f"bubble(s) after the reaction, {empty_before} "
                             "before")
         if reaction_chip_height(frame) < 15 and not any(
-                contains(ocr(frame, (0, 100, 640, 575), k), "reaction")
+                has_reaction_word(ocr(frame, (0, 100, 640, 575), k,
+                                      lang="rus+eng"))
                 for k in (3, 5)):
             problems.append("point 3: A shows no reaction on B's message")
-        if not self.wait_text(self.frame_b, "16d-b-reaction", "reaction"):
+        if not poll(lambda: self.b_shows_reaction(self.frame_b("16d-b-reaction")),
+                    self.cfg["sync_wait"] * 2):
             problems.append("point 3: B shows no reaction on B's message")
         if problems:
             raise StepFail("; ".join(problems))
@@ -1521,49 +1982,50 @@ class Scenario:
             fh.write(text)
         return name
 
+    def b_shows_reaction(self, frame):
+        """B's frame shows the reaction: the chip (a light pill with a heart in
+        B's own bubble) OR a reaction word (REACTION_WORDS, rus+eng, at either
+        OCR scale of the whole frame). The word is accepted only while the
+        older chat that prints "1 реакция" may be on master; the newer chat
+        prints only the chip."""
+        if find_b_reaction_chip(frame) is not None:
+            return True
+        return any(has_reaction_word(ocr(frame, None, k, lang="rus+eng"))
+                   for k in (2, 3))
+
     def b_chip_gone(self, frame=None):
-        """B's frame holds no "reaction" label at either OCR scale (the whole
-        frame: a crop of it was seen to lose the word that is there)."""
+        """Withdrawn on B: neither the chip nor a reaction word is on the
+        frame (see b_shows_reaction). Measured on run 20261122T214737Z:
+        "1 реакция" is read at scales 2-4 on the frame with the reaction and
+        at none on the frame without it."""
         frame = frame or self.frame_b("17d-b-chip")
-        return not any(contains(ocr(frame, None, k), "reaction")
-                       for k in (2, 3))
+        return not self.b_shows_reaction(frame)
 
     # START_WITHDRAW_VIEW
-    def withdraw_view_problems(self, tag, frame_a, frame_b, count_a, count_b,
-                               chips=True):
-        """No grown bubble count and no "Сообщение удалено" on A's frame and
-        B's, and (when `chips`) no reaction; `tag` names the moment. A missing
-        chip is judged by pixels, the deleted text by OCR: a wrong phrase can
-        make the step red, never green."""
+    def withdraw_view_problems(self, tag, frame_a, frame_b, chips=True):
+        """No "Сообщение удалено" on A's frame and B's, and (when `chips`) no
+        reaction; `tag` names the moment. The bubble count is NOT judged: a
+        removed chip shrinks B's bubble and scrolls one more bubble of A into
+        view (3->4 on run 20261122T214737Z) without any new message. A missing
+        chip is judged by pixels (A) and by the reaction word (B), the deleted
+        text by OCR: a wrong phrase can make the step red, never green. B's
+        frame is judged at its own size (1280x800 on that run)."""
         from PIL import Image
-
-        def sized(path):
-            with Image.open(path) as im:
-                return im.size == GUEST_FRAME
         out = []
         if chips and find_reaction_chip(frame_a):
             out.append(f"(c) reaction chip on A {tag}")
-        if not sized(frame_a):
+        with Image.open(frame_a) as im:
+            a_ok = im.size == GUEST_FRAME
+        if not a_ok:
             out.append(f"(c) A {tag} could not be judged: frame size is not "
                        f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
-        else:
-            n = bubble_count(frame_a, A_BUBBLE_BOX)
-            if n > count_a:
-                out.append(f"bubble count {count_a}->{n} on A {tag}")
-            if any(contains(ocr(frame_a, (0, 40, 1280, 665)), w)
-                   for w in DELETED_WORDS):
-                out.append(f"deleted-message bubble on A {tag}")
+        elif any(contains(ocr(frame_a, (0, 40, 1280, 665)), w)
+                 for w in DELETED_WORDS):
+            out.append(f"deleted-message bubble on A {tag}")
         if chips and not self.b_chip_gone(frame_b):
             out.append(f"(c) reaction chip on B {tag}")
-        if not sized(frame_b):
-            out.append(f"(c) B {tag} could not be judged: frame size is not "
-                       f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
-        else:
-            n = bubble_count(frame_b, B_BUBBLE_BOX)
-            if n > count_b:
-                out.append(f"bubble count {count_b}->{n} on B {tag}")
-            if any(contains(ocr(frame_b), w) for w in DELETED_WORDS):
-                out.append(f"deleted-message bubble on B {tag}")
+        if any(contains(ocr(frame_b), w) for w in DELETED_WORDS):
+            out.append(f"deleted-message bubble on B {tag}")
         return out
     # END_WITHDRAW_VIEW
 
@@ -1575,9 +2037,7 @@ class Scenario:
         chip = find_reaction_chip(before)
         if chip is None:
             raise StepFail("no reaction chip in the frame to take back")
-        count_a = bubble_count(before, A_BUBBLE_BOX)
-        count_b = bubble_count(self.frame_b("17e-b-before"), B_BUBBLE_BOX)
-        self.say(f"bubbles before withdraw: A {count_a}, B {count_b}")
+        peer = find_peer_bubble(before)
         self.click(chip)
         time.sleep(3)
         alive, responding = self.app_state()
@@ -1590,6 +2050,14 @@ class Scenario:
             frame = self.frame_a("17b-after-withdraw")
         except StepFail as exc:
             raise StepFail(f"(b) no screenshot of A's window: {exc}")
+        # The toolbar may stay open after the withdraw (17b of run
+        # 20261122T214737Z). Escape only while the emoji row is still found:
+        # on a closed toolbar it would pop the chat route.
+        peer = find_peer_bubble(frame) or peer
+        if peer is not None and find_reaction_emoji(frame, peer[1]) is not None:
+            self.say("emoji row still open after the withdraw: Escape")
+            self.gi("key", "Escape")
+            time.sleep(1)
         if not responding:
             problems.append("(b) A's window does not respond")
         elif any(contains(ocr(frame), w) for w in HANG_WORDS):
@@ -1619,7 +2087,7 @@ class Scenario:
             problems.append("(c) the chip is still shown on B")
         problems += self.withdraw_view_problems(
             "after withdraw", frame, self.frame_b("17g-b-after"),
-            count_a, count_b, chips=False)
+            chips=False)
         if not self.app_state()[0]:
             name = self.save_crash_evidence(since)
             problems.append(f"(a) app process gone later; evidence {name}")
@@ -1630,7 +2098,7 @@ class Scenario:
                 time.sleep(4)
                 problems += self.withdraw_view_problems(
                     "after restart", self.frame_a("17h-a-restart"),
-                    self.frame_b("17i-b-restart"), count_a, count_b)
+                    self.frame_b("17i-b-restart"))
             except StepFail as exc:
                 problems.append(f"restart of A for the re-check: {exc}")
         if problems:

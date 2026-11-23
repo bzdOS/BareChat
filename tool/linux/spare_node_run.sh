@@ -10,7 +10,8 @@
 #   FR_SAMPLE seconds and is stopped on any exit. On a green scenario the build name is written
 #   to GREEN in the store, which spare_node.sh's retention keeps.
 # context: Usage: bash spare_node_run.sh <sha8>. Installed into $SPARE_STORE by `spare_node.sh push`.
-#   SPARE_MODE=lite (what push_build passes) replaces the full scenario by a short run, three parts each
+#   Full mode (default; what push_build passes) defaults WL_GATES=1 and WL_R_N=20 when unset or empty.
+#   SPARE_MODE=lite (manual use only) replaces the full scenario by a short run, three parts each
 #   named in the SCENARIO text as console=ok|FAIL gui=ok|FAIL showcase=ok|FAIL: the plain
 #   wl_scenario.sh once (no WL_GATES, no repeats; REPEAT=1 in the final line), wl_lite_checks.sh console (signs in as the
 #   scenario's own accounts, same WL_RUN_ID), wl_lite_checks.sh showcase (seed.py --dry-run). The lite parts register no
@@ -26,6 +27,8 @@ mode="${SPARE_MODE:-full}"; case "$mode" in lite|full) ;; *) echo "usage: SPARE_
 canary="${FR_CANARY:-/run/ups-guard.canary}"; max_temp="${FR_MAX_TEMP:-80}"; sample="${FR_SAMPLE:-5}"
 # exported, so the scenario this script starts sees the WL_* settings
 [ -z "${FR_ENV_FILE:-}" ] || { set -a; . "$FR_ENV_FILE"; set +a; }
+# full mode is gated: an unset (or empty) WL_GATES / WL_R_N means gates on and 20 repeats; the env file or caller may override
+[ "$mode" != full ] || { export WL_GATES="${WL_GATES:-1}" WL_R_N="${WL_R_N:-20}"; }
 temp() {
   if [ -n "${FR_TEMP_CMD:-}" ]; then $FR_TEMP_CMD; return; fi
   LC_ALL=C sensors 2>/dev/null | sed -n 's/^Package id 0: *+\{0,1\}\([0-9]*\).*/\1/p' | head -1

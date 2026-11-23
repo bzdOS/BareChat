@@ -74,6 +74,22 @@ g_ocr_text() {
     tesseract "$t/a.png" - -l rus+eng --psm "${3:-11}" 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
   rm -rf "$t"
 }
+# purpose: Lower-case OCR text of the light text inside own (blue) bubbles of a frame. Plain OCR does not
+#   read light italic text on blue; here the blue areas (closed over their text) are the mask, inside it
+#   the light pixels become black text, everything outside the mask is white. input: $1 png. output: one line.
+g_ocr_own_text() {
+  local t; t="$(mktemp -d)"
+  magick "$1" -fuzz 25% -fill white -opaque '#245ca5' -fuzz 0 -fill black +opaque white \
+    -morphology Close Disk:5 -threshold 50% "$t/m.png" &&
+  magick "$1" -colorspace Gray "$t/g.png" &&
+  magick \( "$t/g.png" -evaluate set 100% \) \( "$t/g.png" -threshold 75% -negate \) "$t/m.png" -composite \
+    -resize 300% "$t/a.png" &&
+    tesseract "$t/a.png" - -l rus+eng --psm 6 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
+  rm -rf "$t"
+}
+# purpose: Text of a frame for counting the deleted marker: plain OCR line, then the own-bubble line.
+#   input: $1 png. output: two lines (g_deleted_marks takes the larger count of the lines).
+g_ocr_marks_text() { g_ocr_text "$1"; g_ocr_own_text "$1"; }
 # purpose: Position of a message text on the given frame itself, in the chat area (below 12 percent).
 # input: $1 png, $2 word (a dashed word is also tried by the part after the dash). output: "left y-centre"; rc 1 if absent.
 g_text_y() {
@@ -127,6 +143,35 @@ print(n)')"
   # the emoji alone is ~90-100 warm pixels on a live frame; the bubble and its text give 0
   [ -n "$warm" ] && [ "$warm" -ge 20 ] && echo chip || echo none
 }
+# purpose: Is the hover/reaction bar open on a frame, and where is its first emoji. The bar is a white pill of
+#   four to five yellow emoji; a single reaction chip is ~100 yellow pixels, the bar is ~400, so the count
+#   is judged against 200. Yellow means r>=235 g>=195 b<=100: the orange sender name and avatar ring
+#   (g<=185 after smoothing) are not counted (128 such pixels on a bar-free frame with a looser limit).
+# input: $1 png, $2 top y, $3 bottom y (default: the chat area, 12 to 93 percent). output: "x y" of the
+#   first emoji (left edge + 8, mean y) with rc 0; nothing and rc 1 when no bar.
+g_bar_find() {
+  local h; h="$(identify -format %h "$1")"
+  magick "$1" -depth 8 txt:- 2>/dev/null | python3 -c '
+import sys
+y0, y1 = int(sys.argv[1]), int(sys.argv[2])
+n = 0; xs = []; ys = []
+for line in sys.stdin:
+    i = line.find("(")
+    if i < 0:
+        continue
+    try:
+        x, y = (int(v) for v in line.split(":")[0].split(","))
+        r, g, b = (int(float(v)) for v in line[i + 1:line.find(")", i)].split(",")[:3])
+    except Exception:
+        continue
+    if y0 <= y < y1 and r >= 235 and g >= 195 and b <= 100:
+        n += 1; xs.append(x); ys.append(y)
+if n < 200:
+    sys.exit(1)
+x0 = min(xs)
+col = [y for x, y in zip(xs, ys) if x < x0 + 24]
+print(x0 + 8, sum(col) // len(col))' "${2:-$((h * 12 / 100))}" "${3:-$((h * 93 / 100))}"
+}
 # purpose: Verdict of "a chip appeared on both sides". input: $1 $2 chip state before/after on A, $3 $4 on B.
 g_both_verdict() {
   [ "$1" = none ] && [ "$3" = none ] || { echo "BLOCKED: a chip (or no message text) already on a frame before the reaction (A before=$1, B before=$3)"; return; }
@@ -156,7 +201,14 @@ g_room_re() { local t="${1//[!0-9]/}"; [ -n "$t" ] || t="$1"; printf '(^|[^0-9])
 # purpose: Is the room listed in the OCR text of a list frame? input: $1 lower-case text, $2 room. rc 0 = yes.
 g_room_listed() { printf '%s' "$1" | grep -Eq -- "$(g_room_re "$2")"; }
 # purpose: How many times the "message deleted" marker is in a text. input: $1 lower-case OCR text. output: integer.
-g_deleted_marks() { { printf '%s' "$1" | grep -Eo 'сообщение удалено|message deleted' || true; } | wc -l | tr -d ' '; }
+g_deleted_marks() {
+  local line c best=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    c="$({ printf '%s' "$line" | grep -Eo 'сообщение удалено|message deleted' || true; } | wc -l | tr -d ' ')"
+    [ "$c" -gt "$best" ] && best="$c"
+  done <<<"$1"
+  echo "$best"
+}
 # purpose: Verdict of deleting one message. input: $1 A text before, $2 B text before, $3 A text after, $4 B text
 #   after (lower case OCR), $5 the message token, $6 A's header count before, $7 after, $8 path used (ui|api).
 #   The marker must have appeared on BOTH sides (more marks than before: an earlier deleted bubble must not count),

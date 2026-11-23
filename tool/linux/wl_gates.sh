@@ -14,8 +14,8 @@
 # context: Sourced by wl_scenario.sh (WL_GATES=1) after the room_state step; uses its helpers and
 #   globals (shot, ocr, wait_text, word_at, click_at, step, fail, peer, tokB, rid, run, pids, out).
 #   Env: WL_R_N (repeats of R, default 20), WL_R_PAUSE (s between the focus click and typing in R,
-#   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6), WL_HOVER_DX/WL_HOVER_DY (offset from the message word to the first emoji of the
-#   hover bar, default -66 -69: the bar is clipped to the message row, its visible strip is above the sender name). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
+#   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6), (the hover bar is found on the frame by its yellow emoji, g_bar_find;
+#   the old WL_HOVER_DX/WL_HOVER_DY offsets are gone). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
 #   `REPEAT: n=N ok=K truncated=M` (plus `lost`, `focus_lost` when a one-character probe did not
 #   reach the composer either, `wtype_fail` when the input call itself failed), then
 #   `SCENARIO: OK|FAIL step=<first red gate> table=<file>`.
@@ -54,16 +54,35 @@ typed_count() {
   magick "$1" -crop "$(( w * 60 / 100 ))x24+0+$((h - 115))" +repage -colorspace Gray -resize 400% "$out/.cnt.png" &&
     tesseract "$out/.cnt.png" - -l rus+eng --psm 6 2>/dev/null | grep -Eo '[0-9]+ ?(симв|char)' | head -1 | grep -Eo '[0-9]+'
 }
+# purpose: What the current frame of the current side shows. output: global login_st = form, ready (chat list or a
+# chat screen) or other. A fresh frame is taken on every call.
+login_state() {
+  local txt; shot "$1" "$2"; txt="$(ocr "$last_frame")"
+  if has_all "$txt" 'вход в barechat|имя пользователя'; then login_st=form
+  elif has_all "$txt" 'поиск комнат|сообщение'; then login_st=ready
+  else login_st=other; fi
+}
 # purpose: Sign in through the form on the current side. input: $1 user, $2 step name.
+# Nothing is typed unless a fresh frame shows the login form: a blind retry after a successful
+# sign-in would type into the chat composer and send it.
 ui_login() {
-  local u="$1" try
+  local u="$1" try st i
   for try in 1 2 3; do
+    login_state "$2-form$try" "$2"; st="$login_st"
+    [ "$st" = ready ] && return 0
+    [ "$st" = form ] || return 1
     [ "$try" -gt 1 ] && { wl_input key shift+Tab; wl_input key shift+Tab; }
     wl_input key ctrl+a; printf '%s' "$WL_HS_URL" | wl_input type; sleep 0.5
     wl_input key Tab; wl_input key ctrl+a; printf '%s' "bc_lin_$u" | wl_input type; sleep 0.5
     wl_input key Tab; wl_input key ctrl+a; pw_of "$u" | tr -d '\n' | wl_input type; sleep 0.5
     wl_input key Return
-    wait_text "$2" "$2" "поиск комнат" 40 && return 0
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+      sleep 3
+      login_state "$2-wait$try" "$2"; st="$login_st"
+      [ "$st" = ready ] && break
+    done
+    [ "$st" = ready ] && return 0
+    [ "$st" = form ] || return 1
   done
   return 1
 }
@@ -85,24 +104,43 @@ type_send() {
 # purpose: Move A's pointer onto a message word and click the first emoji of the hover bar.
 # input: $1 word, $2 frame to find it in, $3 name of the hover frame. output: none; sets last_frame.
 hover_react() {
-  local xy dx="${WL_HOVER_DX:--66}" dy="${WL_HOVER_DY:--69}" x y t sock fw bar=0
+  local xy x y t sock bar=0 bxy bx by
   xy="$(word_at "$2" "$1")" || return 1
   read -r x y <<<"$xy"
-  sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"; fw="$(identify -format %w "$2")"
-  # the bar shows only after the app saw the pointer move over the row; it is looked for in the band
-  # above the message, and the pointer is wiggled until it is there
+  sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
+  # the bar shows only after the app saw the pointer move over the row; it is judged on the frame itself
+  # (g_bar_find, band from 90 px above the message word to its line) and its first emoji is clicked where
+  # it was found (a bottom-anchored message has its bar 25 px above the word, not 69). Each failed try
+  # closes whatever bar or tooltip is open before the next one.
   for t in 1 2 3 4; do
     swaymsg -s "$sock" seat seat0 cursor set "$((x + t * 4))" "$((y + t))" >/dev/null; sleep 0.7
     swaymsg -s "$sock" seat seat0 cursor set "$((x + t * 4 + 2))" "$((y + t + 1))" >/dev/null; sleep 1.2
     shot "$3" react
-    [ "$(reg_diff "$2" "$last_frame" "${fw}x30+0+$((y + dy - 15))")" -gt 100 ] && { bar=1; break; }
+    bxy="$(g_bar_find "$last_frame" "$((y > 90 ? y - 90 : 0))" "$((y + 5))")" && { bar=1; break; }
+    close_bar
   done
   say "hover bar seen=$bar after $t tries"
-  [ "$bar" = 1 ] || return 1
-  click_at "$(( x + dx ))" "$(( y + dy ))"
+  [ "$bar" = 1 ] || { close_bar; return 2; }
+  read -r bx by <<<"$bxy"
+  click_at "$bx" "$by"
   sleep 3
   shot "$3-after" react
   case "$(ocr "$last_frame")" in *"скопировать id пользователя"*) say "sender sheet opened by the click, closed"; wl_input key Escape; sleep 1 ;; esac
+  close_bar
+}
+# purpose: Park the pointer, and if a hover bar is still open on a fresh frame press Escape and park again
+#   (three tries), so that no bar or tooltip covers the next bubble (14b: the bar of a failed hover stayed
+#   open and hid the next message).
+close_bar() {
+  local i
+  for i in 1 2 3; do
+    park_pointer
+    shot pp-check close_bar
+    g_bar_find "$last_frame" >/dev/null || return 0
+    say "hover bar still open after parking (try $i), Escape"
+    wl_input key Escape; sleep 1
+  done
+  say "hover bar could not be closed"
 }
 # purpose: Park the pointer on empty background so that no hover bar or tooltip is in a frame.
 park_pointer() {
@@ -144,7 +182,8 @@ msgs_before="$(header_count "$(ocr "$a_before")")"
 raw_before="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"; say "raw before: $raw_before"
 
 # ================= G2: reaction by A =================
-if hover_react "$mb" "$a_before" 08-hover-a; then
+hover_rc=0; hover_react "$mb" "$a_before" 08-hover-a || hover_rc=$?
+if [ "$hover_rc" = 0 ]; then
   park_pointer; shot 09-react-a g2_react
   a_react="$out/09-react-a.png"; text="$(ocr "$a_react")"
   say "pointer put on B's message, first emoji of the hover bar clicked (frames 08, 08-after, 09); whether it took is judged by the wire"
@@ -179,6 +218,8 @@ if hover_react "$mb" "$a_before" 08-hover-a; then
     v="$(g_revoke_verdict "$c2a" "$c2b" "$dl" "$cn1" "$cn2" "$([ "${rd1:-0}" -gt "${rd0:-0}" ] && echo 1 || echo 0)")"
     gate_row g2_revoke "$v" "$out/11-revoke-a.png"
   fi
+elif [ "$hover_rc" = 2 ]; then
+  gate_row g2_wire "BLOCKED: the message word was found but no hover bar showed after 4 tries, nothing clicked" "$out/08-hover-a.png"
 else
   gate_row g2_wire "BLOCKED: B's message word not found in A's frame, nothing clicked" "$a_before"
 fi
@@ -188,12 +229,13 @@ fi
 # bar / context menu delete action of B's own bubble could not be confirmed to be reachable by pointer here and
 # the live scenario is not run by the author of this block; the row says "path api".
 md="del-$run"; del_path=api
+close_bar   # an open hover bar of an earlier step would cover the next bubble
 with_b type_send "$md" g3_delete
 if wait_text 14b-del-before-a g3_delete "$chat_re && $md" 60; then
   park_pointer; shot 14b-del-before-a g3_delete; dba="$out/14b-del-before-a.png"
   with_b park_pointer; with_b shot b-08-del-before-b g3_delete
-  ta_b="$(g_ocr_text "$dba")"; tb_b="$(g_ocr_text "$out/b-08-del-before-b.png")"
-  cdb="$(header_count "$ta_b")"
+  ta_b="$(g_ocr_marks_text "$dba")"; tb_b="$(g_ocr_marks_text "$out/b-08-del-before-b.png")"
+  cdb="$(header_count "$(g_ocr_text "$dba")")"
   rd="$(peer redact "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "redact: $rd"
   case "$rd" in redacted*) ;; *) gate_row g3_delete "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba" ;; esac
   if [ "${rd%% *}" = redacted ]; then
@@ -201,8 +243,8 @@ if wait_text 14b-del-before-a g3_delete "$chat_re && $md" 60; then
     park_pointer; shot 15-del-a g3_delete
     with_b wait_text b-08-del-b g3_delete 'сообщение удалено|message deleted' 30 || true
     with_b park_pointer; with_b shot b-08-del-b g3_delete
-    ta_a="$(g_ocr_text "$out/15-del-a.png")"; tb_a="$(g_ocr_text "$out/b-08-del-b.png")"
-    cda="$(header_count "$ta_a")"
+    ta_a="$(g_ocr_marks_text "$out/15-del-a.png")"; tb_a="$(g_ocr_marks_text "$out/b-08-del-b.png")"
+    cda="$(header_count "$(g_ocr_text "$out/15-del-a.png")")"
     say "delete: marks A $(g_deleted_marks "$ta_b") to $(g_deleted_marks "$ta_a"), B $(g_deleted_marks "$tb_b") to $(g_deleted_marks "$tb_a"), count $cdb to $cda"
     gate_row g3_delete "$(g_delete_verdict "$ta_b" "$tb_b" "$ta_a" "$tb_a" "$md" "$cdb" "$cda" "$del_path")" "$out/15-del-a.png"
   fi
@@ -223,6 +265,7 @@ if [ "$a_dead" = 1 ]; then
   wait_text 12-last-a g1_last "$ml" 60 || fail g1_last "B's last message shown in A's chat list before the restart under test"
   step g1_last "after A's crash and fresh start, B's last message $ml shown in A's chat list"
 else
+  close_bar
   with_b type_send "$ml" g1_last
   wait_text 12-last-a g1_last "$chat_re && $ml" 60 || fail g1_last "B's last message shown in A's chat before the restart"
   step g1_last "B's last message $ml shown in A's chat before the restart"

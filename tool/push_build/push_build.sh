@@ -298,7 +298,7 @@ branches_step() { # decide on the snapshot first, delete afterwards, within the 
     say "BRANCH delete $br $s ($why)"
     out="$(git -C "$CANON" push --force-with-lease="refs/heads/$br:$s" "$CANON" --delete "$br" 2>&1)" || {
       printf '%s %s\n' "$br" "$s" >> "$STATE/branch-rejected"
-      say "BRANCH delete of $br rejected: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"; }
+      say "BRANCH delete of $br rejected: $(printf '%s' "$out" | tr '\n' ' ' | cutc 300)"; }
   done <<< "$plan"
 }
 
@@ -308,7 +308,7 @@ after_ok() { # sha branch
   tree="$(git -C "$CANON" worktree list --porcelain 2>/dev/null | awk -v b="refs/heads/$br" '/^worktree /{p=substr($0,10)} $1=="branch" && $2==b {print p; exit}')"
   if [ -n "${PB_TREES_ROOT:-}" ] && [ -n "${PB_TREES_ROLES:-}" ] && [ -n "$tree" ]; then
     out="$(KEEP_ONE_PROTECT="${PB_TREES_PROTECT:-}" python3 "$tool" --trees-root "$PB_TREES_ROOT" --roles "$PB_TREES_ROLES" --tree "$tree" --apply 2>&1)"
-    say "TREES $br: $(printf '%s' "$out" | tr '\n' ';' | cut -c1-400)"
+    say "TREES $br: $(printf '%s' "$out" | tr '\n' ';' | cutc 400)"
   fi
   if [ "${BRANCHES_DONE:-0}" != 1 ]; then BRANCHES_DONE=1; branches_step; fi
   if [ -n "${PB_BUNDLES_ROOT:-}" ]; then
@@ -319,6 +319,12 @@ after_ok() { # sha branch
 }
 
 bdir_of() { printf '%s/%s' "$STATE" "$(printf '%s' "$1" | tr '/' '_')"; }
+
+# Truncate stdin to N CHARACTERS (not bytes); invalid or split UTF-8 is dropped, so the output is
+# always valid UTF-8, whatever the caller's locale (GNU `cut -c` cuts bytes and split a Cyrillic letter).
+cutc() { python3 -I -c 'import sys; n=int(sys.argv[1]); sys.stdout.buffer.write(sys.stdin.buffer.read().decode("utf-8","ignore")[:n].encode("utf-8"))' "$1"; }
+# A step name is only [A-Za-z0-9_.-]: any other byte (a stray half of a multibyte letter) is dropped.
+clean_step() { printf '%s' "$1" | LC_ALL=C tr -cd 'A-Za-z0-9_.-'; }
 
 hub_say() {
   $PB_HUB_CMD
@@ -380,6 +386,19 @@ schema_checks() {
 # Smallest safe fix: the whole flutter invocation is serialized, so its own implicit pub get is too.
 flutter_lock() { flock "$STATE/flutter-build.lock" "$@"; }
 
+# Cap of the shared build tree: $WT is on another disk and not counted by the state ceiling. Above
+# PB_DART_TOOL_MAX_KB (default 8 GB) only $WT/.dart_tool/flutter_build is removed; package config stays.
+cap_dart_tool() {
+  local wt="${WT:-}" max="${PB_DART_TOOL_MAX_KB:-8388608}" kb
+  if [ -z "$wt" ]; then say "DART_TOOL cap: build tree is empty, refusing to remove anything"; return 0; fi
+  [ -d "$wt/.dart_tool" ] || return 0
+  kb="$(du -sk "$wt/.dart_tool" 2>/dev/null | cut -f1)"; kb="${kb:-0}"
+  if [ "$kb" -gt "$max" ]; then
+    say "DART_TOOL cap: ${kb}kB > ${max}kB, removing .dart_tool/flutter_build"
+    ( flock 9; rm -rf "$wt/.dart_tool/flutter_build" ) 9>"$STATE/flutter-build.lock"
+  fi
+}
+
 # ---- build phase (runs inside slot_run.sh): source id, cores, Android --------
 phase_build() {
   local sha="$1" br="$2" dir="$3" id t miss=0 pids="" rc=0
@@ -389,6 +408,7 @@ phase_build() {
   [ "${PB_LINUX:-0}" = 1 ] && CORE_TARGETS="$CORE_TARGETS x86_64-unknown-linux-gnu"
   [ "${PB_WINDOWS:-0}" = 1 ] && CORE_TARGETS="$CORE_TARGETS x86_64-pc-windows-gnu"
   cd "$WT" || return 90
+  cap_dart_tool
   bash scripts/prepare_tree.sh "$WT" || { echo "STAGE prepare FAIL"; return 99; }
   schema_checks || return $?
   id="$(cmake -DROOT="$WT" -P native/core_source_id.cmake | sed -n 's/^core-source-id \([0-9a-f]\{64\}\)$/\1/p')"
@@ -439,6 +459,7 @@ phase_build() {
 # ---- scenario phase (device, not a build) ------------------------------------
 phase_scenario() {
   local dir="$1" acc="$dir/accounts" sum port
+  if [ -n "${PB_SCENARIO_CMD:-}" ]; then $PB_SCENARIO_CMD "$dir"; return $?; fi   # test seam
   [ -f "$WT/tool/android_scenario/scenario.py" ] || { echo "STAGE scenario FAIL: tool/android_scenario/scenario.py is not in this tree"; return 95; }
   : > "$acc"; chmod 600 "$acc"
   case "$HOMESERVER" in http://127.0.0.1:*|http://localhost:*)
@@ -472,14 +493,51 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
   local sha="$1" br="$2" dir="$3"
   prepare_tree "$sha" || return $?
   if [ -n "${PB_PIPELINE_CMD:-}" ]; then $PB_PIPELINE_CMD "$sha" "$br" "$dir"; return $?; fi
-  [ -x "$WT/scripts/slot_run.sh" ] || { echo "STAGE slot FAIL: no scripts/slot_run.sh in this tree"; return 98; }
-  ( cd "$WT" && scripts/slot_run.sh --as "$SLOT_NAME" --note "push_build $br ${sha:0:12}" --ttl 150 --wait 180 \
-      --log "$dir/build.log" -- "$SELF" --phase-build "$sha" "$br" "$dir" ) > "$dir/slot.out" 2>&1
-  local rc=$?
-  grep -E '^STAGE|^core ' "$dir/build.log" 2>/dev/null
-  cat "$dir/slot.out"
+  if [ -n "${REUSE_android:-}" ]; then
+    # tool-only change since the last Android build: that build's APK is reused, the scenario runs
+    # with this tree's tool/ code
+    local prev; prev="$(bdir_of "$br")"
+    cp "$prev/app-x86_64-release.apk" "$dir/app-x86_64-release.apk" || { echo "STAGE android FAIL: cannot reuse the APK"; return 94; }
+    cp "$prev/app-x86_64-release.apk.mode" "$dir/app-x86_64-release.apk.mode" 2>/dev/null || true
+    : > "$dir/cores.done"
+    echo "STAGE android REUSED build of ${REUSE_android:0:12} (tool/ only changed) apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
+    phase_scenario "$dir"
+    return $?
+  fi
+  local rc
+  if [ -n "${PB_ANDROID_BUILD_CMD:-}" ]; then   # test seam: replaces the slot build
+    $PB_ANDROID_BUILD_CMD "$sha" "$br" "$dir"; rc=$?
+  else
+    [ -x "$WT/scripts/slot_run.sh" ] || { echo "STAGE slot FAIL: no scripts/slot_run.sh in this tree"; return 98; }
+    ( cd "$WT" && scripts/slot_run.sh --as "$SLOT_NAME" --note "push_build $br ${sha:0:12}" --ttl 150 --wait 180 \
+        --log "$dir/build.log" -- "$SELF" --phase-build "$sha" "$br" "$dir" ) > "$dir/slot.out" 2>&1
+    rc=$?
+    grep -E '^STAGE|^core ' "$dir/build.log" 2>/dev/null
+    cat "$dir/slot.out"
+  fi
   [ "$rc" = 0 ] || return "$rc"
+  printf '%s\n' "$sha" > "$STATE/built.android"
   phase_scenario "$dir"
+}
+
+# ---- build reuse: a tool/-only change does not rebuild ---------------------------
+# rc 0 and the last built sha on stdout when every commit between the last build of the platform
+# ($STATE/built.<platform>, written after a real build) and $2 touches only tool/ and the platform's
+# artefact is still there (android: the APK in the last verdict directory $3); rc 1 otherwise (build as usual). No previous build, an unknown or
+# non-ancestor sha, or no changed path at all is a rebuild. PB_REUSE_BUILD=0 turns it off.
+reuse_sha() { # platform sha lastdir
+  local p="$1" sha="$2" b files
+  [ "${PB_REUSE_BUILD:-1}" = 1 ] || return 1
+  b="$(cat "$STATE/built.$p" 2>/dev/null)"; [ -n "$b" ] || return 1
+  git --git-dir="$CANON" merge-base --is-ancestor "$b" "$sha" 2>/dev/null || return 1
+  files="$( { git --git-dir="$CANON" diff --name-only "$b" "$sha"; git --git-dir="$CANON" log -m --name-only --format= "$b..$sha"; } 2>/dev/null)" || return 1
+  [ -n "$files" ] || return 1
+  ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
+  case "$p" in
+    android) [ -f "$3/app-x86_64-release.apk" ] || return 1 ;;
+    linux) [ -d "${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" ] || return 1 ;;
+  esac
+  printf '%s' "$b"
 }
 
 # START_LINUX_STEP
@@ -495,7 +553,10 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
 #   Test seams: PB_LINUX_GUARD_CMD (replaces the wrapper, receives the build command),
 #   PB_LINUX_BUILD_CMD (default `bash tool/linux/build.sh build`, run in the build
 #   tree), PB_SPARE_CMD (default `bash <build tree>/tool/linux/spare_node.sh`), PB_LINUX_BUNDLE.
-#   The run is started with SPARE_MODE=${PB_SPARE_MODE:-lite} (the node only runs the short lite check).
+#   The run is started with SPARE_MODE=${PB_SPARE_MODE:-full}: the normal full run with gates. In full
+#   mode Linux counts green only when the run's GATE line says GATE=1, REPEAT>=1 and SCENARIO=OK; a
+#   GATE=0 result is LINUX FAIL step=ungated. PB_SPARE_MODE=lite (manual use) keeps the short lite check
+#   and its GATE=0 REPEAT=1 line.
 # END_LINUX_STEP
 linux_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" ld="$3/linux" shown="${5:-$3}/linux" step="" gate="" scn="" fed v=OK
@@ -504,22 +565,35 @@ linux_step() { # sha branch dir task
   fed="${PB_SPARE_CMD:-bash $WT/tool/linux/spare_node.sh}"
   # the build runs inside tool/linux/guarded_build.sh: its exit 2 (canary, heat, no parent) and 4
   # (guarded processes changed) are step guard, 3 (the build itself failed) is step build
-  ( cd "$WT" && export BARECHAT_CORE_STORE="$CORE_STORE_DIR" && flutter_lock ${PB_LINUX_GUARD_CMD:-bash tool/linux/guarded_build.sh $PB_LINUX_GUARD_ARGS --} ${PB_LINUX_BUILD_CMD:-bash tool/linux/build.sh build} ) > "$ld/build.log" 2>&1
-  local grc=$?
+  local grc reused=""
+  if [ -n "${REUSE_linux:-}" ]; then
+    reused=" build=reused:${REUSE_linux:0:12}"; grc=0
+    echo "build reused from ${REUSE_linux:0:12} (tool/ only changed)" > "$ld/build.log"
+  else
+    ( cd "$WT" && export BARECHAT_CORE_STORE="$CORE_STORE_DIR" && flutter_lock ${PB_LINUX_GUARD_CMD:-bash tool/linux/guarded_build.sh $PB_LINUX_GUARD_ARGS --} ${PB_LINUX_BUILD_CMD:-bash tool/linux/build.sh build} ) > "$ld/build.log" 2>&1
+    grc=$?
+    [ "$grc" != 0 ] || printf '%s\n' "$sha" > "$STATE/built.linux"
+  fi
   if [ "$grc" = 2 ] || [ "$grc" = 4 ]; then step=guard
   elif [ "$grc" != 0 ]; then step=build
   elif ! ( cd "$WT" && SPARE_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" $fed push "$sha" ) > "$ld/push.log" 2>&1; then step=push
   else
-    ( cd "$WT" && SPARE_MODE="${PB_SPARE_MODE:-lite}" $fed run "$sha" ) > "$ld/run.out" 2> "$ld/run.err" || step=run
+    ( cd "$WT" && SPARE_MODE="${PB_SPARE_MODE:-full}" $fed run "$sha" ) > "$ld/run.out" 2> "$ld/run.err" || step=run
     gate="$(grep '^GATE=' "$ld/run.out" 2>/dev/null | tail -1)"
     [ -n "$gate" ] || { [ -n "$step" ] || step=run; }
     scn="$(printf '%s' "$gate" | sed -n 's#.*table=.*/\(scn-[A-Za-z0-9_.-]*\)/steps\.tsv.*#\1#p')"
     if [ -n "$scn" ]; then
       ( cd "$WT" && $fed pull "$scn" ) > "$ld/pull.log" 2>&1 || { [ -n "$step" ] || step=pull; }
     elif [ -z "$step" ]; then step=pull; fi
+    if [ -z "$step" ] && [ "${PB_SPARE_MODE:-full}" = full ]; then
+      case "$gate" in
+        "GATE=1 REPEAT="[1-9]*" SCENARIO=OK"*) ;;
+        *) step=ungated ;;
+      esac
+    fi
   fi
   [ -z "$step" ] || v=FAIL
-  printf 'LINUX %s step=%s %s\n' "$v" "${step:--}" "${gate:-no GATE line}" > "$dir/linux.line"
+  printf 'LINUX %s step=%s %s%s\n' "$v" "${step:--}" "${gate:-no GATE line}" "$reused" > "$dir/linux.line"
   say "LINUX $v ${sha:0:12} step=${step:--}"
   printf 'NOTE: #%s push_build linux %s: %s (step: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "${gate:-no GATE line}" "$shown" | hub_say
   return 0
@@ -553,7 +627,7 @@ win_ping() {
   timeout 60 python3 -c "import sys; sys.path.insert(0, 'tool/windows'); import guest_agent as G; G.agent({'execute': 'guest-ping'}, timeout=30)"
 }
 windows_step() { # sha branch dir task
-  local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok last="" v=OK rc=0
+  local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok last="" v=OK rc=0 reused=""
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   mkdir -p "$wd"
   if [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
@@ -565,14 +639,21 @@ windows_step() { # sha branch dir task
        case "$win_hs_host" in 127.*|localhost|"[::1]") true ;; *) false ;; esac; then
     step=homeserver; reason="Windows homeserver is a host-loopback address, unreachable from the guest; set PB_WIN_HOMESERVER"
   elif ! ( cd "$WT" && win_ping ) > "$wd/ping.log" 2>&1; then
-    step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cut -c1-120)); not rebooted"
+    step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cutc 120)); not rebooted"
   else
+    if [ -n "${REUSE_windows:-}" ]; then
+      reused=" build=reused:${REUSE_windows:0:12}"; prune=SKIPPED
+      echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"
+    else
     ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
     case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
-    if ! ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
-      step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cut -c1-160)"
+    if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
+      printf '%s\n' "$sha" > "$STATE/built.windows"
+    else
+      step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cutc 160)"
     fi
-    last="$(tail -1 "$wd/build.log" 2>/dev/null | tr -d '\n\t' | cut -c1-160)"
+    fi
+    last="$(tail -1 "$wd/build.log" 2>/dev/null | tr -d '\n\t' | cutc 160)"
   fi
   scn=none
   if [ -z "$step" ]; then
@@ -583,12 +664,12 @@ windows_step() { # sha branch dir task
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"
     case "$sline" in
       "SCENARIO: OK"*) if [ "$rc" = 0 ]; then scn="OK $(printf '%s' "$sline" | grep -oE 'steps=[0-9/]+' | head -1)"; else step=scenario-rc; scn=FAIL; reason="scenario rc=$rc: $sline"; fi ;;
-      "SCENARIO: FAIL"*) step="$(printf '%s' "$sline" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; step="${step:-scenario}"; scn=FAIL; reason="$(printf '%s' "$sline" | tr -d '\t' | cut -c1-160)" ;;
+      "SCENARIO: FAIL"*) step="$(printf '%s' "$sline" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; step="$(clean_step "$step")"; step="${step:-scenario}"; scn=FAIL; reason="$(printf '%s' "$sline" | tr -d '\t' | cutc 160)" ;;
       *) step=scenario-noline; scn=FAIL; reason="no SCENARIO line (rc=$rc)" ;;
     esac
   fi
   [ -z "$step" ] || v=FAIL
-  printf 'WINDOWS %s step=%s prune=%s scenario=%s %s\n' "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" > "$dir/windows.line"
+  printf 'WINDOWS %s step=%s prune=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
   say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune"
   printf 'NOTE: #%s push_build windows %s: %s (step: %s, prune: %s, scenario: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$shown" | hub_say
   return 0
@@ -603,6 +684,7 @@ windows_step() { # sha branch dir task
 verdict3() { # sha dir task android_verdict rc failed_step
   local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a
   a="ANDROID $av step=${ast:--} rc=$arc"
+  [ -z "${REUSE_android:-}" ] || a="$a build=reused:${REUSE_android:0:12}"
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
   printf '%s\n%s\n%s\n' "$a" "$l" "$w" > "$dir/verdict3"
@@ -616,7 +698,7 @@ verdict3() { # sha dir task android_verdict rc failed_step
     state="$(printf '%s' "$line" | awk '{print $2}')"
     case "$state" in
       OK) ;;
-      FAIL) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
+      FAIL) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
@@ -651,7 +733,12 @@ process() { # sha branch
   # once, the two desktop stages as soon as it has the cores in the store ($run/cores.done), or
   # when it ends without them. Each stage keeps its own log and verdict line; the tick waits for
   # all three and one failing stage never stops the others.
-  local ppid lpid wpid
+  local ppid lpid wpid rp
+  for rp in android linux windows; do   # tool/-only change since a platform's last build: reuse it
+    printf -v "REUSE_$rp" '%s' "$(reuse_sha "$rp" "$sha" "$dir")"
+  done
+  [ "${PB_WINDOWS:-0}" = 1 ] || REUSE_windows=""; [ "${PB_LINUX:-0}" = 1 ] || REUSE_linux=""
+  [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
   trap 'kill "$ppid" $lpid $wpid 2>/dev/null; exit 143' TERM INT HUP   # a killed tick takes its stages with it
@@ -676,7 +763,7 @@ process() { # sha branch
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
   record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "rc=$rc" "${jst:--}" "$dl"
   say "$fv $br ${sha:0:12} rc=$rc"
-  printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$dir/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cut -c1-400)" | hub_say
+  printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$dir/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say
   if [ "$fv" = OK ]; then after_ok "$sha" "$br"; fi
   return 0
 }

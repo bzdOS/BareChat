@@ -148,6 +148,81 @@ bash "$SCRIPT"
 chk "android red: verdict FAIL" "$(verdict "$M6")" FAIL
 chk "android red: Windows ran" "$(winlog)" "ping retention build scenario "
 
+# ---- build reuse (tool/ only) and Linux + Windows side by side --------------------------------
+# a commit that adds one file at the given path on top of master's tree
+newc() {
+  local p t n b ix="$T/ix"
+  p="$(git -C "$C" rev-parse refs/heads/master)"; b="$(printf '%s' "$RANDOM" | git -C "$C" hash-object -w --stdin)"
+  rm -f "$ix"; GIT_INDEX_FILE="$ix" git -C "$C" read-tree "$p"
+  GIT_INDEX_FILE="$ix" git -C "$C" update-index --add --cacheinfo "100644,$b,$1"
+  t="$(GIT_INDEX_FILE="$ix" git -C "$C" write-tree)"
+  n="$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git -C "$C" commit-tree "$t" -p "$p" -m "c $1")"
+  git -C "$C" update-ref refs/heads/master "$n"; printf '%s' "$n"
+}
+unset PB_PIPELINE_CMD; export PB_LINUX=1 PB_WINDOWS=1
+export PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x PB_WIN_HOMESERVER=http://hs.example
+mkdir -p "$T/bundle"; export PB_LINUX_BUNDLE="$T/bundle"
+printf 'echo abuild >> "%s/alog"\necho apk > "$3/app-x86_64-release.apk"\n' "$T" > "$T/abuild.sh"
+printf 'echo ascn >> "%s/alog"\n' "$T" > "$T/ascn.sh"
+printf 'echo lbuild >> "%s/llog"\n' "$T" > "$T/lbuild2.sh"
+printf 'exec "$@"\n' > "$T/guard2.sh"
+cat > "$T/fed2.sh" <<FEDEOF
+echo "\$1" >> "$T/llog"
+case "\$1" in
+  run) sleep "\$(cat "$T/lsleep" 2>/dev/null || echo 0)"; echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9 table=/x/scn-1/steps.tsv"; exit "\$(cat "$T/lrc" 2>/dev/null || echo 0)" ;;
+esac
+FEDEOF
+printf 'sleep "$(cat "%s/wsleep" 2>/dev/null || echo 0)"\nexec bash "%s/winscn.sh"\n' "$T" "$T" > "$T/winscn2.sh"
+export PB_ANDROID_BUILD_CMD="bash $T/abuild.sh" PB_SCENARIO_CMD="bash $T/ascn.sh" PB_LINUX_BUILD_CMD="bash $T/lbuild2.sh" PB_LINUX_GUARD_CMD="bash $T/guard2.sh" PB_SPARE_CMD="bash $T/fed2.sh" PB_WIN_SCENARIO_CMD="bash $T/winscn2.sh"
+rreset() { reset; rm -f "$T/alog" "$T/llog" "$T/lsleep" "$T/wsleep" "$T/lrc"; }
+nb() { grep -c "^$2\$" "$1" 2>/dev/null || true; }
+v3() { cat "$S/master/verdict3"; }
+
+# a non-tool change builds all three platforms
+rreset; R1="$(newc lib/a.dart)"; bash "$SCRIPT"
+chk "reuse: non-tool change: android build called" "$(nb "$T/alog" abuild)" 1
+chk "reuse: non-tool change: linux build called" "$(nb "$T/llog" lbuild)" 1
+chk "reuse: non-tool change: windows build called" "$(nb "$T/winlog" build)" 1
+chk "reuse: non-tool change: no reuse marker in the verdict" "$(v3 | grep -c 'build=reused')" 0
+chk "reuse: android scenario ran" "$(nb "$T/alog" ascn)" 1
+
+# tool-only: no build calls, scenarios still run, the reused sha is named on every row
+rreset; newc tool/x.sh >/dev/null; bash "$SCRIPT"
+chk "reuse: tool only: no android build" "$(nb "$T/alog" abuild)" 0
+chk "reuse: tool only: android scenario still ran" "$(nb "$T/alog" ascn)" 1
+chk "reuse: tool only: no linux build, run still done" "$(nb "$T/llog" lbuild):$(nb "$T/llog" run)" 0:1
+chk "reuse: tool only: no windows build, scenario still ran" "$(nb "$T/winlog" build):$(nb "$T/winlog" scenario)" 0:1
+chk "reuse: tool only: all three rows name the reused sha" "$(v3 | grep -c "build=reused:${R1:0:12}")" 3
+chk "reuse: tool only: verdict OK" "$(verdict)" OK
+
+# a second tool-only change still reports the sha of the last REAL build
+rreset; newc tool/y.sh >/dev/null; bash "$SCRIPT"
+chk "reuse: chained tool only: still the last built sha" "$(v3 | grep -c "build=reused:${R1:0:12}")" 3
+
+# a mixed range (tool + non-tool) builds
+rreset; newc tool/z.sh >/dev/null; newc lib/b.dart >/dev/null; bash "$SCRIPT"
+chk "reuse: mixed range: all builds called" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build)" 1:1:1
+
+# no previous artefacts: a missing Android marker builds Android only
+rreset; rm -f "$S/built.android"; newc tool/w.sh >/dev/null; bash "$SCRIPT"
+chk "reuse: no previous android artefact: android builds, others reuse" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build)" 1:0:0
+rreset; rm -f "$S"/built.*; newc tool/v.sh >/dev/null; bash "$SCRIPT"
+chk "reuse: no previous builds at all: everything builds" "$(nb "$T/alog" abuild):$(nb "$T/llog" lbuild):$(nb "$T/winlog" build)" 1:1:1
+
+# Linux and Windows run side by side: 3 s each would take 6 s or more one after the other
+rreset; echo 3 > "$T/lsleep"; echo 3 > "$T/wsleep"; newc lib/c.dart >/dev/null
+t0=$SECONDS; bash "$SCRIPT"; el=$((SECONDS - t0))
+chk "parallel: both ran" "$(nb "$T/llog" run):$(nb "$T/winlog" scenario)" 1:1
+chk "parallel: wall time under the sum of the two" "$([ "$el" -lt 6 ] && echo yes || echo "no ${el}s")" yes
+chk "parallel: combined verdict has all three rows in the usual order" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS "
+# one fails: the other still reports and the combined line carries both
+rreset; echo 1 > "$T/lrc"; newc lib/d.dart >/dev/null; bash "$SCRIPT"
+chk "parallel: linux red, windows green: rows" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX FAIL:WINDOWS OK"
+chk "parallel: hub verdict note has both" "$(grep 'push_build verdict' "$T/hub" | grep -c 'LINUX FAIL.*WINDOWS OK')" 1
+rreset; echo fail > "$T/scn_mode"; newc lib/e.dart >/dev/null; bash "$SCRIPT"
+chk "parallel: windows red, linux green: rows" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX OK:WINDOWS FAIL"
+rm -f "$T/scn_mode"
+
 # the script never touches the guest's power
 chk "no reboot/reset/destroy/shutdown of the guest in code" "$(grep -v '^ *#' "$SCRIPT" | grep -cE 'virsh.*(reset|destroy|shutdown|reboot)|[^t]reboot ')" 0
 
