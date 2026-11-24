@@ -124,6 +124,8 @@ List<String>? parseHomeserverListJson(String text) {
 }
 
 class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
+  // REQ-AUTH-003: the address is the user's own; no public server is ever
+  // pre-filled. Only a previously used address (see _lastHsKey) fills it.
   final _homeserverController = TextEditingController();
   final _hsFocusNode = FocusNode(debugLabel: 'login_homeserver_field');
   final _userController = TextEditingController();

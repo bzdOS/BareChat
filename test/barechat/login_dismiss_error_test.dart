@@ -61,6 +61,7 @@ void main() {
         'https://example.org',
       );
 
+      await tester.enterText(find.byKey(const ValueKey('login_homeserver_field')), 'https://example.org');
       final userField = find.widgetWithText(TextField, 'Username');
       await tester.scrollUntilVisible(
         userField,
@@ -93,6 +94,7 @@ void main() {
       'https://example.org',
     );
 
+    await tester.enterText(find.byKey(const ValueKey('login_homeserver_field')), 'https://example.org');
     final userField = find.widgetWithText(TextField, 'Username');
     await tester.scrollUntilVisible(
       userField,
