@@ -32,6 +32,7 @@ case "${FED_MUTATE:-}" in
   manifest) sed -i '/sha256sum -c --quiet/,/not kept/d' "$R/tool/linux/spare_node.sh" ;;
   retention) sed -i 's|  rm -rf -- "\$store/\$d" "\$srcroot/wl-scn-src-\$d"||' "$R/tool/linux/spare_node.sh" ;;
   run) sed -i '/no GATE= line from the node/d' "$R/tool/linux/spare_node.sh" ;;
+  pin) sed -i '/kept (pinned)/d' "$R/tool/linux/spare_node.sh" ;;
   prune) sed -i 's|rm -rf -- "\${PULL_DIR:?}/\$d"; ||' "$R/tool/linux/spare_node.sh" ;;
 esac
 printf 'x' > "$T/bundle/lib/libx.so"
@@ -86,6 +87,17 @@ chk "pull keeps the last 5" "$(ls "$T/pull" | wc -l)" 5
 chk "pull says what it removed" "$(printf '%s\n' "$out" | grep -c '^removed: scn-20260102-120000, ')" 1
 bash "$F" pull ../x >/dev/null 2>&1; chk "bad scn-id refused" "$?" 1
 bash "$F" pull scn-nope >/dev/null 2>&1; chk "missing run refused" "$?" 1
+
+# pull and pins: a run listed as a whole line in SPARE_PIN_FILE survives the rotation, no pin file keeps the old behaviour
+for i in 1 2 3 4 5 6 7 8; do d="$T/node/runs/scn-2026020$i-120000"; mkdir -p "$d"; echo s > "$d/steps.tsv"; done
+printf 'scn-20260201-120000\nscn-2026020\n' > "$T/pins.txt"
+for i in 1 2 3 4 5 6 7 8; do out="$(SPARE_PULL_DIR="$T/pull-pin" SPARE_PIN_FILE="$T/pins.txt" bash "$F" pull "scn-2026020$i-120000" 2>&1)"; done
+chk "pin: pinned old run stays" "$([ -d "$T/pull-pin/scn-20260201-120000" ] && echo y || echo n)" y
+chk "pin: unpinned older run removed" "$([ -d "$T/pull-pin/scn-20260202-120000" ] && echo y || echo n)" n
+chk "pin: newest 5 plus the pinned one" "$(ls "$T/pull-pin" | wc -l)" 6
+for i in 1 2 3 4 5 6 7 8; do out="$(SPARE_PULL_DIR="$T/pull-nopin" SPARE_PIN_FILE="$T/no-such-pins.txt" bash "$F" pull "scn-2026020$i-120000" 2>&1)"; done
+chk "no pin file: old run removed" "$([ -d "$T/pull-nopin/scn-20260201-120000" ] && echo y || echo n)" n
+chk "no pin file: keeps the last 5" "$(ls "$T/pull-nopin" | wc -l)" 5
 
 # spare_node_run.sh
 S8=abcdef01; mkdir -p "$T/node/store/$S8" "$T/node/src/wl-scn-src-$S8/tool/linux"

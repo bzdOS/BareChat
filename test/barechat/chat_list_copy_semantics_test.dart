@@ -131,9 +131,14 @@ void main() {
         // tooltips, so it measures them where the whole row exists.
         await pumpChatList(tester, rooms, size: const Size(1200, 900));
 
-        // The "All (N total · M unread)" chip label is present...
-        final allChip = find.textContaining('All (');
+        // The "All" chip label is present and short: no counts in it.
+        final allChip = find.text('All');
         expect(allChip, findsOneWidget);
+        expect(find.textContaining('All ('), findsNothing);
+        expect(
+          tester.widget<Text>(allChip).overflow,
+          isNot(TextOverflow.ellipsis),
+        );
         // ...but not wrapped in a Tooltip anymore: 'Show all chats' merely
         // restated "All" in different words — a second, synonymous
         // accessible name for the same chip (device accessibility-tree pass

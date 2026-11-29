@@ -23,6 +23,7 @@
 #                                        every task/* branch; deletes nothing; needs PB_CANON PB_STATE
 #        push_build.sh --publish-dry-run print what the publish step would put out or queue
 #                                        (see PB_PUBLISH_ROOT); writes nothing; needs PB_CANON PB_STATE
+#        push_build.sh --full-rerun   (one tick for the master tip even with a verdict, build reuse off, no publish/branches/keep-one)
 #        push_build.sh --phase-build <sha> <branch> <dir>   (internal, run inside the slot)
 # Environment. Nothing local is built in: a missing required variable is a refusal.
 #   Required: PB_CANON PB_STATE PB_BUILD_TREE PB_DEFAULT_TASK PB_HUB_CMD
@@ -62,6 +63,17 @@
 #     old build directories, guest_release.py; see windows_step). Off by default; never reboots the guest.
 #     PB_WIN_HOMESERVER (with PB_WINDOWS=1): homeserver URL as the guest reaches it; default PB_HOMESERVER;
 #     a loopback address fails the step (step=homeserver).
+#   FAIL evidence (pin): while a master run's Windows line (or its Android row) is FAIL, that
+#     platform's scenario run directories are pinned ($STATE/pinned-scn.txt, "<platform> <label>",
+#     newest last) and the next verdict of the same branch moves them to
+#     $STATE/pinned-runs/<platform>-<label> instead of deleting them, so a FAIL can be analysed
+#     after the fact. The platform's first OK lifts its pins and removes its saved runs (an
+#     unpinned run is deleted by the next replacement again). At most PB_SCN_PIN_MAX (default 5)
+#     pins per platform are kept; the Linux tables are not
+#     handled here: only the local end of spare_node.sh pull keeps them (the PULL_DIR keep-5 and
+#     pinned-runs.txt); the spare node's own wl-runs has no rotation or pin. The Linux line and
+#     note carry the pulled copy's own path (the pull's "pulled: <id> -> <dest>" line), so the
+#     analysis starts from a path this side keeps, not from the node's wl-runs path of the GATE line.
 #   Optional, after an OK verdict (each off until set; see after_ok): PB_DELETE_MERGED=1
 #     (delete the branch when its tip is in the canon master), PB_TREES_ROOT + PB_TREES_ROLES
 #     + PB_TREES_PROTECT (remove the branch's merged, clean, idle worktree), PB_BUNDLES_ROOT
@@ -91,6 +103,23 @@ CEILING_KB="${PB_CEILING_KB:-31457280}"          # 30 GiB
 MIN_MEM_KB="${PB_MIN_MEM_KB:-8388608}"           # 8 GiB MemAvailable
 MIN_SWAP_KB="${PB_MIN_SWAP_KB:-31457280}"        # 30 GiB SwapFree
 MEMINFO="${PB_MEMINFO:-/proc/meminfo}"
+# START_SPACE_GUARDS
+# purpose: Keep a nearly full disk from starting a build that cannot finish, and keep the build
+#   tree from growing without bound: the tick's artifacts only ever accumulate in it.
+# intent: process() defers the whole build when the filesystem holding DF_DIR has fewer than
+#   MIN_DISK_KB free (disk_ok; PB_DF_OVERRIDE_KB replaces the measurement in tests, the knob
+#   scripts/build_guard.sh names BG_DF_OVERRIDE_GB) — and that deferral, unlike the memory
+#   stop, writes one "disk-stop" line into the journal (disk_stop_note), because a build that
+#   never started leaves no run directory to read. Before a build the build tree over
+#   BT_CEILING_KB loses its regenerable build/ (bt_clean) and the cleaning is one "bt-clean"
+#   journal line, in the free-form shape the journal already carries (fail-keep, pin-fail).
+# context: The guards run inside process(), after mem_ok and before any state is touched, so
+#   a deferred tick costs one measurement and retries the sha next tick; the ceiling clean
+#   runs in the same tick that then builds, so cleaning never costs the tick its verdict.
+# END_SPACE_GUARDS
+BT_CEILING_KB="${PB_BT_CEILING_KB:-20971520}"    # 20 GiB build tree; over it build/ is cleaned
+MIN_DISK_KB="${PB_MIN_DISK_KB:-30720000}"        # 30 GiB free on DF_DIR; under it no build starts
+DF_DIR="${PB_DF_DIR:-/}"
 DEFAULT_TASK="${PB_DEFAULT_TASK:-}"
 TASK_REGEX="${PB_TASK_REGEX:-}"
 TASK_PREFIX="${PB_TASK_PREFIX:-}"
@@ -98,13 +127,14 @@ DEVICE_LOCK="${PB_DEVICE_LOCK:-}"
 LOCK_WAIT="${PB_LOCK_WAIT:-1800}"
 DEVICE="${PB_DEVICE:-}"; HOMESERVER="${PB_HOMESERVER:-}"; CONSOLE_BIN="${PB_CONSOLE_BIN:-}"
 SHARED_STORE="${PB_SHARED_STORE:-}"
-# PB_MODE: check (default, the autobuild tick) builds the x86_64 Android core, the emulator ABI that is
-# tested, with the fast cargo profile into its own core store; tag (the release path) builds all three
-# Android ABIs with plain release into the release store.
+# PB_MODE: check (default, the autobuild tick) builds the two Android cores the tick ships — the
+# emulator ABI that is tested (x86_64) and the real-phone ABI (arm64) — with the fast cargo profile
+# into its own core store; tag (the release path) builds all three Android ABIs with plain release
+# into the release store.
 set_mode() { # check|tag ; sets the core targets, profile, store and ABIs of that mode
   PB_MODE="$1"; export PB_MODE
   case "$PB_MODE" in
-  check) CORE_TARGETS="x86_64-linux-android"; CORE_PROFILE=check-fast; CORE_STORE_DIR="$STATE/core-store-check"; DEFAULT_ABIS=android-x64 ;;
+  check) CORE_TARGETS="x86_64-linux-android aarch64-linux-android"; CORE_PROFILE=check-fast; CORE_STORE_DIR="$STATE/core-store-check"; DEFAULT_ABIS=android-x64,android-arm64 ;;
   tag) CORE_TARGETS="aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"; CORE_PROFILE=release; CORE_STORE_DIR="$STATE/core-store"; DEFAULT_ABIS=android-arm,android-arm64,android-x64 ;;
   *) echo "push_build: PB_MODE must be check or tag" >&2; exit 2 ;;
   esac
@@ -167,6 +197,36 @@ mem_ok() {
   return 0
 }
 
+# rc 0 when the filesystem holding DF_DIR has room for a new build; prints the reason otherwise.
+disk_ok() {
+  local free
+  if [ -n "${PB_DF_OVERRIDE_KB:-}" ]; then
+    free="$PB_DF_OVERRIDE_KB"
+  else
+    free="$(df -Pk "$DF_DIR" | awk 'NR==2 {print $4}')"
+  fi
+  case "$free" in ''|*[!0-9]*) echo "df could not measure free space on ${DF_DIR}"; return 1;; esac
+  if [ "$free" -lt "$MIN_DISK_KB" ]; then echo "free ${free}kB < ${MIN_DISK_KB}kB"; return 1; fi
+  return 0
+}
+
+# The journal line of the disk stop (the one deferral that writes one: a build that never
+# started leaves no run directory, so the line is the only trace between ticks).
+disk_stop_note() { # $1 = branch, $2 = reason
+  printf '%s\tdisk-stop\t%s\t%s\n' "$(now)" "$1" "$2" >> "$JOURNAL" 2>/dev/null || :
+}
+
+# Over the ceiling the regenerable build/ of the build tree is removed before the build.
+bt_clean() { # $1 = branch (named in the journal line)
+  local bt
+  [ -d "$WT/build" ] || return 0
+  bt="$(du -sk "$WT" 2>/dev/null | cut -f1)"; bt="${bt:-0}"
+  [ "$bt" -gt "$BT_CEILING_KB" ] || return 0
+  rm -rf "$WT/build" || return 0
+  printf '%s\tbt-clean\t%s\t%s\n' "$(now)" "$WT" \
+    "build/ removed: tree ${bt}kB > ceiling ${BT_CEILING_KB}kB" >> "$JOURNAL" 2>/dev/null || :
+}
+
 # Pruning: after a tick, remove every $STATE/task_<x> directory. Only the master tip is
 # built, so a task_* directory is a leftover of the time task/* branches were built; the
 # master directory is named master and is never a candidate. Never: anything not named
@@ -195,6 +255,110 @@ prune_state() {
     sz="$(du -sh -- "$rp" 2>/dev/null | cut -f1)"
     if [ "$dry" = 1 ]; then printf 'would remove %s\t%s\n' "$rp" "${sz:-?}"
     else rm -rf -- "$rp"; say "PRUNE removed $name ($sz): task/* branches are not built"; fi
+  done
+}
+
+# START_FAIL_SCN_PIN
+# purpose: Keep the scenario evidence of a failed run past the next verdict of the same branch:
+#   the replacement rm -rf of the branch directory must not delete what the failure needs.
+# intent: While a master run's Windows line (or the Android row) is FAIL, the run directories of
+#   that platform's scenario — <branch dir>/windows/scn/* and <branch dir>/scn/run-* — are pinned
+#   into $STATE/pinned-scn.txt ("<platform> <label>", one run per line, newest last, at most
+#   PB_SCN_PIN_MAX per platform, default 5). The next replacement of that branch directory moves
+#   the pinned directories to $STATE/pinned-runs/<platform>-<label> before removing it, so the
+#   tables, logs and frames of the FAIL survive it while the failure continues. The platform's
+#   first OK lifts its pins: the pending lines are cleared and its saved runs are removed (an
+#   unpinned run is deleted by the next replacement again); the cap drops the oldest pins and
+#   their saved runs so the state cannot grow without bound. The Linux tables are not pinned
+#   here: only the local end of spare_node.sh pull keeps them (the PULL_DIR keep-5 and
+#   pinned-runs.txt); the spare node's own wl-runs has no rotation or pin.
+# context: Touches only $STATE/pinned-scn.txt, $STATE/pinned-runs and $STATE/tick.log, and writes
+#   one scn-pin-save line per saved run to the journal (the move leaves the path the verdict
+#   named; the journal line is where the reader finds the new one). A label
+#   that is not [A-Za-z0-9-]+ is refused; a missing pin file or directory is not an error.
+# END_FAIL_SCN_PIN
+SCN_PIN_MAX="${PB_SCN_PIN_MAX:-5}"
+case "$SCN_PIN_MAX" in ''|*[!0-9]*|0) SCN_PIN_MAX=5 ;; esac
+scn_pin_labels() { # file — print the "<platform> <label>" lines of a pin file, odd ones dropped
+  local plat label
+  [ -f "$1" ] || return 0
+  while read -r plat label; do
+    [ -n "$label" ] || continue
+    case "$plat" in android|windows) ;; *) continue ;; esac
+    case "$label" in *[!A-Za-z0-9-]*) say "PIN scn $plat $label: refused (a label is [A-Za-z0-9-]+)"; continue ;; esac
+    printf '%s %s\n' "$plat" "$label"
+  done < "$1"
+}
+scn_pin_src() { # dir plat — the directory a platform's scenario writes its run directories into
+  case "$2" in
+    android) printf '%s/scn' "$1" ;;
+    windows) printf '%s/windows/scn' "$1" ;;
+    *) return 1 ;;
+  esac
+}
+scn_pin_add() { # dir plat sha — pin the run directories of a failing platform
+  local dir="$1" plat="$2" sha="$3" out="$STATE/pinned-scn.txt" src f label n drop
+  src="$(scn_pin_src "$dir" "$plat")" || return 0
+  for f in "$src"/*; do
+    [ -d "$f" ] || continue
+    label="${f##*/}"
+    case "$label" in *[!A-Za-z0-9-]*) continue ;; esac
+    mkdir -p "$STATE/pinned-runs"; touch "$out"
+    grep -qxF -- "$plat $label" "$out" || printf '%s %s\n' "$plat" "$label" >> "$out"
+    say "PIN scn $plat $label (FAIL ${sha:0:12}); survives the next verdict in pinned-runs"
+  done
+  [ -f "$out" ] || return 0
+  n="$(grep -c "^$plat " "$out")"
+  [ "$n" -le "$SCN_PIN_MAX" ] || {
+    drop="$(grep "^$plat " "$out" | head -n $((n - SCN_PIN_MAX)))"
+    printf '%s\n' "$drop" | while read -r plat label; do
+      rm -rf -- "$STATE/pinned-runs/$plat-$label"
+      say "PIN scn $plat $label: cap $SCN_PIN_MAX reached, unpinned"
+    done
+    awk -v drop="$drop" 'BEGIN { m = split(drop, D, "\n"); for (i = 1; i <= m; i++) S[D[i]] = 1 } !($0 in S)' "$out" > "$out.next" && mv -T "$out.next" "$out"
+  }
+}
+scn_pin_lift() { # plat sha — the platform's first OK lifts its pins and removes its saved runs
+  local plat="$1" sha="$2" out="$STATE/pinned-scn.txt" f n saved=0
+  if [ -d "$STATE/pinned-runs" ]; then
+    for f in "$STATE/pinned-runs"/"$plat"-*; do
+      [ -e "$f" ] || continue
+      rm -rf -- "$f" && saved=$((saved + 1))
+    done
+  fi
+  if [ -f "$out" ]; then
+    n="$(grep -c "^$plat " "$out")"
+    if [ "$n" -gt 0 ]; then
+      grep -v "^$plat " "$out" > "$out.lift"; mv -T "$out.lift" "$out"
+      say "PIN scn: $plat OK ${sha:0:12}, $n pending pin(s) lifted"
+    fi
+  fi
+  [ "$saved" -gt 0 ] && say "PIN scn: $plat OK ${sha:0:12}, $saved saved run(s) removed"
+  return 0
+}
+scn_pin_step() { # dir br sha av — pin the FAIL evidence of a platform row, lift the pins at its first OK
+  local dir="$1" br="$2" sha="$3" av="$4" w
+  [ "$br" = master ] || return 0
+  w="$(cat "$dir/windows.line" 2>/dev/null)"
+  case "$w" in
+    WINDOWS\ FAIL*) scn_pin_add "$dir" windows "$sha" ;;
+    WINDOWS\ OK*) scn_pin_lift windows "$sha" ;;
+  esac
+  case "$av" in
+    FAIL) scn_pin_add "$dir" android "$sha" ;;
+    OK) scn_pin_lift android "$sha" ;;
+  esac
+  return 0
+}
+save_pinned_scn() { # dir — move pinned run directories out of the dir before its replacement
+  local dir="$1" src plat label
+  scn_pin_labels "$STATE/pinned-scn.txt" | while read -r plat label; do
+    src="$(scn_pin_src "$dir" "$plat")" || continue
+    [ -d "$src/$label" ] || continue
+    mkdir -p "$STATE/pinned-runs"
+    mv -T -- "$src/$label" "$STATE/pinned-runs/$plat-$label" \
+      && { say "PIN scn $plat $label: saved as pinned-runs/$plat-$label"
+           printf '%s\tscn-pin-save\t%s\t%s\n' "$(now)" "$plat-$label" "$STATE/pinned-runs/$plat-$label" >> "$JOURNAL" 2>/dev/null || :; }
   done
 }
 
@@ -337,6 +501,33 @@ record() { # sha branch verdict secs task note [step delays]
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\tstep=%s\tdelays=%s\tplatforms=%s\n' "$(now)" "$1" "$2" "$3" "$4" "$5" "$6" "${7:--}" "${8:--}" "$(enabled_set)" >> "$JOURNAL"
 }
 
+# ── СОХРАНЕНИЕ КРАСНОГО ПРОГОНА ─────────────────────────
+# Каталог прогона — состояние ТЕКУЩЕГО тика: следующий его перезаписывает, и
+# разобрать FAIL после факта невозможно (прогон 03:53Z был стёрт к 04:30Z, от
+# него осталась только строка журнала). При вердикте FAIL копируем каталог
+# рядом и держим последние PB_FAIL_KEEP штук; каждый сохран пишется в журнал
+# (путь + размер), чтобы было видно, сколько места он занял.
+pb_keep_failed_run() {  # $1=вердикт $2=sha $3=каталог прогона
+  [ "$1" = FAIL ] || return 0
+  [ -n "$3" ] && [ -d "$3" ] || return 0
+  _nk="${PB_FAIL_KEEP:-5}"
+  _dst="${3}.fail-$(printf '%s' "$2" | cut -c1-8)-$(date -u +%Y%m%dT%H%M%SZ)"
+  cp -a "$3" "$_dst" 2>/dev/null || return 0
+  printf '%s\tfail-keep\t%s\t%s\n' "$(now)" "$_dst" \
+    "$(du -sh "$_dst" 2>/dev/null | cut -f1)" >> "$JOURNAL" 2>/dev/null || :
+  # Держим последние по ВРЕМЕНИ, не по имени: имя начинается с sha8, и
+  # лексикографический порядок имён — это порядок sha, а не прогона
+  # (26.11: свежие сохраны 087ecf99 и 6bfd48bf удалялись сразу после записи,
+  # потому что их sha8 ('0','6') стоят в сортировке раньше букв a-f).
+  # Ключ — последний дефис-поля имени (UTC-метка date -u +%Y%m%dT%H%M%SZ):
+  # сортировать весь путь нельзя, дефисы есть и в самом пути.
+  set -- $(for d in "${3}".fail-*; do
+    [ -d "$d" ] && printf '%s\t%s\n' "${d##*-}" "$d"
+  done | LC_ALL=C sort | cut -f2-)
+  while [ "$#" -gt "$_nk" ]; do rm -rf -- "$1"; shift; done
+  return 0
+}
+
 # Name of the step a failed run stopped at: the scenario summary's failed= (first name),
 # else the last FAIL step line of the scenario log, else the last failed STAGE of the run
 # log; "-" when none is known. Only [A-Za-z0-9_.-] is kept, never a tab or newline.
@@ -402,6 +593,7 @@ cap_dart_tool() {
 # ---- build phase (runs inside slot_run.sh): source id, cores, Android --------
 phase_build() {
   local sha="$1" br="$2" dir="$3" id t miss=0 pids="" rc=0
+  mkdir -p "$dir"   # the core build logs land here; --phase-build callers may pass a fresh path
   export ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME" FLUTTER_ROOT
   local store="$CORE_STORE_DIR" CORE_TARGETS="$CORE_TARGETS"; mkdir -p "$store"
   # the desktop lanes build from the same private store, so it holds their cores too
@@ -442,17 +634,36 @@ phase_build() {
   local why; why="$(mem_ok)" || { echo "STAGE android DEFER-MEM $why"; return 75; }
   touch "$WT/.barechat-build-tree"
   local bstore="${BARECHAT_BUNDLE_STORE:-$dir/bundle-store}"; mkdir -p "$bstore"
-  # the stand installs only the x86_64 APK, so the autobuild builds only that ABI;
-  # PB_ANDROID_ABIS (a flutter --target-platform list) widens it
+  # the stand installs and tests only the x86_64 APK; the tick also ships the real-phone arm64 APK
+  # of the same commit. PB_ANDROID_ABIS (a flutter --target-platform list) overrides the set
   BARECHAT_ANDROID_TARGET_PLATFORMS="${PB_ANDROID_ABIS:-$DEFAULT_ABIS}" \
   BARECHAT_CORE_STORE="$store" BARECHAT_BUNDLE_STORE="$bstore" flutter_lock scripts/build-android-release.sh > "$dir/android-build.log" 2>&1 \
     || { echo "STAGE android FAIL (see $dir/android-build.log)"; return 93; }
-  local apk="$WT/build/app/outputs/flutter-apk/app-x86_64-release.apk"
-  [ -f "$apk" ] || { echo "STAGE android FAIL: no $apk"; return 94; }
-  cp "$apk" "$dir/app-x86_64-release.apk"
-  # which mode built this APK; only a tag (release profile) APK may be published
-  printf '%s\n' "$PB_MODE" > "$dir/app-x86_64-release.apk.mode"
+  # START_ANDROID_ABIS
+  # purpose: every requested target-platform lands in the run dir as its own APK with a mode marker.
+  # intent: Derive the APK name from each requested platform and copy it next to a <apk>.mode file;
+  #   a requested platform whose APK is missing fails the stage loudly, so a vanished ABI cannot
+  #   pass as a shrink. The x86_64 apk_sha256 line keeps its exact format: the scenario, the
+  #   journal line and the reports consume it.
+  # context: the check tick's default set is android-x64,android-arm64 (the stand plus real
+  #   phones), tag mode builds all three; PB_ANDROID_ABIS overrides the set. Only a tag-mode APK
+  #   may be published (the .mode marker); the reuse path copies the previous dir's APKs instead.
+  local name apk tps="${PB_ANDROID_ABIS:-$DEFAULT_ABIS}" p
+  for p in ${tps//,/ }; do
+    case "$p" in
+      android-arm) name=app-armeabi-v7a-release.apk ;;
+      android-arm64) name=app-arm64-v8a-release.apk ;;
+      android-x64) name=app-x86_64-release.apk ;;
+      android-x86) name=app-x86-release.apk ;;
+      *) echo "STAGE android FAIL: no APK name for target platform $p"; return 94 ;;
+    esac
+    apk="$WT/build/app/outputs/flutter-apk/$name"
+    [ -f "$apk" ] || { echo "STAGE android FAIL: no $apk"; return 94; }
+    cp "$apk" "$dir/$name" || { echo "STAGE android FAIL: cannot copy $name"; return 94; }
+    printf '%s\n' "$PB_MODE" > "$dir/$name.mode"
+  done
   echo "STAGE android OK apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
+  # END_ANDROID_ABIS
   return 0
 }
 
@@ -494,11 +705,28 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
   prepare_tree "$sha" || return $?
   if [ -n "${PB_PIPELINE_CMD:-}" ]; then $PB_PIPELINE_CMD "$sha" "$br" "$dir"; return $?; fi
   if [ -n "${REUSE_android:-}" ]; then
-    # tool-only change since the last Android build: that build's APK is reused, the scenario runs
+    # tool-only change since the last Android build: that build's APKs are reused, the scenario runs
     # with this tree's tool/ code
-    local prev; prev="$(bdir_of "$br")"
-    cp "$prev/app-x86_64-release.apk" "$dir/app-x86_64-release.apk" || { echo "STAGE android FAIL: cannot reuse the APK"; return 94; }
-    cp "$prev/app-x86_64-release.apk.mode" "$dir/app-x86_64-release.apk.mode" 2>/dev/null || true
+    # START_ANDROID_REUSE
+    # purpose: a tool/-only change reuses the previous Android build's APKs instead of rebuilding.
+    # intent: Copy every app-*-release.apk of the previous run dir with its .mode marker; the reuse
+    #   gate (reuse_sha) enters this path only when the default check set (x86_64 and arm64) is
+    #   present in that dir, so the reuse cannot ship fewer ABIs than a fresh build.
+    #   context: APK naming is the ANDROID_ABIS block's contract; the scenario still consumes the
+    #   x86_64 APK.
+    local prev apkf
+    prev="$(bdir_of "$br")"
+    for apkf in "$prev"/app-*-release.apk; do
+      [ -f "$apkf" ] || continue
+      cp "$apkf" "$dir/${apkf##*/}" || { echo "STAGE android FAIL: cannot reuse ${apkf##*/}"; return 94; }
+      cp "$apkf.mode" "$dir/${apkf##*/}.mode" 2>/dev/null || true
+    done
+    # intent: the real-phone arm64 APK must not carry an older mtime than the stand's x86_64 APK —
+    #   the goal check reads a newer x86_64 as "not the same build" and red-flags the tick. The
+    #   glob above copies alphabetically, arm64 first, so equalize the mtimes after the loop.
+    [ -f "$dir/app-x86_64-release.apk" ] && [ -f "$dir/app-arm64-v8a-release.apk" ] && \
+      touch -r "$dir/app-x86_64-release.apk" "$dir/app-arm64-v8a-release.apk"
+    # END_ANDROID_REUSE
     : > "$dir/cores.done"
     echo "STAGE android REUSED build of ${REUSE_android:0:12} (tool/ only changed) apk_sha256=$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)"
     phase_scenario "$dir"
@@ -534,10 +762,36 @@ reuse_sha() { # platform sha lastdir
   [ -n "$files" ] || return 1
   ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
   case "$p" in
-    android) [ -f "$3/app-x86_64-release.apk" ] || return 1 ;;
+    android) [ -f "$3/app-x86_64-release.apk" ] && [ -f "$3/app-arm64-v8a-release.apk" ] || return 1 ;;
     linux) [ -d "${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" ] || return 1 ;;
   esac
   printf '%s' "$b"
+}
+
+# START_STAND_PROBE
+# purpose: On a failed sign-in step tell a frozen stand from broken code before the red verdict
+#   is read: probe /_matrix/client/versions a few times, no proxy, and rename the verdict
+#   STAND-SLOW instead of FAIL when any answer was slow or absent. The measurement rides in the
+#   platform line, next to the verdict; the verdict still counts as a red one (no rerun, the
+#   run status stays FAIL).
+# intent: stand_probe runs the single-try command (it prints "<code> <time>") the given number
+#   of times and prints one line "SLOW:<0|1> stand:<t>s/<code> <t>s/<code> ...", the flag set
+#   when a code is not 200 or a time is above the slow limit.
+# context: PB_STAND_PROBE_TRIES (default 3), PB_STAND_PROBE_SLOW_S (default 2),
+#   PB_STAND_PROBE_TIMEOUT (per-try seconds, default 6, used by the hook commands). Test seams:
+#   PB_LINUX_PROBE_CMD / PB_WIN_PROBE_CMD replace the whole one-try command; an empty command
+#   list means "cannot probe here": the hook writes "stand:unprobed" and keeps FAIL.
+# END_STAND_PROBE
+stand_probe() { # $@: single-try command printing "<code> <time>"; prints "SLOW:<0|1> stand:<samples>"
+  local tries="${PB_STAND_PROBE_TRIES:-3}" lim="${PB_STAND_PROBE_SLOW_S:-2}" i one out="" code t slow=0
+  for i in $(seq 1 "$tries"); do
+    one="$("$@" 2>/dev/null)"; code="${one%% *}"; t="${one#* }"
+    case "$code" in ''|*[!0-9]*) code=000; t="-" ;; esac
+    case "$t" in ''|*[!0-9.eE+-]*) t="-" ;; esac
+    out="$out ${t}s/$code"
+    [ "$(awk -v c="$code" -v t="$t" -v lim="$lim" 'BEGIN { print (c != 200 || t + 0 > lim + 0) ? 1 : 0 }')" = 1 ] && slow=1
+  done
+  printf 'SLOW:%d stand:%s\n' "$slow" "$out"
 }
 
 # START_LINUX_STEP
@@ -556,10 +810,15 @@ reuse_sha() { # platform sha lastdir
 #   The run is started with SPARE_MODE=${PB_SPARE_MODE:-full}: the normal full run with gates. In full
 #   mode Linux counts green only when the run's GATE line says GATE=1, REPEAT>=1 and SCENARIO=OK; a
 #   GATE=0 result is LINUX FAIL step=ungated. PB_SPARE_MODE=lite (manual use) keeps the short lite check
-#   and its GATE=0 REPEAT=1 line.
+#   and its GATE=0 REPEAT=1 line. The pulled copy's path (spare_node.sh pull's own
+#   "pulled: <id> -> <dest>" line) is written into the line (evidence=) and the hub note
+#   (Evidence:); the GATE line's table= path is the node's wl-runs and nothing on this side keeps it.
+#   STAND-SLOW: on a failed sign-in (GATE line has SCENARIO=FAIL step=login*) WL_HS_URL of
+#   FR_ENV_FILE is probed on the spare node over SPARE_SSH; the measurement rides in the line
+#   and any slow or absent answer renames the verdict STAND-SLOW instead of FAIL.
 # END_LINUX_STEP
 linux_step() { # sha branch dir task
-  local sha="$1" dir="$3" task="$4" ld="$3/linux" shown="${5:-$3}/linux" step="" gate="" scn="" fed v=OK
+  local sha="$1" dir="$3" task="$4" ld="$3/linux" shown="${5:-$3}/linux" step="" gate="" scn="" fed v=OK evidence=""
   [ "${PB_LINUX:-0}" = 1 ] || return 0
   mkdir -p "$ld"
   fed="${PB_SPARE_CMD:-bash $WT/tool/linux/spare_node.sh}"
@@ -574,6 +833,25 @@ linux_step() { # sha branch dir task
     grc=$?
     [ "$grc" != 0 ] || printf '%s\n' "$sha" > "$STATE/built.linux"
   fi
+# ── ПИН ПРОВАЛИВШЕГОСЯ ПРОГОНА (24.11) ───────────────────────────────
+# Вердикт ссылался на table=/var/tmp/wl-runs/scn-…/steps.tsv, а ротация
+# (SPARE_KEEP_RUNS=5) уже снесла каталог: причину FAIL негде прочитать.
+# Теперь любой вердикт FAIL с именем прогона ДОПИСЫВАЕТ его в пин-файл,
+# который читает ротация spare_node.sh, и прогон живёт
+# до ручной чистки. Идемпотентно: повторной строки не будет.
+pb_pin_run() {  # $1 = имя прогона scn-…
+  [ -n "$1" ] || return 0
+  _pf="${PB_PIN_FILE:-/var/lib/fleet/state/pinned-runs.txt}"
+  mkdir -p "$(dirname "$_pf")" 2>/dev/null || return 0
+  grep -qxF -- "$1" "$_pf" 2>/dev/null && return 0
+  # Отказ записи молчал (26.11: файл root:root 644, агент — append denied),
+  # и защита прогона не включалась ни разу: отказ виден в журнале.
+  if ! printf '%s\n' "$1" >> "$_pf" 2>/dev/null; then
+    printf '%s\tpin-fail\t%s\t%s\n' "$(now)" "$_pf" "append denied" \
+      >> "$JOURNAL" 2>/dev/null || :
+  fi
+}
+
   if [ "$grc" = 2 ] || [ "$grc" = 4 ]; then step=guard
   elif [ "$grc" != 0 ]; then step=build
   elif ! ( cd "$WT" && SPARE_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" $fed push "$sha" ) > "$ld/push.log" 2>&1; then step=push
@@ -584,6 +862,11 @@ linux_step() { # sha branch dir task
     scn="$(printf '%s' "$gate" | sed -n 's#.*table=.*/\(scn-[A-Za-z0-9_.-]*\)/steps\.tsv.*#\1#p')"
     if [ -n "$scn" ]; then
       ( cd "$WT" && $fed pull "$scn" ) > "$ld/pull.log" 2>&1 || { [ -n "$step" ] || step=pull; }
+      # The pull's own "pulled: <id> -> <dest>" line names the copy the analysis
+      # must read: the GATE line's table= path is the node's wl-runs, which
+      # nothing on this side keeps (26.11+, seen 28.11: a red verdict sent the
+      # reader to the node path and the run read as erased).
+      evidence="$(sed -n 's/^pulled: [^ ]* -> //p' "$ld/pull.log" 2>/dev/null | tail -1)"
     elif [ -z "$step" ]; then step=pull; fi
     if [ -z "$step" ] && [ "${PB_SPARE_MODE:-full}" = full ]; then
       case "$gate" in
@@ -593,9 +876,27 @@ linux_step() { # sha branch dir task
     fi
   fi
   [ -z "$step" ] || v=FAIL
-  printf 'LINUX %s step=%s %s%s\n' "$v" "${step:--}" "${gate:-no GATE line}" "$reused" > "$dir/linux.line"
+  # START_STAND_PROBE_LINUX
+  local probe="" ; local -a pc=()
+  if [ "$v" = FAIL ] && printf '%s' "$gate" | grep -q 'SCENARIO=FAIL step=login'; then
+    if [ -n "${PB_LINUX_PROBE_CMD:-}" ]; then pc=(${PB_LINUX_PROBE_CMD})
+    elif [ -n "${SPARE_SSH:-}" ] && [ -n "${FR_ENV_FILE:-}" ]; then
+      pc=($SPARE_SSH "set -a; . '$FR_ENV_FILE' 2>/dev/null; set +a; curl --noproxy '*' -sS -o /dev/null --max-time ${PB_STAND_PROBE_TIMEOUT:-6} -w '%{http_code} %{time_total}' \"\$WL_HS_URL/_matrix/client/versions\"")
+    fi
+    if [ "${#pc[@]}" -gt 0 ]; then
+      local prow; prow="$(stand_probe "${pc[@]}")"
+      case "$prow" in SLOW:1*) v=STAND-SLOW ;; esac
+      probe="stand:${prow#* stand:}"
+    else
+      probe="stand:unprobed"
+    fi
+  fi
+  # END_STAND_PROBE_LINUX
+  printf 'LINUX %s step=%s %s%s%s%s\n' "$v" "${step:--}" "${gate:-no GATE line}" "${probe:+ $probe}" "${evidence:+ evidence=$evidence}" "$reused" > "$dir/linux.line"
+  # FAIL or STAND-SLOW with a known run: pin it so rotation does not eat the evidence
+  case "$v" in FAIL|STAND-SLOW) pb_pin_run "$scn" || : ;; esac
   say "LINUX $v ${sha:0:12} step=${step:--}"
-  printf 'NOTE: #%s push_build linux %s: %s (step: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "${gate:-no GATE line}" "$shown" | hub_say
+  printf 'NOTE: #%s push_build linux %s: %s (step: %s) %s. Log: %s%s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "${gate:-no GATE line}" "$shown" "${evidence:+ Evidence: $evidence}" | hub_say
   return 0
 }
 
@@ -611,7 +912,7 @@ linux_step() { # sha branch dir task
 #   reason in the line; nothing is retried and the guest is never rebooted, reset or powered off);
 #   the guest's own old build directories are pruned by tool/windows/guest_retention.py --apply
 #   (exact paths, only C:\bc-* and Temp\bc-guest\input*, bc-gb/bc-store and the other permanent dirs
-#   kept), a prune failure is named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED) and the build still runs; then
+#   kept), a prune failure is named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED; a reused build runs no retention at all: prune=not_run) and the build still runs; then
 #   tool/windows/guest_release.py builds, packages and verifies the zip. After an OK build the guest
 #   scenario (tool/windows/stand_scenario.py, seam PB_WIN_SCENARIO_CMD) runs; its SCENARIO line goes into
 #   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). A failure never changes the Android
@@ -620,6 +921,9 @@ linux_step() { # sha branch dir task
 #   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
 #   Test seams: PB_WIN_PING_CMD, PB_WIN_RETENTION_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
+#   STAND-SLOW: on a failed sign-in (step=login/login_a) PB_WIN_HOMESERVER is probed from this
+#   host (/_matrix/client/versions x3, no proxy); the measurement rides in the line and any slow
+#   or absent answer renames the verdict STAND-SLOW instead of FAIL (still a red verdict).
 # END_WINDOWS_STEP
 win_ping() {
   if [ -n "${PB_WIN_PING_CMD:-}" ]; then $PB_WIN_PING_CMD; return $?; fi
@@ -642,7 +946,7 @@ windows_step() { # sha branch dir task
     step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cutc 120)); not rebooted"
   else
     if [ -n "${REUSE_windows:-}" ]; then
-      reused=" build=reused:${REUSE_windows:0:12}"; prune=SKIPPED
+      reused=" build=reused:${REUSE_windows:0:12}"; prune=not_run
       echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"
     else
     ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
@@ -669,6 +973,23 @@ windows_step() { # sha branch dir task
     esac
   fi
   [ -z "$step" ] || v=FAIL
+  # START_STAND_PROBE_WINDOWS
+  local probe="" ; local -a pc=()
+  if [ "$v" = FAIL ] && case "$step" in login|login_a) true ;; *) false ;; esac; then
+    if [ -n "${PB_WIN_PROBE_CMD:-}" ]; then pc=(${PB_WIN_PROBE_CMD})
+    elif [ -n "${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" ]; then
+      pc=(curl --noproxy '*' -sS -o /dev/null --max-time ${PB_STAND_PROBE_TIMEOUT:-6} -w '%{http_code} %{time_total}' "${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}/_matrix/client/versions")
+    fi
+    if [ "${#pc[@]}" -gt 0 ]; then
+      local prow; prow="$(stand_probe "${pc[@]}")"
+      case "$prow" in SLOW:1*) v=STAND-SLOW ;; esac
+      probe="stand:${prow#* stand:}"
+    else
+      probe="stand:unprobed"   # no address: FAIL stays, a dead URL must not read as a slow stand
+    fi
+    reason="$reason $probe"
+  fi
+  # END_STAND_PROBE_WINDOWS
   printf 'WINDOWS %s step=%s prune=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
   say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune"
   printf 'NOTE: #%s push_build windows %s: %s (step: %s, prune: %s, scenario: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$shown" | hub_say
@@ -698,7 +1019,7 @@ verdict3() { # sha dir task android_verdict rc failed_step
     state="$(printf '%s' "$line" | awk '{print $2}')"
     case "$state" in
       OK) ;;
-      FAIL) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
+      FAIL|STAND-SLOW) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
@@ -712,6 +1033,8 @@ process() { # sha branch
   msg="$(git --git-dir="$CANON" log -1 --format=%B "$sha" 2>/dev/null)"
   task="$(task_of "$msg" "$br")"
   why="$(mem_ok)" || { say "DEFER $br ${sha:0:12}: $why"; return 0; }
+  why="$(disk_ok)" || { disk_stop_note "$br" "$why (no build started, retried when there is room)"; say "DEFER $br ${sha:0:12}: $why"; return 0; }
+  bt_clean "$br"
   # The new run is built in its own directory; the directory of the last verdict (its
   # run.log) is replaced only when the new verdict is recorded, never at the start.
   rm -rf "$run"
@@ -753,15 +1076,18 @@ process() { # sha branch
   local st=-; [ "$v" = OK ] || st="$(failed_step "$run")"
   local dl; dl="$(step_delays "$run")"
   # the new verdict replaces the old directory; paths in the run log name the final place
+  save_pinned_scn "$dir"
   rm -rf "$dir"; mv -T "$run" "$dir" || mkdir -p "$dir"
-  sed -i "s#$run/#$dir/#g" "$dir/run.log" 2>/dev/null || true
+  sed -i "s#$run/#$dir/#g" "$dir/run.log" "$dir"/*.line 2>/dev/null || true
   # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
+  scn_pin_step "$dir" "$br" "$sha" "$v"
   local fv="$RUN_V" fst="$RUN_ST" fnote=""
   [ "$fv" = OK ] || fnote=" Failed: $fst."
   # an Android-only failure keeps the plain step name in the journal (as before); others are platform:step
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
   record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "rc=$rc" "${jst:--}" "$dl"
+  pb_keep_failed_run "$fv" "$sha" "$dir"
   say "$fv $br ${sha:0:12} rc=$rc"
   printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$dir/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say
   if [ "$fv" = OK ]; then after_ok "$sha" "$br"; fi
@@ -786,7 +1112,7 @@ pub_find_apk() {
 }
 
 publish_step() { # DRY(0|1)
-  local m dest apk tmp pm="$PB_MODE"
+  local m dest apk tmp apk64 extra pm="$PB_MODE"
   PUB_DRY="$1"
   [ -n "${PB_PUBLISH_ROOT:-}" ] || { pub_say "off"; return 0; }
   [ -d "$PB_PUBLISH_ROOT" ] || { pub_say "root $PB_PUBLISH_ROOT is not a directory, nothing published"; return 0; }
@@ -804,8 +1130,12 @@ publish_step() { # DRY(0|1)
   fi
   if [ "$PUB_DRY" = 1 ]; then pub_say "would put out android-${m:0:8}-release from $apk"; return 0; fi
   tmp="$(mktemp -d "$PB_PUBLISH_ROOT/.publish.XXXXXX")" || { pub_say "cannot make a temporary directory in the root"; return 0; }
-  if cp "$apk" "$tmp/app-x86_64-release.apk" && printf '%s\n' "$m" > "$tmp/BASE.txt" && chmod 755 "$tmp" && mv -T "$tmp" "$dest"; then
-    pub_say "put out android-${m:0:8}-release from $apk"
+  # the phone ABI rides along when this build produced it (older tag builds have x86_64 only)
+  apk64="${apk%app-x86_64-release.apk}app-arm64-v8a-release.apk"
+  [ ! -f "$apk64" ] || extra=" with app-arm64-v8a-release.apk"
+  if { [ ! -f "$apk64" ] || cp "$apk64" "$tmp/app-arm64-v8a-release.apk"; } \
+     && cp "$apk" "$tmp/app-x86_64-release.apk" && printf '%s\n' "$m" > "$tmp/BASE.txt" && chmod 755 "$tmp" && mv -T "$tmp" "$dest"; then
+    pub_say "put out android-${m:0:8}-release from $apk$extra"
   else
     rm -rf "$tmp"; pub_say "put out of android-${m:0:8}-release failed, temporary directory removed"
   fi
@@ -829,6 +1159,11 @@ tick() {
   fi
   # the leftover task_* directories go first, so they cannot hold the state above the ceiling
   prune_state 0 > /dev/null 2>&1 || true
+  if [ "${FULL_RERUN:-0}" = 1 ]; then
+    # one-shot measurement: the tip is run again whatever the journal says, nothing else of a tick
+    if [ -n "$sha" ]; then say "full rerun of master ${sha:0:12}: reuse off, already_done ignored"; process "$sha" master; fi
+    return 0
+  fi
   if [ -n "$sha" ] && ! already_done "$sha" master; then process "$sha" master; fi
   publish_step 0
   # with the flag on, what the limit left over is taken on the next tick, not only after a verdict
@@ -860,6 +1195,7 @@ fi
 
 case "${1:-}" in
   --phase-build) shift; phase_build "$@"; exit $? ;;
+  --full-rerun) export PB_REUSE_BUILD=0; FULL_RERUN=1; BRANCHES_DONE=1; tick ;;
   "") tick ;;
   *) echo "usage: push_build.sh" >&2; exit 2 ;;
 esac

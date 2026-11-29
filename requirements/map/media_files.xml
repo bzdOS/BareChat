@@ -492,4 +492,109 @@
       soon as it (re)builds, with no tap or other user action required.</verify>
     <issues>BareChat</issues>
   <user_summary>Pick a photo and have it land in the composer even if Android restarts BareChat mid-pick.</user_summary></recover_media_pick_lost_to_process_death_req>
+  <permanent_media_archive_req ID="REQ-MEDIA-056" ISSUES="0" OPEN="0">
+    <actor>A user who sent and received photos, videos and files</actor>
+    <action>clears the media cache, then reopens old conversations and opens the media settings</action>
+    <goal>sent media and media received in encrypted rooms are still available after the cache is cleared; the settings show the archive size and delete it only on explicit request</goal>
+    <verify>Send and receive media in an encrypted room. Clear the cache in media settings; verify the media still opens without a network fetch. Verify the settings show the archive size. Use Delete media archive and confirm; verify the size drops and the media is gone.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Photos and files you sent or received stay on your device when you clear the cache, and you can see their size and delete them yourself.</user_summary></permanent_media_archive_req>
+  <archive_covers_unencrypted_rooms_and_per_item_delete_req ID="REQ-MEDIA-057" ISSUES="0" OPEN="0">
+    <actor>A user with media in unencrypted rooms, or who wants to delete one item or one room's media</actor>
+    <action>received media in an unencrypted room, or the archive delete controls</action>
+    <goal>media of unencrypted rooms is archived too, and the user can delete a single item or a single room's media from the archive</goal>
+    <verify>Receive an image in an unencrypted room, clear the cache; verify it still opens offline. Delete one item and one room's media from the archive; verify only those are removed.</verify>
+    <issues>BareChat</issues>
+  </archive_covers_unencrypted_rooms_and_per_item_delete_req>
+  <send_original_with_exif_by_default_req ID="REQ-MEDIA-058" ISSUES="0" OPEN="0">
+    <actor>A user sending a photo</actor>
+    <action>sends a picture without touching the Remove metadata switch</action>
+    <goal>the uploaded bytes are the original file unchanged, EXIF included; metadata is removed only when the user turns the Remove metadata switch on (formats covered: see REQ-MEDIA-061)</goal>
+    <verify>Send a JPEG with EXIF with the switch off; verify the uploaded file has the same sha256 as the source and still carries its EXIF. Send again with the switch on; verify the EXIF is gone and the image decodes.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Photos are sent exactly as they are, with their metadata, unless you switch on Remove metadata.</user_summary></send_original_with_exif_by_default_req>
+  <decrypted_media_not_plaintext_at_rest_req ID="REQ-MEDIA-059" ISSUES="0" OPEN="0">
+    <actor>A user whose device is lost, copied or inspected</actor>
+    <action>has opened encrypted-room media, then erased the message or forgotten the room</action>
+    <goal>decrypted media is never left as plaintext at rest (cache and archive hold only store-key-encrypted blobs; a plaintext working copy exists only for path-needing consumers and is wiped at every start), and the cached media of a message erased locally (own redaction, or allowErase) or of a forgotten room is deleted</goal>
+    <verify>Open an encrypted image, then search the media cache and archive directories for its bytes: none. Delete the message (or turn on erase and have another user delete it): its cache and archive entries are gone. Forget the room: all of its media entries are gone. Restart: the plaintext working directory is empty.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Photos and videos from encrypted chats are not left readable on disk, and they are deleted when you erase the message or forget the room.</user_summary></decrypted_media_not_plaintext_at_rest_req>
+  <erase_cached_media_for_unattributed_cases_req ID="REQ-MEDIA-060" ISSUES="0" OPEN="1">
+    <actor>A user who erased a message or forgot a room</actor>
+    <action>had opened its media outside the open chat, or was offline when the redaction arrived</action>
+    <goal>the cached media of that message or room is deleted in these cases too</goal>
+    <verify>Open an encrypted image from the media library, forget the room, and verify its cache entry is gone; redact a cached message from another device while the app is closed, start the app, and verify its cache entry is gone.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Erased or forgotten media is removed from your device in every case, not only when the chat was open.</user_summary></erase_cached_media_for_unattributed_cases_req>
+  <remove_metadata_covers_png_and_mp4_req ID="REQ-MEDIA-061" ISSUES="0" OPEN="0">
+    <actor>A user sending a PNG or an MP4/MOV video</actor>
+    <action>turns on Remove metadata</action>
+    <goal>tEXt, zTXt, iTXt, eXIf and tIME chunks are removed from PNG, and udta/meta atoms (location such as the xyz atom, and other user metadata) from MP4/MOV, by rewriting the container with the image and media data unchanged and chunk offsets corrected, for staged files, pasted images and file attachments alike</goal>
+    <verify>Send a PNG with a tEXt chunk and an MP4 with location data with the switch on; verify both are gone from the uploaded file and the file still opens and plays.</verify>
+    <issues>BareChat</issues>
+  <user_summary>PNG pictures and MP4 or MOV videos lose their metadata too when Remove metadata is on.</user_summary></remove_metadata_covers_png_and_mp4_req>
+  <remove_metadata_other_still_images_req ID="REQ-MEDIA-062" ISSUES="0" OPEN="1">
+    <actor>A user sending a WebP, HEIC or GIF picture</actor>
+    <action>turns on Remove metadata</action>
+    <goal>EXIF/XMP and comment metadata is removed from WebP, HEIC and GIF without re-encoding</goal>
+    <verify>Send a WebP with EXIF, a HEIC with GPS and a GIF with a comment extension with the switch on; verify none carries the metadata.</verify>
+    <issues>BareChat</issues>
+  <user_summary>WebP, HEIC and GIF pictures lose their metadata when Remove metadata is on.</user_summary></remove_metadata_other_still_images_req>
+  <remove_metadata_video_timed_tracks_req ID="REQ-MEDIA-063" ISSUES="0" OPEN="1">
+    <actor>A user sending a video recorded with location</actor>
+    <action>turns on Remove metadata</action>
+    <goal>fragmented MP4 files, files whose moov uses a 64-bit size, and timed-metadata tracks (GPS streams, mebx) are stripped too, not only the udta/meta atoms</goal>
+    <verify>Send a fragmented MP4 and a camera MP4 with a GPS metadata track with the switch on; verify no location remains and the video plays.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Videos with location in a fragmented layout or a separate metadata track lose it too.</user_summary></remove_metadata_video_timed_tracks_req>
+  <remove_metadata_on_share_target_req ID="REQ-MEDIA-064" ISSUES="0" OPEN="1">
+    <actor>A user sharing a file into BareChat from another app</actor>
+    <action>shares a photo or video</action>
+    <goal>the share-target send path offers the Remove metadata choice and applies it like the composer does</goal>
+    <verify>Share a JPEG with GPS from the system gallery with the switch on; verify the uploaded file has no GPS.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Files shared into BareChat from other apps can also have their metadata removed.</user_summary></remove_metadata_on_share_target_req>
+  <remove_metadata_generic_files_req ID="REQ-MEDIA-065" ISSUES="0" OPEN="0">
+    <actor>A user sending a PDF, office document or other generic file</actor>
+    <action>sends it as a file</action>
+    <goal>metadata inside arbitrary file types is removed</goal>
+    <verify>Send a PDF with author metadata; verify the author is gone.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Metadata inside documents such as PDF or DOCX is not removed.</user_summary></remove_metadata_generic_files_req>
+  <avatar_upload_metadata_req ID="REQ-MEDIA-066" ISSUES="0" OPEN="1">
+    <actor>A user setting a profile or room avatar</actor>
+    <action>picks a picture from the gallery</action>
+    <goal>the uploaded avatar carries no EXIF, GPS or other metadata, if the owner decides avatars should strip</goal>
+    <verify>Set an avatar from a JPEG with GPS; verify the uploaded file has no GPS.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Profile and room pictures are uploaded as they are, with their metadata.</user_summary></avatar_upload_metadata_req>
+  <auto_save_incoming_media_req ID="REQ-MEDIA-067" ISSUES="0" OPEN="0">
+    <actor>A user who wants photos and videos from a chat kept on the phone</actor>
+    <action>turns on Auto-save media to gallery in that room's details</action>
+    <goal>incoming photos and videos from the other side are saved as the original file to the gallery (Android MediaStore album BareChat, iOS Photos add-only, desktop Downloads/BareChat), once per event, never for own messages, never back-filled from before the switch, and never removed when the sender deletes the message</goal>
+    <verify>Unit: test/barechat/media_autosave_test.dart covers the off default, own and redacted skipping, once-only across restart and resync, retry after a failed save, no removal on redaction, naming and the desktop folder copy. The on-device check is tracked separately in REQ-MEDIA-068.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Switch on Auto-save media in a chat and new photos and videos from others land in your gallery on their own.</user_summary></auto_save_incoming_media_req>
+  <auto_save_incoming_media_on_device_req ID="REQ-MEDIA-068" ISSUES="0" OPEN="0">
+    <actor>A user with Auto-save media switched on in a room, on a real device</actor>
+    <action>receives a photo and a video from another account, then the sender deletes the message</action>
+    <goal>both files appear in the device gallery album BareChat and stay after the sender deletes the message</goal>
+    <verify>On a real device turn the switch on in a room, have another account send a photo and a video; both appear in the BareChat album; delete the message on the sender side; the files stay.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Auto-saved photos and videos really land in the gallery of a real phone and stay there.</user_summary></auto_save_incoming_media_on_device_req>
+  <media_erase_on_other_users_delete_req ID="REQ-MEDIA-069" ISSUES="0" OPEN="0">
+    <actor>A user who opened an encrypted image another account sent</actor>
+    <action>has the sender delete that message</action>
+    <goal>the local cache and archive entries of the image are gone after the sender deletes it</goal>
+    <verify>Account B sends an encrypted image to account A, a genuinely independent client; A opens it. B deletes the message (with erase on for A); verify A cache and archive entries for it are gone.</verify>
+    <issues>BareChat</issues>
+  </media_erase_on_other_users_delete_req>
+  <media_erase_on_redaction_while_closed_real_sync_req ID="REQ-MEDIA-070" ISSUES="0" OPEN="0">
+    <actor>A user whose app was closed while another account redacted a cached media message</actor>
+    <action>starts the app</action>
+    <goal>the cache entry of the redacted message is gone, driven by a real first sync</goal>
+    <verify>Account A caches an image from account B, then closes the app. B redacts the message from another device. Start A and verify its cache entry is gone after the first sync.</verify>
+    <issues>BareChat</issues>
+  </media_erase_on_redaction_while_closed_real_sync_req>
 </media_files_area>

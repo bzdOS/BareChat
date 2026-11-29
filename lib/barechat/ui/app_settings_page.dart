@@ -169,8 +169,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
     child: Text(
       t,
-      style: TextStyle(
-        fontSize: 13,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: Theme.of(context).colorScheme.primary,
       ),

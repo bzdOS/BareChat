@@ -4,8 +4,10 @@
 # START_PUSH_BUILD_CHECK_MODE_TEST
 # purpose: Check the autobuild check tick is the fast path and the tag path is the full one.
 # intent: (1) --phase-build with a stub build-core.sh and build-android-release.sh: mode check (the
-#   default) builds one Android core and asks for one ABI with BARECHAT_CORE_PROFILE=check-fast;
-#   mode tag builds three Android cores and asks for three ABIs with the release profile. (2) One
+#   default) builds two Android cores (the stand ABI and the phone ABI) and asks for
+#   android-x64,android-arm64 with BARECHAT_CORE_PROFILE=check-fast; mode tag builds three Android
+#   cores and asks for three ABIs with the release profile. Both APKs land in the run dir with
+#   .mode markers. (2) One
 #   whole tick with stub Linux and Windows stages that wait for each other (a barrier): they only
 #   pass when both run at the same time; a failing Linux stage still leaves the Windows line and
 #   the three-row verdict. No cargo, flutter or guest runs.
@@ -22,7 +24,7 @@ chk() { total=$((total+1)); if [ "$2" != "$3" ]; then fail=$((fail+1)); printf '
 WT="$T/tree"; ID="$(printf 'ef%.0s' $(seq 32))"; ST="$T/state"
 mkdir -p "$WT/scripts" "$WT/native" "$T/pbdir" "$T/fb"
 printf '#!/bin/sh\nexit 0\n' > "$WT/scripts/prepare_tree.sh"
-printf '#!/bin/sh\necho "abis=${BARECHAT_ANDROID_TARGET_PLATFORMS-UNSET}" > "%s/abis"\nmkdir -p build/app/outputs/flutter-apk\necho apk > build/app/outputs/flutter-apk/app-x86_64-release.apk\n' "$T" > "$WT/scripts/build-android-release.sh"
+printf '#!/bin/sh\necho "abis=${BARECHAT_ANDROID_TARGET_PLATFORMS-UNSET}" > "%s/abis"\nmkdir -p build/app/outputs/flutter-apk\necho apk > build/app/outputs/flutter-apk/app-x86_64-release.apk\necho apk > build/app/outputs/flutter-apk/app-arm64-v8a-release.apk\n' "$T" > "$WT/scripts/build-android-release.sh"
 cat > "$WT/scripts/build-core.sh" <<EOF
 #!/bin/sh
 echo "\$1 \${BARECHAT_CORE_PROFILE-release}" >> "$T/built"
@@ -38,15 +40,16 @@ phase() { rm -rf "$ST" "$T/built" "$T/abis"; mkdir -p "$ST"
 built() { sort "$T/built" 2>/dev/null | tr '\n' ',' ; }
 
 phase >/dev/null
-chk "default mode builds one android core, fast profile" "$(built)" "x86_64-linux-android check-fast,"
-chk "default mode asks for one ABI" "$(cat "$T/abis" 2>/dev/null)" "abis=android-x64"
+chk "default mode builds two android cores, fast profile" "$(built)" "aarch64-linux-android check-fast,x86_64-linux-android check-fast,"
+chk "default mode asks for the stand and the phone ABI" "$(cat "$T/abis" 2>/dev/null)" "abis=android-x64,android-arm64"
+chk "default mode lands both APKs with mode markers" "$(ls "$T/pbdir" | grep -c '^app-\(x86_64\|arm64-v8a\)-release.apk\(\.mode\)\?$')" 4
 phase PB_MODE=check >/dev/null
-chk "check mode builds one android core, fast profile" "$(built)" "x86_64-linux-android check-fast,"
+chk "check mode builds two android cores, fast profile" "$(built)" "aarch64-linux-android check-fast,x86_64-linux-android check-fast,"
 phase PB_MODE=tag >/dev/null
 chk "tag mode builds three android cores, release" "$(built)" "aarch64-linux-android release,armv7-linux-androideabi release,x86_64-linux-android release,"
 chk "tag mode asks for three ABIs" "$(cat "$T/abis" 2>/dev/null)" "abis=android-arm,android-arm64,android-x64"
 phase PB_MODE=check PB_LINUX=1 PB_WINDOWS=1 >/dev/null
-chk "check mode with desktop lanes: their cores use the fast profile too" "$(built)" "x86_64-linux-android check-fast,x86_64-pc-windows-gnu check-fast,x86_64-unknown-linux-gnu check-fast,"
+chk "check mode with desktop lanes: their cores use the fast profile too" "$(built)" "aarch64-linux-android check-fast,x86_64-linux-android check-fast,x86_64-pc-windows-gnu check-fast,x86_64-unknown-linux-gnu check-fast,"
 chk "check cores are in their own store, not the release one" "$([ -d "$ST/core-store" ] && echo release-store || echo none)" none
 
 # ---- (2) stages in parallel, a failing one does not hide the others ----
@@ -71,7 +74,7 @@ cat > "$T/winbuild.sh" <<EOF
 $(declare -f bar); T="$T"; bar w l
 EOF
 printf '#!/bin/sh\nexec "$@"\n' > "$T/guard.sh"
-printf '#!/bin/sh\ncase "$1" in run) echo "GATE=1 table=/x/scn-1/steps.tsv";; esac\n' > "$T/fed.sh"
+printf '#!/bin/sh\ncase "$1" in run) echo "GATE=1 REPEAT=1 SCENARIO=OK table=/x/scn-1/steps.tsv";; esac\n' > "$T/fed.sh"
 printf '#!/bin/sh\nexit 0\n' > "$T/ping.sh"; cp "$T/ping.sh" "$T/ret.sh"
 printf '#!/bin/sh\necho "SCENARIO: OK steps=1/1"\n' > "$T/wscn.sh"
 printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in for the Windows step
@@ -92,7 +95,7 @@ tick FAIL_LINUX=1
 chk "failing linux: linux line says FAIL at build" "$(cut -d' ' -f1-3 "$D/linux.line" 2>/dev/null)" "LINUX FAIL step=build"
 chk "failing linux: windows still has its own OK line" "$(cut -d' ' -f1,2 "$D/windows.line" 2>/dev/null)" "WINDOWS OK"
 chk "failing linux: verdict has the android row too" "$(grep -c '^ANDROID' "$D/verdict3" 2>/dev/null)" 1
-chk "failing linux: the tick's status is FAIL naming linux" "$(tail -1 "$T/state2/journal.tsv" | grep -c 'FAIL.*linux:build')" 1
+chk "failing linux: the tick's status is FAIL naming linux" "$(grep -P '^\S+\t[0-9a-f]{40}\t' "$T/state2/journal.tsv" | tail -1 | grep -c 'FAIL.*linux:build')" 1
 
 # ---- (3) only a tag build is published ----
 PUB="$T/pub"; S3="$T/state3"; mkdir -p "$PUB"
@@ -116,7 +119,7 @@ L4="$T/overlap.log"; ST4="$T/state4"; mkdir -p "$ST4/core-store-check/core/x86_6
 cat > "$WT/scripts/build-android-release.sh" <<EOF
 #!/bin/bash
 echo android-enter >> "$L4"; sleep 4; echo android-exit >> "$L4"
-mkdir -p build/app/outputs/flutter-apk; echo apk > build/app/outputs/flutter-apk/app-x86_64-release.apk
+mkdir -p build/app/outputs/flutter-apk; echo apk > build/app/outputs/flutter-apk/app-x86_64-release.apk; echo apk > build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 EOF
 printf '#!/bin/bash\necho linux-enter >> "%s"; sleep 1; echo linux-exit >> "%s"\n' "$L4" "$L4" > "$T/lbuild4.sh"
 env PB_STATE="$ST4" PB_CANON=x PB_DEFAULT_TASK=t PB_HUB_CMD=x PB_PIPELINE_CMD=x PB_BUILD_TREE="$WT" PB_MEMINFO="$T/mem.ok" PB_EXTRA_PATH="$T/fb" ANDROID_HOME=x FLUTTER_ROOT=x PB_SELF_COPY=1 \

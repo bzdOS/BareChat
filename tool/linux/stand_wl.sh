@@ -91,11 +91,39 @@ wl_input() {
   done
 }
 
-# purpose: One frame of the nested display. input: $1 png path. output: none.
+# purpose: Client-area geometry "X,Y WxH" of the app view in the nested sway, read live.
+# input: STAND_WL_RUN. output: the geometry on stdout, rc 0; rc 1 when it cannot be read.
+# context: window_rect is the client area relative to rect; without it, rect minus the deco_rect height.
+wl_client_geom() {
+  local tree
+  tree="$(XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 SWAYSOCK="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)" swaymsg -t get_tree 2>/dev/null)" || return 1
+  printf '%s' "$tree" | jq -er '
+    [.. | objects | select((.nodes // []) == [] and (.floating_nodes // []) == [] and (.pid // 0) > 0 and (.rect.width // 0) > 0)]
+    | (map(select(.focused)) + .) | .[0]
+    | if (.window_rect.width // 0) > 0 then
+        "\(.rect.x + .window_rect.x),\(.rect.y + .window_rect.y) \(.window_rect.width)x\(.window_rect.height)"
+      else (.deco_rect.height // 0) as $d
+        | "\(.rect.x),\(.rect.y + $d) \(.rect.width)x\(.rect.height - $d)" end' 2>/dev/null
+}
+
+# purpose: One frame of the nested display, cropped to the app client area (no sway border or title).
+# input: $1 png path. output: none. sideEffects: $STAND_WL_RUN/frame.origin holds the crop's "X Y" (pointer
+# coordinates found in a frame need it added). context: geometry is read at every call; on failure one warning and a full frame.
 wl_frame() {
-  if wl_on; then XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 grim "$1"
+  if wl_on; then
+    local g
+    if g="$(wl_client_geom)" && [ -n "$g" ]; then
+      XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 grim -g "$g" "$1" &&
+        { echo "${g%% *}" | tr , ' ' >"$STAND_WL_RUN/frame.origin"; return 0; }
+    fi
+    echo "0 0" >"$STAND_WL_RUN/frame.origin"
+    echo "stand_wl: client geometry unavailable, full frame" >&2
+    XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 grim "$1"
   else DISPLAY="${STAND_IO_DISPLAY:-}" import -window root "$1"; fi
 }
+
+# purpose: Offset of the last cropped frame in the nested output. input: STAND_WL_RUN. output: "X Y" (0 0 when none).
+wl_frame_origin() { local ox=0 oy=0; read -r ox oy <"$STAND_WL_RUN/frame.origin" 2>/dev/null || true; echo "${ox:-0} ${oy:-0}"; }
 
 # purpose: Stop app and nested sway by their recorded pids. Safe to call twice.
 wl_stop() { wl_kill_pidfile "$STAND_WL_RUN/app.pid"; wl_kill_pidfile "$STAND_WL_RUN/sway.pid"; }

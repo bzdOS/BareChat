@@ -9,7 +9,7 @@ unchecked and the exit code is non-zero. XML: label, value and tooltip
 attributes are scanned. Prints one summary line; exit 1 on any finding,
 2 if something could not be checked.
 """
-import os, re, subprocess, sys
+import hashlib, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 
 PATTERNS = [
@@ -17,6 +17,12 @@ PATTERNS = [
     ('scn-', re.compile(r'\bscn-\S*', re.I)),
     ('hello-from', re.compile(r'hello[- _]from', re.I)),
     ('mxid', re.compile(r'@[\w.=-]+:[\w.-]+')),
+    ('private-ip', re.compile(
+        r'(?<![\d.])(?:10(?:\.\d{1,3}){3}|127(?:\.\d{1,3}){3}|169\.254(?:\.\d{1,3}){2}'
+        r'|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2})(?!\d|\.\d)')),
+    ('unencrypted-room', re.compile(r'not end-to-end encrypted|не защищена сквозным', re.I)),
+    ('server.invalid', re.compile(r'server\.invalid', re.I)),
+    ('windows-activation', re.compile(r'activate windows|windows activation|активаци[яи] windows', re.I)),
     ('identifier', re.compile(r'\b[A-Za-z]+(?:[_-][A-Za-z0-9]+)+\b|\b[A-Za-z]+\d+[A-Za-z0-9]*\b')),
 ]
 
@@ -45,6 +51,80 @@ def text_png(path):
     return r.stdout
 
 
+def duplicates(paths):
+    """Groups of files with byte-identical content (a capture step that changed nothing)."""
+    by = {}
+    for p in paths:
+        with open(p, 'rb') as f:
+            by.setdefault(hashlib.sha256(f.read()).hexdigest(), []).append(os.path.basename(p))
+    return [g for g in by.values() if len(g) > 1]
+
+
+def _runs(mask):
+    out, c = [], 0
+    for v in mask:
+        if v:
+            c += 1
+        elif c:
+            out.append(c)
+            c = 0
+    if c:
+        out.append(c)
+    return out
+
+
+def slivers(path, top=220, min_gap=8):
+    """Vertical spans of clipped text near the top of a PNG frame.
+
+    A line scrolled off under the app bar shows up as an isolated ink group
+    (wide flat gaps above and below) that is either the tips of its
+    descenders (a few rows of thin disjoint fragments) or its lower half
+    (the group's first row is already dense glyph strokes, close to the
+    group's densest row). Whole lines start with light ascender rows;
+    rules, borders and button outlines are single wide runs. Neither
+    matches. Raises ImportError when PIL/numpy are unavailable.
+    """
+    import numpy as np
+    from PIL import Image
+
+    a = np.asarray(Image.open(path).convert('L')).astype(int)
+    h, w = a.shape
+    band = a[:, 4:w - 4] if w > 8 else a
+    ink = band < 235
+    rows = ink.sum(axis=1)
+    limit = min(top, h)
+    groups, y = [], 0
+    while y < limit:
+        if rows[y]:
+            s = y
+            while y < limit and rows[y]:
+                y += 1
+            groups.append((s, y - 1))
+        else:
+            y += 1
+    hits = []
+    for i, (s, e) in enumerate(groups):
+        if e >= limit - min_gap:
+            continue
+        above = s - (groups[i - 1][1] if i else -1) - 1
+        below = (groups[i + 1][0] if i + 1 < len(groups) else limit) - e - 1
+        if above < min_gap or below < min_gap:
+            continue
+        gh = e - s + 1
+        if gh <= 4:
+            r = _runs(ink[s:e + 1].any(axis=0))
+            if len(r) >= 2 and sum(r) >= 4 and max(r) <= 14:
+                hits.append((s, e))
+        else:
+            # lower half of a line: dense glyph strokes in the first row
+            dense = rows[s:e + 1].max()
+            first = _runs(ink[s])
+            if (len(first) >= 6 and max(first) <= 14
+                    and rows[s] >= 30 and rows[s] >= 0.55 * dense):
+                hits.append((s, e))
+    return hits
+
+
 def main(argv):
     if len(argv) != 2:
         print('usage: check_frames.py DIR')
@@ -63,9 +143,21 @@ def main(argv):
             continue
         for name, s in scan(text):
             found.append('%s:%s' % (f, s))
+        if f.lower().endswith('.xml'):
+            continue
+        try:
+            pixels = slivers(p)
+        except ImportError:
+            pixels = None
+            unchecked.append(f)
+        if pixels:
+            found.extend('%s:partial-row@y%d' % (f, s) for s, _ in pixels)
     if not files:
         print('FAIL no frames in directory')
         return 2
+    dups = duplicates(os.path.join(argv[1], f) for f in files)
+    if dups:
+        found.extend('duplicate:' + '=='.join(g) for g in dups)
     if found:
         print('FAIL %d finding(s) in %d frame(s): %s' % (len(found), len(files), ', '.join(found[:10])))
         return 1

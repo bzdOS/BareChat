@@ -6,13 +6,28 @@
 #   find a room row in an OCR table, classify a frame as list/chat/login/splash,
 #   check that the X displays are free and that nothing of an earlier run lives,
 #   stop only the Xvfb processes this run started, write the steps table, decide
-#   whether a step has a frame of its own, probe a loopback port.
+#   whether a step has a frame of its own, probe a loopback port, and read a
+#   room's state from a homeserver base URL (curl from PATH, any URL: no stand
+#   needed to call it, a stub in tests).
 # intent: A click goes to where the frame shows the row, never to a fixed point;
 #   "chat is open" is decided by the composer and back arrow, which the chat
 #   list does not have, not by a room name that the list shows too.
 # context: Sourced by stand_scenario.sh and by test_stand_lib.sh. Needs ImageMagick
 #   `convert` for pixel probes. STAND_X11_DIR overrides the socket directory.
 # END_STAND_LIB
+
+# START_SCENARIO_ROOM_NAME
+# purpose: Name of the room one scenario run creates.
+# input: $1 optional epoch seconds (default: now).
+# output: "scen-<DDHHMMSS>" on stdout, local time, one token (one hyphen).
+# sideEffects: none.
+# CONTRACT: the day of the month is in the name because the fixed account pair keeps every
+#   earlier run's room on the server and rooms are found by name; HHMMSS alone met an older
+#   room started at the same second of another day. Same format as the Windows twin.
+scenario_room_name() {
+  if [ -n "${1:-}" ]; then date -d "@$1" +scen-%d%H%M%S; else date +scen-%d%H%M%S; fi
+}
+# END_SCENARIO_ROOM_NAME
 
 # purpose: Find the room row in a tesseract tsv table.
 # input: $1 tsv file, $2 room name, $3 scale the frame had when OCR ran (default 1),
@@ -178,6 +193,42 @@ teardown_pids() {
 # input: $1 the reply body of GET .../state/m.room.encryption.
 # output: none. rc 0 only if the reply names the megolm algorithm (an M_NOT_FOUND reply, empty or other text is rc 1).
 room_state_encrypted() { printf '%s' "$1" | grep -q '"algorithm" *: *"m.megolm.v1.aes-sha2"'; }
+
+# START_API_ROOM_STATE
+# purpose: The stand's own view of one room: a fresh API login of a scenario side
+#   under a separate device id, the room found by name among the side's joined
+#   rooms, then the m.room.encryption state body. curl comes from PATH (a stub
+#   in tests). Every request carries `--noproxy '*'`: the stand is LAN-local
+#   and a proxy in the caller's environment must never see its address.
+# input: $1 homeserver base URL, $2 user name, $3 password (goes to curl on
+#   stdin inside the login body, never in a process argument), $4 room name,
+#   $5 log file the requests' notes are appended to.
+# output: on success "<room id>\n<encryption body>" on stdout — the room id is
+#   the raw `!local:server` form for the caller's table and logs; every URL
+#   carries the percent-encoded copy (`urllib.parse.quote(..., safe="")`, so
+#   `!room:server` goes out as `%21room%3Aserver`) — the state endpoints sit
+#   under /rooms/<id>/ and a raw id in the URL is the regression this locks.
+#   On failure the human reason goes to stdout and the rc is 1 (the caller maps
+#   it to FAIL step=chat_encrypted).
+# sideEffects: appends request errors to the log file; one login POST and up to
+#   1+N state GETs against the homeserver.
+api_room_state() {
+  local hs="$1" user="$2" pw="$3" room="$4" log="$5" tok rid renc nm rr r
+  tok="$(printf '{"type":"m.login.password","identifier":{"type":"m.id.user","user":"%s"},"password":"%s","device_id":"STANDCHECK"}' "$user" "$(printf '%s' "$pw" | tr -d '\n')" |
+    curl -sS --noproxy '*' --max-time 20 -X POST -H 'Content-Type: application/json' --data @- "$hs/_matrix/client/v3/login" 2>>"$log" |
+    python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>>"$log")"
+  [ -n "$tok" ] || { printf 'API login of A for the room state\n'; return 1; }
+  rid=""; renc=""
+  for r in $(curl -sS --noproxy '*' --max-time 20 -H "Authorization: Bearer $tok" "$hs/_matrix/client/v3/joined_rooms" | python3 -c 'import sys,json; print(" ".join(json.load(sys.stdin).get("joined_rooms",[])))'); do
+    rr="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe=""))' "$r")"
+    nm="$(curl -sS --noproxy '*' --max-time 20 -H "Authorization: Bearer $tok" "$hs/_matrix/client/v3/rooms/$rr/state/m.room.name")"
+    case "$nm" in *"\"$room\""*) rid="$r"; renc="$rr"; break ;; esac
+  done
+  [ -n "$rid" ] || { printf 'room %s found among A'\''s joined rooms\n' "$room"; return 1; }
+  printf '%s\n%s' "$rid" "$(curl -sS --noproxy '*' --max-time 20 -H "Authorization: Bearer $tok" "$hs/_matrix/client/v3/rooms/$renc/state/m.room.encryption")"
+}
+# END_API_ROOM_STATE
+
 # purpose: Tell from lower-cased OCR text of a frame whether the screen says the room is not encrypted.
 # input: $1 OCR text. output: none. rc 0 if such a sentence is present.
 frame_says_unencrypted() { printf '%s' "$1" | grep -Eq 'не зашифрован|not encrypted|unencrypted'; }

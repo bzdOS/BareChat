@@ -135,6 +135,9 @@ rusqlite = { version = "=0.37.0", features = ["bundled"] }
 matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
+# Same SQLite build Android ships (bundled, secure_delete off by default), so
+# the outbox secure_delete test can fail on a host whose system SQLite differs.
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
 # Offline proof for the messages-path defect. `ruma` is already a direct
 # dependency above and carries the client-api request builders, so this adds
 # no new crate to the graph.
@@ -162,6 +165,15 @@ tracing = "0.1"
 deadpool-sync = { path = "../vendor/deadpool-sync-0.2.0" }
 matrix-sdk = { path = "../vendor/matrix-sdk-0.18.0" }
 matrix-sdk-crypto = { path = "../vendor/matrix-sdk-crypto-0.18.0" }
+
+# Release size: fat LTO + one codegen unit + opt-level "s" shrink the shipped
+# libbarechat_core.so. panic stays "unwind" on purpose: barechat_core_shutdown
+# relies on catch_unwind at the FFI boundary (REQ-FFI-001) and panic = "abort"
+# would turn a contained panic into SIGABRT.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
 
 # Profile of the autobuild check tick (scripts/build-core.sh with BARECHAT_CORE_PROFILE=check-fast):
 # release without the optimiser time. The tag/release path keeps plain release.

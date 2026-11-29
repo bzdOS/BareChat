@@ -100,6 +100,7 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
         f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise
         f'{p}send_media_start', f'{p}send_state_event_start', f'{p}redact_start',  # likewise
+        f'{p}erase_media', f'{p}erase_room_media',  # returns a count; wrapped in the overrides template, not on MatrixBackend
     }
     # snake_case → camelCase for interface lookup
     out = set(internal)
@@ -191,12 +192,22 @@ def _isolate_only(fn, cfg):
     symbol up itself inside a background isolate, so a class field and an
     init-time lookup for them would be written but never read."""
     return fn['name'] in (f'{cfg.prefix}get_own_display_name',
-                          f'{cfg.prefix}get_own_avatar_url')
+                          f'{cfg.prefix}get_own_avatar_url',
+                          f'{cfg.prefix}change_password',
+                          f'{cfg.prefix}list_custom_profile_fields')
+
+
+def _lookup_only(fn, cfg):
+    """Functions whose override resolves the symbol itself where it is used
+    (on a background isolate) but which must still be resolved once at init,
+    so a core missing the symbol fails there rather than at first use. No
+    class field is emitted for them."""
+    return fn['name'] == f'{cfg.prefix}media_upload_limit'
 
 
 def _fields(lines, funcs, cfg):
     for fn in funcs:
-        if _isolate_only(fn, cfg): continue
+        if _isolate_only(fn, cfg) or _lookup_only(fn, cfg): continue
         lines.append(f'  late final _{to_pascal(fn["name"], cfg.prefix)}Dart _{to_camel(fn["name"], cfg.prefix)};')
     lines.append('')
 
@@ -213,6 +224,11 @@ def _constructor(lines, funcs, cfg):
         if _isolate_only(fn, cfg): continue
         name = fn['name']
         pascal = to_pascal(name, cfg.prefix)
+        if _lookup_only(fn, cfg):
+            lines.append('    // Resolved here only so a core missing this symbol fails at init; the')
+            lines.append('    // call site (mediaUploadLimit) looks it up again where it is used.')
+            lines.append(f"    _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")
+            continue
         lines.append(f"    _{to_camel(name, cfg.prefix)} = _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")
     lines.append('  }')
     lines.append('')

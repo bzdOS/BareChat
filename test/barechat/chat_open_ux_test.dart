@@ -211,57 +211,117 @@ void main() {
       },
     );
 
-    testWidgets('13: the focused input block has one quiet 1dp outline frame', (
-      tester,
-    ) async {
-      await pumpChat(tester);
+    // Visible sides of every decorated box enclosing the composer, as built.
+    Map<String, BorderSide> visibleSides(WidgetTester tester) {
+      final out = <String, BorderSide>{};
+      var boxes = 0;
+      for (final box in tester.widgetList<DecoratedBox>(
+        find.ancestor(
+          of: find.byType(BCInputBar),
+          matching: find.byType(DecoratedBox),
+        ),
+      )) {
+        final d = box.decoration;
+        if (d is BoxDecoration && d.border is Border) {
+          boxes++;
+          final b = d.border! as Border;
+          for (final e in {
+            'top': b.top,
+            'right': b.right,
+            'bottom': b.bottom,
+            'left': b.left,
+          }.entries) {
+            if (e.value.style != BorderStyle.none &&
+                e.value.width > 0 &&
+                e.value.color.a != 0) {
+              expect(
+                out.containsKey(e.key),
+                isFalse,
+                reason: 'second visible ${e.key} line around the composer',
+              );
+              out[e.key] = e.value;
+            }
+          }
+        }
+      }
+      expect(
+        boxes,
+        greaterThan(0),
+        reason: 'the composer ring wrapper must be found, or this is vacuous',
+      );
+      return out;
+    }
+
+    Future<void> focusInput(WidgetTester tester, bool focus) async {
       final field = find.descendant(
         of: find.byType(BCInputBar),
         matching: find.byType(TextField),
       );
-      await tester.tap(field);
+      final node = tester.widget<TextField>(field).focusNode!;
+      if (focus) {
+        await tester.tap(field);
+      } else {
+        node.unfocus();
+      }
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(
-        tester.widget<TextField>(field).focusNode!.hasFocus,
-        isTrue,
-        reason: 'the field must really hold focus for this check',
-      );
-      // Every decorated box that encloses the whole composer, as painted.
-      final frames = <Border>[
-        for (final box in tester.widgetList<DecoratedBox>(
-          find.ancestor(
+      expect(node.hasFocus, focus, reason: 'focus state must be real');
+    }
+
+    testWidgets(
+      '13: focused composer shows a single 1dp bottom line, no side bars or second top line',
+      (tester) async {
+        await pumpChat(tester);
+        await focusInput(tester, true);
+        final sides = visibleSides(tester);
+        final outline = Theme.of(
+          tester.element(find.byType(BCInputBar)),
+        ).colorScheme.outline;
+        expect(sides.keys.toList(), [
+          'bottom',
+        ], reason: 'only a bottom line may be visible: $sides');
+        expect(sides['bottom']!.width, 1.0);
+        expect(sides['bottom']!.color, outline);
+        expect(sides.containsKey('left'), isFalse);
+        expect(sides.containsKey('right'), isFalse);
+        expect(sides.containsKey('top'), isFalse);
+        await leave(tester);
+      },
+    );
+
+    testWidgets(
+      '13b: unfocused composer shows no ring edges and the same layout',
+      (tester) async {
+        await pumpChat(tester);
+        await focusInput(tester, true);
+        final focusedRect = tester.getRect(find.byType(BCInputBar));
+        final focusedField = tester.getRect(
+          find.descendant(
             of: find.byType(BCInputBar),
-            matching: find.byType(DecoratedBox),
+            matching: find.byType(TextField),
           ),
-        ))
-          if (box.decoration is BoxDecoration &&
-              (box.decoration as BoxDecoration).border is Border)
-            (box.decoration as BoxDecoration).border! as Border,
-      ];
-      expect(
-        frames,
-        isNotEmpty,
-        reason: 'the composer ring wrapper must be found, or this is vacuous',
-      );
-      final outline = Theme.of(tester.element(find.byType(BCInputBar)))
-          .colorScheme
-          .outline;
-      final visible = [
-        for (final b in frames)
-          for (final side in [b.top, b.right, b.bottom, b.left])
-            if (side.style != BorderStyle.none && side.color.a != 0) side,
-      ];
-      // Visible focus is kept: one quiet 1dp line in the outline colour on
-      // each edge of the single ring, and no second, coloured line.
-      expect(visible, hasLength(4), reason: 'exactly one ring: $visible');
-      for (final side in visible) {
-        expect(side.width, 1.0);
-        expect(side.color, outline);
-      }
-      await leave(tester);
-    });
+        );
+        await focusInput(tester, false);
+        final sides = visibleSides(tester);
+        expect(
+          sides,
+          isEmpty,
+          reason: 'no visible ring edge unfocused: $sides',
+        );
+        expect(tester.getRect(find.byType(BCInputBar)), focusedRect);
+        expect(
+          tester.getRect(
+            find.descendant(
+              of: find.byType(BCInputBar),
+              matching: find.byType(TextField),
+            ),
+          ),
+          focusedField,
+        );
+        await leave(tester);
+      },
+    );
   });
 
   group('message bubble', () {
@@ -321,36 +381,39 @@ void main() {
       expect(find.text('You'), findsNothing);
     });
 
-    testWidgets('9: footer is one line: time, quiet lock caption, status icon', (
-      tester,
-    ) async {
-      await pumpBubble(
-        tester,
-        _msg(r'$o1', '@me:localhost', 'hello'),
-        outgoing: true,
-      );
-      expect(find.text('Delivered'), findsNothing);
-      expect(find.text('Encrypted'), findsNothing);
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Icon &&
-              w.icon == Icons.lock_outline &&
-              w.semanticLabel == 'Encrypted',
-        ),
-        findsOneWidget,
-      );
-      final time = tester.getRect(find.byKey(const ValueKey('bc-timestamp-text')));
-      final icon = tester.getRect(find.byIcon(Icons.check));
-      final lock = tester.getRect(find.byIcon(Icons.lock_outline));
-      for (final r in [icon, lock]) {
-        expect(
-          (time.center.dy - r.center.dy).abs(),
-          lessThan(14),
-          reason: 'time, lock caption and status icon read as one line',
+    testWidgets(
+      '9: footer is one line: time, quiet lock caption, status icon',
+      (tester) async {
+        await pumpBubble(
+          tester,
+          _msg(r'$o1', '@me:localhost', 'hello'),
+          outgoing: true,
         );
-      }
-    });
+        expect(find.text('Delivered'), findsNothing);
+        expect(find.text('Encrypted'), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Icon &&
+                w.icon == Icons.lock_outline &&
+                w.semanticLabel == 'Encrypted',
+          ),
+          findsOneWidget,
+        );
+        final time = tester.getRect(
+          find.byKey(const ValueKey('bc-timestamp-text')),
+        );
+        final icon = tester.getRect(find.byIcon(Icons.check));
+        final lock = tester.getRect(find.byIcon(Icons.lock_outline));
+        for (final r in [icon, lock]) {
+          expect(
+            (time.center.dy - r.center.dy).abs(),
+            lessThan(14),
+            reason: 'time, lock caption and status icon read as one line',
+          );
+        }
+      },
+    );
 
     testWidgets('9: the status icon is legible on the own bubble fill', (
       tester,
@@ -370,11 +433,38 @@ void main() {
     testWidgets('10: the avatar stands beside the bubble, not above it', (
       tester,
     ) async {
-      await pumpBubble(
-        tester,
-        _msg(r'$i1', '@zara:localhost', 'hello there'),
-        outgoing: false,
+      // Own harness: a scroll view gives the bubble unbounded height, as the
+      // timeline list does (an Align still left the bubble at full height).
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SizedBox(
+                width: 700,
+                child: BCMessageBubble(
+                  event: _msg(r'$i1', '@zara:localhost', 'hello there'),
+                  roomId: _roomId,
+                  outgoing: false,
+                  encrypted: true,
+                  grouped: false,
+                  reactions: const [],
+                  onReact: (_) {},
+                  onDelete: () {},
+                  resolveMxc: (s) => s,
+                  isImage: false,
+                ),
+              ),
+            ),
+          ),
+        ),
       );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
       final avatar = tester.getRect(find.byType(BCAvatar));
       final body = tester.getRect(find.text('hello there'));
       expect(
@@ -383,13 +473,18 @@ void main() {
         reason: 'the body must start to the right of the avatar',
       );
       expect(
-        avatar.top,
-        lessThan(body.top),
-        reason: 'and the avatar starts level with the name, above the body',
+        (avatar.center.dy -
+                tester.getRect(find.byIcon(Icons.lock_outline)).center.dy)
+            .abs(),
+        lessThanOrEqualTo(4),
+        reason: 'the avatar sits level with the footer line, beside the bubble',
       );
       // One lock only: the footer's, not a stray one at the left edge.
       expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-      expect(tester.getRect(find.byIcon(Icons.lock_outline)).left, greaterThan(avatar.right));
+      expect(
+        tester.getRect(find.byIcon(Icons.lock_outline)).left,
+        greaterThan(avatar.right),
+      );
     });
 
     testWidgets('10: a grouped follow-up aligns with the first bubble', (
@@ -438,25 +533,26 @@ void main() {
       expect(find.byIcon(Icons.content_copy), findsNothing);
     });
 
-    testWidgets('15: a deleted own message is the single line "Message removed"', (
-      tester,
-    ) async {
-      final e = BCEvent(
-        r'$d1',
-        senderId: '@me:localhost',
-        redacted: true,
-        messageType: 'm.text',
-        eventType: 'm.room.message',
-        originServerTs: 1700000000000,
-        status: BCEventStatus.sent,
-      );
-      await pumpBubble(tester, e, outgoing: true);
-      expect(find.text('Message removed'), findsOneWidget);
-      expect(find.text('You'), findsNothing);
-      expect(find.text('(redacted)'), findsNothing);
-      expect(find.text('Encrypted'), findsNothing);
-      expect(find.text('Delivered'), findsNothing);
-      expect(find.byKey(const ValueKey('bc-timestamp-text')), findsNothing);
-    });
+    testWidgets(
+      '15: a deleted own message is the single line "Message removed"',
+      (tester) async {
+        final e = BCEvent(
+          r'$d1',
+          senderId: '@me:localhost',
+          redacted: true,
+          messageType: 'm.text',
+          eventType: 'm.room.message',
+          originServerTs: 1700000000000,
+          status: BCEventStatus.sent,
+        );
+        await pumpBubble(tester, e, outgoing: true);
+        expect(find.text('Message removed'), findsOneWidget);
+        expect(find.text('You'), findsNothing);
+        expect(find.text('(redacted)'), findsNothing);
+        expect(find.text('Encrypted'), findsNothing);
+        expect(find.text('Delivered'), findsNothing);
+        expect(find.byKey(const ValueKey('bc-timestamp-text')), findsNothing);
+      },
+    );
   });
 }

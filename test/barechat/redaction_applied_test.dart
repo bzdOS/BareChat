@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
@@ -64,16 +65,37 @@ void main() {
     expect(c.messageCount, 1);
   });
 
-  test('revoked message becomes a deleted one for the recipient', () async {
-    final out = mergeIncomingEvents([message], [delRedaction], reactionIds: {});
-    expect(out.map((e) => e.id), [target]);
-    expect(out.single.redacted, isTrue);
-    expect(out.single.body, '');
-    expect(out.single.content, isEmpty);
-    final c = await make();
-    c.events = out;
-    expect(c.filteredEvents.single.redacted, isTrue);
-    expect(c.messageCount, 1);
+  test(
+    'allowErase off (default): a peer redaction keeps the text and marks the message deleted',
+    () async {
+      final out = mergeIncomingEvents([message], [delRedaction], reactionIds: {});
+      expect(out.map((e) => e.id), [target]);
+      expect(out.single.redacted, isFalse);
+      expect(out.single.body, 'M');
+      expect(out.single.content?['body'], 'M');
+      expect(out.single.isRemoteDeleted, isTrue);
+      final c = await make();
+      c.events = out;
+      expect(c.filteredEvents.single.isRemoteDeleted, isTrue);
+      expect(c.messageCount, 1);
+    },
+  );
+
+  test('allowErase on: a peer redaction erases the local copy', () async {
+    await AppState().setBool('allowErase', true);
+    try {
+      final out = mergeIncomingEvents([message], [delRedaction], reactionIds: {});
+      expect(out.map((e) => e.id), [target]);
+      expect(out.single.redacted, isTrue);
+      expect(out.single.body, '');
+      expect(out.single.content, isEmpty);
+      final c = await make();
+      c.events = out;
+      expect(c.filteredEvents.single.redacted, isTrue);
+      expect(c.messageCount, 1);
+    } finally {
+      await AppState().setBool('allowErase', false);
+    }
   });
 
   test('sender who removed the message locally: echo adds nothing', () {

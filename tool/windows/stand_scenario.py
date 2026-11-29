@@ -85,6 +85,7 @@ STEPS = tuple(s for _, names in BLOCKS for s in names)
 # Steps that still run after an earlier step failed: the reaction step has a
 # known defect, and what the withdrawal does to the app is a fact of its own.
 RUN_AFTER_FAILURE = ("e2ee_reaction_withdraw",)
+ROOM_CLEANUP_STEP = "room_cleanup"   # extra row, never part of the verdict
 FW_PREFIX = "bc-scn-"   # prefix of the one guest firewall rule of a run
 
 # Screen points of the guest (1280x720), measured on the release window.
@@ -95,6 +96,8 @@ MENU = (1232, 67)            # three-dot menu, top right
 MENU_NEW_GROUP_LABEL = "Новая группа"
 MENU_SETTINGS_LABEL = "Настройки"
 MENU_LOGOUT_LABEL = "Выйти"
+MENU_CLOSE_WAIT = 1.5         # grace after an item click before the closed-check
+MENU_SAME_SPOT = 40           # px: label still at its menu spot means the menu is open
 LOGOUT_CONFIRM = (710, 393)
 # The sign-in fields are never fixed points: find_login_fields locates each on
 # the frame by its label (the form moves with the layout and with the plain-HTTP
@@ -129,11 +132,13 @@ ENABLE_ENCRYPTION = (640, 189)
 ENABLE_CONFIRM = (886, 393)
 COMPOSER = (690, 633)
 # A right click on a peer bubble opens NO PopupMenu: it opens a white pill
-# toolbar above the bubble's top-left, with 5 coloured emoji and, as its LAST
-# item, a dark grey reply arrow. MEASURED on frame 10b-toolbar-a of run
+# toolbar above the bubble's top-left, with 5 coloured emoji and then dark
+# grey icons: the reply arrow FIRST, after it a forum icon (reply privately,
+# opens a DM) and a copy icon. MEASURED on frame 10b-toolbar-a of run
 # 20261122T203933Z (1280x720): bubble about x 306..411 y 310..400, pill about
 # x 241..417 y 288..318, emoji centres x ~259,290,321,352,382 at y 303, arrow
-# centre about (411, 303). There is no "Ответить" text; find_reply_arrow
+# centre about (411, 303); since master 000c2e48 the pill is unclipped and the
+# forum icon (~435) and copy icon (~459) follow the arrow. There is no "Ответить" text; find_reply_arrow
 # locates the arrow by pixels, there is no fixed offset.
 HEADER_BOX = (60, 20, 700, 100)      # A: room name in the chat header
 # Screen points of side B (Linux, 1280x800).
@@ -143,17 +148,28 @@ B_SEARCH = (640, 104)
 B_ACCEPT = (152, 223)
 B_ROOM = (165, 193)
 B_COMPOSER = (640, 688)
-# B_COMPOSER above was NOT re-measured (no frame); B_SEARCH is confirmed working.
+# the composer pill on side B, measured on frame 07-b-sent of a real run
+# (empty pill: x 405-971, y 665-713); its OCR is read before Return
+B_COMPOSER_BOX = (405, 665, 971, 713)
+# the send button right of the pill: blue Icons.send pixels x 990-1009,
+# y 680-697 on frame 07-b-sent of a real run (1280x800); centre (999, 688)
+B_SEND = (999, 688)
+# B_COMPOSER above was NOT re-measured (no frame); B_SEARCH is confirmed
+# working.
 B_START_WAIT = 30            # seconds side B's window may take to appear
 LOGIN_WAIT = 60              # seconds a sign-in may take after the password
 LOGIN_POLL = 3               # seconds between frames while it does
 STEP_WAIT = 45               # seconds a screen may take to show a step's result
 STEP_POLL = 3                # seconds between frames while it does
+B_SYNC_WAIT = 120            # bound on side B's first list sync: measured
+                             # ~60 s with 60 rooms and 17 invites (run
+                             # 20261128T153525Z), so twice that as headroom
 # Words of an error under the form (heuristic, rus/eng); the message is the
 # OCR text around the first of them, login masked.
 LOGIN_ERROR_WORDS = ("неверн", "ошибк", "не удалось", "отклонен", "invalid",
                      "incorrect", "error", "forbidden", "failed",
-                     "что-то пошло не так", "проверьте адрес")
+                     "что-то пошло не так", "проверьте адрес",
+                     "не ответил вовремя")
 # The reaction and its withdrawal aim at what the frame shows (a peer bubble,
 # the emoji row, the chip), never at fixed points.
 WITHDRAW_CHIP_BOX = (250, 158, 310, 195)   # where the chip's blue lay once
@@ -163,9 +179,8 @@ CHIP_BELOW_BUBBLE = 30              # px a chip may hang below its bubble
 A_BUBBLE_BOX = (0, 100, 1280, 600)   # A: between the header and the composer
 B_BUBBLE_BOX = (0, 70, 1280, 605)    # B: the same, in B's own frame
 # The withdrawn message must not turn into a redaction bubble. LIMIT: the host
-# tesseract has only the eng pack, so the Russian phrase is read only by luck;
-# it can make the step red, never green — green rests on the bubble count and
-# the chip, which do not depend on language.
+# tesseract is asked for rus+eng here; a wrong phrase can make the step red,
+# never green — green rests on the chip, which does not depend on language.
 DELETED_WORDS = ("сообщение удалено", "message deleted")
 PEER_BUBBLE_GREY = (205, 235)       # grey level of a peer bubble
 # The chat body ends above the composer divider (measured at y 601 on frame
@@ -209,13 +224,17 @@ def load_config(environ):
     return cfg
 
 
+# Xvfb always writes its lock and socket under /tmp, whatever TMPDIR says
+X_DIR = "/tmp"
+
+
 # CONTRACT: display number -> the X lock file / socket path of that display
 def x_lock(n):
-    return os.path.join(tempfile.gettempdir(), f".X{n}-lock")
+    return os.path.join(X_DIR, f".X{n}-lock")
 
 
 def x_socket(n):
-    return os.path.join(tempfile.gettempdir(), ".X11-unix", f"X{n}")
+    return os.path.join(X_DIR, ".X11-unix", f"X{n}")
 
 
 # CONTRACT: (taken-check, first, last) -> ":N" for the first display number
@@ -293,6 +312,17 @@ def fw_script(name, address=None):
             "-Enabled True | Out-Null\n" + count + "\n")
 
 
+# CONTRACT: rule-name prefix -> PowerShell that removes every rule whose
+#   DisplayName starts with it and prints rules=<how many are left by it>
+def fw_sweep_script(prefix):
+    n = "'" + (prefix + "*").replace("'", "''") + "'"
+    return ("Get-NetFirewallRule -DisplayName " + n
+            + " -ErrorAction SilentlyContinue | Remove-NetFirewallRule"
+            + " -ErrorAction SilentlyContinue\n"
+            "Write-Output ('rules=' + @(Get-NetFirewallRule -DisplayName "
+            + n + " -ErrorAction SilentlyContinue).Count)\n")
+
+
 # CONTRACT: PowerShell output -> number after the last rules=, or None
 def fw_count(text):
     found = re.findall(r"rules=(\d+)", text or "")
@@ -349,6 +379,19 @@ def poll(check, timeout, interval=5, clock=time.time, sleep=time.sleep):
 # CONTRACT: (ocr text, needle) -> needle is in the text, case and spacing folded
 def contains(text, needle):
     fold = lambda s: re.sub(r"\s+", " ", s.lower()).strip()
+    return fold(needle) in fold(text)
+
+
+# Cyrillic letters the OCR returns for the Latin letters they resemble
+_CONFUSABLES = str.maketrans("\u0432\u0430\u0435\u043e\u0440\u0441\u0445\u043d\u0442\u043a\u043c",
+                             "baeopcxhtkm")
+
+
+def contains_ascii_tolerant(text, needle):
+    """contains() for an ASCII needle, with Cyrillic look-alikes in the OCR
+    text mapped to Latin and the Latin side folded the same way."""
+    fold = lambda s: re.sub(r"\s+", " ", s.lower().translate(_CONFUSABLES)
+                            ).strip()
     return fold(needle) in fold(text)
 
 
@@ -557,15 +600,17 @@ def find_reply_arrow(path, peer):
     img = Image.open(path).convert("RGB")
     w, h = img.size
     px = img.load()
-    pts = [(x, y)
-           for y in range(max(0, ly - 14), min(h, ly + 15))
-           for x in range(lx + 12, min(w, lx + 60))
-           if max(px[x, y]) < 120 and max(px[x, y]) - min(px[x, y]) < 40]
-    if len(pts) < 15:
+    cells = {(x, y)
+             for y in range(max(0, ly - 14), min(h, ly + 15))
+             for x in range(lx + 12, min(w, lx + 60))
+             if max(px[x, y]) < 120 and max(px[x, y]) - min(px[x, y]) < 40}
+    # the arrow is the FIRST dark glyph right of the last emoji; icons after
+    # it (forum, copy) are separate components and must not be averaged in
+    comps = [c for c in components(cells) if c[4] >= 15]
+    if not comps:
         return None
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    return round((min(xs) + max(xs)) / 2), round((min(ys) + max(ys)) / 2)
+    x0, y0, x1, y1, _n = min(comps, key=lambda c: c[0])
+    return round((x0 + x1) / 2), round((y0 + y1) / 2)
 
 
 # START_FIND_REACTION_CHIP
@@ -978,6 +1023,52 @@ def field_has_secret(path, box):
 SECRET_MIN_DARK = 60   # eight dots are far above this, an empty field is 0
 
 
+# CONTRACT: png path, password crop box -> number of mask dots in the field,
+#   or None when the pixels cannot tell (unreadable frame, dots merged into a
+#   blob, a run touching the crop edge). Pixels only: nothing is read as text,
+#   so the secret cannot reach any output. 0 only when the field is truly bare.
+def count_masks(path, box):
+    try:
+        from PIL import Image
+        img = Image.open(path).convert("L")
+        x0, y0, x1, y1 = box
+        top = y0 + (y1 - y0) * 4 // 10
+        left, right = x0 + 12, x1 - 40
+        crop = img.crop((left, top, right, y1 - 4))
+        w, h = crop.size
+        px = crop.load()
+        cols = [any(px[x, y] < 90 for y in range(h)) for x in range(w)]
+    except Exception:
+        return None
+    if sum(crop.histogram()[:90]) < SECRET_MIN_DARK:
+        return 0
+    runs, start = [], None
+    for x, dark in enumerate(cols + [False]):
+        if dark and start is None:
+            start = x
+        elif not dark and start is not None:
+            runs.append((start, x))
+            start = None
+    if not runs or runs[0][0] == 0 or runs[-1][1] >= w:
+        return None
+    rows = [y for y in range(h) if any(px[x, y] < 90 for x in range(w))]
+    height = rows[-1] - rows[0] + 1   # a dot is about as wide as it is tall
+    widths = sorted(b - a for a, b in runs)
+    if widths[-1] > 1.6 * height + 1:
+        return None   # touching dots: the count would be too low
+    return len(runs)
+
+
+# CONTRACT: mask count (or None), expected length -> "empty" when clearly
+#   wrong, "ok", or "unknown"
+def mask_verdict(count, expected):
+    if count is None:
+        return "unknown"
+    if count == 0 or (count == 1 and expected >= 3):
+        return "empty"
+    return "ok"
+
+
 # CONTRACT: field box -> (x, y) centre
 def field_centre(box):
     return (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
@@ -1081,6 +1172,33 @@ def room_title_centre(tsv, name, min_y=B_ROW_MIN_Y):
     return ((x0 + x1) // 2, (y0 + y1) // 2)
 
 
+SYNC_HEADER = re.compile(r"(чаты|chats)\s*[(\[{]\s*\d+", re.I)
+
+
+# CONTRACT: tesseract tsv text (scale 2) of a list frame -> True while the list
+#   is in its first sync: the header «Чаты (N)» / "Chats (N)" is there and no
+#   word of two or more letters or digits sits below it (the spinner is no
+#   word). Signed in and syncing, not a failure.
+def list_syncing(tsv):
+    words = tsv_words(tsv)
+    head = " ".join(w[1] for w in words if w[3] < B_ROW_MIN_Y)
+    below = [w for w in words if w[3] >= B_ROW_MIN_Y
+             and len(re.findall(r"\w", w[1])) >= 2]
+    return bool(SYNC_HEADER.search(head)) and not below
+
+
+# CONTRACT: tesseract tsv text (scale 2) of a list frame -> True when the
+#   list is up AND its first sync has finished: the header «Чаты (N)» /
+#   "Chats (N)" is there and a word of two or more letters or digits sits
+#   below it (a row, not the spinner). A frame without the header (the form
+#   still leaving, a blank window) is not ready either: searching for the
+#   room before then lands the clicks nowhere (run 20261128T153525Z).
+def list_ready(tsv):
+    words = tsv_words(tsv)
+    head = " ".join(w[1] for w in words if w[3] < B_ROW_MIN_Y)
+    return bool(SYNC_HEADER.search(head)) and not list_syncing(tsv)
+
+
 # CONTRACT: lower-cased OCR text of side B's list -> True while a filter chip
 #   is on (the clear link or the "shown 0 of" line is there)
 def b_filter_active(text):
@@ -1176,8 +1294,15 @@ def preview_is_empty(text):
 
 # CONTRACT: ocr text of the window body -> the sign-in form is on screen
 def login_form_visible(body_text):
-    """The form shows the Latin word BareChat in its logo; no other screen does."""
-    return contains(body_text, "barechat")
+    """Two signs, because the form has two looks. Focused or filled, the
+    homeserver field shows Latin text (the example hint, or the typed
+    address): "http" or "://". Unfocused and empty it shows only the Cyrillic
+    label, and then the Latin title "Вход в BareChat" is the sign. The launch
+    splash also says BareChat ("Starting BareChat...") and must not count,
+    hence "starting" vetoes the title; no other screen shows the word."""
+    return ((contains(body_text, "barechat")
+             and not contains(body_text, "starting"))
+            or contains(body_text, "http") or contains(body_text, "://"))
 
 
 def homeserver_host(url):
@@ -1190,6 +1315,20 @@ def host_in_text(host, text):
     """The host (ip digits and dots, or a name) is read in the OCR text of the
     homeserver field; spaces OCR puts inside it do not count."""
     return bool(host) and host in text.lower().replace(" ", "")
+
+
+def app_log_files(run, launches):
+    """Output files of this cycle's launches, in launch order: every launch
+    (the first and each restart) has its own pair, named by the run id and
+    the launch index, so a file of an earlier cycle is never in the list."""
+    return [f"barechat-app-{run}_{n}-{kind}.txt"
+            for n in range(1, launches + 1) for kind in ("stdout", "stderr")]
+
+
+def mask_app_log(text):
+    """The app's own output with every login masked: the scenario's
+    mask_logins, then any other test-account shape as <L>."""
+    return re.sub(r"b[ce]_[a-z]+_[a-z0-9]+", "<L>", mask_logins(text))
 
 
 def mask_logins(text):
@@ -1214,12 +1353,23 @@ def signin_state(user, text):
     return "form", ""
 
 
+# The OCR reads Latin letters as look-alike Cyrillic ones (real run: "anna"
+# came back as "аппа"); fold both cases to Latin before filtering.
+_HOMOGLYPHS = {ord(c): l for cs, l in zip(
+    "авеёкмнопрстух", "abeekmhonpctyx") for c in (cs, cs.upper())}
+
+
 def login_in_text(user, text):
     """The typed login is in the OCR text. OCR misreads letters at the start
     of the login (the real run read bc_ as be_), so the first 3 characters
     are not compared; the rest, with the run digits, must match exactly."""
-    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
-    return fold(user)[3:] in fold(text)
+    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower().translate(_HOMOGLYPHS))
+    want = fold(user)
+    # A short login (no bc_ prefix, no run digits) has nothing to skip:
+    # dropping 3 of 4 letters would leave a one-letter check. Compare it whole.
+    if len(want) > 6:
+        want = want[3:]
+    return want in fold(text)
 
 
 def form_ready_for_secret(user, text):
@@ -1229,17 +1379,8 @@ def form_ready_for_secret(user, text):
     return login_in_text(user, text) and contains(text, PASSWORD_LABEL)
 
 
-def password_field_took_probe(user, text):
-    """Whole-window OCR text after the probe (side B, no field geometry): it
-    went to the password field when it did not follow the login and the hint
-    is gone. A tooltip with the hint words fools this; side A uses crops."""
-    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
-    in_user = (fold(user)[3:] + PROBE) in fold(text)
-    return not in_user and not contains(text, PASSWORD_HINT)
-
-
 def probe_landed_in_password_crop(user, user_crop, password_crop):
-    """Side A, from the two field crops alone. Refuse when the username crop
+    """Sides A and B, from the two field crops alone. Refuse when the username crop
     shows the login followed by the probe, or when the password crop still
     shows its hint or label (an empty focused field; the tooltip under the
     field is outside the crop)."""
@@ -1271,6 +1412,17 @@ def ocr(path, box=None, scale=2, lang="eng"):
     return " ".join(out).replace("\n", " ").lower()
 
 
+# START_SCENARIO_ROOM_NAME
+# purpose: Room name of one scenario run, unique across days.
+# CONTRACT: time.struct_time -> "scen-<DDHHMMSS>", one OCR word of digits and
+#   one hyphen. The day of the month is in it because the fixed account pair
+#   keeps every earlier run's room on the server: HHMMSS alone met an older
+#   room started at the same second of another day. Local time, like run.
+def scenario_room_name(now):
+    return time.strftime("scen-%d%H%M%S", now)
+# END_SCENARIO_ROOM_NAME
+
+
 class Scenario:
     """The impure side: the guest, the Linux client, the frames."""
 
@@ -1292,7 +1444,7 @@ class Scenario:
                 n += 1
                 self.out = os.path.join(root, f"{label}-{n}")
         self.log = os.path.join(self.out, f"scenario-{self.run}.log")
-        self.room = f"scen-{self.run}"
+        self.room = scenario_room_name(time.localtime())
         self.pair = cfg.get("pair", "")   # the fixed existing accounts
         tag = self.pair or self.run
         self.ua, self.ub = f"wa{tag}", f"wb{tag}"
@@ -1301,9 +1453,12 @@ class Scenario:
         self.disp = None   # picked in b_join
         self.pid_x = None
         self.cleanup_left = ""
+        self.room_attempted = False   # the Create button was pressed: a room may exist
+        self.room_id = None           # id of this run's own room, once the server named it
         self.pid_b = None
         self.t0 = time.time()
         self.snap = os.path.join(self.out, "leftover.snap")
+        self.launches = 0        # app launches of this cycle (log file index)
         self.guest_t0 = None   # guest clock at the start, ticks
         self.owned = {}   # pid -> start ticks of each host process we started
         self.fw_name = None      # set before the rule is made, cleared when gone
@@ -1319,6 +1474,41 @@ class Scenario:
     def say(self, text):
         with open(self.log, "a", encoding="utf-8") as fh:
             fh.write(text + "\n")
+
+    def read_guest(self, path):
+        import guest_agent
+        return guest_agent.guest_read(path)
+
+    def fetch_app_log(self):
+        """The app's stdout and stderr (redirected by guest_launch into the
+        guest scratch) -> app.log in the run directory, logins masked. Never
+        raises: a file that cannot be read is named in scenario.log."""
+        try:
+            import guest_agent
+            tmp = guest_agent.guest_tmp().rstrip("\\")
+            parts = []
+            for name in app_log_files(self.run, self.launches):
+                path = tmp + "\\" + name
+                try:
+                    raw = self.read_guest(path)
+                except Exception as exc:
+                    self.say(f"app.log: guest file {path} could not be "
+                             f"read: {mask_app_log(' '.join(str(exc).split()))[:200]}")
+                    parts.append(f"--- {name}: not available ---\n")
+                    continue
+                text = raw.decode("utf-8-sig", "replace")
+                parts.append(f"--- {name} ---\n" + mask_app_log(text)
+                             + ("" if text.endswith("\n") else "\n"))
+            if not parts:
+                parts.append("--- no app launch in this cycle ---\n")
+            with open(os.path.join(self.out, "app.log"), "w",
+                      encoding="utf-8") as fh:
+                fh.write("".join(parts))
+        except Exception as exc:
+            try:
+                self.say(f"app.log: not written: {exc}")
+            except Exception:
+                pass
 
     def tool(self, script, *args, stdin=None):
         cmd = [sys.executable, os.path.join(HERE, script), *map(str, args)]
@@ -1367,8 +1557,9 @@ class Scenario:
         self.last_frame = path
         return path
 
-    def body_a(self, path):   # the window body, without title bar and taskbar
-        return ocr(path, (0, 40, 1280, 665))
+    def body_a(self, path):   # window body, no title bar/taskbar; the guest
+        # UI is Russian and the callers look for Cyrillic words too
+        return ocr(path, (0, 40, 1280, 665), lang="rus+eng")
 
     def frame_b(self, name):
         path = os.path.join(self.out, f"{name}-{self.run}.png")
@@ -1398,10 +1589,56 @@ class Scenario:
     def type_b(self, text):
         self.xdo("type", "--delay", "25", "--file", "-", stdin=text)
 
-    def send_b(self, text):
+    def send_b(self, text, prefix="07"):
+        """Type into B's composer, read the field back and send with the
+        send button. No retry and no retyping: a retry would hide the
+        defect (a real run sent only "he" of the text).
+
+        The Return key is not used: under Xvfb the Linux client swallowed
+        it three runs in a row (IME-composing guard or key loss before the
+        field — indistinguishable from frames; the text sat in the composer
+        while the timeline was still loading). The click is also not proof
+        of a send: recv_ba judges B's outgoing event in the room data."""
+        self.wait_b_room_ready(prefix)
         self.click_b(B_COMPOSER)
         self.type_b(text)
-        self.xdo("key", "Return")
+        time.sleep(FIELD_FOCUS_SETTLE)
+        shot = self.frame_b(f"{prefix}-b-typed")
+        ascii_text = text.isascii()
+        seen = ocr(shot, B_COMPOSER_BOX, 3,
+                   lang="eng" if ascii_text else "rus+eng")
+        ok = (contains_ascii_tolerant(seen, text) if ascii_text
+              else contains(seen, text))
+        if not ok:
+            raise StepFail(f"B composer holds {seen.strip()!r}, expected "
+                           f"{text!r} before send")
+        self.click_b(B_SEND)
+
+    def wait_b_room_ready(self, prefix):
+        """Wait until B's timeline has loaded before typing: the spinner
+        «Загрузка сообщений» stood on B's frames from the moment the room
+        opened to the end of run 20261127T193809Z (>= 80 s) and the send
+        was lost while the view was still loading."""
+        def ready(name):
+            return not contains(ocr(self.frame_b(name), lang="rus+eng"),
+                                "Загрузка")
+        if not poll(lambda: ready(f"{prefix}-b-ready"),
+                    self.cfg["sync_wait"] * 8, STEP_POLL):
+            raise StepFail("side B timeline still loading: «Загрузка "
+                           "сообщений» never left B's frames")
+
+    def await_b_event(self, before_ids, what):
+        """Bounded poll for a NEW event of B's sender in the scenario room,
+        judged by the room data (/messages as side B reads it): a click on
+        the send button proves nothing about what the client did with it."""
+        sender = f"@{self.user(self.ub)}:{self.server_domain()}"
+        for _ in range(3):
+            if [e for e in new_events(self.b_messages(), before_ids)
+                    if e.get("sender") == sender]:
+                return
+            time.sleep(self.cfg["sync_wait"] / 5)
+        raise StepFail(f"{what} did not leave side B: no new event of B "
+                       "in the scenario room")
 
     def wait_text(self, shoot, name, needle, timeout=None, lang=None):
         """Re-shoot until the frame's OCR holds needle (a str, or a tuple of
@@ -1420,13 +1657,20 @@ class Scenario:
             time.sleep(3)
         except StepFail:
             pass   # nothing was running
+        self.launches += 1   # counted before the call: a failed launch is pulled
         self.tool("guest_launch.py", "--exe", exe, "--frame",
                   os.path.join(self.out, f"launch-{self.run}.png"),
-                  "--wait", 15)
+                  "--wait", 15, "--log-tag", f"{self.run}_{self.launches}")
 
     def reset_app(self):
         """Close the app, then delete its persisted state in the session-1
-        user's profile, so the login step starts from the sign-in form."""
+        user's profile, so the login step starts from the sign-in form.
+        First it sweeps block rules an earlier killed run left in the guest."""
+        rc, text = self.ps(fw_sweep_script(FW_PREFIX))
+        self.say(f"firewall sweep rules={fw_count(text)}")
+        if fw_count(text) != 0:
+            raise StepFail("a stale block rule of an earlier run is still "
+                           "in the guest")
         try:
             self.gi("close", "barechat")
             time.sleep(3)
@@ -1551,12 +1795,23 @@ class Scenario:
                 ocr(shot, pass_box, 2, lang="rus+eng")):
             raise StepFail(PROBE_REFUSED)
         self.gi("key", "BackSpace")
-        self.gi("type", "--stdin", stdin=self.secret(self.ua))
+        secret = self.secret(self.ua)
+        self.gi("type", "--stdin", stdin=secret)
+        time.sleep(1)
+        typed_frame = self.frame_a("01e-pass-typed")
+        count = count_masks(typed_frame, pass_box)
+        shown = "unknown" if count is None else count
+        self.say(f"password masks in field: {shown}, expected {len(secret)}")
+        if mask_verdict(count, len(secret)) == "empty":
+            raise StepFail(f"password not in field: {count} masks, "
+                           f"expected {len(secret)}")
         self.gi("key", "Enter")
-        self.await_signin(self.user(self.ua),
-                          lambda: self.body_a(self.frame_a("02-after-login")))
+        self.await_signin(
+            self.user(self.ua),
+            lambda: self.body_a(self.frame_a("02-after-login")),
+            masks=lambda: count_masks(self.last_frame, pass_box))
 
-    def await_signin(self, user, grab):
+    def await_signin(self, user, grab, masks=None):
         """Poll frames until the sign-in form is gone, an error shows under
         it, or LOGIN_WAIT runs out. The elapsed time is counted from the
         waits, so a slow OCR only makes the real wait longer."""
@@ -1573,19 +1828,28 @@ class Scenario:
             if waited >= LOGIN_WAIT:
                 what = ("sign-in still in progress" if state == "progress"
                         else "sign-in form still on screen")
-                raise StepFail(f"{what} after {waited}s")
+                extra = ""
+                if masks is not None and state != "progress":
+                    n = masks()
+                    extra = (", password mask count unknown" if n is None
+                             else ", password field emptied after Enter"
+                             if n == 0 else
+                             f", password still filled ({n} masks)")
+                raise StepFail(f"{what} after {waited}s{extra}")
 
-    def await_frame(self, shoot, ok, fail, noun):
+    def await_frame(self, shoot, ok, fail, noun, timeout=None):
         """Bounded poll for a step that a single frame cannot decide: shoot()
-        a frame every STEP_POLL seconds until ok(frame path) is true, for up to
-        STEP_WAIT seconds. ok may raise StepFail itself to fail at once. The
-        elapsed time is the sum of the waits (slow OCR only lengthens it)."""
+        a frame every STEP_POLL seconds until ok(frame path) is true, for up
+        to timeout seconds (STEP_WAIT when not given). ok may raise StepFail
+        itself to fail at once. The elapsed time is the sum of the waits
+        (slow OCR only lengthens it)."""
+        limit = STEP_WAIT if timeout is None else timeout
         waited = 0
         while True:
             if ok(shoot()):
                 self.say(f"{noun} shown after {waited}s")
                 return
-            if waited >= STEP_WAIT:
+            if waited >= limit:
                 raise StepFail(f"{fail} after {waited}s")
             time.sleep(STEP_POLL)
             waited += STEP_POLL
@@ -1623,14 +1887,26 @@ class Scenario:
             "the invitee is not in the Invite users field after typing"
             + GROUP_NOT_CREATED, GROUP_NOT_CREATED)
 
+    def group_dialog_open(self, path):
+        """Is the New Group dialog (its field stack) still on the frame."""
+        try:
+            find_group_fields(path)
+        except StepFail:
+            return False
+        return True
+
     def chat_list(self):
         self.click_menu_item(MENU_NEW_GROUP_LABEL)
         time.sleep(2)
         self.fill_group_dialog()
         self.frame_a("03a-group-dialog")   # for the record only
+        self.room_attempted = True
         self.click(GROUP_CREATE)
         time.sleep(2)
-        self.frame_a("03b-after-create")   # for the record only
+        shot = self.frame_a("03b-after-create")
+        if self.group_dialog_open(shot):   # no retry: it would hide the defect
+            raise StepFail("Create press not registered: New Group dialog "
+                           "still open after click" + GROUP_NOT_CREATED)
         try:
             self.await_text_a("03-chat-list", self.room,
                               "the new room is not in the chat list", "room")
@@ -1664,6 +1940,70 @@ class Scenario:
             except Exception as exc:
                 self.say(f"A api logout: {exc}")
 
+    def own_room_id(self, tok):
+        """The id of THIS run's room among the joined rooms of the token's
+        account -> id|None. Exact name and a creation time after the start of
+        this run: a room of an earlier run that has the same name is never
+        taken."""
+        since = int((self.t0 - 60) * 1000)
+        for rid in self.api("GET", "/joined_rooms", tok)["joined_rooms"]:
+            st = self.api("GET", f"/rooms/{quote(rid, safe='')}/state", tok)
+            named = any(e.get("type") == "m.room.name"
+                        and e["content"].get("name") == self.room for e in st)
+            fresh = any(e.get("type") == "m.room.create"
+                        and e.get("origin_server_ts", 0) >= since for e in st)
+            if named and fresh:
+                return rid
+        return None
+
+    def leave_own_room(self):
+        """Both accounts of the pair leave and forget this run's own room ->
+        one honest line. Never raises: the verdict does not depend on it."""
+        if not self.room_attempted:
+            return "no room was requested, nothing to leave"
+        done, failed = [], []
+        for label, suffix in (("A", self.ua), ("B", self.ub)):
+            tok = None
+            try:
+                tok = self.api("POST", "/login", body={
+                    "type": "m.login.password", "password": self.secret(suffix),
+                    "identifier": {"type": "m.id.user",
+                                   "user": self.user(suffix)}})["access_token"]
+                if self.room_id is None:
+                    self.room_id = self.own_room_id(tok)
+                if self.room_id is None:
+                    failed.append(f"{label}: this run's room id is unknown")
+                    continue
+                rid = quote(self.room_id, safe="")
+                self.api("POST", f"/rooms/{rid}/leave", tok, {})
+                self.api("POST", f"/rooms/{rid}/forget", tok, {})
+                done.append(label)
+            except Exception as exc:
+                failed.append(f"{label}: {type(exc).__name__} "
+                              + mask_app_log(" ".join(str(exc).split()))[:80])
+            finally:
+                if tok:
+                    try:
+                        self.api("POST", "/logout", tok, {})
+                    except Exception:
+                        pass
+        if failed:
+            return "room not fully left: " + "; ".join(failed) \
+                + (f" (left and forgot: {','.join(done)})" if done else "")
+        return "left and forgot the run's own room on A and B"
+
+    def room_cleanup(self):
+        """The leave step as a table row; its result never changes the verdict."""
+        if not self.room_attempted:
+            return   # no Create press, no room, no row
+        try:
+            text = self.leave_own_room()
+        except BaseException as exc:   # even a signal here must not skip the rest
+            text = f"room cleanup error {type(exc).__name__}"
+        ok = text.startswith(("left and forgot", "no room was"))
+        self.record(ROOM_CLEANUP_STEP, "OK" if ok else "FAIL", "-",
+                    f"{'OK' if ok else 'FAIL'} {ROOM_CLEANUP_STEP} {text}")
+
     def server_domain(self):
         """The domain of the user ids: what the login answer of B says."""
         if self.domain is None:
@@ -1695,6 +2035,23 @@ class Scenario:
         if centre is None:
             raise StepFail(f"menu item {label} not found")
         self.click(centre)
+        # The click is only delivered once the menu closed: the item's label
+        # gone from where the menu had it. The same word elsewhere (a page
+        # title, a dialog button) is not the menu still open. One bounded
+        # retry, then the step fails under its own cause.
+        for attempt in range(2):
+            time.sleep(MENU_CLOSE_WAIT)
+            post = label_centre_from_tsv(self.tsv_a(self.frame_a(
+                "11b-menu" if attempt == 0 else "11c-menu")),
+                label, MENU_MIN_X)
+            if post is None or max(abs(post[0] - centre[0]),
+                                   abs(post[1] - centre[1])) > MENU_SAME_SPOT:
+                return
+            self.say(f"menu item {label}: click {attempt + 1} left the menu open")
+            if attempt == 0:
+                centre = post
+                self.click(centre)
+        raise StepFail("menu item click not delivered")
 
     def open_room(self):
         """Click the row of the scenario room, found in the frame by its name."""
@@ -1747,16 +2104,32 @@ class Scenario:
         self.owned[self.pid_b] = proc_start(self.pid_b)
         self.find_xvfb()
         self.b_sign_in()
-        time.sleep(15)
+        # The first sync of side B's list is not instant (run 20261128T153525Z:
+        # ~60 s at 60 rooms / 17 invites; the fixed sleep(15) then sent the
+        # search into «Чаты (0)» + spinner): wait until the header is there
+        # and a row sits below it, bounded, before searching for the room.
+        self.await_frame(lambda: self.frame_b("06-b-sync"),
+                         lambda path: list_ready(self.tsv_b(path)),
+                         "side B list did not finish its first sync",
+                         "B list synced", timeout=B_SYNC_WAIT)
         self.click_b(B_SEARCH)
         self.type_b(self.room)
         time.sleep(2.5)
-        self.frame_b("06-b-invite")
         self.b_accept_and_open()
 
     def b_accept_and_open(self):
         """Accept the invite, wait until it is gone, open the room: the chat
         view shows the composer hint and no invite button."""
+        # The invite must be SEEN before the accept click counts: while the
+        # list is still first-syncing the screen holds no «Принять», and the
+        # gone check below would pass vacuously — an empty screen is not an
+        # accepted invite (run 20261128T153525Z: clicks into «Чаты (0)»,
+        # b_room_centre then failed "no row").
+        self.await_frame(lambda: self.frame_b("06-b-invite"),
+                         lambda path: contains(ocr(path, lang="rus+eng"),
+                                               "принять"),
+                         "side B invite button never showed",
+                         "invite button")
         self.click_b(B_ACCEPT)
         self.await_frame(lambda: self.frame_b("06a-b-accepted"),
                          lambda path: not contains(
@@ -1794,11 +2167,20 @@ class Scenario:
     def b_room_centre(self):
         """Centre of the scenario room's row on a fresh frame of side B, found
         by its name; a fixed point once hit a filter chip instead."""
-        path = self.frame_b("06e-b-rows")
-        centre = room_title_centre(self.tsv_b(path), self.room)
-        if centre is None:
-            raise StepFail(f"side B list has no row for {self.room}")
-        return centre
+        waited = 0
+        while True:
+            path = self.frame_b("06e-b-rows")
+            tsv = self.tsv_b(path)
+            centre = room_title_centre(tsv, self.room)
+            if centre is not None:
+                return centre
+            if not list_syncing(tsv):
+                raise StepFail(f"side B list has no row for {self.room}")
+            if waited >= STEP_WAIT:
+                raise StepFail("side B list: still first-sync spinner "
+                               f"after {waited}s (header Chats (N), no rows)")
+            time.sleep(STEP_POLL)
+            waited += STEP_POLL
 
     def b_window(self):
         """Id of side B's window on its display, or None while there is none."""
@@ -1859,29 +2241,57 @@ class Scenario:
         if not form_ready_for_secret(self.user(self.ub), ocr(
                 filled, lang="rus+eng")):
             raise StepFail(SECRET_REFUSED)
-        fields = find_login_fields(filled, ("password",))
+        # B's form is the same Flutter form in the same 1280x720 window, so
+        # LOGIN_FIELD_INSET holds for B. Measured on real side-B frames
+        # 06b-b-form-filled / 06c-b-probe (1280x800: window plus a black band):
+        # username crop about (421, 240, 857, 275), password crop about
+        # (422, 300, 806, 341); the tooltip lies below the password field.
+        fields = find_login_fields(filled, ("user", "password"))
+        user_box = field_crop("user", fields["user"])
+        pass_box = field_crop("password", fields["password"])
         self.click_b(field_centre(fields["password"]))
         time.sleep(FIELD_FOCUS_SETTLE)
         self.type_b(PROBE)
         time.sleep(1)
-        if not password_field_took_probe(self.user(self.ub), ocr(
-                self.frame_b("06c-b-probe"), lang="rus+eng")):
+        shot = self.frame_b("06c-b-probe")
+        if not probe_landed_in_password_crop(
+                self.user(self.ub),
+                ocr(shot, user_box, 2, lang="rus+eng"),
+                ocr(shot, pass_box, 2, lang="rus+eng")):
             raise StepFail(PROBE_REFUSED)
         self.xdo("key", "BackSpace")
-        self.xdo("type", "--delay", "25", "--file", "-", stdin=self.secret(self.ub))
+        secret = self.secret(self.ub)
+        self.xdo("type", "--delay", "25", "--file", "-", stdin=secret)
+        # side A's gate: the keystrokes may be dispatched (xdotool rc 0) and
+        # still not delivered to the app yet; count the masks instead of
+        # waiting LOGIN_WAIT for a form that cannot leave
+        time.sleep(1)
+        typed = self.frame_b("06d-b-pass-typed")
+        count = count_masks(typed, pass_box)
+        shown = "unknown" if count is None else count
+        self.say(f"password masks in field: {shown}, expected {len(secret)}")
+        if mask_verdict(count, len(secret)) == "empty":
+            raise StepFail(f"input_not_delivered: B password field holds "
+                           f"{shown} masks after typing, expected "
+                           f"{len(secret)}")
         self.xdo("key", "Return")
         self.await_signin(self.user(self.ub),
                           lambda: ocr(self.frame_b("06-login-gone"),
-                                      lang="rus+eng"))
+                                      lang="rus+eng"),
+                          masks=lambda: count_masks(self.last_frame,
+                                                    pass_box))
 
     def recv_ba(self):
         # A's client learns that B joined only from B's first message, so B
         # writes first (a Megolm session A makes earlier is not shared with B)
         time.sleep(self.cfg["sync_wait"])
+        before = self.room_event_ids()
         self.send_b("hello from B")
         self.frame_b("07-b-sent")
+        self.await_b_event(before, "B's message")
         if not self.wait_text(lambda n: self.frame_a(n), "07-a-received",
                               "hello from b"):
+            self.require_room_a("07-a-room", when="recv_ba")
             raise StepFail("A did not show B's message")
 
     def send_ab(self):
@@ -1906,11 +2316,11 @@ class Scenario:
         self.await_new_a_event(before, "A's edit")
         self.frame_b("09b-edit-b")   # for the record, OCR does not decide
 
-    def require_room_a(self, frame):
+    def require_room_a(self, frame, when="reply"):
         """StepFail unless A's header still shows the scenario room."""
         text = ocr(self.frame_a(frame), HEADER_BOX, lang="rus+eng")
         if not contains(text, self.room):
-            raise StepFail("A left the scenario room during reply: "
+            raise StepFail(f"A left the scenario room during {when}: "
                            f"header shows {text.strip()[:80]}")
 
     def reply(self):
@@ -2169,12 +2579,13 @@ class Scenario:
         if not a_ok:
             out.append(f"(c) A {tag} could not be judged: frame size is not "
                        f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
-        elif any(contains(ocr(frame_a, (0, 40, 1280, 665)), w)
+        elif any(contains(ocr(frame_a, (0, 40, 1280, 665), lang="rus+eng"), w)
                  for w in DELETED_WORDS):
             out.append(f"deleted-message bubble on A {tag}")
         if chips and not self.b_chip_gone(frame_b):
             out.append(f"(c) reaction chip on B {tag}")
-        if any(contains(ocr(frame_b), w) for w in DELETED_WORDS):
+        if any(contains(ocr(frame_b, lang="rus+eng"), w)
+               for w in DELETED_WORDS):
             out.append(f"deleted-message bubble on B {tag}")
         return out
     # END_WITHDRAW_VIEW
@@ -2210,7 +2621,7 @@ class Scenario:
             time.sleep(1)
         if not responding:
             problems.append("(b) A's window does not respond")
-        elif any(contains(ocr(frame), w) for w in HANG_WORDS):
+        elif any(contains(ocr(frame, lang="rus+eng"), w) for w in HANG_WORDS):
             problems.append("(b) A shows a hang or error window")
         # CONTRACT: a frame that is not GUEST_FRAME proves nothing about the
         #   chip (find_reaction_chip answers None for it), so "gone" needs a
@@ -2367,12 +2778,23 @@ class Scenario:
 
     def end_check(self):
         """After cleanup nothing of ours may be left, whoever started it."""
-        rc, text = self.leftover("check", "--since", self.snap)
+        # only this run's own tree: the host is shared, and another session's
+        # test process that appeared meanwhile is not ours to fail on
+        rc, text = self.leftover("check", "--since", self.snap,
+                                 "--within", str(os.getpid()))
         if rc != 0:
             self.say(f"leftover check: rc={rc} {text}")
             m = re.search(r"pid=([\d,]+)", text)
             self.cleanup_left = self.cleanup_left or "host " + (
                 m.group(1) if m else f"check-rc{rc}")
+        # the client and Xvfb are started detached (setsid, background), so
+        # they sit outside our process tree: check the recorded pids directly
+        alive = [p for p, t in self.owned.items()
+                 if t and proc_start(p) == t]
+        if alive:
+            self.say(f"owned process still alive: {alive}")
+            self.cleanup_left = self.cleanup_left or "host " + \
+                " ".join(str(p) for p in alive)
 
     def wrapped(self, idx, name, fn=None):
         """The step plus its frame, its line and its row in the table."""
@@ -2452,8 +2874,10 @@ class Scenario:
             try:
                 self.cleanup()
                 self.end_check()
+                self.room_cleanup()
                 pw_reason = self.check_password_absent()
             finally:
+                self.fetch_app_log()
                 table = self.write_table()
                 for n, h in old.items():
                     signal.signal(n, h)

@@ -94,9 +94,15 @@ void main() {
     // in as `<issues>BareChat</issues>`, matching every other internally-
     // sourced requirement's own convention; not a content change to what
     // those requirements claim.
+    // Raised again to 420: regenerating (regen_features.py --write, then
+    // tool/gen.dart) gives 396 features, the real count of VERDICT="implemented"
+    // audit entries; the checked-in features.xml (394) and features.g.dart (391)
+    // were both stale, but even the fresh 396 is over the old 390 bound, so
+    // the bound itself was behind real growth (two auto-save/erase media
+    // requirements newly implemented). 420 leaves modest headroom only.
     expect(
       kFeatures.length,
-      lessThan(390),
+      lessThan(420),
       reason:
           "suspiciously high — check requirements/map isn't being "
           'padded again instead of regenerated from real audit verdicts',

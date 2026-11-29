@@ -159,7 +159,7 @@ Future<bool> runTestLoginIfRequested() async {
     // Without this the session lives in the store but no account records it, so
     // it is gone again after a restart.
     await AccountManager().addAccount(userId: userId, homeserver: homeserver);
-    await BareChatBackend().startSync();
+    await BareChatBackend().startSync(fromLogin: true);
     bcDebug('testlogin', {'event': 'signedIn', 'userId': userId});
     return true;
   } catch (e) {

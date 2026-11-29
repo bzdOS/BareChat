@@ -31,10 +31,21 @@ image_picker_android, flutter_local_notifications, app_links and
 flutter_plugin_android_lifecycle. Going lower is impossible without dropping
 plugins; going higher would drop devices for no capability this app needs today.
 
-iOS 15.0 across every build configuration. Before this was enforced, the Xcode
+iOS 16.0 across every build configuration. Before this was enforced, the Xcode
 project carried BOTH 15.0 and 15.6 — three configurations each, with 15.6
 landing in `Profile` — so behaviour depended on which configuration you built.
 A minor version as a floor also excludes 15.0–15.5 users for no reason.
+
+The floor was 15.0 under D7 of 2026-08-26 and is 16.0 since the first iOS build
+under Flutter's Swift Package Manager integration (amendment of 2026-11-24). The
+cause is the vendored `third_party/flutter_onnxruntime`: its Package.swift and
+its podspec both declare iOS 16.0, and Xcode refuses to build a 15.0 target that
+depends on it ("The package product 'flutter-onnxruntime' requires minimum
+platform version 16.0 for the iOS platform, but this target supports 15.0").
+Going back to 15.0 therefore means dropping or downgrading that plugin, which is
+a feature decision and not a number to edit. 15.0 users are lost; the rest of
+the rule — one number, every configuration, Podfile and project in agreement —
+is unchanged.
 
 Usage: python3 scripts/check_sdk_pinned.py
 Exit 0 = pinned and consistent. Exit 1 = inherited or inconsistent.
@@ -50,7 +61,7 @@ IOS_PODFILE = os.path.join(ROOT, 'ios/Podfile')
 MACOS_PROJ = os.path.join(ROOT, 'macos/Runner.xcodeproj/project.pbxproj')
 
 EXPECTED_ANDROID = {'compileSdk': 36, 'minSdk': 24, 'targetSdk': 36}
-EXPECTED_IOS = '15.0'
+EXPECTED_IOS = '16.0'
 
 
 def read(path: str):

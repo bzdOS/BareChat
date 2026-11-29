@@ -2,6 +2,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_MEDIA_SETTINGS
+/// purpose: Settings page for media display: auto-display images, sticker size,
+/// GIF autoplay, message preview line count and bubble radius.
+// END_MEDIA_SETTINGS
+
 /// Media settings: auto-display images (#1747), sticker size (#2491), GIF autoplay
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -21,6 +26,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
   // purge (barechat_clear_media_cache), replacing what used to be an
   // honest-but-inert "there is no manual purge" message.
   int? _cacheBytes;
+  int? _archiveBytes;
   bool _clearingCache = false;
 
   @override
@@ -28,6 +34,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
     super.initState();
     _app.addListener(_onChanged);
     _refreshCacheSize();
+    _refreshArchiveSize();
   }
 
   @override
@@ -43,6 +50,42 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
   Future<void> _refreshCacheSize() async {
     final bytes = await _app.backend.mediaCacheSize();
     if (mounted) setState(() => _cacheBytes = bytes);
+  }
+
+  Future<void> _refreshArchiveSize() async {
+    int bytes;
+    try {
+      bytes = await _app.backend.mediaArchiveSize();
+    } catch (_) {
+      bytes = 0;
+    }
+    if (mounted) setState(() => _archiveBytes = bytes);
+  }
+
+  /// The only action that removes the permanent media archive; "Clear cache"
+  /// above never does (docs/adr-local-history.md D6).
+  Future<void> _deleteArchive() async {
+    final l10n = L10n.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteMediaArchive),
+        content: Text(l10n.deleteMediaArchiveBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.deleteMediaArchive),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _app.backend.deleteMediaArchive();
+    if (mounted) setState(() => _archiveBytes = 0);
   }
 
   Future<void> _clearCache() async {
@@ -117,7 +160,6 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             message: l10n.loadImagesAutomaticallyTooltip,
             child: SwitchListTile(
               title: Text(l10n.autoLoadImages),
-              subtitle: const Text('FC #1747'),
               value: _app.boolOf('autoImages'),
               onChanged: (v) => _app.setBool('autoImages', v),
               secondary: const Icon(Icons.image),
@@ -211,12 +253,12 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               width: 150,
               child: Slider(
                 value: _app.doubleOf('previewLines') == 0
-                    ? 2
+                    ? 8
                     : _app.doubleOf('previewLines'),
                 min: 1,
-                max: 5,
+                max: 15,
                 onChanged: (v) => _app.setDouble('previewLines', v),
-                divisions: 4,
+                divisions: 14,
               ),
             ),
             leading: const Icon(Icons.subject),
@@ -320,6 +362,25 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+            ),
+          ),
+          ListTile(
+            key: const ValueKey('media-archive-tile'),
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: Text(l10n.mediaArchive),
+            subtitle: Text(
+              _archiveBytes == null
+                  ? l10n.calculatingEllipsis
+                  : l10n.mediaArchiveSize(_formatBytes(_archiveBytes!)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: OutlinedButton.icon(
+              key: const ValueKey('media-archive-delete'),
+              onPressed: (_archiveBytes ?? 0) == 0 ? null : _deleteArchive,
+              icon: const Icon(Icons.delete_forever_outlined),
+              label: Text(l10n.deleteMediaArchive),
             ),
           ),
         ],

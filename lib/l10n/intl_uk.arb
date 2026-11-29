@@ -3171,6 +3171,7 @@
     "chatViewSendOriginal": "Надіслати оригінал",
     "chatViewSendingDisabledOffline": "Надсилання вимкнено · офлайн",
     "chatViewSendingEllipsis": "Надсилання…",
+    "chatViewSyncingEllipsis": "Синхронізація…",
     "chatViewSendsAt": "Надішлеться {time}",
     "chatViewShareLiveLocationTitle": "Поділитися місцезнаходженням наживо на…",
     "chatViewShareLocationDisclosure": "Це одноразово ділиться вашими точними координатами як звичайним повідомленням у цій кімнаті — видимим для всіх тут і збереженим на домашньому сервері. Відкриття спільного місцезнаходження пізніше надсилає координати до OpenStreetMap (стороннього сервісу) для показу мапи.",
@@ -3589,7 +3590,7 @@
     "loginForgotPasswordStep0Description": "Введіть ел. пошту вашого облікового запису. Ваш домашній сервер надішле посилання для скидання пароля.",
     "loginForgotPasswordStep1Description": "Натисніть посилання в надісланому листі, а потім встановіть новий пароль нижче.",
     "loginForgotPasswordTitle": "Забули пароль?",
-    "loginHomeserverExampleHint": "matrix.org",
+    "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Домашній сервер",
     "loginHomeserverHostsAccount": "Ваш домашній сервер хостить ваш обліковий запис — це ваш сервер Matrix.",
     "loginImportButton": "Імпортувати",
@@ -4132,7 +4133,7 @@
     "userSettingsAvatarUpdated": "Аватар оновлено",
     "userSettingsBackendConnectedTooltip": "Чи підключено бекенд",
     "userSettingsChangePin": "Змінити PIN-код",
-    "userSettingsChangeYourMatrixPassword": "Змінити пароль вашого облікового запису Matrix",
+    "userSettingsChangeYourMatrixPassword": "Змінити пароль вашого облікового запису",
     "userSettingsConfirmPassphrase": "Підтвердьте парольну фразу",
     "userSettingsCopyUserIdSemantics": "Копіювати ID користувача: {userId}",
     "userSettingsCouldNotDetermineHomeserver": "Не вдалося визначити домашній сервер цього облікового запису.",
@@ -4472,5 +4473,225 @@
     "chatViewThreadStartTooltip": "Це повідомлення — початок гілки",
     "chatViewThreadPartTooltip": "Це повідомлення — частина гілки",
     "chatViewRemovedWithReasonTooltip": "Це повідомлення видалено: {reason}",
-    "chatViewRemovedTooltip": "Це повідомлення видалено."
+    "chatViewRemovedTooltip": "Це повідомлення видалено.",
+    "settingLabelAllowErase": "Дозволити стирання / без історії",
+    "chatViewTickSentLabel": "Надіслано",
+    "chatViewTickDeliveredLabel": "Доставлено співрозмовнику",
+    "chatViewTickReadLabel": "Прочитано",
+    "chatViewDeletedBySenderLabel": "Відправник видалив це в себе",
+    "chatViewEditHistoryTitle": "Історія редагувань",
+    "chatViewEditHistoryOriginal": "Оригінал",
+    "chatViewEditHistoryTooltip": "Показати попередні версії повідомлення",
+    "removeMetadata": "Видалити метадані",
+    "mediaArchive": "Архів медіа",
+    "mediaArchiveSize": "{size} надісланих і отриманих медіафайлів назавжди зберігається на цьому пристрої",
+    "deleteMediaArchive": "Видалити архів медіа",
+    "deleteMediaArchiveBody": "Усі надіслані й отримані фото та файли з архіву на цьому пристрої буде видалено назавжди. Очищення кешу цього не робить.",
+    "chatViewFileTypeValueTooltip": "Тип файлу: {mimeType}",
+    "@chatViewFileTypeValueTooltip": {
+        "type": "String",
+        "placeholders": {
+            "mimeType": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewFileSizeValueTooltip": "Розмір файлу: {size}",
+    "@chatViewFileSizeValueTooltip": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewViaBridgeLabel": "через міст {bridgeName}",
+    "@chatViewViaBridgeLabel": {
+        "type": "String",
+        "placeholders": {
+            "bridgeName": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewCopyTokenLabel": "Копіювати {token}",
+    "@chatViewCopyTokenLabel": {
+        "type": "String",
+        "placeholders": {
+            "token": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewCopiedTokenMessage": "Скопійовано: {token}",
+    "@chatViewCopiedTokenMessage": {
+        "type": "String",
+        "placeholders": {
+            "token": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewShowAllReactionsLabel": "Показати всі реакції (ще {count})",
+    "@chatViewShowAllReactionsLabel": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatViewCopyStickerNameLabel": "Копіювати назву наліпки: {name}",
+    "@chatViewCopyStickerNameLabel": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewCopyAudioNameLabel": "Копіювати назву аудіофайлу: {name}",
+    "@chatViewCopyAudioNameLabel": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewMessageTypeTooltip": "Тип повідомлення: {type}",
+    "@chatViewMessageTypeTooltip": {
+        "type": "String",
+        "placeholders": {
+            "type": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewTypeLiveLocationShare": "Трансляція місцеперебування",
+    "@chatViewTypeLiveLocationShare": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeLiveLocationUpdate": "Оновлення місцеперебування",
+    "@chatViewTypeLiveLocationUpdate": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeText": "Текстове повідомлення",
+    "@chatViewTypeText": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeEmote": "Повідомлення-емоція",
+    "@chatViewTypeEmote": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeNotice": "Повідомлення-сповіщення",
+    "@chatViewTypeNotice": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeImage": "Зображення",
+    "@chatViewTypeImage": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeFile": "Файл",
+    "@chatViewTypeFile": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeVideo": "Відео",
+    "@chatViewTypeVideo": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "messageBubbleFontSizeLabel": "Шрифт: {size}",
+    "@messageBubbleFontSizeLabel": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleSaveFailed": "Не вдалося зберегти: {error}",
+    "@messageBubbleSaveFailed": {
+        "type": "String",
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleRetryAttempt": "Спроба {count}",
+    "@messageBubbleRetryAttempt": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "messageBubbleSpeedTooltip": "Швидкість: {rate}× — натисніть для зміни",
+    "@messageBubbleSpeedTooltip": {
+        "type": "String",
+        "placeholders": {
+            "rate": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleLocationAccuracyTooltip": "Точність місцеперебування: {accuracy}",
+    "@messageBubbleLocationAccuracyTooltip": {
+        "type": "String",
+        "placeholders": {
+            "accuracy": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleShowPreview": "Показати попередній перегляд · {domain}",
+    "@messageBubbleShowPreview": {
+        "type": "String",
+        "placeholders": {
+            "domain": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleReactionBy1": "{name}: реакція {key}",
+    "@messageBubbleReactionBy1": {"placeholders": {"name": {"type": "String"}, "key": {"type": "String"}}},
+    "messageBubbleReactionByCount": "{name}: реакція {key} ×{count}",
+    "@messageBubbleReactionByCount": {"placeholders": {"name": {"type": "String"}, "key": {"type": "String"}, "count": {"type": "int"}}},
+    "messageBubbleReactionBy2": "{a} і {b}: реакція {key}",
+    "@messageBubbleReactionBy2": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}, "key": {"type": "String"}}},
+    "messageBubbleReactionByMany": "{a}, {b} та ще {others, plural, one{{others} людина} few{{others} людини} many{{others} людей} other{{others} людини}}: реакція {key}",
+    "@messageBubbleReactionByMany": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}, "others": {"type": "int"}, "key": {"type": "String"}}},
+    "messageBubbleReactionYouAnd": "Ви і {rest}",
+    "@messageBubbleReactionYouAnd": {"placeholders": {"rest": {"type": "String"}}},
+    "messageBubbleReactionLongPressCopy": "довге натискання — копіювати",
+    "messageBubbleReactionsMoreChip": "+ ще {count}",
+    "@messageBubbleReactionsMoreChip": {"placeholders": {"count": {"type": "int"}}},
+    "messageBubbleReactionsTotalOneEmoji": "У цього повідомлення {total, plural, one{{total} реакція} few{{total} реакції} many{{total} реакцій} other{{total} реакції}} на 1 емодзі",
+    "@messageBubbleReactionsTotalOneEmoji": {"placeholders": {"total": {"type": "int"}}},
+    "messageBubbleReactionsTotalManyEmoji": "У цього повідомлення {total, plural, one{{total} реакція} few{{total} реакції} many{{total} реакцій} other{{total} реакції}} на {distinct} емодзі",
+    "@messageBubbleReactionsTotalManyEmoji": {"placeholders": {"total": {"type": "int"}, "distinct": {"type": "int"}}},
+    "chatListChipTipUnread": "Показати чати з непрочитаними повідомленнями",
+    "chatListChipTipInvites": "Показати запрошення, що очікують відповіді",
+    "chatListChipTipSpaces": "Кімнати, згруповані в простір",
+    "chatListChipTipDirect": "Показати лише особисті повідомлення (чати 1:1)",
+    "chatListChipTipGroups": "Показати лише групові кімнати",
+    "chatListChipTipMentions": "Показати чати, де вас згадали",
+    "chatListChipTipMuted": "Показати чати без сповіщень",
+    "chatListChipTipFav": "Показати вибрані чати",
+    "chatListChipTipArchived": "Показати архівні чати",
+    "chatListChipTipGeneric": "Показати: {label}",
+    "@chatListChipTipGeneric": {"placeholders": {"label": {"type": "String"}}},
+    "chatListChipTipFolder": "Лише кімнати в теці «{folder}»",
+    "@chatListChipTipFolder": {"placeholders": {"folder": {"type": "String"}}},
+    "messageBubbleCopySenderIdTooltip": "{id} — довге натискання копіює ID відправника",
+    "@messageBubbleCopySenderIdTooltip": {"placeholders": {"id": {"type": "String"}}}
 }

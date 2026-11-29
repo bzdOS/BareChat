@@ -31,8 +31,14 @@ bool _isCoreTimeout(Object e) {
       text.contains('Timed out fetching the avatar URL');
 }
 
-const _stall = Duration(seconds: 1);
 const _tick = Duration(milliseconds: 50);
+
+/// Ticks the calling isolate must observe before the server answers.
+const _ticksBeforeAnswer = 3;
+
+/// Safety cap on how long the server holds an answer back. Only reached when
+/// the calling isolate never ticks, i.e. the call really blocked it.
+const _gateCap = Duration(seconds: 8);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,13 +47,24 @@ void main() {
   late Directory dir;
   late RustSdkBackend backend;
 
+  /// The server's stall is released by the calling isolate's own timer, not by
+  /// a wall-clock delay. A fixed 1 s delay is load-sensitive: a busy host
+  /// stretches it (and the login round trips) past the core's fetch bound and
+  /// the read fails with a timeout that says nothing about isolation. Gating
+  /// the answer on "the timer on the calling isolate fired
+  /// [_ticksBeforeAnswer] times" makes the proof an ordering one that holds at
+  /// any speed: the answer can only arrive after that isolate demonstrably
+  /// kept running while the call was in flight. If the call blocked it, no
+  /// tick happens, the gate stays shut until [_gateCap], and ticks stay 0.
+  var gate = Completer<void>();
+
   /// Counts timer firings on this isolate while [body] is in flight.
   ///
   /// A read that comes back as the core's own timeout is asked for a second
   /// time before it counts as a failure. The core bounds this fetch at
   /// `PROFILE_FETCH_TIMEOUT` = 10 s (`native/barechat_core/src/lib.rs`), and
-  /// the stall this file stages is nominally 1 s -- but that stall is wall
-  /// clock on this machine's event loop, so a loaded box stretches it past the
+  /// the stall this file stages is released by tick count (see [gate]), but
+  /// a loaded box can still stretch the login and fetch round trips past the
   /// core's bound and the read returns "Timed out fetching ...". That is the
   /// machine, not the isolation: the tick counter runs either way, and a call
   /// that really held this isolate would have scored zero ticks before any
@@ -57,7 +74,11 @@ void main() {
     Future<String> Function() body,
   ) async {
     var ticks = 0;
-    final timer = Timer.periodic(_tick, (_) => ticks++);
+    gate = Completer<void>();
+    final timer = Timer.periodic(_tick, (_) {
+      ticks++;
+      if (ticks >= _ticksBeforeAnswer && !gate.isCompleted) gate.complete();
+    });
     String? value;
     Object? error;
     try {
@@ -104,11 +125,11 @@ void main() {
           );
         }
       } else if (path.endsWith('/displayname')) {
-        // The artificial delay this whole file exists for.
-        await Future<void>.delayed(_stall);
+        // The stall this whole file exists for, released by the caller's ticks.
+        await gate.future.timeout(_gateCap, onTimeout: () {});
         await json(200, '{"displayname":"Slow User"}');
       } else if (path.contains('/profile/')) {
-        await Future<void>.delayed(_stall);
+        await gate.future.timeout(_gateCap, onTimeout: () {});
         await json(
           200,
           '{"displayname":"Slow User","avatar_url":"mxc://slow"}',
@@ -131,9 +152,14 @@ void main() {
     );
     await backend.init(dbPath: dir.path);
     backend.login('http://127.0.0.1:${server.port}', 'slow', 'pw-123456');
-    // Generous: the core's own discovery/login round trips are what this
-    // waits for, and a loaded machine makes them slow.
-    for (var i = 0; i < 400; i++) {
+    // The core's discovery/login round trips are what this waits for. This is
+    // setup, not the property under test: the old 40 s cap (400 x 100 ms)
+    // expired on a heavily loaded host and failed `isLoggedIn isTrue` here
+    // (the "Expected true, Actual false" seen in every test of this file),
+    // which says nothing about isolation. The cap is now 5 minutes, only a
+    // guard against a login that never completes; the isolation assertions
+    // below (ticks > 0) are untouched and do not depend on how long it took.
+    for (var i = 0; i < 3000; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       try {
         if (backend.isLoggedIn) break;
@@ -162,7 +188,7 @@ void main() {
       expect(r.error, isNull);
       expect(r.value, 'Slow User');
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 7)),
   );
 
   test(
@@ -179,7 +205,7 @@ void main() {
       expect(r.error, isNull);
       expect(r.value, 'mxc://slow');
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 7)),
   );
 
   test(
@@ -201,6 +227,6 @@ void main() {
       expect(both.error, isNull);
       expect(both.value, 'mxc://slow');
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 7)),
   );
 }

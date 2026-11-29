@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/domain/room_store.dart'
@@ -92,6 +93,17 @@ String? inAppNotificationTextFor(BCRoom room, int? previousCount) {
   // were named Alice.
   if (sender == null) return '$roomLabel: $body';
   return room.isDirectChat ? '$sender: $body' : '$roomLabel · $sender: $body';
+}
+
+/// Who invited the viewer: local nickname, then the inviter's display name
+/// carried on the invite event (`senderName`), then the localpart.
+@visibleForTesting
+String inviterLabel(BCRoom room, Map<String, String> nicknames) {
+  final ev = room.latestEvent;
+  final dn = ev?.senderName;
+  return displayNameFor(ev?.senderId, nicknames, {
+    if (ev?.senderId != null && dn != null) ev!.senderId!: dn,
+  });
 }
 
 // REQ-ROOM-028: `direct`/`groups` split the room list by room.isDirectChat
@@ -807,7 +819,7 @@ mixin RoomJoining on BCChatListState {
               ),
             if (room.latestEvent?.senderId != null)
               Text(
-                'Invited by ${shortSenderId(room.latestEvent!.senderId!)}',
+                'Invited by ${inviterLabel(room, _app.nicknames)}',
                 style: const TextStyle(fontSize: 12),
               ),
             const SizedBox(height: 16),
@@ -891,6 +903,11 @@ class BCChatListController extends BCChatListState
   @override
   void initState() {
     super.initState();
+    // Ids hidden with "Delete for me" must stay out of the preview after a
+    // restart too.
+    HiddenMessages.loadAll(SharedPreferences.getInstance).then((_) {
+      if (mounted) setState(() {});
+    }).catchError((_) {});
     if (!(widget.isLoggedIn ?? _backend.isLoggedIn)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.go('/bc/login');
@@ -973,7 +990,13 @@ class BCChatListController extends BCChatListState
     // `_backend.startSync()` FFI call regardless of whether the injected
     // list happens to be empty (that's exactly the scenario the empty-state
     // widget test below exercises).
-    if (widget.rooms == null && _backend.rooms.isEmpty) {
+    // Not while a sync is already running: right after sign-in the login form
+    // has started it (fromLogin), and `_refresh` would stop and restart it,
+    // aborting the first whole-account request in the core and losing the
+    // fromLogin backlog guard. The list fills from that sync's first batch.
+    if (widget.rooms == null &&
+        _backend.rooms.isEmpty &&
+        !_backend.isSyncRunning) {
       _refresh();
     }
     // Show What's New once after an update (FC #2322).
@@ -1661,9 +1684,9 @@ class BCChatListController extends BCChatListState
     };
     String filterLabel(BCChatFilter x) =>
         filterLabels[x] ?? (x.name[0].toUpperCase() + x.name.substring(1));
+    final texts = <BCChatFilter, String>{};
     final chips = BCChatFilter.values.map((f) {
       final selected = f == _filter;
-      final label = f.name;
       final icons = {
         BCChatFilter.all: Icons.all_inclusive,
         BCChatFilter.unread: Icons.markunread,
@@ -1676,7 +1699,9 @@ class BCChatListController extends BCChatListState
         BCChatFilter.fav: Icons.favorite,
         BCChatFilter.archived: Icons.archive_outlined,
       };
-      final chipText = f == BCChatFilter.invites && invites > 0
+      final chipText = f == BCChatFilter.unread && unread > 0
+          ? '${filterLabel(BCChatFilter.unread)} ($unread)'
+          : f == BCChatFilter.invites && invites > 0
           ? l10n.chatListFilterInvitesTotal(invites)
           : f == BCChatFilter.muted && muted > 0
           ? '${filterLabel(BCChatFilter.muted)} ($muted)'
@@ -1688,15 +1713,14 @@ class BCChatListController extends BCChatListState
           ? '${filterLabel(BCChatFilter.groups)} ($groups)'
           : f == BCChatFilter.archived && archived > 0
           ? '${filterLabel(BCChatFilter.archived)} ($archived)'
-          : f == BCChatFilter.all && _filter == BCChatFilter.all
-          ? (unread > 0
-                ? l10n.chatListFilterAllTotalUnread(rooms.length, unread)
-                : l10n.chatListFilterAllTotal(rooms.length))
           : filterLabel(f);
+      texts[f] = chipText;
       final chip = SizedBox(
         height: 48,
         child: FilterChip(
-        label: Text(chipText),
+        // Scale down rather than clip when even a full-width row cannot hold
+        // the label (long translation, large text scale).
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(chipText)),
         avatar: f == BCChatFilter.fav && fav > 0
             ? Badge(
                 label: Text('$fav'),
@@ -1728,128 +1752,99 @@ class BCChatListController extends BCChatListState
         child: f == BCChatFilter.all
             ? chip
             : Tooltip(
-                message: chipTooltips[f] ?? 'Show ${label}s',
+                message: chipTooltips[f] ?? l10n.chatListChipTipGeneric(filterLabel(f)),
                 child: chip,
               ),
       );
     }).toList();
-    // "Hide empty" and "Manual order" are settings, not filters: they live in
-    // the list's options menu (see itemBuilder of chatlist_popup_room_options).
-    // REQ-ROOM-028: one chip per folder the user has created.
-    for (final folder in _app.folderNames.toList()..sort()) {
-      final selected = _folderFilter == folder;
-      chips.add(
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: Tooltip(
-            message: 'Show only rooms in "$folder"',
-            child: SizedBox(
-              height: 48,
-              child: FilterChip(
-                label: Text(folder),
-                avatar: const Icon(Icons.folder, size: 16),
-                selected: selected,
-                onSelected: (v) =>
-                    setState(() => _folderFilter = v ? folder : null),
-                visualDensity: VisualDensity.standard,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    if (_filter != BCChatFilter.all ||
+    // UX242 (1): the filter row is ONE line at every window size and is never
+    // a scroll viewport (REQ-THEME-037: a viewport clips whichever chip
+    // straddles its edge, leaving it unaddressable). All and Unread stay as
+    // chips; every other filter, each folder and "Clear" live in a "More
+    // filters" popup menu, which is keyboard- and screen-reader-reachable
+    // and has 48dp+ items. A dot on the button shows a hidden filter or
+    // folder is active.
+    const primary = {BCChatFilter.all, BCChatFilter.unread};
+    final folders = _app.folderNames.toList()..sort();
+    final hiddenActive =
+        !primary.contains(_filter) || _folderFilter != null;
+    final anyActive = _filter != BCChatFilter.all ||
         _hideEmpty ||
         _manualOrder ||
         _folderFilter != null ||
-        _searchQuery.isNotEmpty) {
-      chips.add(
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: Tooltip(
-            message: L10n.of(context).chatListClearFiltersTooltip,
-            child: TextButton(
-              onPressed: () => setState(() {
-                _filter = BCChatFilter.all;
-                _hideEmpty = false;
-                _manualOrder = false;
-                _folderFilter = null;
-                _searchQuery = '';
-                _searchCtrl.clear();
-                unawaited(_app.setRoomListFilter(BCChatFilter.all.name));
-                unawaited(_app.setManualOrder(false));
-              }),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.standard,
-                tapTargetSize: MaterialTapTargetSize.padded,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: Size.zero,
-              ),
-              child: Text(L10n.of(context).clear),
+        _searchQuery.isNotEmpty;
+    void clearAll() => setState(() {
+      _filter = BCChatFilter.all;
+      _hideEmpty = false;
+      _manualOrder = false;
+      _folderFilter = null;
+      _searchQuery = '';
+      _searchCtrl.clear();
+      unawaited(_app.setRoomListFilter(BCChatFilter.all.name));
+      unawaited(_app.setManualOrder(false));
+    });
+    final more = PopupMenuButton<Object>(
+      key: const ValueKey('chat_list_more_filters'),
+      tooltip: l10n.chatListMoreFiltersTooltip,
+      icon: Badge(
+        isLabelVisible: hiddenActive,
+        smallSize: 8,
+        child: const Icon(Icons.filter_list),
+      ),
+      onSelected: (v) {
+        if (v is BCChatFilter) {
+          setState(() {
+            _filter = v;
+            unawaited(_app.setRoomListFilter(v.name));
+          });
+        } else if (v is String) {
+          setState(() => _folderFilter = _folderFilter == v ? null : v);
+        } else {
+          clearAll();
+        }
+      },
+      itemBuilder: (_) => [
+        for (final f in BCChatFilter.values.where((x) => !primary.contains(x)))
+          CheckedPopupMenuItem<Object>(
+            value: f,
+            checked: _filter == f,
+            height: 48,
+            child: Tooltip(
+              message: chipTooltips[f] ?? l10n.chatListChipTipGeneric(filterLabel(f)),
+              child: Text(texts[f] ?? filterLabel(f)),
             ),
           ),
-        ),
-      );
-    }
-    // REQ-THEME-037 (the chip WIDTH, which this row got wrong).
-    //
-    // "Muted" was reported one pixel wide on a running desktop build, at every
-    // window width. Two earlier passes read that as a defect of that one
-    // chip's width; it is not. The chip's own layout was ~93px and correct --
-    // what came back one pixel wide is the SEMANTICS RECT of whichever chip
-    // straddled this row's right edge, because a scroll viewport reports its
-    // children clipped to the visible part of it: the rect is intersected with
-    // the viewport's paint clip and with its semantics clip on the way up
-    // (rendering/object.dart, where those clip rects are intersected; the
-    // semantics half is describeSemanticsClip in rendering/viewport.dart).
-    // Neither clip is something a widget can widen -- a cache extent widens the
-    // semantics clip but not the paint clip, which is why the first attempt at
-    // this (a ListView with a large cache extent) changed nothing and the pin
-    // caught it.
-    //
-    // The row sits inside a maxWidth:800 column, so its viewport is 776px wide
-    // at EVERY window width, which is why the same chip was always the victim
-    // and why widening the window changed nothing. Which chip it is depends
-    // only on where the edge falls: a chip that happens to straddle it is the
-    // one that comes back narrowed, whatever its label. It could just as well
-    // have been "Fav".
-    //
-    // So the row stops being a scroll viewport wherever there is height to
-    // spend: a Wrap cannot clip a chip against an edge, so every chip keeps its
-    // real rect and stays addressable, and nothing is hidden off to the side
-    // any more either -- which also makes this pass's edge-fade affordance
-    // redundant rather than merely unused.
-    //
-    // On a COMPACT window (either dimension under Material's 600px
-    // breakpoint) the row stays a single scrolling line, because there the
-    // space is not free: REQ-ROOM-018 pins the empty state as reachable at
-    // 640x360, and a second line of chips costs it that room -- and at 400px
-    // wide a wrapped filter row pushes real room rows off the bottom too. That
-    // is a deliberate trade and not an oversight: the clipped rect is a defect
-    // for anything addressing chips by coordinate, while losing the empty state
-    // or the last room rows off a small screen is a worse one. The thresholds
-    // are Material's own window-size-class breakpoints, not numbers invented
-    // for this.
-    //
-    // The consequence, stated plainly rather than left for someone to
-    // rediscover: on a compact window a chip that straddles the row's edge
-    // still reports a clipped rect. Widening that case to every window size
-    // means wrapping everywhere, and that is a decision about how dense a
-    // phone-sized room list should be, not one to make inside a defect fix.
-    // REQ-THEME-037: the chip row wraps at EVERY window size. It used to be a
-    // horizontal viewport on a compact window, and a viewport builds only what
-    // it shows -- so the chip that straddled the edge was laid out at a real
-    // ~150px and reported a clipped 0.8x60 rect, unreachable by coordinate and
-    // by semantics alike. A chip that is visible but not addressable is worse
-    // than a chip that is merely on the next line.
-    //
-    // This is the trade the comment above this branch deferred: the cost is
-    // that a phone-sized room list is less dense, the benefit is that every
-    // chip in it is real and addressable.
+        for (final folder in folders)
+          CheckedPopupMenuItem<Object>(
+            value: folder,
+            checked: _folderFilter == folder,
+            height: 48,
+            child: Tooltip(
+              message: l10n.chatListChipTipFolder(folder),
+              child: Text(folder),
+            ),
+          ),
+        if (anyActive)
+          PopupMenuItem<Object>(
+            value: const _ClearFilters(),
+            height: 48,
+            child: Text(l10n.clear),
+          ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Wrap(spacing: 0, runSpacing: 4, children: chips),
+      // The filter row must stay on one line (UX242 (1)): a Row whose chips
+      // are Flexible, so a long translation shrinks the chip label (it is a
+      // scale-down FittedBox) rather than pushing the More button onto a
+      // second line at phone width.
+      child: Row(
+        children: [
+          for (final f in BCChatFilter.values.where(primary.contains))
+            Flexible(child: chips[BCChatFilter.values.indexOf(f)]),
+          SizedBox(width: 48, height: 48, child: more),
+        ],
+      ),
     );
   }
 
@@ -2231,6 +2226,7 @@ class BCChatListController extends BCChatListState
       onKeyEvent: (node, event) {
         if (event.logicalKey == LogicalKeyboardKey.enter &&
             event is KeyDownEvent &&
+            _searchQuery.trim().isNotEmpty &&
             _filteredRooms.isNotEmpty) {
           onChatTap(_filteredRooms.first);
           return KeyEventResult.handled;
@@ -2318,17 +2314,8 @@ class BCChatListController extends BCChatListState
                       message: l10n.chatListYourConversationsTooltip,
                       child: Text(
                         _filter == BCChatFilter.all
-                            ? (_unreadCount > 0
-                                ? l10n.chatListChatsTotalUnread(
-                                    l10n.chats,
-                                    rooms.length,
-                                    _unreadCount,
-                                  )
-                                : l10n.chatListChatsTotal(
-                                    l10n.chats,
-                                    rooms.length,
-                                  ))
-                            : '${_unreadCount > 0 ? l10n.chatListChatsTotalUnread(l10n.chats, rooms.length, _unreadCount) : l10n.chatListChatsTotal(l10n.chats, rooms.length)} · ${_filterDisplayName(l10n, _filter)}',
+                            ? l10n.chatListChatsTotal(l10n.chats, rooms.length)
+                            : '${l10n.chatListChatsTotal(l10n.chats, rooms.length)} · ${_filterDisplayName(l10n, _filter)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -3232,4 +3219,8 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
       ),
     );
   }
+}
+
+class _ClearFilters {
+  const _ClearFilters();
 }

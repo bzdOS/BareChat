@@ -108,7 +108,7 @@ def _norm(path):
 
 def encode_script(script):
     """PowerShell text -> base64 of UTF-16LE for -EncodedCommand."""
-    return base64.b64encode(script.encode("utf-16-le")).decode()
+    return G.encode_ps(script)
 
 
 # CONTRACT: PowerShell text -> guest-exec -EncodedCommand (no guest file is
@@ -117,20 +117,7 @@ def run_ps(script, timeout=600):
     enc = encode_script(script)
     if len(enc) > MAX_ENCODED:
         raise G.GuestError(f"script too long for a command line: {len(enc)}")
-    pid = G.agent({"execute": "guest-exec", "arguments": {
-        "path": POWERSHELL, "capture-output": True,
-        "arg": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                "Bypass", "-EncodedCommand", enc]}})["pid"]
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        res = G.agent({"execute": "guest-exec-status",
-                       "arguments": {"pid": pid}})
-        if res.get("exited"):
-            out = base64.b64decode(res.get("out-data", "")).decode(
-                "utf-8", "replace")
-            return res.get("exitcode", -1), out
-        time.sleep(1)
-    raise G.GuestError(f"guest process {pid} did not finish in {timeout}s")
+    return G.run_encoded_ps(script, POWERSHELL, timeout)
 
 
 def chunk_paths(paths):

@@ -46,10 +46,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
          lines" slider (message_bubble.dart's _ExpandableText truncation
          line count). The slider UI worked around the bug by special-casing
          doubleOf('previewLines') == 0 (the only value it could ever
-         silently reset to) to display 2 — default="2" here makes that
+         silently reset to) to display 8 — default="8" here makes that
          guard correct instead of load-bearing, and min="1" means doubleOf
          can never legitimately return 0 again. -->
-    <setting key="previewLines" type="double" default="2" min="1" max="5" divisions="4"
+    <setting key="previewLines" type="double" default="8" min="1" max="15" divisions="14"
       page="media" label="Message preview lines" icon="subject" />
     <!-- T0.2 seam-1 fix: identical never-registered-in-kSettings bug as
          linkPreviews/previewLines above, for media_settings.dart's "Bubble
@@ -84,6 +84,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       label="Emoji autocomplete" icon="emoji_emotions" issue="FC #2500" />
     <setting key="sendReadReceipts" type="bool" default="true"
       label="Send read receipts" icon="done_all" issue="FC #2563" />
+    <setting key="allowErase" type="bool" default="false"
+      label="Allow erase / no history" icon="delete_sweep" issue="local-history" />
     <setting key="sendOnEnter" type="bool" default="true"
       label="Send on enter" icon="keyboard_return" issue="FC #2983" />
     <setting key="sendTyping" type="bool" default="true"

@@ -917,44 +917,10 @@
             }
         }
     },
-    "chatListChatsTotalUnread": "{chats} ({count} total · {unread} unread)",
-    "@chatListChatsTotalUnread": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            },
-            "unread": {
-                "type": "int"
-            }
-        }
-    },
     "chatListCallInvitePreview": "Incoming call",
     "chatListClearFiltersTooltip": "Clear filters",
     "chatListFavouriteTooltip": "Favourite",
     "chatListFavouritesPinnedHint": "Favourites are pinned to the top",
-    "chatListFilterAllTotal": "All ({total} total)",
-    "@chatListFilterAllTotal": {
-        "placeholders": {
-            "total": {
-                "type": "int"
-            }
-        }
-    },
-    "chatListFilterAllTotalUnread": "All ({total} total · {unread} unread)",
-    "@chatListFilterAllTotalUnread": {
-        "placeholders": {
-            "total": {
-                "type": "int"
-            },
-            "unread": {
-                "type": "int"
-            }
-        }
-    },
     "chatListFilterInvitesTotal": "Invites ({total})",
     "@chatListFilterInvitesTotal": {
         "placeholders": {
@@ -1337,6 +1303,10 @@
     "chatViewCustomStateEventSent": "Custom state event sent",
     "chatViewCustomStateEventTooltip": "Advanced: send a custom Matrix state event to this room",
     "chatViewDeleteMessageTitle": "Delete message?",
+    "chatViewHideForMeTitle": "Delete for me?",
+    "chatViewHideForMeBody": "This hides the message on this device only. It stays visible to the other participants, and nothing is sent to the server.",
+    "chatViewHideForMeAction": "Delete for me",
+    "chatViewDeleteMessageBody": "The message will be deleted for all participants. Copies that others have already saved cannot be deleted.",
     "chatViewDeleteMessageTooltip": "Delete this message — this cannot be undone",
     "chatViewDeleteMessagesTitle": "{count, plural, =1{Delete 1 message?} other{Delete {count} messages?}}",
     "@chatViewDeleteMessagesTitle": {
@@ -2144,6 +2114,7 @@
     "chatViewSenderNameCopiedMessage": "Sender name copied",
     "chatViewSendingDisabledOffline": "Sending disabled · offline",
     "chatViewSendingEllipsis": "Sending…",
+    "chatViewSyncingEllipsis": "Syncing…",
     "chatViewSendingLabel": "Sending...",
     "chatViewSendingMessageTooltip": "Sending this message...",
     "chatViewSendsAt": "Sends {time}",
@@ -3323,6 +3294,7 @@
         "placeholders": {}
     },
     "encryptedMessage": "Encrypted message",
+    "chatListUndecryptableMessage": "Message unavailable on this device",
     "encrypting": "Encrypting",
     "encryption": "Encryption",
     "@encryption": {
@@ -3984,7 +3956,7 @@
     "loginForgotPasswordStep0Description": "Enter your account email. Your homeserver will send a link to reset your password.",
     "loginForgotPasswordStep1Description": "Click the link in the email you were sent, then set a new password below.",
     "loginForgotPasswordTitle": "Forgot password?",
-    "loginHomeserverExampleHint": "matrix.org",
+    "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginHomeserverHostsAccount": "Your homeserver hosts your account — it's your Matrix server.",
     "loginImportButton": "Import",
@@ -5292,6 +5264,10 @@
     "roomSettingsNotEncryptedAnyoneCanRead": "This room is not encrypted — anyone can read messages.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Notification settings are stored on this device.",
     "roomSettingsNotificationsMuted": "Notifications muted",
+    "roomSettingsAutoSaveMedia": "Auto-save media to gallery",
+    "roomSettingsAutoSaveMediaSubtitle": "Save incoming photos and videos from others in this chat to your gallery as they arrive.",
+    "roomSettingsAutoSaveNoAccess": "Gallery access was refused, so auto-save stays off.",
+    "@roomSettingsAutoSaveNoAccess": {"description": "Snackbar shown when the user turns on media auto-save for a room and refuses gallery access."},
     "roomSettingsNotifyOnlyWhenMentioned": "Notify only when @mentioned",
     "roomSettingsOnlyVerifiedDevicesCanRead": "Messages can only be read by verified devices.",
     "roomSettingsServerSeesReactionsAndLinks": "Reactions and reply/edit links are visible to the server even in encrypted rooms — only message text and files are encrypted.",
@@ -6213,7 +6189,7 @@
     "userSettingsAvatarUpdated": "Avatar updated",
     "userSettingsBackendConnectedTooltip": "Whether the backend is connected",
     "userSettingsChangePin": "Change PIN",
-    "userSettingsChangeYourMatrixPassword": "Change your Matrix account password",
+    "userSettingsChangeYourMatrixPassword": "Change your account password",
     "userSettingsConfirmPassphrase": "Confirm passphrase",
     "userSettingsCopyUserIdSemantics": "Copy user ID: {userId}",
     "@userSettingsCopyUserIdSemantics": {
@@ -6346,7 +6322,7 @@
     "userSettingsSigningOutExplanation": "Signing out removes the account from this device and keeps your rooms synced — you can sign back in anytime.",
     "userSettingsSsoDeleteExplanation": "This account signs in with single sign-on and has no password. Complete sign-on again in your browser to confirm the deletion, then come back and tap Continue.",
     "userSettingsSwitchAccount": "Switch account",
-    "userSettingsSwitchBetweenAccounts": "{count, plural, =1{Switch between your 1 account from the chat list (swap icon)} other{Switch between your {count} accounts from the chat list (swap icon)}}",
+    "userSettingsSwitchBetweenAccounts": "{count, plural, =1{Switch accounts from the chat list (swap icon)} other{Switch between your {count} accounts from the chat list (swap icon)}}",
     "@userSettingsSwitchBetweenAccounts": {
         "type": "String",
         "placeholders": {
@@ -6799,5 +6775,256 @@
     "chatListChipTipMuted": "Show muted chats",
     "chatListChipTipFav": "Show favourite chats",
     "chatListChipTipArchived": "Show archived chats",
-    "startupStoreKeyUnavailable": "BareChat could not get its encryption key from the system secure storage, so it did not create the local message store. Please try again; if this keeps happening, restart the device."
+    "startupStoreKeyUnavailable": "BareChat could not get its encryption key from the system secure storage, so it did not create the local message store. Please try again; if this keeps happening, restart the device.",
+    "chatListChipTipGeneric": "Show {label}s",
+    "@chatListChipTipGeneric": {"placeholders": {"label": {"type": "String"}}},
+    "chatListChipTipFolder": "Show only rooms in \"{folder}\"",
+    "@chatListChipTipFolder": {"placeholders": {"folder": {"type": "String"}}},
+    "chatListMoreFiltersTooltip": "More filters",
+    "chatViewBodyStatsHint": "{words, plural, one{{words} word} other{{words} words}} · {chars, plural, one{{chars} character} other{{chars} characters}}",
+    "@chatViewBodyStatsHint": {"placeholders": {"words": {"type": "int"}, "chars": {"type": "int"}}},
+    "chatViewBodyStatsReadHint": "{words, plural, one{{words} word} other{{words} words}} · {chars, plural, one{{chars} character} other{{chars} characters}} · ~{minutes} min read",
+    "@chatViewBodyStatsReadHint": {"placeholders": {"words": {"type": "int"}, "chars": {"type": "int"}, "minutes": {"type": "int"}}},
+    "notificationGroupSummary": "{count, plural, one{{count} room with new messages} other{{count} rooms with new messages}}",
+    "@notificationGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+    "settingLabelAllowErase": "Allow erase / no history",
+    "chatViewTickSentLabel": "Sent",
+    "chatViewTickDeliveredLabel": "Delivered to the other side",
+    "chatViewTickReadLabel": "Read",
+    "chatViewDeletedBySenderLabel": "The sender deleted this on their side",
+    "chatViewEditHistoryTitle": "Edit history",
+    "chatViewEditHistoryOriginal": "Original",
+    "chatViewEditHistoryTooltip": "Show earlier versions of this message",
+    "removeMetadata": "Remove metadata",
+    "mediaArchive": "Media archive",
+    "mediaArchiveSize": "{size} of sent and received media kept permanently on this device",
+    "@mediaArchiveSize": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "deleteMediaArchive": "Delete media archive",
+    "deleteMediaArchiveBody": "This permanently deletes every sent and received photo and file kept in the archive on this device. Clearing the cache never does this.",
+    "chatListUndecryptableWaiting": "Waiting for the encryption key…",
+    "chatListUndecryptableNoKey": "Encryption key not available",
+    "chatViewUnableToDecryptWaitingDescription": "Waiting for the encryption key for this message. It may still arrive.",
+    "chatViewFileTypeValueTooltip": "File type: {mimeType}",
+    "@chatViewFileTypeValueTooltip": {
+        "type": "String",
+        "placeholders": {
+            "mimeType": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: File type: {mimeType}"
+    },
+    "chatViewFileSizeValueTooltip": "File size: {size}",
+    "@chatViewFileSizeValueTooltip": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: File size: {size}"
+    },
+    "chatViewViaBridgeLabel": "via {bridgeName}",
+    "@chatViewViaBridgeLabel": {
+        "type": "String",
+        "placeholders": {
+            "bridgeName": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: via {bridgeName}"
+    },
+    "chatViewCopyTokenLabel": "Copy {token}",
+    "@chatViewCopyTokenLabel": {
+        "type": "String",
+        "placeholders": {
+            "token": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: Copy {token}"
+    },
+    "chatViewCopiedTokenMessage": "Copied {token}",
+    "@chatViewCopiedTokenMessage": {
+        "type": "String",
+        "placeholders": {
+            "token": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: Copied {token}"
+    },
+    "chatViewShowAllReactionsLabel": "Show all reactions ({count} more)",
+    "@chatViewShowAllReactionsLabel": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        },
+        "description": "Message bubble: Show all reactions ({count} more)"
+    },
+    "chatViewCopyStickerNameLabel": "Copy sticker name: {name}",
+    "@chatViewCopyStickerNameLabel": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: Copy sticker name: {name}"
+    },
+    "chatViewCopyAudioNameLabel": "Copy audio file name: {name}",
+    "@chatViewCopyAudioNameLabel": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: Copy audio file name: {name}"
+    },
+    "chatViewMessageTypeTooltip": "Message type: {type}",
+    "@chatViewMessageTypeTooltip": {
+        "type": "String",
+        "placeholders": {
+            "type": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: Message type: {type}"
+    },
+    "chatViewTypeLiveLocationShare": "Live location share",
+    "@chatViewTypeLiveLocationShare": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Live location share"
+    },
+    "chatViewTypeLiveLocationUpdate": "Live location update",
+    "@chatViewTypeLiveLocationUpdate": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Live location update"
+    },
+    "chatViewTypeText": "Text message",
+    "@chatViewTypeText": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Text message"
+    },
+    "chatViewTypeEmote": "Emote message",
+    "@chatViewTypeEmote": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Emote message"
+    },
+    "chatViewTypeNotice": "Notice message",
+    "@chatViewTypeNotice": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Notice message"
+    },
+    "chatViewTypeImage": "Image",
+    "@chatViewTypeImage": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Image"
+    },
+    "chatViewTypeFile": "File",
+    "@chatViewTypeFile": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: File"
+    },
+    "chatViewTypeVideo": "Video",
+    "@chatViewTypeVideo": {
+        "type": "String",
+        "placeholders": {},
+        "description": "Message bubble: Video"
+    },
+    "messageBubbleFontSizeLabel": "Font: {size}",
+    "@messageBubbleFontSizeLabel": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: messageBubbleFontSizeLabel"
+    },
+    "messageBubbleSaveFailed": "Failed to save: {error}",
+    "@messageBubbleSaveFailed": {
+        "type": "String",
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: messageBubbleSaveFailed"
+    },
+    "messageBubbleRetryAttempt": "Attempt {count}",
+    "@messageBubbleRetryAttempt": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        },
+        "description": "Message bubble: messageBubbleRetryAttempt"
+    },
+    "messageBubbleSpeedTooltip": "Speed: {rate}× — tap to cycle",
+    "@messageBubbleSpeedTooltip": {
+        "type": "String",
+        "placeholders": {
+            "rate": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: messageBubbleSpeedTooltip"
+    },
+    "messageBubbleLocationAccuracyTooltip": "Location accuracy: {accuracy}",
+    "@messageBubbleLocationAccuracyTooltip": {
+        "type": "String",
+        "placeholders": {
+            "accuracy": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: messageBubbleLocationAccuracyTooltip"
+    },
+    "messageBubbleShowPreview": "Show preview · {domain}",
+    "@messageBubbleShowPreview": {
+        "type": "String",
+        "placeholders": {
+            "domain": {
+                "type": "String"
+            }
+        },
+        "description": "Message bubble: messageBubbleShowPreview"
+    },
+    "messageBubbleReactionBy1": "{name} reacted {key}",
+    "@messageBubbleReactionBy1": {"placeholders": {"name": {"type": "String"}, "key": {"type": "String"}}},
+    "messageBubbleReactionByCount": "{name} reacted {key} ×{count}",
+    "@messageBubbleReactionByCount": {"placeholders": {"name": {"type": "String"}, "key": {"type": "String"}, "count": {"type": "int"}}},
+    "messageBubbleReactionBy2": "{a} and {b} reacted {key}",
+    "@messageBubbleReactionBy2": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}, "key": {"type": "String"}}},
+    "messageBubbleReactionByMany": "{a}, {b} and {others, plural, =1{1 other} other{{others} others}} reacted {key}",
+    "@messageBubbleReactionByMany": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}, "others": {"type": "int"}, "key": {"type": "String"}}},
+    "messageBubbleReactionYouAnd": "You and {rest}",
+    "@messageBubbleReactionYouAnd": {"placeholders": {"rest": {"type": "String"}}},
+    "messageBubbleReactionLongPressCopy": "long-press to copy",
+    "messageBubbleReactionsMoreChip": "+{count} more",
+    "@messageBubbleReactionsMoreChip": {"placeholders": {"count": {"type": "int"}}},
+    "messageBubbleReactionsTotalOneEmoji": "This message has {total, plural, =1{1 reaction} other{{total} reactions}} on 1 emoji",
+    "@messageBubbleReactionsTotalOneEmoji": {"placeholders": {"total": {"type": "int"}}},
+    "messageBubbleReactionsTotalManyEmoji": "This message has {total, plural, =1{1 reaction} other{{total} reactions}} across {distinct} emoji",
+    "@messageBubbleReactionsTotalManyEmoji": {"placeholders": {"total": {"type": "int"}, "distinct": {"type": "int"}}},
+    "messageBubbleCopySenderIdTooltip": "{id} — long-press to copy sender ID",
+    "@messageBubbleCopySenderIdTooltip": {"placeholders": {"id": {"type": "String"}}}
 }

@@ -62,6 +62,10 @@ class _ProbeMessenger implements BinaryMessenger {
     ByteData? data,
     PlatformMessageResponseCallback? callback,
   ) {
+    // This class implements the messenger interface and must forward to the
+    // wrapped messenger's same method; channelBuffers.push is not a
+    // forwarding equivalent.
+    // ignore: deprecated_member_use
     return proxy.handlePlatformMessage(channel, data, callback);
   }
 

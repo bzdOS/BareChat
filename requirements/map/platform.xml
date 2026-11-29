@@ -633,4 +633,18 @@
     <verify>With TalkBack enabled on a real device, take a uiautomator dump of the chat list and of the timeline. No node carrying a tap action may have NAF="true". Specifically: the chat-search android.widget.EditText must carry its own content-desc rather than leaving it on the parent, and every android.widget.Button in the composer's attachment and formatting rows must do the same. Report the bounds of any node that still fails, since the width is what tells you whether it is also a tap-target defect.</verify>
     <issues>BareChat</issues>
   <user_summary>Move screen-reader focus to search and the composer buttons and hear each one's own name.</user_summary></android_control_names_reach_the_platform_tree_req>
+  <communication_without_central_cloud_req ID="REQ-TRANSPORT-001" ISSUES="0" OPEN="0">
+    <actor>A user chatting with a contact</actor>
+    <action>sends a message, with each side running its own homeserver node on its own installation, either directly or through a relay</action>
+    <goal>the message is delivered without any central cloud service; a relay, when used, sees only end-to-end encrypted ciphertext; push notifications can be delivered through UnifiedPush without Google services</goal>
+    <verify>Two clients on two separate machines with no central server exchange a message directly and through a relay; the relay holds only ciphertext; a notification arrives through UnifiedPush on a device without Google services.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Chat with a contact without a central cloud: directly, or through a relay that cannot read your messages.</user_summary></communication_without_central_cloud_req>
+  <single_cross_platform_core_req ID="REQ-ARCH-001" ISSUES="0" OPEN="0">
+    <actor>A developer maintaining the client on several platforms</actor>
+    <action>changes how the client talks to the Matrix protocol</action>
+    <goal>the protocol logic lives in one shared native core (native/barechat_core) and each platform shell only makes thin calls into it, so every platform behaves the same</goal>
+    <verify>The extern "C" functions of the core cover every client operation, and the Dart code contains no protocol logic of its own.</verify>
+    <issues>BareChat</issues>
+  <user_summary>All platforms share one core, so the app behaves the same everywhere.</user_summary></single_cross_platform_core_req>
 </platform_area>

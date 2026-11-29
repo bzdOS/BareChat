@@ -75,6 +75,9 @@
   <feature version="1.0.1" issue="FC #237" icon="cloud" title="Password Recovery">
     Recover a forgotten password by email and get back into your account.
   </feature>
+  <feature version="1.0.1" issue="FC #170" icon="login" title="Phone Number Signup">
+    Register and log in using phone number-based authentication instead of username.
+  </feature>
   <feature version="1.0.1" issue="FC #128" icon="lock" title="Platform Specific Login Ux">
     Complete login on iPhone without the keyboard covering the Next button, with password autofill ready when you need it.
   </feature>
@@ -133,7 +136,7 @@
     Send custom state updates to a room when your workflow or integration needs them.
   </feature>
   <feature version="1.0.1" issue="FC #27" icon="chat" title="Delete Messages">
-    Delete a message and have it disappear from the conversation right away for everyone.
+    Delete a message and it is erased on your side right away; other participants keep their copy, marked with a red cross, unless they chose to erase.
   </feature>
   <feature version="1.0.1" issue="FC #644" icon="add_reaction" title="Display And Close Message Sheets">
     Open message details or reaction sheets over the timeline and return to exactly where you were when you close them.
@@ -159,6 +162,9 @@
   <feature version="1.0.1" issue="FC #3213" icon="chat" title="Display User Presence In Messages">
     See at a glance whether someone is online, away or offline right in the timeline.
   </feature>
+  <feature version="1.0.1" issue="BareChat" icon="copy" title="Edit History Kept At Receiver">
+    Edited messages keep their earlier versions on your device unless you chose to erase.
+  </feature>
   <feature version="1.0.1" issue="FC #723" icon="chat" title="Edit Last Message On Key Up">
     Press Up to instantly edit your last message without hunting for it.
   </feature>
@@ -176,6 +182,9 @@
   </feature>
   <feature version="1.0.1" issue="FC #1762" icon="copy" title="Handle Links And Uris In Message Text">
     Tap links to open them in the browser, maps for geo links, and copy any link with a right-click — with emails and URLs kept intact.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="delete_outline" title="Hide Message On This Device">
+    Delete for me hides a message on this device only; everyone else still sees it.
   </feature>
   <feature version="1.0.1" issue="FC #505" icon="chat" title="Interact Messages Via Swipe">
     Swipe left on any message to reply, with clear feedback and no accidental triggers while scrolling.
@@ -206,6 +215,9 @@
   </feature>
   <feature version="1.0.1" issue="FC #2630" icon="cloud" title="Message Persistence And Backup">
     Back up your chat history and recover it on another device or account, without losing any messages.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="check_circle" title="Message Status Marks">
+    See at a glance whether your message was sent, delivered or read, and when the other side deleted theirs.
   </feature>
   <feature version="1.0.1" issue="FC #101" icon="camera_alt" title="Navigate And Scroll Through Message History">
     Follow links into history reliably, scroll without unexpected jumps, and read image captions clearly in dark mode.
@@ -315,6 +327,9 @@
   <feature version="1.0.1" issue="FC #145" icon="verified" title="Enable Cross Signing For Multi Account Verification">
     Verify your devices across accounts with cross-signing to prevent impersonation.
   </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Encrypt Local Message Store At Rest">
+    Those contents are encrypted in the store files, and the app still logs in, syncs, sends and receives normally against a real homeserver while they are.
+  </feature>
   <feature version="1.0.1" issue="BareChat" icon="devices" title="Encrypt Session Tokens At Rest">
     Keep your saved login tokens unreadable without the device's secure key, so copied files alone can't hijack your session.
   </feature>
@@ -359,6 +374,9 @@
   </feature>
   <feature version="1.0.1" issue="BareChat" icon="devices" title="Surface Crypto Diagnostics By Default">
     Find crypto failures in the app's own logs without needing a hidden environment variable.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="lock" title="Undecryptable Event Says Waiting For Key Or Key Unavailable">
+    See whether a message that can't be read yet is still waiting for its key or will never be readable here.
   </feature>
   <feature version="1.0.1" issue="FC #252" icon="add_reaction" title="Custom Emoji Display And Loading">
     See custom emoji load quickly with correct colours and transparency.
@@ -450,6 +468,9 @@
   <feature version="1.0.1" issue="FC #1660" icon="collections" title="Attach Files To Message Composition">
     Pick a file to attach and send it along with your message.
   </feature>
+  <feature version="1.0.1" issue="BareChat" icon="collections" title="Auto Save Incoming Media">
+    Switch on Auto-save media in a chat and new photos and videos from others land in your gallery on their own.
+  </feature>
   <feature version="1.0.1" issue="FC #2174" icon="camera_alt" title="Capture Photos With Device Camera">
     Open the camera from the composer and capture a photo to attach instantly.
   </feature>
@@ -461,6 +482,9 @@
   </feature>
   <feature version="1.0.1" issue="FC #25" icon="collections" title="Copy Paste Media Desktop">
     Paste images or files from your desktop clipboard directly into the message box.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="delete_outline" title="Decrypted Media Not Plaintext At Rest">
+    Photos and videos from encrypted chats are not left readable on disk, and they are deleted when you erase the message or forget the room.
   </feature>
   <feature version="1.0.1" issue="FC #1747" icon="camera_alt" title="Disable Auto Image Display">
     Turn off automatic image previews in chats when you want to save data.
@@ -485,6 +509,9 @@
   </feature>
   <feature version="1.0.1" issue="FC #2104" icon="camera_alt" title="Edit Images Before Sending">
     Crop, rotate, adjust or filter an image before you send it.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="delete_outline" title="Erase Cached Media For Unattributed Cases">
+    Erased or forgotten media is removed from your device in every case, not only when the chat was open.
   </feature>
   <feature version="1.0.1" issue="BareChat" icon="camera_alt" title="Exif Stripper Removes Real Gps Tags">
     Trust that stripping location data really removes the GPS tags from a photo while leaving the image intact.
@@ -528,6 +555,9 @@
   <feature version="1.0.1" issue="FC #110" icon="camera_alt" title="Paste Upload Images From Sources">
     Share an image by pasting or picking it, with the same easy flow either way.
   </feature>
+  <feature version="1.0.1" issue="BareChat" icon="delete_outline" title="Permanent Media Archive">
+    Photos and files you sent or received stay on your device when you clear the cache, and you can see their size and delete them yourself.
+  </feature>
   <feature version="1.0.1" issue="FC #941" icon="call" title="Play Video Files In Timeline">
     Play a video right in the timeline, with sound in sync all the way through.
   </feature>
@@ -546,6 +576,9 @@
   <feature version="1.0.1" issue="BareChat" icon="videocam" title="Recover Media Pick Lost To Process Death">
     Pick a photo and have it land in the composer even if Android restarts BareChat mid-pick.
   </feature>
+  <feature version="1.0.1" issue="BareChat" icon="camera_alt" title="Remove Metadata Covers Png And Mp4">
+    PNG pictures and MP4 or MOV videos lose their metadata too when Remove metadata is on.
+  </feature>
   <feature version="1.0.1" issue="FC #1717" icon="camera_alt" title="Rename Image Files Correctly">
     Send several images with the same name and get clean, incremented filenames instead of broken ones.
   </feature>
@@ -560,6 +593,9 @@
   </feature>
   <feature version="1.0.1" issue="FC #725" icon="collections" title="Select Multiple Attachments">
     Attach several files at once without reopening the picker each time.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="collections" title="Send Original With Exif By Default">
+    Photos are sent exactly as they are, with their metadata, unless you switch on Remove metadata.
   </feature>
   <feature version="1.0.1" issue="FC #708" icon="collections" title="Share And Forward Media And Messages">
     Share or forward messages and media to other rooms and people.

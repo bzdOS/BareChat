@@ -443,6 +443,10 @@ abstract class MatrixBackend {
   /// number instead of leaving BareChat's footprint opaque.
   Future<int> mediaCacheSize();
 
+  /// The homeserver's upload size limit (`m.upload.size`) in bytes, or -1
+  /// when unknown (server states no limit, or the lookup failed).
+  Future<int> mediaUploadLimit();
+
   /// Deletes every file in the decrypted-media cache and returns the number
   /// of bytes freed (REQ-PLAT-026's "Clear cache" action). Safe at any time:
   /// [decryptMedia] re-downloads and re-decrypts on the next access to any
@@ -457,6 +461,17 @@ abstract class MatrixBackend {
   /// itself couldn't be read. Safe to call on every app startup — cheap
   /// local file I/O, no network.
   Future<int> pruneMediaCache({int maxAgeSecs = 0, int maxTotalMb = 0});
+
+  /// Permanent encrypted media archive (docs/adr-local-history.md D6),
+  /// separate from the cache above: never touched by [pruneMediaCache], the
+  /// core's cache cap or [clearMediaCache]. Keeps a copy of media the user sent.
+  Future<void> archiveSentMedia(List<int> bytes);
+
+  /// Total bytes in the permanent media archive.
+  Future<int> mediaArchiveSize();
+
+  /// The explicit owner delete action; returns bytes freed.
+  Future<int> deleteMediaArchive();
   Future<void> setAvatar(String roomId, String mxcUrl);
   Future<void> setRoomName(String roomId, String name);
   Future<void> setRoomTopic(String roomId, String topic);

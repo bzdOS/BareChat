@@ -6,9 +6,13 @@
 # intent: One command, one summary line. Only the canon master tip is built (ec6af9bd;
 #   task/* branches are not; test_push_build_master_only.sh is the reference for that).
 #   Covers: a new master tip runs once, an already processed sha does not run again,
-#   a new sha runs, the task number comes from the commit message, a low-memory
+#   task number comes from the commit message, a low-memory
 #   tick defers without a verdict, the state ceiling refuses with a tick.log line
-#   and no journal line. Then the script tree: a run of a master tip (ok, failing, killed
+#   and no journal line. The space guards: a low-disk tick defers WITH one journal
+#   line and starts nothing, the sha is retried when there is room; a build tree
+#   over the ceiling loses build/ in the same tick that then builds, the cleaning
+#   is one journal line, and a tree under the ceiling is left alone. Then the script
+#   tree: a run of a master tip (ok, failing, killed
 #   by a signal) leaves the tree the script runs from on the same master sha, and the
 #   next tick runs master code even when the tip rewrites push_build.sh or
 #   has no tool/push_build; the build tree may not be the script tree.
@@ -72,23 +76,67 @@ git -c user.email=t@t -c user.name=t commit -q --allow-empty -m "second, no numb
 S2="$(git rev-parse HEAD)"; git push -q "$T/canon.git" "$S2:refs/heads/master"
 STUB_RC=3 bash "$SCRIPT"
 chk "new sha runs" "$(runs)" 2
-chk "failing pipeline is FAIL" "$(tail -1 "$T/state/journal.tsv" | cut -f4)" FAIL
-chk "no number gives the default task" "$(tail -1 "$T/state/journal.tsv" | cut -f6)" tk-0001
+# the FAIL run's dir is kept: the fail-keep row follows the verdict row, so pin
+# these to the verdict row by sha, not to the journal tail
+chk "failing pipeline is FAIL" "$(awk -F'\t' -v s="$S2" '$2==s && $4=="FAIL"{c++} END{print c+0}' "$T/state/journal.tsv")" 1
+chk "no number gives the default task" "$(awk -F'\t' -v s="$S2" '$2==s{print $6}' "$T/state/journal.tsv")" tk-0001
 
 git -c user.email=t@t -c user.name=t commit -q --allow-empty -m third
 S3="$(git rev-parse HEAD)"; git push -q "$T/canon.git" "$S3:refs/heads/master"
+nl0="$(wc -l < "$T/state/journal.tsv")"
 PB_MEMINFO="$T/mem.low" bash "$SCRIPT"
 chk "low memory: no run" "$(runs)" 2
-chk "low memory: no verdict" "$(wc -l < "$T/state/journal.tsv")" 3
+chk "low memory: no verdict" "$(wc -l < "$T/state/journal.tsv")" "$nl0"
 # contract (push_build.sh process(), "Like a memory deferral"): over the ceiling no journal line is
 # written, the refusal is a tick.log line, and the sha is tried again once there is room
+nl0="$(wc -l < "$T/state/journal.tsv")"
 PB_CEILING_KB=1 bash "$SCRIPT"
 chk "ceiling: no run" "$(runs)" 2
-chk "ceiling: no journal line" "$(wc -l < "$T/state/journal.tsv")" 3
+chk "ceiling: no journal line" "$(wc -l < "$T/state/journal.tsv")" "$nl0"
 chk "ceiling: REFUSED in tick.log" "$(grep -c "REFUSED master ${S3:0:12}" "$T/state/tick.log")" 1
 bash "$SCRIPT"
 chk "refused sha is retried when there is room" "$(runs)" 3
 chk "refused sha: verdict recorded after the retry" "$(tail -1 "$T/state/journal.tsv" | cut -f2,4)" "$(printf '%s\tOK' "$S3")"
+
+# START_SPACE_GUARD_TESTS
+# purpose: The two space guards hold the tick when the disk cannot hold another build and keep
+#   the build tree from growing without bound: the low-disk tick defers WITH one journal line
+#   (the memory stop writes none), the over-ceiling tree loses build/ in the tick that builds.
+# intent: PB_DF_OVERRIDE_KB stands in for the df measurement; the disk stop starts no run, names
+#   the numbers in tick.log and journal.tsv, and the sha is retried once the override is gone.
+#   PB_BT_CEILING_KB lowers the ceiling for a throwaway tree: the same tick removes build/,
+#   writes one bt-clean line and still records its verdict; a tree under the ceiling (or one
+#   without build/ at all) is left alone and writes nothing.
+# context: Runs on fresh master tips pushed here (S4, S5, S6) — an already-done sha would never
+#   reach process(); the run counts continue the series above (3 after the ceiling retry).
+# END_SPACE_GUARD_TESTS
+git -C "$T/w" -c user.email=t@t -c user.name=t commit -q --allow-empty -m fourth
+S4="$(git -C "$T/w" rev-parse HEAD)"; git push -q "$T/canon.git" "$S4:refs/heads/master"
+PB_DF_OVERRIDE_KB=1000 bash "$SCRIPT"
+chk "low disk: no run" "$(runs)" 3
+chk "low disk: disk-stop in journal" "$(grep -c 'disk-stop' "$T/state/journal.tsv")" 1
+chk "low disk: journal grows only by the disk-stop line" "$(wc -l < "$T/state/journal.tsv")" 6
+chk "low disk: DEFER names the numbers" "$(grep -c "DEFER master ${S4:0:12}: free 1000kB < 30720000kB" "$T/state/tick.log")" 1
+bash "$SCRIPT"
+chk "disk-stopped sha is retried" "$(runs)" 4
+chk "disk-stopped sha: verdict after the retry" "$(tail -1 "$T/state/journal.tsv" | cut -f2,4)" "$(printf '%s\tOK' "$S4")"
+
+git -C "$T/w" -c user.email=t@t -c user.name=t commit -q --allow-empty -m fifth
+S5="$(git -C "$T/w" rev-parse HEAD)"; git push -q "$T/canon.git" "$S5:refs/heads/master"
+mkdir -p "$T/wt/build/linux/x64/release/bundle"
+dd if=/dev/zero of="$T/wt/build/blob" bs=1M count=2 status=none
+[ "$(du -sk "$T/wt" | cut -f1)" -gt 512 ] || { echo "FAIL: fixture tree must exceed the 512 kB ceiling"; fail=$((fail+1)); }
+PB_BT_CEILING_KB=512 bash "$SCRIPT"
+chk "bt-clean: the tick still builds and records OK" "$(tail -1 "$T/state/journal.tsv" | cut -f2,4)" "$(printf '%s\tOK' "$S5")"
+chk "bt-clean: build/ removed" "$([ -e "$T/wt/build" ] && echo kept || echo removed)" "removed"
+chk "bt-clean: one journal line" "$(grep -c 'bt-clean' "$T/state/journal.tsv")" 1
+chk "bt-clean: line names tree and ceiling" "$(grep -c 'build/ removed: tree .*kB > ceiling 512kB' "$T/state/journal.tsv")" 1
+
+git -C "$T/w" -c user.email=t@t -c user.name=t commit -q --allow-empty -m sixth
+S6="$(git -C "$T/w" rev-parse HEAD)"; git push -q "$T/canon.git" "$S6:refs/heads/master"
+bash "$SCRIPT"
+chk "bt-clean: tree under the default ceiling is untouched" "$(grep -c 'bt-clean' "$T/state/journal.tsv")" 1
+chk "bt-clean: that tick still built" "$(tail -1 "$T/state/journal.tsv" | cut -f2,4)" "$(printf '%s\tOK' "$S6")"
 
 # ---- the script tree stays on master; the branch goes to the build tree only ----
 ST="$T/scripttree"; git clone -q "$T/canon.git" "$ST" 2>/dev/null
@@ -125,9 +173,9 @@ for mode in plain hijack notool; do
   chk "$mode: script tree clean" "$(git -C "$ST" status --porcelain | wc -l)" 0
   chk "$mode: no hijack ran" "$([ -e "$T/hijack" ] && echo yes || echo no)" no
 done
-mkbranch t-fail plain; run_tree STUB_RC=5
+mkbranch t-fail plain; FB="$(git -C "$T/canon.git" rev-parse refs/heads/master)"; run_tree STUB_RC=5
 chk "failing branch: script tree on master" "$(git -C "$ST" rev-parse HEAD)" "$M"
-chk "failing branch: FAIL recorded" "$(tail -1 "$T/state/journal.tsv" | cut -f4)" FAIL
+chk "failing branch: FAIL recorded" "$(awk -F'\t' -v s="$FB" '$2==s && $4=="FAIL"{c++} END{print c+0}' "$T/state/journal.tsv")" 1
 mkbranch t-kill hijack; KILLED="$(git -C "$T/canon.git" rev-parse refs/heads/master)"; run_tree STUB_KILL=1 2>/dev/null
 chk "killed run: script tree on master" "$(git -C "$ST" rev-parse HEAD)" "$M"
 chk "killed run: no verdict" "$(grep -c "$KILLED" "$T/state/journal.tsv")" 0

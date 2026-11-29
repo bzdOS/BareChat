@@ -9,6 +9,10 @@ import seed
 class Fake:
     def __init__(self):
         self.profile, self.rooms, self.events, self.joined, self.log = {}, {}, {}, {}, []
+        self.members = {}
+        self.profile_forbidden = False
+        self.enc = set()
+        self.console_calls = []
         self.k = 0
 
     def nid(self, p):
@@ -40,14 +44,33 @@ def make_handler(st):
                 u = body['identifier']['user']
                 return self.reply({'access_token': u, 'user_id': '@%s:x' % u})
             if path.startswith('/profile/'):
+                if st.profile_forbidden:
+                    return self.reply({'errcode': 'M_UNKNOWN'}, 405)
                 st.profile[path.split('/')[2]] = body['displayname']; return self.reply({})
             if path == '/joined_rooms':
                 return self.reply({'joined_rooms': [r for r, m in st.joined.items() if me in m]})
+            m = re.match(r'/rooms/([^/]+)/state/m.room.encryption', path)
+            if m:
+                return self.reply({'algorithm': 'm.megolm.v1.aes-sha2'} if m.group(1) in st.enc
+                                  else {'errcode': 'M_NOT_FOUND'}, 200 if m.group(1) in st.enc else 404)
+            m = re.match(r'/rooms/([^/]+)/(leave|forget)', path)
+            if m:
+                if m.group(2) == 'leave': st.joined[m.group(1)].discard(me)
+                return self.reply({})
             m = re.match(r'/rooms/([^/]+)/state/m.room.name', path)
             if m: return self.reply({'name': st.rooms[m.group(1)]})
+            m = re.match(r'/rooms/([^/]+)/state/m.room.member/([^/]+)', path)
+            if m:
+                if method == 'PUT':
+                    st.members[(m.group(1), m.group(2))] = dict(body)
+                    return self.reply({'event_id': st.nid('$m')})
+                return self.reply(st.members.get((m.group(1), m.group(2)), {'membership': 'join'}))
             if path == '/createRoom':
                 rid = st.nid('!r'); st.rooms[rid] = body['name']; st.events[rid] = []
-                st.joined[rid] = {me}; return self.reply({'room_id': rid})
+                st.joined[rid] = {me}
+                if any(e['type'] == 'm.room.encryption' for e in body.get('initial_state', [])):
+                    st.enc.add(rid)
+                return self.reply({'room_id': rid})
             m = re.match(r'/join/([^/]+)', path)
             if m: st.joined[m.group(1)].add(me); return self.reply({})
             m = re.match(r'/rooms/([^/]+)/messages', path)
@@ -67,6 +90,35 @@ def make_handler(st):
     return H
 
 
+class FakeConsole:
+    """Stands in for the encrypting console: records each call, stores events like the server."""
+
+    def __init__(self, st):
+        self.st = st
+
+    def run(self, user, password, args):
+        st = self.st
+        st.console_calls.append((user, args[0]))
+        verb, rid = args[0], args[1]
+        if verb == 'timeline':
+            return {'ok': True, 'events': [
+                {'type': e['type'], 'sender': e['sender'], 'event_id': e['event_id'],
+                 'body': e['content'].get('body', '')} for e in reversed(st.events[rid])]}
+        eid = st.nid('$c')
+        if verb == 'send':
+            content = {'msgtype': 'm.text', 'body': args[2]}; typ = 'm.room.message'
+        elif verb == 'send-reply':
+            content = {'msgtype': 'm.text', 'body': args[3],
+                       'm.relates_to': {'m.in_reply_to': {'event_id': args[2]}}}; typ = 'm.room.message'
+        elif verb == 'react':
+            content = {'m.relates_to': {'rel_type': 'm.annotation', 'event_id': args[2], 'key': args[3]}}
+            typ = 'm.reaction'
+        else:
+            raise AssertionError('unexpected console verb ' + verb)
+        st.events[rid].append({'type': typ, 'event_id': eid, 'content': content, 'sender': user})
+        return {'ok': True, 'event_id': eid}
+
+
 class SeedTest(unittest.TestCase):
     def setUp(self):
         self.st = Fake()
@@ -75,18 +127,73 @@ class SeedTest(unittest.TestCase):
         self.url = 'http://127.0.0.1:%d' % self.srv.server_port
         self.acc = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
         for k in ('anna', 'ilya', 'marina', 'timur'):
-            self.acc.write('bc_t_%s=pw\n' % k)
+            self.acc.write('sc_t_%s=pw\n' % k)
         self.acc.close()
 
     def tearDown(self):
         self.srv.shutdown(); self.srv.server_close(); os.unlink(self.acc.name)
 
     def run_seed(self):
-        return seed.main(['--server', self.url, '--accounts', self.acc.name, '--prefix', 'bc_t_'])
+        orig = seed.make_console
+        seed.make_console = lambda server: FakeConsole(self.st)
+        try:
+            return seed.main(['--server', self.url, '--accounts', self.acc.name, '--prefix', 'sc_t_'])
+        finally:
+            seed.make_console = orig
+
+    def http_event_sends(self):
+        return [(m, p) for m, p in self.st.log
+                if m == 'PUT' and re.search(r'/rooms/[^/]+/send/', p)]
+
+    def seed_old_room(self, name, encrypted):
+        rid = self.st.nid('!old')
+        self.st.rooms[rid] = name; self.st.events[rid] = []
+        self.st.joined[rid] = {'sc_t_anna', 'sc_t_ilya', 'sc_t_marina', 'sc_t_timur'}
+        if encrypted: self.st.enc.add(rid)
+        return rid
+
+    def test_plaintext_room_is_recreated_encrypted(self):
+        old = self.seed_old_room('Книжный клуб', False)
+        self.run_seed()
+        new = [r for r, n in self.st.rooms.items() if n == 'Книжный клуб' and r != old]
+        self.assertEqual(len(new), 1)
+        self.assertIn(new[0], self.st.enc)
+        self.assertEqual(self.st.joined[old], {'sc_t_ilya'})  # the room's own people left; a non-member persona is not touched
+        self.assertEqual(self.st.events[old], [])             # nothing was sent into it
+        self.assertTrue(self.st.events[new[0]])
+
+    def test_encrypted_room_is_reused(self):
+        old = self.seed_old_room('Книжный клуб', True)
+        self.run_seed()
+        self.assertEqual([r for r, n in self.st.rooms.items() if n == 'Книжный клуб'], [old])
+        self.assertTrue(self.st.events[old])
+
+    def test_unrelated_room_untouched(self):
+        other = self.seed_old_room('Чужая комната', False)
+        self.run_seed()
+        self.assertEqual(self.st.joined[other], {'sc_t_anna', 'sc_t_ilya', 'sc_t_marina', 'sc_t_timur'})
+
+    def test_content_goes_through_console_not_http(self):
+        self.run_seed()
+        self.assertEqual(self.http_event_sends(), [])
+        verbs = [v for _, v in self.st.console_calls]
+        self.assertEqual(verbs.count('send') + verbs.count('send-reply'), 9)
+        self.assertEqual(verbs.count('send-reply'), 3)
+        self.assertEqual(verbs.count('react'), 2)
+
+    def test_rerun_on_seeded_encrypted_rooms_sends_nothing(self):
+        self.run_seed()
+        calls, log = len(self.st.console_calls), len(self.http_event_sends())
+        self.st.console_calls.clear()
+        self.run_seed()
+        self.assertEqual([v for _, v in self.st.console_calls if v != 'timeline'], [])
+        self.assertEqual(len(self.http_event_sends()), log)
+        self.assertEqual(log, 0)
+        self.assertGreater(calls, 0)
 
     def test_seed_and_idempotent(self):
         self.assertEqual(self.run_seed(), 0)
-        self.assertEqual(self.st.profile['@bc_t_anna:x'], 'Анна Соколова')
+        self.assertEqual(self.st.profile['@sc_t_anna:x'], 'Анна Соколова')
         self.assertEqual(sorted(self.st.rooms.values()),
                          ['Дача: планы на выходные', 'Книжный клуб', 'Работа: релиз'])
         msgs = [e for ev in self.st.events.values() for e in ev if e['type'] == 'm.room.message']
@@ -106,16 +213,64 @@ class SeedTest(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = seed.main(['--server', self.url, '--accounts', self.acc.name,
-                            '--prefix', 'bc_t_', '--dry-run'])
+                            '--prefix', 'sc_t_', '--dry-run'])
         self.assertEqual(rc, 0)
         self.assertEqual(self.st.log, [])
         text = out.getvalue()
-        self.assertIn('bc_t_anna displayname Анна Соколова', text)
+        self.assertIn('sc_t_anna displayname Анна Соколова', text)
         self.assertIn('room Книжный клуб', text)
+        self.assertIn('plan: reuse an existing room of this name only if it has m.room.encryption', text)
+
+    def test_dry_run_inspect_reports_reuse_or_recreate(self):
+        import io, contextlib
+        self.seed_old_room('Книжный клуб', False)
+        self.seed_old_room('Работа: релиз', True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            seed.main(['--server', self.url, '--accounts', self.acc.name, '--prefix', 'sc_t_',
+                       '--dry-run', '--inspect'])
+        t = out.getvalue()
+        self.assertIn('room Книжный клуб: recreated (plaintext room present)', t)
+        self.assertIn('room Работа: релиз: reused', t)
+        self.assertIn('room Дача: планы на выходные: created (absent)', t)
+        self.assertFalse([1 for m, p in self.st.log if m != 'GET' and p != '/login'])
+
+    def test_dry_run_rooms_are_encrypted(self):
+        import io, contextlib
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            seed.main(['--prefix', 'sc_t_', '--dry-run'])
+        bodies = [json.loads(l.split(' ', 1)[1]) for l in out.getvalue().splitlines()
+                  if l.startswith('createRoom ')]
+        self.assertEqual(len(bodies), 3)
+        for b in bodies:
+            enc = [e for e in b['initial_state'] if e['type'] == 'm.room.encryption']
+            self.assertEqual([e['content']['algorithm'] for e in enc], ['m.megolm.v1.aes-sha2'])
+
+    def test_live_createroom_carries_encryption(self):
+        sent = []
+        orig = seed.Client.call
+        def spy(c, method, path, body=None, auth=True):
+            if path == '/createRoom':
+                sent.append(body)
+            return orig(c, method, path, body, auth)
+        seed.Client.call = spy
+        try:
+            self.run_seed()
+        finally:
+            seed.Client.call = orig
+        self.assertEqual(len(sent), 3)
+        self.assertTrue(all(b['initial_state'][0]['type'] == 'm.room.encryption' for b in sent))
+
+    def test_profile_write_refused_still_names_members(self):
+        self.st.profile_forbidden = True
+        self.assertEqual(self.run_seed(), 0)
+        named = [v.get('displayname') for v in self.st.members.values()]
+        self.assertEqual(len([n for n in named if n]), 9)
 
     def test_missing_account_fails(self):
         with open(self.acc.name, 'w') as f:
-            f.write('bc_t_anna=pw\n')
+            f.write('sc_t_anna=pw\n')
         with self.assertRaises(RuntimeError):
             self.run_seed()
 

@@ -236,4 +236,20 @@
     <verify>Reusing REQ-E2EE-025's own live construction (a real device whose device_keys are published but which has zero claimable one-time keys): send a first message into the room (this must be reported as a failure, per REQ-E2EE-025's own fix) and confirm the device's withheld-notice flag is now set; then send a SECOND message into the same room without the device's one-time-key situation changing at all. A passing fix must still refuse to report ordinary success for this second send — which requires a live, non-stale per-device signal (e.g. genuinely re-attempting the claim, or reaching a lower-level session-existence check) rather than the one-shot flag REQ-E2EE-025 reads, and may require the same kind of vendored-crate reading REQ-E2EE-016 did to reach it.</verify>
     <issues>BareChat</issues>
   </stale_no_olm_withheld_flag_hides_repeated_undelivered_sends_req>
+  <undecryptable_event_says_waiting_for_key_or_key_unavailable_req ID="REQ-E2EE-027" ISSUES="0" OPEN="0">
+    <actor>User reading a chat whose latest or displayed message could not be decrypted</actor>
+    <action>Looks at the chat-list preview or the undecryptable placeholder in the timeline</action>
+    <goal>The text says whether the encryption key may still arrive (waiting) or will not arrive (not available), using the reason the core reports for the failure, and falls back to the generic text when no reason is known</goal>
+    <user_summary>See whether a message that can't be read yet is still waiting for its key or will never be readable here.</user_summary>
+    <verify>Unit: timeline_event_to_json of an undecryptable event carries utd_reason waiting, unavailable or unknown per the SDK reason. Widget: the chat-list preview shows the waiting text for waiting, the no-key text for unavailable and the old text when the reason is absent or unknown.</verify>
+    <issues>BareChat</issues>
+  </undecryptable_event_says_waiting_for_key_or_key_unavailable_req>
+  <undecryptable_reason_proven_through_real_sync_and_finer_unknown_reasons_req ID="REQ-E2EE-028" ISSUES="0" OPEN="0">
+    <actor>User reading a chat with an undecryptable message</actor>
+    <action>Receives a real undecryptable event through a live sync against a homeserver</action>
+    <goal>The utd_reason of REQ-E2EE-027 is proven on a real sync path, and reasons now mapped to unknown (malformed event, MAC failure, mismatched identity keys) get their own wording if worth distinguishing</goal>
+    <user_summary>Confirm the waiting or unavailable wording appears for a real undecryptable message, not only in unit tests.</user_summary>
+    <verify>Against a real homeserver, send an encrypted message to a device that never receives the key, and to one for which the key is withheld; check the preview text on the device in each case.</verify>
+    <issues>BareChat</issues>
+  </undecryptable_reason_proven_through_real_sync_and_finer_unknown_reasons_req>
 </e2ee_crypto_area>

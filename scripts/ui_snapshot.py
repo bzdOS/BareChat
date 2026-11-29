@@ -80,7 +80,19 @@ def resolve_uri(arg: str) -> str:
 # into, so the recipe redacts exactly that string instead of guessing one; the
 # default is the mask itself, so an unset variable redacts nothing rather than
 # inventing an address to look for.
-SERVER_MASK = 'http://server.invalid'
+# The one neutral address every platform shows and writes (https, so no
+# plaintext warning); SNAPSHOT_DISPLAY_URL overrides it for all callers.
+DISPLAY_SERVER_DEFAULT = 'https://matrix.example.org'
+SERVER_MASK = os.environ.get('SNAPSHOT_DISPLAY_URL') or DISPLAY_SERVER_DEFAULT
+
+# The signed-in capture account never reaches a committed snapshot: its mxid and
+# its display name are replaced by one fixed placeholder pair before anything is
+# written (the same pair on every platform). snapshot_capture.sh exports both
+# from the account it signs in with; unset, nothing is replaced.
+ANON_USER = os.environ.get('SNAPSHOT_ANON_USER', '')
+ANON_NAME = os.environ.get('SNAPSHOT_ANON_NAME', '')
+ANON_USER_MASK = '@snapshot-user:example.org'
+ANON_NAME_MASK = 'Snapshot User'
 
 
 # Screen markers — at least one must be present for the capture to be valid.
@@ -131,10 +143,17 @@ def _mask(text: str) -> str:
     live = os.environ.get('SNAPSHOT_SERVER_URL', SERVER_MASK)
     # Matched without its trailing slash so the slash the app actually rendered
     # stays where it was: masking "http://host/" as a whole would swallow it and
-    # write "http://server.invalid" for a string that ended in "/".
+    # write the mask for a string that ended in "/".
     base = live.rstrip('/')
     if base and base != SERVER_MASK:
         text = text.replace(base, SERVER_MASK)
+    # The full mxid first, then the bare display name: the name is a substring of
+    # the mxid, so this order rewrites the mxid into the placeholder mxid and
+    # every remaining occurrence of the name into the placeholder name.
+    if ANON_USER:
+        text = text.replace(ANON_USER, ANON_USER_MASK)
+    if ANON_NAME:
+        text = text.replace(ANON_NAME, ANON_NAME_MASK)
     return text
 
 

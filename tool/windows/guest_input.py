@@ -501,12 +501,12 @@ def session_report(start_ps, out, script, blob=None):
 #   script when the check itself failed); never the file content
 # sideEffects: [guest task and files removed]
 # tags: [io]
-def scrub_guest(out, script):
+def scrub_guest(out, script, again=False):
     try:
         rc, text = G.guest_ps(
             f"$null = schtasks /End /TN {task_name()} 2>&1\n"
             f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
-            f"foreach ($t in 1..5) {{\n"
+            f"foreach ($t in 1..40) {{\n"
             f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
             f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
             f"if (-not ((Test-Path -LiteralPath {G.ps_quote(out)}) -or "
@@ -514,11 +514,11 @@ def scrub_guest(out, script):
             f"Start-Sleep -Milliseconds 500 }}\n"
             f"foreach ($p in {G.ps_quote(out)}, {G.ps_quote(script)}) "
             f"{{ if (Test-Path -LiteralPath $p) {{ 'LEFT ' + $p }} }}\n"
-            "'CHECKED'\n", timeout=60)
+            "'CHECKED'\n", timeout=90)
     except (G.GuestError, subprocess.TimeoutExpired):
-        return script
+        return script if again else scrub_guest(out, script, again=True)
     if "CHECKED" not in text:
-        return script
+        return script if again else scrub_guest(out, script, again=True)
     for line in text.splitlines():
         if line.startswith("LEFT "):
             return line[5:].strip()

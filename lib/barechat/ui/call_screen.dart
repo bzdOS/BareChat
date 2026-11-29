@@ -357,7 +357,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                                 video: widget.video,
                               );
                             } catch (e) {
-                              if (!mounted) return;
+                              if (!context.mounted) return;
                               Navigator.of(context).pop();
                             }
                           },

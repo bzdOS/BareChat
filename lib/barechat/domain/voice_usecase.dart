@@ -15,6 +15,8 @@
 // END_VOICE_USECASE
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:barechat/barechat/features/temp_cleanup.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
@@ -298,6 +300,7 @@ class VoiceUseCase {
       try {
         await file.delete();
       } catch (_) {}
+      await TempCleanup.pruneVoiceTemp(Directory.systemTemp);
       return media;
     } catch (_) {
       _lastFailedPath = path;

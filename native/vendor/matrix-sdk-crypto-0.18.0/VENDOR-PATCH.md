@@ -11,8 +11,8 @@ crate exposes no public accessor for that fact.
 - Vendored from the local cargo registry cache
   (`~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/matrix-sdk-crypto-0.18.0`),
   offline; no network involved.
-- Only `src/store/mod.rs` differs from the registry copy; every other file is
-  byte-identical.
+- Only `src/store/mod.rs` and `src/machine/mod.rs` differ from the registry
+  copy; every other file is byte-identical.
 
 ## Why an upgrade is not an option
 
@@ -44,3 +44,56 @@ that; the method is a pure store read with no side effects.
 directory. If a future matrix-sdk-crypto release exposes session existence
 publicly, delete the `[patch.crates-io]` entry and this directory together;
 the registry copy will then be used unchanged.
+
+## One-time-key count feed patch
+
+Two new public methods on `OlmMachine` (`src/machine/mod.rs`, placed next to
+the private `receive_keys_upload_response`):
+
+- `set_one_time_key_counts(&BTreeMap<OneTimeKeyAlgorithm, UInt>)` — runs the
+  same store transaction and the same `Account::update_key_counts` intake a
+  `/keys/upload` response goes through, fed with a count the CLIENT fetched
+  on its own instead of one the server volunteered.
+- `stage_one_time_key_batch()` — generates at most one fresh batch of
+  one-time keys when none are pending, WITHOUT touching
+  `uploaded_key_count`: the batch leaves through the ordinary
+  `outgoing_requests()` path and its response still goes through
+  `receive_keys_upload_response` unchanged. Because the machine's own
+  bookkeeping is not lowered, nothing here can feedback-loop: the server
+  pool grows by at most one batch per explicit call, and the caller
+  throttles how often it calls. This is the last resort for homeservers that
+  never report a usable count anywhere.
+
+Why any of this is needed: the machine refills its one-time-key pool only
+when it learns the server-side count is low, and the only two intakes are the
+`/sync` `device_one_time_keys_count` field (the spec does not require it
+there) and a `/keys/upload` response (which only exists once the machine has
+already queued an upload). A pool drained by `/keys/claim` therefore never
+refills: `uploaded_key_count` stays stale-high, no upload is ever queued,
+other devices get `m.no_olm` withheld room keys. The client heals this by
+fetching the count per spec — an empty-body `/keys/upload` must be answered
+with `one_time_key_counts` — and hands it to the first method; the generated
+keys leave through the ordinary `outgoing_requests()` path and their
+response goes through `receive_keys_upload_response` unchanged. Measured
+29.11 on this project's own stand: the upload response's
+`one_time_key_counts` and the non-standard count field in `/keys/query` both
+come back as EMPTY maps — no usable count exists anywhere on that server,
+which is why the staging method exists as the last resort. BareChat's caller
+is `barechat_core`'s `refill_own_one_time_keys`.
+
+Method shape mirrors `receive_keys_upload_response` exactly (same
+`with_transaction`, same intake), minus `Account::mark_keys_as_published`:
+nothing was uploaded by this call, so there are no local keys to mark
+published. `Account::update_key_counts` is `pub(crate)`; these methods are
+the public doors to it.
+
+## Count-report correction (29.11, live re-measure)
+
+The "both always EMPTY" claim above was measured with a DRAINED pool. Live
+re-measure with a refilled pool: the empty-body `/keys/upload` poll IS
+answered with a real `one_time_key_counts` (50 -> 35 across claim probes,
+06:19Z debug log), and `/sync` carries
+`device_one_time_keys_count: {"signed_curve25519": 49}`. The stand reports
+the count per spec once the pool is non-empty; the empty map is what an
+EMPTY pool looks like. `stage_one_time_key_batch` therefore remains the
+bootstrap for a dead pool, and the spec path sustains it afterwards.

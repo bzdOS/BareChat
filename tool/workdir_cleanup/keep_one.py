@@ -855,6 +855,69 @@ def report_lines(lines, apply, results=None):
     return rc
 
 
+# purpose: Lead-session run directories. Scenario runs <runs-root>/<owner>/scn-*:
+#   the newest SCN_KEEP per owner are kept, the rest listed. Frame pairs
+#   <frames-root>/<pair>: a pair whose name contains a candidate sha8 (the same
+#   PB_BUNDLES_CANDIDATES notion as bundles) is never listed; the layout of
+#   frame pair directories is not discoverable from the repo, so the root is an
+#   explicit --frames-root argument and, with no candidate set, nothing is listed.
+# input: roots (absolute paths), candidate set.
+# output: list of Line.
+SCN_KEEP = 5
+DEFAULT_RUNS_ROOT = os.environ.get("PB_WL_RUNS_ROOT", "/var/tmp/wl-runs")
+
+
+def _subdirs(root):
+    out = []
+    for n in sorted(os.listdir(root)):
+        p = os.path.join(root, n)
+        if os.path.isdir(p) and not os.path.islink(p):
+            out.append((n, p))
+    return out
+
+
+def plan_runs(runs_root, keep=SCN_KEEP):
+    if not os.path.isdir(runs_root):
+        raise ValueError("refused: runs root is not a directory: %s" % runs_root)
+    lines = []
+    # scn-* directly in the root form one group; other subdirs are owner groups
+    groups = [("", runs_root)] + [(o, p) for o, p in _subdirs(runs_root) if not o.startswith("scn-")]
+    for owner, op in groups:
+        scn = [(os.path.getmtime(p), n, p) for n, p in _subdirs(op) if n.startswith("scn-")]
+        scn.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        for i, (_, n, p) in enumerate(scn):
+            name = "%s/%s" % (owner, n) if owner else n
+            who = owner or "root"
+            if i < keep:
+                lines.append(Line("kept", name, 0, "newest %d of %s" % (keep, who), path=p))
+            else:
+                lines.append(Line("remove", name, tree_size(p), "older than newest %d of %s" % (keep, who), path=p))
+    return lines
+
+
+def plan_frames(frames_root, candidates=None):
+    if not os.path.isdir(frames_root):
+        raise ValueError("refused: frames root is not a directory: %s" % frames_root)
+    cands = candidate_shas() if candidates is None else set(candidates)
+    lines = []
+    for n, p in _subdirs(frames_root):
+        if not cands:
+            lines.append(Line("kept", n, 0, "no candidate set: nothing is removed", path=p))
+        elif any(c in n for c in cands):
+            lines.append(Line("kept", n, 0, "candidate frame pair", path=p))
+        else:
+            lines.append(Line("remove", n, tree_size(p), "not a current candidate pair", path=p))
+    return lines
+
+
+def apply_run(line, root):
+    real, rr = os.path.realpath(line.path), os.path.realpath(root)
+    if os.path.islink(line.path) or os.path.dirname(real) not in (rr, *[os.path.join(rr, d) for d in os.listdir(rr)]):
+        return False, "refused: outside root"
+    shutil.rmtree(real)
+    return True, ""
+
+
 def _verdict(e):
     if e.decision == "delete":
         return "удалю"
@@ -877,8 +940,23 @@ def main(argv=None):
     ap.add_argument("--live-from")
     ap.add_argument("--target", action="append", default=[])
     ap.add_argument("--fresh-minutes", type=float, default=DEFAULT_FRESH_MINUTES)
+    ap.add_argument("--runs-root", nargs="?", const=DEFAULT_RUNS_ROOT)
+    ap.add_argument("--frames-root")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
+    if a.runs_root is not None or a.frames_root is not None:
+        rc = 0
+        try:
+            for root, fn in ((a.runs_root, plan_runs), (a.frames_root, plan_frames)):
+                if root is None:
+                    continue
+                lines = fn(root)
+                res = [(l,) + apply_run(l, root) for l in lines if l.verb == "remove"] if a.apply else None
+                rc = max(rc, report_lines(lines, a.apply, res))
+        except ValueError as ex:
+            print(ex)
+            return 2
+        return rc
     roles = [r for r in a.roles.split(",") if r]
     if a.bundles_root is not None or a.trees_root is not None:
         rc = 0

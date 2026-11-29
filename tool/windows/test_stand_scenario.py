@@ -13,6 +13,7 @@
 # END_TEST_STAND_SCENARIO_MODULE
 import os
 import shutil
+import time
 import sys
 
 import pytest
@@ -35,6 +36,8 @@ OLD_LOGIN_USER = S.field_centre(OLD_A_FIELDS["user"])
 OLD_LOGIN_PASSWORD = S.field_centre(OLD_A_FIELDS["password"])
 OLD_B_LOGIN_USER = S.field_centre(OLD_B_FIELDS["user"])
 OLD_B_LOGIN_PASSWORD = S.field_centre(OLD_B_FIELDS["password"])
+OLD_B_USER_BOX = S.field_crop("user", OLD_B_FIELDS["user"])
+OLD_B_PASSWORD_BOX = S.field_crop("password", OLD_B_FIELDS["password"])
 OLD_LOGIN_SERVER_BOX = S.field_crop("server", OLD_A_FIELDS["server"])
 OLD_LOGIN_USER_BOX = S.field_crop("user", OLD_A_FIELDS["user"])
 OLD_LOGIN_PASSWORD_BOX = S.field_crop("password", OLD_A_FIELDS["password"])
@@ -54,6 +57,31 @@ def _plain_group_dialog(monkeypatch):
         self.click(S.GROUP_INVITE)
         self.type_a(f"@{self.user(self.ub)}:{self.server_domain()}")
     monkeypatch.setattr(S.Scenario, "fill_group_dialog", plain)
+
+
+REAL_GROUP_DIALOG_OPEN = S.Scenario.group_dialog_open
+
+
+@pytest.fixture(autouse=True)
+def _no_group_dialog_after_create(monkeypatch):
+    # chat_list tests run on frames which are names, not images: the dialog
+    # is gone after Create; the tests of the check use REAL_GROUP_DIALOG_OPEN
+    monkeypatch.setattr(S.Scenario, "group_dialog_open",
+                        lambda self, path: False)
+
+
+REAL_SEND_B = S.Scenario.send_b
+
+
+@pytest.fixture(autouse=True)
+def _plain_send_b(monkeypatch):
+    # frames of the step tests are names, not images: send_b is the plain
+    # click, type and Return of before; its own tests use REAL_SEND_B
+    def plain(self, text, prefix="07"):
+        self.click_b(S.B_COMPOSER)
+        self.type_b(text)
+        self.xdo("key", "Return")
+    monkeypatch.setattr(S.Scenario, "send_b", plain)
 
 
 REAL_TYPE_COMPOSER = S.Scenario.type_composer
@@ -169,17 +197,43 @@ def test_contains_folds_case_and_spacing():
     assert not S.contains("hello from a", "hello from b")
 
 
-def test_login_form_is_recognised_by_its_logo_word():
-    assert S.login_form_visible("x barechat y")
+def test_login_form_is_proven_by_homeserver_text_not_the_splash():
+    # the empty field reads its example hint, the filled one its address
+    # (frames 01-start / 01a-server-typed of the 28.11 run); a lost "h" of
+    # the scheme is a real read and still carries "://"
+    assert S.login_form_visible(
+        "BareChat Домашний сервер https://example.org Войти")
+    assert S.login_form_visible(
+        "Домашний сервер http://10.0.0.7:8448 Войти")
+    assert S.login_form_visible("Домашний сервер ttp://10.0.0.7:8448")
+    # the splash shows the same logo word and must not pass for the form
+    assert not S.login_form_visible("BareChat Starting BareChat...")
     assert not S.login_form_visible("scen-12 room list")
+    # unfocused empty form: only the title is Latin (frame 11a of 29.11)
+    assert S.login_form_visible("Вход в BareChat Домашний сервер Войти")
+    assert S.login_form_visible("Bxog 6 BareChat Domawnni cepsep")
+
+
+LOGIN_UNFOCUSED_FRAME = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "testdata", "login_form_unfocused.png")
+
+
+def test_real_unfocused_login_frame_is_the_form():
+    """Real frame, read as caller login() reads it. Needs tesseract."""
+    if shutil.which("tesseract") is None:
+        pytest.skip("tesseract is missing")
+    body = S.ocr(LOGIN_UNFOCUSED_FRAME, (0, 40, 1280, 665), lang="rus+eng")
+    assert S.login_form_visible(body), body
 
 
 def _image(tmp_path, text):
     from PIL import Image, ImageDraw, ImageFont
     img = Image.new("RGB", (1280, 720), (250, 250, 250))
     font = None
-    for cand in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                 "/usr/share/fonts/dejavu/DejaVuSans.ttf"):
+    lanes = [os.environ.get("WL_FONT_FILE", ""),
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+             "/usr/share/fonts/dejavu/DejaVuSans.ttf"]
+    for cand in [c for c in lanes if c]:
         if os.path.exists(cand):
             font = ImageFont.truetype(cand, 40)
     if font is None:
@@ -204,6 +258,21 @@ def test_free_display_skips_taken_numbers_and_gives_up():
     assert S.free_display(lambda p: p in taken) == ":202"
     with pytest.raises(S.StepFail):
         S.free_display(lambda p: True)
+
+
+def test_free_display_ignores_tmpdir_and_reads_the_x_dir(tmp_path, monkeypatch):
+    xdir = tmp_path / "xdir"
+    (xdir / ".X11-unix").mkdir(parents=True)
+    other = tmp_path / "othertmp"
+    other.mkdir()
+    monkeypatch.setenv("TMPDIR", str(other))
+    monkeypatch.setattr(S.tempfile, "tempdir", None)
+    monkeypatch.setattr(S, "X_DIR", str(xdir), raising=False)
+    (xdir / ".X200-lock").write_text("1\n")
+    (xdir / ".X11-unix" / "X201").write_text("")
+    assert S.free_display(os.path.exists) == ":202"
+    assert S.x_lock(5) == str(xdir / ".X5-lock")
+    assert S.x_socket(5) == str(xdir / ".X11-unix" / "X5")
 
 
 def test_only_our_own_xvfb_is_ever_matched():
@@ -257,8 +326,16 @@ class FakeB:
         # masked dot replaces the hint and the label floats up
         pw = ("пароль " if self.probed or self.moved != tuple(
             map(str, OLD_B_LOGIN_PASSWORD)) else "ваш пароль ")
-        head = "barechat sign in " + pw if self.form() else "loading "
+        head = ("домашний сервер https://example.org "
+                + pw) if self.form() else "loading "
         return head + " ".join(self.typed)
+
+    def crop_text(self, box):
+        # a field crop: the username field holds what was typed, the password
+        # field shows its hint until the probe has landed in it, then a dot
+        if box == OLD_B_USER_BOX:
+            return " ".join(self.typed)
+        return "" if self.probed else "ваш пароль"
 
     def xdo(self, *args, stdin=None):
         self.calls.append(args)
@@ -283,7 +360,9 @@ class FakeB:
 def _b(tmp_path, monkeypatch, **kw):
     sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
     fb = FakeB(sc, **kw)
-    monkeypatch.setattr(S, "ocr", lambda name, *a, **k: fb.text())
+    monkeypatch.setattr(S, "ocr", lambda name, box=None, *a, **k:
+                        fb.crop_text(box) if box in (
+                            OLD_B_USER_BOX, OLD_B_PASSWORD_BOX) else fb.text())
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     return sc, fb
 
@@ -339,6 +418,26 @@ def test_b_sign_in_fails_when_the_form_does_not_go_away(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "LOGIN_WAIT", 0)
     with pytest.raises(S.StepFail, match="still on screen"):
         sc.b_sign_in()
+
+
+def test_b_sign_in_fails_as_input_not_delivered_when_no_masks_are_seen(
+        tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    monkeypatch.setattr(sc, "secret", lambda suffix: "pw")
+    monkeypatch.setattr(S, "count_masks", lambda path, box: 0)
+    with pytest.raises(S.StepFail, match="input_not_delivered"):
+        sc.b_sign_in()
+    assert ("key", "Return") not in fb.calls
+
+
+def test_b_sign_in_presses_return_once_the_password_masks_are_seen(
+        tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    monkeypatch.setattr(sc, "secret", lambda suffix: "pw")
+    monkeypatch.setattr(S, "count_masks", lambda path, box: 2)
+    sc.b_sign_in()
+    assert ("key", "Return") in fb.calls
+    assert fb.logged_in
 
 
 class FakeGuest:
@@ -1008,7 +1107,8 @@ def test_snapshot_then_check_since_it_are_both_called(tmp_path, monkeypatch):
     line, rc = sc.execute()
     assert rc == 0
     assert calls[0] == ("snapshot", sc.snap)
-    assert calls[-1] == ("check", "--since", sc.snap)
+    assert calls[-1] == ("check", "--since", sc.snap,
+                         "--within", str(os.getpid()))
     assert os.path.dirname(sc.snap) == sc.out
 
 
@@ -1695,7 +1795,8 @@ def test_login_misread_at_its_start_by_ocr_still_counts_as_typed():
 def test_b_login_ocr_misread_prefix_does_not_fail_the_step(tmp_path, monkeypatch):
     sc, fb = _b(tmp_path, monkeypatch)
     monkeypatch.setattr(S, "ocr", lambda *a, **k:
-                        "bxog b barechat be_win_wb123456 naponb")
+                        "bxog b barechat http://10.0.0.7:8448 "
+                        "be_win_wb123456 naponb")
     sc.b_type_user("bc_win_wb123456")
     assert len([a for a in fb.calls if a[0] == "type"]) == 1
 
@@ -1737,7 +1838,7 @@ def _a_login(tmp_path, monkeypatch, form_text, probe_text=PROBE_OK,
     sc.ua, sc.ub = "wa123456", "wb123456"
     sc.start_app = lambda: None
     sc.frame_a = lambda name: name
-    sc.body_a = lambda path: "barechat sign in"
+    sc.body_a = lambda path: "домашний сервер https://example.org"
     sc.secret = lambda suffix: FAKE_SECRET
     sc.gi = lambda *a, stdin=None: calls.append((a, stdin))
     texts = iter([server_text, user_text, form_text, *probe_text, *probe_text])
@@ -1854,7 +1955,8 @@ def test_a_tooltip_with_the_hint_words_outside_the_crop_does_not_refuse(
             return "bc_win_wa123456"
         if box == OLD_LOGIN_PASSWORD_BOX:
             return ""
-        return "barechat bc_win_wa123456 пароль " + TOOLTIP
+        return "домашний сервер http://10.0.0.7:8448 bc_win_wa123456 пароль " \
+            + TOOLTIP
     monkeypatch.setattr(S, "ocr", by_box)
     try:
         sc.login()
@@ -1863,8 +1965,8 @@ def test_a_tooltip_with_the_hint_words_outside_the_crop_does_not_refuse(
     assert len(_secret_sent(calls)) == 1
 
 
-FORM = "barechat вход"
-PROGRESS = "barechat вход подтверждено: http://h:8448/ войти"
+FORM = "вход http://h:8448"
+PROGRESS = "вход подтверждено: http://h:8448/ войти"
 LIST = "scen-1 chat list"
 
 
@@ -1902,7 +2004,7 @@ def test_signin_timeout_with_a_plain_form_says_so(tmp_path, monkeypatch):
 
 def test_signin_error_fails_at_once_with_the_login_masked(
         tmp_path, monkeypatch):
-    err = "barechat вход bc_win_wa123456 неверный пароль"
+    err = "вход http://h:8448 bc_win_wa123456 неверный пароль"
     sc, notes, grab = _await(tmp_path, monkeypatch, [PROGRESS, err, LIST])
     with pytest.raises(S.StepFail, match="sign-in refused: .*неверный") as exc:
         sc.await_signin("bc_win_wa123456", grab)
@@ -2011,7 +2113,8 @@ def test_restart_waits_for_the_room_and_fails_at_once_on_the_form(
     sc.gi = lambda *a, **k: None
     sc.restart()
     assert len(shots) == 2
-    sc2, n2, s2 = _a_screens(tmp_path, monkeypatch, ["barechat sign in"])
+    sc2, n2, s2 = _a_screens(tmp_path, monkeypatch,
+                             ["домашний сервер https://example.org"])
     sc2.start_app = lambda: None
     sc2.gi = lambda *a, **k: None
     with pytest.raises(S.StepFail, match="sign-in form after the restart"):
@@ -2036,13 +2139,70 @@ def test_b_missed_password_click_never_types_the_secret(tmp_path, monkeypatch):
     sc, fb = _b(tmp_path, monkeypatch)
     sc.ub = "wb123456"
     monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
-    monkeypatch.setattr(S, "ocr", lambda *a, **k:
-                        "barechat bc_win_wb123456x"
-                        if ("type", S.PROBE) in fb.calls[-3:]
-                        else "barechat bc_win_wb123456 ваш пароль")
+    monkeypatch.setattr(S, "ocr", lambda name, box=None, *a, **k:
+                        "bc_win_wb123456x" if box == OLD_B_USER_BOX
+                        else ("" if box == OLD_B_PASSWORD_BOX else
+                              "домашний сервер http://10.0.0.7:8448 "
+                              "bc_win_wb123456 ваш пароль"))
     with pytest.raises(S.StepFail, match="password field not focused"):
         sc.b_sign_in()
     assert not [a for a in fb.calls if a[0] == "type" and "--file" in a]
+
+
+def _b_with_probe_crops(tmp_path, monkeypatch, user_crop, pass_crop):
+    sc, fb = _b(tmp_path, monkeypatch)
+    sc.ub = "wb123456"
+    monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
+    monkeypatch.setattr(S, "ocr", lambda name, box=None, *a, **k:
+                        user_crop if box == OLD_B_USER_BOX
+                        else (pass_crop if box == OLD_B_PASSWORD_BOX else
+                              "домашний сервер http://10.0.0.7:8448 "
+                              "bc_win_wb123456 пароль"))
+    return sc, fb
+
+
+def test_b_tooltip_with_the_hint_words_outside_the_crop_does_not_refuse(
+        tmp_path, monkeypatch):
+    # the whole window holds the tooltip's hint words, the password crop is
+    # empty: red on master, where B read the whole window
+    sc, fb = _b_with_probe_crops(tmp_path, monkeypatch, "bc_win_wb123456", "")
+    monkeypatch.setattr(S, "ocr", lambda name, box=None, *a, **k:
+                        "bc_win_wb123456" if box == OLD_B_USER_BOX
+                        else ("" if box == OLD_B_PASSWORD_BOX else
+                              "домашний сервер http://10.0.0.7:8448 "
+                              "bc_win_wb123456 пароль " + TOOLTIP))
+    try:
+        sc.b_sign_in()
+    except S.StepFail as exc:
+        assert "not focused" not in str(exc)   # only the later fake steps
+    assert [a for a in fb.calls if a[0] == "type" and "--file" in a]
+
+
+def test_b_probe_still_in_the_password_crop_is_refused(tmp_path, monkeypatch):
+    # the hint is still in the password crop: the probe did not land there
+    sc, fb = _b_with_probe_crops(tmp_path, monkeypatch, "bc_win_wb123456",
+                                 "ваш пароль")
+    with pytest.raises(S.StepFail, match="password field not focused"):
+        sc.b_sign_in()
+    assert not [a for a in fb.calls if a[0] == "type" and "--file" in a]
+
+
+def test_b_probe_in_the_username_crop_is_refused(tmp_path, monkeypatch):
+    sc, fb = _b_with_probe_crops(tmp_path, monkeypatch, "bc_win_wb123456x", "")
+    with pytest.raises(S.StepFail, match="password field not focused"):
+        sc.b_sign_in()
+    assert not [a for a in fb.calls if a[0] == "type" and "--file" in a]
+
+
+def test_b_crops_from_the_real_frame_boxes_sit_inside_the_fields():
+    # boxes find_login_fields returned on real side-B frame 06c-b-probe
+    # (numbers only), and the crops field_crop makes of them
+    user = S.field_crop("user", (418, 232, 861, 280))
+    pw = S.field_crop("password", (417, 292, 862, 347))
+    assert user == (422, 240, 856, 276)
+    assert pw == (421, 300, 807, 340)
+    assert pw[2] < 826   # left of the eye icon (x 826..847 on that frame)
+    assert pw[1] > 280   # below the username field
 
 
 def test_b_probe_accepted_types_the_secret_once_after_backspace(
@@ -2070,7 +2230,8 @@ def test_b_form_not_as_expected_never_types_the_secret(tmp_path, monkeypatch):
     sc.ub = "wb123456"
     monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
     monkeypatch.setattr(S, "ocr", lambda *a, **k:
-                        "barechat bc_win_wb123456 no hint here")
+                        "http://10.0.0.7:8448 "
+                        "bc_win_wb123456 no hint here")
     with pytest.raises(S.StepFail, match="password not typed"):
         sc.b_sign_in()
     # the secret goes through "--file -" (stdin); the user login does not
@@ -2134,8 +2295,9 @@ def test_homeserver_host_is_compared_without_scheme_port_or_spaces():
 
 
 @pytest.mark.parametrize("banner", [
-    "barechat Что-то пошло не так. Проверьте адрес и попробуйте снова.",
-    "barechat вход проверьте адрес"])
+    "Домашний сервер https://example.org Что-то пошло не так. "
+    "Проверьте адрес и попробуйте снова.",
+    "Домашний сервер http://10.0.0.7:8448 вход проверьте адрес"])
 def test_signin_banner_about_a_wrong_address_is_an_error_at_once(banner):
     state, detail = S.signin_state("bc_win_wa123456", banner)
     assert state == "error"
@@ -2196,7 +2358,8 @@ def test_b_join_happy_path_clicks_accept_then_room(tmp_path, monkeypatch):
 
 def test_b_join_invite_dialog_is_not_the_room_open(tmp_path, monkeypatch):
     sc, clicks = _join_tail(tmp_path, monkeypatch,
-                            ["x", "scen-1 Отклонить Предпросмотр Принять"])
+                            ["scen-1 Принять", "scen-1 список",
+                             "scen-1 Отклонить Предпросмотр Принять"])
     monkeypatch.setattr(S, "STEP_WAIT", 0)
     with pytest.raises(S.StepFail, match="did not open the room"):
         sc.b_accept_and_open()
@@ -2211,6 +2374,67 @@ def test_b_join_accept_fails_when_the_invite_never_goes(tmp_path,
     assert clicks == [S.B_ACCEPT]
 
 
+def test_b_join_spinner_frame_does_not_vacuously_accept(tmp_path,
+                                                        monkeypatch):
+    # «Чаты (0)» + spinner, no «Принять»: the step fails naming the invite,
+    # it does not click accept and pass the gone check on an empty screen
+    # (the vacuum that failed run 20261128T153525Z at b_room_centre).
+    sc, clicks = _join_tail(tmp_path, monkeypatch, ["Чаты (0) Загрузка"])
+    monkeypatch.setattr(S, "STEP_WAIT", 0)
+    with pytest.raises(S.StepFail, match="invite button never showed"):
+        sc.b_accept_and_open()
+    assert clicks == []
+
+
+def test_b_join_waits_through_first_sync_before_searching(tmp_path,
+                                                          monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = "scen-1"
+    sleeps = []
+    monkeypatch.setattr(S.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(S, "free_display", lambda exists: ":9")
+    monkeypatch.setattr(sc, "find_xvfb", lambda: None)
+    monkeypatch.setattr(S.subprocess, "run", lambda *a, **k: type(
+        "R", (), {"returncode": 0, "stdout": "pid=4242\n"})())
+    monkeypatch.setattr(S, "proc_start", lambda pid: "2026-11-28 00:00:00")
+    monkeypatch.setattr(sc, "b_sign_in", lambda: None)
+    monkeypatch.setattr(sc, "b_accept_and_open", lambda: None)
+    clicks, typed = [], []
+    monkeypatch.setattr(sc, "click_b", clicks.append)
+    monkeypatch.setattr(sc, "type_b", typed.append)
+    sc.frame_b = lambda name: name
+    spin = _lines_tsv((1, 60, "Чаты"), (1, 60, "(0)"))
+    rows = _lines_tsv((1, 60, "Чаты"), (1, 60, "(1)"), (5, 400, "scen-1"))
+    frames = iter([spin, spin, rows])
+    sc.tsv_b = lambda p: next(frames)
+    sc.b_join()
+    assert clicks == [S.B_SEARCH]
+    assert typed == ["scen-1"]
+    assert sleeps == [S.STEP_POLL, S.STEP_POLL, 2.5]
+
+
+def test_b_join_fails_when_the_first_sync_never_finishes(tmp_path,
+                                                         monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = "scen-1"
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    monkeypatch.setattr(S, "free_display", lambda exists: ":9")
+    monkeypatch.setattr(sc, "find_xvfb", lambda: None)
+    monkeypatch.setattr(S.subprocess, "run", lambda *a, **k: type(
+        "R", (), {"returncode": 0, "stdout": "pid=4242\n"})())
+    monkeypatch.setattr(S, "proc_start", lambda pid: "")
+    monkeypatch.setattr(sc, "b_sign_in", lambda: None)
+    clicks = []
+    monkeypatch.setattr(sc, "click_b", clicks.append)
+    sc.frame_b = lambda name: name
+    spin = _lines_tsv((1, 60, "Чаты"), (1, 60, "(0)"))
+    sc.tsv_b = lambda p: spin
+    monkeypatch.setattr(S, "B_SYNC_WAIT", 0)
+    with pytest.raises(S.StepFail, match="did not finish its first sync"):
+        sc.b_join()
+    assert clicks == []
+
+
 def _menu_tsv(*words):
     head = "level\tpage\tblock\tpar\tline\tword\tleft\ttop\twidth\theight\tconf\ttext"
     rows = [f"5\t1\t{b}\t1\t{ln}\t1\t{x}\t{y}\t{w}\t{h}\t90\t{t}"
@@ -2218,14 +2442,17 @@ def _menu_tsv(*words):
     return "\n".join([head] + rows)
 
 
-def _menu_scenario(tmp_path, monkeypatch, tsv):
+def _menu_scenario(tmp_path, monkeypatch, tsvs):
+    """One tesseract answer per OCR call, as a list; the last one repeats."""
     sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
-    clicks, langs = [], []
+    clicks, langs, seen = [], [], []
     sc.click = lambda p: clicks.append(p)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
 
     def fake_run(cmd, **k):
         langs.append(cmd[cmd.index("-l") + 1])
+        tsv = tsvs[min(len(seen), len(tsvs) - 1)]
+        seen.append(tsv)
         return type("R", (), {"stdout": tsv})()
     monkeypatch.setattr(S.subprocess, "run", fake_run)
     from PIL import Image
@@ -2234,23 +2461,55 @@ def _menu_scenario(tmp_path, monkeypatch, tsv):
     return sc, clicks, langs
 
 
+_MENU_FULL = _menu_tsv(("Новая", 1, 1, 2200, 300, 100, 40),
+                       ("группа", 1, 1, 2320, 300, 120, 40),
+                       ("НАСТРОЙКИ", 2, 2, 2200, 900, 200, 40))
+_MENU_CLOSED = _menu_tsv()
+
+
 def test_menu_item_is_clicked_at_the_centre_of_its_label(tmp_path, monkeypatch):
-    tsv = _menu_tsv(("Новая", 1, 1, 2200, 300, 100, 40), ("группа", 1, 1, 2320, 300, 120, 40),
-               ("НАСТРОЙКИ", 2, 2, 2200, 900, 200, 40))
-    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch, tsv)
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [_MENU_FULL, _MENU_CLOSED,
+                                        _MENU_FULL, _MENU_CLOSED])
     sc.click_menu_item("Настройки")
     assert clicks == [S.MENU, (1150, 460)]
-    assert langs == ["rus+eng"]
+    assert langs == ["rus+eng", "rus+eng"]
     sc.click_menu_item("Новая группа")
     assert clicks[-1] == (1160, 160)
 
 
 def test_menu_item_missing_fails_and_clicks_nothing_more(tmp_path, monkeypatch):
     tsv = _menu_tsv(("Обзор", 1, 1, 2200, 300, 100, 40))
-    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch, tsv)
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch, [tsv])
     with pytest.raises(S.StepFail, match="menu item Настройки not found"):
         sc.click_menu_item("Настройки")
     assert clicks == [S.MENU]
+
+
+def test_menu_item_click_not_delivered_fails_after_one_retry(tmp_path,
+                                                             monkeypatch):
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [_MENU_FULL, _MENU_FULL, _MENU_FULL])
+    with pytest.raises(S.StepFail, match="menu item click not delivered"):
+        sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU, (1150, 460), (1150, 460)]
+
+
+def test_menu_item_retry_rescues_a_missed_click(tmp_path, monkeypatch):
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [_MENU_FULL, _MENU_FULL, _MENU_CLOSED])
+    sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU, (1150, 460), (1150, 460)]
+
+
+def test_menu_item_label_elsewhere_is_not_an_open_menu(tmp_path, monkeypatch):
+    # The settings page carries the same word as its title, far from where
+    # the menu had the item: that is the menu closed, not a second chance.
+    moved = _menu_tsv(("НАСТРОЙКИ", 3, 3, 2200, 1300, 200, 40))
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [_MENU_FULL, moved])
+    sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU, (1150, 460)]
 
 
 def _reply_scenario(tmp_path, monkeypatch, peer, after):
@@ -2326,6 +2585,29 @@ def _toolbar(tmp_path, name, arrow=True, emoji=True):
 def test_reply_arrow_found_at_its_centre(tmp_path):
     x, y = S.find_reply_arrow(_toolbar(tmp_path, "a.png"), (358, 352))
     assert abs(x - 411) <= 4 and abs(y - 303) <= 3
+
+
+def _toolbar_wide(tmp_path, name):
+    from PIL import Image, ImageDraw
+    p = _toolbar(tmp_path, name)
+    img = Image.open(p)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((241, 288, 475, 318), 14, fill=(255, 255, 255))
+    for cx, col in zip((259, 290, 321, 352, 382),
+                       [(250, 200, 30), (220, 40, 40), (40, 160, 60),
+                        (240, 130, 20), (150, 60, 180)]):
+        d.rectangle((cx - 10, 293, cx + 10, 313), fill=col)
+    d.polygon([(405, 303), (413, 295), (413, 311)], fill=(40, 40, 40))
+    d.rectangle((413, 301, 418, 305), fill=(40, 40, 40))
+    d.rectangle((429, 296, 441, 310), fill=(40, 40, 40))   # forum
+    d.rectangle((453, 296, 465, 310), fill=(40, 40, 40))   # copy
+    img.save(p)
+    return p
+
+
+def test_reply_arrow_first_icon_when_forum_and_copy_follow(tmp_path):
+    x, y = S.find_reply_arrow(_toolbar_wide(tmp_path, "w.png"), (358, 352))
+    assert abs(x - 411) <= 5 and abs(y - 303) <= 3
 
 
 def test_reply_arrow_none_without_toolbar_or_without_arrow(tmp_path):
@@ -2425,7 +2707,11 @@ def test_a_event_step_passes_on_a_new_event_of_a(tmp_path, monkeypatch, step):
 # ---- sign-in field locator and B reaction chip --
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
-FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+# 29.11: путь к шрифту переопределяется WL_FONT_FILE. На федоре /usr только для
+# чтения и DejaVu нет — без переопределения 20 кейсов падали OSError «cannot open
+# resource», маскируя настоящий регресс (нашла приёмка 4597).
+_DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT_FILE = os.environ.get("WL_FONT_FILE") or _DEJAVU
 needs_ocr = pytest.mark.skipif(
     shutil.which("tesseract") is None or not os.path.exists(FONT_FILE),
     reason="no tesseract or DejaVu font")
@@ -3030,6 +3316,36 @@ def test_chat_list_does_not_press_create_when_the_name_is_not_in_the_field(
     assert ("frame", "03a-group-dialog") not in log
 
 
+def _create_press(tmp_path, monkeypatch, dialog_open):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["scen-123456"])
+    monkeypatch.setattr(S.Scenario, "group_dialog_open", REAL_GROUP_DIALOG_OPEN)
+
+    def fields(p):
+        if dialog_open:
+            return dict(GROUP_BOXES)
+        raise S.StepFail("New Group dialog fields not found on the frame")
+    monkeypatch.setattr(S, "find_group_fields", fields)
+    return sc, shots
+
+
+def test_chat_list_fails_at_once_when_the_dialog_is_still_open_after_create(
+        tmp_path, monkeypatch):
+    sc, shots = _create_press(tmp_path, monkeypatch, True)
+    with pytest.raises(S.StepFail, match="Create press not registered: New "
+                       "Group dialog still open after click.*not created"):
+        sc.chat_list()
+    assert sc.room_attempted is True
+    assert "03-chat-list" not in shots   # no waiting for the list
+
+
+def test_chat_list_goes_on_to_the_list_when_the_dialog_is_gone(
+        tmp_path, monkeypatch):
+    sc, shots = _create_press(tmp_path, monkeypatch, False)
+    sc.chat_list()
+    assert sc.room_attempted is True
+    assert "03-chat-list" in shots
+
+
 def _b_list(tmp_path, monkeypatch, texts, tsvs):
     """B's list after the accept: OCR text and TSV per fresh frame."""
     sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
@@ -3080,7 +3396,7 @@ def test_b_filter_that_stays_on_fails_and_clicks_no_room(
         tmp_path, monkeypatch):
     chip = _menu_tsv(("Очистить", 1, 1, 400, 600, 100, 40))
     sc, clicks = _b_list(tmp_path, monkeypatch,
-                         ["x", "Очистить", "Очистить"], [chip])
+                         ["Принять", "Очистить", "Очистить"], [chip])
     monkeypatch.setattr(S, "STEP_WAIT", 0)
     with pytest.raises(S.StepFail, match="filter was not cleared"):
         sc.b_accept_and_open()
@@ -3514,3 +3830,722 @@ def test_a_grey_bubble_alone_is_not_a_composer(tmp_path):
                                           fill=(217, 217, 217))
     img.save(tmp_path / "b.png")
     assert S.find_composer(str(tmp_path / "b.png")) is None
+
+
+class _Orphan:
+    """An ours-looking sleeper whose parent already exited: not our tree."""
+    def __init__(self, link):
+        out = _sp.run(["sh", "-c", f"{link} 300 >/dev/null 2>&1 & echo $!"],
+                      capture_output=True, text=True, start_new_session=True)
+        self.pid = int(out.stdout.strip())
+
+    def kill(self):
+        try:
+            os.kill(self.pid, 9)
+        except OSError:
+            pass
+
+
+def _ours_sleeper(tmp_path, detached):
+    link = tmp_path / "flutter_tester"
+    if not link.exists():
+        link.symlink_to("/bin/sleep")
+    if detached:
+        return _Orphan(link)
+    return _sp.Popen([str(link), "300"])
+
+
+def _real_leftover(sc):
+    sc.leftover = lambda *a: S.Scenario.leftover(sc, *a)
+
+
+def test_foreign_ours_looking_process_does_not_fail_cleanup(tmp_path,
+                                                            monkeypatch):
+    sc = _hostscn(tmp_path, monkeypatch, [], [("a", lambda: None)])
+    _real_leftover(sc)
+    box = []
+    sc.steps = lambda: [("a", lambda: box.append(
+        _ours_sleeper(tmp_path, True)))]
+    try:
+        line, rc = sc.execute()
+        assert box and _bare(line).startswith("SCENARIO: OK"), line
+        assert rc == 0
+    finally:
+        for p in box:
+            p.kill()
+
+
+def test_ours_looking_survivor_in_our_tree_fails_cleanup(tmp_path,
+                                                         monkeypatch):
+    sc = _hostscn(tmp_path, monkeypatch, [], [("a", lambda: None)])
+    _real_leftover(sc)
+    box = []
+    sc.steps = lambda: [("a", lambda: box.append(
+        _ours_sleeper(tmp_path, False)))]
+    try:
+        line, rc = sc.execute()
+        assert _bare(line) == f"SCENARIO: FAIL cleanup host {box[0].pid}"
+        assert rc == 1
+    finally:
+        for p in box:
+            p.kill()
+
+
+def test_owned_pid_alive_at_end_check_fails_even_outside_the_tree(
+        tmp_path, monkeypatch):
+    p = _ours_sleeper(tmp_path, True)
+    sc = _hostscn(tmp_path, monkeypatch, [p], [("a", lambda: None)])
+    monkeypatch.setattr(S, "stop_recorded", lambda owned: [])
+    try:
+        sc.cleanup_left = ""
+        sc.end_check()
+        assert sc.cleanup_left == f"host {p.pid}"
+    finally:
+        p.kill()
+
+
+# --- Cyrillic words are looked for with the Russian pack -------------------
+def _rus_only_ocr(phrase, langs):
+    """A fake OCR that reads the phrase only when asked with a rus language."""
+    def fake(p, box=None, scale=2, lang="eng"):
+        langs.append(lang)
+        return phrase if "rus" in lang else ""
+    return fake
+
+
+def test_withdraw_view_reports_the_russian_deleted_bubble_on_a_and_b(
+        tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    langs = []
+    monkeypatch.setattr(S, "ocr", _rus_only_ocr("сообщение удалено", langs))
+    out = sc.withdraw_view_problems("t", _wframe(tmp_path, "a.png"),
+                                    _wframe(tmp_path, "b.png"), chips=False)
+    assert any("bubble on A" in x for x in out)
+    assert any("bubble on B" in x for x in out)
+    assert langs and all("rus" in x for x in langs)
+
+
+def test_withdraw_view_reports_nothing_for_a_frame_without_the_words(
+        tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    monkeypatch.setattr(S, "ocr", _rus_only_ocr("привет всем", []))
+    out = sc.withdraw_view_problems("t", _wframe(tmp_path, "a.png"),
+                                    _wframe(tmp_path, "b.png"), chips=False)
+    assert not [x for x in out if "bubble" in x]
+
+
+def test_withdraw_fails_on_a_russian_hang_window(tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    monkeypatch.setattr(S, "ocr", _rus_only_ocr("приложение не отвечает", []))
+    with pytest.raises(S.StepFail, match=r"\(b\).*hang or error"):
+        sc.e2ee_reaction_withdraw()
+
+
+def test_withdraw_does_not_fail_on_text_without_hang_words(tmp_path,
+                                                           monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    monkeypatch.setattr(S, "ocr", _rus_only_ocr("привет всем", []))
+    sc.e2ee_reaction_withdraw()
+
+
+def test_a_sign_in_error_in_russian_is_read_with_the_russian_pack(
+        tmp_path, monkeypatch):
+    sc = _wscenario(tmp_path, monkeypatch)
+    langs = []
+    monkeypatch.setattr(S, "ocr", _rus_only_ocr(
+        "http://10.0.0.7:8448 неверный пароль", langs))
+    assert S.signin_state("u", sc.body_a("x.png"))[0] == "error"
+    assert langs == ["rus+eng"]
+
+
+def _app_log_scenario(tmp_path, monkeypatch, files):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    monkeypatch.setenv("BC_GUEST_TMP", "C:\\gt")
+
+    def read(path):
+        name = path.rsplit("\\", 1)[-1]
+        if name not in files:
+            import guest_agent
+            raise guest_agent.GuestError(f"read {path}: no such file")
+        return files[name]
+    sc.read_guest = read
+    sc.launches = 1   # one launch of this cycle: its files are _lf(sc, 1, ...)
+    return sc
+
+
+def _lf(sc, n, kind):
+    return f"barechat-app-{sc.run}_{n}-{kind}.txt"
+
+
+def _boom():
+    raise S.StepFail("room not in list")
+
+
+def _app_log_scenario_n(tmp_path, monkeypatch, make_files):
+    sc = _app_log_scenario(tmp_path, monkeypatch, {})
+    files = make_files(sc)
+    def read(path):
+        name = path.rsplit("\\", 1)[-1]
+        if name not in files:
+            import guest_agent
+            raise guest_agent.GuestError(f"read {path}: no such file")
+        return files[name]
+    sc.read_guest = read
+    return sc
+
+
+def test_app_log_lands_in_run_dir_on_fail(tmp_path, monkeypatch):
+    sc = _app_log_scenario_n(tmp_path, monkeypatch, lambda sc: {
+        _lf(sc, 1, "stdout"): b"sync merge1 room ok\n",
+        _lf(sc, 1, "stderr"): b"warn x\n"})
+    line, rc = _run(sc, [("chat_list", _boom)])
+    assert rc == 1
+    text = open(os.path.join(sc.out, "app.log"), encoding="utf-8").read()
+    assert "sync merge1 room ok" in text and "warn x" in text
+
+
+def test_app_log_masks_logins(tmp_path, monkeypatch):
+    sc = _app_log_scenario_n(tmp_path, monkeypatch, lambda sc: {
+        _lf(sc, 1, "stdout"):
+            b"login bc_win_wa1 and bc_alice_x9 and be_bob_7\n",
+        _lf(sc, 1, "stderr"): b""})
+    _run(sc, [("chat_list", _boom)])
+    text = open(os.path.join(sc.out, "app.log"), encoding="utf-8").read()
+    assert "bc_win_wa1" not in text and "bc_alice_x9" not in text
+    assert "be_bob_7" not in text
+    assert "<login>" in text and "<L>" in text
+
+
+def test_missing_guest_app_log_is_named_and_does_not_crash(tmp_path,
+                                                           monkeypatch):
+    sc = _app_log_scenario(tmp_path, monkeypatch, {})
+    line, rc = _run(sc, [("chat_list", _boom)])
+    assert rc == 1 and "FAIL step=chat_list" in line
+    log = open(sc.log, encoding="utf-8").read()
+    assert _lf(sc, 1, "stdout") + " could not be read" in log
+    assert _lf(sc, 1, "stderr") + " could not be read" in log
+
+
+def _launching_scenario(tmp_path, monkeypatch, guest_files):
+    """start_app through the real step code with a fake guest_launch tool:
+    each launch writes its lines into the guest file named by --log-tag."""
+    sc = _app_log_scenario(tmp_path, monkeypatch, {})
+    sc.launches = 0
+    sc.cfg["STAND_WIN_EXE_DIR"] = "C:\\app"
+    texts = iter(["first launch line\n", "restart launch line\n"])
+
+    def tool(script, *args, **kw):
+        a = list(map(str, args))
+        tag = a[a.index("--log-tag") + 1] if "--log-tag" in a else ""
+        name = f"barechat-app-{tag}-stdout.txt" if tag \
+            else "barechat-app-stdout.txt"
+        guest_files[name] = next(texts).encode()
+        return "OK"
+    sc.tool = tool
+    def read(path):
+        name = path.rsplit("\\", 1)[-1]
+        if name not in guest_files:
+            import guest_agent
+            raise guest_agent.GuestError(f"read {path}: no such file")
+        return guest_files[name]
+    sc.read_guest = read
+    return sc
+
+
+def test_pulled_log_of_a_cycle_with_a_restart_has_the_restart_launch(
+        tmp_path, monkeypatch):
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    files = {}
+    sc = _launching_scenario(tmp_path, monkeypatch, files)
+    line, rc = _run(sc, [("login", sc.start_app), ("restart", sc.start_app),
+                         ("restart_history", _boom)])
+    assert rc == 1
+    text = open(os.path.join(sc.out, "app.log"), encoding="utf-8").read()
+    assert "first launch line" in text and "restart launch line" in text
+    assert text.index("first launch line") < text.index("restart launch line")
+
+
+def test_stale_guest_files_of_an_earlier_cycle_are_not_pulled(tmp_path,
+                                                              monkeypatch):
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    files = {"barechat-app-stdout.txt": b"STALE old fixed name\n",
+             "barechat-app-stderr.txt": b"STALE old fixed err\n",
+             "barechat-app-000001_1-stdout.txt": b"STALE earlier cycle\n"}
+    sc = _launching_scenario(tmp_path, monkeypatch, files)
+    line, rc = _run(sc, [("login", sc.start_app), ("restart", sc.start_app),
+                         ("restart_history", _boom)])
+    text = open(os.path.join(sc.out, "app.log"), encoding="utf-8").read()
+    assert "restart launch line" in text and "STALE" not in text
+
+
+# -- the run leaves and forgets its own room, on pass and on failure ---------
+class FakeHs:
+    """The client API as a table of rooms; every call is recorded."""
+
+    def __init__(self, break_leave=False):
+        self.calls = []
+        self.break_leave = break_leave
+        self.t0_ms = int(S.time.time() * 1000)
+        self.rooms = {   # id -> (name, creation ms)
+            "!old:x": ("scen-OWN", self.t0_ms - 86400000),   # same name, earlier day
+            "!own:x": ("scen-OWN", self.t0_ms),
+            "!other:x": ("elsewhere", self.t0_ms)}
+
+    def api(self, method, path, token=None, body=None):
+        self.calls.append((method, path))
+        if path == "/login":
+            return {"access_token": "tok-" + body["identifier"]["user"]}
+        if path == "/joined_rooms":
+            return {"joined_rooms": list(self.rooms)}
+        if path.endswith("/state"):
+            rid = path.split("/rooms/")[1].rsplit("/state", 1)[0].replace("%21", "!").replace("%3A", ":")
+            name, ts = self.rooms[rid]
+            return [{"type": "m.room.name", "content": {"name": name}},
+                    {"type": "m.room.create", "origin_server_ts": ts, "content": {}}]
+        if path.endswith("/leave") and self.break_leave:
+            raise OSError("HTTP Error 500")
+        return {}
+
+    def room_calls(self):
+        return [c for c in self.calls if c[1].endswith(("/leave", "/forget"))]
+
+
+def _room_run(tmp_path, monkeypatch, hs, steps, attempted=True):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = "scen-OWN"
+    sc.room_attempted = attempted
+    sc.api = hs.api
+    sc.secret = lambda suffix: "pw"
+    return sc, _run(sc, steps)
+
+
+def _ok_step():
+    return None
+
+
+def _boom():
+    raise S.StepFail("B did not show it")
+
+
+def test_room_is_left_and_forgotten_by_both_accounts_after_a_pass(tmp_path, monkeypatch):
+    hs = FakeHs()
+    sc, (line, rc) = _room_run(tmp_path, monkeypatch, hs, [("ok", _ok_step)])
+    assert (_bare(line), rc) == ("SCENARIO: OK steps=1", 0)
+    assert hs.room_calls() == [("POST", "/rooms/%21own%3Ax/leave"), ("POST", "/rooms/%21own%3Ax/forget")] * 2
+
+
+def test_room_is_left_and_forgotten_after_a_failure_too(tmp_path, monkeypatch):
+    hs = FakeHs()
+    sc, (line, rc) = _room_run(tmp_path, monkeypatch, hs, [("boom", _boom)])
+    assert (_bare(line), rc) == ("SCENARIO: FAIL step=boom B did not show it", 1)
+    assert len(hs.room_calls()) == 4
+
+
+def test_only_this_runs_room_id_is_ever_left(tmp_path, monkeypatch):
+    hs = FakeHs()
+    _room_run(tmp_path, monkeypatch, hs, [("ok", _ok_step)])
+    assert {c[1].split("/")[2] for c in hs.room_calls()} == {"%21own%3Ax"}
+
+
+def test_failing_leave_keeps_the_verdict_and_records_one_row(tmp_path, monkeypatch):
+    hs = FakeHs(break_leave=True)
+    sc, (line, rc) = _room_run(tmp_path, monkeypatch, hs, [("ok", _ok_step)])
+    assert (_bare(line), rc) == ("SCENARIO: OK steps=1", 0)
+    rows = [r for r in sc.rows if r[0] == S.ROOM_CLEANUP_STEP]
+    assert [r[1] for r in rows] == ["FAIL"]
+    log = open(sc.log).read()
+    assert "room not fully left" in log and "tok-" not in log
+
+
+def test_no_room_requested_means_no_leave_calls(tmp_path, monkeypatch):
+    hs = FakeHs()
+    _room_run(tmp_path, monkeypatch, hs, [("ok", _ok_step)], attempted=False)
+    assert hs.calls == []
+
+
+# The rus+eng OCR read the typed "anna" as Cyrillic "аппа"
+@pytest.mark.parametrize("user,text,ok", [
+    ("anna", "аппа", True),
+    ("anna", "АППА", True),
+    ("anna", "", False),
+    ("anna", "ilya", False),
+    ("anna", "anne", False),
+    ("bc_win_wb123456", "man be_win_wb123456 naponb", True),
+    ("bc_win_wb123456", "man be_win_wb123457 naponb", False),
+])
+def test_login_in_text_cyrillic_homoglyphs(user, text, ok):
+    assert S.login_in_text(user, text) is ok
+
+
+# ---- password mask check between typing and Enter ----
+
+def _mask_png(path, n, merged=False):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), "white")
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = OLD_LOGIN_PASSWORD_BOX
+    y = y1 - 12
+    for i in range(n):
+        x = x0 + 24 + i * (7 if merged else 14)
+        d.ellipse((x, y - 3, x + 7, y + 4), fill="black")
+    img.save(path)
+
+
+def _a_login_masks(tmp_path, monkeypatch, n, merged=False, after=None):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    typed = str(tmp_path / "typed.png")
+    _mask_png(typed, n, merged)
+    sc.frame_a = lambda name: typed if name == "01e-pass-typed" else name
+    sc.last_frame = typed
+    if after is not None:
+        later = str(tmp_path / "later.png")
+        _mask_png(later, after)
+        sc.last_frame = later
+    notes = []
+    sc.say = notes.append
+    return sc, calls, notes
+
+
+def _enter_pressed(calls):
+    return ("key", "Enter") in [c[0] for c in calls]
+
+
+def test_a_typed_but_empty_password_fails_before_enter(tmp_path, monkeypatch):
+    sc, calls, notes = _a_login_masks(tmp_path, monkeypatch, 0)
+    with pytest.raises(S.StepFail, match=r"password not in field: 0 masks, "
+                                         r"expected 15"):
+        sc.login()
+    assert not _enter_pressed(calls)
+
+
+def test_a_typed_and_filled_password_proceeds_to_enter(tmp_path, monkeypatch):
+    sc, calls, notes = _a_login_masks(tmp_path, monkeypatch, 15)
+    try:
+        sc.login()
+    except S.StepFail as exc:
+        assert "not in field" not in str(exc)
+    assert _enter_pressed(calls)
+    assert "password masks in field: 15, expected 15" in notes
+
+
+def test_a_uncertain_mask_count_proceeds_as_unknown(tmp_path, monkeypatch):
+    sc, calls, notes = _a_login_masks(tmp_path, monkeypatch, 12, merged=True)
+    try:
+        sc.login()
+    except S.StepFail as exc:
+        assert "not in field" not in str(exc)
+    assert _enter_pressed(calls)
+    assert "password masks in field: unknown, expected 15" in notes
+
+
+def test_a_secret_never_in_notes_or_messages(tmp_path, monkeypatch):
+    sc, calls, notes = _a_login_masks(tmp_path, monkeypatch, 0)
+    with pytest.raises(S.StepFail) as exc:
+        sc.login()
+    assert FAKE_SECRET not in str(exc.value) + " ".join(notes)
+
+
+def test_signin_timeout_names_an_emptied_password_field(tmp_path, monkeypatch):
+    sc, notes, grab = _await(tmp_path, monkeypatch, [FORM])
+    png = str(tmp_path / "e.png")
+    _mask_png(png, 0)
+    with pytest.raises(S.StepFail, match="password field emptied after Enter"):
+        sc.await_signin("wa_tester1", grab,
+                        masks=lambda: S.count_masks(png, OLD_LOGIN_PASSWORD_BOX))
+
+
+def test_signin_timeout_names_a_still_filled_password_field(
+        tmp_path, monkeypatch):
+    sc, notes, grab = _await(tmp_path, monkeypatch, [FORM])
+    png = str(tmp_path / "f.png")
+    _mask_png(png, 15)
+    with pytest.raises(S.StepFail, match=r"password still filled \(15 masks\)"):
+        sc.await_signin("wa_tester1", grab,
+                        masks=lambda: S.count_masks(png, OLD_LOGIN_PASSWORD_BOX))
+
+
+def _send_b_scn(tmp_path, monkeypatch, readback):
+    sc = S.Scenario.__new__(S.Scenario)
+    sc.cfg = {"sync_wait": 1}
+    calls = []
+    # the readiness gate is the previous test's subject; here it is recorded
+    # so the order "ready before typing" can be asserted
+    sc.wait_b_room_ready = lambda prefix: calls.append(("ready", prefix))
+    sc.click_b = lambda pt: calls.append(("click", pt))
+    sc.type_b = lambda text: calls.append(("type", text))
+    sc.xdo = lambda *a, **k: calls.append(("xdo",) + a)
+    sc.frame_b = lambda name: calls.append(("frame", name)) or name
+    monkeypatch.setattr(S, "ocr", lambda path, box=None, *a, **k: readback)
+    monkeypatch.setattr(S, "FIELD_FOCUS_SETTLE", 0)
+    return sc, calls
+
+
+def test_send_b_clicks_the_send_button_when_the_composer_holds_the_full_text(
+        tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch, "hello from B")
+    REAL_SEND_B(sc, "hello from B")
+    assert ("frame", "07-b-typed") in calls
+    assert S.B_SEND in [c[1] for c in calls if c[0] == "click"]
+    assert ("xdo", "key", "Return") not in calls
+    # B's timeline must be ready before anything is typed into the composer
+    assert calls.index(("ready", "07")) < calls.index(("type", "hello from B"))
+
+
+def test_send_b_sends_nothing_on_a_truncated_composer(
+        tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch, "he")
+    with pytest.raises(S.StepFail, match=r"B composer holds 'he', expected "
+                       r"'hello from B' before send"):
+        REAL_SEND_B(sc, "hello from B", prefix="13")
+    assert ("frame", "13-b-typed") in calls
+    assert S.B_SEND not in [c[1] for c in calls if c[0] == "click"]
+    assert ("xdo", "key", "Return") not in calls
+    assert [c for c in calls if c[0] == "type"] == [("type", "hello from B")]
+
+
+def test_send_b_reads_ascii_text_back_with_the_english_model(
+        tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch, "hello from B")
+    langs = []
+    monkeypatch.setattr(S, "ocr", lambda path, box=None, *a, **k:
+                        langs.append(k.get("lang")) or "hello from B")
+    REAL_SEND_B(sc, "hello from B")
+    assert langs == ["eng"]
+
+
+def test_send_b_accepts_a_cyrillic_confusable_readback(tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch,
+                            "hello from в hello from в")
+    REAL_SEND_B(sc, "hello from B")
+    assert S.B_SEND in [c[1] for c in calls if c[0] == "click"]
+
+
+def test_send_b_still_fails_on_a_truncated_readback_with_confusables(
+        tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch, "he")
+    with pytest.raises(S.StepFail):
+        REAL_SEND_B(sc, "hello from B")
+    assert S.B_SEND not in [c[1] for c in calls if c[0] == "click"]
+    assert ("xdo", "key", "Return") not in calls
+
+
+def test_room_name_differs_for_the_same_time_on_different_days():
+    day1 = time.strptime("2026-11-20 12:34:56", "%Y-%m-%d %H:%M:%S")
+    day2 = time.strptime("2026-11-26 12:34:56", "%Y-%m-%d %H:%M:%S")
+    assert S.scenario_room_name(day1) != S.scenario_room_name(day2)
+
+
+def test_room_name_is_one_token_found_and_not_confused_with_older_day():
+    now = time.strptime("2026-11-26 12:34:56", "%Y-%m-%d %H:%M:%S")
+    old = time.strptime("2026-11-20 12:34:56", "%Y-%m-%d %H:%M:%S")
+    name, other = S.scenario_room_name(now), S.scenario_room_name(old)
+    assert len(name.split()) == 1 and name.startswith("scen-")
+    assert name[len("scen-"):].isdigit()
+    tsv = _tsv((100, 20, "other"), (300, 40, other))
+    assert S.row_y_from_tsv(tsv, name) is None
+    assert S.room_title_centre(tsv, name, min_y=0) is None
+    tsv = _tsv((100, 20, "other"), (300, 40, other), (500, 40, name))
+    assert S.row_y_from_tsv(tsv, name) == (500 + 40 // 2) // 2
+    assert S.room_title_centre(tsv, name, min_y=0) is not None
+
+
+# -- recv_ba guards on the real frames of the red run (masked fixtures) --------
+# Fixtures under testdata/ are the frames of run 20261127T193809Z's recv_ba
+# failure with the room number painted over (scen-123456); tesseract must be
+# present: a missing one FAILS, it is never a skip.
+EVIDENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "testdata")
+
+
+def _recv_sc(tmp_path, monkeypatch, chunks=None, frames=None):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = "scen-123456"
+    sc.ub = "b1"
+    sc.domain = "localhost"
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    seq = list(chunks or [])
+    sc.b_messages = lambda: seq.pop(0) if len(seq) > 1 else seq[0]
+    if frames:
+        sc.frame_a = lambda name: frames[0]
+        sc.frame_b = lambda name: frames[1]
+    return sc
+
+
+def _need_tesseract():
+    assert shutil.which("tesseract") is not None, "tesseract is missing"
+
+
+def test_require_room_a_passes_while_a_shows_the_scenario_room(
+        tmp_path, monkeypatch):
+    _need_tesseract()
+    sc = _recv_sc(tmp_path, monkeypatch,
+                  frames=(os.path.join(EVIDENCE, "a_room_chat.png"), None))
+    sc.require_room_a("07a")
+
+
+def test_require_room_a_fails_when_a_sat_on_room_settings(
+        tmp_path, monkeypatch):
+    _need_tesseract()
+    sc = _recv_sc(tmp_path, monkeypatch,
+                  frames=(os.path.join(EVIDENCE, "a_room_settings.png"), None))
+    with pytest.raises(S.StepFail, match="A left the scenario room"):
+        sc.require_room_a("07a", when="recv_ba")
+
+
+def test_wait_b_room_ready_fails_while_the_timeline_spinner_stands(
+        tmp_path, monkeypatch):
+    _need_tesseract()
+    sc = _recv_sc(tmp_path, monkeypatch)
+    sc.frame_b = lambda name: os.path.join(EVIDENCE, "b_timeline_loading.png")
+    with pytest.raises(S.StepFail, match="timeline still loading"):
+        sc.wait_b_room_ready("07")
+
+
+def test_await_b_event_passes_when_a_new_event_of_b_lands(
+        tmp_path, monkeypatch):
+    sc = _recv_sc(tmp_path, monkeypatch, chunks=[
+        [],
+        [{"event_id": "e2", "sender": "@bc_win_b1:localhost"}],
+    ])
+    sc.await_b_event(["e1"], "B's first message")
+
+
+def test_await_b_event_fails_when_no_new_event_of_b_arrives(
+        tmp_path, monkeypatch):
+    sc = _recv_sc(tmp_path, monkeypatch, chunks=[
+        [{"event_id": "e1", "sender": "@bc_win_b1:localhost"}],
+    ])
+    with pytest.raises(S.StepFail, match="did not leave side B"):
+        sc.await_b_event(["e1"], "B's first message")
+
+
+def test_recv_ba_names_a_leaving_the_room_not_a_missing_message(
+        tmp_path, monkeypatch):
+    """The step's guard: A sat on Room settings during the red run's recv_ba
+    (frame a_room_settings.png) and the old step blamed a missing message."""
+    _need_tesseract()
+    sc = _recv_sc(tmp_path, monkeypatch, chunks=[
+        [{"event_id": "e2", "sender": "@bc_win_b1:localhost"}],
+    ], frames=(os.path.join(EVIDENCE, "a_room_settings.png"), None))
+    sc.room_event_ids = lambda: ["e1"]
+    sc.send_b = lambda text: None
+    with pytest.raises(S.StepFail,
+                       match="A left the scenario room during recv_ba"):
+        sc.recv_ba()
+# -- first-sync state of side B's list: «Чаты (N)» + spinner, no rows ----------
+SPINNER_FRAME = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "testdata", "b_chats0_spinner.png")
+
+
+def test_real_chats0_spinner_frame_is_syncing_not_a_missing_row():
+    """Real frame of side B (1280x800): header Chats (0), a spinner, no rows.
+    Real tesseract is required: a missing one FAILS, it is never a skip."""
+    assert shutil.which("tesseract") is not None, "tesseract is missing"
+    tsv = S.tsv_of(SPINNER_FRAME)
+    assert S.list_syncing(tsv)
+    assert S.room_title_centre(tsv, "scen-1") is None
+    assert not S.list_ready(tsv)
+
+
+def test_list_with_rows_or_without_header_is_not_syncing():
+    head = (1, 60, "Чаты"), (1, 60, "(0)")
+    assert S.list_syncing(_lines_tsv(*head))
+    assert S.list_syncing(_lines_tsv((1, 60, "Chats"), (1, 60, "(12)")))
+    assert not S.list_syncing(_lines_tsv(*head, (5, 400, "scen-1")))
+    assert not S.list_syncing(_lines_tsv((1, 60, "Чаты")))
+    assert not S.list_syncing(_lines_tsv(*SEARCH_TSV))
+
+
+def test_list_ready_requires_header_and_a_row_below_it():
+    head = (1, 60, "Чаты"), (1, 60, "(0)")
+    assert not S.list_ready(_lines_tsv(*head))
+    assert S.list_ready(_lines_tsv(*head, (5, 400, "scen-1")))
+    # rows without the header: the form is still leaving, not a list
+    assert not S.list_ready(_lines_tsv((5, 400, "scen-1")))
+    assert not S.list_ready(_lines_tsv())
+
+
+def _sync_scenario(tmp_path, monkeypatch, frames):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.room = "scen-1"
+    sleeps = []
+    monkeypatch.setattr(S.time, "sleep", lambda s: sleeps.append(s))
+    sc.frame_b = lambda name: "f.png"
+    it = iter(frames)
+    sc.tsv_b = lambda p: next(it)
+    return sc, sleeps
+
+
+def test_b_room_centre_waits_through_first_sync_then_finds_the_row(
+        tmp_path, monkeypatch):
+    spin = _lines_tsv((1, 60, "Чаты"), (1, 60, "(0)"))
+    rows = _lines_tsv((1, 60, "Чаты"), (1, 60, "(1)"), (5, 400, "scen-1"))
+    sc, sleeps = _sync_scenario(tmp_path, monkeypatch, [spin, spin, rows])
+    assert sc.b_room_centre() is not None
+    assert sleeps == [S.STEP_POLL, S.STEP_POLL]
+
+
+def test_b_room_centre_fails_naming_the_state_after_the_deadline(
+        tmp_path, monkeypatch):
+    spin = _lines_tsv((1, 60, "Чаты"), (1, 60, "(0)"))
+    sc, sleeps = _sync_scenario(tmp_path, monkeypatch, [spin] * 100)
+    with pytest.raises(S.StepFail,
+                       match=f"still first-sync spinner after {S.STEP_WAIT}s"):
+        sc.b_room_centre()
+    assert sum(sleeps) == S.STEP_WAIT
+
+
+def test_sweep_script_removes_by_prefix_and_counts():
+    script = S.fw_sweep_script("bc-scn-")
+    assert "Get-NetFirewallRule -DisplayName 'bc-scn-*'" in script
+    assert "Remove-NetFirewallRule" in script
+    assert "rules=" in script
+    assert "'it''s-*'" in S.fw_sweep_script("it's-")
+
+
+class SweepGuest:
+    """Guest with a stale rule; records the order of ps and launch calls."""
+
+    def __init__(self, sweep_leaves=0):
+        self.rules = {"bc-scn-old-1"}
+        self.sweep_leaves = sweep_leaves
+        self.events = []
+
+    def ps(self, script):
+        if "-Filter 'input*'" in script:   # the password-file look
+            return 0, "CHECKED\n"
+        if "bc-scn-*" not in script:
+            return 0, "rules=0\n"
+        self.events.append("sweep")
+        self.rules = {r for r in self.rules if not r.startswith("bc-scn-")}
+        return 0, f"rules={self.sweep_leaves}\n"
+
+
+def _sweep_reset(tmp_path, monkeypatch, guest):
+    sc = _scenario(tmp_path, guest, monkeypatch)
+    sc.ps = guest.ps
+    sc.gi = lambda *a, **k: guest.events.append("close")
+    sc.tool = lambda script, *a, **k: guest.events.append(script)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return _run(sc, [("reset_app", sc.reset_app)])
+
+
+def test_reset_sweeps_a_stale_rule_before_anything_launches(tmp_path,
+                                                            monkeypatch):
+    guest = SweepGuest()
+    line, rc = _sweep_reset(tmp_path, monkeypatch, guest)
+    assert rc == 0, line
+    assert guest.events[:3] == ["sweep", "close", "guest_reset_app.py"]
+    assert guest.rules == set()
+    assert "guest_launch.py" not in guest.events[:3]
+
+
+def test_reset_fails_when_a_stale_rule_survives_the_sweep(tmp_path,
+                                                          monkeypatch):
+    guest = SweepGuest(sweep_leaves=1)
+    line, rc = _sweep_reset(tmp_path, monkeypatch, guest)
+    assert rc == 1 and "step=reset_app" in line
+    assert "a stale block rule of an earlier run" in line
+    assert guest.events[0] == "sweep"
+    assert "guest_reset_app.py" not in guest.events   # no reset, no launch
+    assert "guest_launch.py" not in guest.events

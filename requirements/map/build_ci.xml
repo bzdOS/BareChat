@@ -44,4 +44,11 @@
     <issue ID="#2748" reason="Internal build infrastructure feature: developer tooling enhancement for self-contained web build"/>
     <issue ID="#2877" reason="Internal developer tooling: VS Code environment specific compilation failure"/>
   </build_ci_noise>
+  <android_arm64_build_runs_on_phone_req ID="REQ-BUILD-004" ISSUES="0" OPEN="0">
+    <actor>A user with a real Android phone</actor>
+    <action>installs the arm64-v8a APK produced by the automated build</action>
+    <goal>the app installs, starts, accepts a password login, and sends and receives a message on that phone</goal>
+    <verify>Install the arm64-v8a APK on a real phone, log in with a password, send a message and receive one back.</verify>
+    <issues>BareChat</issues>
+  <user_summary>The Android build from the automated pipeline installs and works on a real phone.</user_summary></android_arm64_build_runs_on_phone_req>
 </build_ci_area>

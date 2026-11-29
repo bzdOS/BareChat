@@ -10,6 +10,7 @@
 # END_WL_PEER
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -73,6 +74,53 @@ def cmd_logout(tokfile):
         print("logout failed http=%s" % st)
         return 1
     print("logged out")
+    return 0
+
+
+def cmd_leave(tokfile, room):
+    """Leave, then forget, exactly the one room id given. A failed leave is not
+    followed by a forget."""
+    if not os.path.isfile(tokfile):
+        print("no token")
+        return 1
+    tok = token_of(tokfile)
+    st, _ = call("POST", "/_matrix/client/v3/rooms/%s/leave" % q(room), tok, {})
+    if st != 200:
+        print("leave failed http=%s" % st)
+        return 1
+    st, _ = call("POST", "/_matrix/client/v3/rooms/%s/forget" % q(room), tok, {})
+    if st != 200:
+        print("forget failed http=%s" % st)
+        return 1
+    print("left and forgot")
+    return 0
+
+
+LIST_NAME = re.compile(r"^(scen|scn)-")
+
+
+def cmd_list_stale(tokfile, label="?"):
+    """Read only: one line per joined room whose name starts scen- or scn-:
+    '<label> <name> last_event=<UTC time>'. Only GET requests are made."""
+    tok = token_of(tokfile)
+    st, js = call("GET", "/_matrix/client/v3/joined_rooms", tok)
+    if st != 200:
+        print("list failed http=%s" % st)
+        return 1
+    n = 0
+    for rid in js.get("joined_rooms", []):
+        st, state = call("GET", "/_matrix/client/v3/rooms/%s/state" % q(rid), tok)
+        name = next((e.get("content", {}).get("name") for e in (state if st == 200 and isinstance(state, list) else [])
+                     if e.get("type") == "m.room.name"), None)
+        if not LIST_NAME.match(name or ""):
+            continue
+        st, msgs = call("GET", "/_matrix/client/v3/rooms/%s/messages?dir=b&limit=1" % q(rid), tok)
+        chunk = msgs.get("chunk", []) if st == 200 else []
+        ts = chunk[0].get("origin_server_ts") if chunk else None
+        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts / 1000)) if ts else "unknown"
+        print("%s %s last_event=%s" % (label, name, when))
+        n += 1
+    print("%s rooms=%d" % (label, n))
     return 0
 
 
@@ -185,6 +233,24 @@ def cmd_joined(tokfile, room, user, secs):
         time.sleep(2)
 
 
+STALE_NAME = re.compile(r"^(scn|lite)-[0-9]+$")
+
+
+def select_stale(rooms, keep):
+    """rooms: (room_id, name, membership) triples. Returns the (room_id, name) pairs to decline:
+    pending invites whose name is scn-<digits> or lite-<digits> and is not the room named keep."""
+    return [(rid, name) for rid, name, mem in rooms
+            if mem == "invite" and name != keep and STALE_NAME.match(name or "")]
+
+
+def cmd_select_stale(keep):
+    """Test hook: tab-separated room_id, name, membership lines on stdin; prints the room ids to decline."""
+    rows = [tuple((ln.rstrip("\n").split("\t") + ["", ""])[:3]) for ln in sys.stdin if ln.strip()]
+    for rid, _name in select_stale(rows, keep):
+        print(rid)
+    return 0
+
+
 def cmd_decline_old(tokfile, keep):
     """Leave every pending invite to a room named scn-* or lite-* except the room named keep."""
     tok = token_of(tokfile)
@@ -194,15 +260,14 @@ def cmd_decline_old(tokfile, keep):
         st, js = call("GET", "/_matrix/client/v3/sync?timeout=0&filter=" + q(flt), tok, timeout=60)
         if st != 200:
             return None
-        out = []
+        rows = []
         for rid, info in (js.get("rooms", {}).get("invite", {}) or {}).items():
             name = ""
             for ev in info.get("invite_state", {}).get("events", []):
                 if ev.get("type") == "m.room.name":
                     name = ev.get("content", {}).get("name", "") or ""
-            if name != keep and name.startswith(("scn-", "lite-")):
-                out.append((rid, name))
-        return out
+            rows.append((rid, name, "invite"))
+        return select_stale(rows, keep)
     done = 0
     for _ in range(3):
         found = stale()
@@ -217,6 +282,7 @@ def cmd_decline_old(tokfile, keep):
                 print("decline failed http=%s" % st)
                 return 1
             done += 1
+            print("declined invite to %s" % _name, file=sys.stderr)
     # the count is only believed after a fresh sync shows no scn-/lite- invite left
     left = stale()
     if left is None:
@@ -230,14 +296,16 @@ def cmd_decline_old(tokfile, keep):
 
 
 def main(argv):
+    if len(argv) == 3 and argv[1] == "select-stale":
+        return cmd_select_stale(argv[2])
     if not BASE or len(argv) < 2:
-        print("usage: WL_HS_URL=<url> wl_peer.py login|create|send|wait|enc|joined|raw|redact|decline-old ...")
+        print("usage: WL_HS_URL=<url> wl_peer.py login|create|send|wait|enc|joined|raw|redact|decline-old|leave ...")
         return 2
     c, a = argv[1], argv[2:]
     table = {"login": (cmd_login, 2), "create": (cmd_create, 2), "send": (cmd_send, 3),
              "wait": (cmd_wait, 4), "enc": (cmd_enc, 2), "joined": (cmd_joined, 4),
              "raw": (cmd_raw, 3), "redact": (cmd_redact, 3), "decline-old": (cmd_decline_old, 2),
-             "logout": (cmd_logout, 1)}
+             "logout": (cmd_logout, 1), "leave": (cmd_leave, 2), "list-stale": (cmd_list_stale, 1)}
     if c not in table or len(a) < table[c][1]:
         print("bad command")
         return 2

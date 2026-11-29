@@ -99,10 +99,22 @@ void main() {
     expect(find.text(L10nEn().loginSignInToBareChat), findsNothing);
     expect(find.text(L10nEn().appNameWordmark), findsNothing);
     expect(find.text(L10nEn().loginAppBarTitle), findsOneWidget);
-    final forgot = tester.getCenter(
-      find.text(L10nEn().loginForgotPasswordTitle),
+    final forgot = tester.getRect(
+      find
+          .ancestor(
+            of: find.text(L10nEn().loginForgotPasswordTitle),
+            matching: find.byType(TextButton),
+          )
+          .first,
     );
-    final reg = tester.getCenter(find.text(L10nEn().loginNoAccountRegister));
-    expect((forgot.dx - reg.dx).abs(), lessThan(1));
+    final reg = tester.getRect(
+      find
+          .ancestor(
+            of: find.text(L10nEn().loginNoAccountRegister),
+            matching: find.byType(TextButton),
+          )
+          .first,
+    );
+    expect((forgot.left - reg.left).abs(), lessThanOrEqualTo(2));
   });
 }

@@ -17,12 +17,14 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
     show MessageQueuedException;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
+import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:flutter/foundation.dart';
@@ -150,6 +152,7 @@ class ChatController extends ChangeNotifier {
 
   ChatController(this.roomId, this._backend) {
     reactionIdsLoaded = _loadReactionIds();
+    hiddenIdsLoaded = _loadHiddenIds();
     // REQ-CHAT-001/009/019/035: this used to call loadMessages() on every
     // sync tick, which only ever paginates BACKWARD from `nextToken`
     // (native/barechat_core/src/lib.rs's barechat_get_messages is
@@ -187,11 +190,13 @@ class ChatController extends ChangeNotifier {
       //   swallow the repaint and the edited text would not show until the
       //   room was reopened.
       final before = events;
+      unawaited(refreshReadUpTo());
       _rememberReactions(room.newEvents);
       events = mergeIncomingEvents(
         events,
         room.newEvents,
         reactionIds: _reactionIds,
+        myUserId: _backend.userId,
       );
       var eventsChanged = !identical(events, before);
       if (eventsChanged && events.length == before.length) {
@@ -329,11 +334,79 @@ class ChatController extends ChangeNotifier {
   Future<void> _persist = Future<void>.value();
   // END_CHAT_CONTROLLER_REACTION_IDS
 
+  /// Completes once the ids hidden on this device are loaded from storage.
+  late final Future<void> hiddenIdsLoaded;
+
+  Future<void> _loadHiddenIds() async {
+    try {
+      await HiddenMessages.load(prefsProvider, roomId);
+      _hideHidden();
+      notifyListeners();
+    } catch (_) {
+      // Storage unavailable: only ids hidden in this session apply.
+    }
+  }
+
+  /// Drops hidden ids from the current list; keeps the list object when
+  /// nothing matches.
+  void _hideHidden() {
+    final hidden = HiddenMessages.idsOf(roomId);
+    if (hidden.isEmpty || !_events.any((e) => hidden.contains(e.id))) return;
+    _events = _events.where((e) => !hidden.contains(e.id)).toList();
+  }
+
   List<BCEvent> get events => _events;
   set events(List<BCEvent> value) {
     _rememberReactions(_events);
     _rememberReactions(value);
-    _events = value;
+    _eraseMediaOfErased(_events, value);
+    final hidden = HiddenMessages.idsOf(roomId);
+    _events = hidden.isEmpty || !value.any((e) => hidden.contains(e.id))
+        ? value
+        : value.where((e) => !hidden.contains(e.id)).toList();
+  }
+
+  /// "Delete for me": hides [event] on this device only. Nothing is sent to
+  /// the server. A pin the room holds on it is dropped from this device's
+  /// view too (pins are room state on the server, so no unpin is sent).
+  Future<void> hideForMe(BCEvent event) async {
+    await HiddenMessages.add(prefsProvider, roomId, event.id);
+    _hideHidden();
+    notifyListeners();
+  }
+
+  /// Pinned ids as this device shows them: hidden messages never appear.
+  List<String> get visiblePinnedEventIds => pinnedEventIds
+      .where((id) => !HiddenMessages.isHidden(roomId, id))
+      .toList();
+
+  /// Seam for tests; production erases through the backend.
+  late Future<void> Function(List<String> urls) eraseMediaHook =
+      _backend.eraseMedia;
+
+  /// Delete rule (applyRedactions/keepHistoryFor): an event that carried
+  /// media and is now redacted with its content cleared was erased locally
+  /// (own redaction, or allowErase), so its cached/archived decrypted media
+  /// goes too. A kept-history redaction keeps its content, hence its media.
+  void _eraseMediaOfErased(List<BCEvent> before, List<BCEvent> after) {
+    EncryptedMediaCache.noteRoom(roomId, [
+      for (final e in after)
+        if (EncryptedMediaCache.mediaUrlsOf(e.content).isNotEmpty) e.id,
+    ]);
+    final now = {for (final e in after) e.id: e};
+    final urls = <String>[];
+    for (final e in before) {
+      final urlsOfOld = EncryptedMediaCache.mediaUrlsOf(e.content);
+      if (urlsOfOld.isEmpty) continue;
+      final n = now[e.id];
+      if (n != null && n.redacted && EncryptedMediaCache.mediaUrlsOf(n.content).isEmpty) {
+        urls.addAll(urlsOfOld);
+      }
+    }
+    if (urls.isEmpty) return;
+    try {
+      eraseMediaHook(urls).catchError((_) {});
+    } catch (_) {}
   }
 
   // A redaction event is bookkeeping, never a bubble or a counted message.
@@ -461,6 +534,30 @@ class ChatController extends ChangeNotifier {
 
   bool isOutgoing(BCEvent e) => e.senderId == _backend.userId;
 
+  /// local-history: newest event another member has a read receipt on.
+  String? readUpToEventId;
+
+  /// Looks at the receipts of the newest few own messages and records the
+  /// newest one another member has read.
+  Future<void> refreshReadUpTo() async {
+    final own = events
+        .where((e) => e.senderId == _backend.userId && !e.isReaction)
+        .take(5)
+        .toList();
+    for (final e in own) {
+      try {
+        final r = await _backend.getReceipts(roomId, e.id);
+        if (r.any((m) => m['user_id'] != _backend.userId)) {
+          if (readUpToEventId != e.id) {
+            readUpToEventId = e.id;
+            notifyListeners();
+          }
+          return;
+        }
+      } catch (_) {}
+    }
+  }
+
   // ── power levels (REQ-MOD-003) ──────────────────────────────────────
   /// True once [_loadPowerLevels] has resolved (successfully or not) — lets
   /// the view avoid flashing the moderator "Delete others' messages" affordance
@@ -568,7 +665,7 @@ class ChatController extends ChangeNotifier {
 
   List<BCEvent> get filteredEvents {
     // Reactions are rendered on their target, never as a bubble of their own.
-    Iterable<BCEvent> result = events.where((e) => !_isReactionEvent(e));
+    var result = events.where((e) => !_isReactionEvent(e));
     // REQ-MOD-002: hide messages from anyone on the ignore list. Unlike the
     // two toggles below, this one has no setting to disable — ignoring
     // someone is already an explicit, deliberate per-user action, unlike a
@@ -691,6 +788,31 @@ class ChatController extends ChangeNotifier {
   /// purpose: number of loaded events that are real messages (reactions excluded).
   /// END_CHAT_CONTROLLER_MESSAGE_COUNT
   int get messageCount => events.where((e) => !_isReactionEvent(e)).length;
+
+  /// purpose: [messageCount] without deleted messages. A deleted message
+  /// stays in the timeline as a placeholder (requirements/map/chat_timeline.xml,
+  /// "replaced with a deletion marker") but is not a message to count in the
+  /// header.
+  /// Room-state events (joins, topic/name/avatar changes, encryption, power
+  /// levels) are timeline rows but not messages, so the header does not count
+  /// them.
+  static bool _isMessageEventType(String? t) =>
+      t == null ||
+      !t.startsWith('m.room.') ||
+      t == 'm.room.message' ||
+      t == 'm.room.encrypted';
+
+  int get liveMessageCount => events
+      .where(
+        (e) =>
+            !_isReactionEvent(e) &&
+            !e.redacted &&
+            !e.isRedaction &&
+            _isMessageEventType(e.eventType) &&
+            e.eventType != 'm.room.redacted' &&
+            !(e.body?.contains('~redacted~') ?? false),
+      )
+      .length;
 
   List<BCEvent> get myMessages =>
       events.where((e) => isOutgoing(e) && !_isReactionEvent(e)).toList();
@@ -861,10 +983,14 @@ class ChatController extends ChangeNotifier {
               from: pageToken,
               limit: 30,
             );
+            if (_disposed) break;
             final known = {for (final e in events) e.id};
             final closed = result.events.any((e) => known.contains(e.id));
             final before = events.length;
-            events = applyEdits(appendOlderPage(events, result.events));
+            events = applyEdits(
+              appendOlderPage(events, result.events),
+              myUserId: _backend.userId,
+            );
             if (events.length != before) notifyListeners();
             if (closed || result.events.isEmpty) break;
             pageToken = result.end;
@@ -885,21 +1011,30 @@ class ChatController extends ChangeNotifier {
   bool _backfillingFromSync = false;
   final List<String> _pendingBackfillTokens = [];
 
+  /// Set by [dispose]; async work that resumes after an await checks it so a
+  /// room closed mid-load never notifies a disposed ChangeNotifier.
+  bool _disposed = false;
+
   Future<void> loadMessages() async {
     try {
       final isInitialLoad = nextToken == null;
       // A silent store must not hold the timeline; the late load still adds
       // its ids to the set when it finishes.
       await reactionIdsLoaded.timeout(_reactionIdsWait, onTimeout: () {});
+      if (_disposed) return;
       final result = await _backend.getMessages(
         roomId,
         from: nextToken,
         limit: 30,
       );
+      if (_disposed) return;
       if (isInitialLoad) {
-        events = applyEdits(result.events);
+        events = applyEdits(result.events, myUserId: _backend.userId);
       } else {
-        events = applyEdits(appendOlderPage(events, result.events));
+        events = applyEdits(
+          appendOlderPage(events, result.events),
+          myUserId: _backend.userId,
+        );
       }
       hasMore = result.end.isNotEmpty;
       nextToken = result.end;
@@ -921,6 +1056,7 @@ class ChatController extends ChangeNotifier {
       // always "now", never part of older history.
       if (isInitialLoad) {
         await _restoreFailedSends();
+        if (_disposed) return;
         unawaited(_reconcilePendingSends());
       }
       notifyListeners();
@@ -932,6 +1068,7 @@ class ChatController extends ChangeNotifier {
       }
       prefetchOGs();
     } catch (e) {
+      if (_disposed) return;
       debugPrint('Failed to load messages: $e');
       loading = false;
       loadingMore = false;
@@ -1548,7 +1685,10 @@ class ChatController extends ChangeNotifier {
     // doomed "sending" bubble at all — the thrown exception propagates
     // straight to the caller's own showError handling (chat_view.dart's
     // _sendStaged and friends already catch and surface it).
-    checkAttachmentSize(bytes.length);
+    checkAttachmentSize(
+      bytes.length,
+      serverLimitBytes: _backend.serverUploadLimitBytes,
+    );
     final body = mediaBodyFor(filename, caption);
     final outgoing = BCEvent(
       'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
@@ -1936,9 +2076,20 @@ class ChatController extends ChangeNotifier {
           !pendingIds.contains(e.id),
     );
     var inserted = false;
+    // A send whose call has not returned yet already has its optimistic
+    // bubble; the SDK queue lists the same request meanwhile. Each in-flight
+    // bubble absorbs one queue entry with the same text, otherwise the
+    // request shows twice (one bubble per copy).
+    final inFlightBodies = <String>[
+      for (final e in events)
+        if (e.status == BCEventStatus.sending &&
+            e.senderId == _backend.userId)
+          e.body ?? '',
+    ];
     for (final p in pending) {
       final id = 'queued-${p['transaction_id']}';
       if (events.any((e) => e.id == id)) continue;
+      if (inFlightBodies.remove(p['body']?.toString() ?? '')) continue;
       final wedged = p['wedged'] == true;
       events.insert(
         0,
@@ -2265,6 +2416,7 @@ class ChatController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _syncSub?.cancel();
     _selfDestructTicker?.cancel();
     _historySearchDebounce?.cancel();
@@ -2357,9 +2509,24 @@ const int maxAttachmentBytes = 200 * 1024 * 1024;
 /// testable without allocating a real multi-hundred-MB buffer just to probe
 /// it. Throws [AttachmentTooLargeException] when [sizeBytes] exceeds
 /// [limitBytes]; a no-op otherwise, including exactly at the limit.
-void checkAttachmentSize(int sizeBytes, {int limitBytes = maxAttachmentBytes}) {
-  if (sizeBytes > limitBytes)
-    throw AttachmentTooLargeException(sizeBytes, limitBytes);
+///
+/// [serverLimitBytes] is the homeserver's `m.upload.size` (from
+/// `GET /_matrix/client/v1/media/config`) when a caller knows it; the
+/// effective limit is the smaller of it and [limitBytes]. Null or a
+/// non-positive value (server reports no limit) leaves [limitBytes] alone.
+void checkAttachmentSize(
+  int sizeBytes, {
+  int limitBytes = maxAttachmentBytes,
+  int? serverLimitBytes,
+}) {
+  final effective = (serverLimitBytes != null &&
+          serverLimitBytes > 0 &&
+          serverLimitBytes < limitBytes)
+      ? serverLimitBytes
+      : limitBytes;
+  if (sizeBytes > effective) {
+    throw AttachmentTooLargeException(sizeBytes, effective);
+  }
 }
 
 /// REQ-CHAT-049 (#2533/#2835/#3114): thrown by [ChatController.sendMedia]
@@ -2427,6 +2594,7 @@ List<BCEvent> mergeIncomingEvents(
   List<BCEvent> current,
   List<BCEvent> incoming, {
   Set<String>? reactionIds,
+  String? myUserId,
 }) {
   if (incoming.isEmpty) return current;
   final knownIds = current.map((e) => e.id).toSet();
@@ -2502,7 +2670,10 @@ List<BCEvent> mergeIncomingEvents(
     }
     out.insert(at, ev);
   }
-  return applyEdits(applyRedactions(out, redactions, reactionIds));
+  return applyEdits(
+    applyRedactions(out, redactions, reactionIds, myUserId: myUserId),
+    myUserId: myUserId,
+  );
 }
 
 /// START_APPLY_REDACTIONS
@@ -2517,8 +2688,10 @@ List<BCEvent> mergeIncomingEvents(
 List<BCEvent> applyRedactions(
   List<BCEvent> events,
   List<BCEvent> redactions,
-  Set<String>? reactionIds,
-) {
+  Set<String>? reactionIds, {
+  bool? eraseLocal,
+  String? myUserId,
+}) {
   if (redactions.isEmpty) return events;
   var out = events;
   for (final r in redactions) {
@@ -2531,6 +2704,28 @@ List<BCEvent> applyRedactions(
     if (t.isReaction || (reactionIds?.contains(id) ?? false)) {
       reactionIds?.add(id);
       out.removeAt(i);
+    } else if (!t.redacted &&
+        !(eraseLocal ?? AppState().boolOf('allowErase')) &&
+        // Own deletion always erases; allowErase only governs others'.
+        // Judged by the REDACTION sender (a moderator redacting my message
+        // is someone else's redaction and is kept).
+        !(myUserId != null && r.senderId == myUserId)) {
+      // local-history: keep the text; only mark it as deleted by the sender.
+      if (!t.isRemoteDeleted) {
+        out[i] = BCEvent(
+          t.id,
+          senderId: t.senderId,
+          senderName: t.senderName,
+          body: t.body,
+          formattedBody: t.formattedBody,
+          messageType: t.messageType,
+          eventType: t.eventType,
+          originServerTs: t.originServerTs,
+          redacted: false,
+          status: t.status,
+          content: {...?t.content, 'x_remote_deleted': true},
+        );
+      }
     } else if (!t.redacted) {
       out[i] = BCEvent(
         t.id,
@@ -2576,7 +2771,15 @@ List<BCEvent> applyRedactions(
 /// output: the same list with edits applied; the same list instance when it
 ///   holds no replacement events at all.
 /// sideEffects: none (pure).
-List<BCEvent> applyEdits(List<BCEvent> events) {
+List<BCEvent> applyEdits(
+  List<BCEvent> events, {
+  bool? eraseLocal,
+  String? myUserId,
+}) {
+  final eraseOthers = eraseLocal ?? AppState().boolOf('allowErase');
+  // Own edits never keep history; allowErase only governs others' edits.
+  bool keepHistoryFor(BCEvent e) =>
+      !eraseOthers && !(myUserId != null && e.senderId == myUserId);
   Map<String, dynamic>? newContentOf(BCEvent e) {
     final relatesTo = e.content?['m.relates_to'];
     if (relatesTo is! Map || relatesTo['rel_type'] != 'm.replace') return null;
@@ -2594,6 +2797,7 @@ List<BCEvent> applyEdits(List<BCEvent> events) {
   final senderOf = {for (final e in events) e.id: e.senderId};
   final replacements = <String, Map<String, dynamic>>{};
   final replacementTs = <String, int>{};
+  final versions = <String, List<Map<String, dynamic>>>{};
   var hasReplace = false;
   for (final e in events) {
     final newContent = newContentOf(e);
@@ -2609,6 +2813,11 @@ List<BCEvent> applyEdits(List<BCEvent> events) {
     // The list is newest-first, so the first replacement seen wins unless a
     // later one carries a strictly larger timestamp.
     final ts = e.originServerTs ?? 0;
+    versions.putIfAbsent(targetId, () => []).add({
+      'id': e.id,
+      'body': newContent['body']?.toString() ?? e.body ?? '',
+      'ts': ts,
+    });
     final seen = replacementTs[targetId];
     if (seen != null && ts <= seen) continue;
     replacements[targetId] = newContent;
@@ -2624,6 +2833,22 @@ List<BCEvent> applyEdits(List<BCEvent> events) {
       out.add(e);
       continue;
     }
+    // local-history: keep every version (original first) unless erase is on.
+    List<Map<String, dynamic>>? history;
+    if (keepHistoryFor(e)) {
+      history = e.editHistory;
+      if (history.isEmpty) {
+        history = [
+          {'id': e.id, 'body': e.body ?? '', 'ts': e.originServerTs},
+        ];
+      }
+      final known = {for (final h in history) h['id']};
+      final fresh = [
+        for (final v in versions[e.id] ?? const <Map<String, dynamic>>[])
+          if (!known.contains(v['id'])) v,
+      ]..sort((a, b) => (a['ts'] as int).compareTo(b['ts'] as int));
+      history = [...history, ...fresh];
+    }
     out.add(
       BCEvent(
         e.id,
@@ -2636,7 +2861,11 @@ List<BCEvent> applyEdits(List<BCEvent> events) {
         originServerTs: e.originServerTs,
         redacted: e.redacted,
         status: e.status,
-        content: {...?e.content, 'm.new_content': newContent},
+        content: {
+          ...?e.content,
+          'm.new_content': newContent,
+          'x_edit_history': ?history,
+        }..removeWhere((k, _) => history == null && k == 'x_edit_history'),
       ),
     );
   }
@@ -3401,3 +3630,29 @@ List<BCEvent> filterSearchResults(List<BCEvent> events, String query) {
 /// Reason set on the redaction a revoked reaction sends, so a device with no
 /// memory of the reaction can still tell it was one.
 const String kUnreactReason = 'unreact';
+
+/// local-history: tick state of an own message, from data the client already has.
+/// [events] is newest-first. Read: [readUpToEventId] (the newest event another
+/// member's read receipt points at) is this event or a newer one. Delivered:
+/// another member has already sent a newer event, so their client has synced
+/// past this one. Otherwise sent.
+BCDeliveryState deliveryStateOf(
+  BCEvent e,
+  List<BCEvent> events, {
+  required String? ownId,
+  String? readUpToEventId,
+}) {
+  final i = events.indexWhere((x) => x.id == e.id);
+  if (i < 0) return BCDeliveryState.sent;
+  if (readUpToEventId != null) {
+    final r = events.indexWhere((x) => x.id == readUpToEventId);
+    if (r >= 0 && r <= i) return BCDeliveryState.read;
+  }
+  for (var k = 0; k < i; k++) {
+    final s = events[k].senderId;
+    if (s != null && s != ownId && !events[k].isReaction) {
+      return BCDeliveryState.delivered;
+    }
+  }
+  return BCDeliveryState.sent;
+}

@@ -310,7 +310,20 @@ void main() {
       // read) — 3 total, 1 unread (Beta).
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
       await tester.pumpAndSettle();
-      expect(find.text('Chats (3 total · 1 unread)'), findsOneWidget);
+      // By meaning, not wording: the header carries the total (3) and the
+      // Unread chip carries the unread count (1); each number appears once.
+      int countIn(bool Function(String) match) {
+        final f = find.byWidgetPredicate(
+          (w) => w is Text && match(w.data ?? ''),
+        );
+        expect(f, findsOneWidget);
+        return int.parse(
+          RegExp(r'\d+').firstMatch(tester.widget<Text>(f).data!)!.group(0)!,
+        );
+      }
+
+      expect(countIn((t) => t.startsWith('Chats')), 3);
+      expect(countIn((t) => t.startsWith('Unread')), 1);
     });
   });
 

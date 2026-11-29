@@ -16,6 +16,11 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
+import 'package:barechat/barechat/features/locale_resolution.dart';
+import 'package:barechat/barechat/features/media_autosave.dart';
+// ignore: invalid_use_of_visible_for_testing_member
+import 'package:barechat/barechat/ui/utils.dart' show disambiguateMemberNames;
+import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
@@ -57,6 +62,8 @@ const String _kKnownLatestEventsPrefsKey = 'known_latest_notified_events';
 /// which is what Android renders inside a Priority Conversation/bubble's
 /// content view.
 typedef _PendingMessage = ({
+  String? eventId,
+  String body,
   String senderId,
   String senderName,
   String text,
@@ -93,6 +100,21 @@ void _logRestartSort(String stage, List<BCRoom> rooms) {
 
 class SyncUseCase {
   bool _firstMergeLogged = false;
+
+  /// purpose: Initial-sync guard, set only by an explicit login (or
+  /// post-wipe) start via [start]'s `fromLogin`. The first non-null sync
+  /// batch after that is history, not news: its latest events are recorded
+  /// as already seen but raise no notification and no group summary, then
+  /// the flag clears. Rule: the signal is the login itself, not an empty
+  /// [_knownLatestEvents] and not origin_server_ts (clock skew can drop real
+  /// messages). A cold start without the flag behaves as before (REQ-PUSH-016).
+  bool _initialSyncPending = false;
+
+  /// After the first login batch the backlog may keep arriving in further
+  /// batches (rooms trickle in). Until a caught-up (empty, non-null) batch
+  /// arrives, a room never seen in this session is still backlog and stays
+  /// silent; a room already seen in the first batch notifies normally.
+  bool _loginBacklogOpen = false;
   final MatrixBackend _backend;
   final String Function(String mxc)? _resolveMxc;
 
@@ -157,7 +179,7 @@ class SyncUseCase {
   bool _checkSessionEnded() {
     final Object b = _backend;
     if (b is! SessionEndedSource) return false;
-    if (!(b as SessionEndedSource).sessionEnded) return false;
+    if (!b.sessionEnded) return false;
     if (!_sessionEndedEmitted) {
       _sessionEndedEmitted = true;
       stop();
@@ -202,7 +224,15 @@ class SyncUseCase {
     String? accountKey,
   }) : _resolveMxc = resolveMxc,
        _onNotificationResponse = onNotificationResponse,
-       _accountKey = accountKey;
+       _accountKey = accountKey {
+    _syncController.stream.listen((_) => _hasSynced = true);
+  }
+
+  bool _hasSynced = false;
+
+  /// True once this session has delivered at least one sync result. Lets a
+  /// screen opened after the first sync agree with the room list.
+  bool get hasSynced => _hasSynced;
 
   /// REQ-PLAT-034 regression coverage: exposes the callback
   /// [initNotifications] would hand to `.initialize()`, without needing to
@@ -361,9 +391,14 @@ class SyncUseCase {
     }
   }
 
+  /// True between [start] and [stop]: a sync loop is already running.
+  bool get isRunning => _started;
+
   /// purpose: Start sync loop. Resets state.
-  void start() {
+  void start({bool fromLogin = false}) {
     stop();
+    _initialSyncPending = fromLogin;
+    _loginBacklogOpen = false;
     _started = true;
     _consecutiveErrors = 0;
     // REQ-MISC-024: seed the room list from the local store BEFORE the first
@@ -450,21 +485,114 @@ class SyncUseCase {
     }
   }
 
+  final Map<String, Map<String, String>> _previewMemberNames = {};
+
+  /// The core's room JSON carries only the sender id of the latest event, so
+  /// the chat-list preview prefix would be the login localpart. Resolve the
+  /// room-member display name (disambiguated like the chat header) and store
+  /// it on the latest event. Group rooms only; best-effort.
+  Future<void> _resolveLatestSenderNames() async {
+    // Never overlap: a run already in flight is asked to go once more.
+    if (_resolvingNames) {
+      _resolveNamesAgain = true;
+      return;
+    }
+    _resolvingNames = true;
+    try {
+      do {
+        _resolveNamesAgain = false;
+        await _resolveLatestSenderNamesOnce();
+      } while (_resolveNamesAgain);
+    } finally {
+      _resolvingNames = false;
+    }
+  }
+
+  bool _resolvingNames = false;
+  bool _resolveNamesAgain = false;
+
+  Future<void> _resolveLatestSenderNamesOnce() async {
+    var changed = false;
+    for (final room in store.rooms.toList()) {
+      final ev = room.latestEvent;
+      final sid = ev?.senderId;
+      if (ev == null ||
+          sid == null ||
+          room.isDirectChat ||
+          room.membership != BCMembership.join ||
+          (ev.senderName ?? '').isNotEmpty) {
+        continue;
+      }
+      try {
+        var names = _previewMemberNames[room.id];
+        if (names == null || !names.containsKey(sid)) {
+          final raw = <String, String>{};
+          for (final m in await _backend.getMembers(room.id)) {
+            final dn = m.displayName;
+            if (dn != null && dn.isNotEmpty) raw[m.userId] = dn;
+          }
+          // ignore: invalid_use_of_visible_for_testing_member
+          names = disambiguateMemberNames(raw);
+          _previewMemberNames[room.id] = names;
+        }
+        final n = names[sid];
+        if (n != null && store.setLatestSenderName(room.id, n)) changed = true;
+      } catch (_) {}
+    }
+    if (changed) _syncController.add(BCSyncResult('', rooms: store.rooms));
+  }
+
   /// After a restart the SDK's in-memory latest-event cache is empty, so an
   /// encrypted room arrives from the local store with no latest event and the
   /// list would claim "no messages" although the (decryptable) history is
   /// there. Read the newest event of each such room from the local timeline
   /// and put it into the store as the preview. Best-effort per room.
   Future<void> _hydrateMissingPreviews() async {
+    if (_hydratingPreviews) return;
+    _hydratingPreviews = true;
+    try {
+      await _hydrateMissingPreviewsOnce();
+    } finally {
+      _hydratingPreviews = false;
+    }
+  }
+
+  bool _hydratingPreviews = false;
+  /// Per room: the latest-event time the preview fetch last saw and what it
+  /// found (null when nothing previewable or the fetch failed). A room is
+  /// fetched again only when a newer event arrives; the stored result is
+  /// re-applied locally if a later merge dropped the preview.
+  final Map<String, ({int time, BCEvent? event})> _previewFetched = {};
+
+  Future<void> _hydrateMissingPreviewsOnce() async {
     for (final room in store.rooms.toList()) {
-      if (room.latestEvent != null || room.membership != BCMembership.join) {
+      if (!RoomStore.lacksPreview(room) ||
+          room.membership != BCMembership.join) {
         continue;
       }
+      final seen = _previewFetched[room.id];
+      if (seen != null && room.latestEventTime <= seen.time) {
+        // Already fetched for this latest event: no second fetch, only put
+        // the earlier result back if a merge dropped it.
+        final ev = seen.event;
+        if (ev != null && store.hydratePreview(room.id, ev)) {
+          _syncController.add(BCSyncResult('', rooms: store.rooms));
+        }
+        continue;
+      }
+      // Recorded before the fetch so a failure is not retried per batch.
+      _previewFetched[room.id] = (time: room.latestEventTime, event: null);
       try {
-        final res = await _backend.getMessages(room.id, limit: 1);
-        if (res.events.isEmpty) continue;
-        // Newest first, the convention of ChatController.lastEventId.
-        if (store.hydratePreview(room.id, res.events.first)) {
+        final res = await _backend.getMessages(room.id, limit: 20);
+        // Newest first, the convention of ChatController.lastEventId. A
+        // reaction or its redaction is not a message to preview.
+        final visible = res.events.where((e) => !e.isInvisibleForPreview);
+        if (visible.isEmpty) continue;
+        _previewFetched[room.id] = (
+          time: room.latestEventTime,
+          event: visible.first,
+        );
+        if (store.hydratePreview(room.id, visible.first)) {
           _syncController.add(BCSyncResult('', rooms: store.rooms));
         }
       } catch (_) {}
@@ -505,9 +633,22 @@ class SyncUseCase {
       // non-blocking "nothing since your last poll" marker, not an error) —
       // still reschedule so the loop keeps running instead of dying here.
       if (result != null) {
+        final initialSync = _initialSyncPending;
+        _initialSyncPending = false;
+        final backlogOpen = _loginBacklogOpen;
+        if (initialSync) {
+          _loginBacklogOpen = result.rooms.isNotEmpty;
+        } else if (result.rooms.isEmpty) {
+          _loginBacklogOpen = false;
+        }
         if (result.rooms.isNotEmpty) {
           for (final room in result.rooms) {
             _emitCallSignals(room);
+            _autoSaveMedia(room);
+            for (final rev in room.newEvents) {
+              final rid = rev.isRedaction ? rev.redactsId : null;
+              if (rid != null) await handleRedaction(room, rid);
+            }
             final latestId = room.latestEvent?.id;
             if (latestId != null && latestId != _knownLatestEvents[room.id]) {
               final app = AppState();
@@ -521,7 +662,13 @@ class SyncUseCase {
               // message arriving in room B while room A was open produced
               // no notification either. `app.activeRoomId` is set/cleared
               // by BCChatView as rooms open/close (see its own doc comment).
+              final backlogRoom =
+                  backlogOpen &&
+                  !_knownLatestEvents.containsKey(room.id) &&
+                  store.byId(room.id) == null;
               final suppressed =
+                  initialSync ||
+                  backlogRoom ||
                   (_isAppActive && app.activeRoomId == room.id) ||
                   ev?.senderId == _backend.userId ||
                   !app.shouldNotify(
@@ -557,6 +704,16 @@ class SyncUseCase {
         // Emit on every successful poll (not just when rooms changed) so
         // "Sending disabled · offline" clears even on empty long-poll responses.
         _syncController.add(BCSyncResult(result.nextBatch, rooms: store.rooms));
+        if (result.rooms.isNotEmpty) {
+          unawaited(_resolveLatestSenderNames());
+        }
+        // Never during the login backlog; the batch that closes it (or any
+        // later one) starts the single unawaited pass.
+        if (!_loginBacklogOpen &&
+            (result.rooms.isNotEmpty || backlogOpen) &&
+            store.rooms.any(RoomStore.lacksPreview)) {
+          unawaited(_hydrateMissingPreviews());
+        }
       }
       if (_checkSessionEnded()) return;
       _schedulePoll(_pollInterval());
@@ -602,6 +759,13 @@ class SyncUseCase {
   /// instead of waiting for a sync tick to move it out of the invite bucket.
   void markJoined(String roomId) {
     if (store.markJoined(roomId)) {
+      _syncController.add(BCSyncResult('', rooms: store.rooms));
+    }
+  }
+
+  /// purpose: Encryption was enabled in the core: show the room encrypted now.
+  void markEncrypted(String roomId) {
+    if (store.markEncrypted(roomId)) {
       _syncController.add(BCSyncResult('', rooms: store.rooms));
     }
   }
@@ -667,6 +831,30 @@ class SyncUseCase {
     if (ev.isRedaction) return !app.boolOf('notifyRedactions');
     if (ev.isEdited) return !app.boolOf('notifyEdits');
     return false;
+  }
+
+  /// REQ-MEDIA-067: hands this poll's incoming photos/videos to the per-room
+  /// auto-save. Only touches storage when the delta really holds media, and
+  /// never lets a failure reach the sync loop.
+  late final MediaAutoSave mediaAutoSave = MediaAutoSave(
+    prefs: SharedPreferences.getInstance,
+    fetcher: buildAutoSaveFetcher(
+      resolveMxc: (m) => _resolveMxc?.call(m) ?? '',
+      accessToken: _backend.getAccessTokenSync,
+      decrypt: _backend.decryptMedia,
+    ),
+    sink: PlatformAutoSaveSink(),
+    ownUserId: () => _backend.userId,
+  );
+
+  void _autoSaveMedia(BCRoom room) {
+    if (!room.newEvents.any((e) => MediaAutoSave.kindOf(e) != null)) return;
+    unawaited(
+      mediaAutoSave.handle(room.id, room.newEvents).catchError((Object e) {
+        debugPrint('media auto-save failed: $e');
+        return 0;
+      }),
+    );
   }
 
   /// purpose: Scan [room]'s [BCRoom.newEvents] (this poll's timeline delta)
@@ -903,6 +1091,8 @@ class SyncUseCase {
   Future<void> _showRoomNotification(BCRoom room, BCEvent? ev) async {
     final pending =
         _pendingMessages.putIfAbsent(room.id, () => <_PendingMessage>[])..add((
+          eventId: ev?.id,
+          body: notificationBody(ev),
           senderId: ev?.senderId ?? room.id,
           senderName: _shortSenderName(ev),
           text: _bareMessageText(ev),
@@ -911,6 +1101,28 @@ class SyncUseCase {
     if (pending.length > _kMaxInboxLines) {
       pending.removeRange(0, pending.length - _kMaxInboxLines);
     }
+    await _postRoomNotification(
+      room,
+      body: notificationBody(ev),
+      payloadEventId: ev?.id,
+      senderName: pending.last.senderName,
+    );
+  }
+
+  /// purpose: (Re)post the single per-room notification (id is the room's
+  /// hash, so grouping per room is unchanged) from the current pending lines.
+  String? _lastPostedBody;
+
+  @visibleForTesting
+  String? get lastPostedBodyForTest => _lastPostedBody;
+
+  Future<void> _postRoomNotification(
+    BCRoom room, {
+    required String body,
+    required String? payloadEventId,
+    required String senderName,
+  }) async {
+    _lastPostedBody = body;
     final avatarBytes = await _avatarBytes(room);
     final attachmentPath = await _avatarAttachmentPath(room);
     final effectiveSound = effectiveSoundNameFor(room.id);
@@ -918,9 +1130,9 @@ class SyncUseCase {
     final androidChannel = androidChannelFor(effectiveSound);
     final darwinSound = darwinSoundFor(effectiveSound);
     final title = room.displayName;
-    final payload = ev?.id == null || ev!.id.isEmpty
+    final payload = payloadEventId == null || payloadEventId.isEmpty
         ? room.id
-        : '${room.id}|${ev.id}';
+        : '${room.id}|$payloadEventId';
     // REQ-PLAT-031: publish/refresh this room's dynamic conversation
     // shortcut *before* the notification below that references it via
     // `shortcutId` — Android needs a matching, already-published shortcut
@@ -933,14 +1145,14 @@ class SyncUseCase {
     await ConversationShortcuts.publish(
       roomId: room.id,
       shortLabel: title,
-      personName: pending.last.senderName,
+      personName: senderName,
       personIcon: avatarBytes,
     );
     try {
       await _notifPlugin?.show(
         id: room.id.hashCode,
         title: title,
-        body: notificationBody(ev),
+        body: body,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             androidChannel.channelId,
@@ -1039,6 +1251,26 @@ class SyncUseCase {
       '${store.byId(e.key)?.displayName ?? e.key}: ${e.value.last.text}',
   ];
 
+  /// purpose: The group-summary text ("N rooms with new messages") in the
+  /// app's active locale: the in-app language override when set, otherwise the
+  /// device locale, resolved the same way the UI resolves it. Loaded straight
+  /// from [L10n] because notifications have no BuildContext.
+  @visibleForTesting
+  Future<String> groupSummaryText(int roomCount) async {
+    final stored = AppState().locale;
+    final locale =
+        (stored.isEmpty
+            ? null
+            : localeFromStoredCode(stored, L10n.supportedLocales)) ??
+        resolveAppLocale(
+          WidgetsBinding.instance.platformDispatcher.locales,
+          L10n.supportedLocales,
+        );
+    return (await L10n.delegate.load(locale)).notificationGroupSummary(
+      roomCount,
+    );
+  }
+
   /// purpose: Android group-summary notification so multiple rooms' unread
   /// messages collapse/expand together in the tray (#61/#617/#242/#2763).
   /// Cancelled once fewer than 2 rooms have pending lines — a single room's
@@ -1051,10 +1283,11 @@ class SyncUseCase {
       }
       final summaryLines = groupSummaryLines;
       final roomCount = _roomsWithPending.length;
+      final summary = await groupSummaryText(roomCount);
       await _notifPlugin?.show(
         id: _groupSummaryId,
         title: 'BareChat',
-        body: '$roomCount rooms with new messages',
+        body: summary,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'messages',
@@ -1065,7 +1298,7 @@ class SyncUseCase {
             setAsGroupSummary: true,
             styleInformation: InboxStyleInformation(
               summaryLines,
-              contentTitle: '$roomCount rooms with new messages',
+              contentTitle: summary,
             ),
           ),
         ),
@@ -1099,6 +1332,30 @@ class SyncUseCase {
     }
 
     update();
+  }
+
+  /// purpose: A redaction removed [redactedEventId]: drop its line from the
+  /// room's pending notification. If nothing is left the room notification
+  /// (and the group summary) is cancelled; otherwise the notification is
+  /// re-posted with the remaining lines. No-op when the event was never
+  /// shown. Returns true when a pending line was removed.
+  Future<bool> handleRedaction(BCRoom room, String redactedEventId) async {
+    final pending = _pendingMessages[room.id];
+    if (pending == null) return false;
+    final before = pending.length;
+    pending.removeWhere((m) => m.eventId == redactedEventId);
+    if (pending.length == before) return false;
+    if (pending.isEmpty) {
+      cancelRoomNotification(room.id);
+    } else {
+      await _postRoomNotification(
+        room,
+        body: pending.last.body,
+        payloadEventId: pending.last.eventId,
+        senderName: pending.last.senderName,
+      );
+    }
+    return true;
   }
 
   /// purpose: Cancel notification for a specific room.

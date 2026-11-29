@@ -224,6 +224,9 @@ class BCRoomSettingsState extends State<BCRoomSettings>
     if (_membership != BCMembership.join) return;
     final room = _backend.rooms.where((r) => r.id == widget.roomId).firstOrNull;
     if (room == null) return;
+    if (room.isEncrypted && !_isEncrypted) {
+      setState(() => _isEncrypted = true);
+    }
     if (room.membership == BCMembership.leave ||
         room.membership == BCMembership.ban) {
       setState(() => _membership = room.membership);
@@ -338,7 +341,11 @@ class BCRoomSettingsState extends State<BCRoomSettings>
             .firstOrNull
             ?.powerLevel;
         _membership = room?.membership ?? BCMembership.unknown;
-        _isEncrypted = room?.isEncrypted ?? false;
+        // getRoom() may not report encryption at all; the synced room list
+        // does, and a room once seen encrypted never reverts.
+        _isEncrypted =
+            (room?.isEncrypted ?? false) ||
+            _backend.rooms.any((r) => r.id == widget.roomId && r.isEncrypted);
         _isDirect = room?.isDirectChat ?? false;
         _nameCtrl.text = room?.name ?? '';
         _topicCtrl.text = room?.topic ?? '';
@@ -635,6 +642,9 @@ class BCRoomSettingsState extends State<BCRoomSettings>
     try {
       await _backend.enableEncryption(widget.roomId);
       if (mounted) {
+        // Server-confirmed (the call above did not throw): reflect it now.
+        // A later sync reading still wins via _checkStillMember/_load.
+        setState(() => _isEncrypted = true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.roomSettingsEncryptionEnabled)),
         );
@@ -1571,6 +1581,32 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     setState(() {});
                   },
                 ),
+                FutureBuilder<bool>(
+                  future: _backend.mediaAutoSave.isEnabled(widget.roomId),
+                  builder: (context, snap) => SwitchListTile(
+                    key: const ValueKey('room_settings_auto_save_media'),
+                    title: Text(l10n.roomSettingsAutoSaveMedia),
+                    subtitle: Text(l10n.roomSettingsAutoSaveMediaSubtitle),
+                    value: snap.data ?? false,
+                    onChanged: (v) async {
+                      if (v) {
+                        final ok = await _backend.mediaAutoSave
+                            .enableWithAccess(widget.roomId);
+                        if (!ok && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.roomSettingsAutoSaveNoAccess),
+                            ),
+                          );
+                        }
+                      } else {
+                        await _backend.mediaAutoSave
+                            .setEnabled(widget.roomId, false);
+                      }
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ),
                 SwitchListTile(
                   title: Text(l10n.roomSettingsNotificationsMuted),
                   subtitle: Text(l10n.roomSettingsSilenceNotificationsForRoom),
@@ -1655,6 +1691,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     ),
                   ),
                 ),
+                if (_isEncrypted)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
@@ -1665,6 +1702,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     ),
                   ),
                 ),
+                if (_isEncrypted)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(

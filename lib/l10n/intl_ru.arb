@@ -782,27 +782,10 @@
             }
         }
     },
-    "chatListChatsTotalUnread": "{chats} ({count} всего · {unread} непрочитанных)",
-    "@chatListChatsTotalUnread": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            },
-            "unread": {
-                "type": "int"
-            }
-        }
-    },
     "chatListCallInvitePreview": "Входящий звонок",
     "chatListClearFiltersTooltip": "Очистить фильтры",
     "chatListFavouriteTooltip": "Избранное",
     "chatListFavouritesPinnedHint": "Избранное закреплено сверху",
-    "chatListFilterAllTotal": "Все ({total} всего)",
-    "chatListFilterAllTotalUnread": "Все ({total} всего · {unread} непрочитанных)",
     "chatListFilterInvitesTotal": "Приглашения ({total})",
     "@chatListFilterInvitesTotal": {
         "placeholders": {
@@ -1170,6 +1153,10 @@
     "chatViewCustomStateEventSent": "Пользовательское событие состояния отправлено",
     "chatViewCustomStateEventTooltip": "Продвинутое: отправить в эту комнату пользовательское событие состояния Matrix",
     "chatViewDeleteMessageTitle": "Удалить сообщение?",
+    "chatViewHideForMeTitle": "Удалить у меня?",
+    "chatViewHideForMeBody": "Сообщение будет скрыто только на этом устройстве. Остальные участники по-прежнему его видят, на сервер ничего не отправляется.",
+    "chatViewHideForMeAction": "Удалить у меня",
+    "chatViewDeleteMessageBody": "Сообщение будет удалено у всех участников. Копии, которые уже сохранили другие, удалить нельзя.",
     "chatViewDeleteMessageTooltip": "Удалить это сообщение — это действие необратимо",
     "chatViewDeleteMessagesTitle": "{count, plural, one{Удалить {count} сообщение?} few{Удалить {count} сообщения?} many{Удалить {count} сообщений?} other{Удалить {count} сообщений?}}",
     "chatViewDeleteSelectedTooltip": "Удалить выбранные сообщения",
@@ -1506,6 +1493,7 @@
     "chatViewSenderNameCopiedMessage": "Имя отправителя скопировано",
     "chatViewSendingDisabledOffline": "Отправка отключена · офлайн",
     "chatViewSendingEllipsis": "Отправка…",
+    "chatViewSyncingEllipsis": "Синхронизация…",
     "chatViewSendingLabel": "Отправка...",
     "chatViewSendingMessageTooltip": "Отправка сообщения...",
     "chatViewSendsAt": "Отправка в {time}",
@@ -2353,6 +2341,7 @@
         "placeholders": {}
     },
     "encryptedMessage": "Зашифрованное сообщение",
+    "chatListUndecryptableMessage": "Сообщение недоступно на этом устройстве",
     "encrypting": "Шифруем",
     "encryption": "Шифрование",
     "@encryption": {
@@ -2938,7 +2927,7 @@
     "loginForgotPasswordStep0Description": "Введите почту, привязанную к аккаунту. Ваш домашний сервер отправит ссылку для сброса пароля.",
     "loginForgotPasswordStep1Description": "Перейдите по ссылке из отправленного письма, затем задайте новый пароль ниже.",
     "loginForgotPasswordTitle": "Забыли пароль?",
-    "loginHomeserverExampleHint": "matrix.org",
+    "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Домашний сервер",
     "loginHomeserverHostsAccount": "Ваш домашний сервер размещает ваш аккаунт — это ваш сервер Matrix.",
     "loginImportButton": "Импортировать",
@@ -3929,6 +3918,9 @@
     "roomSettingsNotEncryptedAnyoneCanRead": "Эта комната не зашифрована — сообщения может прочитать кто угодно.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Настройки уведомлений хранятся на этом устройстве.",
     "roomSettingsNotificationsMuted": "Уведомления отключены",
+    "roomSettingsAutoSaveMedia": "Автосохранение медиа в галерею",
+    "roomSettingsAutoSaveMediaSubtitle": "Сохранять входящие фото и видео от собеседников этого чата в галерею сразу при получении.",
+    "roomSettingsAutoSaveNoAccess": "Доступ к галерее не выдан, автосохранение остаётся выключенным.",
     "roomSettingsNotifyOnlyWhenMentioned": "Уведомлять только при @упоминании",
     "roomSettingsOnlyVerifiedDevicesCanRead": "Сообщения могут читать только подтверждённые устройства.",
     "roomSettingsServerSeesReactionsAndLinks": "Реакции и связи ответов/правок видны серверу даже в зашифрованных комнатах — шифруется только текст сообщений и файлы.",
@@ -4708,7 +4700,7 @@
     "userSettingsAvatarUpdated": "Аватар обновлён",
     "userSettingsBackendConnectedTooltip": "Подключён ли бэкенд",
     "userSettingsChangePin": "Изменить PIN-код",
-    "userSettingsChangeYourMatrixPassword": "Изменить пароль вашего аккаунта Matrix",
+    "userSettingsChangeYourMatrixPassword": "Изменить пароль аккаунта",
     "userSettingsConfirmPassphrase": "Подтвердите парольную фразу",
     "userSettingsCopyUserIdSemantics": "Скопировать ID пользователя: {userId}",
     "userSettingsCouldNotDetermineHomeserver": "Не удалось определить домашний сервер этого аккаунта.",
@@ -4775,7 +4767,7 @@
     "userSettingsSigningOutExplanation": "Выход удаляет аккаунт с этого устройства и сохраняет синхронизацию ваших комнат — вы можете войти снова в любое время.",
     "userSettingsSsoDeleteExplanation": "Этот аккаунт входит через единый вход (SSO) и не имеет пароля. Пройдите вход ещё раз в браузере, чтобы подтвердить удаление, затем вернитесь и нажмите «Продолжить».",
     "userSettingsSwitchAccount": "Переключить аккаунт",
-    "userSettingsSwitchBetweenAccounts": "{count, plural, one{Переключайтесь между вашим {count} аккаунтом из списка чатов (значок обмена)} few{Переключайтесь между вашими {count} аккаунтами из списка чатов (значок обмена)} many{Переключайтесь между вашими {count} аккаунтами из списка чатов (значок обмена)} other{Переключайтесь между вашими {count} аккаунтами из списка чатов (значок обмена)}}",
+    "userSettingsSwitchBetweenAccounts": "{count, plural, one{Переключайтесь между аккаунтами из списка чатов (значок обмена)} few{Переключайтесь между вашими {count} аккаунтами из списка чатов (значок обмена)} many{Переключайтесь между вашими {count} аккаунтами из списка чатов (значок обмена)} other{Переключайтесь между вашими {count} аккаунтами из списка чатов (значок обмена)}}",
     "userSettingsSwitchedAccount": "Аккаунт переключён",
     "userSettingsSwitchingKeepsSignedIn": "При переключении аккаунтов все аккаунты остаются в системе — ни одна сессия не завершается.",
     "userSettingsSyncAutomaticExplanation": "Синхронизация происходит автоматически и поддерживает актуальность ваших комнат и чатов на всех устройствах; ошибки отображаются здесь.",
@@ -4928,7 +4920,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "whoCanViewMyStory": "Кто может просматривать мою историю",
+    "whoCanViewMyStory": "Кто видит мою историю",
     "whoIsAllowedToJoinThisGroup": "Кому разрешено вступать в эту группу",
     "@whoIsAllowedToJoinThisGroup": {
         "type": "String",
@@ -5117,5 +5109,226 @@
     "chatListChipTipMuted": "Показать чаты без уведомлений",
     "chatListChipTipFav": "Показать избранные чаты",
     "chatListChipTipArchived": "Показать архивные чаты",
-    "startupStoreKeyUnavailable": "BareChat не смог получить ключ шифрования из защищённого хранилища системы, поэтому локальное хранилище сообщений не создано. Повторите попытку; если ошибка повторяется, перезагрузите устройство."
+    "startupStoreKeyUnavailable": "BareChat не смог получить ключ шифрования из защищённого хранилища системы, поэтому локальное хранилище сообщений не создано. Повторите попытку; если ошибка повторяется, перезагрузите устройство.",
+    "chatListChipTipGeneric": "Показать: {label}",
+    "@chatListChipTipGeneric": {"placeholders": {"label": {"type": "String"}}},
+    "chatListChipTipFolder": "Только комнаты в папке «{folder}»",
+    "@chatListChipTipFolder": {"placeholders": {"folder": {"type": "String"}}},
+    "chatListMoreFiltersTooltip": "Другие фильтры",
+    "chatViewBodyStatsHint": "{words, plural, one{{words} слово} few{{words} слова} many{{words} слов} other{{words} слова}} · {chars, plural, one{{chars} символ} few{{chars} символа} many{{chars} символов} other{{chars} символа}}",
+    "@chatViewBodyStatsHint": {"placeholders": {"words": {"type": "int"}, "chars": {"type": "int"}}},
+    "chatViewBodyStatsReadHint": "{words, plural, one{{words} слово} few{{words} слова} many{{words} слов} other{{words} слова}} · {chars, plural, one{{chars} символ} few{{chars} символа} many{{chars} символов} other{{chars} символа}} · ~{minutes} мин чтения",
+    "@chatViewBodyStatsReadHint": {"placeholders": {"words": {"type": "int"}, "chars": {"type": "int"}, "minutes": {"type": "int"}}},
+    "notificationGroupSummary": "{count, plural, one{{count} комната с новыми сообщениями} few{{count} комнаты с новыми сообщениями} many{{count} комнат с новыми сообщениями} other{{count} комнаты с новыми сообщениями}}",
+    "@notificationGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+    "settingLabelAllowErase": "Разрешить стирание / без истории",
+    "chatViewTickSentLabel": "Отправлено",
+    "chatViewTickDeliveredLabel": "Доставлено собеседнику",
+    "chatViewTickReadLabel": "Прочитано",
+    "chatViewDeletedBySenderLabel": "Отправитель удалил это у себя",
+    "chatViewEditHistoryTitle": "История правок",
+    "chatViewEditHistoryOriginal": "Оригинал",
+    "chatViewEditHistoryTooltip": "Показать прежние версии сообщения",
+    "removeMetadata": "Удалить метаданные",
+    "mediaArchive": "Архив медиа",
+    "mediaArchiveSize": "{size} отправленных и полученных файлов хранятся на устройстве постоянно",
+    "deleteMediaArchive": "Удалить архив медиа",
+    "deleteMediaArchiveBody": "Все отправленные и полученные фото и файлы из архива на этом устройстве будут удалены безвозвратно. Очистка кэша этого не делает.",
+    "chatListUndecryptableWaiting": "Ожидание ключа шифрования…",
+    "chatListUndecryptableNoKey": "Ключ шифрования недоступен",
+    "chatViewUnableToDecryptWaitingDescription": "Ожидание ключа шифрования для этого сообщения. Он ещё может прийти.",
+    "chatViewFileTypeValueTooltip": "Тип файла: {mimeType}",
+    "@chatViewFileTypeValueTooltip": {
+        "type": "String",
+        "placeholders": {
+            "mimeType": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewFileSizeValueTooltip": "Размер файла: {size}",
+    "@chatViewFileSizeValueTooltip": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewViaBridgeLabel": "через мост {bridgeName}",
+    "@chatViewViaBridgeLabel": {
+        "type": "String",
+        "placeholders": {
+            "bridgeName": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewCopyTokenLabel": "Копировать {token}",
+    "@chatViewCopyTokenLabel": {
+        "type": "String",
+        "placeholders": {
+            "token": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewCopiedTokenMessage": "Скопировано: {token}",
+    "@chatViewCopiedTokenMessage": {
+        "type": "String",
+        "placeholders": {
+            "token": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewShowAllReactionsLabel": "Показать все реакции (ещё {count})",
+    "@chatViewShowAllReactionsLabel": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatViewCopyStickerNameLabel": "Копировать название стикера: {name}",
+    "@chatViewCopyStickerNameLabel": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewCopyAudioNameLabel": "Копировать имя аудиофайла: {name}",
+    "@chatViewCopyAudioNameLabel": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewMessageTypeTooltip": "Тип сообщения: {type}",
+    "@chatViewMessageTypeTooltip": {
+        "type": "String",
+        "placeholders": {
+            "type": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewTypeLiveLocationShare": "Трансляция местоположения",
+    "@chatViewTypeLiveLocationShare": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeLiveLocationUpdate": "Обновление местоположения",
+    "@chatViewTypeLiveLocationUpdate": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeText": "Текстовое сообщение",
+    "@chatViewTypeText": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeEmote": "Сообщение-эмоция",
+    "@chatViewTypeEmote": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeNotice": "Сообщение-уведомление",
+    "@chatViewTypeNotice": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeImage": "Изображение",
+    "@chatViewTypeImage": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeFile": "Файл",
+    "@chatViewTypeFile": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "chatViewTypeVideo": "Видео",
+    "@chatViewTypeVideo": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "messageBubbleFontSizeLabel": "Шрифт: {size}",
+    "@messageBubbleFontSizeLabel": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleSaveFailed": "Не удалось сохранить: {error}",
+    "@messageBubbleSaveFailed": {
+        "type": "String",
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleRetryAttempt": "Попытка {count}",
+    "@messageBubbleRetryAttempt": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "messageBubbleSpeedTooltip": "Скорость: {rate}× — нажмите для смены",
+    "@messageBubbleSpeedTooltip": {
+        "type": "String",
+        "placeholders": {
+            "rate": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleLocationAccuracyTooltip": "Точность местоположения: {accuracy}",
+    "@messageBubbleLocationAccuracyTooltip": {
+        "type": "String",
+        "placeholders": {
+            "accuracy": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleShowPreview": "Показать превью · {domain}",
+    "@messageBubbleShowPreview": {
+        "type": "String",
+        "placeholders": {
+            "domain": {
+                "type": "String"
+            }
+        }
+    },
+    "messageBubbleReactionBy1": "{name}: реакция {key}",
+    "@messageBubbleReactionBy1": {"placeholders": {"name": {"type": "String"}, "key": {"type": "String"}}},
+    "messageBubbleReactionByCount": "{name}: реакция {key} ×{count}",
+    "@messageBubbleReactionByCount": {"placeholders": {"name": {"type": "String"}, "key": {"type": "String"}, "count": {"type": "int"}}},
+    "messageBubbleReactionBy2": "{a} и {b}: реакция {key}",
+    "@messageBubbleReactionBy2": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}, "key": {"type": "String"}}},
+    "messageBubbleReactionByMany": "{a}, {b} и ещё {others, plural, one{{others} человек} few{{others} человека} many{{others} человек} other{{others} человека}}: реакция {key}",
+    "@messageBubbleReactionByMany": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}, "others": {"type": "int"}, "key": {"type": "String"}}},
+    "messageBubbleReactionYouAnd": "Вы и {rest}",
+    "@messageBubbleReactionYouAnd": {"placeholders": {"rest": {"type": "String"}}},
+    "messageBubbleReactionLongPressCopy": "долгое нажатие — копировать",
+    "messageBubbleReactionsMoreChip": "+ ещё {count}",
+    "@messageBubbleReactionsMoreChip": {"placeholders": {"count": {"type": "int"}}},
+    "messageBubbleReactionsTotalOneEmoji": "У этого сообщения {total, plural, one{{total} реакция} few{{total} реакции} many{{total} реакций} other{{total} реакции}} на 1 эмодзи",
+    "@messageBubbleReactionsTotalOneEmoji": {"placeholders": {"total": {"type": "int"}}},
+    "messageBubbleReactionsTotalManyEmoji": "У этого сообщения {total, plural, one{{total} реакция} few{{total} реакции} many{{total} реакций} other{{total} реакции}} на {distinct} эмодзи",
+    "@messageBubbleReactionsTotalManyEmoji": {"placeholders": {"total": {"type": "int"}, "distinct": {"type": "int"}}},
+    "messageBubbleCopySenderIdTooltip": "{id} — долгое нажатие копирует ID отправителя",
+    "@messageBubbleCopySenderIdTooltip": {"placeholders": {"id": {"type": "String"}}}
 }

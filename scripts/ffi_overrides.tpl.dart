@@ -184,10 +184,16 @@
   /// its frames and the answer arrives whenever the server produces it.
   Future<List<String>> _ownProfileFieldOffIsolate(
           int which, Pointer<Void> handle) async {
+    return _guardedOffIsolate(
+        () => Isolate.run(() => _ownProfileFieldInIsolate(which, handle.address)));
+  }
+  /// Runs a background FFI read under the dispose guard: a [dispose] that
+  /// arrives while it is inside the core waits for it (see
+  /// [_ownProfileReadsInFlight]).
+  Future<T> _guardedOffIsolate<T>(Future<T> Function() run) async {
     _ownProfileReadsInFlight++;
     try {
-      return await Isolate.run(
-          () => _ownProfileFieldInIsolate(which, handle.address));
+      return await run();
     } finally {
       if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
         _disposeDeferred = false;
@@ -235,7 +241,7 @@
     final lastError =
         lib.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
     final handle = Pointer<Void>.fromAddress(handleAddress);
-    final Pointer<Utf8> Function(Pointer<Void>) call =
+    final call =
         which == _kOwnProfileAvatarUrl
             ? lib.lookupFunction<_GetOwnAvatarUrlC, _GetOwnAvatarUrlDart>(
                 'barechat_get_own_avatar_url')
@@ -248,7 +254,7 @@
       return s;
     }
     final value = take(call(handle));
-    String error = '';
+    var error = '';
     try {
       // Same best-effort contract as _lastFfiError: a failure here costs the
       // detail of the message, never the answer itself.
@@ -639,8 +645,21 @@
   }
   @override Future<List<Map<String, String>>> listCustomProfileFields() async {
     _check();
-    final ptr = _listCustomProfileFields(_handle);
-    final json = _fromUtf8(ptr);
+    // Logged out: nothing to ask the server, so no isolate and no network.
+    if (!isLoggedIn) return [];
+    // Off the UI isolate: the call blocks on the network.
+    final addr = _handle.address;
+    final json = await _guardedOffIsolate(() => Isolate.run(() {
+      final lib = _tryLoadLibrary();
+      if (lib == null) return '[]';
+      final free = lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+      final call = lib.lookupFunction<_ListCustomProfileFieldsC, _ListCustomProfileFieldsDart>('barechat_list_custom_profile_fields');
+      final ptr = call(Pointer<Void>.fromAddress(addr));
+      if (ptr == nullptr) return '[]';
+      final r = ptr.toDartString();
+      free(ptr);
+      return r;
+    }));
     final data = jsonDecode(json);
     if (data is! List) return [];
     return data.map((e) {
@@ -1336,10 +1355,80 @@
     return _mediaCacheSize(_handle);
   }
 
+  /// The homeserver's upload limit (`m.upload.size`) in bytes, clamped to
+  /// int32; -1 when unknown (no limit, request failed or timed out). Returns
+  /// a value, not a status code, so it is hand-written like mediaCacheSize.
+  @override
+  Future<int> mediaUploadLimit() async {
+    if (!_available) return -1;
+    // The core call blocks on a network fetch (up to 10 s), so it runs on a
+    // background isolate, with the same dispose guard as the profile reads.
+    _ownProfileReadsInFlight++;
+    try {
+      final address = _handle.address;
+      return await Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) return -1;
+        final call = lib.lookupFunction<_MediaUploadLimitC, _MediaUploadLimitDart>(
+            'barechat_media_upload_limit');
+        return call(Pointer<Void>.fromAddress(address));
+      });
+    } finally {
+      if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
+        _disposeDeferred = false;
+        if (!_destroyed) {
+          _destroyed = true;
+          _destroy(_handle);
+          _handle = nullptr;
+        }
+      }
+    }
+  }
+
+  /// Deletes the cached, archived and plaintext-working copies of the given
+  /// mxc urls (a locally erased message). Returns how many had anything.
+  Future<int> eraseMedia(List<String> mxcUrls) async {
+    if (!_available || mxcUrls.isEmpty) return 0;
+    final u = _toUtf8(jsonEncode(mxcUrls));
+    try { return _eraseMedia(_handle, u); } finally { malloc.free(u); }
+  }
+
+  /// Deletes every cached/archived media of a forgotten room.
+  Future<int> eraseRoomMedia(String roomId) async {
+    if (!_available) return 0;
+    final r = _toUtf8(roomId);
+    try { return _eraseRoomMedia(_handle, r); } finally { malloc.free(r); }
+  }
+
   @override
   Future<int> clearMediaCache() async {
     if (!_available) return 0;
     return _clearMediaCache(_handle);
+  }
+
+  // Permanent media archive (docs/adr-local-history.md D6). Sizes cross the
+  // FFI in KiB and are returned here in bytes.
+  @override
+  Future<void> archiveSentMedia(List<int> bytes) async {
+    if (!_available || _handle == nullptr) return;
+    final ptr = _mallocBytes(bytes);
+    try {
+      _archiveSentMedia(_handle, ptr, bytes.length);
+    } finally {
+      malloc.free(ptr);
+    }
+  }
+
+  @override
+  Future<int> mediaArchiveSize() async {
+    if (!_available || _handle == nullptr) return 0;
+    return _mediaArchiveSize(_handle) * 1024;
+  }
+
+  @override
+  Future<int> deleteMediaArchive() async {
+    if (!_available || _handle == nullptr) return 0;
+    return _deleteMediaArchive(_handle) * 1024;
   }
 
   @override
@@ -1508,12 +1597,30 @@
     String oldPassword, String newPassword,
   ) async {
     _check();
-    final o = _toUtf8(oldPassword); final n = _toUtf8(newPassword);
-    try {
-      final result = _changePassword(_handle, o, n);
-      if (result != 0) throw Exception(_lastFfiError('Change password'));
-    } finally {
-      malloc.free(o); malloc.free(n);
+    // Off the UI isolate: the call blocks on the network (two UIA round trips).
+    final addr = _handle.address;
+    final raw = await _guardedOffIsolate(() => Isolate.run(() {
+      final lib = _tryLoadLibrary();
+      if (lib == null) return <String>['-1', 'native core not available'];
+      final free = lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+      final lastErr = lib.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
+      final call = lib.lookupFunction<_ChangePasswordC, _ChangePasswordDart>('barechat_change_password');
+      final h = Pointer<Void>.fromAddress(addr);
+      final o = oldPassword.toNativeUtf8(); final n = newPassword.toNativeUtf8();
+      try {
+        final rc = call(h, o, n);
+        var err = '';
+        if (rc != 0) {
+          final p = lastErr(h);
+          if (p != nullptr) { err = p.toDartString(); free(p); }
+        }
+        return <String>['$rc', err];
+      } finally {
+        malloc.free(o); malloc.free(n);
+      }
+    }));
+    if (raw[0] != '0') {
+      throw Exception(raw[1].isEmpty ? 'Change password failed' : 'Change password failed: ${raw[1]}');
     }
   }
 

@@ -11,7 +11,9 @@
 #   is never in any argv. Prints `TEST: OK n/n` or `TEST: FAIL k of n: <names>`, exit 0/1.
 # context: STAND_TEST_WL_DIR points at another copy of tool/linux (default: this one); the test
 #   builds a mutated copy itself when WL_TEST_MUTATE=1 (a deliberately broken scenario: the
-#   stop.sh call removed), which must turn the test red.
+#   stop.sh call removed), which must turn the test red. A sleep stub scales the scenario's
+#   scripted pauses 100x down so the whole suite fits a 165 s command cap; wait bounds stay
+#   wall-clock, so failure notes may report shorter delays than a live run.
 # END_TEST_WL_SCENARIO
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; dir="${STAND_TEST_WL_DIR:-$here}"
@@ -93,10 +95,20 @@ echo "sudo \$*" >>"$ev"
 shift 3
 exec "\$@"
 S
+w sleep <<S
+#!/bin/sh
+# offline pace: this suite runs the whole scenario dozens of times under a 165 s command cap,
+# so the scripted pauses run 100x faster; wait bounds stay wall-clock and the step order is unchanged
+exec /bin/sleep "\$(awk -v s="\$1" 'BEGIN{printf "%.3f", s * 0.01}')"
+S
 mkdir -p "$tmp/bundle"; cp "$tmp/bin/app" "$tmp/bundle/barechat"
 cat >"$tmp/hs/start.sh" <<S
 #!/bin/sh
-echo "start.sh" >>"$ev"; [ -n "\$MATRIX_HS_TOKEN_SECRET" ] && echo "start-env secret-set" >>"$ev"; : >"$tmp/hs/up"
+echo "start.sh" >>"$ev"; [ -n "\$MATRIX_HS_TOKEN_SECRET" ] && echo "start-env secret-set" >>"$ev"
+[ -f "$tmp/hs/start_delay" ] && sleep "\$(cat "$tmp/hs/start_delay")"
+[ -f "$tmp/hs/start_noanswer" ] || : >"$tmp/hs/up"
+[ -f "$tmp/hs/start_rc" ] && exit "\$(cat "$tmp/hs/start_rc")"
+exit 0
 S
 cat >"$tmp/hs/stop.sh" <<S
 #!/bin/sh
@@ -109,7 +121,8 @@ echo "peer \$*" >>"$ev"
 case "\$1" in
   login) cat >>"$tmp/peer.stdin"; echo "tok-\$2-SECRETTOKEN" >"\$3"; echo "logged in" ;;
   logout) echo "logged out" ;;
-  create) echo '!room_x:stub.invalid' ;;
+  create) if [ -e "$tmp/create_fail" ]; then echo "create failed http=500"; exit 1; fi; echo '!room_x:stub.invalid' ;;
+  leave) if [ -e "$tmp/leave_fail" ]; then echo "leave failed bc_lin_fixa http=500"; exit 1; fi; echo "left and forgot" ;;
   enc) echo plain ;;
   joined) echo joined ;;
   decline-old) echo "declined 5" ;;
@@ -221,7 +234,7 @@ good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late; : >"$ev"
 f 09-restart-a "чаты поиск комнат"; f 09-restart-a.late "чаты поиск комнат @ROOM@"
 last2b="$(run_scn "$tmp/out2b")"; tbl2b="$(ls -d "$tmp"/out2b/scn-*/steps.tsv | head -1)"
 t late_room_passes test "${last2b%% *}" = "SCENARIO:" -a "$(printf '%s' "$last2b" | grep -c 'FAIL')" = 0
-t late_room_delay_in_note bash -c 'grep -q "^restart_a	OK.*room shown after [1-9][0-9]*s" "$0"' "$tbl2b"
+t late_room_delay_in_note bash -c 'grep -Eq "^restart_a	OK.*(room shown after [0-9][0-9]*s|room shown on the first frame), found through search" "$0"' "$tbl2b"
 # ---- 2c: the room never shows: fail only after the wait, naming the step ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late; : >"$ev"
 f 09-restart-a "чаты поиск комнат"
@@ -267,6 +280,19 @@ last6="$(run_scn "$tmp/out6")"
 t selfstart_run_ok test "${last6%% table=*}" = "SCENARIO: OK steps=13"
 t selfstart_first_event bash -c 'grep "^stop.sh\|^start.sh" "$0" | head -1 | grep -qx "start.sh"' "$ev"
 t selfstart_server_left_up test -e "$tmp/hs/up"
+# ---- 6b: start.sh gave up (nonzero rc) while the server was still starting: not a failed run ----
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up" "$tmp/hs/start_noanswer"; echo 2 >"$tmp/hs/start_delay"; echo 1 >"$tmp/hs/start_rc"
+last6b="$(run_scn "$tmp/out6b")"; tbl6b="$(ls -d "$tmp"/out6b/scn-*/steps.tsv 2>/dev/null | head -1)"
+t slowstart_run_ok test "${last6b%% table=*}" = "SCENARIO: OK steps=13"
+t slowstart_no_server_fail bash -c '! grep -q "^server	FAIL" "$0"' "${tbl6b:-none}"
+rm -f "$tmp/hs/start_delay" "$tmp/hs/start_rc"
+# ---- 6c: start.sh rc nonzero and the server never answers: the failure names rc and state ----
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up" "$tmp/hs/start_delay"; echo 1 >"$tmp/hs/start_rc"; : >"$tmp/hs/start_noanswer"
+last6c="$(run_scn "$tmp/out6c")"; tbl6c="$(ls -d "$tmp"/out6c/scn-*/steps.tsv 2>/dev/null | head -1)"
+t neverup_fails_server test "${last6c%% table=*}" = "SCENARIO: FAIL step=server"
+t neverup_reason_has_rc bash -c 'grep -q "^server	FAIL.*start.sh rc=1" "$0"' "${tbl6c:-none}"
+t neverup_reason_has_state bash -c 'grep -q "^server	FAIL.*answers=no" "$0"' "${tbl6c:-none}"
+rm -f "$tmp/hs/start_rc" "$tmp/hs/start_noanswer"
 
 # ---- 7: a leftover invite from an earlier run is not this run's invite ----
 good_fixtures; f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания lite-654321 принять"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
@@ -345,5 +371,113 @@ t no_hint_ocr_still_passes test "${last12%% table=*}" = "SCENARIO: OK steps=13"
 good_fixtures; f 07-b-to-a "сообщение"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last12b="$(run_scn "$tmp/out12b")"
 t no_message_fails_b_to_a test "${last12b%% table=*}" = "SCENARIO: FAIL step=b_to_a"
+
+# ---- 13: a retry of the sign-in types the password only while the login form is proven on screen ----
+good_fixtures; f 02-login-a "чаты сообщение"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last13="$(run_scn "$tmp/out13")"
+t retry_gone_form_fails_login_a test "${last13%% table=*}" = "SCENARIO: FAIL step=login_a"
+t retry_gone_form_message bash -c 'grep -q "^login_a	FAIL.*sign-in left the login form but the chat list is not shown" "$0"' "$(ls -d "$tmp"/out13/scn-*/steps.tsv | head -1)"
+t retry_gone_form_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
+good_fixtures; f 02-login-a "вход в barechat имя пользователя"; f 02-login-a-retry2 "вход в barechat имя пользователя"; f 02-login-a-retry3 "вход в barechat имя пользователя"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last13b="$(run_scn "$tmp/out13b")"
+t retry_form_shown_retypes test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 3
+t retry_form_shown_old_message bash -c 'grep -q "^login_a	FAIL.*chat list shown after sign-in" "$0"' "$(ls -d "$tmp"/out13b/scn-*/steps.tsv | head -1)"
+good_fixtures; rm -f "$tmp/stdin"
+
+# ---- 14: the chat opens later than the wait after the tap: the next list frame already shows it ----
+good_fixtures; f 04-list-a "@ROOM@ не защищена сквозным шифрованием сообщение..."; f 05-chat-a "чаты поиск комнат @ROOM@ 1 комната соответствует @ROOM@"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last14="$(run_scn "$tmp/out14")"
+t late_chat_not_failed_at_open_a test "$(printf '%s' "$last14" | grep -c 'step=open_a')" = 0
+t late_chat_row_ok bash -c '! grep -q "^open_a	FAIL" "$0"' "$(ls -d "$tmp"/out14/scn-*/steps.tsv | head -1)"
+good_fixtures
+
+# ---- 15: each side leaves and forgets the run's own room, on a pass, on a failure, and a cleanup error never changes the verdict ----
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/leave_fail" "$tmp/create_fail"
+last15="$(run_scn "$tmp/out15")"; dir15="$(ls -d "$tmp"/out15/scn-* | head -1)"
+t leave_pass_verdict test "${last15%% table=*}" = "SCENARIO: OK steps=13"
+t leave_pass_both_sides test "$(grep -c '^peer leave ' "$ev")" = 2
+t leave_only_the_run_room bash -c '! grep "^peer leave " "$0" | grep -qv " !room_x:stub.invalid$"' "$ev"
+t leave_before_logout bash -c 'grep -n "^peer leave\|^peer logout" "$0" | cut -d: -f2 | cut -d" " -f2 | tr "\n" " " | grep -q "^leave leave logout logout $"' "$ev"
+t leave_row_recorded grep -q "^room_cleanup	OK" "$dir15/cleanup.tsv"
+t leave_row_not_in_steps_table bash -c '! grep -q room_cleanup "$0"' "$dir15/steps.tsv"
+: >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; f 09-restart-a "вход в barechat имя пользователя"
+last15b="$(run_scn "$tmp/out15b")"
+t leave_fail_run_verdict test "${last15b%% table=*}" = "SCENARIO: FAIL step=restart_a"
+t leave_fail_run_both_sides test "$(grep -c '^peer leave ' "$ev")" = 2
+good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; : >"$tmp/leave_fail"
+last15c="$(run_scn "$tmp/out15c")"; dir15c="$(ls -d "$tmp"/out15c/scn-* | head -1)"
+t leave_error_keeps_verdict test "${last15c%% table=*}" = "SCENARIO: OK steps=13"
+t leave_error_row_fail grep -q "^room_cleanup	FAIL" "$dir15c/cleanup.tsv"
+t leave_error_logged_in_log grep -q "cleanup: room not fully left" "$dir15c/scenario.log"
+t leave_error_masks_logins bash -c '! grep -rq "bc_lin_fixa" "$0" && grep -q "<L>" "$0/cleanup.tsv"' "$dir15c"
+t leave_error_no_token_text bash -c '! grep -rq SECRETTOKEN "$0"' "$dir15c"
+rm -f "$tmp/leave_fail"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; : >"$tmp/create_fail"
+last15d="$(run_scn "$tmp/out15d")"; rm -f "$tmp/create_fail"
+t no_room_recorded_no_leave bash -c '[ "$(grep -c "^peer leave " "$0")" = 0 ]' "$ev"
+t no_room_recorded_verdict test "${last15d%% table=*}" = "SCENARIO: FAIL step=b_room"
+
+# ---- 16: --list-stale is read only: only GETs plus the sign-in and sign-out, names masked, no password in the output ----
+cat >"$tmp/hs16.py" <<'S'
+import http.server, json, sys
+log = sys.argv[2]
+rooms = {"!a:x": "scn-111111", "!b:x": "scen-222222", "!c:x": "family chat"}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, js):
+        b = json.dumps(js).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def _note(self):
+        open(log, "a").write("%s %s\n" % (self.command, self.path))
+    def do_GET(self):
+        self._note()
+        if self.path.endswith("/joined_rooms"): return self._send({"joined_rooms": list(rooms)})
+        rid = self.path.split("/rooms/")[1].split("/")[0].replace("%21", "!").replace("%3A", ":") if "/rooms/" in self.path else ""
+        if self.path.endswith("/state"): return self._send([{"type": "m.room.name", "content": {"name": rooms[rid]}}])
+        return self._send({"chunk": [{"origin_server_ts": 1790000000000}]})
+    def do_POST(self):
+        self._note(); n = int(self.headers.get("Content-Length", 0)); self.rfile.read(n)
+        self._send({"access_token": "tok-SECRETTOKEN"} if self.path.endswith("/login") else {})
+    do_PUT = do_DELETE = do_POST
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+S
+p16=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+: >"$tmp/hs16.log"; python3 "$tmp/hs16.py" "$p16" "$tmp/hs16.log" & srv16=$!; sleep 1
+out16="$(PATH="$tmp/bin:$PATH" WL_HS_URL=http://127.0.0.1:$p16 WL_USER_A=fixa WL_USER_B=fixb WL_PASS_A=pwA-Sekret16 WL_PASS_B=pwB-Sekret16 bash "$scn" --list-stale 2>&1)"; rc16=$?
+kill $srv16; wait $srv16 2>/dev/null
+t list_stale_rc0 test "$rc16" = 0
+t list_stale_names_scn_and_scen bash -c 'echo "$0" | grep -q "A scn-111111 last_event=20" && echo "$0" | grep -q "B scen-222222 last_event=20"' "$out16"
+t list_stale_skips_other_names bash -c '! echo "$0" | grep -q "family"' "$out16"
+t list_stale_no_mutation bash -c '! grep -qE "^(PUT|DELETE|POST .*/(leave|forget|redact|send|createRoom|join|invite))" "$0"' "$tmp/hs16.log"
+t list_stale_only_gets_and_session bash -c 'grep -q "^GET " "$0" && ! grep "^POST " "$0" | grep -qvE "/(login|logout)$"' "$tmp/hs16.log"
+t list_stale_no_secret_or_login bash -c '! echo "$0" | grep -qE "Sekret16|SECRETTOKEN|bc_lin_"' "$out16"
+
+# ---- 17: the list appears only after the first attempt's wait: the retry check sees the list, not the form ----
+good_fixtures; rm -f "$tmp"/fix/02-login-a-retry*; f 02-login-a "чаты сообщение"; f 02-login-a-retry2 "чаты поиск комнат"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last17="$(run_scn "$tmp/out17")"
+t retry_sees_list_not_failed_at_login_a test "$(printf '%s' "$last17" | grep -c 'step=login_a')" = 0
+t retry_sees_list_step_ok_with_delay bash -c 'grep -q "^login_a	OK.*chat list after sign-in; shown after [0-9]*s" "$0"' "$(ls -d "$tmp"/out17/scn-*/steps.tsv | head -1)"
+t retry_sees_list_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
+good_fixtures; rm -f "$tmp"/fix/02-login-a-retry*; f 02-login-a "чаты сообщение"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last17b="$(run_scn "$tmp/out17b")"
+t retry_sees_neither_fails_login_a test "${last17b%% table=*}" = "SCENARIO: FAIL step=login_a"
+t retry_sees_neither_new_message bash -c 'grep -q "^login_a	FAIL.*neither the login form nor the chat list is on screen at retry 2, seen: .*unknown-screen" "$0"' "$(ls -d "$tmp"/out17b/scn-*/steps.tsv | head -1)"
+t retry_sees_neither_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
+good_fixtures; f 02-login-a "вход в barechat имя пользователя"; f 02-login-a-retry2 "вход в barechat имя пользователя"; f 02-login-a-retry3 "чаты поиск комнат"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last17c="$(run_scn "$tmp/out17c")"
+t retry_form_then_list_types_twice test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 2
+t retry_form_then_list_ok test "$(printf '%s' "$last17c" | grep -c 'step=login_a')" = 0
+good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp/stdin"
+
+# ---- 18: sign-in done, the first sync still paints only «Чаты (N)» and a spinner: wait, bounded, then name the state ----
+good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp"/fix/*.seen "$tmp"/fix/*.late; f 02-login-a "чаты сообщение"; f 02-login-a-retry2 "чаты (0)"; f 02-login-a-sync "чаты (0)"; f 02-login-a-sync.late "чаты поиск комнат"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last18="$(run_scn "$tmp/out18")"
+t syncing_waits_then_list_not_failed test "$(printf '%s' "$last18" | grep -c 'step=login_a')" = 0
+t syncing_waits_note bash -c 'grep -q "^login_a	OK.*first-sync spinner for [0-9]*s at retry 2, list shown, nothing retyped" "$0"' "$(ls -d "$tmp"/out18/scn-*/steps.tsv | head -1)"
+t syncing_waits_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
+good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp"/fix/*.seen "$tmp"/fix/*.late; f 02-login-a "чаты сообщение"; f 02-login-a-retry2 "чаты (0)"; f 02-login-a-sync "чаты (0)"; : >"$ev"; rm -f "$tmp/stdin" "$tmp/sway.pids" "$tmp/app.pids"
+last18b="$(run_scn "$tmp/out18b")"
+t syncing_forever_fails_login_a test "${last18b%% table=*}" = "SCENARIO: FAIL step=login_a"
+t syncing_forever_names_state bash -c 'grep -q "^login_a	FAIL.*still first-sync spinner after [0-9]*s" "$0"' "$(ls -d "$tmp"/out18b/scn-*/steps.tsv | head -1)"
+t syncing_forever_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
+good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp"/fix/02-login-a-sync* "$tmp"/fix/*.seen "$tmp/stdin"
 
 fin

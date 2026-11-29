@@ -53,6 +53,15 @@ class SpdxIds(unittest.TestCase):
         rc, _ = run_on({"a.py": "# " + TAG + "MIT OR Bogus-1.0\n"})
         self.assertEqual(rc, 1)
 
+    def test_escaped_newline_in_string_literal_passes(self):
+        rc, out = run_on({"g.py": 'X = "# ' + TAG + 'AGPL-3.0-or-later\\n"\n'})
+        self.assertEqual(rc, 0, out)
+
+    def test_unknown_id_in_string_literal_rejected(self):
+        rc, out = run_on({"g.py": 'X = "# ' + TAG + 'Bogus-1.0\\n"\n'})
+        self.assertEqual(rc, 1)
+        self.assertIn("Bogus-1.0", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -145,3 +145,7 @@ Leads accept branches only through `scripts/accept_in_tree.sh <rev> -- <command.
 It runs the command in a detached throwaway worktree and always removes it with
 `git worktree remove` (never `rm -rf`), printing one `ACCEPT-TREE:` summary line.
 Hand-made trees are not allowed: one could not be deleted and left 177 MB behind.
+
+## Smoke-testing the .deb
+
+`scripts/deb-in-container.sh <path.deb> [image]` installs the .deb into a throwaway, network-less container from a locally present image (default ubuntu:24.04, never pulled) and checks dpkg status, the binary, `ldd`, desktop file and icon. Test: `scripts/test_deb_in_container.py` (fake docker).

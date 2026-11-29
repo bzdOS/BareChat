@@ -48,6 +48,8 @@ String settingLabel(L10n l10n, BcSettingRow row) {
       return l10n.settingLabelEmojiAutocomplete;
     case 'sendReadReceipts':
       return l10n.sendReadReceipts;
+    case 'allowErase':
+      return l10n.settingLabelAllowErase;
     case 'sendOnEnter':
       return l10n.sendOnEnter;
     case 'sendTyping':

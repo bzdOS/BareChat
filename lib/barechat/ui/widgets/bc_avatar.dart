@@ -6,6 +6,8 @@
 /// purpose: Shared avatar widget — resolves an mxc:// url and falls back
 ///   to the first letter of the name when there's no avatar.
 // END_BC_AVATAR
+import 'dart:math' as math;
+
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/material.dart';
 
@@ -55,6 +57,20 @@ class BCAvatar extends StatelessWidget {
     );
   }
 
+  /// Smallest letter size that stays legible; mini avatars (radius 8) used
+  /// to get 6.8 px, where Cyrillic И read as Latin I.
+  static const double minLetterFontSize = 10;
+
+  /// Font size of the fallback letter for an avatar of [radius].
+  static double letterFontSize(double radius) =>
+      math.max(radius * 0.85, minLetterFontSize);
+
+  /// Upper-cased first grapheme of [name], or '?' when there is none.
+  static String initialOf(String? name) {
+    final n = name?.trim();
+    return n != null && n.isNotEmpty ? n.characters.first.toUpperCase() : '?';
+  }
+
   @override
   Widget build(BuildContext context) {
     final url = avatarUrl;
@@ -69,9 +85,7 @@ class BCAvatar extends StatelessWidget {
     // by code unit yields one half of that pair: an unpaired surrogate that
     // renders as a broken/incomplete glyph instead of the intended
     // character. `runes.first` returns the whole code point.
-    final letter = name?.isNotEmpty == true
-        ? String.fromCharCode(name!.runes.first).toUpperCase()
-        : '?';
+    final letter = initialOf(name);
     return CircleAvatar(
       radius: radius,
       // REQ-THEME-013 (FC #727): CircleAvatar always paints a solid
@@ -86,7 +100,7 @@ class BCAvatar extends StatelessWidget {
           ? _resized(resolved, radius, MediaQuery.of(context).devicePixelRatio)
           : null,
       child: resolved == null
-          ? Text(letter, style: TextStyle(fontSize: radius * 0.85))
+          ? Text(letter, style: TextStyle(fontSize: letterFontSize(radius)))
           : null,
     );
   }

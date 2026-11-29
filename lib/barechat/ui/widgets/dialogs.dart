@@ -5,6 +5,7 @@
 // START_DIALOGS
 /// purpose: Shared dialog widgets — input prompt, create room form.
 // END_DIALOGS
+import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:flutter/material.dart';
 
@@ -67,7 +68,7 @@ class _BCInputDialogState extends State<BCInputDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(L10n.of(context).cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
@@ -142,7 +143,7 @@ class _BCCreateSpaceDialogState extends State<BCCreateSpaceDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(L10n.of(context).cancel),
         ),
         FilledButton(
           onPressed: _nameCtrl.text.trim().isEmpty
@@ -214,7 +215,7 @@ class _BCCreateRoomDialogState extends State<BCCreateRoomDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(L10n.of(context).cancel),
         ),
         FilledButton(
           onPressed: () {
