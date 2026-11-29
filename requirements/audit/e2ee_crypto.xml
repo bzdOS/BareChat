@@ -1472,4 +1472,11 @@
       REQ-E2EE-016 did. Not yet attempted this pass; blocked on choosing between these (or another)
       approaches before either can be built honestly.</gap>
   </stale_no_olm_withheld_flag_hides_repeated_undelivered_sends_req_audit>
+  <undecryptable_event_says_waiting_for_key_or_key_unavailable_req_audit ID="REQ-E2EE-027" VERDICT="implemented">
+    <evidence>2026-11-25: native/barechat_core/src/lib.rs timeline_event_to_json adds utd_reason from utd_reason_label (waiting = SDK is_missing_room_key; unavailable = key withheld or sender identity not trusted; unknown = rest). Rust test utd_reason_label_maps_each_sdk_reason; Dart test test/barechat/utd_reason_preview_test.dart (chat_list_item.dart preview, message_bubble.dart placeholder description).</evidence>
+  </undecryptable_event_says_waiting_for_key_or_key_unavailable_req_audit>
+  <undecryptable_reason_proven_through_real_sync_and_finer_unknown_reasons_req_audit ID="REQ-E2EE-028" VERDICT="missing">
+    <evidence>Split from REQ-E2EE-027 on 2026-11-25: only the mapping function and the widget are tested; no live-sync run.</evidence>
+    <gap>No test sends a real undecryptable event through a live sync, and reasons mapped to unknown show the generic text.</gap>
+  </undecryptable_reason_proven_through_real_sync_and_finer_unknown_reasons_req_audit>
 </e2ee_crypto_audit>

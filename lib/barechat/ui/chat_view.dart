@@ -23,10 +23,6 @@ import 'package:barechat/barechat/domain/translate.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/clipboard_media.dart';
 import 'package:barechat/barechat/features/contact_export.dart';
-import 'package:barechat/barechat/features/exif_stripper.dart';
-import 'package:barechat/barechat/features/heic_transcoder.dart';
-import 'package:barechat/barechat/features/image_orientation.dart';
-import 'package:barechat/barechat/features/media_compressor.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/sent_file_history.dart';
 import 'package:barechat/barechat/domain/tenor_gif_service.dart';
@@ -37,6 +33,7 @@ import 'package:barechat/barechat/ui/thread_view.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
+import 'package:barechat/barechat/ui/widgets/composer_focus_ring.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_data.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
 import 'package:barechat/barechat/ui/widgets/gif_search_sheet.dart';
@@ -48,7 +45,7 @@ import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:barechat/barechat/features/outgoing_media.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -69,6 +66,32 @@ import 'chat_controller.dart';
 /// (`BCChatViewController.build` below) and how accepting it splices the
 /// composer text (`BCChatViewController._acceptSuggestion`).
 enum MentionSuggestionKind { everyone, person, room, space }
+
+/// "Who is typing" label with the same name priority as the bubble header
+/// (local nickname, room-member display name, localpart).
+@visibleForTesting
+String typingLabelFor(
+  L10n l10n,
+  List<String> ids,
+  Map<String, String> nicknames,
+  Map<String, String> memberNames,
+) {
+  if (ids.isEmpty) return '';
+  String n(String id) => displayNameFor(id, nicknames, memberNames);
+  if (ids.length == 1) return n(ids.first);
+  if (ids.length == 2) return l10n.chatViewTypingTwo(n(ids[0]), n(ids[1]));
+  return l10n.chatViewTypingMany(n(ids[0]), n(ids[1]), ids.length - 2);
+}
+
+/// One line of the exported chat text file.
+@visibleForTesting
+String chatExportLine(
+  String time,
+  BCEvent ev,
+  Map<String, String> nicknames,
+  Map<String, String> memberNames,
+) =>
+    '[$time] ${displayNameFor(ev.senderId ?? '?', nicknames, memberNames)}: ${ev.body}';
 
 /// One row of the composer's `@`-triggered autocomplete list. Rooms/spaces
 /// carry [roomId] (what accepting the suggestion actually links to) and
@@ -391,6 +414,7 @@ abstract class BCChatViewState extends State<BCChatView>
   final List<String> _history = <String>[];
   int _historyIndex = 0;
   final Map<String, String> _memberAvatars = {};
+  final Map<String, String> _memberNames = {};
   // REQ-CHAT-060: userId -> presence string ('online'/'unavailable'/
   // 'offline'/'' unknown), refreshed alongside avatars and on a timer.
   final Map<String, String> _memberPresence = {};
@@ -458,6 +482,8 @@ abstract class BCChatViewState extends State<BCChatView>
   // actually uploaded+sent (one message per file) when Send is tapped —
   // see _sendStaged/_sendMessage.
   List<StagedAttachment> _pendingFiles = [];
+  // "Remove metadata" toggle of the send dialog; off by default (D7).
+  bool _removeMetadata = false;
   // FC #2142: only auto-scroll to the first unread message once per room open.
   bool _autoJumpedUnread = false;
   // #41/#117/#210/#636 (REQ-PUSH-001/REQ-MISC-005): only auto-scroll to a
@@ -947,7 +973,7 @@ class StagedAttachment {
   // SentFileHistory, both of which need a real path, not just bytes.
   final String? path;
   // REQ-PLAT-032: whether this image should be compressed before upload —
-  // decided once per multi-image batch at pick time (_confirmCompression),
+  // decided once per multi-image batch at pick time (no longer asked: originals are sent),
   // carried per-file since a batch can mix images and videos and only
   // images are ever compressed.
   final bool compress;
@@ -1070,19 +1096,9 @@ mixin ChatMediaSender on BCChatViewState {
       }
       return;
     }
-    // REQ-PLAT-032 / issue #1531: "[Android] Selecting multiple images to
-    // send does not ask for permission to compress them." Ask once, up
-    // front, when 2+ images (videos don't count) are in this batch — other
-    // platforms send at full quality as before, matching the issue's own
-    // Android-only scope. Decided now (not at Send time) since it's about
-    // *this* picker action, not a property of whatever ends up staged.
-    final imageCount = files
-        .where((f) => msgTypeForMime(_mimeFor(f)) == 'm.image')
-        .length;
-    var compress = false;
-    if (Platform.isAndroid && imageCount >= 2 && mounted) {
-      compress = await _confirmCompression(imageCount);
-    }
+    // No downscale (D7): the REQ-PLAT-032 compression prompt is no longer
+    // offered; originals are always sent.
+    const compress = false;
     final staged = <StagedAttachment>[];
     for (final xFile in files) {
       final bytes = await xFile.readAsBytes();
@@ -1146,56 +1162,22 @@ mixin ChatMediaSender on BCChatViewState {
   /// implementation of "what actually happens to a file's bytes before
   /// they're sent," not several that could drift apart.
   Future<void> _sendStaged(StagedAttachment att) async {
-    var mimeType = att.mimeType;
-    var filename = att.filename;
+    final mimeType = att.mimeType;
+    final filename = att.filename;
     var bytes = att.bytes;
     // A file staged via the general file picker is always 'm.file' (its
-    // pre-existing behavior) regardless of its actual content type — only
-    // an 'm.image'/'m.video' from the unified media picker gets baked/
-    // stripped/compressed/thumbnailed below.
-    if (att.msgtype != 'm.file') {
-      // REQ-CHAT-040: transcode HEIC/HEIF to plain JPEG *before* upload, on
-      // whichever platform the sender is using, so every recipient — on
-      // every platform — receives a format their own `Image` widget can
-      // actually decode. See features/heic_transcoder.dart's doc comment
-      // for why this is the safe, no-new-dependency fix (it reuses
-      // flutter_image_compress, already a dependency here for
-      // MediaCompressor below) instead of adding a HEIC decoder to every
-      // recipient platform. Best-effort: falls back to the original HEIC
-      // bytes unchanged wherever the sender's own platform has no native
-      // decoder to transcode with (Linux/Windows/web) — that residual case
-      // still hits the honest "can't display HEIC" error in
-      // message_bubble.dart, unchanged.
-      if (HeicTranscoder.isHeic(mimeType)) {
-        final transcoded = await HeicTranscoder.transcode(bytes, mimeType);
-        if (!identical(transcoded, bytes)) {
-          bytes = transcoded;
-          mimeType = 'image/jpeg';
-          filename = HeicTranscoder.jpegFilename(filename);
-        }
-      }
-      if (mimeType == 'image/jpeg') {
-        // FC #1501: bake EXIF orientation into the pixel grid *before*
-        // stripping EXIF below — Skia's decoder ignores the Orientation tag
-        // entirely, so without this a portrait photo stored with
-        // sensor-landscape pixels + "rotate for display" metadata would
-        // display sideways everywhere once that tag is gone. No-op (returns
-        // the same bytes) when the orientation is already normal.
-        final baked = await ImageOrientation.bake(bytes);
-        if (!identical(baked, bytes)) {
-          bytes = baked;
-          mimeType = 'image/png';
-          filename = _withExtension(filename, 'png');
-        }
-      }
-      if (mimeType == 'image/jpeg') {
-        // FC #49: strip GPS/location metadata from photos before upload.
-        bytes = await ExifStripper.strip(bytes) ?? bytes;
-      }
-      if (att.compress && att.msgtype == 'm.image') {
-        bytes = await MediaCompressor.compress(bytes, mimeType);
-      }
-    }
+    // pre-existing behavior) regardless of its actual content type. No
+    // transcode happens for any attachment; with "Remove metadata" on, the
+    // bytes of a PNG, JPEG or MP4/MOV are rewritten to drop metadata, also
+    // when it was staged as a plain file (REQ-MEDIA-061). Other file
+    // types are never touched (REQ-MEDIA-065).
+    // Owner requirement (docs/adr-local-history.md D7): the original
+    // bytes go out unless the "Remove metadata" toggle is on.
+    bytes = await prepareOutgoingBytes(
+      bytes,
+      mimeType,
+      removeMetadata: _removeMetadata,
+    );
     // FC #518: the unified picker (REQ-FIND-008) routes videos through this
     // same per-file path, so a poster-frame thumbnail and dimensions/duration
     // are extracted here too — otherwise videos sent this way would show a
@@ -1227,6 +1209,7 @@ mixin ChatMediaSender on BCChatViewState {
         height: metadata?.height,
         durationMs: metadata?.durationMs,
       );
+      await _archiveSent(bytes);
       // Mirrors _pickFile's pre-existing behavior: only a generic file
       // attachment (never an image/video from the unified picker) is
       // recorded into the "recently sent files" search index.
@@ -1242,38 +1225,12 @@ mixin ChatMediaSender on BCChatViewState {
     }
   }
 
-  /// Replaces [name]'s extension with [ext] (or appends one if there wasn't
-  /// one), used after [ImageOrientation.bake] converts a JPEG to PNG.
-  static String _withExtension(String name, String ext) {
-    final dot = name.lastIndexOf('.');
-    final stem = dot > 0 ? name.substring(0, dot) : name;
-    return '$stem.$ext';
-  }
-
-  /// "Compress N images before sending?" consent prompt. Returns true when
-  /// the user opts to compress.
-  Future<bool> _confirmCompression(int count) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        final l10n = L10n.of(ctx);
-        return AlertDialog(
-          title: Text(l10n.chatViewCompressImagesTitle),
-          content: Text(l10n.chatViewCompressImagesBody(count)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.chatViewSendOriginal),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.chatViewCompressAndSend),
-            ),
-          ],
-        );
-      },
-    );
-    return result ?? false;
+  /// Keeps a copy of what was sent in the permanent encrypted media archive
+  /// (docs/adr-local-history.md D6). Best effort; never blocks or fails a send.
+  Future<void> _archiveSent(List<int> bytes) async {
+    try {
+      await AppState().backend.archiveSentMedia(bytes);
+    } catch (_) {}
   }
 
   /// Clipboard-image paste (REQ-MEDIA-014/015/033): reads an image off the
@@ -1701,20 +1658,12 @@ class BCChatViewController extends BCChatViewState
 
   /// Compact "who is typing" label: 0 → '', 1 → name,
   /// 2 → 'A and B', >2 → 'A, B and N others'.
-  String _typingLabel(List<String> ids) {
-    if (ids.isEmpty) return '';
-    if (ids.length == 1) return shortSenderId(ids.first);
-    if (ids.length == 2) {
-      return L10n.of(
-        context,
-      ).chatViewTypingTwo(shortSenderId(ids[0]), shortSenderId(ids[1]));
-    }
-    return L10n.of(context).chatViewTypingMany(
-      shortSenderId(ids[0]),
-      shortSenderId(ids[1]),
-      ids.length - 2,
-    );
-  }
+  String _typingLabel(List<String> ids) => typingLabelFor(
+    L10n.of(context),
+    ids,
+    AppState().nicknames,
+    _memberNames,
+  );
 
   @override
   void initState() {
@@ -1840,7 +1789,16 @@ class BCChatViewController extends BCChatViewState
     try {
       final members = await _backend.getMembers(widget.roomId);
       if (!mounted) return;
+      final rawNames = <String, String>{};
+      for (final m in members) {
+        final dn = m.displayName;
+        if (dn != null && dn.isNotEmpty) rawNames[m.userId] = dn;
+      }
       setState(() {
+        _memberNames
+          ..clear()
+          // ignore: invalid_use_of_visible_for_testing_member
+          ..addAll(disambiguateMemberNames(rawNames));
         for (final m in members) {
           if (m.avatarUrl != null && m.avatarUrl!.isNotEmpty) {
             _memberAvatars[m.userId] = m.avatarUrl!;
@@ -2510,9 +2468,9 @@ class BCChatViewController extends BCChatViewState
     if (me != null && me.isNotEmpty) senders.add(me);
     // A freshly joined room has no messages yet: the sync-reported count is
     // the floor so the header does not say "1" with two people inside.
-    return senders.length > _ctrl.memberCount
-        ? senders.length
-        : _ctrl.memberCount;
+    // The synced joined-member count, when the core reported one, is the
+    // truth: senders seen in the timeline include members who have since left.
+    return _ctrl.memberCount > 0 ? _ctrl.memberCount : senders.length;
   }
 
   /// Muted '· N members' segment for the app-bar subtitle. Resolves the
@@ -2560,7 +2518,7 @@ class BCChatViewController extends BCChatViewState
     // The localized segments carry their own '· ' separator; the first one
     // of the line has nothing before it.
     final base = l10n
-        .chatViewMsgsCount(_ctrl.messageCount)
+        .chatViewMsgsCount(_ctrl.liveMessageCount)
         .replaceFirst(RegExp(r'^\s*·\s*'), '');
     final replies = _threadReplyCount;
     var suffix = replies == 0
@@ -2685,52 +2643,6 @@ class BCChatViewController extends BCChatViewState
     if (top != null) _scrollToEvent(top.id);
   }
 
-  /// Compact '👍 12 reactions · most on @alice (5)' summary of the reactions
-  /// received on the loaded timeline, computed from
-  /// [ChatController.groupedReactions]. Returns '' when nothing has been
-  /// reacted to, so the header line simply disappears. Powers the muted
-  /// reactions line shown below the sender summary in the expanded app-bar
-  /// header.
-  String get _reactionsSummary {
-    final reactions = _ctrl.groupedReactions();
-    if (reactions.isEmpty) return '';
-    var total = 0;
-    String? topId;
-    var topCount = 0;
-    reactions.forEach((id, list) {
-      total += list.length;
-      if (list.length > topCount) {
-        topId = id;
-        topCount = list.length;
-      }
-    });
-    final l10n = L10n.of(context);
-    final totalLabel = l10n.chatViewReactionsCount(total);
-    if (topId == null) return totalLabel;
-    final top = _ctrl.events.where((e) => e.id == topId).firstOrNull;
-    final who = top?.senderId == null
-        ? l10n.chatViewSomeone
-        : shortSenderId(top!.senderId!);
-    return '$totalLabel ${l10n.chatViewMostReactionsOn(who, topCount)}';
-  }
-
-  /// The id of the loaded event with the most reactions, or null when there
-  /// is none. Used by the header reactions tap target (mirrors
-  /// [_topSenderId]) to jump to the most-reacted message.
-  String? get _topReactedEventId {
-    final reactions = _ctrl.groupedReactions();
-    if (reactions.isEmpty) return null;
-    String? topId;
-    var topCount = 0;
-    reactions.forEach((id, list) {
-      if (list.length > topCount) {
-        topId = id;
-        topCount = list.length;
-      }
-    });
-    return topId;
-  }
-
   /// Scroll to the newest loaded media message (tap on the media summary).
   void _jumpToNewestMedia() {
     for (final e in _ctrl.events) {
@@ -2809,11 +2721,14 @@ class BCChatViewController extends BCChatViewState
 
   /// Muted 'Sending… ' prefix shown in the app-bar subtitle while any outgoing
   /// event is still being uploaded. The regular subtitle stays visible.
-  String get _sendingPrefix => _isSending ? 'Sending… · ' : '';
+  String get _sendingPrefix =>
+      _isSending ? '${L10n.of(context).chatViewSendingEllipsis} · ' : '';
 
   /// Muted 'Syncing… ' prefix shown in the app-bar subtitle while the first
   /// batch of messages is still loading.
-  String get _syncingPrefix => _ctrl.loading ? 'Syncing… · ' : '';
+  String get _syncingPrefix => _ctrl.loading
+      ? '${L10n.of(context).chatViewSyncingEllipsis} · '
+      : '';
 
   /// Whether the current room is pinned/favourite. Shows a small pin icon
   /// next to the room name in the app bar.
@@ -3578,6 +3493,7 @@ class BCChatViewController extends BCChatViewState
           resolveMxc: _backend.resolveMxc,
           currentUserId: _backend.userId,
           isDirectRoom: _isDirectRoom,
+          memberNames: _memberNames,
         ),
       ),
     );
@@ -3629,8 +3545,9 @@ class BCChatViewController extends BCChatViewState
     final confirm = await confirmDialog(
       context,
       title: L10n.of(context).chatViewDeleteMessagesTitle(n),
-      message: L10n.of(context).chatViewCannotBeUndone,
+      message: L10n.of(context).chatViewDeleteMessageBody,
       confirmLabel: L10n.of(context).delete,
+      cancelLabel: L10n.of(context).cancel,
       destructive: true,
     );
     if (!confirm || !mounted) return;
@@ -3828,7 +3745,7 @@ class BCChatViewController extends BCChatViewState
 
   Future<void> _showPinnedMessages() async {
     final items = <({String id, Map<String, dynamic> data})>[];
-    for (final id in _ctrl.pinnedEventIds.take(10)) {
+    for (final id in _ctrl.visiblePinnedEventIds.take(10)) {
       try {
         final json = await _backend.getEvent(widget.roomId, id);
         if (json != null && json.isNotEmpty) {
@@ -3907,7 +3824,9 @@ class BCChatViewController extends BCChatViewState
       final time = ev.timestamp != null
           ? ev.timestamp!.toIso8601String().substring(0, 16)
           : '';
-      buf.writeln('[$time] ${shortSenderId(ev.senderId ?? '?')}: ${ev.body}');
+      buf.writeln(
+        chatExportLine(time, ev, AppState().nicknames, _memberNames),
+      );
     }
     try {
       final dir =
@@ -4054,37 +3973,14 @@ class BCChatViewController extends BCChatViewState
       if (mounted) setState(() => _uploading = true);
       try {
         var bytes = pendingImage.bytes;
-        var mimeType = pendingImage.mimeType;
-        var filename = pendingImage.filename;
-        // REQ-CHAT-040: same send-time HEIC->JPEG transcode as
-        // [_sendStaged] below — this single-staged-image path (clipboard
-        // paste, camera capture, or a single gallery pick, possibly edited
-        // via REQ-MEDIA-047) is a separate pipeline from [_sendStaged]'s
-        // batch one, so it needs its own copy of this step; see
-        // features/heic_transcoder.dart for why this is safe and needs no
-        // new dependency.
-        if (HeicTranscoder.isHeic(mimeType)) {
-          final transcoded = await HeicTranscoder.transcode(bytes, mimeType);
-          if (!identical(transcoded, bytes)) {
-            bytes = transcoded;
-            mimeType = 'image/jpeg';
-            filename = HeicTranscoder.jpegFilename(filename);
-          }
-        }
-        // FC #1501/#49: pending images (clipboard-pasted, or single-picked
-        // and possibly edited via REQ-MEDIA-047) skip [_sendStaged]'s
-        // per-file pipeline, so orientation-baking and EXIF-stripping have
-        // to happen here instead — otherwise a pasted/staged photo would
-        // ship with sideways pixels or leaked GPS metadata that every
-        // other send path already protects against.
-        if (mimeType == 'image/jpeg') {
-          final baked = await ImageOrientation.bake(bytes);
-          if (!identical(baked, bytes)) {
-            bytes = baked;
-            mimeType = 'image/png';
-          }
-          bytes = await ExifStripper.strip(bytes) ?? bytes;
-        }
+        final mimeType = pendingImage.mimeType;
+        final filename = pendingImage.filename;
+        // Original bytes, EXIF kept unless "Remove metadata" is on (D7).
+        bytes = await prepareOutgoingBytes(
+          bytes,
+          mimeType,
+          removeMetadata: _removeMetadata,
+        );
         await _ctrl.sendMedia(
           bytes,
           mimeType,
@@ -4092,6 +3988,7 @@ class BCChatViewController extends BCChatViewState
           msgTypeForMime(mimeType),
           caption: text.isEmpty ? null : text,
         );
+        await _archiveSent(bytes);
       } catch (e) {
         if (mounted)
           showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
@@ -4379,18 +4276,49 @@ class BCChatViewController extends BCChatViewState
     }
   }
 
+  /// "Delete for me": confirm, then hide the message on this device only.
+  Future<void> _hideForMe(BCEvent event) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L10n.of(ctx).chatViewHideForMeTitle),
+        content: Text(L10n.of(ctx).chatViewHideForMeBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L10n.of(ctx).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(L10n.of(ctx).chatViewHideForMeAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _ctrl.hideForMe(event);
+  }
+
   Future<void> _deleteMessage(BCEvent event) async {
     final reasonCtrl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(L10n.of(ctx).chatViewDeleteMessageTitle),
-        content: TextField(
-          controller: reasonCtrl,
-          decoration: InputDecoration(
-            hintText: L10n.of(ctx).chatViewReportReasonHint,
-            border: const OutlineInputBorder(),
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(L10n.of(ctx).chatViewDeleteMessageBody),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              decoration: InputDecoration(
+                hintText: L10n.of(ctx).chatViewReportReasonHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -4422,38 +4350,10 @@ class BCChatViewController extends BCChatViewState
     }
   }
 
-  /// Wrap the composer with a focus ring that lights up while the input has
-  /// focus (BCInputBar draws no focused border of its own).
-  Widget _withComposerFocusRing(Widget child) {
-    return AnimatedBuilder(
-      animation: _focusNode,
-      builder: (context, _) {
-        return AnimatedContainer(
-          // REQ-PLAT-038: honor the system reduce-motion preference for
-          // this animation too — see motion_prefs.dart. A zero duration
-          // makes AnimatedContainer apply the new border/color instantly
-          // instead of transitioning it.
-          duration: reduceMotionOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 150),
-          margin: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            // Visible focus stays (REQ-THEME focus indicators) but quiet: one
-            // 1dp line in the theme's outline colour, nothing else. Unfocused
-            // the same 1dp edge is transparent, so the layout never shifts.
-            border: Border.all(
-              color: _focusNode.hasFocus
-                  ? Theme.of(context).colorScheme.outline
-                  : Colors.transparent,
-              width: 1,
-            ),
-          ),
-          child: child,
-        );
-      },
-    );
-  }
+  /// Wrap the composer with a quiet focus indicator (one 1dp line under the
+  /// row while focused); see [ComposerFocusRing].
+  Widget _withComposerFocusRing(Widget child) =>
+      ComposerFocusRing(focusNode: _focusNode, child: child);
 
   /// REQ-CHAT-052: power-user/developer dialog to send a well-formed custom
   /// Matrix *state* event to this room — event type, state key (empty is
@@ -5509,6 +5409,7 @@ class BCChatViewController extends BCChatViewState
                     resolveMxc: _backend.resolveMxc,
                     currentUserId: _backend.userId,
                     isDirectRoom: _isDirectRoom,
+                    memberNames: _memberNames,
                   );
               }
             },
@@ -6809,51 +6710,6 @@ class BCChatViewController extends BCChatViewState
                                   ),
                                 ),
                               ),
-                            // 'Most active: Alice (12) · Bob (9)' — a
-                            // statistic about the room, not a message, and it
-                            // sat permanently above the conversation it was
-                            // describing (UX audit 02.10). The ACTION it
-                            // offered — jump to the newest message from the
-                            // room's busiest sender — is untouched: it is in
-                            // the room-options menu as 'jump_top_sender' and
-                            // on Ctrl+Shift+Y, so nothing the line did became
-                            // unreachable when the line went.
-                            if (_reactionsSummary.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Tooltip(
-                                  message: l10n.chatViewReactionsTooltip,
-                                  child: Semantics(
-                                    button: true,
-                                    label: l10n.chatViewReactionsLabel(
-                                      _reactionsSummary,
-                                    ),
-                                    child: Material(
-                                      type: MaterialType.transparency,
-                                      child: InkWell(
-                                        onTap: () {
-                                          final topId = _topReactedEventId;
-                                          if (topId != null)
-                                            _scrollToEvent(topId);
-                                        },
-                                        child: ExcludeSemantics(
-                                          child: Text(
-                                            _reactionsSummary,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
                           ],
                           if (c.editing != null) ...[
                             const SizedBox(width: 8),
@@ -7614,6 +7470,9 @@ class BCChatViewController extends BCChatViewState
                                           roomId: widget.roomId,
                                           outgoing: outgoing,
                                           encrypted: c.isEncrypted,
+                                          deliveryState: outgoing
+                                              ? deliveryStateOf(event, c.events, ownId: c.userId, readUpToEventId: c.readUpToEventId)
+                                              : BCDeliveryState.sent,
                                           canRedactOthers: c.canRedactOthers,
                                           isDirectRoom: _isDirectRoom,
                                           // REQ-EMOJI-006/REQ-EMOJI-019: this room's
@@ -7698,6 +7557,9 @@ class BCChatViewController extends BCChatViewState
                                           ),
                                           senderAvatarUrl:
                                               _memberAvatars[event.senderId],
+                                          senderDisplayName:
+                                              _memberNames[event.senderId],
+                                          memberNames: _memberNames,
                                           senderPresence:
                                               _memberPresence[event.senderId],
                                           // REQ-CHAT-056: every link in the message gets its
@@ -7739,10 +7601,12 @@ class BCChatViewController extends BCChatViewState
                                           onTranslate: () =>
                                               _translateEvent(event),
                                           onPin: () => _togglePin(event.id),
+                                          onHideForMe: () =>
+                                              _hideForMe(event),
                                           // REQ-CHAT-023: per-message pinned badge — see
                                           // BCMessageBubble.isPinned's doc comment for
                                           // why this didn't exist before.
-                                          isPinned: c.pinnedEventIds.contains(
+                                          isPinned: c.visiblePinnedEventIds.contains(
                                             event.id,
                                           ),
                                           threadReplyCount:
@@ -8747,6 +8611,11 @@ class BCChatViewController extends BCChatViewState
                           onCancel: _cancelPendingImage,
                           onEdit: _editPendingImage,
                         ),
+                      if (_pendingImage != null || _pendingFiles.isNotEmpty)
+                        BCRemoveMetadataToggle(
+                          value: _removeMetadata,
+                          onChanged: (v) => setState(() => _removeMetadata = v),
+                        ),
                       if (_pendingFiles.isNotEmpty)
                         BCPendingFilesBar(
                           files: [
@@ -8818,7 +8687,7 @@ class BCChatViewController extends BCChatViewState
           // internally via `SafeArea(top: false, ...)`). Without this it
           // sat flush against the very bottom edge of the screen, right
           // where a 3-button nav bar lives (#2144).
-          bottomNavigationBar: c.pinnedEventIds.isNotEmpty
+          bottomNavigationBar: c.visiblePinnedEventIds.isNotEmpty
               ? SafeArea(
                   top: false,
                   child: Material(
@@ -8839,7 +8708,7 @@ class BCChatViewController extends BCChatViewState
                               Expanded(
                                 child: Text(
                                   l10n.chatViewPinnedMessagesCount(
-                                    c.pinnedEventIds.length,
+                                    c.visiblePinnedEventIds.length,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -8994,7 +8863,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
             BCAvatar(
               radius: 32,
               avatarUrl: m?.avatarUrl,
-              name: m?.displayName ?? widget.userId,
+              name: avatarInitialName(m?.displayName, widget.userId),
             ),
             const SizedBox(height: 8),
             Text(
@@ -9255,6 +9124,7 @@ class HoverReactionBar extends StatefulWidget {
   /// `BCEmojiPicker.reactingToBody`, applied to the desktop hover bar.
   final String? reactingToBody;
   const HoverReactionBar({
+    super.key,
     required this.outgoing,
     required this.onReact,
     this.onReply,
@@ -9297,15 +9167,17 @@ class HoverReactionBarState extends State<HoverReactionBar> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Stack(
+        // The bar is a sized (non-positioned) child, so the Stack grows to
+        // fit it: a short bubble no longer cuts the pill's far end, and the
+        // whole pill stays inside the Stack's own hit-test bounds.
+        alignment: widget.outgoing
+            ? AlignmentDirectional.topEnd
+            : AlignmentDirectional.topStart,
         children: [
           widget.child,
           if (_hover)
-            Positioned(
-              // Inside the row: the Stack clips and hit-tests only its own bounds, so a
-              // bar hanging above the row was cut off and its top could not be tapped.
-              top: 2,
-              right: widget.outgoing ? 0 : null,
-              left: widget.outgoing ? null : 0,
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
               child: Container(
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,

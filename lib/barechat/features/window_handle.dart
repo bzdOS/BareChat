@@ -13,7 +13,7 @@ class WindowHandle {
   static const MethodChannel _channel = MethodChannel('im.barechat/window_handle');
 
   /// Returns the parent-window string for xdg-desktop-portal (e.g.
-  /// "x11:<hex>"), or null when unavailable (Wayland, or before the window
+  /// `x11:<hex>`), or null when unavailable (Wayland, or before the window
   /// is realized).
   static Future<String?> getLinuxParentWindow() async {
     try {

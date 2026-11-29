@@ -160,5 +160,86 @@ class AcceptLogFileTests(unittest.TestCase):
         self.assertNotIn("line1000\n", out)
 
 
+MENU_BTN = ("Button", "Другие фильтры", "[300,129][348,177]")
+MENU_ENTRY = ("View", "Приглашения (1)", "[100,200][300,248]")
+UNREAD = ("Button", "Непрочитанные", "[18,129][150,177]")
+
+
+class FakeDev:
+    # nodes() returns the screens in order, one per call; the last repeats. Taps are recorded.
+    def __init__(self, *screens):
+        self.screens = [lib.parse_dump(x) for x in screens]
+        self.taps = []
+
+    def nodes(self):
+        return self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
+
+    def tap_node(self, n):
+        self.taps.append(n["desc"])
+
+
+class InvitesFilterTests(unittest.TestCase):
+    def test_old_dump_with_chip_taps_chip(self):
+        dev = FakeDev(dump(HEADER, CHIP, CLEAR))
+        self.assertEqual(lib.open_invites_filter(dev, lambda s: None), "chip")
+        self.assertEqual(dev.taps, ["Приглашения (1)"])
+
+    def test_new_dump_menu_only_opens_menu_then_invites(self):
+        row = dump(HEADER, UNREAD, MENU_BTN)
+        opened = dump(HEADER, UNREAD, MENU_BTN, MENU_ENTRY)
+        dev = FakeDev(row, row, opened)
+        self.assertEqual(lib.open_invites_filter(dev, lambda s: None), "menu")
+        self.assertEqual(dev.taps, ["Другие фильтры", "Приглашения (1)"])
+
+    def test_english_menu_button(self):
+        row = dump(("Button", "More filters", "[300,129][348,177]"))
+        opened = dump(("Button", "More filters", "[300,129][348,177]"), ("View", "Invites", "[100,200][300,248]"))
+        dev = FakeDev(row, row, opened)
+        self.assertEqual(lib.open_invites_filter(dev, lambda s: None), "menu")
+
+    def test_neither_chip_nor_menu_fails(self):
+        dev = FakeDev(dump(HEADER, UNREAD, CLEAR))
+        self.assertIsNone(lib.open_invites_filter(dev, lambda s: None))
+        self.assertEqual(dev.taps, [])
+
+    def test_menu_without_invites_entry_fails(self):
+        row = dump(HEADER, UNREAD, MENU_BTN)
+        dev = FakeDev(row, row, row)
+        self.assertIsNone(lib.open_invites_filter(dev, lambda s: None))
+
+
+ALL_CHIP = ("Button", "Все", "[18,129][100,201]")
+FILTERED = dump(HEADER, ALL_CHIP, UNREAD, MENU_BTN,
+                ("View", "Нет ожидающих приглашений", "[0,300][400,400]"))
+UNFILTERED = dump(("View", "Чаты (2)", "[24,63][160,105]"), ALL_CHIP, UNREAD, MENU_BTN)
+
+
+class ClearInvitesFilterTests(unittest.TestCase):
+    def test_old_dump_with_clear_taps_clear(self):
+        dev = FakeDev(dump(HEADER, ALL_CHIP, CLEAR), dump(HEADER, ALL_CHIP, CLEAR), UNFILTERED)
+        self.assertEqual(lib.clear_invites_filter(dev, lambda s: None), "")
+        self.assertEqual(dev.taps, ["Очистить"])
+
+    def test_new_dump_without_clear_taps_all_chip(self):
+        dev = FakeDev(FILTERED, FILTERED, UNFILTERED)
+        self.assertEqual(lib.clear_invites_filter(dev, lambda s: None), "")
+        self.assertEqual(dev.taps, ["Все"])
+
+    def test_dump_with_neither_fails(self):
+        dev = FakeDev(dump(HEADER, UNREAD, MENU_BTN))
+        self.assertIn("neither", lib.clear_invites_filter(dev, lambda s: None))
+        self.assertEqual(dev.taps, [])
+
+    def test_still_filtered_after_retry_fails(self):
+        dev = FakeDev(FILTERED)
+        self.assertIn("twice", lib.clear_invites_filter(dev, lambda s: None))
+        self.assertEqual(dev.taps, ["Все", "Все"])
+
+    def test_all_chip_match_is_exact(self):
+        other = dump(HEADER, ("Button", "Все чаты", "[18,129][100,201]"))
+        dev = FakeDev(other)
+        self.assertIn("neither", lib.clear_invites_filter(dev, lambda s: None))
+
+
 if __name__ == "__main__":
     unittest.main()

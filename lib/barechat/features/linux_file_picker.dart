@@ -2,12 +2,16 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// ignore_for_file: implementation_imports, depend_on_referenced_packages
+// Reason: the Linux portal picker reuses file_picker's internal Linux
+// helpers (filters, xdg request/chooser) which the package does not export,
+// and talks D-Bus through dbus, which file_picker already pins transitively.
+
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:file_picker/file_picker.dart';
-import 'package:file_picker/src/file_picker_result.dart';
 import 'package:file_picker/src/linux/filters.dart';
 import 'package:file_picker/src/linux/xdp_filechooser.dart';
 import 'package:file_picker/src/linux/xdp_request.dart';

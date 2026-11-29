@@ -55,6 +55,10 @@ void main() {
     'a validation error shows a dismiss button with a VoiceOver-readable Tooltip',
     (tester) async {
       await pumpLogin(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('login_homeserver_field')),
+        'https://example.org',
+      );
 
       final userField = find.widgetWithText(TextField, 'Username');
       await tester.scrollUntilVisible(
@@ -83,6 +87,10 @@ void main() {
     tester,
   ) async {
     await pumpLogin(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('login_homeserver_field')),
+      'https://example.org',
+    );
 
     final userField = find.widgetWithText(TextField, 'Username');
     await tester.scrollUntilVisible(

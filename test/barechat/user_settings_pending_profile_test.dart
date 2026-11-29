@@ -96,17 +96,13 @@ void main() {
 
     await pumpSettings(tester);
 
-    // Measured: `_load()` awaits the name FIRST and the page body is gated on
-    // it, so nothing of the profile section is built until the request comes
-    // back — against a stand that never answers, the whole screen is a spinner
-    // for the length of the request timeout.
+    // Changed by the offline-server requirement: the page body is no longer
+    // gated on the fetch, so the profile section and every local row render
+    // at once and only a small spinner stands for the pending request.
     expect(
       find.text(L10nEn().userSettingsYourPublicProfile),
-      findsNothing,
-      reason:
-          'baseline: the profile section is gated on the name fetch. If '
-          'this starts passing, the screen stopped waiting on the request — '
-          'which is a UX decision, not an accident, and belongs in the report',
+      findsOneWidget,
+      reason: 'the page must not wait on the profile request to render',
     );
     expect(
       find.byType(CircularProgressIndicator),

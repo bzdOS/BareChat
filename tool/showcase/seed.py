@@ -3,15 +3,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fill a test stand with clean showcase data through the Matrix client API.
 
-Usage: seed.py --server URL --accounts FILE [--prefix bc_xxx_] [--data showcase.json]
+Usage: seed.py --server URL --accounts FILE [--prefix <prefix>|''] [--data showcase.json]
 Environment fallbacks: STAND_HOMESERVER, STAND_ACCOUNTS_FILE, STAND_USER_PREFIX.
 
 The accounts file has one `<user>=<password>` line per account, as written by
 the stand-accounts script. Persona key K maps to user `<prefix>K`. Display names
 and room names come from the data file. Re-running creates nothing twice: an
-existing room name and an already present message body are skipped.
+existing encrypted room name and an already present message body are skipped.
+
+Rooms are end-to-end encrypted, so every message, reply and reaction is sent
+through the encrypting console client (the console tool: send, send-reply, react;
+binary path in BC_CONSOLE_BIN). A same-named room without encryption state is
+left and forgotten by its showcase members and created again encrypted.
+Idempotency reads the room through the console `timeline`, which decrypts.
 """
-import argparse, json, os, sys, urllib.parse, urllib.request, urllib.error
+import argparse, base64, hashlib, json, os, subprocess, sys, tempfile
+import urllib.parse, urllib.request, urllib.error
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,9 +64,65 @@ class Client:
                 pass
         return out
 
-    def history(self, rid):
-        r = self.call('GET', '/rooms/%s/messages?dir=b&limit=100' % self.q(rid))
-        return r.get('chunk', [])
+    def rooms_named(self, name):
+        return [n_rid for n, n_rid in self.named_rooms() if n == name]
+
+    def named_rooms(self):
+        out = []
+        for rid in self.call('GET', '/joined_rooms')['joined_rooms']:
+            try:
+                out.append((self.call('GET', '/rooms/%s/state/m.room.name' % self.q(rid))['name'], rid))
+            except RuntimeError:
+                pass
+        return out
+
+    def is_encrypted(self, rid):
+        try:
+            self.call('GET', '/rooms/%s/state/m.room.encryption' % self.q(rid))
+            return True
+        except RuntimeError:
+            return False
+
+    def leave_and_forget(self, rid):
+        self.call('POST', '/rooms/%s/leave' % self.q(rid), {})
+        self.call('POST', '/rooms/%s/forget' % self.q(rid), {})
+
+
+class Console:
+    """Encrypting client: one short-lived console child per call, a store per persona."""
+
+    def __init__(self, server, store_root=None, binary=None):
+        self.server = server
+        self.binary = binary or os.environ.get('BC_CONSOLE_BIN')
+        if not self.binary:
+            raise RuntimeError('BC_CONSOLE_BIN is not set')
+        self.store_root = store_root or os.environ.get('SEED_STORE_DIR') or os.path.join(
+            tempfile.gettempdir(), 'showcase-seed-store')
+
+    def run(self, user, password, args):
+        d = os.path.join(self.store_root, user)
+        os.makedirs(d, exist_ok=True)
+        key = base64.b64encode(hashlib.sha256(('showcase-store-' + user).encode()).digest()).decode()
+        e = dict(os.environ, BARECHAT_DB_PATH=d, BARECHAT_STORE_KEY=key, BARECHAT_HS=self.server)
+        for k in ('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'all_proxy'):
+            e.pop(k, None)
+        r = subprocess.run([self.binary, args[0], user, password] + list(args[1:]), env=e,
+                           capture_output=True, text=True, timeout=180)
+        res = None
+        for line in reversed(r.stdout.strip().splitlines()):
+            if line.strip().startswith('{'):
+                try:
+                    res = json.loads(line)
+                    break
+                except ValueError:
+                    pass
+        if not isinstance(res, dict) or not res.get('ok'):
+            raise RuntimeError('console %s failed: %s' % (args[0], res or r.stderr[-200:]))
+        return res
+
+
+def make_console(server):
+    return Console(server)
 
 
 def load_accounts(path):
@@ -73,48 +136,92 @@ def load_accounts(path):
     return acc
 
 
-def seed(server, accounts, prefix, data):
+def room_body(room, prefix_or_mxids):
+    """createRoom body: private chat, invited members, end-to-end encryption from the start."""
+    return {'name': room['name'], 'preset': 'private_chat',
+            'invite': list(prefix_or_mxids),
+            'initial_state': [{'type': 'm.room.encryption', 'state_key': '',
+                               'content': {'algorithm': 'm.megolm.v1.aes-sha2'}}]}
+
+
+def seed(server, accounts, prefix, data, console=None):
+    console = console or make_console(server)
     clients = {}
     for key, display in data['personas'].items():
         user = prefix + key
         if user not in accounts:
             raise RuntimeError('no account for ' + user)
         c = Client(server, user, accounts[user])
-        c.call('PUT', '/profile/%s/displayname' % c.q(c.mxid), {'displayname': display})
+        c.password = accounts[user]
+        try:
+            c.call('PUT', '/profile/%s/displayname' % c.q(c.mxid), {'displayname': display})
+        except RuntimeError as e:
+            # The stand may refuse profile writes; the visible name lives in the
+            # room member state, so record it and let the member state carry it.
+            print('displayname PUT rejected (%s)' % e)
         clients[key] = c
     for room in data['rooms']:
         owner = clients[room['creator']]
-        rid = owner.room_names().get(room['name'])
+        people = [clients[k] for k in dict.fromkeys([room['creator']] + list(room['members']))]
+        rid = None
+        for old in owner.rooms_named(room['name']):
+            if owner.is_encrypted(old):
+                rid = old
+                break
         if rid is None:
-            rid = owner.call('POST', '/createRoom', {
-                'name': room['name'], 'preset': 'private_chat',
-                'invite': [clients[m].mxid for m in room['members']]})['room_id']
+            # Only this showcase room's own people, only rooms of this exact name
+            # that carry no encryption state.
+            for p in people:
+                for old in p.rooms_named(room['name']):
+                    if not p.is_encrypted(old):
+                        p.leave_and_forget(old)
+                        print('left plaintext room', room['name'], old, 'as', p.user)
+            rid = owner.call('POST', '/createRoom',
+                             room_body(room, [clients[m].mxid for m in room['members']]))['room_id']
             print('created room', room['name'])
         for m in room['members']:
-            if room['name'] not in clients[m].room_names():
+            if rid not in clients[m].call('GET', '/joined_rooms')['joined_rooms']:
                 clients[m].call('POST', '/join/%s' % clients[m].q(rid), {})
+        # The visible name lives in the room member state (this stand refuses
+        # profile writes): each member names themselves from the data file.
+        for m in dict.fromkeys([room['creator']] + list(room['members'])):
+            who = clients[m]
+            if rid not in who.call('GET', '/joined_rooms')['joined_rooms']:
+                continue
+            st = who.call('GET', '/rooms/%s/state/m.room.member/%s' % (who.q(rid), who.q(who.mxid)))
+            if st.get('displayname') != data['personas'][m]:
+                st['displayname'] = data['personas'][m]
+                who.call('PUT', '/rooms/%s/state/m.room.member/%s' % (who.q(rid), who.q(who.mxid)), st)
+                print('named', m, 'in', room['name'])
+        # Every member needs an uploaded device before anything is sent: the
+        # encrypting client shares the room session with member devices, and
+        # a send without any recipient device fails zero_recipient_devices.
+        for m in room['members']:
+            who = clients[m]
+            console.run(who.user, who.password, ['timeline', rid, '1'])
         sent = {}
-        present = {e['content'].get('body'): e['event_id'] for e in owner.history(rid)
-                   if e.get('type') == 'm.room.message'}
+        tl = console.run(owner.user, owner.password, ['timeline', rid, '100'])
+        present = {e.get('body'): e['event_id'] for e in tl.get('events', [])
+                   if e.get('type') == 'm.room.message' and e.get('body')}
         for msg in room['messages']:
             who = clients[msg['from']]
             if msg['text'] in present:
                 sent[msg['id']] = present[msg['text']]
                 continue
-            content = {'msgtype': 'm.text', 'body': msg['text']}
             if 'reply_to' in msg:
-                content['m.relates_to'] = {'m.in_reply_to': {'event_id': sent[msg['reply_to']]}}
-            eid = who.call('PUT', '/rooms/%s/send/m.room.message/%s' % (who.q(rid), who.txn()),
-                           content)['event_id']
+                res = console.run(who.user, who.password,
+                                  ['send-reply', rid, sent[msg['reply_to']], msg['text']])
+            else:
+                res = console.run(who.user, who.password, ['send', rid, msg['text']])
+            eid = res['event_id']
             sent[msg['id']] = eid
             print('sent', msg['id'])
             react = msg.get('react')
             if react:
                 rc = clients[react['by']]
-                rev = rc.call('PUT', '/rooms/%s/send/m.reaction/%s' % (rc.q(rid), rc.txn()), {
-                    'm.relates_to': {'rel_type': 'm.annotation', 'event_id': eid,
-                                     'key': react['key']}})['event_id']
+                rev = console.run(rc.user, rc.password, ['react', rid, eid, react['key']])['event_id']
                 if react.get('remove'):
+                    # Redactions are not encrypted by protocol: plain HTTP is right here.
                     rc.call('PUT', '/rooms/%s/redact/%s/%s' % (rc.q(rid), rc.q(rev), rc.txn()), {})
 
 
@@ -125,22 +232,43 @@ def main(argv=None):
     ap.add_argument('--prefix', default=os.environ.get('STAND_USER_PREFIX'))
     ap.add_argument('--dry-run', action='store_true',
                     help='print what would be created and make no network request')
+    ap.add_argument('--inspect', action='store_true',
+                    help='with --dry-run: log in and read room state (no writes) to print reuse or recreate')
     ap.add_argument('--data', default=os.path.join(HERE, 'showcase.json'))
     a = ap.parse_args(argv)
     with open(a.data, encoding='utf-8') as f:
         data = json.load(f)
     if a.dry_run:
-        if not a.prefix:
-            ap.error('prefix is required (flag or environment)')
+        if a.prefix is None:
+            ap.error('prefix is required (flag or environment); empty string selects bare persona names')
         for key, display in data['personas'].items():
             print('account %s%s displayname %s' % (a.prefix, key, display))
         for room in data['rooms']:
             print('room %s creator %s%s members %s' % (
                 room['name'], a.prefix, room['creator'], ', '.join(a.prefix + m for m in room['members'])))
+            print('plan: reuse an existing room of this name only if it has m.room.encryption, '
+                  'otherwise leave it and create a new encrypted one')
+            print('createRoom %s' % json.dumps(room_body(room, [a.prefix + m for m in room['members']]),
+                                               ensure_ascii=False, sort_keys=True))
+        if a.inspect:
+            if not (a.server and a.accounts):
+                ap.error('--inspect needs server and accounts file')
+            accounts = load_accounts(a.accounts)
+            cl = {}
+            for room in data['rooms']:
+                c = cl.get(room['creator'])
+                if c is None:
+                    u = a.prefix + room['creator']
+                    c = cl[room['creator']] = Client(a.server, u, accounts[u])
+                found = c.rooms_named(room['name'])
+                enc = [r for r in found if c.is_encrypted(r)]
+                print('room %s: %s' % (room['name'], 'reused' if enc else
+                      ('recreated (plaintext room present)' if found else 'created (absent)')))
         print('dry run: nothing sent')
         return 0
-    if not (a.server and a.accounts and a.prefix):
-        ap.error('server, accounts file and prefix are required (flags or environment)')
+    if a.prefix is None or not (a.server and a.accounts):
+        ap.error('server, accounts file and prefix are required (flags or environment); '
+                 'empty string prefix selects bare persona names')
     seed(a.server, load_accounts(a.accounts), a.prefix, data)
     print('seed done')
     return 0

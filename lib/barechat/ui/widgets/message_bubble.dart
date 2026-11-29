@@ -30,6 +30,7 @@ import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
@@ -121,6 +122,9 @@ class BCMessageBubble extends StatelessWidget {
   final List<OGData> ogDataList;
   final void Function(String) onReact;
   final VoidCallback onDelete;
+
+  /// "Delete for me": hide this message on this device only.
+  final VoidCallback? onHideForMe;
   final VoidCallback? onReply;
   final VoidCallback? onReplyPrivate;
   final VoidCallback? onEdit;
@@ -172,12 +176,23 @@ class BCMessageBubble extends StatelessWidget {
   final int threadReplyCount;
   final String? senderAvatarUrl;
 
+  /// The sender's room-member display name, when known; the header shows it
+  /// ahead of the localpart (a local nickname still wins).
+  final String? senderDisplayName;
+
+  /// Room-member display names by user id, for naming the sender of a quoted
+  /// original in a reply quote the same way the header does.
+  final Map<String, String> memberNames;
+
   /// REQ-CHAT-060: the sender's last-known presence ('online'/'unavailable'/
   /// 'offline'), or null/empty when unknown. Rendered as a small colored dot
   /// on the sender avatar, incoming messages only.
   final String? senderPresence;
   final bool isNew;
   final bool encrypted;
+
+  /// local-history: tick state of an own message (sent / delivered / read).
+  final BCDeliveryState deliveryState;
   final bool highlighted;
 
   /// REQ-MOD-003: whether the viewer holds enough room power to redact
@@ -220,6 +235,8 @@ class BCMessageBubble extends StatelessWidget {
     this.showCaptions = true,
     this.grouped = false,
     this.senderAvatarUrl,
+    this.senderDisplayName,
+    this.memberNames = const {},
     this.senderPresence,
     required this.reactions,
     this.isImage = false,
@@ -228,6 +245,7 @@ class BCMessageBubble extends StatelessWidget {
     this.ogDataList = const [],
     required this.onReact,
     required this.onDelete,
+    this.onHideForMe,
     this.onReply,
     this.onReplyPrivate,
     this.onEdit,
@@ -252,6 +270,7 @@ class BCMessageBubble extends StatelessWidget {
     required this.resolveMxc,
     this.isNew = false,
     this.encrypted = false,
+    this.deliveryState = BCDeliveryState.sent,
     this.highlighted = false,
     this.canRedactOthers = false,
     this.isPinned = false,
@@ -491,7 +510,15 @@ class BCMessageBubble extends StatelessWidget {
             child: _AvatarFocusRing(
               onTap: () => onViewProfile?.call(),
               ringColor: theme.colorScheme.primary,
-              child: Stack(
+              // The 48dp box keeps the tap target; the visible circle sits
+              // at its bottom, raised 8dp so it stays level with the footer
+              // line (chat_open_ux_test bubble 10), instead of floating
+              // mid-height of the whole bubble.
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   ExcludeSemantics(
@@ -507,9 +534,7 @@ class BCMessageBubble extends StatelessWidget {
                       child: BCAvatar(
                         radius: 8,
                         avatarUrl: senderAvatarUrl,
-                        name: shortSenderId(
-                          event.senderId ?? '',
-                        ),
+                        name: avatarInitialName(event.senderName, event.senderId),
                         resolveMxc: resolveMxc,
                       ),
                     ),
@@ -554,6 +579,8 @@ class BCMessageBubble extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
+              ),
               ),
             ),
           ),
@@ -609,6 +636,9 @@ class BCMessageBubble extends StatelessWidget {
                             // testing. See requirements/audit/ui_theme.xml's
                             // REQ-THEME-019 entry.
                             message:
+                                l10n?.messageBubbleCopySenderIdTooltip(
+                                  event.senderId ?? '',
+                                ) ??
                                 '${event.senderId ?? ''} — long-press to copy sender ID',
                             child: GestureDetector(
                               onLongPress: () {
@@ -638,12 +668,15 @@ class BCMessageBubble extends StatelessWidget {
                               child: Text(
                                 // REQ-MISC-010: a local nickname override
                                 // (if the viewer set one for this sender)
-                                // takes priority over the stable localpart
-                                // this header otherwise shows.
+                                // takes priority, then the room-member display
+                                // name, then the localpart.
                                 resolveNickname(
                                   event.senderId,
                                   AppState().nicknames,
-                                  shortSenderId(event.senderId ?? ''),
+                                  (senderDisplayName != null &&
+                                          senderDisplayName!.isNotEmpty)
+                                      ? senderDisplayName!
+                                      : shortSenderId(event.senderId ?? ''),
                                 ),
                                 style: TextStyle(
                                   fontSize: 12,
@@ -666,7 +699,8 @@ class BCMessageBubble extends StatelessWidget {
                             ) ??
                             'This message was relayed through the $bridgeName bridge',
                         child: Text(
-                          'via $bridgeName',
+                          l10n?.chatViewViaBridgeLabel(bridgeName) ??
+                              'via $bridgeName',
                           style: TextStyle(
                             fontSize: 11,
                             fontStyle: FontStyle.italic,
@@ -849,7 +883,7 @@ class BCMessageBubble extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: SelectionArea(
+                        child: _TimeHitSurface(child: SelectionArea(
                           // The app's own message panel handles right-click and
                           // long-press; on desktop the stock selection menu
                           // ("Select all") would open on top of it.
@@ -983,6 +1017,7 @@ class BCMessageBubble extends StatelessWidget {
                                                 child: mimeType.isNotEmpty
                                                     ? Tooltip(
                                                         message:
+                                                            l10n?.chatViewFileTypeValueTooltip(mimeType) ??
                                                             'File type: $mimeType',
                                                         child: Icon(
                                                           Icons
@@ -1008,10 +1043,12 @@ class BCMessageBubble extends StatelessWidget {
                                                     'Open file',
                                                 child: Tooltip(
                                                   message:
+                                                      l10n?.chatViewFileSizeValueTooltip(fileSizeText) ??
                                                       'File size: $fileSizeText',
                                                   child: mimeType.isNotEmpty
                                                       ? Tooltip(
                                                           message:
+                                                              l10n?.chatViewFileTypeValueTooltip(mimeType) ??
                                                               'File type: $mimeType',
                                                           child: Icon(
                                                             Icons
@@ -1046,7 +1083,7 @@ class BCMessageBubble extends StatelessWidget {
                                                     children: [
                                                       Flexible(
                                                         child: SelectableText(
-                                                          event.body ?? 'File',
+                                                          event.body ?? l10n?.chatViewTypeFile ?? 'File',
                                                           maxLines: 1,
                                                           style: TextStyle(
                                                             color: outgoing
@@ -1844,7 +1881,8 @@ class BCMessageBubble extends StatelessWidget {
                                   )
                                 else
                                   _codeBody(
-                                    _bodyStatsTooltip(
+                                    _bodyStatsHint(
+                                      l10n,
                                       _emojiOnlyTooltip(
                                         onlyEmoji,
                                         l10n,
@@ -1863,8 +1901,13 @@ class BCMessageBubble extends StatelessWidget {
                                                   displayBody,
                                                 ),
                                               )
-                                            : Tooltip(
-                                                message:
+                                            : Semantics(
+                                                // Screen-reader hint only: no hover
+                                                // Tooltip over the body text (it
+                                                // covered the bubble under a resting
+                                                // mouse). The copy itself is the
+                                                // "Copy reply" menu action.
+                                                hint:
                                                     l10n?.chatViewCopyPlainTextTooltip ??
                                                     'Copy plain text',
                                                 child: _ExpandableText(
@@ -1874,7 +1917,7 @@ class BCMessageBubble extends StatelessWidget {
                                                             'previewLines',
                                                           ) ==
                                                           0
-                                                      ? 2
+                                                      ? 8
                                                       : AppState()
                                                             .doubleOf(
                                                               'previewLines',
@@ -1907,59 +1950,6 @@ class BCMessageBubble extends StatelessWidget {
                                           children: _buildReactionChips(
                                             context,
                                             theme,
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 2,
-                                          ),
-                                          child: Tooltip(
-                                            message:
-                                                l10n?.chatViewReactionsChipsHintTooltip ??
-                                                '',
-                                            child: Text(
-                                              l10n?.chatViewReactionsCount(
-                                                    _reactionsTotal,
-                                                  ) ??
-                                                  (_reactionsTotal == 1
-                                                      ? '1 reaction'
-                                                      : '$_reactionsTotal reactions'),
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                color: outgoing
-                                                    ? theme
-                                                          .colorScheme
-                                                          .onPrimary
-                                                          .withValues(
-                                                            alpha: 0.5,
-                                                          )
-                                                    : theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant
-                                                          .withValues(
-                                                            alpha: 0.6,
-                                                          ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 2,
-                                          ),
-                                          child: Text(
-                                            l10n?.chatViewTapReactionToToggleHint ??
-                                                'Tap a reaction to toggle',
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              color: outgoing
-                                                  ? theme.colorScheme.onPrimary
-                                                        .withValues(alpha: 0.5)
-                                                  : theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant
-                                                        .withValues(alpha: 0.6),
-                                            ),
                                           ),
                                         ),
                                       ],
@@ -2153,7 +2143,17 @@ class BCMessageBubble extends StatelessWidget {
                                       // ExcludeSemantics so its own Text/Tooltip
                                       // contributions don't duplicate into this node's
                                       // label.
-                                      Semantics(
+                                      // The 48dp tap box (REQ-THEME-037) keeps its
+                                      // semantics rect but not its layout height: its
+                                      // 16dp time line centred in 48dp left an empty
+                                      // band above and below it, making the bubble
+                                      // nearly twice as tall as needed. heightFactor
+                                      // 1/3 lays the row out at the time line's own
+                                      // height; the node still measures 48.
+                                      Align(
+                                        heightFactor: 1 / 3,
+                                        widthFactor: 1,
+                                        child: _TimeHitAnchor(child: Semantics(
                                         button: true,
                                         // The raw event ID is deliberately not
                                         // part of the spoken label; it stays in
@@ -2181,6 +2181,9 @@ class BCMessageBubble extends StatelessWidget {
                                         child: Material(
                                           type: MaterialType.transparency,
                                           child: InkWell(
+                                            // The 48dp tap box must not paint a grey
+                                            // hover rectangle inside the bubble.
+                                            hoverColor: Colors.transparent,
                                             onTap: () {
                                               final full = fullTs
                                                   .toString()
@@ -2312,6 +2315,7 @@ class BCMessageBubble extends StatelessWidget {
                                             ),
                                           ),
                                         ),
+                                        )),
                                       ),
                                       const SizedBox(width: 4),
                                       // Encryption indicator: small and quiet, on the
@@ -2399,7 +2403,12 @@ class BCMessageBubble extends StatelessWidget {
                                                     'This message was edited at $editTimeTooltip')
                                               : (l10n?.chatViewEditedTooltip ??
                                                     'This message was edited'),
-                                          child: Container(
+                                          child: InkWell(
+                                            key: const ValueKey('x_edit_history_open'),
+                                            onTap: event.editHistory.isEmpty
+                                                ? null
+                                                : () => showEditHistoryDialog(context, event),
+                                            child: Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
                                               vertical: 1,
@@ -2422,7 +2431,7 @@ class BCMessageBubble extends StatelessWidget {
                                                     .onSurfaceVariant,
                                               ),
                                             ),
-                                          ),
+                                          )),
                                         ),
                                       ],
                                       if (searchHighlight != null &&
@@ -2474,6 +2483,22 @@ class BCMessageBubble extends StatelessWidget {
                                           ),
                                         ),
                                       ],
+                                      if (!outgoing && event.isRemoteDeleted) ...[
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewDeletedBySenderLabel ??
+                                              'The sender deleted this on their side',
+                                          child: Icon(
+                                            Icons.close,
+                                            size: 12,
+                                            semanticLabel:
+                                                l10n?.chatViewDeletedBySenderLabel ??
+                                                'The sender deleted this on their side',
+                                            color: theme.colorScheme.error,
+                                          ),
+                                        ),
+                                      ],
                                       if (outgoing) ...[
                                         const SizedBox(width: 4),
                                         Tooltip(
@@ -2505,13 +2530,15 @@ class BCMessageBubble extends StatelessWidget {
                                                           child: _StatusIcon(
                                                             event.status,
                                                             color: theme.colorScheme.onPrimary,
+                                                            delivery: deliveryState,
+                                                            deleted: event.isRemoteDeleted,
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
                                                 )
-                                              : _StatusIcon(event.status, color: theme.colorScheme.onPrimary),
+                                              : _StatusIcon(event.status, color: theme.colorScheme.onPrimary, delivery: deliveryState, deleted: event.isRemoteDeleted),
                                         ),
                                         if (event.status ==
                                             BCEventStatus.sending) ...[
@@ -2586,7 +2613,7 @@ class BCMessageBubble extends StatelessWidget {
                               ],
                             ),
                           ),
-                        ),
+                        )),
                       ),
                       if (selected)
                         Positioned(
@@ -2687,7 +2714,7 @@ class BCMessageBubble extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 grouped ? const SizedBox(width: 50) : avatarWidget,
                 Flexible(child: bubble),
@@ -3065,8 +3092,11 @@ class BCMessageBubble extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(
-            l10n?.chatViewUnableToDecryptDescription ??
-                'The encryption key for this message is not available on this device.',
+            event.utdReason == 'waiting'
+                ? (l10n?.chatViewUnableToDecryptWaitingDescription ??
+                      'Waiting for the encryption key for this message. It may still arrive.')
+                : (l10n?.chatViewUnableToDecryptDescription ??
+                      'The encryption key for this message is not available on this device.'),
             style: TextStyle(
               fontSize: 11,
               fontStyle: FontStyle.italic,
@@ -3158,36 +3188,37 @@ class BCMessageBubble extends StatelessWidget {
 
   /// Human-readable label for the message type, shown as a muted header in
   /// the long-press context menu.
-  String _messageTypeLabel() {
+  String _messageTypeLabel(BuildContext context) {
+    final l10n = Localizations.of<L10n>(context, L10n);
     // REQ-CHAT-046/REQ-MISC-006: beacon events are their own top-level
     // event type, not an `m.room.message` msgtype (same shape as
     // `m.poll.start`), so they aren't reachable via the msgtype switch
     // below at all.
     if (_beaconInfoEventTypes.contains(event.eventType))
-      return 'Live location share';
+      return l10n?.chatViewTypeLiveLocationShare ?? 'Live location share';
     if (_beaconEventTypes.contains(event.eventType))
-      return 'Live location update';
+      return l10n?.chatViewTypeLiveLocationUpdate ?? 'Live location update';
     switch (event.messageType) {
       case 'm.text':
-        return 'Text message';
+        return l10n?.chatViewTypeText ?? 'Text message';
       case 'm.emote':
-        return 'Emote message';
+        return l10n?.chatViewTypeEmote ?? 'Emote message';
       case 'm.notice':
-        return 'Notice message';
+        return l10n?.chatViewTypeNotice ?? 'Notice message';
       case 'm.image':
-        return 'Image';
+        return l10n?.chatViewTypeImage ?? 'Image';
       case 'm.file':
-        return 'File';
+        return l10n?.chatViewTypeFile ?? 'File';
       case 'm.audio':
-        return 'Voice message';
+        return l10n?.voiceMessage ?? 'Voice message';
       case 'm.video':
-        return 'Video';
+        return l10n?.chatViewTypeVideo ?? 'Video';
       case 'm.location':
-        return 'Location';
+        return l10n?.location ?? 'Location';
       case 'm.sticker':
-        return 'Sticker';
+        return l10n?.stickerLabel ?? 'Sticker';
       default:
-        return event.messageType ?? 'Text message';
+        return event.messageType ?? l10n?.chatViewTypeText ?? 'Text message';
     }
   }
 
@@ -3201,11 +3232,11 @@ class BCMessageBubble extends StatelessWidget {
     );
   }
 
-  /// 'N words · M characters' for a plain-text body, or null when the body is
-  /// empty, emoji-only, a code block, or media — those don't benefit from a
-  /// stats hint. Used by [_bodyStatsTooltip]. Long bodies (≥ 100 words) get a
-  /// '~N min read' estimate appended at the standard 200 words/minute.
-  String? get _bodyStats {
+  /// Localized 'N words · M characters' for a plain-text body, or null when
+  /// the body is empty, emoji-only, a code block, or media. Used by
+  /// [_bodyStatsHint]. Long bodies (>= 100 words) get a '~N min read'
+  /// estimate at the standard 200 words/minute.
+  String? _bodyStats(L10n? l10n) {
     final body = event.body;
     if (body == null || body.trim().isEmpty) return null;
     if (_hasCodeBlock ||
@@ -3226,21 +3257,25 @@ class BCMessageBubble extends StatelessWidget {
         .where((w) => w.isNotEmpty)
         .length;
     final chars = body.runes.length;
-    // FC: reading-time estimate — only meaningful once the body is long
-    // enough to take roughly a minute to read, so short messages keep the
-    // compact stats tooltip exactly as before.
-    final readText = words >= 100 ? ' · ~${(words / 200).ceil()} min read' : '';
-    return '$words ${words == 1 ? 'word' : 'words'} · '
-        '$chars ${chars == 1 ? 'character' : 'characters'}$readText';
+    if (l10n == null) {
+      final readText = words >= 100
+          ? ' · ~${(words / 200).ceil()} min read'
+          : '';
+      return '$words ${words == 1 ? 'word' : 'words'} · '
+          '$chars ${chars == 1 ? 'character' : 'characters'}$readText';
+    }
+    return words >= 100
+        ? l10n.chatViewBodyStatsReadHint(words, chars, (words / 200).ceil())
+        : l10n.chatViewBodyStatsHint(words, chars);
   }
 
-  /// Wrap a plain-text body in a muted 'N words · M characters' Tooltip when
-  /// a word/character count is available. Media, emoji-only and code bodies
-  /// pass through unchanged.
-  Widget _bodyStatsTooltip(Widget child) {
-    final stats = _bodyStats;
+  /// Expose the word/character count to screen readers only. It is not a
+  /// hover Tooltip: a Tooltip over the body covered the bubble under a
+  /// resting mouse.
+  Widget _bodyStatsHint(L10n? l10n, Widget child) {
+    final stats = _bodyStats(l10n);
     if (stats == null) return child;
-    return Tooltip(message: stats, child: child);
+    return Semantics(hint: stats, child: child);
   }
 
   // REQ-CHAT-037: `geo:` and a bare email-address alternative sit before
@@ -3483,7 +3518,9 @@ class BCMessageBubble extends StatelessWidget {
         // Semantics node's label.
         child: Semantics(
           button: true,
-          label: 'Copy $token',
+          label:
+              Localizations.of<L10n>(context, L10n)?.chatViewCopyTokenLabel(token) ??
+              'Copy $token',
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -3581,7 +3618,10 @@ class BCMessageBubble extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Copied $token'),
+          content: Text(
+            Localizations.of<L10n>(context, L10n)?.chatViewCopiedTokenMessage(token) ??
+                'Copied $token',
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -3686,11 +3726,6 @@ class BCMessageBubble extends StatelessWidget {
     take: 6,
   );
 
-  /// Total number of reaction events on this message (sum of all counts),
-  /// for the muted 'N reactions' label under the reaction chips.
-  int get _reactionsTotal =>
-      _aggregateReactions(reactions).values.fold(0, (a, b) => a + b);
-
   static Map<String, int> _aggregateReactions(List<BCEvent> reactions) {
     final counts = <String, int>{};
     for (final r in reactions) {
@@ -3726,7 +3761,7 @@ class BCMessageBubble extends StatelessWidget {
     if (hidden > 0) chips.add(_moreReactionChip(context, theme, hidden));
     final total = aggregated.values.fold(0, (a, b) => a + b);
     if (total > 3) {
-      chips.add(_totalReactionChip(theme, total, aggregated.length));
+      chips.add(_totalReactionChip(context, theme, total, aggregated.length));
     }
     return chips;
   }
@@ -3741,8 +3776,11 @@ class BCMessageBubble extends StatelessWidget {
   ) {
     final l10n = Localizations.of<L10n>(context, L10n);
     final tooltip = isMine
-        ? 'You and ${_reactionTooltip(reactions, key, count)}'
-        : _reactionTooltip(reactions, key, count);
+        ? (l10n?.messageBubbleReactionYouAnd(
+                _reactionTooltip(l10n, reactions, key, count),
+              ) ??
+              'You and ${_reactionTooltip(l10n, reactions, key, count)}')
+        : _reactionTooltip(l10n, reactions, key, count);
     final chip = Container(
       constraints: const BoxConstraints(minWidth: 28),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -3799,9 +3837,14 @@ class BCMessageBubble extends StatelessWidget {
     // touch-only, same tradeoff as the link/mention spans above). `chip`'s
     // own emoji/count Text is excluded from semantics so it doesn't
     // duplicate into this node's label.
+    final total = _aggregateReactions(
+      reactions,
+    ).values.fold<int>(0, (a, b) => a + b);
+    final longPressCopy =
+        l10n?.messageBubbleReactionLongPressCopy ?? 'long-press to copy';
     final fullLabel = onReact != null
-        ? '$tooltip — tap to toggle · long-press to copy'
-        : '$tooltip — long-press to copy';
+        ? '$tooltip — ${l10n?.chatViewReactionsCount(total) ?? (total == 1 ? '1 reaction' : '$total reactions')} — ${l10n?.chatViewTapReactionToToggleHint ?? 'tap to toggle'} · $longPressCopy'
+        : '$tooltip — $longPressCopy';
     final body = Semantics(
       button: true,
       label: fullLabel,
@@ -3840,7 +3883,9 @@ class BCMessageBubble extends StatelessWidget {
       message: l10n?.chatViewShowAllReactionsTooltip ?? 'Show all reactions',
       child: Semantics(
         button: true,
-        label: 'Show all reactions ($hidden more)',
+        label:
+            l10n?.chatViewShowAllReactionsLabel(hidden) ??
+            'Show all reactions ($hidden more)',
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -3855,7 +3900,8 @@ class BCMessageBubble extends StatelessWidget {
               ),
               child: ExcludeSemantics(
                 child: Text(
-                  '+$hidden more',
+                  l10n?.messageBubbleReactionsMoreChip(hidden) ??
+                      '+$hidden more',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11),
@@ -3868,11 +3914,19 @@ class BCMessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _totalReactionChip(ThemeData theme, int total, int distinct) {
+  Widget _totalReactionChip(
+    BuildContext context,
+    ThemeData theme,
+    int total,
+    int distinct,
+  ) {
+    final l10n = Localizations.of<L10n>(context, L10n);
     final reactionLabel = total == 1 ? 'reaction' : 'reactions';
     final message = distinct == 1
-        ? 'This message has $total $reactionLabel on 1 emoji'
-        : 'This message has $total $reactionLabel across $distinct emoji';
+        ? (l10n?.messageBubbleReactionsTotalOneEmoji(total) ??
+              'This message has $total $reactionLabel on 1 emoji')
+        : (l10n?.messageBubbleReactionsTotalManyEmoji(total, distinct) ??
+              'This message has $total $reactionLabel across $distinct emoji');
     return Tooltip(
       message: message,
       child: Container(
@@ -3897,6 +3951,7 @@ class BCMessageBubble extends StatelessWidget {
   /// Tooltip for a reaction chip: the sender for a single reaction, or
   /// 'reactor1, reactor2 and N others reacted `key`' when more reacted.
   static String _reactionTooltip(
+    L10n? l10n,
     List<BCEvent> reactions,
     String key,
     int count,
@@ -3911,18 +3966,26 @@ class BCMessageBubble extends StatelessWidget {
       if (names.length >= 2) break;
     }
     if (count <= 1) {
-      return names.isEmpty ? key : '${names.first} reacted $key';
+      return names.isEmpty
+          ? key
+          : (l10n?.messageBubbleReactionBy1(names.first, key) ??
+                '${names.first} reacted $key');
     }
     if (names.length < 2) {
       final name = names.isEmpty ? '' : names.first;
-      return name.isEmpty ? key : '$name reacted $key ×$count';
+      return name.isEmpty
+          ? key
+          : (l10n?.messageBubbleReactionByCount(name, key, count) ??
+                '$name reacted $key ×$count');
     }
     if (count == 2) {
-      return '${names[0]} and ${names[1]} reacted $key';
+      return l10n?.messageBubbleReactionBy2(names[0], names[1], key) ??
+          '${names[0]} and ${names[1]} reacted $key';
     }
     final others = count - names.length;
     final plural = others == 1 ? 'other' : 'others';
-    return '${names[0]}, ${names[1]} and $others $plural reacted $key';
+    return l10n?.messageBubbleReactionByMany(names[0], names[1], others, key) ??
+        '${names[0]}, ${names[1]} and $others $plural reacted $key';
   }
 
   static String _audioDuration(BCEvent event) {
@@ -4293,7 +4356,9 @@ class BCMessageBubble extends StatelessWidget {
               // timestamp fix above for the full rationale.
               child: Semantics(
                 button: true,
-                label: 'Copy sticker name: $stickerName',
+                label:
+                    l10n?.chatViewCopyStickerNameLabel(stickerName) ??
+                    'Copy sticker name: $stickerName',
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
@@ -4378,7 +4443,9 @@ class BCMessageBubble extends StatelessWidget {
         // above for the full rationale.
         child: Semantics(
           button: true,
-          label: 'Copy audio file name: $body',
+          label:
+              l10n?.chatViewCopyAudioNameLabel(body) ??
+              'Copy audio file name: $body',
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -4645,9 +4712,11 @@ class BCMessageBubble extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                   child: Tooltip(
-                    message: 'Message type: ${_messageTypeLabel()}',
+                    message:
+                        l10n?.chatViewMessageTypeTooltip(_messageTypeLabel(ctx)) ??
+                        'Message type: ${_messageTypeLabel(ctx)}',
                     child: Text(
-                      '${_messageTypeLabel()} · ${_fullTimestamp(DateTime.fromMillisecondsSinceEpoch(event.originServerTs).toLocal(), Localizations.localeOf(ctx))}',
+                      '${_messageTypeLabel(ctx)} · ${_fullTimestamp(DateTime.fromMillisecondsSinceEpoch(event.originServerTs).toLocal(), Localizations.localeOf(ctx))}',
                       style: TextStyle(
                         fontSize: 11,
                         color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -4753,7 +4822,8 @@ class BCMessageBubble extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                    'Font: ${_fontSizeLabel()}',
+                    Localizations.of<L10n>(context, L10n)?.messageBubbleFontSizeLabel(_fontSizeLabel()) ??
+                        'Font: ${_fontSizeLabel()}',
                     style: TextStyle(
                       fontSize: 11,
                       color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -5387,13 +5457,13 @@ class BCMessageBubble extends StatelessWidget {
                           }
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Saved to $path')),
+                              SnackBar(content: Text(Localizations.of<L10n>(context, L10n)?.imagePreviewSavedTo(path) ?? 'Saved to $path')),
                             );
                           }
                         } catch (e) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Failed to save: $e')),
+                              SnackBar(content: Text(Localizations.of<L10n>(context, L10n)?.messageBubbleSaveFailed('$e') ?? 'Failed to save: $e')),
                             );
                           }
                         }
@@ -5815,13 +5885,13 @@ class BCMessageBubble extends StatelessWidget {
                           }
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Saved to $path')),
+                              SnackBar(content: Text(Localizations.of<L10n>(context, L10n)?.imagePreviewSavedTo(path) ?? 'Saved to $path')),
                             );
                           }
                         } catch (e) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Failed to save: $e')),
+                              SnackBar(content: Text(Localizations.of<L10n>(context, L10n)?.messageBubbleSaveFailed('$e') ?? 'Failed to save: $e')),
                             );
                           }
                         }
@@ -5884,6 +5954,15 @@ class BCMessageBubble extends StatelessWidget {
                         onEdit?.call();
                       },
                     ),
+                  ),
+                if (onHideForMe != null)
+                  ListTile(
+                    leading: const Icon(Icons.visibility_off_outlined),
+                    title: Text(l10n?.chatViewHideForMeAction ?? 'Delete for me'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onHideForMe?.call();
+                    },
                   ),
                 if (outgoing || canRedactOthers)
                   Tooltip(
@@ -6046,6 +6125,15 @@ class BCMessageBubble extends StatelessWidget {
             dense: true,
           ),
         ),
+      if (onHideForMe != null)
+        PopupMenuItem(
+          value: 'hideForMe',
+          child: ListTile(
+            leading: const Icon(Icons.visibility_off_outlined),
+            title: Text(l10n?.chatViewHideForMeAction ?? 'Delete for me'),
+            dense: true,
+          ),
+        ),
       if (outgoing || canRedactOthers)
         PopupMenuItem(
           value: 'delete',
@@ -6107,6 +6195,8 @@ class BCMessageBubble extends StatelessWidget {
         onForward?.call();
       case 'edit':
         onEdit?.call();
+      case 'hideForMe':
+        onHideForMe?.call();
       case 'delete':
         onDelete();
     }
@@ -6323,7 +6413,11 @@ class BCMessageBubble extends StatelessWidget {
             original.content?['file'] is Map
         ? Map<String, dynamic>.from(original.content!['file'] as Map)
         : null;
-    var sender = shortSenderId(original.senderId ?? '');
+    var sender = displayNameFor(
+      original.senderId,
+      AppState().nicknames,
+      memberNames,
+    );
     if (outgoing &&
         original.senderId != null &&
         original.senderId == event.senderId) {
@@ -6398,7 +6492,12 @@ class BCMessageBubble extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
+                // The whole header line scales down (never ellipsizes the
+                // sender) when sender + timestamp exceed a narrow bubble.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Tooltip(
@@ -6429,7 +6528,7 @@ class BCMessageBubble extends StatelessWidget {
                         ),
                         child: BCAvatar(
                           radius: 8,
-                          name: shortSenderId(original.senderId ?? ''),
+                          name: avatarInitialName(original.senderName, original.senderId),
                           resolveMxc: resolveMxc,
                         ),
                       ),
@@ -6451,7 +6550,9 @@ class BCMessageBubble extends StatelessWidget {
                     // this pass isn't confident enough to make without
                     // deeper testing. See requirements/audit/ui_theme.xml's
                     // REQ-THEME-019 entry.
-                    Tooltip(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Tooltip(
                       message: original.senderId ?? '',
                       child: GestureDetector(
                         onLongPress: () {
@@ -6473,6 +6574,8 @@ class BCMessageBubble extends StatelessWidget {
                         },
                         child: Text(
                           sender,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -6482,6 +6585,7 @@ class BCMessageBubble extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                     ),
                     const SizedBox(width: 5),
                     Tooltip(
@@ -6501,6 +6605,7 @@ class BCMessageBubble extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -7356,7 +7461,13 @@ class _ExpandableTextState extends State<_ExpandableText>
                     minimumSize: const Size(0, 32),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: Text(_expanded ? 'Show less' : 'Show more'),
+                  child: Text(
+                    _expanded
+                        ? Localizations.of<L10n>(context, L10n)?.showLess ??
+                              'Show less'
+                        : Localizations.of<L10n>(context, L10n)?.showMore ??
+                              'Show more',
+                  ),
                 ),
               ),
           ],
@@ -7436,7 +7547,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     _publishSeekRegistry();
     player.eventStream.listen(
       (_) {},
-      onError: (Object _, [StackTrace? __]) {
+      onError: (Object _, [StackTrace? _]) {
         if (!mounted) return;
         setState(() {
           _loadError = true;
@@ -7731,7 +7842,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
               if (_retryCount > 0) ...[
                 const SizedBox(width: 4),
                 Text(
-                  'Attempt $_retryCount',
+                  l10n?.messageBubbleRetryAttempt(_retryCount) ??
+                      'Attempt $_retryCount',
                   style: TextStyle(
                     fontSize: 11,
                     color: muted.withValues(alpha: 0.8),
@@ -7855,6 +7967,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
           ),
           Tooltip(
             message:
+                Localizations.of<L10n>(context, L10n)?.messageBubbleSpeedTooltip(_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)) ??
                 'Speed: ${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}× — tap to cycle',
             child: IconButton(
               visualDensity: VisualDensity.compact,
@@ -8277,6 +8390,7 @@ class _LocationContent extends StatelessWidget {
                               const SizedBox(width: 4),
                               Tooltip(
                                 message:
+                                    Localizations.of<L10n>(context, L10n)?.messageBubbleLocationAccuracyTooltip(_uncertaintyLabel!) ??
                                     'Location accuracy: ${_uncertaintyLabel!}',
                                 child: Text(
                                   _uncertaintyLabel!,
@@ -8693,13 +8807,13 @@ class _ImageContentState extends State<_ImageContent> {
                       }
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text('Saved to $saved')),
+                          SnackBar(content: Text(Localizations.of<L10n>(ctx, L10n)?.imagePreviewSavedTo(saved) ?? 'Saved to $saved')),
                         );
                       }
                     } catch (e) {
                       if (ctx.mounted) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text('Failed to save image: $e')),
+                          SnackBar(content: Text(Localizations.of<L10n>(ctx, L10n)?.imagePreviewFailedToSave('$e') ?? 'Failed to save image: $e')),
                         );
                       }
                     }
@@ -9098,10 +9212,32 @@ class _StatusIcon extends StatelessWidget {
 
   /// Paint colour; the icon sits on the outgoing bubble's own fill.
   final Color? color;
-  const _StatusIcon(this.status, {this.color});
+  final BCDeliveryState delivery;
+
+  /// local-history: the other side deleted this message; the tick becomes a cross.
+  final bool deleted;
+  const _StatusIcon(
+    this.status, {
+    this.color,
+    this.delivery = BCDeliveryState.sent,
+    this.deleted = false,
+  });
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = Localizations.of<L10n>(context, L10n);
+    if (deleted && status == BCEventStatus.sent) {
+      final label =
+          l10n?.chatViewDeletedBySenderLabel ??
+          'The sender deleted this on their side';
+      return Icon(
+        Icons.close,
+        key: const ValueKey('x_tick_deleted'),
+        size: 12,
+        semanticLabel: label,
+        color: theme.colorScheme.error,
+      );
+    }
     switch (status) {
       case BCEventStatus.sending:
         return SizedBox(
@@ -9119,13 +9255,27 @@ class _StatusIcon extends StatelessWidget {
           color: theme.colorScheme.error,
         );
       case BCEventStatus.sent:
+        if (delivery == BCDeliveryState.sent) {
+          return Icon(
+            Icons.check,
+            key: const ValueKey('x_tick_sent'),
+            size: 12,
+            semanticLabel: l10n?.chatViewTickSentLabel ?? 'Sent',
+            color: color ?? theme.colorScheme.onSurfaceVariant,
+          );
+        }
+        final read = delivery == BCDeliveryState.read;
         return Icon(
-          Icons.check,
+          Icons.done_all,
+          key: ValueKey(read ? 'x_tick_read' : 'x_tick_delivered'),
           size: 12,
-          semanticLabel:
-              Localizations.of<L10n>(context, L10n)?.chatViewDeliveredLabel ??
-              'Delivered',
-          color: color ?? theme.colorScheme.onSurfaceVariant,
+          semanticLabel: read
+              ? (l10n?.chatViewTickReadLabel ?? 'Read')
+              : (l10n?.chatViewTickDeliveredLabel ??
+                    'Delivered to the other side'),
+          color: read
+              ? Colors.lightBlueAccent
+              : (color ?? theme.colorScheme.onSurfaceVariant),
         );
       // REQ-CHAT-064/065: durably queued (matrix-sdk's own persisted send
       // queue), not yet confirmed — will keep retrying on its own, so this
@@ -9213,7 +9363,8 @@ class _CollapsedLinkHintState extends State<_CollapsedLinkHint> {
                 Icon(Icons.link, size: 13, color: color),
                 const SizedBox(width: 4),
                 Text(
-                  'Show preview · ${widget.domain}',
+                  l10n?.messageBubbleShowPreview(widget.domain) ??
+                      'Show preview · ${widget.domain}',
                   style: TextStyle(fontSize: 12, color: color),
                 ),
               ],
@@ -9335,4 +9486,139 @@ class AudioSeekTimeoutException implements Exception {
   const AudioSeekTimeoutException(this.message, {required this.position});
   @override
   String toString() => message;
+}
+
+
+/// Marks the footer time's tap box so [_TimeHitSurface] can find it.
+class _TimeHitAnchor extends SingleChildRenderObjectWidget {
+  const _TimeHitAnchor({required Widget child}) : super(child: child);
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTimeAnchor();
+}
+
+class _RenderTimeAnchor extends RenderProxyBox {}
+
+/// REQ-THEME-037: the time's tap box is 48x48 but is laid out at the time
+/// line's own height (no empty band in the bubble). Parents reject hits
+/// outside their layout bounds, so the real tap area is restored here, at the
+/// bubble surface: a hit that lands on nothing else inside the surface but
+/// within the anchor's 48dp box is forwarded to the time's handler.
+class _TimeHitSurface extends SingleChildRenderObjectWidget {
+  const _TimeHitSurface({required Widget child}) : super(child: child);
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderTimeHitSurface();
+}
+
+class _RenderTimeHitSurface extends RenderProxyBox {
+  _RenderTimeAnchor? _findAnchor(RenderObject node) {
+    _RenderTimeAnchor? found;
+    void visit(RenderObject o) {
+      if (found != null) return;
+      if (o is _RenderTimeAnchor) {
+        found = o;
+        return;
+      }
+      o.visitChildren(visit);
+    }
+
+    node.visitChildren(visit);
+    return found;
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final anchor = _findAnchor(this);
+    if (anchor == null || !anchor.hasSize || !anchor.attached) {
+      return super.hitTest(result, position: position);
+    }
+    final toThis = anchor.getTransformTo(this);
+    final box = MatrixUtils.transformRect(toThis, Offset.zero & anchor.size);
+    final area = Rect.fromCenter(
+      center: box.center,
+      width: box.width < 48 ? 48 : box.width,
+      height: box.height < 48 ? 48 : box.height,
+    );
+    if (!area.contains(position)) {
+      return super.hitTest(result, position: position);
+    }
+    // Probe first: when the time's own (layout-sized) box is already hit,
+    // nothing to add, and adding it twice would register its recognizers twice.
+    final probe = BoxHitTestResult();
+    super.hitTest(probe, position: position);
+    for (final e in probe.path) {
+      final t = e.target;
+      if (t is RenderObject && _isWithin(t, anchor)) {
+        return super.hitTest(result, position: position);
+      }
+    }
+    // Something else with its own tap handling sits here (thread row,
+    // reaction chip, link...): that wins, the time's box only fills the rest.
+    // The bubble's own SelectionArea listener is the topmost one under this
+    // box and is not counted.
+    var listeners = 0;
+    for (final e in probe.path) {
+      final t = e.target;
+      if (t is RenderPointerListener && _isWithin(t, this) && !identical(t, this)) {
+        listeners++;
+      }
+    }
+    void addAnchor() => result.addWithPaintTransform(
+      transform: toThis,
+      position: position,
+      hitTest: (BoxHitTestResult r, Offset _) =>
+          anchor.hitTest(r, position: anchor.size.center(Offset.zero)),
+    );
+    if (listeners > 1) {
+      super.hitTest(result, position: position);
+      addAnchor();
+    } else {
+      // Added first, so the time's tap wins the gesture arena inside its box.
+      addAnchor();
+      super.hitTest(result, position: position);
+    }
+    return true;
+  }
+
+  static bool _isWithin(RenderObject node, RenderObject ancestor) {
+    for (RenderObject? o = node; o != null; o = o.parent) {
+      if (identical(o, ancestor)) return true;
+    }
+    return false;
+  }
+}
+
+/// local-history: lists every kept version of an edited message, original first.
+Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
+  final l10n = Localizations.of<L10n>(context, L10n);
+  final versions = event.editHistory;
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const ValueKey('x_edit_history_dialog'),
+      title: Text(l10n?.chatViewEditHistoryTitle ?? 'Edit history'),
+      content: SizedBox(
+        width: 360,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (var i = 0; i < versions.length; i++)
+              ListTile(
+                key: ValueKey('x_edit_version_$i'),
+                title: Text('${versions[i]['body']}'),
+                subtitle: i == 0
+                    ? Text(l10n?.chatViewEditHistoryOriginal ?? 'Original')
+                    : null,
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(MaterialLocalizations.of(ctx).closeButtonLabel),
+        ),
+      ],
+    ),
+  );
 }

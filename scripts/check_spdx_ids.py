@@ -45,6 +45,9 @@ def find_bad_ids(root):
             if TAG not in line:
                 continue
             expr = line.split(TAG, 1)[1]
+            # A tag inside a string literal ends in an escape such as \n and a
+            # quote; without this the tokenizer reads the n of \n as an id.
+            expr = re.sub(r"\\[nrt]", " ", expr)
             for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9.+-]*", expr):
                 if tok in KEYWORDS:
                     continue

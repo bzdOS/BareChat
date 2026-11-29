@@ -154,7 +154,7 @@ def test_diagnosis_probes_are_individually_bounded():
     import re
     bounds = re.findall(r"\} (\d+)\n", br)
     assert len(bounds) == 3 and sum(int(b) for b in bounds) < 60
-    assert L.START_TIMEOUT == 120 and sum(int(b) for b in bounds) < L.START_TIMEOUT
+    assert L.LAUNCH_TIMEOUT == 120 and sum(int(b) for b in bounds) < L.LAUNCH_TIMEOUT
 
 
 def test_guest_diag_is_emitted_before_the_slow_probes():

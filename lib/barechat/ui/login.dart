@@ -17,7 +17,6 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -113,9 +112,7 @@ List<String>? parseHomeserverListJson(String text) {
 }
 
 class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
-  final _homeserverController = TextEditingController(
-    text: 'https://matrix-client.matrix.org',
-  );
+  final _homeserverController = TextEditingController();
   final _hsFocusNode = FocusNode(debugLabel: 'login_homeserver_field');
   final _userController = TextEditingController();
   final _userFocusNode = FocusNode(debugLabel: 'login_username_field');
@@ -374,6 +371,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           ? null
                           : () async {
                               final hs = _homeserverController.text.trim();
+                              if (hs.isEmpty) {
+                                setDialogState(
+                                  () => error = L10n.of(
+                                    context,
+                                  ).loginEnterHomeserverFirst,
+                                );
+                                return;
+                              }
                               if (clientSecret == null) return;
                               setDialogState(() {
                                 loading = true;
@@ -724,7 +729,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     context.go('/bc/rooms');
     // Bookkeeping — best-effort, never reaches the user as a failure,
     // never blocks anything else.
-    unawaited(_runBestEffort(() => BareChatBackend().startSync()));
+    unawaited(
+      _runBestEffort(() => BareChatBackend().startSync(fromLogin: true)),
+    );
     final backend = BareChatBackend();
     if (backend.userId != null) {
       unawaited(
@@ -1376,6 +1383,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// REQ-AUTH-029: resend if the SMS never arrived.
   Future<void> _resendPhoneCode() async {
     final hs = _homeserverController.text.trim();
+    if (hs.isEmpty) {
+      setState(() => _error = L10n.of(context).loginEnterHomeserverUrl);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -1450,6 +1461,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   Future<void> _resendEmailVerification() async {
     final hs = _homeserverController.text.trim();
     final email = _registerEmailController.text.trim();
+    if (hs.isEmpty || email.isEmpty) {
+      setState(() => _error = L10n.of(context).loginEnterHomeserverUrlAndEmail);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -1937,7 +1952,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 const SizedBox(height: 4),
                 const SizedBox(height: 8),
                 Align(
-                  alignment: Alignment.center,
+                  alignment: Alignment.centerLeft,
                   child: Tooltip(
                     message: L10n.of(context).loginPasswordResetHelpTooltip,
                     child: ConstrainedBox(
@@ -1963,7 +1978,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   ),
                 ),
                 Align(
-                  alignment: Alignment.center,
+                  alignment: Alignment.centerLeft,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
                     child: Semantics(
@@ -2455,6 +2470,27 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 // what the fields do not say. The screen's title is not repeated
                 // here — the app bar already names the screen, and the form
                 // heading below the wordmark was the same sentence a third time.
+                // The explanation column is empty on this screen (nothing is
+                // marked _Explains), which left the form in the right half of
+                // a wide window. With nothing to put beside it the form is one
+                // centred column, and the app bar title is the only branding:
+                // the logo mark is dropped here, as it repeated the title.
+                if (explanations.isEmpty) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 448),
+                        child: Column(
+                          key: const ValueKey('login_wide_form'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: fields,
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 fields.insert(0, wordmark);
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
@@ -2490,36 +2526,44 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
+                    constraints: BoxConstraints(
+                      maxWidth: explanations.isEmpty ? 448 : 900,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        wordmark,
-                        const SizedBox(height: 16),
+                        if (explanations.isNotEmpty) ...[
+                          wordmark,
+                          const SizedBox(height: 16),
+                        ],
                         Flexible(
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                flex: 5,
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.only(bottom: 24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: explanations,
+                              if (explanations.isNotEmpty) ...[
+                                Expanded(
+                                  flex: 5,
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.only(bottom: 24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: explanations,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 24),
+                                const SizedBox(width: 24),
+                              ],
                               Expanded(
                                 flex: 4,
                                 child: SingleChildScrollView(
                                   padding: const EdgeInsets.only(bottom: 24),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: fields,
                                   ),
                                 ),
@@ -2559,6 +2603,11 @@ class _Pinned extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
+// Marker for blocks that belong in the explanation column of the wide layout
+// (read via `is _Explains` above). No call site marks a block today, so the
+// analyzer sees it as never constructed; the wide-layout split still depends
+// on it.
+// ignore: unused_element
 class _Explains extends StatelessWidget {
   const _Explains({required this.child});
 

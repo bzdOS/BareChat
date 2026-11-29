@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// START_MEDIA_LIBRARY
 /// purpose: Browse every image/video shared in a room as a grid, instead of
 /// scrolling the whole timeline looking for one (REQ-MEDIA-029, issue
 /// #2576). Scoped per-room rather than account-wide — BareChat has no
@@ -99,6 +100,10 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
           widget.roomId,
           from: _nextToken,
           limit: 50,
+        );
+        EncryptedMediaCache.noteRoom(
+          widget.roomId,
+          result.events.map((e) => e.id),
         );
         for (final e in result.events) {
           if (e.messageType == 'm.image' || e.messageType == 'm.video') {
@@ -351,3 +356,5 @@ class _MediaTile extends StatelessWidget {
     );
   }
 }
+
+// END_MEDIA_LIBRARY

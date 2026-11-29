@@ -1237,13 +1237,12 @@
     <evidence>T0.4 reachability re-audit: no code path exists (grep 'mdm'/'managed config'/
       'RestrictionsManager'/'enterprise'/'remote_config' across lib/ and native/barechat_core/src
       returns nothing); closed as deliberately unsupported — enterprise MDM/AppConfig is out of
-      product scope, and no FC issue backs it. The only homeserver default is the hardcoded literal
-      at lib/barechat/ui/login.dart:19.</evidence>
+      product scope, and no FC issue backs it. The login homeserver field starts empty (no
+      hard-coded default; test/barechat/login_default_homeserver_test.dart).</evidence>
     <gap>Searched "mdm", "MDM", "managed config", "AppConfig" (enterprise
       sense), "RestrictionsManager", "enterprise", "remote_config" across lib/
-      and native/barechat_core/src — no matches. The only homeserver default
-      anywhere is the hardcoded literal at lib/barechat/ui/login.dart:19,
-      `'https://matrix-client.matrix.org'`; there is no code path that reads an
+      and native/barechat_core/src — no matches. The login homeserver field
+      starts empty (no hard-coded default); there is no code path that reads an
       MDM-pushed managed configuration (Android Enterprise AppConfig or Apple's
       Managed App Configuration) to pre-fill or auto-connect to an
       organization's homeserver.</gap>

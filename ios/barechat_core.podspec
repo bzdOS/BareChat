@@ -75,8 +75,26 @@ producing the archive.
   # unreferenced and out. The app target needs the flag, hence
   # user_target_xcconfig — pod_target_xcconfig only configures this pod, and the
   # pod is not what links Runner.
+  #
+  # -lsqlite3: rusqlite links the system libsqlite3 and a static archive does
+  # not carry that dependency with it, so the app link needs it (48 undefined
+  # _sqlite3_* symbols without). It is spelled -Wl,-lsqlite3 on purpose: with
+  # use_frameworks! CocoaPods parses a bare -lsqlite3 out of
+  # user_target_xcconfig and the flag never reached Pods-Runner.*.xcconfig
+  # (measured), while the -Wl, form is passed through verbatim.
+  #
+  # DEAD_CODE_STRIPPING = NO: -force_load only gets the archive's objects INTO
+  # the link; a Release app link also passes -dead_strip, and in an executable
+  # that drops every function nothing references. Dart looks the core up by
+  # name at run time (DynamicLibrary.process() / dlsym), so nothing references
+  # it, and the whole crate was stripped back out: the Release Runner carried
+  # no barechat_* symbols at all even though the link line had the
+  # -force_load. Measured on a device-SDK Release build: `nm Runner | grep -c
+  # ' T _barechat_'` is 0 with stripping on and 149 with it off (the app grows
+  # from 37 MB to 130 MB of binary, which is the core itself).
   s.user_target_xcconfig = {
-    'OTHER_LDFLAGS' => '$(inherited) -force_load "$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a"'
+    'OTHER_LDFLAGS' => '$(inherited) -force_load "$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a" -Wl,-lsqlite3',
+    'DEAD_CODE_STRIPPING' => 'NO'
   }
   s.swift_version = '5.0'
   # The build itself: cargokit's own script, run as a pre-build phase so the
@@ -91,7 +109,7 @@ producing the archive.
   # android/rust_builder/build.gradle hands the Gradle plugin.
   s.script_phase = {
     :name => 'Build BareChat core',
-    :script => '"$SRCROOT/../native/cargokit/build_pod.sh" ../native/barechat_core',
+    :script => '"$PODS_TARGET_SRCROOT/../native/cargokit/build_pod.sh" ../native/barechat_core',
     # build_pod.sh ends by symlinking build.db and the built executable to these
     # two names inside BUILT_PRODUCTS_DIR, and Xcode's convention is that naming
     # a script phase's inputs and outputs lets it skip the phase when they are

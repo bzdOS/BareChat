@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
+import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -85,6 +86,8 @@ class BareChatBackend extends ChangeNotifier {
   @visibleForTesting
   static void injectTestBackend(MatrixBackend mock) {
     _instance._backend = mock;
+    _instance._serverUploadLimit = null;
+    _instance._limitFetchAttempts = 0;
     _testBackend = mock;
     _instance._dbPath = null;
     // Initialize use cases with the mock backend
@@ -143,6 +146,12 @@ class BareChatBackend extends ChangeNotifier {
   String? get dbPath => _dbPath;
 
   Stream<BCSyncResult> get onSync => _sync.onSync;
+
+  /// Whether a sync result has already arrived in this session.
+  bool get hasSynced => _sync.hasSynced;
+
+  /// REQ-MEDIA-067: the per-room incoming-media auto-save.
+  MediaAutoSave get mediaAutoSave => _sync.mediaAutoSave;
   Stream<String> get onSyncError => _sync.onSyncError;
 
   /// REQ-AUTH-013 (hard logout, no requirement of its own): the server ended the session for good. Stable across
@@ -435,6 +444,9 @@ class BareChatBackend extends ChangeNotifier {
 
   Future<void> logout() async {
     stopSync();
+    // The next account may be on another server with another limit.
+    _serverUploadLimit = null;
+    _limitFetchAttempts = 0;
     await _auth.logout();
   }
 
@@ -554,9 +566,12 @@ class BareChatBackend extends ChangeNotifier {
   ) => _backend!.submitVerificationToken(submitUrl, sid, clientSecret, token);
 
   // ───── Sync ─────
-  Future<void> startSync() async {
-    _sync.start();
+  Future<void> startSync({bool fromLogin = false}) async {
+    _sync.start(fromLogin: fromLogin);
   }
+
+  /// True while a sync loop is running (started and not stopped).
+  bool get isSyncRunning => _sync.isRunning;
 
   void stopSync() {
     _sync.stop();
@@ -703,6 +718,40 @@ class BareChatBackend extends ChangeNotifier {
   /// Total bytes used by the on-disk decrypted-media cache (REQ-PLAT-026).
   Future<int> mediaCacheSize() => _backend!.mediaCacheSize();
 
+  int? _serverUploadLimit;
+  int _limitFetchAttempts = 0;
+  bool _limitFetchInFlight = false;
+
+  /// The last known homeserver upload limit in bytes, or null when unknown.
+  /// Never waits on the network: the first calls start a background fetch
+  /// (at most two per session: one, plus one retry after a failure) and
+  /// return null until it lands, which keeps the local ceiling.
+  int? get serverUploadLimitBytes {
+    if (_serverUploadLimit == null &&
+        !_limitFetchInFlight &&
+        _limitFetchAttempts < 2 &&
+        _backend != null) {
+      _limitFetchInFlight = true;
+      _limitFetchAttempts++;
+      final b = _backend!;
+      () async {
+        try {
+          final v = await b.mediaUploadLimit();
+          if (v > 0) _serverUploadLimit = v;
+        } catch (_) {
+          // unknown: keep null
+        } finally {
+          _limitFetchInFlight = false;
+        }
+      }();
+    }
+    return _serverUploadLimit;
+  }
+  Future<void> archiveSentMedia(List<int> bytes) =>
+      _backend!.archiveSentMedia(bytes);
+  Future<int> mediaArchiveSize() => _backend!.mediaArchiveSize();
+  Future<int> deleteMediaArchive() => _backend!.deleteMediaArchive();
+
   /// Clears the decrypted-media cache; returns bytes freed (REQ-PLAT-026).
   Future<int> clearMediaCache() => _backend!.clearMediaCache();
 
@@ -763,9 +812,26 @@ class BareChatBackend extends ChangeNotifier {
       _room.unbanUser(roomId, userId);
   Future<void> setPowerLevel(String roomId, String userId, int level) =>
       _backend!.setPowerLevel(roomId, userId, level);
-  Future<void> forgetRoom(String roomId) => _backend!.forget(roomId);
-  Future<void> enableEncryption(String roomId) =>
-      _backend!.enableEncryption(roomId);
+  Future<void> forgetRoom(String roomId) async {
+    await _backend!.forget(roomId);
+    await eraseRoomMedia(roomId);
+  }
+
+  /// Erases cached/archived decrypted media of locally erased messages.
+  Future<void> eraseMedia(List<String> mxcUrls) async {
+    final b = _backend;
+    if (b is RustSdkBackend) await b.eraseMedia(mxcUrls);
+  }
+
+  /// Erases every cached/archived decrypted media of a forgotten room.
+  Future<void> eraseRoomMedia(String roomId) async {
+    final b = _backend;
+    if (b is RustSdkBackend) await b.eraseRoomMedia(roomId);
+  }
+  Future<void> enableEncryption(String roomId) async {
+    await _backend!.enableEncryption(roomId);
+    _sync.markEncrypted(roomId);
+  }
   Future<void> discardRoomKey(String roomId) =>
       _backend!.discardRoomKey(roomId);
 

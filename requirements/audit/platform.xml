@@ -3850,4 +3850,12 @@
       checked in this pass's own dump alongside the original 11, so a fresh pass does not turn up a
       "4th" instance of the identical, already-understood defect.</gap>
   </android_control_names_reach_the_platform_tree_req_audit>
+  <communication_without_central_cloud_req_audit ID="REQ-TRANSPORT-001" VERDICT="missing">
+    <evidence>No design decision for the transport is accepted yet (the architecture decision record for it has not been written or accepted) and there is no prototype: no code path lets two clients exchange a message directly or through a relay.</evidence>
+    <gap>Direct and relayed delivery, the relay seeing only ciphertext, and UnifiedPush delivery are all unbuilt. Not done until the transport decision is accepted and a two-machine prototype exists.</gap>
+  </communication_without_central_cloud_req_audit>
+  <single_cross_platform_core_req_audit ID="REQ-ARCH-001" VERDICT="unclear">
+    <evidence>The shared core exists (native/barechat_core/src/lib.rs) and the app calls it through FFI.</evidence>
+    <gap>The share of protocol logic that still lives in Dart has not been measured, and the extern "C" surface has not been compared with the list of client operations. Needs that measurement before it can be called implemented.</gap>
+  </single_cross_platform_core_req_audit>
 </platform_audit>

@@ -17,7 +17,9 @@
 #   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6), (the hover bar is found on the frame by its yellow emoji, g_bar_find;
 #   the old WL_HOVER_DX/WL_HOVER_DY offsets are gone). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
 #   `REPEAT: n=N ok=K truncated=M` (plus `lost`, `focus_lost` when a one-character probe did not
-#   reach the composer either, `wtype_fail` when the input call itself failed), then
+#   reach the composer either, `wtype_fail` when the input call itself failed); a set that missed
+#   lines is a red gate (step=repeat) — it used to only note FAIL rows while SCENARIO stayed OK,
+#   then
 #   `SCENARIO: OK|FAIL step=<first red gate> table=<file>`.
 # END_WL_GATES
 
@@ -48,28 +50,45 @@ composer_text() {
     tesseract "$out/.cmp.png" - -l rus+eng --psm 7 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
 }
 # purpose: The character count the app shows above the composer ("12 символов"). input: $1 png.
-# output: the number, or nothing when the line is not readable.
+# output: the number, or nothing when the line is not readable. The line sits 63..88 px above the
+# bottom edge in every kept run (23-26.11, both focus-ring layouts: glyphs at y 972..988 of 1051),
+# so the old 24 px band at h-115 (936..960) read nothing in every run: the focus probe counted
+# lost-focus and the count fell back to composer OCR. A 40 px band at h-92 covers 959..999.
 typed_count() {
   local w h; read -r w h <<<"$(frame_size "$1")"
-  magick "$1" -crop "$(( w * 60 / 100 ))x24+0+$((h - 115))" +repage -colorspace Gray -resize 400% "$out/.cnt.png" &&
+  magick "$1" -crop "$(( w * 60 / 100 ))x40+0+$((h - 92))" +repage -colorspace Gray -resize 400% "$out/.cnt.png" &&
     tesseract "$out/.cnt.png" - -l rus+eng --psm 6 2>/dev/null | grep -Eo '[0-9]+ ?(симв|char)' | head -1 | grep -Eo '[0-9]+'
 }
 # purpose: What the current frame of the current side shows. output: global login_st = form, ready (chat list or a
-# chat screen) or other. A fresh frame is taken on every call.
+# chat screen), syncing (signed in, header «Чаты (N)» and the first-sync spinner, no list yet) or other. A fresh frame is taken on every call.
 login_state() {
   local txt; shot "$1" "$2"; txt="$(ocr "$last_frame")"
   if has_all "$txt" 'вход в barechat|имя пользователя'; then login_st=form
   elif has_all "$txt" 'поиск комнат|сообщение'; then login_st=ready
+  elif chats_syncing "$txt"; then login_st=syncing
   else login_st=other; fi
 }
 # purpose: Sign in through the form on the current side. input: $1 user, $2 step name.
 # Nothing is typed unless a fresh frame shows the login form: a blind retry after a successful
 # sign-in would type into the chat composer and send it.
+# purpose: The sign-in succeeded and the first sync is still running: keep waiting for the chat list, bounded
+#   by WL_SYNC_EXTRA polls of 3 s (default 30 = 90 s). input: $1 step name. rc 0 ready, 1 still not ready.
+ui_login_sync_wait() {
+  local i
+  for i in $(seq 1 "${WL_SYNC_EXTRA:-30}"); do
+    sleep 3
+    login_state "$1-sync$i" "$1"
+    [ "$login_st" = ready ] && return 0
+    [ "$login_st" = syncing ] || return 1
+  done
+  return 1
+}
 ui_login() {
   local u="$1" try st i
   for try in 1 2 3; do
     login_state "$2-form$try" "$2"; st="$login_st"
     [ "$st" = ready ] && return 0
+    [ "$st" = syncing ] && { ui_login_sync_wait "$2" && return 0; return 1; }
     [ "$st" = form ] || return 1
     [ "$try" -gt 1 ] && { wl_input key shift+Tab; wl_input key shift+Tab; }
     wl_input key ctrl+a; printf '%s' "$WL_HS_URL" | wl_input type; sleep 0.5
@@ -82,6 +101,7 @@ ui_login() {
       [ "$st" = ready ] && break
     done
     [ "$st" = ready ] && return 0
+    [ "$st" = syncing ] && { ui_login_sync_wait "$2" && return 0; return 1; }
     [ "$st" = form ] || return 1
   done
   return 1
@@ -104,7 +124,8 @@ type_send() {
 # purpose: Move A's pointer onto a message word and click the first emoji of the hover bar.
 # input: $1 word, $2 frame to find it in, $3 name of the hover frame. output: none; sets last_frame.
 hover_react() {
-  local xy x y t sock bar=0 bxy bx by
+  local xy x y t sock bar=0 bxy bx by ox oy
+  read -r ox oy <<<"$(wl_frame_origin)"
   xy="$(word_at "$2" "$1")" || return 1
   read -r x y <<<"$xy"
   sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
@@ -113,8 +134,8 @@ hover_react() {
   # it was found (a bottom-anchored message has its bar 25 px above the word, not 69). Each failed try
   # closes whatever bar or tooltip is open before the next one.
   for t in 1 2 3 4; do
-    swaymsg -s "$sock" seat seat0 cursor set "$((x + t * 4))" "$((y + t))" >/dev/null; sleep 0.7
-    swaymsg -s "$sock" seat seat0 cursor set "$((x + t * 4 + 2))" "$((y + t + 1))" >/dev/null; sleep 1.2
+    swaymsg -s "$sock" seat seat0 cursor set "$((x + ox + t * 4))" "$((y + oy + t))" >/dev/null; sleep 0.7
+    swaymsg -s "$sock" seat seat0 cursor set "$((x + ox + t * 4 + 2))" "$((y + oy + t + 1))" >/dev/null; sleep 1.2
     shot "$3" react
     bxy="$(g_bar_find "$last_frame" "$((y > 90 ? y - 90 : 0))" "$((y + 5))")" && { bar=1; break; }
     close_bar
@@ -144,9 +165,9 @@ close_bar() {
 }
 # purpose: Park the pointer on empty background so that no hover bar or tooltip is in a frame.
 park_pointer() {
-  local sock w h; sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
-  read -r w h <<<"$(frame_size "$last_frame")"
-  swaymsg -s "$sock" seat seat0 cursor set "$((w / 2))" "$((h * 25 / 100))" >/dev/null; sleep 1
+  local sock w h ox oy; sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
+  read -r w h <<<"$(frame_size "$last_frame")"; read -r ox oy <<<"$(wl_frame_origin)"
+  swaymsg -s "$sock" seat seat0 cursor set "$((ox + w / 2))" "$((oy + h * 25 / 100))" >/dev/null; sleep 1
 }
 # purpose: Count of differing pixels between the same region of two frames (0 = identical).
 # input: $1 png, $2 png, $3 region WxH+X+Y. output: integer.
@@ -155,6 +176,8 @@ reg_diff() { magick compare -metric AE -fuzz 12% "$1[$3]" "$2[$3]" null: 2>&1 | 
 # ================= side B: second app instance =================
 with_b wl_nested_start >>"$log" 2>&1 || fail b_start "nested sway of side B started"
 pids="$pids $(cat "$runB/sway.pid")"
+# side B runs on default settings (Allow erase off): its own deletion must still erase on B (owner's rule),
+# the receiver setting is tried on A in a second pass (g3_delete_erase_receiver).
 with_b app_start "$homeB" "$out/app-b.log"; appsB="$app_pids"; app_pids="$appsA"
 with_b wl_wait_first_frame "$out/app-b.log" 90 2>>"$log" || fail b_start "first frame of side B's app"
 with_b wait_text b-01-start b_start 'вход в barechat|имя пользователя' 30 || fail b_start "login form on side B"
@@ -230,26 +253,93 @@ fi
 # the live scenario is not run by the author of this block; the row says "path api".
 md="del-$run"; del_path=api
 close_bar   # an open hover bar of an earlier step would cover the next bubble
-with_b type_send "$md" g3_delete
-if wait_text 14b-del-before-a g3_delete "$chat_re && $md" 60; then
-  park_pointer; shot 14b-del-before-a g3_delete; dba="$out/14b-del-before-a.png"
-  with_b park_pointer; with_b shot b-08-del-before-b g3_delete
+with_b type_send "$md" g3_delete_keep
+if wait_text 14b-del-before-a g3_delete_keep "$chat_re && $md" 60; then
+  park_pointer; shot 14b-del-before-a g3_delete_keep; dba="$out/14b-del-before-a.png"
+  with_b park_pointer; with_b shot b-08-del-before-b g3_delete_erase
   ta_b="$(g_ocr_marks_text "$dba")"; tb_b="$(g_ocr_marks_text "$out/b-08-del-before-b.png")"
   cdb="$(header_count "$(g_ocr_text "$dba")")"
+  redb="$(g_red_count "$dba")"
   rd="$(peer redact "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "redact: $rd"
-  case "$rd" in redacted*) ;; *) gate_row g3_delete "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba" ;; esac
+  case "$rd" in redacted*) ;; *)
+    gate_row g3_delete_keep "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba"
+    gate_row g3_delete_erase "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba" ;; esac
   if [ "${rd%% *}" = redacted ]; then
-    wait_text 15-del-a g3_delete 'сообщение удалено|message deleted' 30 || true
-    park_pointer; shot 15-del-a g3_delete
-    with_b wait_text b-08-del-b g3_delete 'сообщение удалено|message deleted' 30 || true
-    with_b park_pointer; with_b shot b-08-del-b g3_delete
-    ta_a="$(g_ocr_marks_text "$out/15-del-a.png")"; tb_a="$(g_ocr_marks_text "$out/b-08-del-b.png")"
+    # B's own deletion erases its copy whatever the setting; the wait below is for the stub, which must NOT come, which gets the same redaction
+    with_b wait_text b-08-del-b g3_delete_erase 'сообщение удалено|message deleted' 30 || true
+    sleep 6
+    park_pointer; shot 15-del-a g3_delete_keep
+    with_b park_pointer; with_b shot b-08-del-b g3_delete_erase
+    ta_a="$(g_ocr_marks_text "$out/15-del-a.png")"; tb_a="$(g_marks_text_best "$out/b-08-del-b.png")"
     cda="$(header_count "$(g_ocr_text "$out/15-del-a.png")")"
-    say "delete: marks A $(g_deleted_marks "$ta_b") to $(g_deleted_marks "$ta_a"), B $(g_deleted_marks "$tb_b") to $(g_deleted_marks "$tb_a"), count $cdb to $cda"
-    gate_row g3_delete "$(g_delete_verdict "$ta_b" "$tb_b" "$ta_a" "$tb_a" "$md" "$cdb" "$cda" "$del_path")" "$out/15-del-a.png"
+    reda="$(g_red_count "$out/15-del-a.png")"
+    say "delete: red pixels on A $redb to $reda, marks B $(g_deleted_marks "$tb_b") to $(g_deleted_marks "$tb_a"), count B $(header_count "$(g_ocr_text "$out/b-08-del-before-b.png")") to $(header_count "$(g_ocr_text "$out/b-08-del-b.png")")"
+    # keep: A, Allow erase off (default). erase: B, default settings, own deletion (owner's rule: always erased)
+    gate_row g3_delete_keep "$(g_delete_keep_verdict "$ta_b" "$tb_b" "$ta_a" "$tb_a" "$md" "$redb" "$reda" "$del_path")" "$out/15-del-a.png"
+    gate_row g3_delete_erase "$(g_delete_erase_verdict "$tb_b" "$tb_a" "$md" "$(header_count "$(g_ocr_text "$out/b-08-del-before-b.png")")" "$(header_count "$(g_ocr_text "$out/b-08-del-b.png")")" "$del_path")" "$out/b-08-del-b.png"
   fi
 else
-  gate_row g3_delete "BLOCKED: B's message $md never appeared in A's chat (path $del_path, nothing deleted)" "$out/14b-del-before-a.png"
+  gate_row g3_delete_keep "BLOCKED: B's message $md never appeared in A's chat (path $del_path, nothing deleted)" "$out/14b-del-before-a.png"
+  gate_row g3_delete_erase "BLOCKED: B's message $md never appeared in A's chat (path $del_path, nothing deleted)" "$out/14b-del-before-a.png"
+fi
+
+# ---- second pass: the receiver setting. A gets Allow erase ON (prefs file read at start, so A is restarted
+# with its saved session), B sends a new message and deletes it, the verdict is judged on A ----
+# One A home and one run are kept: a second A home would need a second sign-in and device; a restart with the
+# saved session is the same thing G1 already does.
+wl_set_a_erase() {
+  local pf="$homeA/.local/share/im.barechat/shared_preferences.json"
+  mkdir -p "$homeA/.local/share/im.barechat"
+  g_prefs_set_true "$pf" flutter.allowErase || return 1
+  app_pids="$appsA"; app_stop
+  app_start "$homeA" "$out/app-a-erase.log"; appsA="$app_pids"
+  wl_wait_first_frame "$out/app-a-erase.log" 90 2>>"$log" || return 1
+  wl_open_room_by_search 14c-a-erase-list g3_delete_erase_receiver
+}
+# purpose: From A's chat list, narrow the list to this run's room through the search field, click the row and
+#   wait for the chat. Unread rooms of older runs sit above this (read) room, so the visible list is not enough.
+#   input: $1 frame prefix, $2 step. Bounded: 3 tries, each with its own waits.
+wl_open_room_by_search() {
+  local pre="$1" stp="$2" try xy3 j
+  for try in 1 2 3; do
+    wait_text "$pre" "$stp" "поиск комнат" 60 || continue
+    xy3="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || continue
+    # shellcheck disable=SC2086
+    set -- $xy3
+    click_at "$1" "$2"; sleep 1
+    wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
+    shot "$pre-s$try" "$stp"
+    # the digits also stand in the search field and the "1 комната соответствует" line: take the lowest match, the row
+    xy3="$(WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || continue
+    # shellcheck disable=SC2086
+    set -- $xy3
+    for j in 1 2 3; do
+      click_at "$1" "$2"
+      wait_text "$pre-chat" "$stp" "$chat_re" 12 && break
+    done
+    printf '%s' "$text" | grep -Eq -- "$chat_re" && return 0
+  done
+  return 1
+}
+if wl_set_a_erase; then
+  me="delr-$run"
+  with_b type_send "$me" g3_delete_erase_receiver
+  if wait_text 14e-delr-before-a g3_delete_erase_receiver "$chat_re && $me" 60; then
+    park_pointer; shot 14e-delr-before-a g3_delete_erase_receiver; ea0="$(g_ocr_marks_text "$last_frame")"
+    ec0="$(header_count "$(g_ocr_text "$last_frame")")"
+    rd="$(peer redact "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "redact (receiver pass): $rd"
+    if [ "${rd%% *}" = redacted ]; then
+      sleep 8; park_pointer; shot 14f-delr-after-a g3_delete_erase_receiver
+      ea1="$(g_marks_text_best "$last_frame")"; ec1="$(header_count "$(g_ocr_text "$last_frame")")"
+      gate_row g3_delete_erase_receiver "$(g_delete_erase_receiver_verdict "$ea0" "$ea1" "$me" "$ec0" "$ec1" "$del_path")" "$last_frame"
+    else
+      gate_row g3_delete_erase_receiver "BLOCKED: the redaction was not accepted by the server ($rd)" "$last_frame"
+    fi
+  else
+    gate_row g3_delete_erase_receiver "BLOCKED: B's message $me never appeared in A's chat (nothing deleted)" "$last_frame"
+  fi
+else
+  gate_row g3_delete_erase_receiver "BLOCKED: A could not be restarted with Allow erase on and the room reopened" "$last_frame"
 fi
 
 # ================= G1: preview after restart =================
@@ -266,6 +356,9 @@ if [ "$a_dead" = 1 ]; then
   step g1_last "after A's crash and fresh start, B's last message $ml shown in A's chat list"
 else
   close_bar
+  # a failed receiver pass may have left A on the chat list: reopen the room first, never fail g1_last for it
+  shot 12-pre-a g1_last
+  case "$(ocr "$last_frame")" in *"поиск комнат"*) wl_open_room_by_search 12-reopen-a g1_last || true ;; esac
   with_b type_send "$ml" g1_last
   wait_text 12-last-a g1_last "$chat_re && $ml" 60 || fail g1_last "B's last message shown in A's chat before the restart"
   step g1_last "B's last message $ml shown in A's chat before the restart"
@@ -298,7 +391,9 @@ g1_restart g1_preview_kill 14 kill
 # Each repeat: click on the composer, optional pause, ctrl+a, probe that the field took a one-character
 # line, ctrl+a, type the full line, read the app's own character count above the composer from a frame
 # (12 = whole line), then Return. The snackbar that follows a send covers the composer for a few seconds
-# and swallows the next click, so the loop waits it out first.
+# and swallows the next click, so the loop waits it out first. A probe that reports lost-focus re-clicks
+# the composer and re-probes once before the line is typed: a transient focus loss the probe itself has
+# seen must not cost the line.
 # purpose: Separate a lost click/focus from a lost keystroke. Types one character into the composer
 #   after the focus click, reads the app's counter, then clears the field. input: $1 tag, $2 iteration.
 #   output: focus | lost-focus; sideEffects: one frame and one extra type call.
@@ -324,7 +419,11 @@ r_set() {
     with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"
     [ "$2" != 0 ] && sleep "$2"
     f="$(r_focus_probe "$1" "$(printf %02d "$i")")"
-    [ "$f" = focus ] || r_focus_lost=$((r_focus_lost + 1))
+    if [ "$f" != focus ]; then
+      r_focus_lost=$((r_focus_lost + 1))
+      with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"; sleep 1
+      f="$(r_focus_probe "$1" "$(printf %02d "$i")r")"
+    fi
     with_b wl_input key ctrl+a; printf '%s' "hello from B" | with_b wl_input type
     wrc=$?
     [ "$wrc" = 0 ] || r_typefail=$((r_typefail + 1))
@@ -347,13 +446,22 @@ r_set() {
   [ "$r_focus_lost" -gt 0 ] && rline="$rline focus_lost=$r_focus_lost"
   [ "$r_typefail" -gt 0 ] && rline="$rline wtype_fail=$r_typefail"
 }
+# purpose: Record one repeat set's table row and turn a missed line into a red gate: before, an
+#   ok=0/20 set only noted FAIL rows while SCENARIO stayed OK. The first missed set names the step
+#   (repeat | repeat_pause), later ones keep the first. input: $1 row name, $2 pause s.
+#   output: none. globals: r_ok, rline, gate_red, table.
+r_finish_row() {
+  local v; v="$(g_repeat_verdict "$r_ok" "${WL_R_N:-20}")"
+  steps_row "$table" "$1" "$([ "${v%%:*}" = GREEN ] && echo OK || echo FAIL)" "" "$rline pause=$2s $v"
+  case "$v" in GREEN*) ;; *) [ -n "$gate_red" ] || gate_red="$1" ;; esac
+}
 rp="${WL_R_PAUSE:-0}"
 r_set p0 "$rp"
-say "$rline"; steps_row "$table" repeat "$([ "$r_ok" = "${WL_R_N:-20}" ] && echo OK || echo FAIL)" "" "$rline pause=${rp}s"
+say "$rline"; r_finish_row repeat "$rp"
 printf '%s\n' "$rline"
 if [ -n "${WL_R_PAUSE2-2}" ] && [ "${WL_R_PAUSE2-2}" != "$rp" ]; then
   r_set p2 "${WL_R_PAUSE2-2}"
-  say "$rline (pause ${WL_R_PAUSE2-2}s)"; steps_row "$table" repeat_pause "$([ "$r_ok" = "${WL_R_N:-20}" ] && echo OK || echo FAIL)" "" "$rline pause=${WL_R_PAUSE2-2}s"
+  say "$rline (pause ${WL_R_PAUSE2-2}s)"; r_finish_row repeat_pause "${WL_R_PAUSE2-2}"
   printf '%s  (pause before typing %ss)\n' "$rline" "${WL_R_PAUSE2-2}"
 fi
 # the instrument is shown to see a cut line: a deliberately short line must be read as truncated

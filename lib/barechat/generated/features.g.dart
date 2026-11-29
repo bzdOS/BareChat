@@ -192,6 +192,14 @@ const List<BcFeature> kFeatures = [
   ),
   BcFeature(
     version: '1.0.1',
+    issue: 'FC #170',
+    icon: 'login',
+    title: 'Phone Number Signup',
+    description:
+        'Register and log in using phone number-based authentication instead of username.',
+  ),
+  BcFeature(
+    version: '1.0.1',
     issue: 'FC #128',
     icon: 'lock',
     title: 'Platform Specific Login Ux',
@@ -347,7 +355,7 @@ const List<BcFeature> kFeatures = [
     icon: 'chat',
     title: 'Delete Messages',
     description:
-        'Delete a message and have it disappear from the conversation right away for everyone.',
+        'Delete a message and it is erased on your side right away; other participants keep their copy, marked with a red cross, unless they chose to erase.',
   ),
   BcFeature(
     version: '1.0.1',
@@ -415,6 +423,14 @@ const List<BcFeature> kFeatures = [
   ),
   BcFeature(
     version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'copy',
+    title: 'Edit History Kept At Receiver',
+    description:
+        'Edited messages keep their earlier versions on your device unless you chose to erase.',
+  ),
+  BcFeature(
+    version: '1.0.1',
     issue: 'FC #723',
     icon: 'chat',
     title: 'Edit Last Message On Key Up',
@@ -460,6 +476,14 @@ const List<BcFeature> kFeatures = [
     title: 'Handle Links And Uris In Message Text',
     description:
         'Tap links to open them in the browser, maps for geo links, and copy any link with a right-click — with emails and URLs kept intact.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'delete_outline',
+    title: 'Hide Message On This Device',
+    description:
+        'Delete for me hides a message on this device only; everyone else still sees it.',
   ),
   BcFeature(
     version: '1.0.1',
@@ -540,6 +564,14 @@ const List<BcFeature> kFeatures = [
     title: 'Message Persistence And Backup',
     description:
         'Back up your chat history and recover it on another device or account, without losing any messages.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'check_circle',
+    title: 'Message Status Marks',
+    description:
+        'See at a glance whether your message was sent, delivered or read, and when the other side deleted theirs.',
   ),
   BcFeature(
     version: '1.0.1',
@@ -831,6 +863,14 @@ const List<BcFeature> kFeatures = [
     version: '1.0.1',
     issue: 'BareChat',
     icon: 'devices',
+    title: 'Encrypt Local Message Store At Rest',
+    description:
+        'Those contents are encrypted in the store files, and the app still logs in, syncs, sends and receives normally against a real homeserver while they are.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'devices',
     title: 'Encrypt Session Tokens At Rest',
     description:
         'Keep your saved login tokens unreadable without the device\'s secure key, so copied files alone can\'t hijack your session.',
@@ -946,6 +986,14 @@ const List<BcFeature> kFeatures = [
     title: 'Surface Crypto Diagnostics By Default',
     description:
         'Find crypto failures in the app\'s own logs without needing a hidden environment variable.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'lock',
+    title: 'Undecryptable Event Says Waiting For Key Or Key Unavailable',
+    description:
+        'See whether a message that can\'t be read yet is still waiting for its key or will never be readable here.',
   ),
   BcFeature(
     version: '1.0.1',
@@ -1182,6 +1230,14 @@ const List<BcFeature> kFeatures = [
   ),
   BcFeature(
     version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'collections',
+    title: 'Auto Save Incoming Media',
+    description:
+        'Switch on Auto-save media in a chat and new photos and videos from others land in your gallery on their own.',
+  ),
+  BcFeature(
+    version: '1.0.1',
     issue: 'FC #2174',
     icon: 'camera_alt',
     title: 'Capture Photos With Device Camera',
@@ -1210,6 +1266,14 @@ const List<BcFeature> kFeatures = [
     title: 'Copy Paste Media Desktop',
     description:
         'Paste images or files from your desktop clipboard directly into the message box.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'delete_outline',
+    title: 'Decrypted Media Not Plaintext At Rest',
+    description:
+        'Photos and videos from encrypted chats are not left readable on disk, and they are deleted when you erase the message or forget the room.',
   ),
   BcFeature(
     version: '1.0.1',
@@ -1272,6 +1336,14 @@ const List<BcFeature> kFeatures = [
     icon: 'camera_alt',
     title: 'Edit Images Before Sending',
     description: 'Crop, rotate, adjust or filter an image before you send it.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'delete_outline',
+    title: 'Erase Cached Media For Unattributed Cases',
+    description:
+        'Erased or forgotten media is removed from your device in every case, not only when the chat was open.',
   ),
   BcFeature(
     version: '1.0.1',
@@ -1386,6 +1458,14 @@ const List<BcFeature> kFeatures = [
   ),
   BcFeature(
     version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'delete_outline',
+    title: 'Permanent Media Archive',
+    description:
+        'Photos and files you sent or received stay on your device when you clear the cache, and you can see their size and delete them yourself.',
+  ),
+  BcFeature(
+    version: '1.0.1',
     issue: 'FC #941',
     icon: 'call',
     title: 'Play Video Files In Timeline',
@@ -1432,6 +1512,14 @@ const List<BcFeature> kFeatures = [
   ),
   BcFeature(
     version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'camera_alt',
+    title: 'Remove Metadata Covers Png And Mp4',
+    description:
+        'PNG pictures and MP4 or MOV videos lose their metadata too when Remove metadata is on.',
+  ),
+  BcFeature(
+    version: '1.0.1',
     issue: 'FC #1717',
     icon: 'camera_alt',
     title: 'Rename Image Files Correctly',
@@ -1469,6 +1557,14 @@ const List<BcFeature> kFeatures = [
     title: 'Select Multiple Attachments',
     description:
         'Attach several files at once without reopening the picker each time.',
+  ),
+  BcFeature(
+    version: '1.0.1',
+    issue: 'BareChat',
+    icon: 'collections',
+    title: 'Send Original With Exif By Default',
+    description:
+        'Photos are sent exactly as they are, with their metadata, unless you switch on Remove metadata.',
   ),
   BcFeature(
     version: '1.0.1',

@@ -7,6 +7,7 @@
 // END_CHAT_LIST_ITEM
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -78,7 +79,12 @@ class BCChatListItem extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     final displayName = room.displayName;
-    final lastEvent = room.latestEvent;
+    // A reaction or its redaction is never a previewable message.
+    final lastEvent =
+        ((room.latestEvent?.isInvisibleForPreview ?? false) ||
+            HiddenMessages.isHidden(room.id, room.latestEvent?.id))
+        ? null
+        : room.latestEvent;
     final effectiveNotificationCount =
         notificationCountOverride ?? room.notificationCount;
     final hasUnread =
@@ -118,7 +124,11 @@ class BCChatListItem extends StatelessWidget {
         : lastEvent != null &&
               lastEvent.eventType == 'm.room.encrypted' &&
               (lastEvent.body ?? '').isEmpty
-        ? l10n.encryptedMessage
+        ? (lastEvent.utdReason == 'waiting'
+              ? l10n.chatListUndecryptableWaiting
+              : lastEvent.utdReason == 'unavailable'
+              ? l10n.chatListUndecryptableNoKey
+              : l10n.chatListUndecryptableMessage)
         : lastEvent != null
         ? lastEvent.caption ?? lastEvent.body ?? ''
         : room.topic != null && room.topic!.isNotEmpty
@@ -139,9 +149,12 @@ class BCChatListItem extends StatelessWidget {
             room.typingUserIds.isEmpty &&
             senderId != null &&
             senderId != myId
-        ? senderId.split(':').first.replaceFirst('@', '')
+        ? displayNameFor(senderId, AppState().nicknames, {
+            if ((lastEvent?.senderName ?? '').isNotEmpty)
+              senderId: lastEvent!.senderName!,
+          })
         : null;
-    final previewText = shortSender != null
+    final previewText = shortSender != null && basePreview.isNotEmpty
         ? '$shortSender: $basePreview'
         : basePreview;
 

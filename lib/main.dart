@@ -129,7 +129,7 @@ void main(List<String> args) async {
   // which already does this for --version.
   // Debug-only instrument: name each outgoing flutter/textinput method.
   debugPrint('BAREMAIN 2 before textinput probe');
-  bool bindingInitialized = false;
+  var bindingInitialized = false;
   try {
     WidgetsBinding.instance;
     bindingInitialized = true;
@@ -161,7 +161,9 @@ void main(List<String> args) async {
   debugPrint('BAREMAIN 4 prefs read done, dev surfaces next');
   final cli = await cliArgsResult(args);
   if (cli != null) {
-    print(cli.$2);
+    // Console (CLI) output is the product here, not logging: write it to
+    // stdout directly rather than through print.
+    stdout.writeln(cli.$2);
     exit(cli.$1);
   }
 
@@ -545,6 +547,11 @@ void installGlobalErrorHandling() {
 /// stale per-room notification-avatar temp files. Each half is independent
 /// and best-effort — either can fail (e.g. no filesystem access yet on a
 /// fresh install) without affecting the other or the app's startup.
+///
+/// This purges the CACHE only. The permanent encrypted media archive
+/// (docs/adr-local-history.md D6) lives in a different directory that
+/// pruneMediaCache is never pointed at; only the owner's explicit
+/// "Delete media archive" action in settings removes it.
 Future<void> _pruneMediaCaches() async {
   try {
     await BareChatBackend().pruneMediaCache(
@@ -554,6 +561,9 @@ Future<void> _pruneMediaCaches() async {
   } catch (_) {}
   try {
     await TempCleanup.pruneNotificationAvatars(await getTemporaryDirectory());
+  } catch (_) {}
+  try {
+    await TempCleanup.pruneVoiceTemp(Directory.systemTemp);
   } catch (_) {}
 }
 

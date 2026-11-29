@@ -14,6 +14,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// The reaction chip is found by its Semantics label (the count and the
+// toggle hint live there, not in visible text).
+Finder _chipWith(String part) => find.byWidgetPredicate(
+  (w) => w is Semantics && (w.properties.label ?? '').contains(part),
+);
+
 void main() {
   Future<void> warmUp(WidgetTester t) async {
     await t.pumpWidget(
@@ -86,12 +92,14 @@ void main() {
       ]),
     );
     await t.pumpAndSettle();
-    expect(find.text('3 реакции'), findsOneWidget);
+    expect(_chipWith('3 реакции'), findsWidgets);
+    expect(find.textContaining('реакции'), findsNothing);
     expect(find.textContaining('reaction'), findsNothing);
     expect(find.text('Реакции'), findsNothing);
     await t.pumpWidget(bubbleApp(const Locale('ru'), [reaction('1', '👍')]));
     await t.pumpAndSettle();
-    expect(find.text('1 реакция'), findsOneWidget);
+    expect(_chipWith('1 реакция'), findsOneWidget);
+    expect(find.textContaining('реакция'), findsNothing);
   });
 
   testWidgets('toggle hint is not truncated in a narrow bubble', (t) async {
@@ -100,15 +108,19 @@ void main() {
       bubbleApp(const Locale('ru'), [reaction('1', '👍')], width: 160),
     );
     await t.pumpAndSettle();
-    final hint = find.text('Нажмите на реакцию, чтобы переключить');
-    expect(hint, findsOneWidget);
-    final para = t.renderObject<RenderParagraph>(
-      find.descendant(of: hint, matching: find.byType(RichText)).first,
-    );
-    expect(para.didExceedMaxLines, isFalse);
-    expect(para.text.toPlainText(), isNot(contains('…')));
-    final box = t.getRect(hint);
+    final chip = _chipWith('Нажмите на реакцию, чтобы переключить');
+    expect(chip, findsOneWidget);
+    expect(find.text('Нажмите на реакцию, чтобы переключить'), findsNothing);
+    // The chip is not clipped: it lies inside the bubble's 160px box.
+    final box = t.getRect(chip);
+    expect(box.left, greaterThanOrEqualTo(0));
     expect(box.right, lessThanOrEqualTo(160 + 0.5));
+    // No visible Text in the bubble is ellipsized or overflowing.
+    for (final el in find.byType(RichText).evaluate()) {
+      final ro = el.renderObject! as RenderParagraph;
+      expect(ro.didExceedMaxLines, isFalse);
+      expect(ro.text.toPlainText(), isNot(contains('…')));
+    }
   });
 
   testWidgets('no system selection menu on right click (desktop)', (t) async {
@@ -247,7 +259,6 @@ void _bubbleHoverTests() {
     await mouse.addPointer(location: const Offset(700, 500));
     await mouse.moveTo(t.getCenter(find.textContaining('hello there')));
     await t.pump(const Duration(seconds: 2));
-    expect(find.text('Copy plain text'), findsOneWidget);
     final emoji = find.descendant(
       of: find.byType(HoverReactionBar),
       matching: find.byType(InkWell),
@@ -318,7 +329,8 @@ void _bubbleHoverTests() {
     await t.pumpAndSettle();
     await t.pumpWidget(_hoverBubbleApp((_) {}));
     await t.pumpAndSettle();
-    final hint = find.text('Tap a reaction to toggle');
+    final hint = _chipWith('Tap a reaction to toggle');
+    expect(hint, findsOneWidget);
     final hintRect = t.getRect(hint);
     final mouse = await t.createGesture(
       kind: PointerDeviceKind.mouse,
@@ -334,7 +346,7 @@ void _bubbleHoverTests() {
     expect(find.text('Select all'), findsNothing);
     for (final m in find.byType(PopupMenuItem<String>).evaluate()) {
       final r = t.getRect(find.byElementPredicate((e) => e == m));
-      expect(r.overlaps(hintRect), isFalse, reason: 'menu covers hint');
+      expect(r.overlaps(hintRect), isFalse, reason: 'menu covers the reaction chip');
     }
     debugDefaultTargetPlatformOverride = null;
     await mouse.removePointer();

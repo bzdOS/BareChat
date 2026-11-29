@@ -445,11 +445,71 @@ N_REPLYING = ["Ответ на", "Replying to"]
 N_ENCRYPTED = ["Зашифровано", "Encrypted"]
 N_COPY_USER = ["Скопировать ID пользователя", "Copy user ID"]
 N_INVITES_CHIP = ["Приглашения", "Invites"]
+# The 48dp popup button of the filter row (tooltip chatListMoreFiltersTooltip); newer builds keep
+# Invites, Direct and Groups only in its menu.
+N_MORE_FILTERS = ["Другие фильтры", "More filters"]
 N_CLEAR = ["Очистить", "Clear"]
 N_ACCEPT = ["Принять", "Accept"]
+# "All" filter chip (chatListFilterAll in intl_ru/intl_en); matched exactly, never as a substring.
+N_ALL_CHIP = ["Все", "All"]
+N_FILTERED_HEADER = ["· Приглашения", "· Invites"]
 N_LIST_MENU = ["Фильтры", "Filters", "Ещё", "More options", "Больше", "More"]
 N_SEARCH = ["Поиск", "Search"]
 THUMBS_UP = "\U0001F44D"
+
+
+# purpose: Select the pending-invites filter, from the chip in the filter row when it is visible
+#   (older builds), else through the "More filters" menu (newer builds). Neither present is a failure.
+# input: dev with nodes() and tap_node(node); sleep: pause function.
+# output: "chip", "menu", or None when neither the chip nor the menu button is in the dump, or the
+#   menu opened without an Invites entry.
+# sideEffects: taps through dev.tap_node.
+def open_invites_filter(dev, sleep=time.sleep):
+    chip = find(dev.nodes(), N_INVITES_CHIP, cls="Button")
+    if chip:
+        dev.tap_node(chip)
+        return "chip"
+    before = dev.nodes()
+    menu = find(before, N_MORE_FILTERS)
+    if not menu:
+        return None
+    dev.tap_node(menu)
+    sleep(1)
+    # only a node the open menu added counts: the list header also names Invites while the filter is on
+    seen = {(n["desc"], n["text"], n["bounds"]) for n in before}
+    fresh = [n for n in dev.nodes() if (n["desc"], n["text"], n["bounds"]) not in seen]
+    entry = find(fresh, N_INVITES_CHIP)
+    if not entry:
+        return None
+    dev.tap_node(entry)
+    return "menu"
+
+
+# purpose: Turn the Invites filter off: tap the Clear button when present (older builds), else the
+#   "All" chip (exact text or description match). Then check the list header no longer names Invites,
+#   one retry at most.
+# input: dev with nodes() and tap_node(node); sleep: pause function.
+# output: "" when the filter is off, else a failure reason.
+# sideEffects: taps through dev.tap_node.
+def clear_invites_filter(dev, sleep=time.sleep):
+    low = [n.lower() for n in N_ALL_CHIP]
+    for attempt in range(2):
+        ns = dev.nodes()
+        if not find(ns, N_FILTERED_HEADER):
+            return ""
+        target = find(ns, N_CLEAR, cls="Button")
+        if not target:
+            for n in ns:
+                if visible(n) and (n["desc"].strip().lower() in low or n["text"].strip().lower() in low):
+                    target = n
+                    break
+        if not target:
+            return "Invites filter still on and neither a Clear button nor the All chip is on screen"
+        dev.tap_node(target)
+        sleep(2)
+        if not find(dev.nodes(), N_FILTERED_HEADER):
+            return ""
+    return "Invites filter still on after tapping Clear/All twice"
 
 
 # purpose: Pick the server, username and password fields of the login screen.

@@ -33,7 +33,7 @@ printf '#!/bin/sh\necho "STAGE stub $1"\nexit "$(cat "%s/android_rc" 2>/dev/null
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 printf '[ ! -f "%s/lbuild_fail" ]\n' "$T" > "$T/lbuild.sh"
 printf '[ -f "%s/guard_rc" ] && exit "$(cat "%s/guard_rc")"\nexec "$@"\n' "$T" "$T" > "$T/guard.sh"
-printf 'case "$1" in run) echo "GATE=0 REPEAT=1 SCENARIO=OK steps=9 table=/x/scn-20260101-101010/steps.tsv";; esac\nexit 0\n' > "$T/fed.sh"
+printf 'case "$1" in run) echo "GATE=1 REPEAT=1 SCENARIO=OK steps=9 table=/x/scn-20260101-101010/steps.tsv";; esac\nexit 0\n' > "$T/fed.sh"
 printf '[ ! -f "%s/ping_fail" ] || { echo "no answer"; exit 1; }\n' "$T" > "$T/ping.sh"
 printf 'exit 0\n' > "$T/ret.sh"
 printf 'echo "OK guest_release: sha=abc"\n' > "$T/winbuild.sh"

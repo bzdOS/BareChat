@@ -32,6 +32,7 @@
 // evidence at the Flutter-semantics level, not a substitute for the actual
 // device/uiautomator confirmation the requirement's own verify text asks
 // for — that stays a device-todo.
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
@@ -319,6 +320,13 @@ void main() {
     const itemCount = 60;
 
     Future<ScrollController> pumpTimeline(WidgetTester tester) async {
+      // previewLines is set EXPLICITLY to 2 here, not left at its default
+      // (8): this sweep needs the timeline long enough that a single jump to
+      // maxScrollExtent reaches the far end, which was tuned against the
+      // short collapsed bubbles of the old default. The default itself is
+      // covered by message_preview_lines_default_test.dart.
+      await AppState().setDouble('previewLines', 2);
+      addTearDown(() => AppState().setDouble('previewLines', 8));
       final controller = ScrollController();
       tester.view.physicalSize = const Size(600, 700);
       tester.view.devicePixelRatio = 1.0;

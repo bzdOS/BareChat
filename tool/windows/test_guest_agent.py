@@ -22,12 +22,17 @@ import guest_agent as G  # noqa: E402
 
 
 class FakeAgent:
-    """agent() stub: the .out file is busy for the first `busy` opens."""
+    """agent() stub: the .out file is busy for the first `busy` opens; files
+    written through guest-file-write are stored and returned by reads, so
+    guest_write's sha256 read-back sees what was sent."""
 
     def __init__(self, busy=0):
         self.busy = busy
         self.cmds = []
         self.out_names = set()
+        self.files = {}      # path -> bytearray
+        self.handles = {}    # handle -> [path, cursor]
+        self.next_handle = 0
 
     def __call__(self, cmd, timeout=120):
         self.cmds.append(cmd)
@@ -43,9 +48,24 @@ class FakeAgent:
             if args["path"].endswith(".out") and self.busy > 0:
                 self.busy -= 1
                 raise G.GuestError("guest-file-open failed: file is busy")
-            return 1
+            self.next_handle += 1
+            self.handles[self.next_handle] = [args["path"], 0]
+            return self.next_handle
+        if name == "guest-file-write":
+            path, pos = self.handles[args["handle"]]
+            data = base64.b64decode(args["buf-b64"])
+            self.files.setdefault(path, bytearray())[pos:pos] = data
+            self.handles[args["handle"]][1] += len(data)
+            return {}
         if name == "guest-file-read":
-            return {"buf-b64": base64.b64encode(b"hello").decode(), "eof": True}
+            path, pos = self.handles[args["handle"]]
+            if path.endswith(".out"):
+                return {"buf-b64": base64.b64encode(b"hello").decode(),
+                        "eof": True}
+            data = bytes(self.files[path])[pos:pos + 65536]
+            self.handles[args["handle"]][1] += len(data)
+            return {"buf-b64": base64.b64encode(data).decode(),
+                    "eof": pos + len(data) >= len(self.files[path])}
         return {}
 
 

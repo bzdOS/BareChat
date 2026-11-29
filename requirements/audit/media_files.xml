@@ -1398,4 +1398,64 @@
       reachable test homeserver this session).</evidence>
     <gap></gap>
   </recover_media_pick_lost_to_process_death_req_audit>
+  <permanent_media_archive_req_audit ID="REQ-MEDIA-056" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:6810 (`media_archive_dir`, directory separate from the cache), :6582 (`barechat_decrypt_media` archives and restores), :6895 (`barechat_archive_sent_media`), :6915 (`barechat_media_archive_size`), :6923 (`barechat_delete_media_archive`); lib/barechat/ui/media_settings.dart:50-82 shows the size and deletes after confirmation. Cache cap, startup purge and Clear cache are not given the archive directory. Described in docs/adr-local-history.md D7.</evidence>
+    <gap>No test clears the cache and checks the archive survives; unencrypted-room media is covered by REQ-MEDIA-057.</gap>
+  </permanent_media_archive_req_audit>
+  <archive_covers_unencrypted_rooms_and_per_item_delete_req_audit ID="REQ-MEDIA-057" VERDICT="missing">
+    <evidence>Split out of REQ-MEDIA-056. docs/adr-local-history.md D7 lists it as not yet done: media of unencrypted rooms is shown from its URL and never passes through barechat_decrypt_media; only the delete-all control exists (media_settings.dart:82).</evidence>
+    <gap>Archive unencrypted-room media; add per-item and per-room delete.</gap>
+  </archive_covers_unencrypted_rooms_and_per_item_delete_req_audit>
+  <send_original_with_exif_by_default_req_audit ID="REQ-MEDIA-058" VERDICT="implemented">
+    <evidence>lib/barechat/features/outgoing_media.dart:11-23 (`prepareOutgoingBytes` returns the bytes unchanged unless removeMetadata is set; JPEG, PNG and MP4/MOV are stripped, see REQ-MEDIA-061); lib/barechat/ui/chat_view.dart:1176 and :3976 call it. Real default keeps EXIF.</evidence>
+    <gap>No end-to-end check that the file received by a second account still carries EXIF (see REQ-MEDIA-050 for the strip side).</gap>
+  </send_original_with_exif_by_default_req_audit>
+  <decrypted_media_not_plaintext_at_rest_req_audit ID="REQ-MEDIA-059" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs: barechat_decrypt_media stores through store_decrypted_media, which writes media_cache and media_archive only as ChaCha20-Poly1305 blobs under the store-derived key (archive_put); the only plaintext is a working copy in media_plain, needed because the video player, share and open-with consumers take a file path, and barechat_init wipes it and removes legacy plaintext cache files (remove_all_files / remove_legacy_plain_cache); barechat_clear_media_cache wipes it too. Erase: barechat_erase_media (urls) and barechat_erase_room_media (room index kept as an encrypted archive entry); Dart: ChatController.events setter calls eraseMediaHook for an event that carried media and became redacted with cleared content (the applyRedactions erase branch, i.e. own redaction or allowErase), and BareChatBackend.forgetRoom calls eraseRoomMedia. Tests (lib.rs media_at_rest_tests, each red on the old plaintext/no-erase code, green now): decrypted_media_is_not_plaintext_in_cache_or_archive, erase_event_media_removes_cache_archive_and_plain, forget_room_removes_that_rooms_media_only, display_path_returns_intact_bytes_and_plain_copy_is_wiped; test/barechat/media_erase_on_redaction_test.dart.</evidence>
+    <gap>A plaintext working copy exists in media_plain while the app runs (until the next start or Clear cache); the encrypted cache is not protected against a process-memory or live-device reader. The two attribution limits are tracked in REQ-MEDIA-060 (missing).</gap>
+  </decrypted_media_not_plaintext_at_rest_req_audit>
+  <erase_cached_media_for_unattributed_cases_req_audit ID="REQ-MEDIA-060" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs: store_decrypted_media_for records every decrypted media in persistent encrypted indexes kept in media_archive (room to urls, event to urls, url to the index entries holding it); barechat_decrypt_media takes the event from the job id (or an explicit event_id) and the room from room_id, and attributes already-cached media on a cache hit (index_existing_media). register_media_redaction_handler (installed in make_client and the barechat_init restore path) checks every raw sync timeline event, including those of the first sync after the app was closed, and erase_media_for_raw_event erases the redacted event's cache blob, archive blob and working copy by index (erase_event_media); erase_media_urls and erase_room_media prune every index. Dart: media_library.dart and story_viewer.dart call EncryptedMediaCache.noteRoom so media opened there carries its room. Tests (lib.rs media_at_rest_tests, no network): redaction_seen_at_start_erases_indexed_media_after_reopen (indexed media, paths reopened from disk, redaction processed: all three copies gone, room index pruned) and media_opened_outside_chat_view_is_erased_with_its_room; both red with the index writes stubbed out (the existing forget_room test also fails then), green with them.</evidence>
+    <gap>The redaction handler is not driven by a real sync against a homeserver here, only through its raw-event function; media cached before this index existed has no index entry and stays until cache eviction; share/open-with callers get the room only when the event was noted by a chat view, media library or story viewer.</gap>
+  </erase_cached_media_for_unattributed_cases_req_audit>
+  <remove_metadata_covers_png_and_mp4_req_audit ID="REQ-MEDIA-061" VERDICT="implemented">
+    <evidence>lib/barechat/features/media_metadata_stripper.dart (PNG chunk rewrite, MP4 udta/meta removal with stco/co64 correction); lib/barechat/features/outgoing_media.dart sniffs the file signature; chat_view.dart calls it for staged files (all message types) and pasted images. test/barechat/media_metadata_stripper_test.dart: PNG without tEXt/eXIf and identical IDAT, MP4 without the xyz atom with tiling atoms and stco still addressing the same mdat byte (moov before and after mdat); red on the previous code (5 failures) and red when the stco shift is disabled. The chat_view wiring is checked by a structural source test, not a widget-level send.</evidence>
+    <gap>No widget-level test drives a real send with the switch on, and no real camera video was tried in a player; only synthetic MP4 fixtures. Remaining formats and layouts are tracked in REQ-MEDIA-062, REQ-MEDIA-063, REQ-MEDIA-064 and REQ-MEDIA-065.</gap>
+  </remove_metadata_covers_png_and_mp4_req_audit>
+  <remove_metadata_other_still_images_req_audit ID="REQ-MEDIA-062" VERDICT="missing">
+    <evidence>WebP, HEIC and GIF are passed through unchanged by prepareOutgoingBytes.</evidence>
+    <gap>Lossless rewriting needs RIFF (WebP EXIF/XMP chunks plus the VP8X flag bits), ISO-BMFF item (HEIC meta/iloc offsets) and GIF extension-block rewriters, none written yet; the GIF paths in chat_view.dart (picker and Tenor) also bypass prepareOutgoingBytes.</gap>
+  </remove_metadata_other_still_images_req_audit>
+  <remove_metadata_video_timed_tracks_req_audit ID="REQ-MEDIA-063" VERDICT="missing">
+    <evidence>stripMp4 returns null (file sent as is) for fragmented MP4 (moof/mvex) and for a moov with a 64-bit size; timed metadata tracks are kept.</evidence>
+    <gap>Removing a track means rewriting trak/tkhd ids, mvhd next_track_id and every table of the remaining tracks; fragmented files need tfhd base offsets rewritten. Not done rather than shipped half-working.</gap>
+  </remove_metadata_video_timed_tracks_req_audit>
+  <remove_metadata_on_share_target_req_audit ID="REQ-MEDIA-064" VERDICT="missing">
+    <evidence>lib/barechat/ui/share_target_page.dart reads the shared file and uploads it without prepareOutgoingBytes.</evidence>
+    <gap>The page has no Remove metadata switch, and the owner rule (docs/adr-local-history.md D7) is original bytes unless the user opts in, so what the default should be there needs a decision.</gap>
+  </remove_metadata_on_share_target_req_audit>
+  <remove_metadata_generic_files_req_audit ID="REQ-MEDIA-065" VERDICT="closed">
+    <evidence>No general method: PDF, DOCX, archives and other file types each keep metadata in their own structure, and removing it can corrupt or change the file; the app sends generic files byte-for-byte.</evidence>
+    <gap>VERDICT="closed": will not become implemented as a general feature. Format-specific strippers would be new requirements.</gap>
+  </remove_metadata_generic_files_req_audit>
+  <avatar_upload_metadata_req_audit ID="REQ-MEDIA-066" VERDICT="missing">
+    <evidence>The avatar pickers in room_settings.dart, user_settings.dart and utils.dart (pickAndUploadImage) upload the picked bytes unchanged.</evidence>
+    <gap>Avatar uploads do not strip metadata. There is no Remove metadata toggle there, and owner rule D7 makes removal opt-in, so whether avatars should strip is an owner decision.</gap>
+  </avatar_upload_metadata_req_audit>
+  <auto_save_incoming_media_req_audit ID="REQ-MEDIA-067" VERDICT="implemented">
+    <evidence>lib/barechat/features/media_autosave.dart, lib/barechat/domain/sync_usecase.dart (_autoSaveMedia) and the switch in lib/barechat/ui/room_settings.dart. Unit test test/barechat/media_autosave_test.dart covers the off default, own and redacted skipping, once-only across restart and resync, retry after a failed save, no removal on redaction, naming and the desktop folder copy.</evidence>
+    <gap></gap>
+  </auto_save_incoming_media_req_audit>
+  <auto_save_incoming_media_on_device_req_audit ID="REQ-MEDIA-068" VERDICT="unclear">
+    <evidence>The behaviour is covered by unit tests only (see REQ-MEDIA-067); no run on a real device is recorded.</evidence>
+    <gap>Gallery album creation by the real platform media store and the files surviving a sender-side delete have not been observed on a device. Needs a device run.</gap>
+  </auto_save_incoming_media_on_device_req_audit>
+  <media_erase_on_other_users_delete_req_audit ID="REQ-MEDIA-069" VERDICT="missing">
+    <evidence>Split out of REQ-MEDIA-059 (two-party review). At-rest encryption, forget-room erase and erase on a redaction are tested in one process with constructed media and a synthetic redaction event; no second real account sends or deletes.</evidence>
+    <gap>Needs a live two-account run: B sends an encrypted image, A opens it, B deletes it; inspect A media cache and archive.</gap>
+  </media_erase_on_other_users_delete_req_audit>
+  <media_erase_on_redaction_while_closed_real_sync_req_audit ID="REQ-MEDIA-070" VERDICT="missing">
+    <evidence>Split out of REQ-MEDIA-060 (two-party review). The handler is tested only by calling its raw-event function with a hand-written redaction after reopening the store; no second account redacts and no real sync delivers it.</evidence>
+    <gap>Needs a live two-account run with the receiving app closed during the redaction.</gap>
+  </media_erase_on_redaction_while_closed_real_sync_req_audit>
 </media_files_audit>

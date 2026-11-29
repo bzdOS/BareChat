@@ -37,6 +37,23 @@ repo="$(cd "$here/../.." && pwd)"
 . "$here/stand_lib.sh"
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
 export STAND_IO=wayland
+# --list-stale: dry mode. Signs both accounts of the pair in over the API and prints the scen-/scn- rooms
+# each one is joined to, with the time of the last event. Reads only: no leave, forget or redact.
+# Passwords come from WL_PASS_A / WL_PASS_B when set, else from the accounts helper; never printed or logged.
+if [ "${1:-}" = "--list-stale" ]; then
+  : "${WL_HS_URL:?WL_HS_URL is not set}" "${WL_USER_A:?WL_USER_A is not set}" "${WL_USER_B:?WL_USER_B is not set}"
+  export WL_HS_URL STAND_ACCOUNTS_FILE="${WL_ACCOUNTS:-}" STAND_HOMESERVER="$WL_HS_URL"
+  ls_peer() { ${WL_PEER_CMD:-python3 "$here/wl_peer.py"} "$@"; }
+  ls_tok="$(mktemp -d)"; ls_rc=0
+  for ls_side in A B; do
+    if [ "$ls_side" = A ]; then ls_u="$WL_USER_A"; ls_pw="${WL_PASS_A:-}"; else ls_u="$WL_USER_B"; ls_pw="${WL_PASS_B:-}"; fi
+    [ -n "$ls_pw" ] || ls_pw="$("${WL_ACCOUNTS_CMD:-$repo/scripts/stand_accounts.sh}" get "$ls_u" --password)"
+    printf '%s' "$ls_pw" | ls_peer login "bc_lin_$ls_u" "$ls_tok/$ls_side" >/dev/null 2>&1 || { echo "$ls_side sign-in failed"; ls_rc=1; continue; }
+    ls_peer list-stale "$ls_tok/$ls_side" "$ls_side" 2>&1 | sed -E 's/b[ce]_[a-z]+_[a-z0-9]+/<L>/g' || ls_rc=1
+    ls_peer logout "$ls_tok/$ls_side" >/dev/null 2>&1 || true
+  done
+  rm -rf "$ls_tok"; exit "$ls_rc"
+fi
 
 : "${WL_BUNDLE:?WL_BUNDLE is not set}" "${WL_HS_DIR:?WL_HS_DIR is not set}" "${WL_HS_URL:?WL_HS_URL is not set}"
 : "${WL_SERVER_NAME:?WL_SERVER_NAME is not set}" "${WL_ACCOUNTS:?WL_ACCOUNTS is not set}" "${WL_OUT:?WL_OUT is not set}"
@@ -70,15 +87,28 @@ pw_of() { accounts get "$1" --password; }
 # purpose: Stop everything this run recorded, restart the server if it was stopped.
 # input: globals pids, hs_stopped. output: none; sets left. sideEffects: TERM/KILL on recorded pids.
 cleanup() {
-  local tf
+  local tf lres lbad=""
+  # the server must answer before the room is left: a run that died while it was down restarts it first
+  if [ "$hs_stopped" = 1 ]; then
+    if hs_up || hs_start >>"$log" 2>&1; then hs_stopped=0; else say "cleanup: server restart failed (start.sh rc=$?), the shared server is down"; fi
+  fi
+  # each side leaves and forgets ITS OWN room, by the id this run recorded (rid, set when B created it);
+  # no id, no call. The result is a row in cleanup.tsv and one log line, never the verdict.
+  case "${rid:-}" in
+    '!'*)
+      for tf in "$tokA" "$tokB"; do
+        [ -f "$tf" ] || { lbad="$lbad no-session"; continue; }
+        lres="$(peer leave "$tf" "$rid" 2>&1 | sed -E 's/b[ce]_[a-z]+_[a-z0-9]+/<L>/g')" || true
+        case "$lres" in "left and forgot") ;; *) lbad="$lbad [$lres]" ;; esac
+      done
+      if [ -z "$lbad" ]; then steps_row "$out/cleanup.tsv" room_cleanup OK "" "A and B left and forgot the run's own room"
+      else steps_row "$out/cleanup.tsv" room_cleanup FAIL "" "room not fully left:$lbad"; say "cleanup: room not fully left:$lbad"; fi ;;
+  esac
   for tf in "$tokA" "$tokB"; do
     if [ -f "$tf" ]; then peer logout "$tf" >>"$log" 2>&1 || say "cleanup: logout of an API session failed"; fi
   done
   rm -rf "$tokdir" "$out/.toka" "$out/.tokb"
   left="$(teardown_pids "$pids")" || say "teardown: still alive: $left"
-  if [ "$hs_stopped" = 1 ]; then
-    if hs_start >>"$log" 2>&1; then hs_stopped=0; else say "cleanup: server restart failed (start.sh rc=$?), the shared server is down"; fi
-  fi
 }
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -100,21 +130,37 @@ step() {
 shot() { last_frame=""; wl_frame "$out/$1.png" 2>>"$log" && [ -s "$out/$1.png" ] || fail "$2" "no frame could be taken"; last_frame="$out/$1.png"; }
 # purpose: Lower-cased text of a frame (Russian and English). input: $1 png.
 # Sparse-text OCR of the whole frame skips list rows under the filter chips, so the lower
-# 65% is read a second time with the sparse mode that reads list rows.
+# 65% is read a second time with the sparse mode that reads list rows. The page mode (psm 3)
+# is read too, and the header strip (4-14% of the height) with the block mode: on some
+# tesseract builds full-frame segmentation returns next to nothing for a short header on an
+# almost empty frame (the first-sync chat list), the strip read is stable there.
 ocr() {
   local h; h="$(identify -format '%h' "$1")"
   { magick "$1" -colorspace Gray -resize 200% "$out/.ocr.png" && tesseract "$out/.ocr.png" - -l rus+eng --psm 11 2>/dev/null
+    magick "$1" -colorspace Gray -resize 200% "$out/.ocr.png" && tesseract "$out/.ocr.png" - -l rus+eng --psm 3 2>/dev/null
+    magick "$1" -crop "x$((h * 10 / 100))+0+$((h * 4 / 100))" +repage -colorspace Gray -resize 300% "$out/.ocr.png" &&
+      tesseract "$out/.ocr.png" - -l rus+eng --psm 6 2>/dev/null
     magick "$1" -crop "x$((h * 65 / 100))+0+$((h * 35 / 100))" +repage -colorspace Gray -resize 200% "$out/.ocr.png" &&
       tesseract "$out/.ocr.png" - -l rus+eng --psm 12 2>/dev/null; } |
     python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
+}
+# purpose: The first-sync state of the chat list: the header «Чаты (N)» / "Chats (N)" is on screen and
+#   no list is (no search field), i.e. signed in and syncing, not a failure. input: $1 OCR text
+#   (lower case, as ocr prints it). output: none; rc 0 if syncing, 1 if not. The "(N)" is required,
+#   a bare "чаты" is not enough.
+chats_syncing() {
+  printf '%s' "$1" | grep -Eq '(чаты|chats) ?[(\[{]? ?[0-9]+' || return 1
+  printf '%s' "$1" | grep -Eq 'поиск комнат|вход в barechat|имя пользователя' && return 1
+  return 0
 }
 # purpose: Position of a word in a frame. input: $1 png, $2 word. output: "x y" of its centre, rc 1 if absent.
 # Several OCR modes and scales are tried in turn (a single one misses a word now and then);
 # for a word with a dash the part after the dash is tried too (the prefix is the unreliable part).
 word_at() {
   local t="$out/.w" h r y0 mode scale needle tail
-  # from 25%: below the app bar; at 35% the first chat-list row (y~354 of 1051) was cut off
-  h="$(identify -format '%h' "$1")"; y0=$((h * ${WORD_AT_TOP:-25} / 100))
+  # from 18%: below the search field (y~161 of 1051) and above the chips row (y~217); the first
+  # chat-list row title (y~268, text 260-276) was cut by 25% (=262), at 35% it was cut even earlier
+  h="$(identify -format '%h' "$1")"; y0=$((h * ${WORD_AT_TOP:-18} / 100))
   for mode in "12 200" "11 200" "12 300" "6 300"; do
     set -- "$1" "$2" $mode
     magick "$1" -crop "x$((h - y0))+0+$y0" +repage -colorspace Gray -resize "$4%" "$t.png" &&
@@ -160,6 +206,9 @@ wait_text() {
   local t=$SECONDS lim=$(( ${4:-$sync_wait} * wait_pct / 100 ))
   while :; do
     shot "$1" "$2"; text="$(ocr "$last_frame")"
+    # the erased stub is light italic on the own blue bubble: plain OCR is blind to it (green runs
+    # burned the whole window waiting), so a stub wait also reads the own-bubble line
+    case "$3" in *удалено*|*deleted*) text="$text $(g_ocr_own_text "$last_frame")" ;; esac
     has_all "$text" "$3" && return 0
     [ $((SECONDS - t)) -ge "$lim" ] && return 1
     sleep 3
@@ -170,7 +219,9 @@ wait_text() {
 click_at() {
   local sock; sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
   [ -n "$sock" ] || return 1
-  swaymsg -s "$sock" seat seat0 cursor set "$1" "$2" >/dev/null || return 1
+  local ox oy   # frames are cropped to the client area; pointer coordinates are of the whole output
+  read -r ox oy <<<"$(wl_frame_origin)"
+  swaymsg -s "$sock" seat seat0 cursor set "$(( $1 + ox ))" "$(( $2 + oy ))" >/dev/null || return 1
   sleep 0.6   # the app must see the pointer enter before the button goes down
   swaymsg -s "$sock" seat seat0 cursor press button1 >/dev/null || return 1
   sleep 0.15
@@ -246,20 +297,57 @@ hs_start() {
     "$WL_HS_DIR/start.sh"
   fi
 }
+# purpose: The state of the server for a failure message: pid (WL_HS_PID_FILE, optional) alive?, port bound?
+hs_state() {
+  local port="${WL_HS_URL##*:}" pid="" alive=no bound=no
+  port="${port%%/*}"
+  [ -n "${WL_HS_PID_FILE:-}" ] && pid="$(cat "$WL_HS_PID_FILE" 2>/dev/null)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && alive=yes
+  ss -ltn "sport = :$port" 2>/dev/null | grep -q LISTEN && bound=yes
+  echo "pid=${pid:-none} alive=$alive port=$port bound=$bound answers=$(hs_up && echo yes || echo no)"
+}
+# purpose: Wait (WL_HS_STOP_WAIT s, default 30) until the stopped server is really gone: its pid dead
+#   (when WL_HS_PID_FILE is set) and its port free. No signal is sent here. rc 1 with the real state on timeout.
+hs_wait_gone() {
+  local t=$SECONDS pid="" port="${WL_HS_URL##*:}"
+  port="${port%%/*}"
+  [ -n "${WL_HS_PID_FILE:-}" ] && pid="$(cat "$WL_HS_PID_FILE" 2>/dev/null)"
+  while :; do
+    if { [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; } && ! ss -ltn "sport = :$port" 2>/dev/null | grep -q LISTEN; then return 0; fi
+    [ $((SECONDS - t)) -ge "${WL_HS_STOP_WAIT:-30}" ] && { echo "old server still there after ${WL_HS_STOP_WAIT:-30}s: $(hs_state)"; return 1; }
+    sleep 0.2
+  done
+}
+# purpose: Stop, wait until it is gone, start ONCE with the fixed secret, wait for the answer.
+#   start.sh has its own short wait (15 s in the failing runs: it reported "no answer" while the server was
+#   still coming up); when it fails the server gets WL_HS_WAIT s (default 60) more to answer. Never a second start.
+# output: rc 0 when the server answers; rc 1 with the real state otherwise.
+hs_restart() {
+  local t src
+  "$WL_HS_DIR/stop.sh" || { echo "stop.sh failed: $(hs_state)"; return 1; }
+  hs_wait_gone || return 1
+  if hs_start; then src=0; else src=$?; fi
+  t=$SECONDS
+  until hs_up; do
+    if [ $((SECONDS - t)) -ge "${WL_HS_WAIT:-60}" ]; then echo "no answer: start.sh rc=$src, ${WL_HS_WAIT:-60}s after it returned: $(hs_state)"; return 1; fi
+    sleep 0.5
+  done
+}
 # a server left down by an earlier run is started here; it is shared, so it stays up at the end (hs_stopped stays 0)
 if ! hs_up; then
   say "server down before the run: starting it"
-  hs_start >>"$log" 2>&1 || fail server "homeserver does not answer before the run"
+  # start.sh may give up on its own short wait while the server is still starting; its rc is
+  # reported in the failure, not fatal: the run fails only when the server is still not
+  # answering 30 s after start.sh returned (slow bind under load is not a failed run).
+  if hs_start >>"$log" 2>&1; then src=0; else src=$?; fi
   t=$SECONDS
-  until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail server "homeserver does not answer before the run"; sleep 1; done
+  until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail server "homeserver does not answer before the run: start.sh rc=$src, $(hs_state)"; sleep 1; done
 fi
 if [ -n "${WL_HS_TOKEN_SECRET_FILE:-}" ]; then
   # sessions must survive the outage later, so the server runs with a fixed token secret from the start
   hs_stopped=1
-  "$WL_HS_DIR/stop.sh" >>"$log" 2>&1 || fail server "server stopped for the restart with a fixed token secret"
-  hs_start >>"$log" 2>&1 || fail server "server started with the fixed token secret"
+  hs_restart >>"$log" 2>&1 || fail server "server restarted with the fixed token secret: $(tail -n 1 "$log")"
   hs_stopped=0
-  hs_up || fail server "homeserver does not answer after the restart with the token secret"
   steps_row "$table" server_secret OK "" "server restarted with a fixed token secret"
 fi
 # the pair already exists and is reused: nothing is registered, ever; each run makes its own room (scn-<run id>)
@@ -277,9 +365,28 @@ step start_a "login form"
 # ---- 2 sign in ----
 # A typed line may lose its last key; a wrong address shows as "could not reach the server"
 # in the app. That is a failure of the driving, so the whole form is typed again (3 tries).
-signed=0
+signed=0; lnote="chat list after sign-in"; lt=$SECONDS
 for try in 1 2 3; do
-  [ "$try" -gt 1 ] && { wl_input key shift+Tab; wl_input key shift+Tab; }
+  if [ "$try" -gt 1 ]; then
+    # nothing is typed unless the login form is proven to be on screen: a password must never reach the chat composer
+    if ! wait_text "02-login-a-retry$try" login_a 'вход в barechat|имя пользователя' 5; then
+      # a slow first sync paints the list after the wait of the earlier attempt: that is signed in, nothing is typed
+      if printf '%s' "$text" | grep -Eq 'поиск комнат'; then
+        lnote="chat list after sign-in; shown after $((SECONDS - lt))s, only on the check before retry $try, nothing retyped"
+        signed=1; break
+      fi
+      if chats_syncing "$text"; then
+        # signed in, the first sync is still running (header, spinner, no rows): wait, bounded by the sync wait
+        if wait_text "02-login-a-sync" login_a 'поиск комнат' "$sync_wait"; then
+          lnote="chat list after sign-in; first-sync spinner for $((SECONDS - lt))s at retry $try, list shown, nothing retyped"
+          signed=1; break
+        fi
+        fail login_a "signed in but still first-sync spinner after $((SECONDS - lt))s (header «Чаты (N)», no list rows; sync wait $((sync_wait * wait_pct / 100))s over)"
+      fi
+      fail login_a "sign-in left the login form but the chat list is not shown: neither the login form nor the chat list is on screen at retry $try, seen: $(printf '%s' "$text" | tr '\n' ' ' | cut -c1-120)"
+    fi
+    wl_input key shift+Tab; wl_input key shift+Tab
+  fi
   wl_input key ctrl+a; printf '%s' "$WL_HS_URL" | wl_input type; sleep 0.5
   wl_input key Tab; wl_input key ctrl+a; printf '%s' "bc_lin_$ua" | wl_input type; sleep 0.5
   wl_input key Tab; wl_input key ctrl+a; pw_of "$ua" | tr -d '\n' | wl_input type; sleep 0.5
@@ -288,7 +395,7 @@ for try in 1 2 3; do
   wait_text 02-login-a login_a "поиск комнат" 40 && { signed=1; break; }
 done
 [ "$signed" = 1 ] || fail login_a "chat list shown after sign-in"
-step login_a "chat list after sign-in"
+step login_a "$lnote"
 
 # ---- 3 B creates the room and invites A; A sees and joins it ----
 pw_of "$ub" | tr -d '\n' | peer login "bc_lin_$ub" "$tokB" >>"$log" 2>&1 || fail b_login "side B signed in over the API"
@@ -337,6 +444,8 @@ jr="$(peer joined "$tokB" "$rid" "$mxid_a" 30)" || fail join_a "A among the join
 dlg=0; opened=0
 for i in 1 2 3 4; do
   shot 04-list-a join_a
+  # the chat may have opened after an earlier tap, later than the wait: do not look for a list row then
+  if ocr "$last_frame" | grep -Eq -- "$chat_re"; then opened=1; break; fi
   xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || { sleep 5; continue; }
   # shellcheck disable=SC2086
   set -- $xy; click_at "$1" "$2"; sleep 3
@@ -445,10 +554,12 @@ while :; do
   sleep 4
 done
 step net_down "server stopped; app shows: $(printf '%s' "$text" | grep -Eo -- "$offline_re" | head -1)"
-hs_start >>"$log" 2>&1 || fail net_up "server started by start.sh"
+# same rule as the pre-run gate: a nonzero rc from start.sh (its own short wait expired) is not
+# fatal while the server may still bind; the run fails only if it is not answering after 30 s
+if hs_start >>"$log" 2>&1; then src=0; else src=$?; fi
 hs_stopped=0
 t=$SECONDS
-until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail net_up "server answers after start.sh"; sleep 1; done
+until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail net_up "server answers after start.sh: start.sh rc=$src, $(hs_state)"; sleep 1; done
 t=$SECONDS
 while :; do
   shot 12-net-up net_up; text="$(ocr "$last_frame")"

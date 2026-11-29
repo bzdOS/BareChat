@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_USER_SETTINGS
+/// purpose: The user settings screen: profile, account, security, privacy
+///   and story visibility entries for the signed-in account.
+// END_USER_SETTINGS
 import 'dart:async';
 import 'dart:io';
 
@@ -73,7 +77,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
   List<Map<String, String>> _customFields = [];
   bool _fieldsLoading = true;
   bool _fieldsUnsupported = false;
-  bool _syncSucceeded = false;
+  // A sync that finished before this page opened must count too, or the page
+  // says "connecting" while the room list says "Synced".
+  late bool _syncSucceeded = _backend.hasSynced;
   StreamSubscription? _syncSub;
 
   @override
@@ -138,6 +144,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// this is the Dart-side belt to those braces, and the number sits ABOVE the
   /// native bound on purpose, so a user gets the specific native wording
   /// rather than this generic one.
+  static const Duration _changePasswordTimeout = Duration(seconds: 30);
   static const Duration _profileFieldTimeout = Duration(seconds: 25);
 
   /// One profile field's outcome. A field never takes the page down with it:
@@ -299,7 +306,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// the display name/avatar section (which always works) from showing.
   Future<void> _loadCustomFields() async {
     try {
-      final fields = await _backend.listCustomProfileFields();
+      final fields = await _backend.listCustomProfileFields().timeout(
+        _profileFieldTimeout,
+      );
       if (!mounted) return;
       setState(() {
         _customFields = fields;
@@ -689,99 +698,104 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// UIA proof (see native/barechat_core/src/lib.rs:barechat_deactivate_account).
   Future<bool> _deleteAccountWithPassword() async {
     final l10n = L10n.of(context);
-    final passwordCtrl = TextEditingController();
     var obscure = true;
     String? error;
     var deleting = false;
 
     final deleted = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(l10n.devicesConfirmPasswordTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (error != null) ...[
-                Text(
-                  error!,
-                  style: TextStyle(
-                    color: Theme.of(dialogContext).colorScheme.error,
+      builder: (dialogContext) => _DialogControllers(
+        count: 1,
+        builder: (ctrls) {
+          final passwordCtrl = ctrls[0];
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) => AlertDialog(
+              title: Text(l10n.devicesConfirmPasswordTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (error != null) ...[
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(dialogContext).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  hideValueFromSemantics(
+                    label: l10n.userSettingsCurrentPassword,
+                    child: TextField(
+                      controller: passwordCtrl,
+                      obscureText: obscure,
+                      enabled: !deleting,
+                      autofillHints: const [AutofillHints.password],
+                      decoration: InputDecoration(
+                        labelText: l10n.userSettingsCurrentPassword,
+                      ),
+                    ),
                   ),
+                  CheckboxListTile(
+                    value: !obscure,
+                    onChanged: (v) =>
+                        setDialogState(() => obscure = !(v ?? false)),
+                    title: Text(l10n.userSettingsShowPassword),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: deleting
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(false),
+                  child: Text(l10n.cancel),
                 ),
-                const SizedBox(height: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                  onPressed: deleting
+                      ? null
+                      : () async {
+                          if (passwordCtrl.text.isEmpty) {
+                            setDialogState(
+                              () => error = l10n.userSettingsEnterYourPassword,
+                            );
+                            return;
+                          }
+                          setDialogState(() {
+                            deleting = true;
+                            error = null;
+                          });
+                          try {
+                            await _backend.deactivateAccount(passwordCtrl.text);
+                            if (!dialogContext.mounted) return;
+                            Navigator.of(dialogContext).pop(true);
+                          } catch (e) {
+                            setDialogState(() {
+                              deleting = false;
+                              error = l10n.userSettingsFailed('$e');
+                            });
+                          }
+                        },
+                  child: deleting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.deleteAccount),
+                ),
               ],
-              hideValueFromSemantics(
-                label: l10n.userSettingsCurrentPassword,
-                child: TextField(
-                  controller: passwordCtrl,
-                  obscureText: obscure,
-                  enabled: !deleting,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: l10n.userSettingsCurrentPassword,
-                  ),
-                ),
-              ),
-              CheckboxListTile(
-                value: !obscure,
-                onChanged: (v) => setDialogState(() => obscure = !(v ?? false)),
-                title: Text(l10n.userSettingsShowPassword),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: deleting
-                  ? null
-                  : () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              ),
-              onPressed: deleting
-                  ? null
-                  : () async {
-                      if (passwordCtrl.text.isEmpty) {
-                        setDialogState(
-                          () => error = l10n.userSettingsEnterYourPassword,
-                        );
-                        return;
-                      }
-                      setDialogState(() {
-                        deleting = true;
-                        error = null;
-                      });
-                      try {
-                        await _backend.deactivateAccount(passwordCtrl.text);
-                        if (!dialogContext.mounted) return;
-                        Navigator.of(dialogContext).pop(true);
-                      } catch (e) {
-                        setDialogState(() {
-                          deleting = false;
-                          error = l10n.userSettingsFailed('$e');
-                        });
-                      }
-                    },
-              child: deleting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l10n.deleteAccount),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    passwordCtrl.dispose();
     return deleted == true;
   }
 
@@ -921,142 +935,150 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// native/barechat_core/src/lib.rs:barechat_change_password.
   Future<void> _showChangePasswordDialog() async {
     final l10n = L10n.of(context);
-    final oldCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
     var obscure = true;
     String? error;
     var saving = false;
 
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(l10n.changePassword),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (error != null) ...[
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.error,
+      builder: (dialogContext) => _DialogControllers(
+        count: 3,
+        builder: (ctrls) {
+          final oldCtrl = ctrls[0];
+          final newCtrl = ctrls[1];
+          final confirmCtrl = ctrls[2];
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) => AlertDialog(
+              title: Text(l10n.changePassword),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (error != null) ...[
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    hideValueFromSemantics(
+                      label: l10n.userSettingsCurrentPassword,
+                      child: TextField(
+                        controller: oldCtrl,
+                        obscureText: obscure,
+                        enabled: !saving,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: InputDecoration(
+                          labelText: l10n.userSettingsCurrentPassword,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                hideValueFromSemantics(
-                  label: l10n.userSettingsCurrentPassword,
-                  child: TextField(
-                    controller: oldCtrl,
-                    obscureText: obscure,
-                    enabled: !saving,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: l10n.userSettingsCurrentPassword,
+                    const SizedBox(height: 8),
+                    hideValueFromSemantics(
+                      label: l10n.newPassword,
+                      child: TextField(
+                        controller: newCtrl,
+                        obscureText: obscure,
+                        enabled: !saving,
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: InputDecoration(
+                          labelText: l10n.newPassword,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                hideValueFromSemantics(
-                  label: l10n.newPassword,
-                  child: TextField(
-                    controller: newCtrl,
-                    obscureText: obscure,
-                    enabled: !saving,
-                    autofillHints: const [AutofillHints.newPassword],
-                    decoration: InputDecoration(labelText: l10n.newPassword),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                hideValueFromSemantics(
-                  label: l10n.loginConfirmNewPasswordLabel,
-                  child: TextField(
-                    controller: confirmCtrl,
-                    obscureText: obscure,
-                    enabled: !saving,
-                    decoration: InputDecoration(
-                      labelText: l10n.loginConfirmNewPasswordLabel,
+                    const SizedBox(height: 8),
+                    hideValueFromSemantics(
+                      label: l10n.loginConfirmNewPasswordLabel,
+                      child: TextField(
+                        controller: confirmCtrl,
+                        obscureText: obscure,
+                        enabled: !saving,
+                        decoration: InputDecoration(
+                          labelText: l10n.loginConfirmNewPasswordLabel,
+                        ),
+                      ),
                     ),
-                  ),
+                    CheckboxListTile(
+                      value: !obscure,
+                      onChanged: (v) =>
+                          setDialogState(() => obscure = !(v ?? false)),
+                      title: Text(l10n.userSettingsShowPasswords),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ],
                 ),
-                CheckboxListTile(
-                  value: !obscure,
-                  onChanged: (v) =>
-                      setDialogState(() => obscure = !(v ?? false)),
-                  title: Text(l10n.userSettingsShowPasswords),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: Text(l10n.cancel),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (oldCtrl.text.isEmpty || newCtrl.text.isEmpty) {
+                            setDialogState(
+                              () => error = l10n.userSettingsFillInAllFields,
+                            );
+                            return;
+                          }
+                          if (newCtrl.text != confirmCtrl.text) {
+                            setDialogState(
+                              () => error =
+                                  l10n.userSettingsNewPasswordsDontMatch,
+                            );
+                            return;
+                          }
+                          setDialogState(() {
+                            saving = true;
+                            error = null;
+                          });
+                          try {
+                            // Bounded: an unreachable server must end in an error
+                            // line in the dialog, not an endless spinner.
+                            await _backend
+                                .changePassword(oldCtrl.text, newCtrl.text)
+                                .timeout(_changePasswordTimeout);
+                            if (!dialogContext.mounted) return;
+                            Navigator.of(dialogContext).pop();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n.userSettingsPasswordChanged,
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            setDialogState(() {
+                              saving = false;
+                              error = l10n.userSettingsFailed('$e');
+                            });
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.change),
                 ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving
-                  ? null
-                  : () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (oldCtrl.text.isEmpty || newCtrl.text.isEmpty) {
-                        setDialogState(
-                          () => error = l10n.userSettingsFillInAllFields,
-                        );
-                        return;
-                      }
-                      if (newCtrl.text != confirmCtrl.text) {
-                        setDialogState(
-                          () => error = l10n.userSettingsNewPasswordsDontMatch,
-                        );
-                        return;
-                      }
-                      setDialogState(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        await _backend.changePassword(
-                          oldCtrl.text,
-                          newCtrl.text,
-                        );
-                        if (!dialogContext.mounted) return;
-                        Navigator.of(dialogContext).pop();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(l10n.userSettingsPasswordChanged),
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        setDialogState(() {
-                          saving = false;
-                          error = l10n.userSettingsFailed('$e');
-                        });
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l10n.change),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    oldCtrl.dispose();
-    newCtrl.dispose();
-    confirmCtrl.dispose();
   }
 
   @override
@@ -1107,9 +1129,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
           ),
         ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
+      // Never gated on _loading: the profile fetch is a network call and a
+      // server that is offline must not hold local settings (account,
+      // device, theme, ...) behind a spinner. The fetch shows its own small
+      // spinner in the profile section instead.
+      body: _error != null
           ? Center(child: Text(l10n.errorWithMessage(_error!)))
           : ListView(
               padding: const EdgeInsets.all(16),
@@ -1119,6 +1143,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
               // ScrollView (по центру), и одни и те же секции выглядят
               // прижатыми влево, а другие — по центру.
               children: [
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
                 Text(
                   l10n.userSettingsYourPublicProfile,
                   style: TextStyle(
@@ -1632,6 +1667,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
+                ],
+                if (!_fieldsUnsupported)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: SizedBox(
@@ -1650,7 +1687,6 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                   ),
-                ],
                 const SizedBox(height: 16),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
@@ -1718,6 +1754,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   child: OutlinedButton.icon(
                     onPressed: () =>
                         context.push('/bc/settings/story-visibility'),
+                    // The longest word of the ru label
+                    // ("просматривать") plus its neighbour must fit one
+                    // line at 400 px, or the label takes three lines; the
+                    // default 24 px side padding leaves too little.
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
                     icon: const Icon(Icons.auto_stories_outlined),
                     label: Text(l10n.whoCanViewMyStory),
                   ),
@@ -2167,4 +2210,34 @@ class _CustomFieldDialogState extends State<_CustomFieldDialog> {
       ],
     );
   }
+}
+
+/// Owns the TextEditingControllers of a dialog and disposes them with the
+/// dialog's own element, after its exit animation, not when showDialog returns.
+class _DialogControllers extends StatefulWidget {
+  const _DialogControllers({required this.count, required this.builder});
+
+  final int count;
+  final Widget Function(List<TextEditingController> ctrls) builder;
+
+  @override
+  State<_DialogControllers> createState() => _DialogControllersState();
+}
+
+class _DialogControllersState extends State<_DialogControllers> {
+  late final List<TextEditingController> _ctrls = List.generate(
+    widget.count,
+    (_) => TextEditingController(),
+  );
+
+  @override
+  void dispose() {
+    for (final c in _ctrls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_ctrls);
 }

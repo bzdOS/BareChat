@@ -79,10 +79,10 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(
     key: 'previewLines',
     type: 'double',
-    defaultValue: 2,
+    defaultValue: 8,
     min: 1,
-    max: 5,
-    divisions: 4,
+    max: 15,
+    divisions: 14,
     label: 'Message preview lines',
     icon: 'subject',
     page: 'media',
@@ -196,6 +196,14 @@ const List<BcSettingRow> kSettings = [
     defaultValue: 1,
     label: 'Send read receipts',
     icon: 'done_all',
+    page: 'settings',
+  ),
+  BcSettingRow(
+    key: 'allowErase',
+    type: 'bool',
+    defaultValue: 0,
+    label: 'Allow erase / no history',
+    icon: 'delete_sweep',
     page: 'settings',
   ),
   BcSettingRow(

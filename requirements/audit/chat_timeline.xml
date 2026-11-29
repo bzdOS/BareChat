@@ -110,7 +110,7 @@
   </mark_messages_unread_req_audit>
   <delete_messages_req_audit ID="REQ-CHAT-005" VERDICT="implemented">
     <evidence>lib/barechat/ui/chat_controller.dart:340-348 (`deleteMessage`) calls
-      `_backend.redact` and removes the event from the local `events` list immediately.
+      `_backend.redact` and removes the event from the local `events` list immediately (own deletion erases on the deleter's side). applyRedactions (chat_controller.dart:2612-2618) erases when the redaction sender is the current user (own deletion, also when it arrives back from sync); for another participant's redaction it keeps the message with `x_remote_deleted` (red cross, models.dart:509) unless the receiver's allowErase setting (settings.g.dart:202, default off) is on.
       native/barechat_core/src/lib.rs:1069-1073 (`barechat_redact`) performs the actual Matrix
       redaction. For a message redacted by someone else,
       lib/barechat/ui/widgets/message_bubble.dart:1643-1671 (`_redactedBody`) renders a
@@ -2106,7 +2106,16 @@
       requirement's other two concrete verify steps (wallpaper validation, AVIF support) and the new
       general-attachment validation above are all now genuinely implemented and tested. `flutter
       analyze` clean (8 baseline info-level lints, unchanged) and the full `flutter test` suite
-      passes.</evidence>
+      passes. Server limit: the "no FFI call to ask the homeserver for `m.upload.size`" statement
+      above is superseded. `barechat_media_upload_limit` (native/barechat_core/src/lib.rs) returns the
+      media config's upload size (clamped to int32, -1 when unknown: no limit, failure or the
+      PROFILE_FETCH_TIMEOUT bound; never sets last_error; a successful answer is cached per session),
+      exposed as `MatrixBackend.mediaUploadLimit` and `BareChatBackend.serverUploadLimitBytes`, and
+      `ChatController.sendMedia` passes it as `serverLimitBytes` to `checkAttachmentSize`, so the
+      effective limit is the smaller of the server's and the 200 MiB ceiling. Verified by
+      test/barechat/attachment_server_limit_test.dart (a 11 MB file under a 10 MB server limit is
+      rejected with the size error naming 10 MB; with null passed instead the test fails; an unknown
+      limit keeps the local ceiling) and the Rust tests in `media_upload_limit_tests`.</evidence>
     <gap></gap>
   </media_upload_and_format_support_req_audit>
   <verify_device_in_messages_req_audit ID="REQ-CHAT-050" VERDICT="implemented">
@@ -2438,4 +2447,32 @@
       B sends a message into that room; device A is unlocked and the message must already be
       present in the timeline without a manual refresh.</gap>
   </live_message_arrival_while_locked_req_audit>
+  <message_status_marks_req_audit ID="REQ-CHAT-068" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:9176-9197 (`_StatusIcon`) draws one check, two grey checks, two blue checks; lib/barechat/domain/models.dart:37 (`BCDeliveryState`) and lib/barechat/ui/chat_controller.dart:3510 (`deliveryStateOf`) derive the state; models.dart:509 (`isRemoteDeleted`) marks a message the sender deleted on their side, which message_bubble.dart:2530 passes to `_StatusIcon` as `deleted`. The delivered state today is derived from another member having sent a newer event, not from an acknowledgement; that is split out as REQ-CHAT-069.</evidence>
+    <gap>No test yet asserts the red cross end to end between two real accounts; the delivered tick is the heuristic described above.</gap>
+  </message_status_marks_req_audit>
+  <delivered_ack_after_local_persist_req_audit ID="REQ-CHAT-069" VERDICT="missing">
+    <evidence>Specified in docs/adr-local-history.md D2a. No code sends a delivered acknowledgement after local persistence: lib/barechat/ui/chat_controller.dart:3510 (`deliveryStateOf`) infers delivered from a newer event by another member.</evidence>
+    <gap>Implement the batched ack (transport measured on the real homeserver first), tied to sendReadReceipts, per-member counting in groups; add a two-account test.</gap>
+  </delivered_ack_after_local_persist_req_audit>
+  <edit_history_kept_at_receiver_req_audit ID="REQ-CHAT-070" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_controller.dart:2686-2688 (`keepHistoryFor`: history is kept for another participant's edit unless allowErase is on; the current user's own edits replace without history) and :2742-2774 store `x_edit_history` on the edited event; lib/barechat/domain/models.dart:513 (`editHistory`); lib/barechat/ui/widgets/message_bubble.dart:2396 opens the history dialog (:9511). lib/barechat/generated/settings.g.dart:202 `allowErase` defaults to 0 (keep).</evidence>
+    <gap>No two-account test of the receiver side with allowErase off and on.</gap>
+  </edit_history_kept_at_receiver_req_audit>
+  <hide_message_on_this_device_req_audit ID="REQ-CHAT-071" VERDICT="implemented">
+    <evidence>lib/barechat/domain/hidden_messages.dart (per-room ids in preferences under hidden_events:ROOM, in-memory mirror); lib/barechat/ui/chat_controller.dart (`hideForMe`, the `events` setter and `_loadHiddenIds` filter hidden ids live and after restart, `visiblePinnedEventIds`); lib/barechat/ui/widgets/chat_list_item.dart drops a hidden latest event from the preview; lib/barechat/ui/widgets/message_bubble.dart menu item; lib/barechat/ui/chat_view.dart `_hideForMe` confirmation. test/barechat/hide_for_me_test.dart covers hide, reload from storage, other messages and rooms untouched, pinned plus hidden. test/barechat/hide_for_me_menu_test.dart opens the message menu in the real chat view, checks the dialog text, Cancel keeps the message, Confirm removes only that one. test/barechat/chat_list_item_hidden_preview_test.dart puts the id in preferences, resets memory, and checks the preview text is gone after loadAll.</evidence>
+    <gap>Delete for me is only in the single-message menu: bulk delete from a multi-selection and the thread view still redact for everyone. When the hidden message is the room's latest event the chat-list preview is empty until the next event instead of showing the previous message.</gap>
+  </hide_message_on_this_device_req_audit>
+  <message_status_marks_between_two_accounts_req_audit ID="REQ-CHAT-072" VERDICT="missing">
+    <evidence>Split out of REQ-CHAT-068 (two-party review). The status icon, state derivation and remote-deleted marking are exercised in one process only; no test has a second real account read or delete the message.</evidence>
+    <gap>Needs a live two-account run: A sends, B (independent client) reads, B deletes with allowErase off; check the marks on A.</gap>
+  </message_status_marks_between_two_accounts_req_audit>
+  <delete_for_me_other_participants_keep_message_req_audit ID="REQ-CHAT-073" VERDICT="missing">
+    <evidence>Split out of REQ-CHAT-071 (two-party review). Local hide, restart persistence and dialog text are tested in one process with synthetic events; no second client has been shown to still see the message.</evidence>
+    <gap>Needs a live run with a second session and a second account observing the room after the hide.</gap>
+  </delete_for_me_other_participants_keep_message_req_audit>
+  <close_room_while_history_loads_req_audit ID="REQ-CHAT-074" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_controller.dart: `_disposed` is set in dispose() and `loadMessages` (after each await and in the catch path) and the capped-sync backfill return without touching state or notifying once it is set; test/barechat/chat_controller_dispose_during_load_test.dart disposes the controller while getMessages is pending and completes it with data and with an error, asserting no exception and no listener call (red on the unguarded code, green with the guard).</evidence>
+    <gap>Other async methods of ChatController that notify after an await are not guarded; only the history load and backfill paths are covered by a test.</gap>
+  </close_room_while_history_loads_req_audit>
 </chat_timeline_audit>

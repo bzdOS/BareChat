@@ -18,7 +18,7 @@
 #
 # Environment:
 #   STAND_HOMESERVER      required; plain base URL of the test homeserver. It is
-#                         masked as http://server.invalid in what is written.
+#                         masked as https://matrix.example.org (SNAPSHOT_DISPLAY_URL) in what is written.
 #   STAND_ACCOUNTS_FILE   default /var/lib/barechat-stand/accounts.env
 #   STAND_TOOLS_DIR       where scripts/stand_accounts.sh lives (default: this repo)
 #   SNAP_SUFFIX           default snap1
@@ -72,6 +72,12 @@ for _ in $(seq 1 40); do
 done
 [ -n "$xauth" ] || fail "display :$disp did not come up (see $applog)"
 export DISPLAY=":$disp" XAUTHORITY="$xauth" SNAPSHOT_SERVER_URL="$STAND_HOMESERVER"
+# The signed-in account itself must not reach the written snapshots: the writer
+# replaces this mxid and display name with the fixed placeholder pair. The mxid's
+# server name is taken from the homeserver host, and the bare-name replacement
+# below still masks the account even if the server names ever differ.
+snap_host="${STAND_HOMESERVER#*://}"; snap_host="${snap_host%%/*}"; snap_host="${snap_host%%:*}"
+export SNAPSHOT_ANON_USER="@$user:$snap_host" SNAPSHOT_ANON_NAME="$user"
 d() { python3 "$here/snapshot_drive.py" "$applog" "$@" >>"$log" 2>&1 || fail "step: $*"; }
 snap() { python3 "$repo/scripts/ui_snapshot.py" --vm-service "$applog" --out "$work/xml" --screen "$1" \
            >>"$log" 2>&1 || fail "snapshot $1 (see $log)"; }

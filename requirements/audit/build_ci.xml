@@ -214,4 +214,8 @@
       empty (no residue from the falsification edit).</evidence>
     <gap></gap>
   </version_number_coherent_across_release_channels_req_audit>
+  <android_arm64_build_runs_on_phone_req_audit ID="REQ-BUILD-004" VERDICT="unclear">
+    <evidence>The automated build produces an arm64-v8a APK (since 2026-11-26, per the epic that introduced it).</evidence>
+    <gap>No run of that APK on a real phone is recorded: install, password login and a message in both directions have not been tried. Needs that device run.</gap>
+  </android_arm64_build_runs_on_phone_req_audit>
 </build_ci_audit>

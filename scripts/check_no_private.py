@@ -181,6 +181,24 @@ SENTINEL = re.compile(r'__[A-Za-z][A-Za-z0-9_]*__')
 # rule only -- every other rule still applies to test files, because a real host
 # address in a test is exactly as published as one in main.rs.
 TEST_FILE = re.compile(r'(?:^|/)tests?/|_test\.[a-z]+$|(?:^|/)test_')
+# A generated widget-key id file (lib/barechat/ui/generated/keys.g.dart) holds
+# lines like `static const password = 'login.password';`: the NAME of a widget
+# key, not a credential. Exempt only when BOTH hold: the file declares itself
+# generated on its first line, and the whole quoted value has the key-id shape
+# `<group>.<name>` (lowercase words joined by - with at least one dot). A real
+# password literal in a generated file does not look like that by accident, and
+# a non-generated file is never exempt. No path glob is involved.
+GENERATED_FIRST_LINE = re.compile(r'^// GENERATED\b')
+KEY_ID_VALUE = re.compile(r'[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+')
+
+
+def is_key_id_hit(text, hit):
+    if not GENERATED_FIRST_LINE.match(text.split('\n', 1)[0]):
+        return False
+    value = hit.split('=', 1)[-1].split(':', 1)[-1].strip(' "\'')
+    return bool(KEY_ID_VALUE.fullmatch(value))
+
+
 COMPILED = [(re.compile(p), why) for p, why in PATTERNS]
 IPV4 = re.compile(r'\b\d{1,3}(?:\.\d{1,3}){3}\b')
 # Ranges that cannot be a specific machine anywhere: private, CGNAT, link-local,
@@ -250,6 +268,8 @@ def scan_tree(rev=None):
                 # /home/<user>/ path matches "/home/me/" without seeing the test
                 # that owns it, and the credential rule matches the assignment
                 # without seeing the throwaway server it is for.
+                if why == 'literal credential' and is_key_id_hit(t, hit):
+                    continue
                 ctx = t[max(0, m.start() - 80):m.end() + 80]
                 if any(v in hit or v in ctx for v in FIXTURE_VALUES):
                     continue

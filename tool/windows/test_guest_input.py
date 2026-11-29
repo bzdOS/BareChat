@@ -298,14 +298,20 @@ def test_host_exception_leaves_no_guest_files(monkeypatch):
     assert fake.removals == 1 and not fake.present
 
 
-def test_cleanup_script_ends_the_task_and_retries():
+def test_cleanup_ends_the_task_retries_up_to_20s_and_a_left_file_still_fails():
     seen = []
     I.G.guest_ps, orig = (lambda s, timeout=0: (seen.append(s) or (0, "CHECKED"))), I.G.guest_ps
     try:
         assert I.scrub_guest("C:\\g\\o", "C:\\g\\o.ps1") == ""
     finally:
         I.G.guest_ps = orig
-    assert "schtasks /End" in seen[0] and "foreach ($t in 1..5)" in seen[0]
+    # 40 tries 500 ms apart: about 20 s for a file a scanner still holds
+    assert "schtasks /End" in seen[0] and "foreach ($t in 1..40)" in seen[0]
+    assert "Start-Sleep -Milliseconds 500" in seen[0]
+    # the script carries the typed text (a password at login): a file still
+    # present after every retry stays a FAIL, never a warning
+    left, _ = _scrub_with([(0, "LEFT C:\\g\\o.ps1\nCHECKED")])
+    assert left == "C:\\g\\o.ps1"
 
 
 def test_ru_comes_from_session1_explorer_owner():
@@ -343,3 +349,62 @@ def test_start_hang_reports_guest_process_table(monkeypatch):
     msg = str(err.value)
     assert "did not finish" in msg and "ppid=1" in msg
     assert "before any input was sent" in msg
+
+
+def _scrub_with(replies):
+    seen = []
+    it = iter(replies)
+
+    def fake(s, timeout=0):
+        seen.append((s, timeout))
+        r = next(it)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    orig, I.G.guest_ps = I.G.guest_ps, fake
+    try:
+        return I.scrub_guest("C:\\g\\o", "C:\\g\\o.ps1"), seen
+    finally:
+        I.G.guest_ps = orig
+
+
+def test_scrub_retries_once_after_a_failed_call():
+    got, seen = _scrub_with([I.G.GuestError("boom"), (0, "CHECKED")])
+    assert got == "" and len(seen) == 2
+
+
+def test_scrub_retries_once_after_a_timeout_or_missing_checked():
+    got, seen = _scrub_with(
+        [subprocess.TimeoutExpired("x", 1), (0, "CHECKED")])
+    assert got == "" and len(seen) == 2
+    got, seen = _scrub_with([(0, "garbage"), (0, "CHECKED")])
+    assert got == "" and len(seen) == 2
+
+
+def test_scrub_still_fails_when_the_file_is_left(monkeypatch):
+    left = (0, "LEFT C:\\g\\o.ps1\nCHECKED")
+    got, _ = _scrub_with([left, left])
+    assert got == "C:\\g\\o.ps1"
+    # both calls fail to confirm: the path comes back
+    got, seen = _scrub_with([I.G.GuestError("a"), I.G.GuestError("b")])
+    assert got == "C:\\g\\o.ps1" and len(seen) == 2
+    # and session_report turns a left file into a hard failure
+    calls = []
+
+    def ps(s, timeout=0):
+        calls.append(s)
+        if "schtasks /End" in s:
+            return left
+        return (0, "")
+    monkeypatch.setattr(I.G, "guest_ps", ps)
+    monkeypatch.setattr(I.G, "guest_read", lambda p: b"x\nEND")
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+    with pytest.raises(I.G.GuestError, match="cleanup"):
+        I.session_report("start", "C:\\g\\o", "C:\\g\\o.ps1")
+
+
+def test_scrub_script_retry_window_is_at_least_20_tries():
+    import re
+    _, seen = _scrub_with([(0, "CHECKED")])
+    n = int(re.search(r"foreach \(\$t in 1\.\.(\d+)\)", seen[0][0]).group(1))
+    assert n >= 20 and seen[0][1] >= n * 0.5 + 30

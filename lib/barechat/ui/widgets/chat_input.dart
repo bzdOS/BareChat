@@ -13,6 +13,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:barechat/l10n/l10n.dart';
 
+/// The send dialog's "Remove metadata" switch (docs/adr-local-history.md D7).
+/// Off by default: files go out with their EXIF unless the user turns it on.
+class BCRemoveMetadataToggle extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const BCRemoveMetadataToggle({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      dense: true,
+      key: const ValueKey('remove-metadata-toggle'),
+      title: Text(L10n.of(context).removeMetadata),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+}
+
 /// Draft attachment preview (REQ-MEDIA-014/015/033): shown above the
 /// composer once an image has been pasted from the system clipboard, so the
 /// user can see what they pasted and back out before it's actually sent.
@@ -738,7 +761,7 @@ class _BCInputBarState extends State<BCInputBar> {
                   // text field was squeezed to nothing. Below _composerWideMinWidth
                   // the leading buttons move into a horizontally-scrollable cluster
                   // (same remedy as this column's REQ-THEME-018 quick-reactions row:
-                  // scroll, not clip) and the field keeps a 2:1 share of what's left;
+                  // scroll, not clip) and the field keeps a 3:1 share of what's left;
                   // at/above the threshold the layout is exactly what it always was.
                   LayoutBuilder(
                     builder: (context, rowConstraints) {
@@ -1113,7 +1136,7 @@ class _BCInputBarState extends State<BCInputBar> {
                                 _formatMenuButton(l10n),
                               ],
                             ),
-                          Expanded(flex: isNarrow ? 2 : 1, child: fieldCore),
+                          Expanded(flex: isNarrow ? 3 : 1, child: fieldCore),
                           const SizedBox(width: 4),
                           _buildPrimaryActionButton(context, l10n),
                         ],

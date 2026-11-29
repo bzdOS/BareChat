@@ -34,7 +34,44 @@ void main() {
     BareChatBackend.resetBackend();
   });
 
-  testWidgets('Enter in room list opens first filtered room', (tester) async {
+  testWidgets('Enter with a non-empty search opens the first filtered room', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final router = GoRouter(
+      initialLocation: '/bc/rooms',
+      routes: [
+        GoRoute(
+          path: '/bc/rooms',
+          builder: (context, state) => BCChatList(
+            rooms: [BCRoom('!r:localhost', name: 'Room', memberCount: 1)],
+            isLoggedIn: true,
+          ),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:id',
+          builder: (context, state) => const Scaffold(body: Text('opened')),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp.router(
+      routerConfig: router,
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+    ));
+    for (var i = 0; i < 10; i++) await tester.pump(const Duration(milliseconds: 120));
+
+    await tester.enterText(find.byType(TextField).first, 'Room');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('opened'), findsOneWidget);
+  });
+
+  testWidgets('Enter with an empty search does not navigate', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -66,6 +103,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.text('opened'), findsOneWidget);
+    expect(find.text('opened'), findsNothing);
+    expect(find.byType(BCChatList), findsOneWidget);
   });
 }

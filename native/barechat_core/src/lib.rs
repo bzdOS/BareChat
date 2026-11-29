@@ -1,3 +1,4 @@
+#![recursion_limit = "512"]
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -126,6 +127,12 @@ pub fn encryption_settings() -> EncryptionSettings {
     }
 }
 
+/// Once-per-process flag for `ensure_recipient_devices_fresh` (see its doc
+/// comment): the first encrypted send of a process refreshes every
+/// recipient's identity live; later ones keep the local-only skip.
+static RECIPIENT_IDENTITIES_REFRESHED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// REQ-E2EE-016 fix: closes the race that made `/keys/claim` never fire for
 /// a just-joined room member.
 ///
@@ -240,6 +247,18 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
     }
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
+    // Refresh each recipient's identity ONCE per process. The old
+    // local-only skip ("we already know a device -> never query") froze a
+    // stale identity forever when a peer re-minted its store under the
+    // same device id: this stand never delivers device_lists.changed
+    // (measured 29.11: raw /sync -> changed:[]), so the cached era never
+    // healed and every Olm session to that peer failed with
+    // InvalidSignature. The first encrypted send of a process re-queries
+    // each recipient's identity live (one POST per recipient, one-shot
+    // console commands refresh on every send; the long-running app pays
+    // it once per login); later calls keep the steady-state cost of the
+    // original local-only skip.
+    let refresh_live = !RECIPIENT_IDENTITIES_REFRESHED.swap(true, Ordering::SeqCst);
     let members = client
         .state_store()
         .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
@@ -247,6 +266,15 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
         .unwrap_or_default();
     for member in members {
         if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        if refresh_live {
+            // Best-effort: a query failure here (offline, server hiccup) must
+            // not block the send — the pre-existing background sync path may
+            // still catch up later, and `preshare_room_key` will simply share
+            // with whatever devices it already knows about, same as before
+            // this fix existed.
+            let _ = client.encryption().request_user_identity(&member).await;
             continue;
         }
         // Local-only check (no network): skip the live query entirely once
@@ -267,6 +295,220 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
         // with whatever devices it already knows about, same as before
         // this fix existed.
         let _ = client.encryption().request_user_identity(&member).await;
+    }
+}
+
+/// REQ-E2EE-003 (room-key_withheld_no_olm defect): keep THIS device's
+/// one-time-key pool refilled on homeservers that never volunteer the count.
+///
+/// Root cause this serves (measured, attempt trail in the hub task): the
+/// machine refills its pool only when it learns the server-side count is low,
+/// and its only intakes are the `/sync` `device_one_time_keys_count` field
+/// and a `/keys/upload` response. This project's stand returns
+/// `device_one_time_keys_count: {}` in `/sync` (measured 29.11) — and the
+/// spec does not require the field there at all — so after ~50 `/keys/claim`
+/// round-trips have drained the pool, the machine's stale-high
+/// `uploaded_key_count` never learns anything changed, generation stops, no
+/// upload is ever queued again, and every new Olm session attempt from other
+/// devices lands as `m.room_key.withheld` / `m.no_olm` ("one-time keys
+/// exhausted or absent"). All red E2EE runs since 23:20Z 28.11 are exactly
+/// this state.
+///
+/// The heal, per the accepted design, is client-side and best-effort (never
+/// blocks, never errors the caller):
+///
+/// 1. SPEC SOURCE: POST an empty-body `/keys/upload` — the spec REQUIRES the
+///    server to answer it with the current `one_time_key_counts`, and the
+///    empty body mutates nothing. A count that carries `signed_curve25519` is
+///    handed to the machine through the vendored matrix-sdk-crypto
+///    `OlmMachine::set_one_time_key_counts` (see that crate's
+///    VENDOR-PATCH.md); if the count is below the machine's own batch size it
+///    regenerates immediately, and the fresh keys go out through the ordinary
+///    `outgoing_requests()` path.
+/// 2. FALLBACK: a server that returns no `signed_curve25519` count there may
+///    still expose one in a `/keys/query` response field the spec does not
+///    define — same shape as the upload response's field. (Per the accepted
+///    design note; the exact field a non-compliant homeserver uses still
+///    needs one live check against that server — both plausible spellings are
+///    read, see `otk_count_via_keys_query`.)
+/// 3. LAST RESORT, measured: this project's OWN stand returns the
+///    `one_time_key_counts` FIELD but always as an EMPTY map — in the upload
+///    response AND in `/keys/query` (both measured 29.11 with a drained
+///    device). No usable count exists anywhere on such a server, so feeding
+///    `set_one_time_key_counts` is impossible; instead
+///    `OlmMachine::stage_one_time_key_batch` (same vendor patch) stages ONE
+///    batch of fresh keys without touching the machine's bookkeeping, so the
+///    pool leaves the dead state and grows by at most one batch per call.
+///    Throttled to one call per hour per device (per-process state): a
+///    compliant server never hits this path at all once it reports any real
+///    count, and a silent one sees bounded growth (≤1 batch/hour/device).
+///
+/// WHERE CALLED: after every successful sync round (both FFI sync paths) and
+/// after every `bc_console` sync round, which is "after login and before any
+/// encrypted send" in practice: the send path itself never polls (zero added
+/// send latency), because the sender's OWN pool is irrelevant to its own send
+/// — what the send needs is the RECIPIENTS' pools, which their clients
+/// refill on their own sync rounds. A staged/count-driven batch rides the
+/// very sync round that follows (the function runs a short extra sync itself
+/// only when a batch is actually pending, so the steady state costs exactly
+/// one small POST per sync round and nothing else).
+///
+/// RED CHECK (offline test, this file): `otk_pool_refills_from_server_count`
+/// asserts the dead state stays dead without this call and heals with it.
+/// Without the vendor patch the call compiles but the machine has no intake
+/// for an externally fetched count — to reproduce red, revert
+/// `native/vendor/matrix-sdk-crypto-0.18.0/src/machine/mod.rs` to the
+/// registry copy and early-return the body of this function (the test then
+/// fails at its "upload observed" assertion; that two-step flip is the
+/// documented red/green procedure).
+pub async fn refill_own_one_time_keys(client: &Client) {
+    // Scope the machine read-guard tightly: everything below awaits network
+    // I/O, and nothing in this function needs the machine while a sync runs
+    // (sync itself takes the machine through its own paths).
+    let must_flush = {
+        let guard = client.olm_machine().await;
+        let Some(machine) = guard.as_ref() else {
+            // Pre-first-sync: the machine (and its crypto store) does not
+            // exist yet, so there is no pool to refill and nothing to feed.
+            return;
+        };
+
+        // 1) Spec source. `Request::new()` is the all-empty upload: no
+        //    device keys, no one-time keys, no fallback keys.
+        let poll = match client
+            .send(ruma::api::client::keys::upload_keys::v3::Request::new())
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!("otk-refill: /keys/upload poll failed: {e}");
+                return;
+            }
+        };
+        let mut counts = poll.one_time_key_counts;
+        if !counts.contains_key(&ruma::OneTimeKeyAlgorithm::SignedCurve25519) {
+            // 2) Non-standard fallback: the same count via /keys/query.
+            if let Some(queried) = otk_count_via_keys_query(client).await {
+                counts = queried;
+            }
+        }
+        if let Some(map) = counts
+            .contains_key(&ruma::OneTimeKeyAlgorithm::SignedCurve25519)
+            .then_some(counts)
+        {
+            // A count below the machine's batch size makes it regenerate
+            // right away; the fresh keys then need to leave through an
+            // ordinary sync round. This function flushes itself (see
+            // `must_flush` below), because a one-shot `bc_console` process
+            // may not get another round.
+            feed_count_and_has_pending(machine, &map).await
+        } else {
+            // 3) Silent server (measured on this project's stand 29.11: the
+            //    `one_time_key_counts` field is present but EMPTY in both
+            //    the upload response and /keys/query). Stage one batch,
+            //    bounded by the per-device throttle; anything else would
+            //    falsify the machine's bookkeeping or grow the pool
+            //    unboundedly. The staged batch must leave with this same
+            //    call, so a flush is always required.
+            if !otk_force_stage_allowed(machine) {
+                return;
+            }
+            if let Err(e) = machine.stage_one_time_key_batch().await {
+                tracing::warn!("otk-refill: staging a one-time-key batch failed: {e}");
+                return;
+            }
+            true
+        }
+    };
+    if must_flush {
+        let _ = client
+            .sync_once(SyncSettings::default().timeout(Duration::from_secs(2)))
+            .await;
+    }
+}
+
+/// Feed the machine a count fetched out-of-band and report whether a
+/// one-time-key upload is now pending (i.e. the machine regenerated a batch
+/// because the count is below its own batch size).
+async fn feed_count_and_has_pending(
+    machine: &matrix_sdk_crypto::OlmMachine,
+    counts: &std::collections::BTreeMap<ruma::OneTimeKeyAlgorithm, ruma::UInt>,
+) -> bool {
+    if let Err(e) = machine.set_one_time_key_counts(counts).await {
+        tracing::warn!("otk-refill: feeding the fetched count failed: {e}");
+        return false;
+    }
+    machine
+        .outgoing_requests()
+        .await
+        .map(|reqs| {
+            reqs.iter().any(|r| matches!(
+                r.request(),
+                matrix_sdk_crypto::types::requests::AnyOutgoingRequest::KeysUpload(_)
+            ))
+        })
+        .unwrap_or(false)
+}
+
+/// Raw fallback reader for a NON-STANDARD one-time-key count field in a
+/// `/keys/query` response (the spec defines no such field). Reads the root
+/// `one_time_key_counts` — or the `device_one_time_key_counts` spelling some
+/// homeservers use, matching the `/sync` field name — and extracts the
+/// `signed_curve25519` entry. Anything else (missing field, empty map, unparsable
+/// number) is `None`: this server exposes no usable count, and the caller's
+/// last resort takes over. Plain reqwest + session token rather than a typed
+/// ruma request because a typed response would DROP the non-standard field
+/// during deserialization.
+async fn otk_count_via_keys_query(
+    client: &Client,
+) -> Option<std::collections::BTreeMap<ruma::OneTimeKeyAlgorithm, ruma::UInt>> {
+    let token = client.access_token()?;
+    let user = client.user_id()?;
+    let url = client.homeserver().join("_matrix/client/v3/keys/query").ok()?;
+    let http = reqwest::Client::builder().user_agent(USER_AGENT).build().ok()?;
+    let resp = http
+        .post(url)
+        .bearer_auth(token)
+        .json(&serde_json::json!({
+            "device_keys": { (user.to_string()): [] }
+        }))
+        .send()
+        .await
+        .ok()?;
+    let val: serde_json::Value = resp.json().await.ok()?;
+    let counts = val
+        .get("one_time_key_counts")
+        .or_else(|| val.get("device_one_time_key_counts"))?;
+    let n = counts.get("signed_curve25519")?.as_u64()?;
+    let mut out = std::collections::BTreeMap::new();
+    out.insert(
+        ruma::OneTimeKeyAlgorithm::SignedCurve25519,
+        ruma::UInt::try_from(n).ok()?,
+    );
+    Some(out)
+}
+
+/// Per-device, per-process throttle for the silent-server last resort:
+/// at most one staged batch per hour per device. In-process state only —
+/// each one-shot `bc_console` process starts fresh, which is exactly right:
+/// a console command MAY re-stage once (the pool heals within one command),
+/// while a long-lived app loop cannot grow the server pool faster than one
+/// batch per hour per device.
+static OTK_FORCE_LAST: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+const OTK_FORCE_MIN_INTERVAL: Duration = Duration::from_secs(3600);
+
+fn otk_force_stage_allowed(machine: &matrix_sdk_crypto::OlmMachine) -> bool {
+    let key = format!("{}@{}", machine.user_id(), machine.device_id());
+    let map = &*OTK_FORCE_LAST;
+    let mut guard = map.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    match guard.get(&key) {
+        Some(t) if t.elapsed() < OTK_FORCE_MIN_INTERVAL => false,
+        _ => {
+            guard.insert(key, std::time::Instant::now());
+            true
+        }
     }
 }
 
@@ -582,7 +824,7 @@ pub struct BareChatClient {
     /// load_session), which the sqlite store does not cover.
     pub store_key: Option<[u8; 32]>,
     /// Last FFI error message (for Dart to read via barechat_last_error).
-    pub last_error: std::cell::RefCell<String>,
+    pub last_error: Mutex<String>,
     /// Background sync loop state (written by spawned tokio task).
     pub sync: Arc<Mutex<SyncState>>,
     pub sync_task: Option<tokio::task::JoinHandle<()>>,
@@ -610,7 +852,10 @@ pub struct BareChatClient {
     /// barechat_session_ended; cleared whenever a new Client is attached.
     pub session_ended: Arc<AtomicBool>,
     /// Cached notification settings so set/get share local push-rule mutations.
-    pub notification_settings: std::cell::RefCell<Option<matrix_sdk::notification_settings::NotificationSettings>>,
+    pub notification_settings: Mutex<Option<matrix_sdk::notification_settings::NotificationSettings>>,
+    /// Cached homeserver upload limit (see `barechat_media_upload_limit`):
+    /// filled only by a successful fetch, `-1` meaning "server has no limit".
+    pub media_upload_limit: Mutex<Option<i32>>,
     /// REQ-E2EE-001: interactive SAS verification state — incoming requests
     /// discovered via the to-device event handler (register_verification_handler)
     /// plus the flow this handle is currently driving, if any.
@@ -817,7 +1062,7 @@ where
 
 /// Record the last FFI error so Dart can surface real failure messages.
 fn set_err(bc: &BareChatClient, e: impl std::fmt::Display) {
-    *bc.last_error.borrow_mut() = e.to_string();
+    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = e.to_string();
 }
 
 fn client_or<'a>(bc: &'a BareChatClient, err: *mut c_char) -> Result<&'a Client, *mut c_char> {
@@ -1057,6 +1302,7 @@ pub async fn make_client(
     // own doc comment for the other half of this fix (routing sends through
     // the now-enabled queue instead of around it).
     client.send_queue().set_enabled(true).await;
+    register_media_redaction_handler(&client, db_path.filter(|p| !p.is_empty()), store_key.copied());
     // REQ-E2EE-007: turn on matrix-sdk's EventCache once per client, so
     // barechat_get_messages/barechat_clear_message_cache have a real,
     // observable local cache to populate/purge (see their own doc
@@ -1554,11 +1800,14 @@ async fn notification_settings_or_init(
     bc: &BareChatClient,
     client: &Client,
 ) -> matrix_sdk::notification_settings::NotificationSettings {
-    if bc.notification_settings.borrow().is_none() {
-        let settings = client.notification_settings().await;
-        *bc.notification_settings.borrow_mut() = Some(settings);
+    // Never hold the guard across an await.
+    let cached = bc.notification_settings.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    if let Some(s) = cached {
+        return s;
     }
-    bc.notification_settings.borrow().as_ref().unwrap().clone()
+    let settings = client.notification_settings().await;
+    let mut slot = bc.notification_settings.lock().unwrap_or_else(|p| p.into_inner());
+    slot.get_or_insert(settings).clone()
 }
 
 // ──────────────── room_to_json ────────────────
@@ -1770,7 +2019,33 @@ pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::Ti
     // room then rendered as "no messages yet" while the server had sent every
     // one of them. `raw_timeline_to_json` already degrades one field at a time,
     // so an event we cannot read whole is still better shown than dropped.
-    Some(timeline_event_json(&raw_str))
+    let mut json = timeline_event_json(&raw_str);
+    if let matrix_sdk_common::deserialized_responses::TimelineEventKind::UnableToDecrypt { utd_info, .. } = &ev.kind {
+        if let Some(obj) = json.as_object_mut() {
+            obj.insert("utd_reason".to_owned(), serde_json::Value::String(utd_reason_label(&utd_info.reason).to_owned()));
+        }
+    }
+    Some(json)
+}
+
+/// Stable, SDK-independent label for why an event could not be decrypted,
+/// emitted as `utd_reason` in the event JSON (Dart never sees SDK enum names):
+/// - `"waiting"`: the room key is merely missing and may still arrive
+///   (`MissingMegolmSession` without a withheld code, `UnknownMegolmMessageIndex`)
+///   -- exactly the SDK's own `is_missing_room_key()`.
+/// - `"unavailable"`: the key will not arrive: the sender withheld it on purpose
+///   (`MissingMegolmSession` with a withheld code: unverified device, not in the
+///   room when sent, blacklisted ...) or the sender's identity is not trusted
+///   (`SenderIdentityNotTrusted`).
+/// - `"unknown"`: anything else (malformed event, MAC failure, unknown reason);
+///   Dart treats it as an absent reason, i.e. the pre-existing text.
+fn utd_reason_label(r: &matrix_sdk_common::deserialized_responses::UnableToDecryptReason) -> &'static str {
+    use matrix_sdk_common::deserialized_responses::UnableToDecryptReason as R;
+    match r {
+        R::MissingMegolmSession { withheld_code: None } | R::UnknownMegolmMessageIndex => "waiting",
+        R::MissingMegolmSession { withheld_code: Some(_) } | R::SenderIdentityNotTrusted(_) => "unavailable",
+        _ => "unknown",
+    }
 }
 
 /// The conversion half of [`timeline_event_to_json`], split out so it can be
@@ -2119,7 +2394,7 @@ mod room_json_encryption_tests {
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_last_error(handle: *mut BareChatClient) -> *mut c_char {
     let bc = unsafe { &*handle };
-    let msg = bc.last_error.borrow().clone();
+    let msg = bc.last_error.lock().unwrap_or_else(|p| p.into_inner()).clone();
     CString::new(msg).unwrap_or_default().into_raw()
 }
 
@@ -2488,6 +2763,7 @@ pub extern "C" fn barechat_init(
                 // `respawn_tasks_for_rooms_with_unsent_requests`), which is
                 // the actual fix for REQ-CHAT-065's "lost on relaunch" half.
                 client.send_queue().set_enabled(true).await;
+                register_media_redaction_handler(&client, Some(path.as_str()), store_key);
                 // REQ-E2EE-001: catch incoming SAS verification requests from
                 // other devices — see register_verification_handler.
                 register_verification_handler(&client, verification);
@@ -2495,6 +2771,13 @@ pub extern "C" fn barechat_init(
             })
         } else { None }
     } else { None };
+    if let Some(p) = &path_opt {
+        // Decrypted-media at-rest hygiene: plaintext working copies never
+        // survive a restart, and legacy plaintext cache files (names that are
+        // not a 64-hex blob name) are removed.
+        remove_all_files(&Path::new(p).join("media_plain"));
+        remove_legacy_plain_cache(&Path::new(p).join("media_cache"));
+    }
     let raw = Box::into_raw(Box::new(BareChatClient {
         rt,
         client,
@@ -2511,6 +2794,7 @@ pub extern "C" fn barechat_init(
         session_listener_task: None,
         session_ended: Arc::new(AtomicBool::new(false)),
         notification_settings: Default::default(),
+        media_upload_limit: Default::default(),
         verification,
         destroyed: AtomicBool::new(false),
     }));
@@ -2567,7 +2851,7 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
         // Box drop below, outside block_on, and a panic during that drop
         // is a panic-in-cleanup, which aborts and which catch_unwind cannot
         // catch.
-        let notification_settings = bc.notification_settings.get_mut().take();
+        let notification_settings = bc.notification_settings.get_mut().unwrap_or_else(|p| p.into_inner()).take();
         let auth_client = bc.auth.lock().ok().and_then(|mut a| a.client.take());
         let verification_state = bc.verification.lock().ok().map(|mut v| {
             (std::mem::take(&mut v.incoming), v.flow.take())
@@ -2985,7 +3269,7 @@ pub extern "C" fn barechat_change_password(
         None => { set_err(bc, "not logged in"); return -1; }
     };
 
-    let res = bc.rt.block_on(async {
+    let res = bc.rt.block_on(tokio::time::timeout(CHANGE_PASSWORD_TIMEOUT, async {
         // First attempt with no auth data. The homeserver always rejects
         // this with a UIAA challenge; its session id is required below.
         match client.account().change_password(&new_p, None).await {
@@ -3001,8 +3285,12 @@ pub extern "C" fn barechat_change_password(
                     .map(|_| ())
             }
         }
-    });
-    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+    }));
+    match res {
+        Ok(Ok(())) => 0,
+        Ok(Err(e)) => { set_err(bc, e); -1 }
+        Err(_) => { set_err(bc, "request timed out"); -1 }
+    }
 }
 
 /// Shared cleanup once an account is genuinely gone server-side — used by
@@ -3219,7 +3507,48 @@ pub extern "C" fn barechat_set_display_name(
 /// 10s, not the 20s discovery uses: this pair renders a field the user is
 /// already looking at, and ten seconds is long enough to cover a slow round
 /// trip while still ending well inside anyone's patience.
+/// Bound for the whole two-step change-password exchange.
+const CHANGE_PASSWORD_TIMEOUT: Duration = Duration::from_secs(20);
 const PROFILE_FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Maps the homeserver's `m.upload.size` (as the SDK reports it) to the FFI
+/// value: bytes clamped to `i32::MAX` (the client caps attachments far below
+/// that anyway), or `-1` when the server states no usable limit.
+fn upload_limit_to_i32(limit: Option<u64>) -> i32 {
+    match limit {
+        Some(n) if n > 0 => n.min(i32::MAX as u64) as i32,
+        _ => -1,
+    }
+}
+
+/// The homeserver's upload size limit in bytes (`m.upload.size` from the media
+/// config), clamped to `i32::MAX`; `-1` when unknown: the server states no
+/// limit, the request failed or it timed out. "Unknown" is not an error, so
+/// `last_error` is never set. A successful answer is cached for the session.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_media_upload_limit(handle: *const BareChatClient) -> i32 {
+    let bc = unsafe { &*handle };
+    // Never hold the guard across an await.
+    let cached = *bc.media_upload_limit.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(v) = cached {
+        return v;
+    }
+    let client = match client_or_int(bc) {
+        Ok(c) => c,
+        Err(_) => return -1,
+    };
+    let result = bc.rt.block_on(async {
+        tokio::time::timeout(PROFILE_FETCH_TIMEOUT, client.load_or_fetch_max_upload_size()).await
+    });
+    match result {
+        Ok(Ok(size)) => {
+            let v = upload_limit_to_i32(Some(u64::from(size)));
+            *bc.media_upload_limit.lock().unwrap_or_else(|p| p.into_inner()) = Some(v);
+            v
+        }
+        _ => -1,
+    }
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_own_display_name(
@@ -3246,7 +3575,7 @@ pub extern "C" fn barechat_get_own_display_name(
                 Ok(name) => {
                     // Success — clear any stale error so the getter can
                     // distinguish "no name set" from "call failed".
-                    *bc.last_error.borrow_mut() = String::new();
+                    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                     to_c_string(name.as_deref().unwrap_or(""))
                 }
                 Err(e) => {
@@ -3259,7 +3588,7 @@ pub extern "C" fn barechat_get_own_display_name(
                     if msg.contains("M_NOT_FOUND")
                         || msg.contains("NotFound")
                         || msg.contains("404") {
-                        *bc.last_error.borrow_mut() = String::new();
+                        *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                         return to_c_string("");
                     }
                     set_err(bc, e);
@@ -3294,7 +3623,7 @@ pub extern "C" fn barechat_get_own_avatar_url(
             };
             match result {
                 Ok(url) => {
-                    *bc.last_error.borrow_mut() = String::new();
+                    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                     to_c_string(url.as_ref().map(|u| u.as_str()).unwrap_or(""))
                 }
                 Err(e) => { set_err(bc, e); to_c_string("") }
@@ -3380,7 +3709,7 @@ pub extern "C" fn barechat_set_own_avatar(
             });
             match res {
                 Ok(_updated) => {
-                    *bc.last_error.borrow_mut() = String::new();
+                    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                     0
                 }
                 Err(e) => { set_err(bc, e); -1 }
@@ -3446,12 +3775,12 @@ pub extern "C" fn barechat_get_profile_field(
             });
             match result {
                 Ok(Some(value)) => {
-                    *bc.last_error.borrow_mut() = String::new();
+                    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                     let json_value = value.value();
                     let text = json_value.as_str().map(|s| s.to_string()).unwrap_or_else(|| json_value.to_string());
                     to_c_string(&text)
                 }
-                Ok(None) => { *bc.last_error.borrow_mut() = String::new(); to_c_string("") }
+                Ok(None) => { *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new(); to_c_string("") }
                 Err(e) => { set_err(bc, e); to_c_string("") }
             }
         }
@@ -3494,11 +3823,15 @@ pub extern "C" fn barechat_list_custom_profile_fields(
     match client_or(bc, to_c_string("[]")) {
         Ok(client) => {
             let result = bc.rt.block_on(async {
-                client.account().fetch_user_profile().await
+                tokio::time::timeout(PROFILE_FETCH_TIMEOUT, client.account().fetch_user_profile()).await
             });
+            let result = match result {
+                Ok(r) => r.map_err(|e| e.to_string()),
+                Err(_) => Err("profile request timed out".to_string()),
+            };
             match result {
                 Ok(profile) => {
-                    *bc.last_error.borrow_mut() = String::new();
+                    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                     let fields: Vec<serde_json::Value> = profile
                         .iter()
                         .filter(|(key, _)| key.as_str() != "avatar_url" && key.as_str() != "displayname")
@@ -3924,6 +4257,11 @@ pub extern "C" fn barechat_sync(
                 let response = client.sync_once(settings).await;
                 match response {
                     Ok(resp) => {
+                        // REQ-E2EE-003: every successful sync round is a chance
+                        // to keep the one-time-key pool refilled (see the
+                        // function's own doc comment for why the send path
+                        // cannot do this instead).
+                        refill_own_one_time_keys(client).await;
                         let next_batch = resp.next_batch.clone();
                         let mut rooms = Vec::new();
                         for (room_id, update) in &resp.rooms.joined {
@@ -4034,6 +4372,44 @@ pub extern "C" fn barechat_sync(
 /// successful response: this timeout is what keeps it from spinning.
 const SYNC_LONG_POLL: Duration = Duration::from_secs(30);
 
+/// Timeline events per room asked for by the first (token-less) sync. One is
+/// enough for the list preview (the latest event); the rest is back-paginated.
+const FIRST_SYNC_TIMELINE_LIMIT: u32 = 1;
+
+/// Filter for the first sync only: small per-room timeline and lazy-loaded
+/// members, so an account with many rooms is not returned whole.
+fn first_sync_filter() -> matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter {
+    use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions, RoomEventFilter, RoomFilter};
+    use matrix_sdk::ruma::UInt;
+    let mut timeline = RoomEventFilter::default();
+    timeline.limit = Some(UInt::from(FIRST_SYNC_TIMELINE_LIMIT));
+    timeline.lazy_load_options = LazyLoadOptions::Enabled { include_redundant_members: false };
+    let mut state = RoomEventFilter::default();
+    state.lazy_load_options = LazyLoadOptions::Enabled { include_redundant_members: false };
+    let mut room = RoomFilter::default();
+    room.timeline = timeline;
+    room.state = state;
+    let mut def = FilterDefinition::default();
+    def.room = room;
+    def.into()
+}
+
+/// Settings for one sync tick: a token continues as before; no token is the
+/// first sync and carries `first_sync_filter()`.
+fn sync_settings_for(token: Option<&str>) -> SyncSettings {
+    let base = SyncSettings::default().timeout(SYNC_LONG_POLL);
+    match (token, sync_filter_for(token)) {
+        (Some(t), _) => base.token(t.to_owned()),
+        (None, Some(f)) => base.filter(f),
+        (None, None) => base,
+    }
+}
+
+/// The filter a sync tick carries: only the first (token-less) one.
+fn sync_filter_for(token: Option<&str>) -> Option<matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter> {
+    if token.is_none() { Some(first_sync_filter()) } else { None }
+}
+
 /// Start (or restart) the background sync loop. Non-blocking — returns
 /// immediately; results are polled via barechat_sync_poll.
 #[unsafe(no_mangle)]
@@ -4066,16 +4442,19 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
         let mut delay = Duration::from_secs(5);
         loop {
-            let settings = match &next {
-                Some(t) => SyncSettings::default().token(t.clone()).timeout(SYNC_LONG_POLL),
-                None => SyncSettings::default().timeout(SYNC_LONG_POLL),
-            };
+            let settings = sync_settings_for(next.as_deref());
             let resp = client.sync_once(settings).await;
             let mut payload: Option<String> = None;
             let mut nb: Option<String> = None;
             match resp {
                 Ok(resp) => {
                     delay = Duration::from_secs(5);
+                    // REQ-E2EE-003: keep the one-time-key pool refilled on
+                    // every successful sync round (see refill_own_one_time_keys'
+                    // own doc comment; the background loop is the app's steady
+                    // state, so this is where a long-lived session heals its
+                    // pool).
+                    refill_own_one_time_keys(&client).await;
                     nb = Some(resp.next_batch.clone());
                     // REQ-CHAT-064 fix: a successful sync tick is this app's
                     // own "we're online" signal. matrix-sdk's SendQueue does
@@ -4855,7 +5234,7 @@ pub extern "C" fn barechat_send_message(
     // which is how a caller re-discovers a queued message after reopening
     // the room or restarting the app, since it's no longer relying on this
     // call's return value alone).
-    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked_with_outbox(bc.db_path.as_deref(), &room, val));
+    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked_with_outbox(bc.db_path.as_deref(), bc.store_key.as_ref(), &room, val));
 
 
     match result {
@@ -4915,8 +5294,9 @@ pub extern "C" fn barechat_send_message_start(
         Err(e) => { set_err(bc, e); return -1; }
     };
     let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
     spawn_async_job(bc, &op_name, async move {
-        match send_text_message_checked_with_outbox(db_path.as_deref(), &room, val).await? {
+        match send_text_message_checked_with_outbox(db_path.as_deref(), store_key.as_ref(), &room, val).await? {
             SendOutcome::Sent(event_id) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
             SendOutcome::Queued(txn_id) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
         }
@@ -5047,22 +5427,33 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_
     }
 }
 
-/// Send with a synchronous outbox record.
+/// Send with a synchronous outbox record. `key` is the store's at-rest key:
+/// the outbox body is stored encrypted when one is in play, plaintext
+/// otherwise (see [outbox_insert_with_key]).
 pub async fn send_text_message_checked_with_outbox(
     db_path: Option<&str>,
+    key: Option<&[u8; 32]>,
     room: &Room,
     val: serde_json::Value,
 ) -> Result<SendOutcome, String> {
     let txn_owned = ruma_common::TransactionId::new().to_owned();
     let txn_str = txn_owned.to_string();
     if let Some(db) = db_path {
-        let _ = outbox_insert(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str));
+        let _ = outbox_insert_with_key(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key);
     }
     let res = send_text_message_checked(room, val, Some(txn_owned)).await;
     if let Ok(SendOutcome::Sent(_)) = &res {
         if let Some(db) = db_path {
             let _ = outbox_delete(db, &txn_str);
         }
+    }
+    // Queued: the request is already persisted in matrix-sdk's send queue,
+    // which delivers this exact transaction by itself once re-enabled. The
+    // outbox row exists only to cover the window before the queue accepted
+    // the send; keeping it would let [flush_outbox] enqueue a second copy
+    // after the queue has already delivered the first.
+    if let (Ok(SendOutcome::Queued(_)), Some(db)) = (&res, db_path) {
+        let _ = outbox_delete(db, &txn_str);
     }
     res
 }
@@ -5239,7 +5630,7 @@ pub extern "C" fn barechat_send_media(
         Ok(a) => a,
         Err(e) => return err_json(&e),
     };
-    match bc.rt.block_on(run_media_send(room, args)) {
+    match bc.rt.block_on(run_media_send(room, args, MEDIA_SEND_WAIT, Duration::ZERO)) {
         Ok(o) => to_c_string(&media_outcome_json(o)),
         Err(e) => { set_err(bc, &e); err_json(&e) }
     }
@@ -5294,8 +5685,9 @@ pub extern "C" fn barechat_send_media_start(
         Ok(a) => a,
         Err(e) => return start_failed_job(bc, &op_name, e),
     };
+    let (wait, pause) = media_send_limits(&op_name);
     spawn_async_job(bc, &op_name, async move {
-        run_media_send(room, args).await.map(media_outcome_json)
+        run_media_send(room, args, wait, pause).await.map(media_outcome_json)
     })
 }
 
@@ -5402,10 +5794,29 @@ fn prepare_media_send(
     Ok(MediaSendArgs { fname, mime, data: data_vec, config })
 }
 
+/// Bound of the wait for a media send to be confirmed.
+const MEDIA_SEND_WAIT: Duration = Duration::from_secs(20);
+/// Test-only per-op override: (wait ms, setup pause ms), keyed by op name so
+/// concurrent tests do not see each other's values.
+#[cfg(test)]
+static MEDIA_TEST_OVERRIDE: std::sync::Mutex<Vec<(String, u64, u64)>> = std::sync::Mutex::new(Vec::new());
+fn media_send_limits(_op: &str) -> (Duration, Duration) {
+    #[cfg(test)]
+    if let Some((_, w, p)) = MEDIA_TEST_OVERRIDE.lock().unwrap().iter().find(|(o, _, _)| o == _op) {
+        return (Duration::from_millis(*w), Duration::from_millis(*p));
+    }
+    (MEDIA_SEND_WAIT, Duration::ZERO)
+}
+
 /// The durable send-queue upload plus bounded (20 s) wait, as an async fn so
 /// the blocking call can `block_on` it and the `_start` twin can spawn it.
-async fn run_media_send(room: Room, args: MediaSendArgs) -> Result<MediaSendOutcome, String> {
+async fn run_media_send(room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration) -> Result<MediaSendOutcome, String> {
     let MediaSendArgs { fname, mime, data: data_vec, config } = args;
+    // The 20 s bound is for the whole call: measured from here, not from after
+    // the setup below, so a slow setup (device refresh, queue subscribe, local
+    // cache write) cannot push the result past the caller's own 20 s window.
+    let deadline = tokio::time::Instant::now() + wait;
+    if !setup_pause.is_zero() { tokio::time::sleep(setup_pause).await; }
         // REQ-E2EE-016: same "make sure device lists are fresh before
         // queueing" fix barechat_send_message already applies — now via the
         // local-only encryption_state() check (see ensure_recipient_devices_
@@ -5443,7 +5854,6 @@ async fn run_media_send(room: Room, args: MediaSendArgs) -> Result<MediaSendOutc
         // it via `ReplacedLocalEvent` BEFORE the final `SentEvent` — captured
         // here so it can be handed back alongside the event id.
         let mut latest_content: Option<serde_json::Value> = None;
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
         loop {
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
             if remaining.is_zero() {
@@ -5984,28 +6394,95 @@ pub extern "C" fn barechat_create_room(
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, "create_room", async move {
-        let mut req = create_room::v3::Request::new();
-        req.name = name_str;
-        req.topic = topic_str;
-        req.is_direct = is_dm != 0;
-        req.invite = invitees;
-        if is_dm != 0 {
-            req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
-        }
-        let response = client.create_room(req).await.map_err(|e| e.to_string())?;
-        // REQ-E2EE-005: "encrypt new DMs/rooms by default" setting. Enabled
-        // directly on the `Room` handle `create_room()` itself returns —
-        // the exact same pattern ensure_story_room_impl (below) already uses
-        // to guarantee a room is encrypted before anything is ever posted to
-        // it — rather than a separate follow-up barechat_enable_encryption
-        // call keyed off room_id, which goes through room_or_int's
-        // client.get_room() lookup and could race a brand-new room that the
-        // local sync loop hasn't observed yet.
-        if encrypt {
-            response.enable_encryption().await.map_err(|e| e.to_string())?;
-        }
-        Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
+        create_room_impl(&client, name_str, topic_str, is_dm != 0, invitees, encrypt, CREATE_ROOM_TIMEOUT)
+            .await
+            .map(|room_id| serde_json::json!({"room_id": room_id}).to_string())
     })
+}
+
+/// createRoom is the one request that is not retried and whose reply can be
+/// lost while the server still acts on it, so it gets a longer budget than
+/// the SDK's 30 s default (a loaded homeserver routinely exceeds that).
+const CREATE_ROOM_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Builds the single createRoom request: name, topic and (when wanted) the
+/// m.room.encryption state all travel as part of the creation, so the server
+/// applies them atomically and there is no second step to lose.
+fn build_create_room_request(
+    name: Option<String>,
+    topic: Option<String>,
+    is_dm: bool,
+    invitees: Vec<OwnedUserId>,
+    encrypt: bool,
+) -> Result<create_room::v3::Request, String> {
+    let mut req = create_room::v3::Request::new();
+    req.name = name;
+    req.topic = topic;
+    req.is_direct = is_dm;
+    req.invite = invitees;
+    if is_dm {
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+    }
+    if encrypt {
+        let content = ruma::events::room::encryption::RoomEncryptionEventContent::with_recommended_defaults();
+        let ev = ruma::events::InitialStateEvent::new(ruma::events::EmptyStateKey, content);
+        req.initial_state = vec![ruma::serde::Raw::new(&ev).map_err(|e| e.to_string())?.cast_unchecked()];
+    }
+    Ok(req)
+}
+
+async fn create_room_impl(
+    client: &Client,
+    name: Option<String>,
+    topic: Option<String>,
+    is_dm: bool,
+    invitees: Vec<OwnedUserId>,
+    encrypt: bool,
+    timeout: std::time::Duration,
+) -> Result<String, String> {
+    let before: std::collections::HashSet<matrix_sdk::ruma::OwnedRoomId> =
+        client.rooms().iter().map(|r| r.room_id().to_owned()).collect();
+    let req = build_create_room_request(name.clone(), topic, is_dm, invitees.clone(), encrypt)?;
+    let sent = client
+        .send(req)
+        .with_request_config(matrix_sdk::config::RequestConfig::new().timeout(timeout))
+        .await;
+    match sent {
+        Ok(response) => {
+            if is_dm && !invitees.is_empty() {
+                if let Err(e) = client.account().mark_as_dm(&response.room_id, invitees.as_slice()).await {
+                    tracing::error!("Failed to mark room as DM: {e}");
+                }
+            }
+            Ok(response.room_id.to_string())
+        }
+        Err(e) => {
+            // The reply may have been lost while the server created the room.
+            // Never re-send createRoom (not idempotent): look at what sync
+            // reports instead, and only accept a brand-new joined room that
+            // carries the requested name (and encryption, when requested).
+            if let Some(want) = name.as_deref() {
+                // The app's own sync loop delivers the room; never start a
+                // second concurrent sync here (races the since-token and the
+                // to-device/E2EE events). Poll what it has delivered.
+                let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+                loop {
+                    for r in client.joined_rooms() {
+                        if before.contains(r.room_id()) || r.name().as_deref() != Some(want) { continue; }
+                        if encrypt && !matches!(r.encryption_state(), matrix_sdk::EncryptionState::Encrypted) {
+                            return Err(format!(
+                                "the room \"{want}\" was created but is not encrypted; leave it and create it again ({e})"
+                            ));
+                        }
+                        return Ok(r.room_id().to_string());
+                    }
+                    if tokio::time::Instant::now() >= deadline { break; }
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            }
+            Err(e.to_string())
+        }
+    }
 }
 
 // ──────────────── join room ────────────────
@@ -6455,13 +6932,30 @@ pub extern "C" fn barechat_decrypt_media(
     let file_str = ffi_core::cstr_arg!(bc, file_json).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
     let cache_dir = media_cache_dir(bc);
+    let archive_dir = media_archive_dir(bc);
+    let archive_key = media_archive_key(bc);
+    let plain_dir = media_plain_dir(bc);
+    // Optional room attribution (index for forget-room erase); not part of EncryptedFile.
+    let room_hint: Option<String> = serde_json::from_str::<serde_json::Value>(&file_str)
+        .ok()
+        .and_then(|v| v.get("room_id").and_then(|r| r.as_str()).map(str::to_owned));
+
+    // Event attribution: explicit "event_id" or the job id's event prefix.
+    let event_hint: Option<String> = serde_json::from_str::<serde_json::Value>(&file_str)
+        .ok()
+        .and_then(|v| v.get("event_id").and_then(|r| r.as_str()).map(str::to_owned))
+        .or_else(|| job.split(':').next().filter(|e| e.starts_with('$')).map(str::to_owned));
 
     let op = format!("decrypt_media:{}", job);
     spawn_async_job(bc, &op, async move {
         let file: EncryptedFile = serde_json::from_str(&file_str).map_err(|e| e.to_string())?;
-        let cache_path = cache_dir.join(sanitize_cache_key(file.url.as_str()));
-        if cache_path.is_file() {
-            return Ok(serde_json::json!({"path": cache_path.to_string_lossy()}).to_string());
+        let key = archive_key.ok_or_else(|| "no media key".to_string())?;
+        let dirs = MediaDirs { cache: cache_dir, archive: archive_dir, plain: plain_dir };
+        let room_id = room_hint.as_deref();
+        let url = file.url.to_string();
+        if let Some(p) = media_cached_path(&dirs, &key, &url) {
+            index_existing_media(&dirs, &key, &url, room_id, event_hint.as_deref());
+            return Ok(serde_json::json!({"path": p.to_string_lossy()}).to_string());
         }
 
         let ciphertext = fetch_media_bytes(&client, file.url.as_str()).await?;
@@ -6470,14 +6964,14 @@ pub extern "C" fn barechat_decrypt_media(
         let mut decryptor = AttachmentDecryptor::new(&mut cursor, info).map_err(|e| e.to_string())?;
         let mut plaintext = Vec::new();
         decryptor.read_to_end(&mut plaintext).map_err(|e| e.to_string())?;
-        std::fs::write(&cache_path, &plaintext).map_err(|e| e.to_string())?;
+        let cache_path = store_decrypted_media_for(&dirs, &key, &url, room_id, event_hint.as_deref(), &plaintext)?;
         // REQ-PLAT-026: this cache directory otherwise grows without bound
         // for the lifetime of the account — every attachment ever opened
         // stayed decrypted on disk forever, with no eviction of any kind.
         // Cap it after every new write, so ordinary use naturally keeps it
         // bounded instead of only shrinking via the explicit "Clear cache"
         // action below.
-        enforce_media_cache_cap(&cache_dir, MEDIA_CACHE_MAX_BYTES);
+        enforce_media_cache_cap(&dirs.cache, MEDIA_CACHE_MAX_BYTES);
         Ok(serde_json::json!({"path": cache_path.to_string_lossy()}).to_string())
     })
 }
@@ -6565,16 +7059,7 @@ pub extern "C" fn barechat_media_cache_size(handle: *mut BareChatClient) -> i32 
 pub extern "C" fn barechat_clear_media_cache(handle: *mut BareChatClient) -> i32 {
     let bc = unsafe { &*handle };
     let dir = media_cache_dir(bc);
-    let mut freed: u64 = 0;
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            if let Ok(meta) = entry.metadata() {
-                if meta.is_file() && std::fs::remove_file(entry.path()).is_ok() {
-                    freed += meta.len();
-                }
-            }
-        }
-    }
+    let freed = remove_all_files(&dir) + wipe_plain_dir(&media_plain_dir(bc));
     freed.min(i32::MAX as u64) as i32
 }
 
@@ -6604,7 +7089,15 @@ pub extern "C" fn barechat_prune_media_cache(
 ) -> i32 {
     let bc = unsafe { &mut *handle };
     let dir = media_cache_dir(bc);
-    let entries = match std::fs::read_dir(&dir) {
+    prune_media_cache_dir(&dir, max_age_secs, max_total_mb)
+}
+
+/// The body of [barechat_prune_media_cache], split out so it can be tested
+/// against a plain directory. It only ever looks at `dir` (the cache); the
+/// permanent archive lives in a sibling directory ([media_archive_dir]) that
+/// this function is never given.
+fn prune_media_cache_dir(dir: &Path, max_age_secs: i32, max_total_mb: i32) -> i32 {
+    let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
         Err(_) => return -1,
     };
@@ -6649,6 +7142,434 @@ pub extern "C" fn barechat_prune_media_cache(
 
     removed
 }
+
+// ---------------------------------------------------------------------------
+// Permanent encrypted media archive (docs/adr-local-history.md, D6/D7).
+//
+// Separate from the cache above: a sibling directory `media_archive` that
+// enforce_media_cache_cap, prune_media_cache_dir and barechat_clear_media_cache
+// are never pointed at. Only barechat_delete_media_archive removes files
+// from it. Each file is `nonce(12) || ChaCha20-Poly1305(plaintext)` under a
+// 32-byte key; the file name is the hex SHA-256 of the entry's key string.
+// ---------------------------------------------------------------------------
+
+
+/// The three on-disk media locations of one account.
+struct MediaDirs {
+    cache: std::path::PathBuf,
+    archive: std::path::PathBuf,
+    /// Plaintext working copies for consumers that need a file path.
+    plain: std::path::PathBuf,
+}
+
+fn media_plain_dir(bc: &BareChatClient) -> std::path::PathBuf {
+    let dir = match &bc.db_path {
+        Some(p) => Path::new(p).join("media_plain"),
+        None => std::env::temp_dir().join("barechat_media_plain"),
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// Decrypted media never rests as plaintext: `dirs.cache` and `dirs.archive`
+/// hold only ChaCha20-Poly1305 blobs under the store-derived key (the archive
+/// format). A plaintext working copy exists in `dirs.plain` only because the
+/// Dart consumers (video player, share, open-with) need a file path; that
+/// directory is wiped at every client init and by the clear-cache action.
+fn media_cached_path(dirs: &MediaDirs, key: &[u8; 32], url: &str) -> Option<std::path::PathBuf> {
+    let p = dirs.plain.join(sanitize_cache_key(url));
+    if p.is_file() { return Some(p); }
+    let plain = match archive_get(&dirs.cache, key, url) {
+        Some(b) => b,
+        None => {
+            let b = archive_get(&dirs.archive, key, url)?;
+            let _ = archive_put(&dirs.cache, key, url, &b);
+            b
+        }
+    };
+    std::fs::create_dir_all(&dirs.plain).ok()?;
+    std::fs::write(&p, &plain).ok()?;
+    Some(p)
+}
+
+fn media_room_index_key(room: &str) -> String { format!("roomidx:{}", room) }
+
+/// Serialises room-index read-modify-write cycles.
+static MEDIA_INDEX_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn media_event_index_key(event: &str) -> String { format!("evidx:{}", event) }
+fn media_url_index_key(url: &str) -> String { format!("urlidx:{}", url) }
+
+fn index_load(dirs: &MediaDirs, key: &[u8; 32], ik: &str) -> Vec<String> {
+    archive_get(&dirs.archive, key, ik)
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Persists an index list; an empty list removes the entry. Callers hold MEDIA_INDEX_LOCK.
+fn index_save(dirs: &MediaDirs, key: &[u8; 32], ik: &str, list: &[String]) {
+    if list.is_empty() {
+        let _ = std::fs::remove_file(dirs.archive.join(archive_file_name(ik)));
+    } else if let Ok(b) = serde_json::to_vec(list) {
+        let _ = archive_put(&dirs.archive, key, ik, &b);
+    }
+}
+
+fn index_add(dirs: &MediaDirs, key: &[u8; 32], ik: &str, item: &str) {
+    let mut l = index_load(dirs, key, ik);
+    if !l.iter().any(|u| u == item) {
+        l.push(item.to_string());
+        index_save(dirs, key, ik, &l);
+    }
+}
+
+fn store_decrypted_media(dirs: &MediaDirs, key: &[u8; 32], url: &str, room: Option<&str>, plain: &[u8]) -> Result<std::path::PathBuf, String> {
+    store_decrypted_media_for(dirs, key, url, room, None, plain)
+}
+
+/// Stores the decrypted media and records it in the persistent encrypted
+/// indexes: room -> urls, event -> urls and url -> the index entries holding
+/// it (so an erase keeps every index in sync).
+fn store_decrypted_media_for(dirs: &MediaDirs, key: &[u8; 32], url: &str, room: Option<&str>, event: Option<&str>, plain: &[u8]) -> Result<std::path::PathBuf, String> {
+    archive_put(&dirs.cache, key, url, plain)?;
+    let _ = archive_put(&dirs.archive, key, url, plain);
+    let room = room.filter(|r| !r.is_empty());
+    let event = event.filter(|e| !e.is_empty());
+    if room.is_some() || event.is_some() {
+        let _g = MEDIA_INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let uk = media_url_index_key(url);
+        if let Some(r) = room {
+            let ik = media_room_index_key(r);
+            index_add(dirs, key, &ik, url);
+            index_add(dirs, key, &uk, &ik);
+        }
+        if let Some(e) = event {
+            let ik = media_event_index_key(e);
+            index_add(dirs, key, &ik, url);
+            index_add(dirs, key, &uk, &ik);
+        }
+    }
+    std::fs::create_dir_all(&dirs.plain).map_err(|e| e.to_string())?;
+    let p = dirs.plain.join(sanitize_cache_key(url));
+    std::fs::write(&p, plain).map_err(|e| e.to_string())?;
+    Ok(p)
+}
+
+/// Attributes already-cached media to a room/event (an open from outside the
+/// chat view may be the first call that knows them).
+fn index_existing_media(dirs: &MediaDirs, key: &[u8; 32], url: &str, room: Option<&str>, event: Option<&str>) {
+    let _g = MEDIA_INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let uk = media_url_index_key(url);
+    for ik in [room.filter(|r| !r.is_empty()).map(media_room_index_key), event.filter(|e| !e.is_empty()).map(media_event_index_key)].into_iter().flatten() {
+        index_add(dirs, key, &ik, url);
+        index_add(dirs, key, &uk, &ik);
+    }
+}
+
+/// Deletes the cache blob, archive blob and plaintext working copy of each
+/// url and drops it from every index. Caller holds MEDIA_INDEX_LOCK.
+/// Returns how many urls had anything removed.
+fn erase_media_urls_locked(dirs: &MediaDirs, key: &[u8; 32], urls: &[String]) -> usize {
+    let mut n = 0;
+    for u in urls {
+        let mut any = false;
+        let uk = media_url_index_key(u);
+        for ik in index_load(dirs, key, &uk) {
+            let rest: Vec<String> = index_load(dirs, key, &ik).into_iter().filter(|x| x != u).collect();
+            index_save(dirs, key, &ik, &rest);
+        }
+        index_save(dirs, key, &uk, &[]);
+        for p in [
+            dirs.cache.join(archive_file_name(u)),
+            dirs.archive.join(archive_file_name(u)),
+            dirs.plain.join(sanitize_cache_key(u)),
+        ] {
+            if std::fs::remove_file(&p).is_ok() { any = true; }
+        }
+        if any { n += 1; }
+    }
+    n
+}
+
+fn erase_media_urls(dirs: &MediaDirs, key: &[u8; 32], urls: &[String]) -> usize {
+    let _g = MEDIA_INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    erase_media_urls_locked(dirs, key, urls)
+}
+
+/// Erases every indexed media of `room`, then the index entry itself.
+fn erase_room_media(dirs: &MediaDirs, key: &[u8; 32], room: &str) -> usize {
+    let _g = MEDIA_INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let ik = media_room_index_key(room);
+    let urls = index_load(dirs, key, &ik);
+    let n = erase_media_urls_locked(dirs, key, &urls);
+    index_save(dirs, key, &ik, &[]);
+    n
+}
+
+/// Erases every indexed media of one event (used when it is redacted).
+fn erase_event_media(dirs: &MediaDirs, key: &[u8; 32], event: &str) -> usize {
+    let _g = MEDIA_INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let ik = media_event_index_key(event);
+    let urls = index_load(dirs, key, &ik);
+    let n = erase_media_urls_locked(dirs, key, &urls);
+    index_save(dirs, key, &ik, &[]);
+    n
+}
+
+/// Reads one raw sync timeline event; when it is a redaction (or an event
+/// already carrying `redacted_because`) erases the target's indexed media.
+/// Works from disk state only, so it also applies redactions that arrive in
+/// the first sync after the app was closed.
+fn erase_media_for_raw_event(dirs: &MediaDirs, key: &[u8; 32], raw: &str) -> usize {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(raw) else { return 0 };
+    let target = if v["type"] == "m.room.redaction" {
+        v["redacts"].as_str().or_else(|| v["content"]["redacts"].as_str()).map(str::to_owned)
+    } else if v["unsigned"].get("redacted_because").is_some() {
+        v["event_id"].as_str().map(str::to_owned)
+    } else { None };
+    match target { Some(t) if !t.is_empty() => erase_event_media(dirs, key, &t), _ => 0 }
+}
+
+/// Paths and key of an account's media store without a live handle.
+fn media_store_for(db_path: Option<&str>, store_key: Option<[u8; 32]>) -> Option<(MediaDirs, [u8; 32])> {
+    let base = db_path.map(|p| Path::new(p).to_path_buf());
+    let sub = |n: &str, t: &str| match &base { Some(b) => b.join(n), None => std::env::temp_dir().join(t) };
+    let dirs = MediaDirs {
+        cache: sub("media_cache", "barechat_media_cache"),
+        archive: sub("media_archive", "barechat_media_archive"),
+        plain: sub("media_plain", "barechat_media_plain"),
+    };
+    let key = match store_key {
+        Some(k) => k,
+        None => archive_key_from_file(&base.unwrap_or_else(std::env::temp_dir).join("media_archive.key"))?,
+    };
+    Some((dirs, key))
+}
+
+/// Every timeline event of every sync (including the first one after the app
+/// was closed) is checked for redactions of indexed media.
+fn register_media_redaction_handler(client: &Client, db_path: Option<&str>, store_key: Option<[u8; 32]>) {
+    let db = db_path.map(str::to_owned);
+    client.add_event_handler(move |raw: matrix_sdk::ruma::serde::Raw<matrix_sdk::ruma::events::AnySyncTimelineEvent>| {
+        let db = db.clone();
+        async move {
+            if let Some((dirs, key)) = media_store_for(db.as_deref(), store_key) {
+                erase_media_for_raw_event(&dirs, &key, raw.json().get());
+            }
+        }
+    });
+}
+
+fn remove_legacy_plain_cache(dir: &Path) {
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let blob = name.len() == 64 && name.chars().all(|c| c.is_ascii_hexdigit());
+            if !blob && e.path().is_file() { let _ = std::fs::remove_file(e.path()); }
+        }
+    }
+}
+
+fn wipe_plain_dir(dir: &Path) -> u64 { remove_all_files(dir) }
+
+fn media_dirs(bc: &BareChatClient) -> MediaDirs {
+    MediaDirs { cache: media_cache_dir(bc), archive: media_archive_dir(bc), plain: media_plain_dir(bc) }
+}
+
+/// Dart: removes cache, archive and plaintext copies of the given mxc urls
+/// (JSON array) — called where a message is erased locally. Returns the count.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_erase_media(handle: *mut BareChatClient, urls_json: *const c_char) -> i32 {
+    if handle.is_null() || urls_json.is_null() { return -1; }
+    let bc = unsafe { &*handle };
+    let urls: Vec<String> = match serde_json::from_str(unsafe { cstr(urls_json) }) { Ok(u) => u, Err(_) => return -1 };
+    let Some(key) = media_archive_key(bc) else { return -1 };
+    erase_media_urls(&media_dirs(bc), &key, &urls) as i32
+}
+
+/// Dart: removes every media of a forgotten room. Returns the count.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_erase_room_media(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
+    if handle.is_null() || room_id.is_null() { return -1; }
+    let bc = unsafe { &*handle };
+    let Some(key) = media_archive_key(bc) else { return -1 };
+    erase_room_media(&media_dirs(bc), &key, unsafe { cstr(room_id) }) as i32
+}
+
+
+fn media_archive_dir(bc: &BareChatClient) -> std::path::PathBuf {
+    let dir = match &bc.db_path {
+        Some(p) => Path::new(p).join("media_archive"),
+        None => std::env::temp_dir().join("barechat_media_archive"),
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// The archive key: the store key when the account has one, otherwise a random
+/// key kept in `media_archive.key` next to the store (created on first use).
+fn media_archive_key(bc: &BareChatClient) -> Option<[u8; 32]> {
+    if let Some(k) = bc.store_key {
+        return Some(k);
+    }
+    let base = match &bc.db_path {
+        Some(p) => Path::new(p).to_path_buf(),
+        None => std::env::temp_dir(),
+    };
+    archive_key_from_file(&base.join("media_archive.key"))
+}
+
+fn archive_key_from_file(path: &Path) -> Option<[u8; 32]> {
+    if let Ok(bytes) = std::fs::read(path) {
+        if let Ok(k) = <[u8; 32]>::try_from(bytes.as_slice()) {
+            return Some(k);
+        }
+    }
+    use chacha20poly1305::aead::{rand_core::RngCore, OsRng};
+    let mut k = [0u8; 32];
+    OsRng.fill_bytes(&mut k);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(path, k).ok()?;
+    Some(k)
+}
+
+fn archive_file_name(entry_key: &str) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(entry_key.as_bytes());
+    digest.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+fn archive_put(dir: &Path, key: &[u8; 32], entry_key: &str, plaintext: &[u8]) -> Result<(), String> {
+    use chacha20poly1305::{aead::{Aead, AeadCore, KeyInit, OsRng}, ChaCha20Poly1305, Key};
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let ct = cipher.encrypt(&nonce, plaintext).map_err(|_| "archive encryption failed".to_string())?;
+    let mut out = nonce.to_vec();
+    out.extend_from_slice(&ct);
+    std::fs::write(dir.join(archive_file_name(entry_key)), out).map_err(|e| e.to_string())
+}
+
+fn archive_get(dir: &Path, key: &[u8; 32], entry_key: &str) -> Option<Vec<u8>> {
+    use chacha20poly1305::{aead::{Aead, KeyInit}, ChaCha20Poly1305, Key, Nonce};
+    let data = std::fs::read(dir.join(archive_file_name(entry_key))).ok()?;
+    if data.len() < 12 { return None; }
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    cipher.decrypt(Nonce::from_slice(&data[..12]), &data[12..]).ok()
+}
+
+/// Removes every archive file; returns bytes freed. The only deleter.
+fn archive_delete_all(dir: &Path) -> u64 {
+    remove_all_files(dir)
+}
+
+fn remove_all_files(dir: &Path) -> u64 {
+    let mut freed = 0u64;
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            if let Ok(meta) = entry.metadata() {
+                if meta.is_file() && std::fs::remove_file(entry.path()).is_ok() {
+                    freed += meta.len();
+                }
+            }
+        }
+    }
+    freed
+}
+
+/// Archives `len` bytes at `data` (an attachment the user sent) under its own
+/// content hash. Returns 0 on success, -1 on failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_archive_sent_media(
+    handle: *mut BareChatClient,
+    data: *const u8,
+    len: i32,
+) -> i32 {
+    if handle.is_null() || data.is_null() || len < 0 { return -1; }
+    let bc = unsafe { &*handle };
+    let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) };
+    let Some(key) = media_archive_key(bc) else { return -1 };
+    use sha2::Digest;
+    let hash: String = sha2::Sha256::digest(bytes).iter().map(|b| format!("{:02x}", b)).collect();
+    match archive_put(&media_archive_dir(bc), &key, &format!("sent:{}", hash), bytes) {
+        Ok(()) => 0,
+        Err(_) => -1,
+    }
+}
+
+/// Size of the permanent archive in KiB (the archive is not capped, so bytes
+/// would overflow i32 at 2 GiB; KiB reaches 2 TiB).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_media_archive_size(handle: *mut BareChatClient) -> i32 {
+    if handle.is_null() { return 0; }
+    let bc = unsafe { &*handle };
+    (media_cache_total_size(&media_archive_dir(bc)) / 1024).min(i32::MAX as u64) as i32
+}
+
+/// The explicit owner delete action: removes the whole archive, returns KiB freed.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_delete_media_archive(handle: *mut BareChatClient) -> i32 {
+    if handle.is_null() { return 0; }
+    let bc = unsafe { &*handle };
+    (archive_delete_all(&media_archive_dir(bc)) / 1024).min(i32::MAX as u64) as i32
+}
+
+#[cfg(test)]
+mod media_archive_tests {
+    use super::*;
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("arch_t_{}_{}", name, std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn archive_roundtrips_and_is_not_plaintext() {
+        let d = tmp("rt");
+        let key = [7u8; 32];
+        let plain = b"original bytes with EXIF".to_vec();
+        archive_put(&d, &key, "mxc://x/y", &plain).unwrap();
+        assert_eq!(archive_get(&d, &key, "mxc://x/y").unwrap(), plain);
+        assert!(archive_get(&d, &[8u8; 32], "mxc://x/y").is_none());
+        let raw = std::fs::read(d.join(archive_file_name("mxc://x/y"))).unwrap();
+        assert!(!raw.windows(plain.len()).any(|w| w == &plain[..]));
+    }
+
+    #[test]
+    fn archive_survives_cache_eviction_purge_and_clear() {
+        let base = tmp("surv");
+        let cache = base.join("media_cache");
+        let arch = base.join("media_archive");
+        std::fs::create_dir_all(&cache).unwrap();
+        let key = [1u8; 32];
+        archive_put(&arch, &key, "mxc://a/b", &vec![5u8; 4096]).unwrap();
+        for n in 0..3 { std::fs::write(cache.join(format!("c{n}")), vec![0u8; 4096]).unwrap(); }
+        let before = media_cache_total_size(&arch);
+        assert!(before > 0);
+
+        enforce_media_cache_cap(&cache, 0);
+        assert_eq!(media_cache_total_size(&cache), 0, "cache eviction ran");
+        assert_eq!(media_cache_total_size(&arch), before);
+
+        std::fs::write(cache.join("c9"), vec![0u8; 10]).unwrap();
+        // startup purge: age 1s + size cap
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        assert_eq!(prune_media_cache_dir(&cache, 1, 0), 1, "purge ran");
+        assert_eq!(media_cache_total_size(&arch), before);
+
+        std::fs::write(cache.join("c8"), vec![0u8; 10]).unwrap();
+        assert_eq!(remove_all_files(&cache), 10, "clear ran");
+        assert_eq!(archive_get(&arch, &key, "mxc://a/b").unwrap().len(), 4096);
+
+        assert!(archive_delete_all(&arch) > 0);
+        assert!(archive_get(&arch, &key, "mxc://a/b").is_none());
+    }
+}
+
 
 #[cfg(test)]
 mod media_cache_cap_tests {
@@ -13096,6 +14017,10 @@ mod sync_truncation_ffi_tests {
     static MOCK_UPLOAD_BODIES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
     /// (path, body) of every `PUT .../send/...` the `realistic` mock received.
     static MOCK_SEND_PUTS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+    /// While true, the `realistic` mock answers every `PUT .../send/...` for a
+    /// room named `!offline...` with a 502 (a recoverable "network is down").
+    static MOCK_SEND_ACCEPTED: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+    static MOCK_SEND_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
     async fn serve_mock_inner(listener: TcpListener, sync_body: Arc<str>, send_delay: std::time::Duration, realistic: bool, second_sync: Option<Arc<str>>) {
         loop {
@@ -13156,7 +14081,21 @@ mod sync_truncation_ffi_tests {
                             MOCK_SEND_PUTS.lock().unwrap().push((path.clone(), req_body.clone()));
                         }
                         if is_upload {
-                            MOCK_UPLOAD_BODIES.lock().unwrap().push(req_body);
+                            MOCK_UPLOAD_BODIES.lock().unwrap().push(req_body.clone());
+                        }
+                        if req_method == "PUT" && path.contains("/send/") && path.contains("!offline")
+                            && MOCK_SEND_DOWN.load(std::sync::atomic::Ordering::SeqCst)
+                        {
+                            let b = "{\"errcode\":\"M_UNKNOWN\",\"error\":\"down\"}";
+                            let response = format!(
+                                "HTTP/1.1 502 Bad Gateway\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{b}",
+                                b.len()
+                            );
+                            if socket.write_all(response.as_bytes()).await.is_err() { return; }
+                            continue;
+                        }
+                        if req_method == "PUT" && path.contains("/send/") {
+                            MOCK_SEND_ACCEPTED.lock().unwrap().push((path.clone(), req_body.clone()));
                         }
                         tokio::time::sleep(send_delay).await;
                         let body: String = if is_upload {
@@ -13474,6 +14413,60 @@ mod sync_truncation_ffi_tests {
         v
     }
 
+    async fn run_slow_start_case_timed(tag: &str, start: impl FnOnce(usize, &CStr, &CStr) -> i32) -> (serde_json::Value, std::time::Duration) {
+        init_logging();
+        let room_id_str = "!slowsend:localhost";
+        let delay = std::time::Duration::from_secs(4);
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_send(listener, truncation_sync_body(room_id_str), delay));
+
+        let store = temp_store_dir(tag);
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+        tokio::task::spawn_blocking(move || {
+            let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        })
+        .await
+        .unwrap();
+
+        let room_c = CString::new(room_id_str).unwrap();
+        let op_c = CString::new(format!("{tag}:test")).unwrap();
+
+        let t0 = std::time::Instant::now();
+        let rc = start(handle_addr, room_c.as_c_str(), op_c.as_c_str());
+        let returned_in = t0.elapsed();
+        assert_eq!(rc, 0, "{tag}: start must accept the send");
+        assert!(
+            returned_in < std::time::Duration::from_millis(500),
+            "{tag}: start parked the calling thread for {returned_in:?} while the server took {delay:?} to answer"
+        );
+
+        let mut polled = String::new();
+        for _ in 0..200 {
+            let s = unsafe {
+                let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if s != "{}" { polled = s; break; }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let finished_after = t0.elapsed();
+        let v: serde_json::Value = serde_json::from_str(&polled)
+            .unwrap_or_else(|e| panic!("{tag}: job result must be JSON, got {polled:?}: {e}"));
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        (v, finished_after)
+    }
+
     /// 20 messages started back to back from several threads (as the UI does
     /// for a scenario with no pause) must all reach the homeserver as 20
     /// distinct PUT /send requests with distinct transaction ids, and every
@@ -13547,6 +14540,67 @@ mod sync_truncation_ffi_tests {
         assert!(unresolved.is_empty(), "jobs that never resolved: {unresolved:?}");
         assert_eq!(bodies.len(), 20, "server must receive 20 distinct message bodies, got {}", bodies.len());
         assert_eq!(txns.len(), 20, "server must receive 20 distinct txn ids, got {}", txns.len());
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        }).await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+    }
+
+    /// One user send that is Queued while the network is down, then the
+    /// network returns and the sync loop's outbox flush runs: the server must
+    /// see exactly one distinct transaction id, never a second copy.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn queued_send_then_flush_yields_one_server_event() {
+        init_logging();
+        let room_id_str = "!offline:localhost";
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_send(listener, truncation_sync_body(room_id_str), std::time::Duration::ZERO));
+        let store = temp_store_dir("offline");
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+        let sync = move || tokio::task::spawn_blocking(move || {
+            let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        });
+        sync().await.unwrap();
+
+        MOCK_SEND_DOWN.store(true, std::sync::atomic::Ordering::SeqCst);
+        let sent = tokio::task::spawn_blocking(move || {
+            let room_c = CString::new(room_id_str).unwrap();
+            let json_c = CString::new(r#"{"body":"once-only","msgtype":"m.text"}"#).unwrap();
+            let ptr = barechat_send_message(handle_addr as *mut BareChatClient, room_c.as_ptr(), json_c.as_ptr());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        }).await.unwrap();
+        assert!(sent.contains("queued"), "send while down must be Queued, got {sent}");
+
+        MOCK_SEND_DOWN.store(false, std::sync::atomic::Ordering::SeqCst);
+        let mut extra_rounds = 0;
+        for _ in 0..30 {
+            // The background loop's own "we are online" tick.
+            tokio::task::spawn_blocking(move || {
+                let bc = unsafe { &mut *(handle_addr as *mut BareChatClient) };
+                let c = bc.client.clone().unwrap();
+                bc.rt.block_on(c.send_queue().set_enabled(true));
+            }).await.unwrap();
+            sync().await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            if !MOCK_SEND_ACCEPTED.lock().unwrap().is_empty() {
+                extra_rounds += 1;
+                if extra_rounds >= 3 { break; }
+            }
+        }
+        let ok_txns: Vec<String> = MOCK_SEND_ACCEPTED.lock().unwrap().iter()
+            .filter(|(p, b)| p.contains("!offline") && b.contains("once-only"))
+            .map(|(p, _)| p.rsplit('/').next().unwrap_or("").to_string()).collect();
+        let mut distinct = ok_txns.clone();
+        distinct.sort();
+        distinct.dedup();
+        eprintln!("[offline] puts={ok_txns:?}");
+        assert_eq!(distinct.len(), 1, "one user send must use one transaction id, got {ok_txns:?}");
+        assert_eq!(ok_txns.len(), 1, "one user send must be accepted by the server once, got {ok_txns:?}");
 
         let _ = tokio::task::spawn_blocking(move || {
             barechat_destroy(handle_addr as *mut BareChatClient);
@@ -13764,6 +14818,7 @@ mod sync_truncation_ffi_tests {
     /// carry the original bytes.
     #[tokio::test(flavor = "multi_thread")]
     async fn send_media_start_returns_before_slow_server_and_copies_the_buffer() {
+        let _serial = MEDIA_UPLOAD_SERIAL.lock().await;
         MOCK_UPLOAD_BODIES.lock().unwrap().clear();
         let mut buf: Vec<u8> = MEDIA_PAYLOAD.as_bytes().to_vec();
         let buf_addr = buf.as_mut_ptr() as usize;
@@ -13786,6 +14841,36 @@ mod sync_truncation_ffi_tests {
         let bodies = MOCK_UPLOAD_BODIES.lock().unwrap().clone();
         assert_eq!(bodies.len(), 1, "exactly one upload expected, got {}", bodies.len());
         assert_eq!(bodies[0], MEDIA_PAYLOAD, "upload carried the wrong bytes (caller buffer was read after start returned?)");
+    }
+
+    /// Both media tests share the mock's global upload log.
+    static MEDIA_UPLOAD_SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    /// The media job's bounded wait counts from the start of the job, not from
+    /// after its setup: with a 2 s bound and a setup that takes 2.5 s, the job
+    /// (upload takes 4 s) must report `queued` about 2 s after start, never 4.5 s.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn media_job_wait_is_bounded_from_job_start_not_after_setup() {
+        let _serial = MEDIA_UPLOAD_SERIAL.lock().await;
+        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("send_media_bound:test".to_string(), 2000, 2500));
+        let t0 = std::time::Instant::now();
+        let v = run_slow_start_case_timed("send_media_bound", |h, room, op| {
+            let mime = CString::new("application/octet-stream").unwrap();
+            let fname = CString::new("p.bin").unwrap();
+            let empty = CString::new("").unwrap();
+            let info = CString::new("{}").unwrap();
+            let data = b"abc";
+            barechat_send_media_start(
+                h as *mut BareChatClient, room.as_ptr(), data.as_ptr(), 3,
+                mime.as_ptr(), fname.as_ptr(), empty.as_ptr(), empty.as_ptr(), info.as_ptr(),
+                std::ptr::null(), 0, empty.as_ptr(), op.as_ptr(),
+            )
+        }).await;
+        let (v, took) = v;
+        let _ = t0;
+        assert_eq!(v["queued"], true, "job result: {v}");
+        assert!(took < std::time::Duration::from_millis(3500),
+            "job answered {took:?} after start; its 2 s bound must not restart after the 2.5 s setup");
     }
 
     /// barechat_sync_start (background loop path): room JSON must carry
@@ -14109,6 +15194,29 @@ mod sync_truncation_ffi_tests {
         assert_eq!(j["redacted"], false);
     }
 
+    #[test]
+    fn utd_reason_label_maps_each_sdk_reason() {
+        use matrix_sdk_common::deserialized_responses::{UnableToDecryptReason as R, UnableToDecryptInfo, TimelineEvent, VerificationLevel};
+        use matrix_sdk_common::deserialized_responses::WithheldCode;
+        let raw = || ruma::serde::Raw::from_json_string(r#"{"type":"m.room.encrypted","event_id":"$u:localhost","sender":"@a:localhost","origin_server_ts":1,"content":{"algorithm":"m.megolm.v1.aes-sha2","ciphertext":"x"}}"#.to_owned()).unwrap();
+        let cases: Vec<(R, &str)> = vec![
+            (R::MissingMegolmSession { withheld_code: None }, "waiting"),
+            (R::UnknownMegolmMessageIndex, "waiting"),
+            (R::MissingMegolmSession { withheld_code: Some(WithheldCode::Unverified) }, "unavailable"),
+            (R::MissingMegolmSession { withheld_code: Some(WithheldCode::Unauthorised) }, "unavailable"),
+            (R::SenderIdentityNotTrusted(VerificationLevel::UnsignedDevice), "unavailable"),
+            (R::MegolmDecryptionFailure, "unknown"),
+            (R::MalformedEncryptedEvent, "unknown"),
+            (R::Unknown, "unknown"),
+        ];
+        for (reason, want) in cases {
+            let ev = TimelineEvent::from_utd(raw(), UnableToDecryptInfo { session_id: None, reason: reason.clone() });
+            let j = timeline_event_to_json(&ev).expect("json");
+            assert_eq!(j["utd_reason"], want, "reason {reason:?}");
+            assert_eq!(j["event_type"], "m.room.encrypted");
+        }
+    }
+
     /// Shared setup: bob's megolm session encrypts a reaction; the client (alice,
     /// device SYNCDEVICE) first syncs it WITHOUT the key (UTD), then receives the
     /// key (imported into its OlmMachine, as a late to-device room key would be),
@@ -14362,23 +15470,114 @@ pub fn count_unread_from_events(
         .count() as u64
 }
 
+const OUTBOX_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);";
+
+/// The one place that opens `<db_path>/outbox.sqlite3`. Turns on
+/// `secure_delete` so freed pages of deleted rows are overwritten with zeros
+/// (the bundled SQLite used on Android leaves it off), and makes sure the
+/// table exists.
+fn outbox_open(db_path: &str) -> Result<rusqlite::Connection, String> {
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA secure_delete=ON;").map_err(|e| e.to_string())?;
+    conn.execute_batch(OUTBOX_SCHEMA).map_err(|e| e.to_string())?;
+    Ok(conn)
+}
+
+/// Format tag of an encrypted outbox row. Distinct from
+/// [SESSION_AT_REST_FORMAT] for the same reason that one is distinct from
+/// the user-facing export tag: a reader of one shape must reject the other
+/// immediately, not decode it confusingly.
+const OUTBOX_AT_REST_FORMAT: &str = "barechat-outbox-at-rest-v1";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct OutboxAtRestFile {
+    format: String,
+    nonce: String,
+    ciphertext: String,
+}
+
+/// The additional data an outbox row's ciphertext is bound to. txn_id is the
+/// row's primary key and room is the other identifying column, so a
+/// ciphertext cannot be moved to another row or room without failing
+/// decryption. `\n` cannot occur in either a transaction id or a room id.
+fn outbox_row_aad(txn_id: &str, room: &str) -> Vec<u8> {
+    format!("{txn_id}\n{room}").into_bytes()
+}
+
+/// Encrypt an outbox row body under the store key. Same scheme as
+/// [encrypt_session_at_rest]: the key is already full-entropy so there is
+/// nothing to stretch, and every write gets a fresh random nonce.
+fn encrypt_outbox_content(content: &str, txn_id: &str, room: &str, key: &[u8; 32]) -> Result<String, String> {
+    use chacha20poly1305::{
+        aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+        ChaCha20Poly1305, Key,
+    };
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let ciphertext = cipher
+        .encrypt(&nonce, Payload { msg: content.as_bytes(), aad: &outbox_row_aad(txn_id, room) })
+        .map_err(|_| "Encryption failed".to_string())?;
+    serde_json::to_string(&OutboxAtRestFile {
+        format: OUTBOX_AT_REST_FORMAT.to_owned(),
+        nonce: BASE64_STANDARD.encode(nonce),
+        ciphertext: BASE64_STANDARD.encode(ciphertext),
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Reverse of [encrypt_outbox_content]. Fails closed on a wrong key — AEAD
+/// authentication rejects a mismatched key outright instead of yielding
+/// garbage that would then be sent to a room.
+fn decrypt_outbox_content(text: &str, txn_id: &str, room: &str, key: &[u8; 32]) -> Option<String> {
+    use chacha20poly1305::{
+        aead::{Aead, KeyInit, Payload},
+        ChaCha20Poly1305, Key, Nonce,
+    };
+    let file: OutboxAtRestFile = serde_json::from_str(text).ok()?;
+    if file.format != OUTBOX_AT_REST_FORMAT {
+        return None;
+    }
+    let nonce_bytes = BASE64_STANDARD.decode(&file.nonce).ok()?;
+    if nonce_bytes.len() != 12 {
+        return None;
+    }
+    let ciphertext = BASE64_STANDARD.decode(&file.ciphertext).ok()?;
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let plaintext = cipher
+        .decrypt(
+            Nonce::from_slice(&nonce_bytes),
+            Payload { msg: ciphertext.as_ref(), aad: &outbox_row_aad(txn_id, room) },
+        )
+        .ok()?;
+    String::from_utf8(plaintext).ok()
+}
+
 /// Synchronous outbox for durable sends (step 1).
 /// Creates the outbox table in `<db_path>/outbox.sqlite3` and inserts a row
 /// before the network send is attempted.
 pub fn outbox_init(db_path: &str) -> Result<(), String> {
-    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
-    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);",
-    )
-    .map_err(|e| e.to_string())?;
+    outbox_open(db_path)?;
     Ok(())
 }
 
 pub fn outbox_insert(db_path: &str, room: &str, content: &str, txn_id: Option<&str>) -> Result<String, String> {
-    outbox_init(db_path)?;
-    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
-    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    outbox_insert_with_key(db_path, room, content, txn_id, None)
+}
+
+/// [outbox_insert] with the store's at-rest key: with a key the body is
+/// stored encrypted (same scheme as [encrypt_session_at_rest], with
+/// txn_id+room as AAD), with None the row stays plaintext — the store key
+/// and the outbox file belong to the same store, so "no key" means the
+/// store itself is unencrypted.
+pub fn outbox_insert_with_key(
+    db_path: &str,
+    room: &str,
+    content: &str,
+    txn_id: Option<&str>,
+    key: Option<&[u8; 32]>,
+) -> Result<String, String> {
+    let conn = outbox_open(db_path)?;
     let txn_id = match txn_id {
         Some(t) => t.to_string(),
         None => format!(
@@ -14389,48 +15588,85 @@ pub fn outbox_insert(db_path: &str, room: &str, content: &str, txn_id: Option<&s
                 .as_nanos()
         ),
     };
+    let stored = match key {
+        Some(key) => encrypt_outbox_content(content, &txn_id, room, key)?,
+        None => content.to_owned(),
+    };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
     conn.execute(
         "INSERT INTO outbox (room, txn_id, content, created_at) VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![room, txn_id, content, now],
+        rusqlite::params![room, txn_id, stored, now],
     )
     .map_err(|e| e.to_string())?;
     Ok(txn_id)
 }
 
 pub fn outbox_list(db_path: &str) -> Result<Vec<(String, String, String)>, String> {
-    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
-    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").map_err(|e| e.to_string())?;
-    let mut stmt = conn
-        .prepare("SELECT room, txn_id, content FROM outbox ORDER BY created_at")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .map_err(|e| e.to_string())?;
+    outbox_list_with_key(db_path, None)
+}
+
+/// [outbox_list] with the store's at-rest key. Rows stored encrypted are
+/// decrypted for the caller; rows still carrying an older plaintext body
+/// are re-written encrypted in place — the same one-way migration
+/// [load_session] does for `session.json`. A row the key cannot open stays
+/// in the table untouched and is left out of the returned list: handing its
+/// ciphertext onward would send garbage to a room, and dropping the row
+/// would silently lose the message.
+pub fn outbox_list_with_key(db_path: &str, key: Option<&[u8; 32]>) -> Result<Vec<(String, String, String)>, String> {
+    let conn = outbox_open(db_path)?;
+    let mut all: Vec<(String, String, String)> = Vec::new();
+    {
+        let mut stmt = conn
+            .prepare("SELECT room, txn_id, content FROM outbox ORDER BY created_at")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(|e| e.to_string())?;
+        for r in rows {
+            all.push(r.map_err(|e| e.to_string())?);
+        }
+    }
     let mut out = Vec::new();
-    for r in rows {
-        out.push(r.map_err(|e| e.to_string())?);
+    for (room, txn_id, content) in all {
+        match key {
+            Some(key) => {
+                if let Some(plain) = decrypt_outbox_content(&content, &txn_id, &room, key) {
+                    out.push((room, txn_id, plain));
+                } else if serde_json::from_str::<OutboxAtRestFile>(&content)
+                    .map(|f| f.format == OUTBOX_AT_REST_FORMAT)
+                    .unwrap_or(false)
+                {
+                    // Encrypted row the key cannot open: leave it in place.
+                } else {
+                    // Plaintext row from an older build: migrate to
+                    // encrypted at rest, then hand the body to the caller.
+                    let enc = encrypt_outbox_content(&content, &txn_id, &room, key)?;
+                    conn.execute(
+                        "UPDATE outbox SET content = ?1 WHERE txn_id = ?2",
+                        rusqlite::params![enc, txn_id],
+                    )
+                    .map_err(|e| e.to_string())?;
+                    out.push((room, txn_id, content));
+                }
+            }
+            None => out.push((room, txn_id, content)),
+        }
     }
     Ok(out)
 }
 
 pub fn outbox_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
-    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
-    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").map_err(|e| e.to_string())?;
+    let conn = outbox_open(db_path)?;
     conn.execute("DELETE FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id])
         .map_err(|e| e.to_string())?;
     Ok(())
 }
 
 pub fn outbox_count(db_path: &str) -> Result<i64, String> {
-    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
-    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").map_err(|e| e.to_string())?;
+    let conn = outbox_open(db_path)?;
     let n: i64 = conn
         .query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
@@ -14443,7 +15679,7 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
         Some(d) => d.clone(),
         None => return,
     };
-    let rows = match outbox_list(&db) {
+    let rows = match outbox_list_with_key(&db, bc.store_key.as_ref()) {
         Ok(r) => r,
         Err(_) => return,
     };
@@ -14451,6 +15687,14 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
         if let Ok(rid) = RoomId::parse(&room_id) {
             if let Some(room) = client.get_room(&rid) {
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                    // The send queue already holds this transaction and
+                    // delivers it itself once enabled: enqueuing it again
+                    // would put a second copy on the server.
+                    if let Ok((echoes, _)) = room.send_queue().subscribe().await {
+                        if echoes.iter().any(|e| e.transaction_id.to_string() == txn_id) {
+                            continue;
+                        }
+                    }
                     let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
                     let res = send_text_message_checked(&room, val, Some(owned)).await;
                     if matches!(res, Ok(SendOutcome::Sent(_))) {
@@ -14652,3 +15896,659 @@ mod hard_logout_tests {
         assert!(!session_change_ends_session(&SessionChange::TokensRefreshed));
     }
 }
+
+#[cfg(test)]
+mod first_sync_settings_tests {
+    use super::*;
+
+    #[test]
+    fn first_sync_carries_filter_with_limit_and_lazy_members() {
+        let dbg = format!("{:?}", sync_filter_for(None));
+        assert!(dbg.contains("Some("), "first sync has no filter: {dbg}");
+        assert!(dbg.contains("limit: Some(1)"), "no timeline limit: {dbg}");
+        assert!(dbg.contains("Enabled"), "no lazy-loaded members: {dbg}");
+        let _ = sync_settings_for(None);
+    }
+
+    #[test]
+    fn later_sync_with_token_has_no_filter() {
+        assert!(sync_filter_for(Some("s123_4")).is_none(), "token sync must not carry the filter");
+        let _ = sync_settings_for(Some("s123_4"));
+    }
+}
+
+#[cfg(test)]
+mod create_room_lost_reply_tests {
+    use super::{build_create_room_request, create_room_impl, make_client};
+    use matrix_sdk::ruma::user_id;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    const SYNC_BODY: &str = r#"{"next_batch":"s1","rooms":{"join":{
+      "!new:localhost":{"state":{"events":[
+        {"type":"m.room.create","state_key":"","sender":"@u:localhost","event_id":"$c","origin_server_ts":1,"content":{"room_version":"10"}},
+        {"type":"m.room.name","state_key":"","sender":"@u:localhost","event_id":"$n","origin_server_ts":2,"content":{"name":"scen-1"}},
+        {"type":"m.room.encryption","state_key":"","sender":"@u:localhost","event_id":"$e","origin_server_ts":3,"content":{"algorithm":"m.megolm.v1.aes-sha2"}}]}}
+    }}}"#;
+
+    // Server that creates the room (shows up in /sync) but answers createRoom
+    // only after `delay`, i.e. after the client has given up.
+    async fn serve(listener: TcpListener, delay: std::time::Duration) {
+        loop {
+            let Ok((mut sock, _)) = listener.accept().await else { return };
+            tokio::spawn(async move {
+                let mut pending = String::new();
+                let mut buf = vec![0u8; 8192];
+                loop {
+                    let end = loop {
+                        if let Some(i) = pending.find("\r\n\r\n") { break i + 4; }
+                        match sock.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    };
+                    let req = pending[..end].to_string();
+                    pending.drain(..end);
+                    let path = req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("").to_string();
+                    let cl = req.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+                    while pending.len() < cl {
+                        match sock.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    }
+                    pending.drain(..cl);
+                    let body = if path.contains("/createRoom") {
+                        tokio::time::sleep(delay).await;
+                        "{\"room_id\":\"!new:localhost\"}".to_string()
+                    } else if path.contains("/sync") {
+                        SYNC_BODY.to_string()
+                    } else {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+                    };
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n", body.len());
+                    if sock.write_all(head.as_bytes()).await.is_err() { return; }
+                    if sock.write_all(body.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    async fn client_for(addr: std::net::SocketAddr) -> matrix_sdk::Client {
+        let client = make_client(&format!("http://{addr}"), None, None).await.expect("make_client");
+        client.restore_session(matrix_sdk::authentication::matrix::MatrixSession {
+            meta: matrix_sdk::SessionMeta { user_id: user_id!("@u:localhost").to_owned(), device_id: "DEVICE".into() },
+            tokens: matrix_sdk::SessionTokens { access_token: "t".to_owned(), refresh_token: None },
+        }).await.expect("restore");
+        client
+    }
+
+    #[test]
+    fn encryption_travels_as_initial_state_of_the_single_request() {
+        let req = build_create_room_request(Some("n".into()), None, false, vec![], true).unwrap();
+        assert_eq!(req.name.as_deref(), Some("n"));
+        assert_eq!(req.initial_state.len(), 1);
+        assert!(req.initial_state[0].json().get().contains("m.room.encryption"));
+        let plain = build_create_room_request(Some("n".into()), None, false, vec![], false).unwrap();
+        assert!(plain.initial_state.is_empty());
+    }
+
+    #[tokio::test]
+    async fn lost_create_room_reply_still_yields_the_named_encrypted_room() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(serve(listener, std::time::Duration::from_secs(4)));
+        let client = client_for(addr).await;
+        let looped = client.clone();
+        let sync_task = tokio::spawn(async move { let _ = looped.sync(matrix_sdk::config::SyncSettings::default().timeout(std::time::Duration::from_secs(0))).await; });
+        let got = create_room_impl(&client, Some("scen-1".into()), None, false, vec![], true,
+            std::time::Duration::from_secs(1)).await;
+        sync_task.abort();
+        server.abort();
+        assert_eq!(got.as_deref(), Ok("!new:localhost"));
+    }
+
+    #[tokio::test]
+    async fn lost_reply_without_a_matching_room_is_an_error() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(serve(listener, std::time::Duration::from_secs(4)));
+        let client = client_for(addr).await;
+        let got = create_room_impl(&client, Some("other-name".into()), None, false, vec![], true,
+            std::time::Duration::from_secs(1)).await;
+        server.abort();
+        assert!(got.is_err(), "{got:?}");
+    }
+}
+
+#[cfg(test)]
+mod media_at_rest_tests {
+    use super::*;
+
+    fn dirs(tag: &str) -> (MediaDirs, std::path::PathBuf) {
+        let base = std::env::temp_dir().join(format!("bc_media_rest_{}_{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let d = MediaDirs { cache: base.join("media_cache"), archive: base.join("media_archive"), plain: base.join("media_plain") };
+        for p in [&d.cache, &d.archive, &d.plain] { std::fs::create_dir_all(p).unwrap(); }
+        (d, base)
+    }
+
+    fn tree_contains(dir: &Path, needle: &[u8]) -> bool {
+        let mut found = false;
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() { found |= tree_contains(&p, needle); }
+                else if let Ok(b) = std::fs::read(&p) {
+                    if b.windows(needle.len()).any(|w| w == needle) { found = true; }
+                }
+            }
+        }
+        found
+    }
+
+    const PLAIN: &[u8] = b"SECRET-PLAINTEXT-MEDIA-BYTES-0123456789";
+    const KEY: [u8; 32] = [7u8; 32];
+
+    #[test]
+    fn decrypted_media_is_not_plaintext_in_cache_or_archive() {
+        let (d, base) = dirs("a");
+        store_decrypted_media(&d, &KEY, "mxc://s/a", Some("!r:s"), PLAIN).unwrap();
+        assert!(!tree_contains(&d.cache, PLAIN), "plaintext found in media_cache");
+        assert!(!tree_contains(&d.archive, PLAIN), "plaintext found in media_archive");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn display_path_returns_intact_bytes_and_plain_copy_is_wiped() {
+        let (d, base) = dirs("d");
+        let p = store_decrypted_media(&d, &KEY, "mxc://s/d", None, PLAIN).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), PLAIN);
+        // A later lookup (e.g. after the plain copy vanished) still restores intact bytes.
+        wipe_plain_dir(&d.plain);
+        let _ = std::fs::remove_file(&p);
+        let q = media_cached_path(&d, &KEY, "mxc://s/d").expect("restored from encrypted cache");
+        assert_eq!(std::fs::read(&q).unwrap(), PLAIN);
+        wipe_plain_dir(&d.plain);
+        assert!(!tree_contains(&d.plain, PLAIN), "plain dir not wiped");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn erase_event_media_removes_cache_archive_and_plain() {
+        let (d, base) = dirs("b");
+        store_decrypted_media(&d, &KEY, "mxc://s/b", Some("!r:s"), PLAIN).unwrap();
+        store_decrypted_media(&d, &KEY, "mxc://s/keep", Some("!r:s"), b"OTHER-BYTES").unwrap();
+        erase_media_urls(&d, &KEY, &["mxc://s/b".to_string()]);
+        assert!(media_cached_path(&d, &KEY, "mxc://s/b").is_none(), "erased media still resolvable");
+        assert!(archive_get(&d.archive, &KEY, "mxc://s/b").is_none(), "archive entry survived");
+        assert!(archive_get(&d.cache, &KEY, "mxc://s/b").is_none(), "cache entry survived");
+        assert!(!tree_contains(&base, PLAIN), "plaintext survived somewhere");
+        assert!(media_cached_path(&d, &KEY, "mxc://s/keep").is_some(), "other media was erased");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn forget_room_removes_that_rooms_media_only() {
+        let (d, base) = dirs("c");
+        store_decrypted_media(&d, &KEY, "mxc://s/r1a", Some("!one:s"), b"ONE-A-BYTES").unwrap();
+        store_decrypted_media(&d, &KEY, "mxc://s/r1b", Some("!one:s"), b"ONE-B-BYTES").unwrap();
+        store_decrypted_media(&d, &KEY, "mxc://s/r2", Some("!two:s"), b"TWO-BYTES").unwrap();
+        erase_room_media(&d, &KEY, "!one:s");
+        for u in ["mxc://s/r1a", "mxc://s/r1b"] {
+            assert!(media_cached_path(&d, &KEY, u).is_none(), "{u} survived forget");
+            assert!(archive_get(&d.archive, &KEY, u).is_none(), "{u} archive survived forget");
+        }
+        assert!(!tree_contains(&base, b"ONE-A-BYTES"));
+        assert!(media_cached_path(&d, &KEY, "mxc://s/r2").is_some(), "other room erased");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn redaction_seen_at_start_erases_indexed_media_after_reopen() {
+        let (d, base) = dirs("e");
+        store_decrypted_media_for(&d, &KEY, "mxc://s/e1", Some("!r:s"), Some("$ev1"), PLAIN).unwrap();
+        store_decrypted_media_for(&d, &KEY, "mxc://s/e2", Some("!r:s"), Some("$ev2"), b"KEEP-BYTES").unwrap();
+        drop(d);
+        // Client state reopened from disk only: fresh paths, nothing in memory.
+        let (reopened, _) = media_store_for(Some(base.to_str().unwrap()), Some(KEY)).unwrap();
+        let redaction = r#"{"type":"m.room.redaction","event_id":"$red","redacts":"$ev1","content":{}}"#;
+        assert_eq!(erase_media_for_raw_event(&reopened, &KEY, redaction), 1);
+        assert!(archive_get(&reopened.cache, &KEY, "mxc://s/e1").is_none(), "cache blob survived");
+        assert!(archive_get(&reopened.archive, &KEY, "mxc://s/e1").is_none(), "archive blob survived");
+        assert!(!tree_contains(&base, PLAIN), "working copy survived");
+        assert!(media_cached_path(&reopened, &KEY, "mxc://s/e2").is_some(), "other event erased");
+        // The room index no longer lists the erased url.
+        assert_eq!(index_load(&reopened, &KEY, &media_room_index_key("!r:s")), vec!["mxc://s/e2".to_string()]);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn media_opened_outside_chat_view_is_erased_with_its_room() {
+        let (d, base) = dirs("f");
+        // First cached without attribution, then opened again from share/open-with with room.
+        store_decrypted_media_for(&d, &KEY, "mxc://s/o", None, None, PLAIN).unwrap();
+        index_existing_media(&d, &KEY, "mxc://s/o", Some("!one:s"), None);
+        store_decrypted_media_for(&d, &KEY, "mxc://s/v", Some("!one:s"), Some("$vid"), b"VIDEO-BYTES").unwrap();
+        assert_eq!(erase_room_media(&d, &KEY, "!one:s"), 2);
+        assert!(media_cached_path(&d, &KEY, "mxc://s/o").is_none());
+        assert!(!tree_contains(&base, PLAIN) && !tree_contains(&base, b"VIDEO-BYTES"));
+        assert!(index_load(&d, &KEY, &media_event_index_key("$vid")).is_empty(), "event index not pruned");
+        let _ = std::fs::remove_dir_all(base);
+    }
+}
+
+#[cfg(test)]
+mod shared_handle_threading_tests {
+    use super::*;
+
+    /// Many threads record and read the last error on ONE handle at once, as
+    /// the Dart isolates do. With a RefCell this double-borrows and panics
+    /// (an abort inside extern "C"); with a Mutex it must stay clean.
+    #[test]
+    fn last_error_is_safe_across_threads() {
+        let h = barechat_init(std::ptr::null(), std::ptr::null()) as usize;
+        assert_ne!(h, 0);
+        let mut joins = Vec::new();
+        for t in 0..8 {
+            joins.push(std::thread::spawn(move || {
+                for i in 0..20000 {
+                    let bc = unsafe { &*(h as *mut BareChatClient) };
+                    set_err(bc, format!("err {t} {i}"));
+                    let p = barechat_last_error(h as *mut BareChatClient);
+                    let s = unsafe { CString::from_raw(p) };
+                    assert!(s.to_str().unwrap().starts_with("err "));
+                }
+            }));
+        }
+        for j in joins {
+            j.join().expect("worker thread panicked");
+        }
+        barechat_destroy(h as *mut BareChatClient);
+    }
+}
+
+#[cfg(test)]
+mod media_upload_limit_tests {
+    use super::*;
+
+    #[test]
+    fn maps_server_limit_to_i32_or_unknown() {
+        assert_eq!(upload_limit_to_i32(Some(50 * 1024 * 1024)), 50 * 1024 * 1024);
+        assert_eq!(upload_limit_to_i32(Some(u64::MAX)), i32::MAX);
+        assert_eq!(upload_limit_to_i32(Some(0)), -1);
+        assert_eq!(upload_limit_to_i32(None), -1);
+    }
+
+    #[test]
+    fn without_a_client_the_limit_is_unknown_and_sets_no_error() {
+        let h = barechat_init(std::ptr::null(), std::ptr::null());
+        assert_eq!(barechat_media_upload_limit(h), -1);
+        let bc = unsafe { &*h };
+        assert_eq!(*bc.media_upload_limit.lock().unwrap(), None);
+        assert!(bc.last_error.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn cached_value_is_returned_without_a_fetch() {
+        let h = barechat_init(std::ptr::null(), std::ptr::null());
+        let bc = unsafe { &*h };
+        *bc.media_upload_limit.lock().unwrap() = Some(1234);
+        assert_eq!(barechat_media_upload_limit(h), 1234);
+    }
+}
+
+/// REQ-E2EE-003: offline proofs for `refill_own_one_time_keys` (the
+/// room-key_withheld_no_olm / dead-OTK-pool defect, see that function's own
+/// doc comment for the full root cause). Both tests stand up the SAME
+/// scenario against a stateful mock homeserver: a fresh client syncs once
+/// (the machine's ordinary initial device+one-time-key upload fills the
+/// mock's pool), the pool is then DRAINED server-side the way a real stand's
+/// claims drain it (the client is told nothing — the `/sync` body here never
+/// carries `device_one_time_keys_count`, exactly like the project's stand,
+/// measured 29.11), a few more sync rounds prove the deadlock (no upload is
+/// ever queued), and then the refill call must produce an outgoing
+/// `/keys/upload` carrying fresh one-time keys.
+///
+/// RED CHECK, per the function's own doc comment: revert
+/// `native/vendor/matrix-sdk-crypto-0.18.0/src/machine/mod.rs` to the
+/// registry copy AND early-return the body of `refill_own_one_time_keys` —
+/// both tests then fail at their "heal" assertion (no upload with one-time
+/// keys ever arrives), with the deadlock phase still passing (proving the
+/// red is the missing heal, not a broken setup).
+#[cfg(test)]
+mod otk_refill_tests {
+    use super::*;
+
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// Server-side state the tests reach into: the mock's pool of unclaimed
+    /// `signed_curve25519` one-time keys for the test device, whether the
+    /// server reports usable counts anywhere (`silent = true` is the
+    /// measured stand shape: the `one_time_key_counts` field is present but
+    /// ALWAYS an empty map, in `/keys/upload` responses and in
+    /// `/keys/query` alike), and every `/keys/upload` body's one-time-key
+    /// count, in arrival order (polls record 0; real uploads record their
+    /// batch size).
+    struct OtkServerState {
+        pool: AtomicU64,
+        silent: AtomicBool,
+        uploads_with_otks: std::sync::Mutex<Vec<usize>>,
+    }
+
+    impl OtkServerState {
+        fn new(silent: bool) -> std::sync::Arc<Self> {
+            std::sync::Arc::new(Self {
+                pool: AtomicU64::new(0),
+                silent: AtomicBool::new(silent),
+                uploads_with_otks: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+        fn uploads(&self) -> Vec<usize> {
+            self.uploads_with_otks.lock().unwrap_or_else(|p| p.into_inner()).clone()
+        }
+        fn uploaded_batches(&self) -> Vec<usize> {
+            self.uploads().into_iter().filter(|n| *n > 0).collect()
+        }
+    }
+
+    /// The same raw-TCP HTTP/1.1 keep-alive technique
+    /// `mock_sync_server::serve_forever` established (see its own doc
+    /// comment, above in this file, for the keep-alive and
+    /// Content-Length-framing lessons), extended to be STATEFUL: it tracks
+    /// the pool and records upload batch sizes, which the canned-body
+    /// original cannot do.
+    async fn serve_forever(
+        listener: tokio::net::TcpListener,
+        state: std::sync::Arc<OtkServerState>,
+        sync_body: std::sync::Arc<str>,
+    ) {
+        loop {
+            let (socket, _) = match listener.accept().await {
+                Ok(x) => x,
+                Err(_) => return,
+            };
+            let state = state.clone();
+            let sync_body = sync_body.clone();
+            tokio::spawn(handle_connection(socket, state, sync_body));
+        }
+    }
+
+    async fn handle_connection(
+        mut socket: tokio::net::TcpStream,
+        state: std::sync::Arc<OtkServerState>,
+        sync_body: std::sync::Arc<str>,
+    ) {
+        let mut buf = vec![0u8; 8192];
+        let mut pending = String::new();
+        loop {
+            let header_end = loop {
+                if let Some(idx) = pending.find("\r\n\r\n") {
+                    break idx + 4;
+                }
+                match socket.read(&mut buf).await {
+                    Ok(0) => return,
+                    Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                    Err(_) => return,
+                }
+            };
+            let headers = pending[..header_end].to_string();
+            let content_length: usize = headers
+                .lines()
+                .find_map(|l| {
+                    l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned())
+                })
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+            while pending.len() < header_end + content_length {
+                match socket.read(&mut buf).await {
+                    Ok(0) => return,
+                    Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                    Err(_) => return,
+                }
+            }
+            let path = headers
+                .lines()
+                .next()
+                .and_then(|line| line.split_whitespace().nth(1))
+                .unwrap_or("")
+                .to_string();
+            let body = pending[header_end..header_end + content_length].to_string();
+            pending.drain(..header_end + content_length);
+
+            let body_out: String = if path.contains("/keys/upload") {
+                let parsed: serde_json::Value =
+                    serde_json::from_str(&body).unwrap_or(serde_json::json!({}));
+                let otk_count = parsed
+                    .get("one_time_keys")
+                    .and_then(|v| v.as_object())
+                    .map(|m| m.len())
+                    .unwrap_or(0);
+                state.uploads_with_otks.lock().unwrap_or_else(|p| p.into_inner()).push(otk_count);
+                if otk_count > 0 {
+                    state.pool.fetch_add(otk_count as u64, Ordering::SeqCst);
+                }
+                if state.silent.load(Ordering::SeqCst) {
+                    // The measured stand shape: field present, map empty.
+                    "{\"one_time_key_counts\":{}}".to_owned()
+                } else {
+                    format!(
+                        "{{\"one_time_key_counts\":{{\"signed_curve25519\":{}}}}}",
+                        state.pool.load(Ordering::SeqCst)
+                    )
+                }
+            } else if path.contains("/keys/query") {
+                if state.silent.load(Ordering::SeqCst) {
+                    "{\"device_keys\":{},\"failures\":{},\"one_time_key_counts\":{}}".to_owned()
+                } else {
+                    format!(
+                        "{{\"device_keys\":{{}},\"failures\":{{}},\"one_time_key_counts\":{{\"signed_curve25519\":{}}}}}",
+                        state.pool.load(Ordering::SeqCst)
+                    )
+                }
+            } else if path.contains("/sync") {
+                // NO `device_one_time_keys_count` — the stand-shaped silence
+                // this whole defect lives in.
+                sync_body.to_string()
+            } else {
+                // `Client::send` fetches and caches /_matrix/client/versions
+                // before routing any typed request (see mock_sync_server's
+                // own comment).
+                "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_owned()
+            };
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                body_out.len()
+            );
+            if socket.write_all(response.as_bytes()).await.is_err() { return; }
+            if socket.write_all(body_out.as_bytes()).await.is_err() { return; }
+            if socket.flush().await.is_err() { return; }
+        }
+    }
+
+    /// Fresh client on a fresh sqlite store pointing at this test's mock.
+    /// Unique user/device per test keeps `refill_own_one_time_keys`'s
+    /// per-device force-stage throttle from ever crossing tests.
+    async fn otk_test_client(
+        label: &str,
+        user: &str,
+        device: &str,
+        mock_url: &str,
+    ) -> (Client, std::path::PathBuf) {
+        let target_dir = std::env::temp_dir().join(format!("bc_otk_refill_{label}_{}", line!()));
+        let _ = std::fs::remove_dir_all(&target_dir);
+        std::fs::create_dir_all(&target_dir).unwrap();
+
+        let saved = SavedSession {
+            homeserver: mock_url.to_owned(),
+            session: MatrixSession {
+                meta: matrix_sdk::SessionMeta {
+                    user_id: UserId::parse(user).unwrap(),
+                    device_id: device.into(),
+                },
+                tokens: matrix_sdk::SessionTokens { access_token: format!("tok_otk_{label}"), refresh_token: None },
+            },
+        };
+        let client = Client::builder()
+            .homeserver_url(mock_url)
+            .sqlite_store(Path::new(&target_dir.to_str().unwrap()), None)
+            .handle_refresh_tokens()
+            .build()
+            .await
+            .expect("build must succeed offline (homeserver_url skips discovery)");
+        client.restore_session(saved.session).await.expect("restore_session must succeed");
+        (client, target_dir)
+    }
+
+    async fn sync_round(client: &Client) {
+        tokio::time::timeout(
+            Duration::from_secs(60),
+            client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))),
+        )
+        .await
+        .expect("sync round must finish within 60s offline")
+        .expect("sync round must succeed against the mock");
+    }
+
+    fn wait_for_batch(state: &OtkServerState, baseline: usize) -> usize {
+        // The upload is awaited inside refill_own_one_time_keys' own flush
+        // sync; this poll loop only guards against surprise async ordering,
+        // bounded so a wrong assumption fails fast instead of hanging.
+        // OBSERVATION = a batch beyond `baseline`: the drain point. Any
+        // pre-existing batch (the initial sync's) must NOT satisfy this —
+        // that mistake made the heal assertion pass on a neutralized
+        // refill (red flip measured 29.11: 2 passed with the stubs in).
+        for _ in 0..50 {
+            let batches = state.uploaded_batches();
+            if batches.len() > baseline {
+                return batches[baseline];
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        panic!(
+            "no NEW keys/upload carrying one-time keys arrived beyond baseline {baseline} \
+             (uploads: {:?})",
+            state.uploads()
+        );
+    }
+
+    /// The spec-source proof: a server that DOES report the count (as the
+    /// spec requires an empty-body `/keys/upload` to) heals the drained pool
+    /// through `set_one_time_key_counts` alone.
+    #[tokio::test]
+    async fn otk_pool_refills_from_server_count() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let mock_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let sync_body: std::sync::Arc<str> =
+            serde_json::json!({"next_batch": "s_otk_counts", "rooms": {"join": {}}}).to_string().into();
+        let state = OtkServerState::new(false);
+        let _server = tokio::spawn(serve_forever(listener, state.clone(), sync_body));
+
+        let (client, dir) = otk_test_client("counts", "@otk_probe_a:localhost", "OTKDEV_A", &mock_url).await;
+
+        // Initial sync: the brand-new machine uploads device keys + a full
+        // one-time-key batch; the (non-silent) response reports the pool, so
+        // the machine's own bookkeeping is exactly like a healthy client's.
+        sync_round(&client).await;
+        let initial = state.uploaded_batches();
+        assert!(initial.iter().any(|n| *n >= 10), "initial sync must upload a one-time-key batch, got {initial:?}");
+        assert_eq!(state.pool.load(Ordering::SeqCst) as usize, initial.iter().sum::<usize>());
+
+        // Server-side drain (what ~50 claims over the stand's runs did to the
+        // real devices). The client is told nothing: no sync counts here.
+        state.pool.store(0, Ordering::SeqCst);
+        let batches_before = state.uploaded_batches().len();
+        for _ in 0..3 {
+            sync_round(&client).await;
+        }
+        assert_eq!(
+            state.uploaded_batches().len(),
+            batches_before,
+            "drained pool must stay dead on plain sync rounds"
+        );
+
+        // The heal: the refill polls the count (0), feeds the machine, which
+        // regenerates, and the batch must go out in the same call.
+        tokio::time::timeout(Duration::from_secs(60), refill_own_one_time_keys(&client))
+            .await
+            .expect("refill must finish within 60s offline");
+        let healed = wait_for_batch(&state, batches_before);
+        assert!(healed >= 10, "heal must upload a real one-time-key batch, got size {healed}");
+
+        // Bounded: a healthy count now (the mock reports the refilled pool),
+        // so follow-up rounds must NOT keep uploading — the server pool may
+        // not grow one batch per round. (Only real batches count here: every
+        // refill call also fires one empty-body poll upload, which is the
+        // count probe itself, not a pool refill.)
+        let batches_after_heal = state.uploaded_batches().len();
+        sync_round(&client).await;
+        tokio::time::timeout(Duration::from_secs(60), refill_own_one_time_keys(&client))
+            .await
+            .expect("second refill must finish within 60s offline");
+        assert_eq!(
+            state.uploaded_batches().len(),
+            batches_after_heal,
+            "after healing, no further uploads may fire (counts healthy again)"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The measured last-resort proof: a server that answers the count
+    /// FIELD but always EMPTY (this project's own stand, 29.11) heals
+    /// through `stage_one_time_key_batch`, exactly one batch per
+    /// throttle window.
+    #[tokio::test]
+    async fn otk_pool_refills_when_server_reports_nothing() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let mock_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let sync_body: std::sync::Arc<str> =
+            serde_json::json!({"next_batch": "s_otk_silent", "rooms": {"join": {}}}).to_string().into();
+        let state = OtkServerState::new(true);
+        let _server = tokio::spawn(serve_forever(listener, state.clone(), sync_body));
+
+        let (client, dir) = otk_test_client("silent", "@otk_probe_b:localhost", "OTKDEV_B", &mock_url).await;
+
+        sync_round(&client).await;
+        let initial = state.uploaded_batches();
+        assert!(initial.iter().any(|n| *n >= 10), "initial sync must upload a one-time-key batch, got {initial:?}");
+
+        state.pool.store(0, Ordering::SeqCst);
+        let batches_before = state.uploaded_batches().len();
+        for _ in 0..3 {
+            sync_round(&client).await;
+        }
+        assert_eq!(
+            state.uploaded_batches().len(),
+            batches_before,
+            "drained pool must stay dead on plain sync rounds"
+        );
+
+        tokio::time::timeout(Duration::from_secs(60), refill_own_one_time_keys(&client))
+            .await
+            .expect("refill must finish within 60s offline");
+        let healed = wait_for_batch(&state, batches_before);
+        assert!(healed >= 10, "heal must upload a real one-time-key batch, got size {healed}");
+
+        // Bounded by the throttle: a second refill inside the same hour must
+        // not stage another batch (the silent server cannot be probed into
+        // unbounded pool growth). (Only real batches count here: every refill
+        // call also fires one empty-body poll upload — the count probe —
+        // which is not a pool refill.)
+        let batches_after_heal = state.uploaded_batches().len();
+        tokio::time::timeout(Duration::from_secs(60), refill_own_one_time_keys(&client))
+            .await
+            .expect("second refill must finish within 60s offline");
+        sync_round(&client).await;
+        assert_eq!(
+            state.uploaded_batches().len(),
+            batches_after_heal,
+            "throttled refill must not stage a second batch within the window"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+}
+

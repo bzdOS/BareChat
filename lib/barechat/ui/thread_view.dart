@@ -16,6 +16,7 @@
 /// for older thread replies that aren't loaded yet in the main view.
 import 'dart:async';
 
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -37,6 +38,9 @@ class BCThreadView extends StatefulWidget {
   /// timeline's behavior instead of only suppressing it there.
   final bool isDirectRoom;
 
+  /// Room-member display names by user id (nickname > this > localpart).
+  final Map<String, String> memberNames;
+
   const BCThreadView({
     super.key,
     required this.roomId,
@@ -45,6 +49,7 @@ class BCThreadView extends StatefulWidget {
     required this.resolveMxc,
     required this.currentUserId,
     this.isDirectRoom = false,
+    this.memberNames = const {},
   });
 
   @override
@@ -177,6 +182,7 @@ class _BCThreadViewState extends State<BCThreadView> {
       outgoing: outgoing,
       canRedactOthers: widget.controller.canRedactOthers,
       isDirectRoom: widget.isDirectRoom,
+      senderDisplayName: widget.memberNames[event.senderId],
       reactions: const [],
       resolveMxc: widget.resolveMxc,
       onReact: (r) => widget.controller.sendReaction(event.id, r),
@@ -291,6 +297,7 @@ void showThreadListSheet(
   required String Function(String) resolveMxc,
   required String? currentUserId,
   bool isDirectRoom = false,
+  Map<String, String> memberNames = const {},
 }) {
   showModalBottomSheet(
     context: context,
@@ -344,7 +351,11 @@ void showThreadListSheet(
                           ),
                           subtitle: Text(
                             l10n.threadViewSheetSubtitle(
-                              shortSenderId(root.senderId ?? ''),
+                              displayNameFor(
+                                root.senderId,
+                                AppState().nicknames,
+                                memberNames,
+                              ),
                               grouped[root.id]!.length,
                             ),
                           ),
@@ -358,6 +369,7 @@ void showThreadListSheet(
                                   controller: controller,
                                   resolveMxc: resolveMxc,
                                   currentUserId: currentUserId,
+                                  memberNames: memberNames,
                                   isDirectRoom: isDirectRoom,
                                 ),
                               ),

@@ -7,7 +7,9 @@
 #   journal and a Linux line (build, then push, run, pull of that sha, the scn id taken from the
 #   GATE line); a Linux run that fails, a failing build and a failing push each give a FAIL Linux
 #   line naming the step while the Android verdict stays OK; a failing Android pipeline does not
-#   stop the Linux line; the evidence is pulled even after a red run.
+#   stop the Linux line; the evidence is pulled even after a red run; the pulled copy's path
+#   (the pull's "pulled: <id> -> <dest>" line) rides in the line (evidence=) and the hub note
+#   (Evidence:), on a red run and a green one, and without a pulled line there is no field.
 # context: Usage: tool/push_build/test_push_build_linux.sh [script]   (defaults to the push_build.sh
 #   next to this file; a falsification passes a mutated copy). Prints one summary line.
 # END_PUSH_BUILD_LINUX_TEST
@@ -37,14 +39,15 @@ printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 # Linux build stub: fails when $T/build_fail exists
 printf '#!/bin/sh\n[ ! -f "%s/build_fail" ]\n' "$T" > "$T/lbuild.sh"
 # spare_node.sh stub: logs the verb and its argument; push fails when $T/push_fail exists; run prints a
-# GATE line and returns $T/run_rc (default 0)
+# GATE line and returns $T/run_rc (default 0); pull echoes $T/pull_out when it exists (the real
+# spare_node.sh pull ends with "pulled: <id> -> <dest>")
 cat > "$T/fed.sh" <<EOF
 echo "\$1 \$2" >> "$T/fedlog"
 [ "\$1" != run ] || echo "\${SPARE_MODE-unset}" >> "$T/modelog"
 case "\$1" in
   push) [ ! -f "$T/push_fail" ] ;;
   run) echo "\$(cat "$T/gate_line" 2>/dev/null || echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9") table=/var/tmp/wl-runs/scn-20260101-101010/steps.tsv"; exit "\$(cat "$T/run_rc" 2>/dev/null || echo 0)" ;;
-  pull) exit 0 ;;
+  pull) [ ! -f "$T/pull_out" ] || cat "$T/pull_out"; exit 0 ;;
 esac
 EOF
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
@@ -57,7 +60,7 @@ J="$S/journal.tsv"
 # the Android row of the run's verdict3 (the journal status now covers all platforms)
 verdict() { sed -n 1p "$S/master/verdict3" | cut -d' ' -f2; }
 fedverbs() { cut -d' ' -f1 "$T/fedlog" 2>/dev/null | tr '\n' ' '; }
-reset() { rm -f "$T/modelog" "$T/fedlog" "$T/hub" "$T/build_fail" "$T/push_fail" "$T/run_rc" "$T/android_rc" "$T/guard_rc" "$T/canary"; }
+reset() { rm -f "$T/modelog" "$T/fedlog" "$T/hub" "$T/build_fail" "$T/push_fail" "$T/run_rc" "$T/android_rc" "$T/guard_rc" "$T/canary" "$T/pull_out"; }
 
 newm >/dev/null; bash "$SCRIPT"   # baseline
 
@@ -154,6 +157,22 @@ reset; gl "GATE=0 REPEAT=1 SCENARIO=OK steps=3"; M16="$(newm)"; PB_SPARE_MODE=li
 chk "lite explicit: mode passed" "$(cat "$T/modelog")" lite
 chk "lite explicit: GATE=0 accepted" "$(lv)" "LINUX OK step=-"
 rm -f "$T/gate_line"
+
+# the pulled copy's path (the pull's own "pulled: <id> -> <dest>") rides in the line and the
+# note: the GATE line's table= path is the node's wl-runs and nothing on this side keeps it
+reset; printf 'pulled: scn-20260101-101010 -> /x/pulled/scn-20260101-101010\n' > "$T/pull_out"
+echo 1 > "$T/run_rc"; M17="$(newm)"
+bash "$SCRIPT"
+chk "red run: evidence path in the line" "$(grep -c ' evidence=/x/pulled/scn-20260101-101010' "$S/master/linux.line")" 1
+chk "red run: evidence path in the hub note" "$(grep -c 'Evidence: /x/pulled/scn-20260101-101010' "$T/hub")" 1
+chk "red run: line fields unchanged" "$(cut -d' ' -f1,2,3 "$S/master/linux.line")" "LINUX FAIL step=run"
+reset; printf 'pulled: scn-20260101-101010 -> /x/pulled/scn-20260101-101010\n' > "$T/pull_out"; M18="$(newm)"
+bash "$SCRIPT"
+chk "green run: evidence path in the line" "$(grep -c ' evidence=/x/pulled/scn-20260101-101010' "$S/master/linux.line")" 1
+reset; M19="$(newm)"
+bash "$SCRIPT"
+chk "no pulled line: no evidence field" "$(grep -c ' evidence=' "$S/master/linux.line")" 0
+rm -f "$T/pull_out"
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total:$names"; exit 1

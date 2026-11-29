@@ -137,6 +137,35 @@ void main() {
     return true;
   }
 
+  // Direct/Groups live in the "More filters" menu (UX242 filter row): open it
+  // by pointer, then tap the item.
+  Future<void> tapMenuItemByPointer(WidgetTester tester, String label) async {
+    await tester.tap(find.byKey(const ValueKey('chat_list_more_filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<Object>, label));
+    await tester.pumpAndSettle();
+  }
+
+  // Same, by semantics tap on the button and then on the item.
+  Future<bool> tapMenuItemBySemantics(WidgetTester tester, String label) async {
+    final owner = tester.binding.pipelineOwner.semanticsOwner!;
+    owner.performAction(
+      tester
+          .getSemantics(find.descendant(
+            of: find.byKey(const ValueKey('chat_list_more_filters')),
+            matching: find.byType(IconButton),
+          ))
+          .id,
+      SemanticsAction.tap,
+    );
+    await tester.pumpAndSettle();
+    final finder = find.widgetWithText(CheckedPopupMenuItem<Object>, label);
+    if (finder.evaluate().isEmpty) return false;
+    owner.performAction(tester.getSemantics(finder).id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    return true;
+  }
+
   group('a persisted spaces filter must not strand the room list', () {
     testWidgets(
       'prefs filter=spaces with no spaces in the account: the room is listed, the preference is preserved',
@@ -184,13 +213,11 @@ void main() {
         expect(prefs.getString('room_list_filter'), 'spaces');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
-        await tester.tap(find.widgetWithText(FilterChip, 'Direct (1)'));
-        await tester.pumpAndSettle();
+        await tapMenuItemByPointer(tester, 'Direct (1)');
         expect(prefs.getString('room_list_filter'), 'direct');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
-        await tester.tap(find.widgetWithText(FilterChip, 'Groups'));
-        await tester.pumpAndSettle();
+        await tapMenuItemByPointer(tester, 'Groups');
         expect(prefs.getString('room_list_filter'), 'groups');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
 
@@ -211,17 +238,17 @@ void main() {
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
         expect(
-          await tapChipBySemantics(tester, 'Direct (1)'),
+          await tapMenuItemBySemantics(tester, 'Direct (1)'),
           isTrue,
-          reason: 'the Direct chip must be addressable by its label',
+          reason: 'the Direct menu item must be addressable by its label',
         );
         expect(prefs.getString('room_list_filter'), 'direct');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
         expect(
-          await tapChipBySemantics(tester, 'Groups'),
+          await tapMenuItemBySemantics(tester, 'Groups'),
           isTrue,
-          reason: 'the Groups chip must be addressable by its label',
+          reason: 'the Groups menu item must be addressable by its label',
         );
         expect(prefs.getString('room_list_filter'), 'groups');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);

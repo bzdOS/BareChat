@@ -24,6 +24,9 @@ import sys
 import time
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "windows"))
+import guest_agent as G  # noqa: E402
+
 VIRSH = "/usr/bin/virsh"
 DOMAIN = "windows11"
 PS = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
@@ -64,31 +67,10 @@ def agent(payload):
 
 def ps(script, timeout=900, poll=5):
     """Run a PowerShell script in the guest, return (exitcode, stdout_text)."""
-    b64 = base64.b64encode(script.encode("utf-16-le")).decode()
-    payload = {"execute": "guest-exec", "arguments": {
-        "path": PS, "arg": ["-NoProfile", "-NonInteractive",
-                            "-EncodedCommand", b64]}}
-    out = subprocess.run(["sudo", VIRSH, "qemu-agent-command", DOMAIN,
-                          json.dumps(payload)], capture_output=True, text=True)
-    if out.returncode != 0:
-        raise RuntimeError(f"virsh failed: {out.stderr.strip()}")
-    pid = json.loads(out.stdout)["return"]["pid"]
-    for _ in range(timeout // poll):
-        st = subprocess.run(["sudo", VIRSH, "qemu-agent-command", DOMAIN,
-                             json.dumps({"execute": "guest-exec-status",
-                                         "arguments": {"pid": pid}})],
-                            capture_output=True, text=True)
-        res = json.loads(st.stdout)["return"]
-        if res.get("exited"):
-            code = res.get("exitcode", -1)
-            stdout_b64 = res.get("out-data", "")
-            stdout_text = ""
-            if stdout_b64:
-                stdout_text = base64.b64decode(
-                    stdout_b64).decode("utf-8", "replace")
-            return code, stdout_text
-        time.sleep(poll)
-    raise RuntimeError("guest script timed out")
+    return G.run_encoded_ps(
+        script, PS, timeout, poll=poll, bypass=False, capture=False,
+        agent_fn=agent, error=RuntimeError,
+        timeout_msg="guest script timed out")
 
 
 def guest_write(path, data):

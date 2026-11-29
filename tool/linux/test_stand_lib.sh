@@ -168,6 +168,18 @@ t enc_state_encrypted room_state_encrypted '{"algorithm":"m.megolm.v1.aes-sha2",
 t enc_state_notfound bash -c '. "$0"; ! room_state_encrypted "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Event not found.\"}"' "$libdir/stand_lib.sh"
 t enc_state_empty bash -c '. "$0"; ! room_state_encrypted ""' "$libdir/stand_lib.sh"
 t enc_frame_unencrypted_ru frame_says_unencrypted "настройки комнаты эта комната не зашифрована"
+# ---- room name carries the day: same time of another day must not meet an older room
+d1="$(TZ=UTC date -d '2026-03-02 15:08:52' +%s)"; d2="$(TZ=UTC date -d '2026-03-17 15:08:52' +%s)"
+n1="$(TZ=UTC scenario_room_name "$d1" 2>/dev/null)"; n2="$(TZ=UTC scenario_room_name "$d2" 2>/dev/null)"
+t room_name_format eq "$n1" "scen-02150852"
+t room_name_other_day_differs test -n "$n1" -a -n "$n2" -a "$n1" != "$n2"
+{ printf 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
+  printf '5\t1\t1\t1\t1\t1\t10\t300\t100\t20\t90\t%s\n' "$n2"
+  printf '5\t1\t1\t1\t2\t1\t10\t500\t100\t20\t90\t%s\n' "$n1"; } >"$tmp/days.tsv"
+t find_row_new_name_hits_own_row eq "$(find_row "$tmp/days.tsv" "$n1" 1 150)" "60 510"
+t find_row_other_day_hits_other_row eq "$(find_row "$tmp/days.tsv" "$n2" 1 150)" "60 310"
+t scen_uses_room_name_fn grep -q 'room="$(scenario_room_name)"' "$scen"
+
 t enc_frame_clean bash -c '. "$0"; ! frame_says_unencrypted "настройки комнаты шифрование включено"' "$libdir/stand_lib.sh"
 t scen_checks_encryption_state grep -q 'room_state_encrypted' "$scen"
 t scen_checks_encryption_ocr grep -q 'frame_says_unencrypted' "$scen"

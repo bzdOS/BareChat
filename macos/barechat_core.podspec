@@ -11,18 +11,20 @@
 # macOS build therefore produced an app whose native core was never
 # built into it.
 #
-# THE LOAD PATH DIFFERS FROM iOS. iOS resolves the core with
-# DynamicLibrary.process() (lib/barechat/backend/rust_sdk_backend.dart,
-# the Platform.isIOS branch), which only sees symbols already linked
-# into the executable — that is why the iOS pod force_loads a static
-# library into the app target. macOS loads by path instead (the
-# Platform.isMacOS branch opens libbarechat_core.dylib), so the app
-# needs the built dylib inside the bundle. cargokit's build_pod.sh
-# covers macosx as PLATFORM_NAME (its own header lists macosx,
-# iphoneos, iphonesimulator) and the vendored build tool carries the
-# two desktop darwin triples (x86_64-apple-darwin, aarch64-apple-darwin),
-# so the build half is cargokit's; where the built library lands in
-# the bundle is what verification on the Mac confirms.
+# WHAT THE BUILD PRODUCES. The crate declares crate-type
+# ["cdylib", "rlib", "staticlib"], and cargokit's build_pod.sh prefers a
+# static library whenever one exists: it lipos the per-arch archives into
+# one universal libbarechat_core.a under
+# $(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/ and never puts a dylib
+# in the app bundle. So the core is linked into the executable, exactly
+# as on iOS (see ios/barechat_core.podspec), and the user_target_xcconfig
+# below force_loads the archive for the same reason.
+#
+# WHAT THE LOADER MUST DO. A linked-in core is only found by
+# DynamicLibrary.process() (rust_sdk_backend.dart, the Platform.isIOS
+# branch). The Platform.isMacOS branch opens libbarechat_core.dylib by
+# path, and no such file is in the bundle, so the macOS branch has to
+# resolve the core the iOS way.
 Pod::Spec.new do |s|
   s.name             = 'barechat_core'
   s.version          = '0.0.1'
@@ -30,9 +32,8 @@ Pod::Spec.new do |s|
   s.description      = <<-DESC
 Builds BareChat's Rust core (native/barechat_core) for macOS through
 the vendored cargokit tooling, driven from the script phase below.
-The macOS load path in rust_sdk_backend.dart opens the built dylib
-by path, so the build half (cargokit) and the placement half (the
-app bundle) are both in play; see the header comment.
+cargokit produces a static library, which the app target force_loads;
+see the header comment for what the loader has to do.
                         DESC
   s.homepage         = 'https://github.com/bzdOS/BareChat'
   s.license          = { :file => '../LICENSE' }
@@ -41,10 +42,22 @@ app bundle) are both in play; see the header comment.
   # No sources are declared, and that is deliberate: the crate is pure
   # Rust (no .h/.m/.mm/.swift under native/barechat_core), so the pod
   # exists only to carry the cargokit build phase.
-  s.dependency 'Flutter'
+  s.dependency 'FlutterMacOS'
   s.platform = :osx, '14.0'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES'
+  }
+  # -force_load rather than -l: nothing references the archive's symbols
+  # at link time (Dart looks them up at run time), so a plain -l would
+  # leave the whole crate out. user_target_xcconfig because the app
+  # target does the linking, not this pod.
+  #
+  # -lsqlite3: rusqlite links the system libsqlite3 on Apple platforms,
+  # and a static archive does not carry that dependency with it (a
+  # cdylib would). Without it the app link fails with 48 undefined
+  # _sqlite3_* symbols; no macOS plugin supplies it.
+  s.user_target_xcconfig = {
+    'OTHER_LDFLAGS' => '$(inherited) -force_load "$(PODS_CONFIGURATION_BUILD_DIR)/barechat_core/libbarechat_core.a" -lsqlite3'
   }
   s.swift_version = '5.0'
   # The build itself: cargokit's own script, run as a pre-build phase
@@ -54,7 +67,7 @@ app bundle) are both in play; see the header comment.
   # lives in native/, so the path starts with ../.
   s.script_phase = {
     :name => 'Build BareChat core',
-    :script => '"$SRCROOT/../native/cargokit/build_pod.sh" ../native/barechat_core',
+    :script => '"$PODS_TARGET_SRCROOT/../native/cargokit/build_pod.sh" ../native/barechat_core',
     :input_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony'],
     :output_files => ['$(BUILT_PRODUCTS_DIR)/cargokit_phony_out']
   }

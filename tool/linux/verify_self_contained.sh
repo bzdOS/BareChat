@@ -23,9 +23,10 @@
 #   * every .so* anywhere in the bundle, found by walking it, not by globbing
 #     lib/ -- a plugin that installs its library into data/ is just as much the
 #     bundle's responsibility as one that installs it into lib/;
-#   * `ldd` with LD_LIBRARY_PATH emptied, because a variable set on the build
-#     machine is exactly the kind of help a target does not have;
-#   * "not found" lines, which mean a library that is not there at all.
+#   * the direct DT_NEEDED entries (readelf -d) of each file, not a recursive
+#     ldd: a library of the declared system base brings its own dependencies,
+#     and those are not followed. A direct entry that is neither a file of the
+#     bundle nor on the system base list fails, by name.
 
 set -uo pipefail
 
@@ -51,12 +52,13 @@ fi
 #
 # Measured, not guessed: these are the names this bundle resolved to outside
 # itself, each one reviewed as belonging to a Linux desktop target -- glibc, GTK
-# and its graphics stack, X11/wayland, gstreamer, pulseaudio, fontconfig/freetype,
+# and its graphics stack (glibc includes its dynamic loader ld-linux, which
+# Rust and C++ libraries name as a direct DT_NEEDED entry), X11/wayland, gstreamer, pulseaudio, fontconfig/freetype,
 # libsecret, compression and image libraries, and the ayatana tray. libjvm is
 # deliberately absent: nothing in the system base of a GTK messenger includes a
 # JDK, and the bundle reaches one through libdartjni.so (reported separately).
 system_base='
-libFLAC libX11 libX11-xcb libXau libXcomposite libXcursor libXdamage
+ld-linux-x86-64 libFLAC libX11 libX11-xcb libXau libXcomposite libXcursor libXdamage
 libXdmcp libXext libXfixes libXi libXinerama libXrandr libXrender
 libapparmor libasyncns libatk-1.0 libatk-bridge-2.0 libatspi
 libayatana-appindicator3 libayatana-ido3-0.4 libayatana-indicator3
@@ -128,38 +130,41 @@ is_known_exception() { # file, dep-soname -> prints reason, returns 0 when known
   return 1
 }
 
+# Resolve a soname the way the loader does for a bundle file: through the
+# file's own RUNPATH/RPATH entries ($ORIGIN = the file's directory), then the
+# executable's. Only a hit inside the bundle counts.
+in_bundle() { # file soname
+  local file="$1" soname="$2" f paths dir origin
+  for f in "$file" "$bin"; do
+    origin="$(dirname "$f")"
+    paths="$(readelf -d "$f" 2>/dev/null | sed -n 's/.*(\(RUNPATH\|RPATH\)).*\[\(.*\)\].*/\2/p' | tr '\n' ':')"
+    while read -r -d ':' dir; do
+      [ -n "$dir" ] || continue
+      dir="${dir//\$\{ORIGIN\}/$origin}"; dir="${dir//\$ORIGIN/$origin}"
+      [ -f "$dir/$soname" ] || continue
+      case "$(cd "$dir" && pwd)" in "$bundle"|"$bundle"/*) return 0 ;; esac
+    done <<< "$paths"
+  done
+  return 1
+}
+
+# Judges only the DIRECT DT_NEEDED entries of one ELF file. What a system-base
+# library itself pulls in is that library's business: a build host whose gtk-3
+# links extra libraries must not make the bundle fail for them.
 check_one() { # path
-  local file="$1" line resolved soname why rel
-  while read -r line; do
-    case "$line" in
-      *'not found'*)
-        report "$file" "${line%% *}" 'not present on this machine at all'
-        continue
-        ;;
-    esac
-    resolved="$(printf '%s\n' "$line" | awk '{for(i=1;i<=NF;i++) if($i=="=>") {print $(i+1); exit}}')"
-    [ -n "$resolved" ] || continue
-    [ "$resolved" = "linux-vdso.so.1" ] && continue
-    # Inside the bundle is the whole point: this is where the target finds it.
-    case "$resolved" in
-      "$bundle"/*) continue ;;
-    esac
-    soname="$(basename "$resolved")"
-    rel="${file#"$bundle"/}"
+  local file="$1" soname rel
+  rel="${file#"$bundle"/}"
+  while read -r soname; do
+    [ -n "$soname" ] || continue
+    in_bundle "$file" "$soname" && continue
     if is_known_exception "$rel" "$soname"; then
       continue
     fi
     if is_system_base "$soname"; then
       continue
     fi
-    # A path into a build tree is the failure this whole script exists for, so
-    # it gets its own wording rather than being lumped in with "unexpected".
-    case "$resolved" in
-      */ephemeral/*|*/build/*) why='resolves into the BUILD TREE, which a target does not have' ;;
-      *) why='not part of the system base this bundle declares it needs' ;;
-    esac
-    report "$file" "$resolved" "$why"
-  done < <(LD_LIBRARY_PATH= ldd "$file" 2>/dev/null || true)
+    report "$file" "$soname" 'direct dependency, neither in the bundle nor in the system base this bundle declares it needs'
+  done < <(readelf -d "$file" 2>/dev/null | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\].*/\1/p')
 }
 
 printf 'bundle: %s\n' "$bundle"

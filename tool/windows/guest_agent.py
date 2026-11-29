@@ -34,8 +34,13 @@
 #   * the agent truncates captured output (~4000 chars), so guest_ps redirects
 #     the output into a guest file and reads that back in full;
 #   * one guest-file-write of 256 KB overflows the argument list, 64 KB works;
-#   * guest-file-open does not create parent directories (guest_mkdirs does).
+#   * guest-file-open does not create parent directories (guest_mkdirs does);
+#   * a transient "not available for now" miss is retried only for repeatable
+#     commands; a missed one-shot command (write/read/exec) is never resent —
+#     guest_write/guest_read restart the whole operation, write with a sha256
+#     read-back.
 import base64
+import hashlib
 import json
 import os
 import subprocess
@@ -45,6 +50,15 @@ import uuid
 
 CHUNK = 65536
 DEFAULT_TMP = "C:\\Windows\\Temp\\bc-guest"
+
+TRANSIENT_MARKS = ("not available for now", "not responding")
+# Commands safe to repeat when the agent missed the call (it lags right after
+# a heavy in-guest build); guest-get-* counts too. A missed guest-file-write,
+# guest-file-read or guest-exec may already have taken effect on the guest —
+# only the answer was lost — so those are never repeated on the transport
+# level; guest_write/guest_read restart the whole operation instead.
+IDEMPOTENT_COMMANDS = ("guest-ping", "guest-file-open", "guest-file-close",
+                       "guest-exec-status")
 
 
 # CONTRACT: (raised by every guest operation) -> run -> finish(FAIL)
@@ -67,27 +81,78 @@ def guest_tmp():
     return os.environ.get("BC_GUEST_TMP", "").strip() or DEFAULT_TMP
 
 
+# CONTRACT: cmd -> True when repeating the command cannot change guest state
+def _idempotent(cmd):
+    """Repeatable: guest-ping/open/close, guest-exec-status, guest-get-*."""
+    name = cmd.get("execute", "")
+    return name in IDEMPOTENT_COMMANDS or name.startswith("guest-get-")
+
+
+# CONTRACT: virsh stderr -> True when the agent missed the call, not refused it
+def _transient(text):
+    """A transient miss, as opposed to a hard refusal (bad args, no domain)."""
+    return any(m in text for m in TRANSIENT_MARKS)
+
+
+# CONTRACT: pause, attempts -> wait until guest-ping answers | GuestError
+def _ping_wait(pause, attempts):
+    """Wait for the guest agent to come back; GuestError when it won't."""
+    last = None
+    for i in range(attempts):
+        try:
+            agent({"execute": "guest-ping"}, attempts=1, pause=pause)
+            return
+        except GuestError as exc:
+            last = exc
+        if i + 1 < attempts:
+            time.sleep(pause)
+    raise GuestError(f"guest agent did not answer guest-ping: {last}")
+
+
 # START_AGENT
 # purpose: Send one qemu-agent command to the guest and return its result.
 # input:
 #   cmd: dict - {"execute": ..., "arguments": ...} agent command
 #   timeout: int - seconds for the host-side virsh call
+#   attempts: int - tries for a transient "agent not responding" miss
+#   pause: float - seconds between attempts (tests pass 0 so they do not sleep)
 # output:
 #   return: the agent's "return" value (dict, list, ...)
 # sideEffects: [runs sudo virsh qemu-agent-command; effect depends on cmd]
 # preconditions:
 #   - BC_GUEST_DOMAIN is set and sudo allows virsh qemu-agent-command for it
 # tags: [io]
-# usedBy: [guest_write, guest_read, _exec]
-def agent(cmd, timeout=120):
-    """One qemu-agent command; returns its 'return' value."""
-    out = subprocess.run(
-        ["sudo", "/usr/bin/virsh", "qemu-agent-command", domain(),
-         json.dumps(cmd)],
-        capture_output=True, text=True, timeout=timeout)
-    if out.returncode != 0:
-        raise GuestError("virsh qemu-agent-command: " + out.stderr.strip())
-    return json.loads(out.stdout)["return"]
+# usedBy: [guest_write, guest_read, _exec, _ping_wait]
+def agent(cmd, timeout=120, attempts=6, pause=20.0):
+    """One qemu-agent command; returns its 'return' value.
+
+    A transient miss is retried here only for commands where repeating the
+    command cannot change the guest's state (see IDEMPOTENT_COMMANDS). A
+    one-shot command (guest-file-write, guest-file-read, guest-exec) may have
+    run on the guest with only its answer lost, so it is never repeated here:
+    the transport waits for guest-ping to answer and raises GuestError, and
+    the caller restarts the whole operation (guest_write, guest_read). Hard
+    errors fail on the first try.
+    """
+    err = ""
+    for attempt in range(attempts):
+        out = subprocess.run(
+            ["sudo", "/usr/bin/virsh", "qemu-agent-command", domain(),
+             json.dumps(cmd)],
+            capture_output=True, text=True, timeout=timeout)
+        if out.returncode == 0:
+            return json.loads(out.stdout)["return"]
+        err = out.stderr.strip()
+        if not _transient(err) or attempt + 1 >= attempts:
+            break
+        if _idempotent(cmd):
+            time.sleep(pause)
+            continue
+        # one-shot command: the guest may have done the work and lost only
+        # the answer; never resend it, let the caller start over
+        _ping_wait(pause, attempts)
+        break
+    raise GuestError("virsh qemu-agent-command: " + err)
 # END_AGENT
 
 
@@ -107,7 +172,8 @@ def _close_handle(handle):
 
 
 # START_GUEST_WRITE
-# purpose: Write bytes to a guest file in 64 KB base64 pieces.
+# purpose: Write bytes to a guest file in 64 KB base64 pieces, verifying the
+#   guest copy by sha256.
 # context: guest-file-write of 256 KB overflows the agent's argument list; 64 KB
 #   is measured to work (~1.5 MB/s).
 # input:
@@ -119,14 +185,21 @@ def _close_handle(handle):
 #     guest path in the message whatever the last error was
 # sideEffects: [creates or truncates and rewrites the guest file]
 # postconditions:
-#   - the file holds exactly blob (callers verify by sha256 when it matters)
+#   - the file holds exactly blob: every attempt is verified by reading the
+#     guest copy back and comparing sha256, so a chunk lost to a transient
+#     miss is caught instead of shipping a silent corrupt file
 #   - no agent handle is left open: every handle guest-file-open returned is
 #     closed before the attempt is retried or the error is raised, and a close
 #     that fails is retried and then reported rather than dropped
-# rationale: the agent keeps the guest file locked while its handle is open, so
-#   a close lost to a host timeout leaves the file undeletable in the guest
-#   long after the push has failed; a close error must also not replace the
-#   write error that explains the failure.
+# rationale: a one-shot guest-file-write missed by the agent may have taken
+#   effect with only its answer lost, so the transport raises instead of
+#   repeating the chunk; the whole write restarts from guest-file-open "w"
+#   (truncating), which cannot duplicate a chunk, and the sha256 read-back
+#   proves the result. The agent keeps the guest file locked while its handle
+#   is open, so a close lost to a host timeout leaves the file undeletable in
+#   the guest long after the push has failed; a close error must also not
+#   replace the write error that explains the failure. The write handle is
+#   closed before the read-back so the verify is not refused as busy.
 # tags: [io]
 # usedBy: [guest_ps, guest_push, guest_launch]
 def guest_write(path, blob, retries=3):
@@ -143,6 +216,14 @@ def guest_write(path, blob, retries=3):
                     "handle": handle,
                     "buf-b64": base64.b64encode(
                         blob[off:off + CHUNK]).decode()}})
+            failure = _close_handle(handle)
+            handle = None
+            if failure is not None:
+                attempt = failure
+            elif hashlib.sha256(guest_read(path)).hexdigest() != \
+                    hashlib.sha256(blob).hexdigest():
+                attempt = GuestError(
+                    f"write {path}: guest copy differs from what was sent")
         except Exception as exc:   # GuestError and host timeout alike
             attempt = exc
         finally:
@@ -164,39 +245,47 @@ def guest_write(path, blob, retries=3):
 # purpose: Read a whole guest file, looping until the agent reports eof.
 # input:
 #   path: str - guest path of an existing file
+#   retries: int - attempts before giving up
 # output:
 #   return: bytes - the complete file content
 # sideEffects: none (opens and closes a read handle)
 # postconditions:
+#   - a read interrupted by a transient miss restarts from a fresh handle
+#     (position 0), never resumed: a repeated guest-file-read would skip the
+#     chunk the agent already consumed, so chunks are never re-sent either
 #   - no agent handle is left open: every handle guest-file-open returned is
 #     closed even on read/timeout failure, retried on close failure, and a close
 #     failure is reported with the path rather than silently leaking the lock
 # tags: [io]
 # usedBy: [guest_ps, guest_launch]
-def guest_read(path):
+def guest_read(path, retries=3):
     """Whole guest file as bytes, read until the agent says eof."""
-    handle = agent({"execute": "guest-file-open",
-                    "arguments": {"path": path, "mode": "r"}})
-    parts = []
-    error = None
-    try:
-        while True:
-            data = agent({"execute": "guest-file-read",
-                          "arguments": {"handle": handle, "count": CHUNK}})
-            parts.append(base64.b64decode(data.get("buf-b64", "")))
-            if data.get("eof"):
-                break
-    except Exception as exc:   # GuestError and host timeout alike
-        error = exc
-    finally:
-        # START_GUEST_READ_CLOSE
-        failure = _close_handle(handle)
-        if failure is not None and error is None:
-            error = failure
-        # END_GUEST_READ_CLOSE
-    if error is not None:
-        raise GuestError(f"read {path}: {error}")
-    return b"".join(parts)
+    last = None
+    for _ in range(retries):
+        handle = agent({"execute": "guest-file-open",
+                        "arguments": {"path": path, "mode": "r"}})
+        parts = []
+        error = None
+        try:
+            while True:
+                data = agent({"execute": "guest-file-read",
+                              "arguments": {"handle": handle, "count": CHUNK}})
+                parts.append(base64.b64decode(data.get("buf-b64", "")))
+                if data.get("eof"):
+                    break
+        except Exception as exc:   # GuestError and host timeout alike
+            error = exc
+        finally:
+            # START_GUEST_READ_CLOSE
+            failure = _close_handle(handle)
+            if failure is not None and error is None:
+                error = failure
+            # END_GUEST_READ_CLOSE
+        if error is None:
+            return b"".join(parts)
+        last = error
+        time.sleep(2)
+    raise GuestError(f"read {path}: {last}")
 # END_GUEST_READ
 
 
@@ -213,6 +302,43 @@ def _exec(path, args, timeout):
             return res.get("exitcode")
         time.sleep(1)
     raise GuestError(f"guest process {pid} did not finish in {timeout}s")
+
+
+# CONTRACT: PowerShell text -> base64 of UTF-16LE (the -EncodedCommand form)
+def encode_ps(script):
+    return base64.b64encode(script.encode("utf-16-le")).decode()
+
+
+# CONTRACT: PowerShell text + flags -> guest-exec payload with -EncodedCommand
+def encoded_ps_payload(script, powershell, bypass=True, capture=True):
+    args = ["-NoProfile", "-NonInteractive"]
+    if bypass:
+        args += ["-ExecutionPolicy", "Bypass"]
+    args += ["-EncodedCommand", encode_ps(script)]
+    payload_args = {"path": powershell, "arg": args}
+    if capture:
+        payload_args["capture-output"] = True
+    return {"execute": "guest-exec", "arguments": payload_args}
+
+
+# CONTRACT: PowerShell text -> guest-exec -EncodedCommand -> poll status ->
+#   (exit code, stdout text); `error(msg)` is raised on a timeout
+def run_encoded_ps(script, powershell, timeout, poll=1, bypass=True,
+                   capture=True, agent_fn=None, error=GuestError,
+                   timeout_msg=None):
+    call = agent_fn or agent
+    pid = call(encoded_ps_payload(script, powershell, bypass, capture))["pid"]
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        res = call({"execute": "guest-exec-status",
+                    "arguments": {"pid": pid}})
+        if res.get("exited"):
+            out = base64.b64decode(res.get("out-data", "")).decode(
+                "utf-8", "replace")
+            return res.get("exitcode", -1), out
+        time.sleep(poll)
+    raise error(timeout_msg or
+                f"guest process {pid} did not finish in {timeout}s")
 
 
 # CONTRACT: dir -> _exec(cmd cd) -> True when the directory exists in the guest

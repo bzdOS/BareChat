@@ -1,0 +1,22 @@
+# The one list of host tools the Linux stand and its detector need.
+# Format: <group> <kind> <name> <apt package>
+#   group  core = every stand run; wayland = only when STAND_IO=wayland
+#   kind   cmd = a command found on PATH; ocrlang = a tesseract language (tesseract --list-langs)
+# stand_deps.sh reads this file and nothing else; add a line here, never a copy of the list in code.
+core cmd tesseract tesseract-ocr
+core ocrlang rus tesseract-ocr-rus
+core ocrlang eng tesseract-ocr-eng
+core cmd convert imagemagick
+core cmd identify imagemagick
+core cmd xdotool xdotool
+core cmd Xvfb xvfb
+core cmd xvfb-run xvfb
+core cmd dbus-run-session dbus-daemon
+core cmd gnome-keyring-daemon gnome-keyring
+core cmd curl curl
+core cmd python3 python3
+wayland cmd sway sway
+wayland cmd swaymsg sway
+wayland cmd wtype wtype
+wayland cmd grim grim
+wayland cmd magick imagemagick

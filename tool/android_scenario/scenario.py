@@ -421,18 +421,21 @@ class Runner:
         window_start = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
         time.sleep(4)
         ns = d.nodes()
-        chip = lib.find(ns, lib.N_INVITES_CHIP, cls="Button")
+        def filter_row_shown(nodes):
+            return (lib.find(nodes, lib.N_INVITES_CHIP, cls="Button")
+                    or lib.find(nodes, lib.N_MORE_FILTERS))
+        shown = filter_row_shown(ns)
         for _ in range(6):  # the filter row scrolls away with a long list; bring it back
-            if chip:
+            if shown:
                 break
             d.adb("shell", "input", "swipe", "200", "300", "200", "800", "300")
             time.sleep(1.2)
             ns = d.nodes()
-            chip = lib.find(ns, lib.N_INVITES_CHIP, cls="Button")
-        if not chip:
+            shown = filter_row_shown(ns)
+        how = lib.open_invites_filter(d, time.sleep) if shown else None
+        if not how:
             name, _ = d.evidence("invites-no-chip")
             return False, name, "no pending-invites filter" + self.accept_fail_evidence(window_start)
-        d.tap_node(chip)
         time.sleep(2)
         accepted = 0
         stuck = False
@@ -467,19 +470,15 @@ class Runner:
             time.sleep(2.5)
         name, ns = d.evidence(label)
         verdict = lib.accept_ok(ns, accepted, want)  # frame still showing an invite is FAIL
-        # Turn the filter off again with the "clear filters" button so the full list shows.
-        for _ in range(5):
-            ns = d.nodes()
-            clear = lib.find(ns, lib.N_CLEAR, cls="Button")
-            if clear:
-                d.tap_node(clear)
-                time.sleep(2)
-                break
-            d.adb("shell", "input", "swipe", "200", "300", "200", "800", "300")
-            time.sleep(1)
+        # Turn the filter off again (Clear button on older builds, the All chip on newer ones).
+        clear_fail = lib.clear_invites_filter(d)
+        if clear_fail:
+            verdict = False
         why = "accepted %d invite(s)" % accepted
         if stuck:
             why += "; invite still shown 19 s after the Accept tap (tap sent once, not repeated)"
+        if clear_fail:
+            why += "; " + clear_fail
         if not verdict:
             why += self.accept_fail_evidence(window_start)
         return verdict, name, why

@@ -50,9 +50,9 @@
   <delete_messages_req ID="REQ-CHAT-005" ISSUES="7" OPEN="0">
     <actor>A user or moderator</actor>
     <action>deletes a message from the timeline</action>
-    <goal>the deleted message is removed from the view and replaced with a deletion marker if needed</goal>
-    <user_summary>Delete a message and have it disappear from the conversation right away for everyone.</user_summary>
-    <verify>Delete a message; verify it immediately disappears from the timeline. If deletion is attributed (shown as "deleted by"), verify the attribution is correct and remains stable even with many deletions.</verify>
+    <goal>the deleted message is erased on the deleter's own side at once; at the other participant it stays by default with a red cross, and is erased there only if that receiver turned allowErase on</goal>
+    <user_summary>Delete a message and it is erased on your side right away; other participants keep their copy, marked with a red cross, unless they chose to erase.</user_summary>
+    <verify>Delete your own message; verify it immediately disappears from your timeline. On the other participant's device with the default setting (allowErase off), verify the message stays with its text or media and a red cross in place of the check mark, labelled as deleted by the sender. Turn allowErase on at the receiver, delete another message at the sender, and verify the receiver's local copy is erased.</verify>
     <issues>#27, #44, #221, #269, #149, #775, #2066</issues>
   </delete_messages_req>
   <reply_to_messages_req ID="REQ-CHAT-006" ISSUES="7" OPEN="0">
@@ -630,4 +630,53 @@
     <verify>Lock the device while a room is open. Have another real user (a genuinely independent account) send a message into that room. Unlock the device and verify the new message appears in the timeline without a manual refresh.</verify>
     <issues>BareChat</issues>
   </live_message_arrival_while_locked_req>
+  <message_status_marks_req ID="REQ-CHAT-068" ISSUES="0" OPEN="0">
+    <actor>A user who sent a message</actor>
+    <action>looks at the status mark on the sent message</action>
+    <goal>the mark shows sent (one grey check), delivered (two grey checks) or read (two blue checks), and a red cross when the other side deleted the message on their side</goal>
+    <verify>Send a message to a second account; verify one check once the server accepted it. After the recipient reads it, verify two blue checks. Have the recipient delete it on their side with allowErase off; verify the recipient keeps the message with a red cross.</verify>
+    <issues>BareChat</issues>
+  <user_summary>See at a glance whether your message was sent, delivered or read, and when the other side deleted theirs.</user_summary></message_status_marks_req>
+  <delivered_ack_after_local_persist_req ID="REQ-CHAT-069" ISSUES="0" OPEN="0">
+    <actor>A recipient whose BareChat client syncs a message</actor>
+    <action>stores the message in local history and acknowledges it to the sender</action>
+    <goal>the sender's two grey checks mean the recipient's client really stored the message; the ack is batched per room, sent only after persistence and only when sendReadReceipts is on</goal>
+    <verify>Send from account A to B. Verify A shows two grey checks only after B's client has persisted the event. Turn B's sendReadReceipts off; verify A keeps one check. In a group, verify two checks appear only when every other member has acknowledged.</verify>
+    <issues>BareChat</issues>
+  </delivered_ack_after_local_persist_req>
+  <edit_history_kept_at_receiver_req ID="REQ-CHAT-070" ISSUES="0" OPEN="0">
+    <actor>A recipient of a message that its sender later edits</actor>
+    <action>opens the edited message and its history</action>
+    <goal>by default every version of the message is kept and shown oldest first behind an edited mark; if the receiver turned allowErase on, an edit replaces the local copy and no history is kept</goal>
+    <verify>With allowErase off at the receiver, edit a message twice at the sender; verify the receiver sees the edited mark and a history listing the original and both edits. Turn allowErase on, edit again; verify the receiver's copy is replaced and carries no history.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Edited messages keep their earlier versions on your device unless you chose to erase.</user_summary></edit_history_kept_at_receiver_req>
+  <hide_message_on_this_device_req ID="REQ-CHAT-071" ISSUES="0" OPEN="0">
+    <actor>A participant who wants a message gone from their own screen</actor>
+    <action>chooses Delete for me in the message menu and confirms</action>
+    <goal>the message is hidden on this device only and permanently, in the timeline, the pinned list and the chat-list preview, including after a restart; other participants still see it and nothing is sent to the server</goal>
+    <verify>Open a message menu, choose Delete for me; verify the dialog says the message stays for the other participants. Confirm; verify the message disappears, restart the app and verify it is still gone. On a second device verify the message is still there. Hide a pinned message and verify it no longer shows as pinned here while the room's pin on the server is unchanged.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Delete for me hides a message on this device only; everyone else still sees it.</user_summary></hide_message_on_this_device_req>
+  <message_status_marks_between_two_accounts_req ID="REQ-CHAT-072" ISSUES="0" OPEN="0">
+    <actor>A user who sent a message to a second, independent account</actor>
+    <action>looks at the status mark while the recipient reads and deletes the message on their own client</action>
+    <goal>one check after the server accepted it, two blue checks after the recipient reads it, and a red cross when the recipient deletes it on their side with allowErase off</goal>
+    <verify>Account A sends a message to account B, a genuinely independent client. Verify one check once the server accepted it. After B reads it, verify two blue checks on A. Have B delete it on their side with allowErase off; verify B keeps the message and A shows a red cross.</verify>
+    <issues>BareChat</issues>
+  </message_status_marks_between_two_accounts_req>
+  <delete_for_me_other_participants_keep_message_req ID="REQ-CHAT-073" ISSUES="0" OPEN="0">
+    <actor>A participant who hid a message with Delete for me</actor>
+    <action>checks the same room from a second session and from another participant</action>
+    <goal>the message is still visible to the other participants and on a second device, and the room pin on the server is unchanged</goal>
+    <verify>Hide a message with Delete for me on session 1; verify on a second independent session of the same account and on another account that the message is still present. Hide a pinned message and verify the server pin is unchanged as seen by the second account.</verify>
+    <issues>BareChat</issues>
+  </delete_for_me_other_participants_keep_message_req>
+  <close_room_while_history_loads_req ID="REQ-CHAT-074" ISSUES="0" OPEN="0">
+    <actor>A user who opens a room and goes back at once</actor>
+    <action>leaves the room while its history is still loading, or the load fails after leaving</action>
+    <goal>the closed room's controller is never used after it is disposed: no exception is thrown and no listener is notified by the late load result or error</goal>
+    <verify>Open a room and press back within a fraction of a second, repeatedly; verify no uncaught error is logged. In a test, dispose the controller while the history request is pending, then complete it with data and with an error; verify no exception and no notification.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Backing out of a room that is still loading never crashes.</user_summary></close_room_while_history_loads_req>
 </chat_timeline_area>

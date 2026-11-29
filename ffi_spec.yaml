@@ -855,8 +855,37 @@ functions:
   - name: barechat_media_cache_size
     params: [{name: handle, type: pointer}]
     ret: i32
+  - name: barechat_media_upload_limit
+    params: [{name: handle, type: pointer}]
+    ret: i32
   - name: barechat_clear_media_cache
     params: [{name: handle, type: pointer}]
+    ret: i32
+  # Permanent encrypted media archive (docs/adr-local-history.md D6); hand-
+  # written overrides like the cache pair above. Sizes are in KiB.
+  - name: barechat_archive_sent_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: data, type: bytes}
+      - {name: len, type: i32}
+    ret: i32
+  - name: barechat_media_archive_size
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_delete_media_archive
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  # Erase of decrypted media (REQ-MEDIA-059): return a count, so hand-wrapped
+  # in ffi_overrides.tpl.dart (eraseMedia/eraseRoomMedia), not auto-generated.
+  - name: barechat_erase_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: urls_json, type: string}
+    ret: i32
+  - name: barechat_erase_room_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
     ret: i32
   # ── Stories (REQ-CHAT-016 / REQ-MISC-018): one dedicated encrypted room
   # per poster, custom room type `im.barechat.story`, 24h-windowed ephemeral

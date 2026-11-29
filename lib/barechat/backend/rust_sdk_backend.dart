@@ -393,8 +393,26 @@ typedef _SearchMessagesDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8
 typedef _MediaCacheSizeC = Int32 Function(Pointer<Void>);
 typedef _MediaCacheSizeDart = int Function(Pointer<Void>);
 
+typedef _MediaUploadLimitC = Int32 Function(Pointer<Void>);
+typedef _MediaUploadLimitDart = int Function(Pointer<Void>);
+
 typedef _ClearMediaCacheC = Int32 Function(Pointer<Void>);
 typedef _ClearMediaCacheDart = int Function(Pointer<Void>);
+
+typedef _ArchiveSentMediaC = Int32 Function(Pointer<Void>, Pointer<Uint8>, Int32);
+typedef _ArchiveSentMediaDart = int Function(Pointer<Void>, Pointer<Uint8>, int);
+
+typedef _MediaArchiveSizeC = Int32 Function(Pointer<Void>);
+typedef _MediaArchiveSizeDart = int Function(Pointer<Void>);
+
+typedef _DeleteMediaArchiveC = Int32 Function(Pointer<Void>);
+typedef _DeleteMediaArchiveDart = int Function(Pointer<Void>);
+
+typedef _EraseMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EraseMediaDart = int Function(Pointer<Void>, Pointer<Utf8>);
+
+typedef _EraseRoomMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EraseRoomMediaDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
 typedef _EnsureStoryRoomC = Int32 Function(Pointer<Void>);
 typedef _EnsureStoryRoomDart = int Function(Pointer<Void>);
@@ -426,7 +444,7 @@ typedef _DeleteStoryDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Ut
 typedef _FreeStringC = Void Function(Pointer<Utf8>);
 typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
-class RustSdkBackend implements MatrixBackend, SessionEndedSource {
+class RustSdkBackend implements MatrixBackend {
   DynamicLibrary? _lib;
   Pointer<Void> _handle = nullptr;
 
@@ -443,7 +461,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   late final _AuthPollDart _authPoll;
   late final _LogoutDart _logout;
   late final _IsLoggedInDart _isLoggedIn;
-  late final _IsLoggedInDart _sessionEnded;
   late final _UserIdDart _userId;
   late final _SyncDart _sync;
   late final _GetRoomsDart _getRooms;
@@ -454,7 +471,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   late final _SetTypingDart _setTyping;
   late final _MarkReadDart _markRead;
   late final _SetDisplayNameDart _setDisplayName;
-  late final _ChangePasswordDart _changePassword;
   late final _DeactivateAccountDart _deactivateAccount;
   late final _DeactivateAccountUiaInfoDart _deactivateAccountUiaInfo;
   late final _DeactivateAccountWithAuthDart _deactivateAccountWithAuth;
@@ -463,7 +479,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   late final _SetProfileFieldDart _setProfileField;
   late final _GetProfileFieldDart _getProfileField;
   late final _DeleteProfileFieldDart _deleteProfileField;
-  late final _ListCustomProfileFieldsDart _listCustomProfileFields;
   late final _GetDevicesDart _getDevices;
   late final _CrossSigningStatusDart _crossSigningStatus;
   late final _BootstrapCrossSigningDart _bootstrapCrossSigning;
@@ -558,6 +573,11 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   late final _SearchMessagesDart _searchMessages;
   late final _MediaCacheSizeDart _mediaCacheSize;
   late final _ClearMediaCacheDart _clearMediaCache;
+  late final _ArchiveSentMediaDart _archiveSentMedia;
+  late final _MediaArchiveSizeDart _mediaArchiveSize;
+  late final _DeleteMediaArchiveDart _deleteMediaArchive;
+  late final _EraseMediaDart _eraseMedia;
+  late final _EraseRoomMediaDart _eraseRoomMedia;
   late final _EnsureStoryRoomDart _ensureStoryRoom;
   late final _PostStoryDart _postStory;
   late final _InviteStoryViewerDart _inviteStoryViewer;
@@ -589,7 +609,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     _authPoll = _lib!.lookupFunction<_AuthPollC, _AuthPollDart>('barechat_auth_poll');
     _logout = _lib!.lookupFunction<_LogoutC, _LogoutDart>('barechat_logout');
     _isLoggedIn = _lib!.lookupFunction<_IsLoggedInC, _IsLoggedInDart>('barechat_is_logged_in');
-    _sessionEnded = _lib!.lookupFunction<_IsLoggedInC, _IsLoggedInDart>('barechat_session_ended');
     _userId = _lib!.lookupFunction<_UserIdC, _UserIdDart>('barechat_user_id');
     _sync = _lib!.lookupFunction<_SyncC, _SyncDart>('barechat_sync');
     _getRooms = _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
@@ -600,7 +619,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     _setTyping = _lib!.lookupFunction<_SetTypingC, _SetTypingDart>('barechat_set_typing');
     _markRead = _lib!.lookupFunction<_MarkReadC, _MarkReadDart>('barechat_mark_read');
     _setDisplayName = _lib!.lookupFunction<_SetDisplayNameC, _SetDisplayNameDart>('barechat_set_display_name');
-    _changePassword = _lib!.lookupFunction<_ChangePasswordC, _ChangePasswordDart>('barechat_change_password');
     _deactivateAccount = _lib!.lookupFunction<_DeactivateAccountC, _DeactivateAccountDart>('barechat_deactivate_account');
     _deactivateAccountUiaInfo = _lib!.lookupFunction<_DeactivateAccountUiaInfoC, _DeactivateAccountUiaInfoDart>('barechat_deactivate_account_uia_info');
     _deactivateAccountWithAuth = _lib!.lookupFunction<_DeactivateAccountWithAuthC, _DeactivateAccountWithAuthDart>('barechat_deactivate_account_with_auth');
@@ -609,7 +627,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     _setProfileField = _lib!.lookupFunction<_SetProfileFieldC, _SetProfileFieldDart>('barechat_set_profile_field');
     _getProfileField = _lib!.lookupFunction<_GetProfileFieldC, _GetProfileFieldDart>('barechat_get_profile_field');
     _deleteProfileField = _lib!.lookupFunction<_DeleteProfileFieldC, _DeleteProfileFieldDart>('barechat_delete_profile_field');
-    _listCustomProfileFields = _lib!.lookupFunction<_ListCustomProfileFieldsC, _ListCustomProfileFieldsDart>('barechat_list_custom_profile_fields');
     _getDevices = _lib!.lookupFunction<_GetDevicesC, _GetDevicesDart>('barechat_get_devices');
     _crossSigningStatus = _lib!.lookupFunction<_CrossSigningStatusC, _CrossSigningStatusDart>('barechat_cross_signing_status');
     _bootstrapCrossSigning = _lib!.lookupFunction<_BootstrapCrossSigningC, _BootstrapCrossSigningDart>('barechat_bootstrap_cross_signing');
@@ -703,7 +720,15 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     _setRoomArchived = _lib!.lookupFunction<_SetRoomArchivedC, _SetRoomArchivedDart>('barechat_set_room_archived');
     _searchMessages = _lib!.lookupFunction<_SearchMessagesC, _SearchMessagesDart>('barechat_search_messages');
     _mediaCacheSize = _lib!.lookupFunction<_MediaCacheSizeC, _MediaCacheSizeDart>('barechat_media_cache_size');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site (mediaUploadLimit) looks it up again where it is used.
+    _lib!.lookupFunction<_MediaUploadLimitC, _MediaUploadLimitDart>('barechat_media_upload_limit');
     _clearMediaCache = _lib!.lookupFunction<_ClearMediaCacheC, _ClearMediaCacheDart>('barechat_clear_media_cache');
+    _archiveSentMedia = _lib!.lookupFunction<_ArchiveSentMediaC, _ArchiveSentMediaDart>('barechat_archive_sent_media');
+    _mediaArchiveSize = _lib!.lookupFunction<_MediaArchiveSizeC, _MediaArchiveSizeDart>('barechat_media_archive_size');
+    _deleteMediaArchive = _lib!.lookupFunction<_DeleteMediaArchiveC, _DeleteMediaArchiveDart>('barechat_delete_media_archive');
+    _eraseMedia = _lib!.lookupFunction<_EraseMediaC, _EraseMediaDart>('barechat_erase_media');
+    _eraseRoomMedia = _lib!.lookupFunction<_EraseRoomMediaC, _EraseRoomMediaDart>('barechat_erase_room_media');
     _ensureStoryRoom = _lib!.lookupFunction<_EnsureStoryRoomC, _EnsureStoryRoomDart>('barechat_ensure_story_room');
     _postStory = _lib!.lookupFunction<_PostStoryC, _PostStoryDart>('barechat_post_story');
     _inviteStoryViewer = _lib!.lookupFunction<_InviteStoryViewerC, _InviteStoryViewerDart>('barechat_invite_story_viewer');
@@ -846,14 +871,6 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   bool get isLoggedIn {
     if (!_available || _handle == nullptr) return false;
     return _isLoggedIn(_handle) != 0;
-  }
-
-  /// REQ-AUTH-013 (hard logout, no requirement of its own): true once the core saw a hard logout (see
-  /// `barechat_session_ended`).
-  @override
-  bool get sessionEnded {
-    if (!_available || _handle == nullptr) return false;
-    return _sessionEnded(_handle) != 0;
   }
 
   @override
@@ -1024,10 +1041,16 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   /// its frames and the answer arrives whenever the server produces it.
   Future<List<String>> _ownProfileFieldOffIsolate(
           int which, Pointer<Void> handle) async {
+    return _guardedOffIsolate(
+        () => Isolate.run(() => _ownProfileFieldInIsolate(which, handle.address)));
+  }
+  /// Runs a background FFI read under the dispose guard: a [dispose] that
+  /// arrives while it is inside the core waits for it (see
+  /// [_ownProfileReadsInFlight]).
+  Future<T> _guardedOffIsolate<T>(Future<T> Function() run) async {
     _ownProfileReadsInFlight++;
     try {
-      return await Isolate.run(
-          () => _ownProfileFieldInIsolate(which, handle.address));
+      return await run();
     } finally {
       if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
         _disposeDeferred = false;
@@ -1075,7 +1098,7 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     final lastError =
         lib.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
     final handle = Pointer<Void>.fromAddress(handleAddress);
-    final Pointer<Utf8> Function(Pointer<Void>) call =
+    final call =
         which == _kOwnProfileAvatarUrl
             ? lib.lookupFunction<_GetOwnAvatarUrlC, _GetOwnAvatarUrlDart>(
                 'barechat_get_own_avatar_url')
@@ -1088,7 +1111,7 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
       return s;
     }
     final value = take(call(handle));
-    String error = '';
+    var error = '';
     try {
       // Same best-effort contract as _lastFfiError: a failure here costs the
       // detail of the message, never the answer itself.
@@ -1479,8 +1502,21 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
   }
   @override Future<List<Map<String, String>>> listCustomProfileFields() async {
     _check();
-    final ptr = _listCustomProfileFields(_handle);
-    final json = _fromUtf8(ptr);
+    // Logged out: nothing to ask the server, so no isolate and no network.
+    if (!isLoggedIn) return [];
+    // Off the UI isolate: the call blocks on the network.
+    final addr = _handle.address;
+    final json = await _guardedOffIsolate(() => Isolate.run(() {
+      final lib = _tryLoadLibrary();
+      if (lib == null) return '[]';
+      final free = lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+      final call = lib.lookupFunction<_ListCustomProfileFieldsC, _ListCustomProfileFieldsDart>('barechat_list_custom_profile_fields');
+      final ptr = call(Pointer<Void>.fromAddress(addr));
+      if (ptr == nullptr) return '[]';
+      final r = ptr.toDartString();
+      free(ptr);
+      return r;
+    }));
     final data = jsonDecode(json);
     if (data is! List) return [];
     return data.map((e) {
@@ -2238,10 +2274,80 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     return _mediaCacheSize(_handle);
   }
 
+  /// The homeserver's upload limit (`m.upload.size`) in bytes, clamped to
+  /// int32; -1 when unknown (no limit, request failed or timed out). Returns
+  /// a value, not a status code, so it is hand-written like mediaCacheSize.
+  @override
+  Future<int> mediaUploadLimit() async {
+    if (!_available) return -1;
+    // The core call blocks on a network fetch (up to 10 s), so it runs on a
+    // background isolate, with the same dispose guard as the profile reads.
+    _ownProfileReadsInFlight++;
+    try {
+      final address = _handle.address;
+      return await Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) return -1;
+        final call = lib.lookupFunction<_MediaUploadLimitC, _MediaUploadLimitDart>(
+            'barechat_media_upload_limit');
+        return call(Pointer<Void>.fromAddress(address));
+      });
+    } finally {
+      if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
+        _disposeDeferred = false;
+        if (!_destroyed) {
+          _destroyed = true;
+          _destroy(_handle);
+          _handle = nullptr;
+        }
+      }
+    }
+  }
+
+  /// Deletes the cached, archived and plaintext-working copies of the given
+  /// mxc urls (a locally erased message). Returns how many had anything.
+  Future<int> eraseMedia(List<String> mxcUrls) async {
+    if (!_available || mxcUrls.isEmpty) return 0;
+    final u = _toUtf8(jsonEncode(mxcUrls));
+    try { return _eraseMedia(_handle, u); } finally { malloc.free(u); }
+  }
+
+  /// Deletes every cached/archived media of a forgotten room.
+  Future<int> eraseRoomMedia(String roomId) async {
+    if (!_available) return 0;
+    final r = _toUtf8(roomId);
+    try { return _eraseRoomMedia(_handle, r); } finally { malloc.free(r); }
+  }
+
   @override
   Future<int> clearMediaCache() async {
     if (!_available) return 0;
     return _clearMediaCache(_handle);
+  }
+
+  // Permanent media archive (docs/adr-local-history.md D6). Sizes cross the
+  // FFI in KiB and are returned here in bytes.
+  @override
+  Future<void> archiveSentMedia(List<int> bytes) async {
+    if (!_available || _handle == nullptr) return;
+    final ptr = _mallocBytes(bytes);
+    try {
+      _archiveSentMedia(_handle, ptr, bytes.length);
+    } finally {
+      malloc.free(ptr);
+    }
+  }
+
+  @override
+  Future<int> mediaArchiveSize() async {
+    if (!_available || _handle == nullptr) return 0;
+    return _mediaArchiveSize(_handle) * 1024;
+  }
+
+  @override
+  Future<int> deleteMediaArchive() async {
+    if (!_available || _handle == nullptr) return 0;
+    return _deleteMediaArchive(_handle) * 1024;
   }
 
   @override
@@ -2410,12 +2516,30 @@ class RustSdkBackend implements MatrixBackend, SessionEndedSource {
     String oldPassword, String newPassword,
   ) async {
     _check();
-    final o = _toUtf8(oldPassword); final n = _toUtf8(newPassword);
-    try {
-      final result = _changePassword(_handle, o, n);
-      if (result != 0) throw Exception(_lastFfiError('Change password'));
-    } finally {
-      malloc.free(o); malloc.free(n);
+    // Off the UI isolate: the call blocks on the network (two UIA round trips).
+    final addr = _handle.address;
+    final raw = await _guardedOffIsolate(() => Isolate.run(() {
+      final lib = _tryLoadLibrary();
+      if (lib == null) return <String>['-1', 'native core not available'];
+      final free = lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+      final lastErr = lib.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
+      final call = lib.lookupFunction<_ChangePasswordC, _ChangePasswordDart>('barechat_change_password');
+      final h = Pointer<Void>.fromAddress(addr);
+      final o = oldPassword.toNativeUtf8(); final n = newPassword.toNativeUtf8();
+      try {
+        final rc = call(h, o, n);
+        var err = '';
+        if (rc != 0) {
+          final p = lastErr(h);
+          if (p != nullptr) { err = p.toDartString(); free(p); }
+        }
+        return <String>['$rc', err];
+      } finally {
+        malloc.free(o); malloc.free(n);
+      }
+    }));
+    if (raw[0] != '0') {
+      throw Exception(raw[1].isEmpty ? 'Change password failed' : 'Change password failed: ${raw[1]}');
     }
   }
 

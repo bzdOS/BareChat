@@ -149,6 +149,9 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     let client = authed_client(hs, user, pass, device_id).await?;
     // Один короткий синк, чтобы комната была известна локально.
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
     // Производственный путь ядра: подтянуть девайсы получателей до шифрования,
@@ -157,11 +160,45 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     barechat_core::ensure_recipient_devices_fresh(&room).await;
     let content = RoomMessageEventContent::text_plain(body);
     let val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
-    let result = barechat_core::send_text_message_checked_with_outbox(db_path().as_deref().map(|p| p.to_str().unwrap()), &room, val).await.map_err(|e| e.to_string())?;
+    let result = barechat_core::send_text_message_checked_with_outbox(db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
     match result {
         barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send", "event_id": event_id})),
         barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send", "queued": true, "local_id": txn_id})),
     }
+    Ok(())
+}
+
+async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, reply_to: &str, body: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    barechat_core::ensure_recipient_devices_fresh(&room).await;
+    let content = RoomMessageEventContent::text_plain(body);
+    let mut val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
+    val["m.relates_to"] = serde_json::json!({"m.in_reply_to": {"event_id": reply_to}});
+    let result = barechat_core::send_text_message_checked_with_outbox(db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
+    match result {
+        barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send-reply", "event_id": event_id})),
+        barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send-reply", "queued": true, "local_id": txn_id})),
+    }
+    Ok(())
+}
+
+async fn cmd_react(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, event_id: &str, key: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    let eid = ruma::EventId::parse(event_id).map_err(|e| e.to_string())?;
+    let id = barechat_core::send_reaction_to_room(&room, eid, key.to_owned()).await?;
+    out(&serde_json::json!({"ok": true, "op": "react", "event_id": id.to_string()}));
     Ok(())
 }
 
@@ -172,6 +209,9 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
         if !t.is_empty() { settings = settings.token(t.to_owned()); }
     }
     let resp = client.sync_once(settings).await.map_err(|e| e.to_string())?;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
     // Re-enable the matrix send_queue: this reloads and retries any request
     // persisted (but not yet sent) before a crash, exactly once. Do NOT also
     // run a manual outbox flush here — that would send the same request a
@@ -183,7 +223,7 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
     // Best-effort cleanup of stale outbox rows only:
     if let Some(db) = db_path() {
         if let Some(dbs) = db.to_str() {
-            if let Ok(rows) = barechat_core::outbox_list(dbs) {
+            if let Ok(rows) = barechat_core::outbox_list_with_key(dbs, store_key().as_ref()) {
                 for (_room_id, txn_id, _content) in rows {
                     // Assume the matrix queue has delivered; drop the row.
                     let _ = barechat_core::outbox_delete(dbs, &txn_id);
@@ -199,6 +239,9 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
 async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
     // Re-enable the send queue now that sync has populated the room list.
     client.send_queue().set_enabled(true).await;
     // REQ-CHAT-065: a process that died mid-send left a durably queued
@@ -209,6 +252,9 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
     client.send_queue().respawn_tasks_for_rooms_with_unsent_requests().await;
     tokio::time::sleep(Duration::from_secs(4)).await;
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
     let mut options = MessagesOptions::backward();
@@ -268,6 +314,9 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
 async fn cmd_invite(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, invitee: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-E2EE-003: refill this device's one-time-key pool against servers
+    // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
+    barechat_core::refill_own_one_time_keys(&client).await;
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
     let uid = ruma::UserId::parse(invitee).map_err(|e| e.to_string())?;
@@ -462,6 +511,8 @@ async fn main() {
             cmd_create_room(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-name"), encrypt).await
         }
         "send" => cmd_send(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "body")).await,
+        "send-reply" => cmd_send_reply(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "reply-to-event-id"), get(4, "body")).await,
+        "react" => cmd_react(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), get(4, "key")).await,
         "invite" => cmd_invite(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "user-id")).await,
         "join" => cmd_join(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
         "sync" => {

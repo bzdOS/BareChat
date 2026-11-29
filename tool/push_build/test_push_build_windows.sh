@@ -162,7 +162,7 @@ newc() {
 unset PB_PIPELINE_CMD; export PB_LINUX=1 PB_WINDOWS=1
 export PB_DEVICE=dev PB_DEVICE_LOCK="$T/dev.lock" PB_HOMESERVER=http://hs.example PB_CONSOLE_BIN=x PB_SLOT_NAME=s ANDROID_HOME=x FLUTTER_ROOT=x PB_WIN_HOMESERVER=http://hs.example
 mkdir -p "$T/bundle"; export PB_LINUX_BUNDLE="$T/bundle"
-printf 'echo abuild >> "%s/alog"\necho apk > "$3/app-x86_64-release.apk"\n' "$T" > "$T/abuild.sh"
+printf 'echo abuild >> "%s/alog"\necho apk > "$3/app-x86_64-release.apk"\necho apk > "$3/app-arm64-v8a-release.apk"\n' "$T" > "$T/abuild.sh"
 printf 'echo ascn >> "%s/alog"\n' "$T" > "$T/ascn.sh"
 printf 'echo lbuild >> "%s/llog"\n' "$T" > "$T/lbuild2.sh"
 printf 'exec "$@"\n' > "$T/guard2.sh"
@@ -193,6 +193,8 @@ chk "reuse: tool only: android scenario still ran" "$(nb "$T/alog" ascn)" 1
 chk "reuse: tool only: no linux build, run still done" "$(nb "$T/llog" lbuild):$(nb "$T/llog" run)" 0:1
 chk "reuse: tool only: no windows build, scenario still ran" "$(nb "$T/winlog" build):$(nb "$T/winlog" scenario)" 0:1
 chk "reuse: tool only: all three rows name the reused sha" "$(v3 | grep -c "build=reused:${R1:0:12}")" 3
+chk "reuse: tool only: windows.line says prune=not_run, not SKIPPED" "$(grep -c "prune=not_run" "$S/master/windows.line"):$(grep -c "prune=SKIPPED" "$S/master/windows.line")" 1:0
+chk "reuse: tool only: retention stub never called" "$(nb "$T/winlog" retention)" 0
 chk "reuse: tool only: verdict OK" "$(verdict)" OK
 
 # a second tool-only change still reports the sha of the last REAL build

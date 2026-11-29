@@ -763,6 +763,76 @@ impl OlmMachine {
             .await
     }
 
+    /// Feed the machine a one-time-key count the client obtained on its own,
+    /// outside a `/sync` response.
+    ///
+    /// The ordinary intakes for this count are the `/sync` response's
+    /// `device_one_time_keys_count` (applied in `receive_sync_changes`) and a
+    /// `/keys/upload` response (applied in `receive_keys_upload_response`) —
+    /// but an upload only happens once this machine already knows its
+    /// server-side pool is low, so a homeserver that never sends the sync
+    /// field (the spec does not require it there) leaves a claimed-empty pool
+    /// invisible forever: `uploaded_key_count` keeps its stale high value,
+    /// `Account::generate_one_time_keys_if_needed` refuses to generate, and
+    /// no `/keys/upload` is ever queued again. Once the pool has been drained
+    /// by claims, no other device can establish a new Olm session with us and
+    /// room keys arrive as `m.room_key.withheld` carrying `m.no_olm`.
+    ///
+    /// The client heals this by fetching the count itself — a spec-compliant
+    /// homeserver answers an empty-body `/keys/upload` with the current
+    /// `one_time_key_counts` — and handing it here. Same store transaction,
+    /// same account intake (`Account::update_key_counts`) a real upload
+    /// response goes through; only `Account::mark_keys_as_published` is left
+    /// out, because nothing was uploaded by us in this step, so there are no
+    /// locally-generated keys to mark as published. The freshly generated
+    /// keys leave through the ordinary `outgoing_requests()` path and their
+    /// response keeps going through `receive_keys_upload_response` as before.
+    pub async fn set_one_time_key_counts(
+        &self,
+        one_time_key_counts: &BTreeMap<OneTimeKeyAlgorithm, UInt>,
+    ) -> OlmResult<()> {
+        self.inner
+            .store
+            .with_transaction(async |tr| {
+                let account = tr.account().await?;
+                account.update_key_counts(one_time_key_counts, None);
+                Ok(())
+            })
+            .await
+    }
+
+    /// Stage at most one fresh batch of one-time keys for uploading, without
+    /// touching the machine's uploaded-key bookkeeping.
+    ///
+    /// For homeservers that never report a usable count anywhere (the field
+    /// exists but the map is always empty in `/sync`, in the `/keys/upload`
+    /// response, and in `/keys/query`): no count can be fed through
+    /// [`OlmMachine::set_one_time_key_counts`], yet the pool still needs to
+    /// leave the claimed-empty state. This generates up to
+    /// [`Account::max_one_time_keys`] fresh keys when none are pending, so
+    /// exactly one batch leaves through the ordinary `outgoing_requests()`
+    /// path per call. It deliberately does NOT lower
+    /// `uploaded_key_count`: that count stays whatever the machine last
+    /// genuinely learned, so nothing here can feedback-loop into unbounded
+    /// regeneration — the pool grows by at most one batch per explicit call,
+    /// and the caller throttles how often it calls.
+    pub async fn stage_one_time_key_batch(&self) -> OlmResult<()> {
+        self.inner
+            .store
+            .with_transaction(async |tr| {
+                let account = tr.account().await?;
+                // Only stage when nothing is pending: generating again would
+                // discard still-unuploaded keys from a batch whose upload is
+                // already in flight (`Account::generate_one_time_keys`
+                // replaces the pending set, reporting the discarded ones).
+                if account.one_time_keys().is_empty() {
+                    account.generate_one_time_keys(account.max_one_time_keys());
+                }
+                Ok(())
+            })
+            .await
+    }
+
     /// Get a key claiming request for the user/device pairs that we are
     /// missing Olm sessions for.
     ///

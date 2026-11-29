@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_UI_UTILS
+// purpose: Shared UI helpers — reaction suggestions, member sorting and name disambiguation, HTML-to-span rendering, presence and RTL detection.
+// END_UI_UTILS
+
 import 'dart:io' show Platform;
 
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -479,10 +483,8 @@ String presenceLabel(String? presence) {
 
 /// REQ-MISC-010 (FC #2827/#991): resolve [userId]'s displayed name honoring
 /// a purely-local, client-side nickname override ahead of [fallback] (the
-/// Matrix profile display name, or `shortSenderId(userId)` at the
-/// message-bubble sender header, which deliberately shows the stable
-/// localpart rather than the sender's own mutable, self-asserted Matrix
-/// displayname). Pure/directly testable — real call sites pass
+/// room-member display name when known, else `shortSenderId(userId)`).
+/// Pure/directly testable — real call sites pass
 /// `AppState().nicknames`; [nicknames] is never read as a global here so
 /// this has no dependency on a live backend or SharedPreferences.
 String resolveNickname(
@@ -493,6 +495,44 @@ String resolveNickname(
   if (userId == null) return fallback;
   final nickname = nicknames[userId];
   return (nickname != null && nickname.isNotEmpty) ? nickname : fallback;
+}
+
+/// Matrix spec "Calculating the display name for a user": a member display
+/// name that another member of the same room also uses, or that looks like a
+/// Matrix user id (starts with '@' and contains ':'), is shown as
+/// `<displayname> (<full user id>)`. [raw] maps user id to the self-asserted
+/// display name of each room member; members without one are absent. The
+/// result is meant to be stored where the room's member names are built, so
+/// every caller of [displayNameFor] gets it. Local nicknames are applied
+/// later by [displayNameFor] and are never disambiguated.
+@visibleForTesting
+Map<String, String> disambiguateMemberNames(Map<String, String> raw) {
+  final counts = <String, int>{};
+  for (final n in raw.values) {
+    counts[n] = (counts[n] ?? 0) + 1;
+  }
+  return {
+    for (final e in raw.entries)
+      e.key: ((counts[e.value] ?? 0) > 1 ||
+              (e.value.startsWith('@') && e.value.contains(':')))
+          ? '${e.value} (${e.key})'
+          : e.value,
+  };
+}
+
+/// Name shown for [userId] wherever a sender is named: local nickname, then
+/// the room-member display name from [memberNames], then the localpart.
+String displayNameFor(
+  String? userId,
+  Map<String, String> nicknames,
+  Map<String, String> memberNames,
+) {
+  final dn = userId == null ? null : memberNames[userId];
+  return resolveNickname(
+    userId,
+    nicknames,
+    (dn != null && dn.isNotEmpty) ? dn : shortSenderId(userId ?? ''),
+  );
 }
 
 /// FC #63/#3302: detect if a string is predominantly RTL (Arabic, Hebrew, etc.)
@@ -977,6 +1017,14 @@ String loginErrorText(L10n l10n, Object e) {
   // "timeout" alone missed this entirely — see the doc comment. "timed out"
   // is what the native bound actually says, and `contains` on the lowered
   // string covers both spellings plus the FFI wrapper's own "timed out".
+  // A connect-phase timeout ("Connection timed out", "error trying to
+  // connect: ... timed out") means the address never answered at all: it is
+  // the unreachable case, not a slow server. Only a timeout that is not
+  // about connecting is the "took too long to answer" message.
+  final connectPhase = lower.contains('connect') && !lower.contains('contacting');
+  if (connectPhase && (lower.contains('timeout') || lower.contains('timed out'))) {
+    return l10n.loginErrorUnreachable;
+  }
   if (lower.contains('timeout') || lower.contains('timed out')) {
     return l10n.loginErrorTimeout;
   }
@@ -1183,6 +1231,19 @@ String shortSenderId(String userId) {
   return local.startsWith('@') ? local.substring(1) : local;
 }
 
+/// Name an avatar takes its initial letter from: the sender's display name
+/// when there is one, otherwise the user-id localpart with a leading test
+/// prefix (`bc_`) skipped so accounts sharing that prefix do not all get the
+/// same letter.
+String avatarInitialName(String? displayName, String? userId) {
+  final dn = displayName?.trim();
+  if (dn != null && dn.isNotEmpty && !dn.startsWith('@')) return dn;
+  var local = shortSenderId(dn != null && dn.isNotEmpty ? dn : (userId ?? ''));
+  final m = RegExp(r'^b[ce]_').firstMatch(local);
+  if (m != null && local.length > m.end) local = local.substring(m.end);
+  return local;
+}
+
 /// Show a confirm dialog. Returns true when the user confirms.
 ///
 /// Takes caller-supplied label strings with English defaults rather than
@@ -1195,7 +1256,7 @@ Future<bool> confirmDialog(
   required String title,
   required String message,
   String confirmLabel = 'OK',
-  String cancelLabel = 'Cancel',
+  String? cancelLabel,
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
@@ -1206,7 +1267,11 @@ Future<bool> confirmDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: Text(cancelLabel),
+          child: Text(
+            cancelLabel ??
+                Localizations.of<L10n>(context, L10n)?.cancel ??
+                'Cancel',
+          ),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),

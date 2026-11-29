@@ -20,6 +20,37 @@ class TempCleanup {
 
   static final RegExp _avatarFileName = RegExp(r'^bc_avatar_-?\d+\.jpg$');
 
+  static final RegExp _voiceFileName = RegExp(r'^voice_\d+\.(ogg|m4a)$');
+
+  /// Deletes `voice_<ts>.ogg|m4a` recordings directly in [dir] older than
+  /// [maxAge] (default 24 h). Touches nothing else. Dart's FileStat has no
+  /// owner uid, so files of other users in a shared /tmp cannot be told apart
+  /// by owner; the narrow name pattern plus the failing delete (permission
+  /// denied on foreign files in a sticky /tmp, swallowed) is the guard. Returns the count.
+  static Future<int> pruneVoiceTemp(
+    Directory dir, {
+    Duration maxAge = const Duration(hours: 24),
+  }) async {
+    var removed = 0;
+    try {
+      final cutoff = DateTime.now().subtract(maxAge);
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.isEmpty
+            ? ''
+            : entity.uri.pathSegments.last;
+        if (!_voiceFileName.hasMatch(name)) continue;
+        try {
+          if ((await entity.stat()).modified.isBefore(cutoff)) {
+            await entity.delete();
+            removed++;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return removed;
+  }
+
   /// Deletes any `bc_avatar_<hash>.jpg` file in [dir] whose last-modified
   /// time is older than [maxAge]. Returns the number of files removed.
   /// Best-effort: a failure to list, stat, or delete is swallowed rather

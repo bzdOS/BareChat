@@ -90,8 +90,11 @@ cmd_pull() {
   [ -f "$dest.part/steps.tsv" ] || { rm -rf "$dest.part"; die "pull: $id has no steps.tsv"; }
   rm -rf "$dest"; mv "$dest.part" "$dest"
   n=0
+  PIN="${SPARE_PIN_FILE:-/var/lib/fleet/state/pinned-runs.txt}"
   for d in $(ls -1 "$PULL_DIR" | sort -r); do
     n=$((n+1)); [ "$n" -gt "$KEEP_RUNS" ] || continue
+    # investigations need old runs
+    grep -qxF -- "$d" "$PIN" 2>/dev/null && { echo "kept (pinned): $d"; continue; }
     rm -rf -- "${PULL_DIR:?}/$d"; echo "removed: $d, run older than the last $KEEP_RUNS"
   done
   echo "pulled: $id -> $dest"

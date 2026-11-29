@@ -16,6 +16,7 @@ import hashlib
 import os
 import stat
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -427,6 +428,14 @@ class RecipeCallsGuards(unittest.TestCase):
         t = Path(self.tmp.name)
         self.tree = t / "tree"
         self.tree.mkdir()
+        # `build` stamps the bundle from HEAD before it calls flutter, so the
+        # tree under test must be a checkout: production runs build.sh from
+        # the branch's worktree, and a bare directory has no HEAD for the
+        # build id to name.
+        subprocess.run(["git", "init", "-q", str(self.tree)], check=True)
+        subprocess.run(["git", "-C", str(self.tree), "-c", "user.name=build-guard-test",
+                        "-c", "user.email=build-guard-test@invalid",
+                        "commit", "--allow-empty", "-q", "-m", "tree"], check=True)
         self.flag = t / "flutter-called"
         fakebin = t / "bin"
         fakebin.mkdir()
@@ -434,12 +443,30 @@ class RecipeCallsGuards(unittest.TestCase):
         fl.write_text(f'#!/bin/sh\ntouch "{self.flag}"\nexit 0\n')
         fl.chmod(0o755)
         self.fakebin = fakebin
+        # The recipe seeds the pinned ONNX and WebRTC archives before it calls
+        # flutter, and a missing archive is a hard failure. Fakes of both, each
+        # with its own sha256, let the recipe reach the flutter call.
+        onnx_tree = t / "onnxruntime-fake"
+        inc = onnx_tree / "include"
+        inc.mkdir(parents=True)
+        (inc / "onnxruntime_cxx_api.h").write_text("/* fake */\n", encoding="utf-8")
+        self.onnx_archive = t / "onnxruntime-fake.tgz"
+        with tarfile.open(self.onnx_archive, "w:gz") as tf:
+            tf.add(onnx_tree, arcname="onnxruntime-fake")
+        self.onnx_sha = hashlib.sha256(self.onnx_archive.read_bytes()).hexdigest()
+        self.webrtc_archive = t / "libwebrtc-fake.zip"
+        self.webrtc_archive.write_bytes(b"fake webrtc archive")
+        self.webrtc_sha = hashlib.sha256(self.webrtc_archive.read_bytes()).hexdigest()
 
     def build(self, extra_env=None):
         env = {k: v for k, v in os.environ.items()
                if not k.startswith("BARECHAT_") and not k.startswith("BG_")}
         env["PATH"] = f"{self.fakebin}:{env['PATH']}"
         env["PUB_CACHE"] = str(Path(self.tmp.name) / "pub")
+        env["BARECHAT_ONNX_ARCHIVE"] = str(self.onnx_archive)
+        env["BARECHAT_ONNX_SHA256"] = self.onnx_sha
+        env["BARECHAT_WEBRTC_ARCHIVE"] = str(self.webrtc_archive)
+        env["BARECHAT_WEBRTC_SHA256"] = self.webrtc_sha
         env.update(extra_env or {})
         return subprocess.run(["bash", str(BUILD), "build"], cwd=self.tree, env=env,
                               capture_output=True, text=True, timeout=120)

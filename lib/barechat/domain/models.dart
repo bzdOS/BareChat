@@ -33,6 +33,9 @@ BCMembership parseMembership(String? m) {
 /// apart from "gave up" even while it was still visible.
 enum BCEventStatus { sending, sent, error, queued }
 
+/// local-history: how far an own, server-accepted message has travelled.
+enum BCDeliveryState { sent, delivered, read }
+
 enum BCPushRuleState { notify, mentionsOnly, mute, unknown }
 
 /// purpose: One server-side search hit (message body matched in a room).
@@ -406,6 +409,12 @@ class BCEvent {
   BCEventStatus status;
   final Map<String, dynamic>? content;
 
+  /// Why the core could not decrypt this event: `'waiting'` (the key may still
+  /// arrive), `'unavailable'` (it will not arrive) or null/`'unknown'`
+  /// (no information: show the generic text). Set by the Rust core as
+  /// `utd_reason` only on undecryptable events.
+  final String? utdReason;
+
   BCEvent(
     this.id, {
     this.senderId,
@@ -418,7 +427,28 @@ class BCEvent {
     this.redacted = false,
     this.status = BCEventStatus.sent,
     this.content,
+    this.utdReason,
   });
+
+  /// True for an event that is never a visible message in a preview: a
+  /// reaction or a redaction (of a reaction or anything else).
+  bool get isInvisibleForPreview => isReaction || isRedaction;
+
+  /// Copy carrying the sender's room-member display name.
+  BCEvent withSenderName(String? name) => BCEvent(
+    id,
+    senderId: senderId,
+    senderName: name,
+    body: body,
+    formattedBody: formattedBody,
+    messageType: messageType,
+    eventType: eventType,
+    originServerTs: originServerTs,
+    redacted: redacted,
+    status: status,
+    content: content,
+    utdReason: utdReason,
+  );
 
   /// Image caption extracted from content (#2438, #2305)
   String? get caption {
@@ -478,6 +508,23 @@ class BCEvent {
     if (eventType != 'm.room.encrypted') return false;
     final relatesTo = content?['m.relates_to'];
     return relatesTo is Map && relatesTo['rel_type'] == 'm.annotation';
+  }
+
+  /// local-history: true when the other side redacted this message but this
+  /// device kept the text (setting `allowErase` off). The marker lives in
+  /// `content` so every BCEvent copy keeps it.
+  bool get isRemoteDeleted => content?['x_remote_deleted'] == true;
+
+  /// local-history: every kept version of an edited message, oldest first, as
+  /// `{id, body, ts}` maps. Empty when the message was never edited or the
+  /// `allowErase` setting kept no history.
+  List<Map<String, dynamic>> get editHistory {
+    final h = content?['x_edit_history'];
+    if (h is! List) return const [];
+    return [
+      for (final v in h)
+        if (v is Map) Map<String, dynamic>.from(v),
+    ];
   }
 
   /// START_BCEVENT_IS_EDITED
@@ -566,6 +613,9 @@ class BCEvent {
       originServerTs: (json['origin_server_ts'] as num?)?.toInt() ?? 0,
       redacted: json['redacted'] == true,
       status: parseStatus(json['status']?.toString()),
+      utdReason: json['utd_reason'] is String
+          ? json['utd_reason'] as String
+          : null,
       content: () {
         final c = json['content'] is Map
             ? json['content'] as Map<String, dynamic>

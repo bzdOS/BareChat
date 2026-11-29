@@ -136,6 +136,14 @@ TWO_PARTY_PHRASES = [
 #   'NOT-TWO-PARTY' — the phrase match is a false positive: no genuine
 #                      second-party risk exists for this requirement.
 REVIEWED = {
+    'REQ-CHAT-068': ('NARROWED',
+        'REQ-CHAT-072: the status icon, state derivation and remote-deleted mark are exercised in one process only is not proven; split to REQ-CHAT-072'),
+    'REQ-CHAT-071': ('NARROWED',
+        'REQ-CHAT-073: local hide, restart persistence and dialog text are proven in one process with synthetic events is not proven; split to REQ-CHAT-073'),
+    'REQ-MEDIA-059': ('NARROWED',
+        'REQ-MEDIA-069: at-rest encryption, forget-room erase and erase on a synthetic redaction are proven in one process; real second-account delete is not proven; split to REQ-MEDIA-069'),
+    'REQ-MEDIA-060': ('NARROWED',
+        'REQ-MEDIA-070: index-based erase after store reopen is proven through the raw-event function in one process; real-sync redaction by a second account is not proven; split to REQ-MEDIA-070'),
     'REQ-CHAT-002': ('NARROWED',
         'multi-file send proven; recipient-side delivery split to REQ-CHAT-066'),
     'REQ-CHAT-007': ('PROVEN',

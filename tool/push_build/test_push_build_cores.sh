@@ -70,7 +70,8 @@ printf '#!/bin/sh\nexec "$@"\n' > "$T/guard.sh"
 printf '#!/bin/sh\ncase "$1" in run) echo "GATE=1 table=/x/scn-1/steps.tsv";; esac\n' > "$T/fed.sh"
 printf '#!/bin/sh\nexit 0\n' > "$T/ping.sh"; cp "$T/ping.sh" "$T/ret.sh"
 printf '#!/bin/sh\necho "store=${BARECHAT_CORE_STORE-UNSET}" > "%s/wseen"\necho "args=$*" >> "%s/wseen"\n' "$T" "$T" > "$T/winbuild.sh"
-lane() { env PB_MODE=tag PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S2" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" \
+printf "x\n" > "$T/stand.acc"
+lane() { env STAND_ACCOUNTS_FILE="$T/stand.acc" PB_MODE=tag PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S2" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok" \
   PB_LINUX=1 PB_LINUX_BUILD_CMD="bash $T/lbuild.sh" PB_SPARE_CMD="bash $T/fed.sh" PB_LINUX_GUARD_CMD="bash $T/guard.sh" \
   PB_WINDOWS=1 PB_WIN_PING_CMD="bash $T/ping.sh" PB_WIN_RETENTION_CMD="bash $T/ret.sh" PB_WIN_BUILD_CMD="bash $T/winbuild.sh" \
   bash "$SCRIPT" >/dev/null 2>&1; }

@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_MEMBER_LIST
+// purpose: Room member list screen — members sorted by power level, with presence and per-member actions.
+// END_MEMBER_LIST
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -346,7 +350,7 @@ class BCMemberListState extends State<BCMemberList>
                             dense: true,
                             leading: BCAvatar(
                               avatarUrl: knocker.avatarUrl,
-                              name: knocker.displayName ?? knocker.userId,
+                              name: avatarInitialName(knocker.displayName, knocker.userId),
                             ),
                             title: Text(
                               knocker.displayName ?? knocker.userId,
@@ -448,7 +452,7 @@ class BCMemberListState extends State<BCMemberList>
                                     isMe && AppState().boolOf('hideMyAvatar')
                                     ? null
                                     : member.avatarUrl,
-                                name: displayName,
+                                name: avatarInitialName(displayName, member.userId),
                               ),
                               title: Row(
                                 children: [
@@ -579,7 +583,7 @@ class BCMemberListState extends State<BCMemberList>
               BCAvatar(
                 radius: 32,
                 avatarUrl: hideThisAvatar ? null : member.avatarUrl,
-                name: displayName,
+                name: avatarInitialName(displayName, member.userId),
               ),
               const SizedBox(height: 8),
               Text(displayName, style: Theme.of(context).textTheme.titleLarge),

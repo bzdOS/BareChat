@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// START_STORY_VIEWER
 /// purpose: Full-screen story viewer (Stories feature, REQ-CHAT-016) —
 /// segmented per-item progress bar, tap/long-press/swipe navigation,
 /// positioned overlay text with spoiler support, and a clean skip over
@@ -214,6 +215,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           .whereType<Map>()
           .map((m) => StoryItem.fromJson(Map<String, dynamic>.from(m)))
           .toList();
+      EncryptedMediaCache.noteRoom(roomId, items.map((i) => i.eventId));
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -836,3 +838,5 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     );
   }
 }
+
+// END_STORY_VIEWER

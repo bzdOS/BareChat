@@ -897,5 +897,57 @@ class Trees(Base):
         self.assertEqual([l.verb for l in lines], ["remove", "remove"])
 
 
+class RunDirs(unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.runs = os.path.join(self.tmp, "runs")
+        self.frames = os.path.join(self.tmp, "frames")
+        for i in range(7):
+            p = os.path.join(self.runs, "lead-a", "scn-%d" % i)
+            os.makedirs(p)
+            open(os.path.join(p, "f"), "w").write("x")
+            touch(p, 1000 + i)
+        for n in ("aaaaaaaa-pair", "bbbbbbbb-pair", "cccccccc-pair"):
+            os.makedirs(os.path.join(self.frames, n))
+            open(os.path.join(self.frames, n, "f"), "w").write("x")
+        old = os.environ.get("PB_BUNDLES_CANDIDATES")
+        os.environ["PB_BUNDLES_CANDIDATES"] = "aaaaaaaa"
+        self.addCleanup(lambda: os.environ.pop("PB_BUNDLES_CANDIDATES", None) if old is None
+                        else os.environ.__setitem__("PB_BUNDLES_CANDIDATES", old))
+
+    def removed(self, lines):
+        return sorted(l.name for l in lines if l.verb == "remove")
+
+    def test_scn_dry_run_lists_two_deletes_nothing(self):
+        self.assertEqual(self.removed(keep_one.plan_runs(self.runs)), ["lead-a/scn-0", "lead-a/scn-1"])
+        self.assertEqual(keep_one.main(["--runs-root", self.runs]), 0)
+        self.assertEqual(len(os.listdir(os.path.join(self.runs, "lead-a"))), 7)
+
+    def test_flat_root_scn_dry_run(self):
+        flat = os.path.join(self.tmp, "flat")
+        for i in range(7):
+            p = os.path.join(flat, "scn-2026%d" % i)
+            os.makedirs(p)
+            touch(p, 1000 + i)
+        self.assertEqual(self.removed(keep_one.plan_runs(flat)), ["scn-20260", "scn-20261"])
+        self.assertEqual(keep_one.main(["--runs-root", flat]), 0)
+        self.assertEqual(len(os.listdir(flat)), 7)
+        self.assertEqual(keep_one.main(["--runs-root", flat, "--apply"]), 0)
+        self.assertEqual(len(os.listdir(flat)), 5)
+
+    def test_candidate_pairs_never_listed(self):
+        self.assertEqual(self.removed(keep_one.plan_frames(self.frames)), ["bbbbbbbb-pair", "cccccccc-pair"])
+        os.environ["PB_BUNDLES_CANDIDATES"] = ""
+        self.assertEqual(self.removed(keep_one.plan_frames(self.frames)), [])
+
+    def test_apply_removes_exactly_listed(self):
+        rc = keep_one.main(["--runs-root", self.runs, "--frames-root", self.frames, "--apply"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.runs, "lead-a"))),
+                         ["scn-%d" % i for i in range(2, 7)])
+        self.assertEqual(sorted(os.listdir(self.frames)), ["aaaaaaaa-pair"])
+
+
 if __name__ == "__main__":
     unittest.main()

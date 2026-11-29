@@ -42,6 +42,38 @@ class EncryptedMediaCache {
   EncryptedMediaCache._();
   static final Map<String, Future<String?>> _inflight = {};
 
+  /// event id -> room id, filled where a room's events are loaded, so the
+  /// core can index decrypted media per room (erased when the room is
+  /// forgotten). Memory only; media of an unregistered event is still
+  /// stored encrypted, just not attributable to a room.
+  static final Map<String, String> _roomOfEvent = {};
+  static void noteRoom(String roomId, Iterable<String> eventIds) {
+    for (final id in eventIds) {
+      _roomOfEvent[id] = roomId;
+    }
+  }
+
+  /// mxc urls (content.url/file.url and thumbnail) of an event's media.
+  static List<String> mediaUrlsOf(Map<String, dynamic>? content) {
+    if (content == null) return const [];
+    final out = <String>[];
+    void add(Object? v) {
+      final s = v?.toString();
+      if (s != null && s.startsWith('mxc://')) out.add(s);
+    }
+
+    add(content['url']);
+    final f = content['file'];
+    if (f is Map) add(f['url']);
+    final info = content['info'];
+    if (info is Map) {
+      add(info['thumbnail_url']);
+      final t = info['thumbnail_file'];
+      if (t is Map) add(t['url']);
+    }
+    return out;
+  }
+
   /// [jobId] should be stable and unique per attachment (e.g. the owning
   /// event's id, with a suffix like `:thumb` for its thumbnail) so
   /// decrypting several messages' media concurrently — e.g. scrolling a
@@ -55,7 +87,9 @@ class EncryptedMediaCache {
     final key = file['url']?.toString() ?? jobId;
     return _inflight.putIfAbsent(key, () async {
       try {
-        return await BareChatBackend().decryptMedia(jobId, jsonEncode(file));
+        final room = _roomOfEvent[jobId.split(':').first];
+        final payload = room == null ? file : {...file, 'room_id': room};
+        return await BareChatBackend().decryptMedia(jobId, jsonEncode(payload));
       } catch (_) {
         return null;
       } finally {

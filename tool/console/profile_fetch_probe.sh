@@ -33,8 +33,12 @@
 #
 # Repeatable; a fresh user per run:
 #   export BARECHAT_HS=http://<stand-host>:<port>
-#   export no_proxy='*' NO_PROXY='*'
 #   bash tool/console/profile_fetch_probe.sh
+#
+# The script talks to the stand with `--noproxy '*'` on every request and
+# clears the proxy variables itself — the `unset` after this header, before
+# the first request: a proxy in the caller's environment must never see the
+# stand's address.
 #
 # The stand's address comes from the environment only — it is not in the repo.
 set -u
@@ -83,7 +87,7 @@ say "P0 register: $BARECHAT_HS"
 # register_with_uia_loop walks the same flow), so the first POST comes back
 # 401 with a session to continue and the second one carries that stage.
 POST_REGISTER() { # $1 = extra JSON for the request body
-  curl -sS -o "$WORK/register.json" -w '%{http_code}' \
+  curl -sS --noproxy '*' -o "$WORK/register.json" -w '%{http_code}' \
     -X POST -H 'Content-Type: application/json' \
     --data "{\"username\":\"${USER}\",\"password\":\"${PASS}\",\"initial_device_display_name\":\"profile-probe\"${1}}" \
     "${BARECHAT_HS}/_matrix/client/v3/register"
@@ -139,7 +143,7 @@ URL="${BARECHAT_HS}/_matrix/client/v3/profile/${USER_ID}"
 say "P1 profile GET (display name + avatar in one request)"
 # --write-out gives the timing on stdout; the body goes to a file so a large
 # profile does not scroll the measurement away.
-META="$(curl -sS -o "$WORK/profile.json" \
+META="$(curl -sS --noproxy '*' -o "$WORK/profile.json" \
   -w 'http=%{http_code} total=%{time_total}s' \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   "$URL")" || { echo "curl failed against $BARECHAT_HS" >&2; exit 5; }

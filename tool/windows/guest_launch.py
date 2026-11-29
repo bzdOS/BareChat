@@ -75,6 +75,13 @@ NAME = "guest_launch"
 TASK = "bc-guest-launch"
 
 
+# CONTRACT: tag -> "" or "-<tag>" with anything outside [A-Za-z0-9_] removed
+def log_tag_part(tag):
+    clean = "".join(c for c in str(tag or "") if c.isalnum() and c.isascii()
+                    or c == "_")
+    return "-" + clean if clean else ""
+
+
 # CONTRACT: -> per-run scheduled task name (concurrent runs do not collide)
 def task_name():
     return f"{TASK}-{os.getpid()}"
@@ -140,8 +147,10 @@ public class W {
     return $o
   }
   $tailFn = 'function Tail($path, $n) { try { $fs = [IO.File]::Open($path, "Open", "Read", "ReadWrite,Delete"); $sr = New-Object IO.StreamReader($fs); $t = $sr.ReadToEnd(); $sr.Close(); (($t -split "`r?`n") | Where-Object { $_ -ne "" } | Select-Object -Last $n) -join "`n" } catch { "unreadable" } }'
-  $stdoutF = Join-Path $out 'app_stdout.txt'
-  $stderrF = Join-Path $out 'app_stderr.txt'
+  # stable names beside the launch dir (which is removed after a good launch):
+  # the scenario reads them over the guest-file path as app.log
+  $stdoutF = Join-Path (Split-Path $out -Parent) 'barechat-app@LOGTAG@-stdout.txt'
+  $stderrF = Join-Path (Split-Path $out -Parent) 'barechat-app@LOGTAG@-stderr.txt'
   function Collect-Evidence($proc, $alive) {
     # the app's own log files: the runner's launch-stage log in TEMP plus any
     # *.log next to the exe or in a barechat folder under APPDATA/LOCALAPPDATA
@@ -262,7 +271,7 @@ if (-not (Test-Path -LiteralPath @EXE@ -PathType Leaf)) { Write-Output 'NOEXE' }
 
 # Host exec cap for the START script; its probes end in <= 26 s after the
 # up to 20 s of polling, so only a hung scheduler call can reach it.
-START_TIMEOUT = 120
+LAUNCH_TIMEOUT = 120
 
 START = r"""
 $tn = '@TASK@'
@@ -462,6 +471,9 @@ def main():
     ap.add_argument("--frame", required=True, help="host .png to write")
     ap.add_argument("--wait", type=int, default=10)
     ap.add_argument("--close", action="store_true")
+    ap.add_argument("--log-tag", default="",
+                    help="names this launch's output files "
+                         "barechat-app-<tag>-stdout.txt / -stderr.txt")
     ap.add_argument("--run-as", default=os.environ.get("BC_GUEST_RUN_AS", ""),
                     help="DOMAIN\\user logged on in session 1 "
                          "(or BC_GUEST_RUN_AS)")
@@ -494,6 +506,7 @@ def main():
                   .replace("@WAIT@", str(args.wait))
                   .replace("@CLOSE@", "$true" if args.close else "$false")
                   .replace("@OUT@", G.ps_quote(out))
+                  .replace("@LOGTAG@", log_tag_part(args.log_tag))
                   .replace("@CLOSE_MS@", str(CLOSE_TIMEOUT * 1000)))
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
         try:
@@ -503,7 +516,7 @@ def main():
                                   .replace("@SCRIPT@", script)
                                   .replace("@OUTQ@", G.ps_quote(out))
                                   .replace("@SCRIPTQ@", G.ps_quote(script)),
-                                  timeout=START_TIMEOUT)
+                                  timeout=LAUNCH_TIMEOUT)
         except G.GuestError as exc:
             if "did not finish" not in str(exc):
                 raise
@@ -512,7 +525,7 @@ def main():
             partial = getattr(exc, "partial", "") or ""
             compact, _ = parse_never_ran(partial) if partial else ("no partial output", "")
             raise G.GuestError(f"diagnosis timed out: the session-1 START "
-                               f"script did not end in {START_TIMEOUT}s ({exc}); "
+                               f"script did not end in {LAUNCH_TIMEOUT}s ({exc}); "
                                f"partial: {compact}")
         if rc == 7:
             raise G.GuestError(G.NO_SESSION1_USER)
