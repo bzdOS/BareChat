@@ -24,10 +24,13 @@ import guest_agent as G  # noqa: E402
 class FakeAgent:
     """agent() stub: the .out file is busy for the first `busy` opens; files
     written through guest-file-write are stored and returned by reads, so
-    guest_write's sha256 read-back sees what was sent."""
+    guest_write's sha256 read-back sees what was sent. The wrapper's .done
+    marker exists from fake time `done_at` on (None: always there, as the
+    real wrapper writes it the moment the tree finishes)."""
 
-    def __init__(self, busy=0):
+    def __init__(self, busy=0, done_at=None):
         self.busy = busy
+        self.done_at = done_at
         self.cmds = []
         self.out_names = set()
         self.files = {}      # path -> bytearray
@@ -45,6 +48,10 @@ class FakeAgent:
         if name == "guest-exec-status":
             return {"exited": True, "exitcode": 0}
         if name == "guest-file-open":
+            if args["path"].endswith(".done") and self.done_at is not None \
+                    and G.time.time() < self.done_at:
+                raise G.GuestError(
+                    "guest-file-open failed: Failed to open file")
             if args["path"].endswith(".out") and self.busy > 0:
                 self.busy -= 1
                 raise G.GuestError("guest-file-open failed: file is busy")
@@ -62,6 +69,8 @@ class FakeAgent:
             if path.endswith(".out"):
                 return {"buf-b64": base64.b64encode(b"hello").decode(),
                         "eof": True}
+            if path.endswith(".done"):
+                return {"buf-b64": "", "eof": True}
             data = bytes(self.files[path])[pos:pos + 65536]
             self.handles[args["handle"]][1] += len(data)
             return {"buf-b64": base64.b64encode(data).decode(),
@@ -77,8 +86,8 @@ def fake(monkeypatch):
                         lambda s: clock.__setitem__(0, clock[0] + s))
     monkeypatch.setenv("BC_GUEST_TMP", "C:\\scratch")
 
-    def make(busy=0):
-        f = FakeAgent(busy)
+    def make(busy=0, done_at=None):
+        f = FakeAgent(busy, done_at)
         monkeypatch.setattr(G, "agent", f)
         return f
     return make
@@ -100,7 +109,7 @@ def test_file_that_stays_busy_fails_with_file_and_wait(fake):
 def test_wrapper_exits_early_child_holds_file_beyond_free_wait(fake, monkeypatch):
     """Tree still running (no .done marker) while the file is busy for 300 s
     of fake time: that is a build in progress, not a stuck file."""
-    f = fake()
+    f = fake(done_at=300)
     clock_start = G.time.time()
     tree_done_at = clock_start + 300
     real = G._exec
@@ -116,6 +125,32 @@ def test_wrapper_exits_early_child_holds_file_beyond_free_wait(fake, monkeypatch
         if (cmd["execute"] == "guest-file-open"
                 and cmd["arguments"]["path"].endswith(".out")
                 and G.time.time() < tree_done_at):
+            raise G.GuestError("guest-file-open failed: file is busy")
+        return real_agent(cmd, timeout)
+    monkeypatch.setattr(G, "agent", agent_)
+    assert G.guest_ps("x", timeout=1800) == (0, "hello")
+
+
+def test_early_exitcode_lie_does_not_end_the_tree_wait(fake, monkeypatch):
+    """The tree-done probe was answered with exit code 0 while the tree was
+    still running (the 29.11 build stage: the probe returned 0 ~80 s before
+    .done existed, the read started early and burned its whole 60 s on a busy
+    .out). A zero probe must be confirmed by opening the marker as a file —
+    the read begins only when the marker truly exists."""
+    fake(done_at=96)   # status answers exited/exitcode 0 for everything
+    real = G._exec
+
+    def exec_(path, args, timeout):
+        if any("if exist" in a and ".done" in a for a in args):
+            return 0   # the lie: the tree is running, .done does not exist
+        return real(path, args, timeout)
+    monkeypatch.setattr(G, "_exec", exec_)
+    real_agent = G.agent
+
+    def agent_(cmd, timeout=120):
+        if (cmd["execute"] == "guest-file-open"
+                and cmd["arguments"]["path"].endswith(".out")
+                and G.time.time() < 96):
             raise G.GuestError("guest-file-open failed: file is busy")
         return real_agent(cmd, timeout)
     monkeypatch.setattr(G, "agent", agent_)

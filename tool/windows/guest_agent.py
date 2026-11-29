@@ -450,6 +450,10 @@ def _wait_tree_done(stem, budget):
     """Wait for the marker the wrapper writes once the process tree is done.
 
     Bounded by the caller's timeout, not FREE_WAIT: a build runs for minutes.
+    The probe's exit code alone is not trusted: a hiccuping agent has answered
+    a still-running tree with exited/exitcode 0 (the 29.11 build stage saw
+    `if exist` return 0 about 80 s before .done existed), so a zero probe is
+    confirmed by opening the marker as a file — a missing file cannot open.
     If the marker never shows, fall through; the read wait then reports a
     truly stuck file as before.
     """
@@ -458,7 +462,11 @@ def _wait_tree_done(stem, budget):
         rc = _exec("C:\\Windows\\System32\\cmd.exe",
                    ["/c", f"if exist {stem}.done (exit 0) else (exit 1)"], 60)
         if rc == 0:
-            return
+            try:
+                guest_read(stem + ".done")
+                return
+            except GuestError:
+                pass   # the marker is not there; the exit code lied
         time.sleep(2)
 
 
