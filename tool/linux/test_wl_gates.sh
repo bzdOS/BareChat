@@ -12,6 +12,9 @@
 #   check and the chip evidence (label text and chip-shaped patch) in a copy; the test must then end red.
 #   The chip cases read real frames of a live run (fixtures/g2_*.png) through tesseract (rus+eng) and
 #   ImageMagick, so they need those tools; without them each of those cases FAILS, it is never skipped.
+#   The repeat room check reads the header off the committed frames of the wrong-room run of 30.11
+#   (testdata/r_repeat_*.png): a clean "12 символов" in another room's composer counted ok there, the
+#   header of the same frame is what must separate the run's room from the room the click opened.
 # context: Prints `TEST: OK n/n` or `TEST: FAIL k of n: <names>`, exit 0/1. Needs python3.
 # END_TEST_WL_GATES
 set -uo pipefail
@@ -20,7 +23,7 @@ tmp="$(mktemp -d)"; trap 'kill $srv 2>/dev/null; rm -rf "$tmp"' EXIT
 cp "$here/wl_gates_lib.sh" "$tmp/lib.sh"
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then
   sed -i 's/-threshold 75% -negate/-threshold 99% -negate/' "$tmp/lib.sh"
-  sed -i 's/\[ "\$pr" -gt 0 \]/[ "$pr" -gt 99 ]/; s/\*"пока нет сообщений"\*|\*"no messages yet"\*/*"zzz-never"*/; s/\*реакци\*|\*reaction\*|\*нажмите\*/*zzz-never*/; s/-ge 20 \]/-ge 999999 ]/; s/n < 200/n < 999999/; s/\[ -n "\$t" \] \&\&/[ -n "" ] \&\&/; s/\*"\$5"\*) why="\${why:+\$why; }text still shown on A"/*"zzz-never"*) why="x"/; s/\[ "\$ma" -gt 0 \]/[ "$ma" -gt -9 ]/; s/\[ "\$6" = "\$7" \] ||/[ 1 = 1 ] ||/' "$tmp/lib.sh"
+  sed -i 's/\[ "\$pr" -gt 0 \]/[ "\$pr" -gt 99 ]/; s/\*"пока нет сообщений"\*|\*"no messages yet"\*/*"zzz-never"*/; s/\*реакци\*|\*reaction\*|\*нажмите\*/*zzz-never*/; s/-ge 20 \]/-ge 999999 ]/; s/n < 200/n < 999999/; s/\[ -n "\$t" \] \&\&/[ -n "" ] \&\&/; s/\*"\$5"\*) why="\${why:+\$why; }text still shown on A"/*"zzz-never"*) why="x"/; s/\[ "\$ma" -gt 0 \]/[ "\$ma" -gt -9 ]/; s/\[ "\$6" = "\$7" \] ||/[ 1 = 1 ] ||/; s/if g_room_listed "\$2" "\$3"; then printf '\''ok'\''; else printf '\''wrongroom'\''; fi/printf '\''ok'\'';/' "$tmp/lib.sh"
 fi
 # shellcheck source=/dev/null
 . "$tmp/lib.sh"
@@ -88,10 +91,6 @@ t counter_zero_unread test "$(g_typed_class "" 0)" = unread
 t typed_truncated test "$(g_typed_class "h")" = truncated
 t typed_truncated_mid test "$(g_typed_class "hello fr")" = truncated
 t typed_unread test "$(g_typed_class "")" = unread
-t focus_probe_seen test "$(g_focus_state 1)" = focus
-t focus_probe_sample test "$(g_focus_state 12)" = focus
-t focus_probe_absent test "$(g_focus_state "")" = lost-focus
-t focus_probe_zero test "$(g_focus_state 0)" = lost-focus
 # rus+eng reads the trailing B of "hello from B" as Cyrillic В since the quiet focus ring
 # (commit 7be5061): the observed composer_text of every 25-26.11 run was "т hello from в"; the look-alike mapping
 # must turn both it and the noisier form ok, without touching the placeholder
@@ -105,30 +104,14 @@ t repeat_red_zero test "$(g_repeat_verdict 0 20)" = "RED: 0/20 lines did not lan
 t repeat_red_partial test "$(g_repeat_verdict 19 20)" = "RED: 19/20 lines did not land whole"
 t repeat_red_unread test "$(g_repeat_verdict "" 20)" = "RED: 0/20 lines did not land whole"
 t repeat_red_bad_n test "$(g_repeat_verdict 20 x)" = "RED: 20/x lines did not land whole"
-# ---- r_set refocus: a probe that saw lost-focus re-clicks the composer and re-probes before the line
-# is typed. The 26.11 tick lost one line of twenty to exactly this: the probe recorded lost-focus but
-# the set typed on anyway, the line read count=1 and the whole set went red on one transient.
-# Falsified: with the re-focus cut out, the same probe sequence leaves the first line truncated
-# and the set red (the mutate run below).
-sed -n '/^r_focus_probe() {/,/^}/p; /^r_set() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/rs.sh"
-if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then
-  python3 - "$tmp/rs.sh" <<'PY'
-import sys
-p = sys.argv[1]
-lines = open(p).read().splitlines(True)
-out, skip = [], 0
-for ln in lines:
-    if skip == 0 and ln.strip() == 'if [ "$f" != focus ]; then':
-        skip = 1
-        continue
-    if skip:
-        if ln.rstrip('\n') == '    fi':
-            skip = 0
-        continue
-    out.append(ln)
-open(p, 'w').write(''.join(out))
-PY
-fi
+# ---- r_set burst: the line is typed back-to-back after the composer click and the app's own
+# count, read from one frame after the burst, judges it — no probe keystroke and no frame can sit
+# between the click and the line. The old typed focus probe needed its own frame to verify, and the
+# 29.11 run lost a line exactly in that shot->ocr window (the probe's 'x' stayed in the field, the
+# line typed ~1.5 s later went nowhere; with a 2 s pause the same run went clean). burst_input_shape
+# holds the "nothing between the click and the typing" half; that a live window loses a line under
+# load is a stand fact no scripted stub can reproduce, so this section carries no mutation.
+sed -n '/^r_set() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/rs.sh"
 # shellcheck source=/dev/null
 . "$tmp/rs.sh"
 run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints the set's rline
@@ -148,26 +131,71 @@ run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints 
     shot() { last_frame="$1"; }
     sleep() { :; }
     say() { :; }
-    steps_row() { printf '%s\n' "$2 $3" >>"$tmp/rrows"; }
+    steps_row() { printf '%s\n' "$2 $3 $5" >>"$tmp/rrows"; }
     with_b() { "$@"; }
     wl_input() { printf '%s\n' "$*" >>"$tmp/rb"; return 0; }
     click_at() { printf '%s\n' "click_at $1 $2" >>"$tmp/rb"; }
+    room=scn-042421
+    header_room_text() { printf '%s' "${HRTEXT:-scn-042421}"; }
     out="$tmp"; table="$tmp/t.tsv"; WL_R_N=2; : >"$tmp/rrows"; : >"$tmp/rb"
     r_set p2 2
     printf '%s\n' "$rline"
   )
 }
-if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then reads_a="0 1 1 12"; else reads_a="0 1 12 1 12"; fi
-# probe i1 lost -> re-click, retry probe ok, whole line, probe i2 ok, whole line: one transient costs nothing
-r_out="$(run_rs $reads_a)"
-t refocus_transient_costs_no_line test "$r_out" = "REPEAT: n=2 ok=2 truncated=0 focus_lost=1"
-t refocus_reclicks_after_lost_probe test "$(grep -c '^click_at' "$tmp/rb")" = 3
-if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then
-  # the same probe sequence without the re-focus: the first line reads 1 = truncated, set red
-  # (the mutated cut also loses the focus_lost counter — the increment sits inside the removed block)
-  t refocus_mutated_transient_kills_line test "$r_out" = "REPEAT: n=2 ok=1 truncated=1"
-  t refocus_mutated_first_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
-fi
+# green set: two whole lines; the input log shows the burst shape — one click, one ctrl+a, one type,
+# one Return per repeat, nothing between the click and the typing
+r_out="$(run_rs 12 12)"
+t burst_green_set test "$r_out" = "REPEAT: n=2 ok=2 truncated=0"
+t burst_rows_ok test "$(grep -c 'r_p2_0[12] OK' "$tmp/rrows")" = 2
+t burst_input_shape test "$(cat "$tmp/rb")" = "click_at 318 1016
+key ctrl+a
+type
+key Return
+click_at 318 1016
+key ctrl+a
+type
+key Return"
+# a dead click costs the row and reds the set: nothing readable reached the composer
+r_out="$(run_rs "" 12)"
+t burst_dead_click_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 lost=1"
+t burst_dead_click_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
+# a partially landed line is a red row, not a note
+r_out="$(run_rs 5 12)"
+t burst_truncated_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=1"
+t burst_truncated_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
+# ---- the repeat room check: a clean count in another room's composer counted ok in the run of
+# 30.11 (lines 8-20 landed in lite-125239, every one read 12), so the counter verdict stands only
+# when the same frame's header names the run's room. Pure classes first, then the harness with a
+# foreign header, then the committed frames of that run (testdata/r_repeat_*.png).
+t room_line_green_own_room test "$(g_room_line_class ok scn-041421 scn-041421)" = ok
+t room_line_garbled_prefix_ok test "$(g_room_line_class ok '$сп-041421' scn-041421)" = ok
+t room_line_red_foreign_room test "$(g_room_line_class ok lite-125239 scn-041421)" = wrongroom
+t room_line_red_foreign_digits_close test "$(g_room_line_class ok scn-0414211 scn-041421)" = wrongroom
+t room_line_red_empty_header test "$(g_room_line_class ok "" scn-041421)" = wrongroom
+t room_line_counter_verdict_untouched test "$(g_room_line_class lost lite-125239 scn-041421)" = lost
+t room_line_truncated_untouched test "$(g_room_line_class truncated "" scn-041421)" = truncated
+HRTEXT='lite-125239'; r_out="$(run_rs 12 12)"; unset HRTEXT
+t wrongroom_red_set test "$r_out" = "REPEAT: n=2 ok=0 truncated=0 wrongroom=2"
+t wrongroom_rows_red test "$(grep -c 'r_p2_0[12] FAIL' "$tmp/rrows")" = 2
+t wrongroom_row_names_rooms test -n "$(grep 'the header shows lite-125239' "$tmp/rrows")"
+r_out="$(run_rs 12 12)"
+t rightroom_set_unchanged test "$r_out" = "REPEAT: n=2 ok=2 truncated=0"
+sed -n '/^header_room_text() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/hr.sh"
+cat >>"$tmp/hr.sh" <<'EOF'
+frame_size() { identify -format '%w %h' "$1"; }
+EOF
+# shellcheck source=/dev/null
+. "$tmp/hr.sh"
+. "$here/stand_deps.sh"
+have_ocr() { stand_deps_have_ocr; }
+if have_ocr; then
+  hr_ok="$(header_room_text "$here/testdata/r_repeat_scn-041421.png")"
+  hr_bad="$(header_room_text "$here/testdata/r_repeat_lite-125239.png")"
+else hr_ok=x; hr_bad=x; fi
+to room_header_real_run_room test "$hr_ok" = scn-041421
+to room_header_real_foreign_room test "$hr_bad" = lite-125239
+to room_line_real_green test "$(g_room_line_class ok "$hr_ok" scn-041421)" = ok
+to room_line_real_red test "$(g_room_line_class ok "$hr_bad" scn-041421)" = wrongroom
 # ---- reaction chip, on real frames: b-05/a-07b are before, b-06/a-09 after a reaction, b-07 after the revoke ----
 fx="$here/testdata/g2"; w=hello-from-b-180737
 cs() { g_chip_state "$fx/g2_$1.png" "$w"; }

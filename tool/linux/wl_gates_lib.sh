@@ -71,14 +71,6 @@ g_repeat_verdict() {
   else echo "RED: ${1:-0}/$2 lines did not land whole"; fi
 }
 
-# purpose: Did the composer take keyboard input at all? Read from the app's own counter after a
-#   one-character probe: a count seen at all means the field had keyboard focus, so a whole line lost
-#   afterwards was dropped by the input tool; no count (or 0) means the click did not focus the field.
-# input: $1 the app counter or empty. output: focus | lost-focus.
-g_focus_state() {
-  case "${1:-}" in ''|0) echo lost-focus ;; *) echo focus ;; esac
-}
-
 # ---------- reaction chip: judged on the frame itself (needs magick, tesseract, python3) ----------
 
 # purpose: Lower-case OCR text of a frame region. input: $1 png, $2 optional crop WxH+X+Y, $3 psm (default 11).
@@ -255,6 +247,15 @@ g_revoke_verdict() {
 g_room_re() { local t="${1//[!0-9]/}"; [ -n "$t" ] || t="$1"; printf '(^|[^0-9])%s([^0-9]|$)' "$t"; }
 # purpose: Is the room listed in the OCR text of a list frame? input: $1 lower-case text, $2 room. rc 0 = yes.
 g_room_listed() { printf '%s' "$1" | grep -Eq -- "$(g_room_re "$2")"; }
+# purpose: Final class of one repeat line: the counter verdict stands only when the header shows the
+#   run's room — a line typed into another room reads a clean "12 символов" there too (run of 30.11:
+#   lines 8-20 landed in lite-125239 and every one counted ok, because the gate read only the count).
+#   input: $1 counter/text class, $2 header OCR text, $3 run room name. output: class.
+#   The header is required: an unread header is not proof of the run's room, so it is wrongroom.
+g_room_line_class() {
+  [ "$1" = ok ] || { printf '%s' "$1"; return; }
+  if g_room_listed "$2" "$3"; then printf 'ok'; else printf 'wrongroom'; fi
+}
 # purpose: How many times the "message deleted" marker is in a text. input: $1 lower-case OCR text. output: integer.
 g_deleted_marks() {
   local line c best=0
