@@ -16,10 +16,9 @@
 #   Env: WL_R_N (repeats of R, default 20), WL_R_PAUSE (s between the focus click and typing in R,
 #   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6), (the hover bar is found on the frame by its yellow emoji, g_bar_find;
 #   the old WL_HOVER_DX/WL_HOVER_DY offsets are gone). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
-#   `REPEAT: n=N ok=K truncated=M` (plus `lost`, `focus_lost` when a one-character probe did not
-#   reach the composer either, `wtype_fail` when the input call itself failed); a set that missed
-#   lines is a red gate (step=repeat) — it used to only note FAIL rows while SCENARIO stayed OK,
-#   then
+#   `REPEAT: n=N ok=K truncated=M` (plus `lost` when a whole line read nothing at all, `wtype_fail`
+#   when the input call itself failed); a set that missed lines is a red gate (step=repeat) — it
+#   used to only note FAIL rows while SCENARIO stayed OK, then
 #   `SCENARIO: OK|FAIL step=<first red gate> table=<file>`.
 # END_WL_GATES
 
@@ -58,6 +57,17 @@ typed_count() {
   local w h; read -r w h <<<"$(frame_size "$1")"
   magick "$1" -crop "$(( w * 60 / 100 ))x40+0+$((h - 92))" +repage -colorspace Gray -resize 400% "$out/.cnt.png" &&
     tesseract "$out/.cnt.png" - -l rus+eng --psm 6 2>/dev/null | grep -Eo '[0-9]+ ?(симв|char)' | head -1 | grep -Eo '[0-9]+'
+}
+# purpose: Lower-case OCR text of the chat header strip (the room title line, "scn-041421"), the same
+#   line the repeat room check is judged on. The title sits after the avatar, before the search icon:
+#   in every frame of the run of 30.11 (r-p0-01..20, 632x1022) the band 320x44+76+30 reads the name
+#   exactly, hence the proportional crop w/2 x h*44/1000 at (w*12/100, h*30/1000). input: $1 png.
+#   output: one line, or nothing when the band reads nothing.
+header_room_text() {
+  local t w h; read -r w h <<<"$(frame_size "$1")"; t="$(mktemp -d)"
+  magick "$1" -crop "$(( w / 2 ))x$(( h * 44 / 1000 ))+$(( w * 12 / 100 ))+$(( h * 30 / 1000 ))" +repage -colorspace Gray -resize 300% "$t/a.png" &&
+    tesseract "$t/a.png" - -l rus+eng --psm 7 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
+  rm -rf "$t"
 }
 # purpose: What the current frame of the current side shows. output: global login_st = form, ready (chat list or a
 # chat screen), syncing (signed in, header «Чаты (N)» and the first-sync spinner, no list yet) or other. A fresh frame is taken on every call.
@@ -388,42 +398,34 @@ g1_restart g1_preview 13 term
 g1_restart g1_preview_kill 14 kill
 
 # ================= R: repeated typing in B's window =================
-# Each repeat: click on the composer, optional pause, ctrl+a, probe that the field took a one-character
-# line, ctrl+a, type the full line, read the app's own character count above the composer from a frame
-# (12 = whole line), then Return. The snackbar that follows a send covers the composer for a few seconds
-# and swallows the next click, so the loop waits it out first. A probe that reports lost-focus re-clicks
-# the composer and re-probes once before the line is typed: a transient focus loss the probe itself has
-# seen must not cost the line.
-# purpose: Separate a lost click/focus from a lost keystroke. Types one character into the composer
-#   after the focus click, reads the app's counter, then clears the field. input: $1 tag, $2 iteration.
-#   output: focus | lost-focus; sideEffects: one frame and one extra type call.
-r_focus_probe() {
-  local cn
-  with_b wl_input key ctrl+a
-  printf 'x' | with_b wl_input type
-  sleep 0.4
-  with_b shot "r-$1-$2-focus" repeat
-  cn="$(typed_count "$last_frame")"
-  with_b wl_input key ctrl+a
-  g_focus_state "$cn"
-}
+# Each repeat: click on the composer, optional pause, ctrl+a, type the full line back-to-back — no
+# probe keystroke and no frame in between — then read the app's own character count above the
+# composer from one frame (12 = whole line) and Return. The snackbar that follows a send covers the
+# composer for a few seconds and swallows the next click, so the loop waits it out first. The typed
+# one-character focus probe is gone on purpose: verifying it needs a frame between the probe and
+# the line, and that shot->ocr window is exactly where a whole line was lost under load — the
+# probe's 'x' stayed in the field while the line typed seconds later went nowhere. Typed this close
+# to the click the line lands; the count read at the end judges the whole burst, and any count but
+# 12 is a red row — the gate still colors on the first missed line. The count alone does not say
+# WHERE the line went: another room's composer counts just the same (the run of 30.11 typed lines
+# 8-20 into lite-125239 and every one counted ok), so the same frame's header must show the run's
+# room (g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
 # purpose: One set of repeats. input: $1 tag, $2 pause s. output: sets r_ok r_tr r_lost r_other,
-#   r_focus_lost, r_typefail, prints the line.
+#   r_typefail r_room, prints the line.
 r_set() {
-  local i c cn w h f wrc rn="${WL_R_N:-20}"
-  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_focus_lost=0; r_typefail=0
+  local i c cn w h wrc rn="${WL_R_N:-20}" hr note
+  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0
   with_b shot "b-08-r-$1-start" repeat
   read -r w h <<<"$(frame_size "$last_frame")"
   for i in $(seq 1 "$rn"); do
     sleep "${WL_R_SETTLE:-6}"
+    # the pre-click frame is the state the click lands on: a click on the chat list opens the row
+    # under (w/2, h-35) — the oldest room — and everything typed after goes there, not to the run's
+    # room (the run of 30.11 lost lines 7-20 exactly this way); it is evidence for the cause, the
+    # verdict below is read from the frame after the typing.
+    with_b shot "r-$1-$(printf %02d "$i")-pre" repeat
     with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"
     [ "$2" != 0 ] && sleep "$2"
-    f="$(r_focus_probe "$1" "$(printf %02d "$i")")"
-    if [ "$f" != focus ]; then
-      r_focus_lost=$((r_focus_lost + 1))
-      with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"; sleep 1
-      f="$(r_focus_probe "$1" "$(printf %02d "$i")r")"
-    fi
     with_b wl_input key ctrl+a; printf '%s' "hello from B" | with_b wl_input type
     wrc=$?
     [ "$wrc" = 0 ] || r_typefail=$((r_typefail + 1))
@@ -431,20 +433,25 @@ r_set() {
     with_b shot "r-$1-$(printf %02d "$i")" repeat
     cn="$(typed_count "$last_frame")"
     c="$(g_typed_class "$(composer_text "$last_frame")" "$cn")"
+    hr="$(header_room_text "$last_frame")"
+    c="$(g_room_line_class "$c" "$hr" "$room")"
     case "$c" in
       ok) r_ok=$((r_ok + 1)) ;;
+      wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app counts ${cn:-?} characters)" ;;
       truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: app count=${cn:-?}" ;;
-      lost) r_lost=$((r_lost + 1)); say "R $1 $i nothing typed reached the composer (focus=$f, wtype rc=$wrc)" ;;
+      lost) r_lost=$((r_lost + 1)); say "R $1 $i nothing typed reached the composer (wtype rc=$wrc)" ;;
       *) r_other=$((r_other + 1)) ;;
     esac
-    steps_row "$table" "r_$1_$(printf %02d "$i")" "$([ "$c" = ok ] && echo OK || echo FAIL)" "$last_frame" "typed line read as: $c, the app counts ${cn:-?} characters, focus probe=$f, wtype rc=$wrc (pause before typing $2 s)"
+    note="typed line read as: $c, the app counts ${cn:-?} characters, wtype rc=$wrc (pause before typing $2 s)"
+    [ "$c" = wrongroom ] && note="$note; the header shows ${hr:-none}, not the run room $room"
+    steps_row "$table" "r_$1_$(printf %02d "$i")" "$([ "$c" = ok ] && echo OK || echo FAIL)" "$last_frame" "$note"
     with_b wl_input key Return
   done
   rline="REPEAT: n=$rn ok=$r_ok truncated=$r_tr"
   [ "$r_lost" -gt 0 ] && rline="$rline lost=$r_lost"
   [ "$r_other" -gt 0 ] && rline="$rline other=$r_other"
-  [ "$r_focus_lost" -gt 0 ] && rline="$rline focus_lost=$r_focus_lost"
   [ "$r_typefail" -gt 0 ] && rline="$rline wtype_fail=$r_typefail"
+  [ "$r_room" -gt 0 ] && rline="$rline wrongroom=$r_room"
 }
 # purpose: Record one repeat set's table row and turn a missed line into a red gate: before, an
 #   ok=0/20 set only noted FAIL rows while SCENARIO stayed OK. The first missed set names the step
@@ -455,7 +462,11 @@ r_finish_row() {
   steps_row "$table" "$1" "$([ "${v%%:*}" = GREEN ] && echo OK || echo FAIL)" "" "$rline pause=$2s $v"
   case "$v" in GREEN*) ;; *) [ -n "$gate_red" ] || gate_red="$1" ;; esac
 }
-rp="${WL_R_PAUSE:-0}"
+# The click-to-burst gap needs a floor: typed with no pause after the click the whole line was
+# lost under load (runs of 29–30.11: 18/20 at pause 0, 19/20 at 0.1 s; 20/20 at 0.2 s — a person
+# cannot type sooner than ~0.2 s after clicking), so the gate types after 0.3 s, just above the
+# measured 0.2 s threshold. WL_R_PAUSE overrides.
+rp="${WL_R_PAUSE:-0.3}"
 r_set p0 "$rp"
 say "$rline"; r_finish_row repeat "$rp"
 printf '%s\n' "$rline"

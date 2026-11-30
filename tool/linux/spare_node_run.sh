@@ -4,7 +4,8 @@
 # START_SPARE_NODE_RUN
 # purpose: Start wl_scenario.sh of one pushed build on the spare node under the node's limits and
 #   end with one line GATE=<n> REPEAT=<n> SCENARIO=<the scenario's own last line>.
-# intent: Refuses (rc 2) while the power canary file exists or the package temperature is above
+# intent: Refuses (rc 2) while another run holds the node's run lock ($RUNS/.run.lock), while
+#   the power canary file exists or the package temperature is above
 #   FR_MAX_TEMP (80); runs the scenario in one cgroup scope with MemoryMax=6G at nice 19; a
 #   sampler writes load, MemAvailable and temperature to sampler.tsv in the run directory every
 #   FR_SAMPLE seconds and is stopped on any exit. On a green scenario the build name is written
@@ -36,6 +37,11 @@ temp() {
 [ ! -e "$canary" ] || { echo "spare_node_run: power canary $canary present; not starting" >&2; exit 2; }
 t="$(temp)"
 if [ -n "$t" ] && [ "$t" -gt "$max_temp" ]; then echo "spare_node_run: package temperature ${t}C above ${max_temp}C; not starting" >&2; exit 2; fi
+# one run at a time on the node: concurrent scenarios share one display, one matrix
+# server and one account set; the second refuses instead of colliding mid-run
+mkdir -p "$RUNS"
+exec 9>"$RUNS/.run.lock"
+flock -n 9 || { echo "spare_node_run: another run is active on the node ($RUNS/.run.lock held); not starting" >&2; exit 2; }
 scn="$SRC_ROOT/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
 [ -f "$scn" ] && [ -d "$STORE/$s8" ] || { echo "spare_node_run: build or scenario sources of $s8 missing (push first)" >&2; exit 2; }
 mkdir -p "$RUNS"
