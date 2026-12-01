@@ -4549,3 +4549,74 @@ def test_reset_fails_when_a_stale_rule_survives_the_sweep(tmp_path,
     assert guest.events[0] == "sweep"
     assert "guest_reset_app.py" not in guest.events   # no reset, no launch
     assert "guest_launch.py" not in guest.events
+
+
+# -- recv_ba FAIL note classifies itself from A's app.log ----------------------
+SEND_MS = 1_800_000_000_000   # B's event origin_server_ts (2027-01-15T08:00:00Z)
+
+
+def _recv_diag_sc(tmp_path, monkeypatch, log, shown):
+    sc = _recv_sc(tmp_path, monkeypatch, chunks=[
+        [{"event_id": "$ev1", "sender": "@user_b:localhost",
+          "origin_server_ts": SEND_MS}]])
+    import guest_agent
+    monkeypatch.setattr(guest_agent, "guest_tmp", lambda: "C:\\gt")
+    sc.launches = 1
+    sc.user = lambda who: "user_b"
+    sc.room_event_ids = lambda: []
+    sc.send_b = lambda text: None
+    sc.frame_b = lambda name: None
+    sc.require_room_a = lambda *a, **k: None
+    sc.wait_text = lambda *a, **k: shown
+    sc.read_guest = lambda path: (
+        log.encode() if path.endswith("1-stdout.txt") else b"")
+    return sc
+
+
+def _fail_msg(sc):
+    with pytest.raises(S.StepFail) as ei:
+        sc.recv_ba()
+    return str(ei.value)
+
+
+def test_recv_ba_fail_note_decrypt_errors_after_send(tmp_path, monkeypatch):
+    log = ("2027-01-15T07:59:00Z ERROR Failed to decrypt old\n"
+           "2027-01-15T08:00:05Z WARN Failed to decrypt event\n"
+           "2027-01-15T08:00:06Z WARN Can't find the room key\n"
+           "continuation line without timestamp: withheld\n")
+    msg = _fail_msg(_recv_diag_sc(tmp_path, monkeypatch, log, False))
+    assert "A did not show B's message" in msg
+    assert "b_event=$ev1" in msg
+    assert "decrypt_errors_after_send=3" in msg
+    assert "cause=decrypt" in msg
+    assert "a_log_mentions_event=no" in msg
+
+
+def test_recv_ba_fail_note_errors_only_before_send(tmp_path, monkeypatch):
+    log = "".join("2027-01-15T07:00:00Z WARN Failed to decrypt x\n"
+                  for _ in range(649)) + "2027-01-15T08:00:09Z INFO sync ok\n"
+    msg = _fail_msg(_recv_diag_sc(tmp_path, monkeypatch, log, False))
+    assert "decrypt_errors_after_send=0" in msg
+    assert "cause=not_shown" in msg
+
+
+def test_recv_ba_fail_note_event_mention(tmp_path, monkeypatch):
+    log = "2027-01-15T08:00:03Z INFO got $ev1 in room\n"
+    msg = _fail_msg(_recv_diag_sc(tmp_path, monkeypatch, log, False))
+    assert "a_log_mentions_event=yes" in msg
+
+
+def test_recv_ba_pass_has_no_extra_fields(tmp_path, monkeypatch):
+    log = "2027-01-15T08:00:05Z WARN Failed to decrypt event\n"
+    sc = _recv_diag_sc(tmp_path, monkeypatch, log, True)
+    sc.recv_ba()   # no raise
+
+
+def test_recv_diagnosis_reads_coloured_log_timestamps():
+    # the real app.log wraps the timestamp in ANSI colour codes
+    import calendar
+    since = calendar.timegm((2026, 1, 2, 10, 0, 0, 0, 0, 0))
+    log = ("\x1b[2m2026-01-02T09:59:00.1Z\x1b[0m \x1b[33m WARN\x1b[0m Failed to decrypt a room event\n"
+           "\x1b[2m2026-01-02T10:00:05.1Z\x1b[0m \x1b[33m WARN\x1b[0m Failed to decrypt a room event: Can't find the room key\n")
+    assert S.recv_diagnosis(log, since, "$ev1", "@user_b:localhost").startswith(
+        "decrypt_errors_after_send=1 ")

@@ -68,6 +68,8 @@ g_typed_class() {
 #   input: $1 ok count, $2 n (configured repeats). output: "GREEN" | "RED: k/n lines did not land whole".
 g_repeat_verdict() {
   if [ -n "${1:-}" ] && [ "$1" -eq "$2" ] 2>/dev/null; then echo GREEN
+  elif [ "${1:-0}" -eq "${1:-0}" ] 2>/dev/null && [ "${2:-}" -eq "${2:-}" ] 2>/dev/null; then
+    echo "RED: $(( ${2:-0} - ${1:-0} ))/$2 lines did not land whole"
   else echo "RED: ${1:-0}/$2 lines did not land whole"; fi
 }
 

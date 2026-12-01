@@ -199,6 +199,7 @@ class BCChatListItem extends StatelessWidget {
       // InkWell's own tap action lives on the INNER text node only. The action
       // below is the SAME callback the InkWell uses, so the two cannot drift.
       child: Semantics(
+        identifier: ChatlistIds.roomRow,
         button: true,
         label: displayName,
         onTap: isInvite ? onInviteInfo : onTap,

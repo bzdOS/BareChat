@@ -177,10 +177,11 @@ required_set() { printf '%s' "${PB_REQUIRED_PLATFORMS:-android,linux,windows}"; 
 # A row whose platforms= field differs does not count, so switching platforms on or off gives a new
 # run of the same commit. Old rows without the field are read as platforms=android (the only
 # platform that was part of the verdict then). BASELINE rows (nothing built) match any set.
+# A YELLOW row (a platform's screen was busy, nothing checked there) does not count: the sha runs again.
 already_done() {
   [ -f "$JOURNAL" ] || return 1
   awk -F'\t' -v s="$1" -v b="$2" -v e="$(enabled_set)" '
-    $2==s && $3==b {
+    $2==s && $3==b && $4!="YELLOW" {
       p = $10; sub(/^platforms=/, "", p); if (p == "") p = "android"
       if ($4 == "BASELINE" || p == e) f = 1
     }
@@ -267,9 +268,11 @@ prune_state() {
 #   PB_SCN_PIN_MAX per platform, default 5). The next replacement of that branch directory moves
 #   the pinned directories to $STATE/pinned-runs/<platform>-<label> before removing it, so the
 #   tables, logs and frames of the FAIL survive it while the failure continues. The platform's
-#   first OK lifts its pins: the pending lines are cleared and its saved runs are removed (an
-#   unpinned run is deleted by the next replacement again); the cap drops the oldest pins and
-#   their saved runs so the state cannot grow without bound. The Linux tables are not pinned
+#   first OK lifts its pins: the pending lines are cleared and its saved runs are marked lifted
+#   (.lifted, epoch) and kept for PB_SCN_PIN_GRACE_H hours (72) so an intermittent failure's
+#   evidence outlives the next green; the cap counts pins plus lifted runs and evicts lifted
+#   runs first, so the state cannot grow without bound. A FAIL's verdict line carries
+#   evidence=pinned-runs/<platform>-<label>. The Linux tables are not pinned
 #   here: only the local end of spare_node.sh pull keeps them (the PULL_DIR keep-5 and
 #   pinned-runs.txt); the spare node's own wl-runs has no rotation or pin.
 # context: Touches only $STATE/pinned-scn.txt, $STATE/pinned-runs and $STATE/tick.log, and writes
@@ -297,7 +300,7 @@ scn_pin_src() { # dir plat — the directory a platform's scenario writes its ru
   esac
 }
 scn_pin_add() { # dir plat sha — pin the run directories of a failing platform
-  local dir="$1" plat="$2" sha="$3" out="$STATE/pinned-scn.txt" src f label n drop
+  local dir="$1" plat="$2" sha="$3" out="$STATE/pinned-scn.txt" src f label n drop last="" L lifted ex upper
   src="$(scn_pin_src "$dir" "$plat")" || return 0
   for f in "$src"/*; do
     [ -d "$f" ] || continue
@@ -306,9 +309,31 @@ scn_pin_add() { # dir plat sha — pin the run directories of a failing platform
     mkdir -p "$STATE/pinned-runs"; touch "$out"
     grep -qxF -- "$plat $label" "$out" || printf '%s %s\n' "$plat" "$label" >> "$out"
     say "PIN scn $plat $label (FAIL ${sha:0:12}); survives the next verdict in pinned-runs"
+    last="$label"
   done
+  # the verdict line of the platform names where the evidence survives (the pinned-runs copy)
+  if [ -n "$last" ]; then
+    upper=ANDROID; [ "$plat" != windows ] || upper=WINDOWS
+    [ "$plat" != windows ] || sed -i "s#\$# evidence=pinned-runs/$plat-$last#" "$dir/windows.line" 2>/dev/null || :
+    sed -i "/^$upper FAIL/s#\$# evidence=pinned-runs/$plat-$last#" "$dir/verdict3" 2>/dev/null || :
+  fi
   [ -f "$out" ] || return 0
   n="$(grep -c "^$plat " "$out")"
+  # the cap bounds pins plus lifted runs; lifted runs (oldest lift first) go before any pinned one
+  L=0; lifted=""
+  for f in "$STATE/pinned-runs"/"$plat"-*; do
+    [ -f "$f/.lifted" ] || continue
+    lifted="$lifted$(cat "$f/.lifted" 2>/dev/null || echo 0) $f
+"
+    L=$((L + 1))
+  done
+  ex=$((n + L - SCN_PIN_MAX))
+  if [ "$ex" -gt 0 ] && [ "$L" -gt 0 ]; then
+    [ "$ex" -le "$L" ] || ex="$L"
+    printf '%s' "$lifted" | sort -n | head -n "$ex" | while read -r _ f; do
+      rm -rf -- "$f"; say "PIN scn $plat ${f##*/}: cap $SCN_PIN_MAX reached, lifted run removed"
+    done
+  fi
   [ "$n" -le "$SCN_PIN_MAX" ] || {
     drop="$(grep "^$plat " "$out" | head -n $((n - SCN_PIN_MAX)))"
     printf '%s\n' "$drop" | while read -r plat label; do
@@ -318,12 +343,26 @@ scn_pin_add() { # dir plat sha — pin the run directories of a failing platform
     awk -v drop="$drop" 'BEGIN { m = split(drop, D, "\n"); for (i = 1; i <= m; i++) S[D[i]] = 1 } !($0 in S)' "$out" > "$out.next" && mv -T "$out.next" "$out"
   }
 }
-scn_pin_lift() { # plat sha — the platform's first OK lifts its pins and removes its saved runs
-  local plat="$1" sha="$2" out="$STATE/pinned-scn.txt" f n saved=0
+SCN_PIN_GRACE_H="${PB_SCN_PIN_GRACE_H:-72}"
+case "$SCN_PIN_GRACE_H" in ''|*[!0-9]*) SCN_PIN_GRACE_H=72 ;; esac
+scn_pin_gc() { # remove lifted saved runs whose lift is older than the grace period
+  local f t now_s
+  now_s="$(date +%s)"
+  for f in "$STATE/pinned-runs"/*; do
+    [ -f "$f/.lifted" ] || continue
+    t="$(cat "$f/.lifted" 2>/dev/null)"
+    case "$t" in ''|*[!0-9]*) continue ;; esac
+    [ $((now_s - t)) -gt $((SCN_PIN_GRACE_H * 3600)) ] || continue
+    rm -rf -- "$f" && say "PIN scn ${f##*/}: lifted more than ${SCN_PIN_GRACE_H}h ago, removed"
+  done
+  return 0
+}
+scn_pin_lift() { # plat sha — the platform's first OK lifts its pins; saved runs are marked, removed after the grace
+  local plat="$1" sha="$2" out="$STATE/pinned-scn.txt" f n marked=0
   if [ -d "$STATE/pinned-runs" ]; then
     for f in "$STATE/pinned-runs"/"$plat"-*; do
-      [ -e "$f" ] || continue
-      rm -rf -- "$f" && saved=$((saved + 1))
+      [ -d "$f" ] || continue
+      [ -e "$f/.lifted" ] || { date +%s > "$f/.lifted" && marked=$((marked + 1)); }
     done
   fi
   if [ -f "$out" ]; then
@@ -333,12 +372,13 @@ scn_pin_lift() { # plat sha — the platform's first OK lifts its pins and remov
       say "PIN scn: $plat OK ${sha:0:12}, $n pending pin(s) lifted"
     fi
   fi
-  [ "$saved" -gt 0 ] && say "PIN scn: $plat OK ${sha:0:12}, $saved saved run(s) removed"
+  [ "$marked" -gt 0 ] && say "PIN scn: $plat OK ${sha:0:12}, $marked saved run(s) marked lifted (removed after ${SCN_PIN_GRACE_H}h)"
   return 0
 }
 scn_pin_step() { # dir br sha av — pin the FAIL evidence of a platform row, lift the pins at its first OK
   local dir="$1" br="$2" sha="$3" av="$4" w
   [ "$br" = master ] || return 0
+  scn_pin_gc
   w="$(cat "$dir/windows.line" 2>/dev/null)"
   case "$w" in
     WINDOWS\ FAIL*) scn_pin_add "$dir" windows "$sha" ;;
@@ -816,9 +856,13 @@ stand_probe() { # $@: single-try command printing "<code> <time>"; prints "SLOW:
 #   STAND-SLOW: on a failed sign-in (GATE line has SCENARIO=FAIL step=login*) WL_HS_URL of
 #   FR_ENV_FILE is probed on the spare node over SPARE_SSH; the measurement rides in the line
 #   and any slow or absent answer renames the verdict STAND-SLOW instead of FAIL.
+#   BUSY (owner 30.11: a busy screen is a yellow master, not a red one): the spare node runs one
+#   scenario at a time (its .run.lock); a run refused because another run holds the lock is
+#   retried every PB_LINUX_BUSY_POLL seconds (60) for up to PB_LINUX_BUSY_WAIT seconds (2400).
+#   Still held then: the line is LINUX BUSY step=busy - not checked, not failed.
 # END_LINUX_STEP
 linux_step() { # sha branch dir task
-  local sha="$1" dir="$3" task="$4" ld="$3/linux" shown="${5:-$3}/linux" step="" gate="" scn="" fed v=OK evidence=""
+  local sha="$1" dir="$3" task="$4" ld="$3/linux" shown="${5:-$3}/linux" step="" gate="" scn="" fed v=OK evidence="" busy="" waited=0 rrc
   [ "${PB_LINUX:-0}" = 1 ] || return 0
   mkdir -p "$ld"
   fed="${PB_SPARE_CMD:-bash $WT/tool/linux/spare_node.sh}"
@@ -856,11 +900,20 @@ pb_pin_run() {  # $1 = имя прогона scn-…
   elif [ "$grc" != 0 ]; then step=build
   elif ! ( cd "$WT" && SPARE_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" $fed push "$sha" ) > "$ld/push.log" 2>&1; then step=push
   else
-    ( cd "$WT" && SPARE_MODE="${PB_SPARE_MODE:-full}" $fed run "$sha" ) > "$ld/run.out" 2> "$ld/run.err" || step=run
+    while :; do
+      ( cd "$WT" && SPARE_MODE="${PB_SPARE_MODE:-full}" $fed run "$sha" ) > "$ld/run.out" 2> "$ld/run.err"; rrc=$?
+      # the node refused only because another run holds its lock: wait for the screen, do not fail
+      { [ "$rrc" != 0 ] && grep -q 'another run is active on the node' "$ld/run.err" 2>/dev/null; } || break
+      [ "$waited" -lt "${PB_LINUX_BUSY_WAIT:-2400}" ] || { busy=1; break; }
+      sleep "${PB_LINUX_BUSY_POLL:-60}"; waited=$((waited + ${PB_LINUX_BUSY_POLL:-60}))
+    done
+    if [ -n "$busy" ]; then step=busy; elif [ "$rrc" != 0 ]; then step=run; fi
     gate="$(grep '^GATE=' "$ld/run.out" 2>/dev/null | tail -1)"
+    [ -z "$busy" ] || gate="node busy: another run held the lock for ${waited}s"
     [ -n "$gate" ] || { [ -n "$step" ] || step=run; }
     scn="$(printf '%s' "$gate" | sed -n 's#.*table=.*/\(scn-[A-Za-z0-9_.-]*\)/steps\.tsv.*#\1#p')"
-    if [ -n "$scn" ]; then
+    if [ -n "$busy" ]; then :
+    elif [ -n "$scn" ]; then
       ( cd "$WT" && $fed pull "$scn" ) > "$ld/pull.log" 2>&1 || { [ -n "$step" ] || step=pull; }
       # The pull's own "pulled: <id> -> <dest>" line names the copy the analysis
       # must read: the GATE line's table= path is the node's wl-runs, which
@@ -875,7 +928,7 @@ pb_pin_run() {  # $1 = имя прогона scn-…
       esac
     fi
   fi
-  [ -z "$step" ] || v=FAIL
+  if [ "$step" = busy ]; then v=BUSY; elif [ -n "$step" ]; then v=FAIL; fi
   # START_STAND_PROBE_LINUX
   local probe="" ; local -a pc=()
   if [ "$v" = FAIL ] && printf '%s' "$gate" | grep -q 'SCENARIO=FAIL step=login'; then
@@ -1011,7 +1064,7 @@ verdict3() { # sha dir task android_verdict rc failed_step
   printf '%s\n%s\n%s\n' "$a" "$l" "$w" > "$dir/verdict3"
   # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
   # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
-  RUN_V=OK; RUN_ST=""
+  RUN_V=OK; RUN_ST=""; local busy=""
   [ "$av" = OK ] || { RUN_V=FAIL; RUN_ST="android:${ast:--}"; }
   local p line st state
   for p in linux windows; do
@@ -1020,9 +1073,13 @@ verdict3() { # sha dir task android_verdict rc failed_step
     case "$state" in
       OK) ;;
       FAIL|STAND-SLOW) st="$(printf '%s' "$line" | sed -nE 's/.* step=([^ ]+).*/\1/p')"; st="$(clean_step "$st")"; RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:${st:--}" ;;
+      BUSY) busy="${busy:+$busy,}$p:busy" ;;
       *) case ",$(required_set)," in *",$p,"*) RUN_V=FAIL; RUN_ST="${RUN_ST:+$RUN_ST,}$p:off/disabled";; esac ;;
     esac
   done
+  # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
+  # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
+  if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
   say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")"
   printf 'NOTE: #%s push_build verdict %s: %s | %s | %s. Log: %s\n' "$task" "${sha:0:12}" "$a" "$l" "$w" "$dir/verdict3" | hub_say
 }
@@ -1083,7 +1140,7 @@ process() { # sha branch
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
   scn_pin_step "$dir" "$br" "$sha" "$v"
   local fv="$RUN_V" fst="$RUN_ST" fnote=""
-  [ "$fv" = OK ] || fnote=" Failed: $fst."
+  case "$fv" in OK) ;; YELLOW) fnote=" Not checked (busy): $fst." ;; *) fnote=" Failed: $fst." ;; esac
   # an Android-only failure keeps the plain step name in the journal (as before); others are platform:step
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
   record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "rc=$rc" "${jst:--}" "$dl"

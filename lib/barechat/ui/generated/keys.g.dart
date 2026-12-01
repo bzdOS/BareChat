@@ -32,6 +32,7 @@ abstract final class ChatlistIds {
   static const menuHideEmpty = 'chatlist.menu-hide-empty';
   static const menuManualOrder = 'chatlist.menu-manual-order';
   static const roomPreview = 'chatlist.room-preview';
+  static const roomRow = 'chatlist.room-row';
 }
 
 abstract final class ChatlistKeys {

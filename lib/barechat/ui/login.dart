@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds;
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -1747,21 +1748,24 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 const SizedBox(height: 12),
                 KeyedSubtree(
                   key: _userFieldKey,
-                  child: TextField(
-                    key: const ValueKey('login_username_field'),
-                    controller: _userController,
-                    focusNode: _userFocusNode,
-                    enabled: !_loading,
-                    decoration: InputDecoration(
-                      labelText: L10n.of(context).loginUsernameFieldLabel,
-                      hintText: L10n.of(context).loginMatrixIdHint,
-                      border: const OutlineInputBorder(),
-                      constraints: const BoxConstraints(minHeight: 48),
+                  child: Semantics(
+                    identifier: LoginIds.username,
+                    child: TextField(
+                      key: const ValueKey('login_username_field'),
+                      controller: _userController,
+                      focusNode: _userFocusNode,
+                      enabled: !_loading,
+                      decoration: InputDecoration(
+                        labelText: L10n.of(context).loginUsernameFieldLabel,
+                        hintText: L10n.of(context).loginMatrixIdHint,
+                        border: const OutlineInputBorder(),
+                        constraints: const BoxConstraints(minHeight: 48),
+                      ),
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.username],
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _passwordFocusNode.requestFocus(),
                     ),
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.username],
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _passwordFocusNode.requestFocus(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1874,34 +1878,37 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         key: _signInButtonKey,
                         width: double.infinity,
                         height: 48,
-                        child: FilledButton.icon(
-                          key: const ValueKey('login_sign_in_button'),
-                          focusNode: _signInFocusNode,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(64, 48),
+                        child: MergeSemantics(child: Semantics(
+                          identifier: LoginIds.signIn,
+                          child: FilledButton.icon(
+                            key: const ValueKey('login_sign_in_button'),
+                            focusNode: _signInFocusNode,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(64, 48),
+                            ),
+                            onPressed:
+                                (_loading ||
+                                    (!(_registering && _phoneSignup) &&
+                                        _userController.text.trim().isEmpty) ||
+                                    _passwordController.text.isEmpty)
+                                ? null
+                                : _submit,
+                            icon: _loading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.login),
+                            label: Text(
+                              _registering
+                                  ? L10n.of(context).loginCreateAccountButton
+                                  : L10n.of(context).signIn,
+                            ),
                           ),
-                          onPressed:
-                              (_loading ||
-                                  (!(_registering && _phoneSignup) &&
-                                      _userController.text.trim().isEmpty) ||
-                                  _passwordController.text.isEmpty)
-                              ? null
-                              : _submit,
-                          icon: _loading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.login),
-                          label: Text(
-                            _registering
-                                ? L10n.of(context).loginCreateAccountButton
-                                : L10n.of(context).signIn,
-                          ),
-                        ),
+                        )),
                       ),
                     ),
                   ),

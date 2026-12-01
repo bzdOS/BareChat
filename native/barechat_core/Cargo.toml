@@ -79,6 +79,18 @@ futures-util = { version = "0.3", default-features = false }
 # arbitrary URL; same "rustls, no native-tls" feature set matrix-sdk itself
 # requests, so this doesn't add a second TLS backend to the build.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+# Hybrid post-quantum TLS key exchange (X25519MLKEM768) offered first, with
+# its key share in the first ClientHello. rustls already has the group on the
+# aws-lc-rs provider, but `prefer-post-quantum` is a rustls default feature
+# that reqwest drops with default-features = false, which puts the hybrid
+# group last and sends only an X25519 key share. Servers that want the hybrid
+# (Cloudflare, matrix.org, Google) then answer with a HelloRetryRequest: same
+# group in the end, one extra round trip on every new connection. With this
+# feature that retry is gone; servers without ML-KEM still get an X25519 share
+# in the same ClientHello and negotiate as before. Feature unification makes
+# it apply to the one rustls in the build, so to matrix-sdk's own HTTP client
+# too. Same rustls version already in Cargo.lock; no crate is added.
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 # REQ-ROOM-025 (session export/reimport): already transitive dependencies of
 # matrix-sdk-crypto's own vodozemac dependency (`cargo tree -p matrix-sdk-crypto`
 # shows chacha20poly1305 0.10.1/pbkdf2 0.12.2/sha2 0.10.9/base64 0.22.1 at

@@ -1331,6 +1331,40 @@ def mask_app_log(text):
     return re.sub(r"b[ce]_[a-z]+_[a-z0-9]+", "<L>", mask_logins(text))
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+DECRYPT_MARKERS = ("failed to decrypt", "can't find the room key", "withheld")
+_LOG_TS = re.compile(
+    r"^\W{0,2}(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?")
+
+
+def recv_diagnosis(log_text, since, event_id, sender):
+    """A's app output after `since` (epoch seconds) -> the FAIL-note fields
+    (decrypt_errors_after_send, a_log_mentions_event, cause). A line counts
+    as after the send when it, or the last timestamped line above it (ISO
+    prefix, read as UTC), is not before `since`; a line with no timestamp
+    above it counts as before."""
+    import calendar
+    errors, mention, cur = 0, False, None
+    for line in log_text.splitlines():
+        # the app's tracing output colours its fields: ESC[2m before the timestamp
+        line = _ANSI.sub("", line)
+        m = _LOG_TS.match(line)
+        if m:
+            y, mo, d, h, mi, sec = (int(x) for x in m.groups()[:6])
+            cur = calendar.timegm((y, mo, d, h, mi, sec, 0, 0, 0)) + (
+                float(m.group(7)) if m.group(7) else 0.0)
+        if cur is None or cur < since:
+            continue
+        low = line.lower()
+        if any(k in low for k in DECRYPT_MARKERS):
+            errors += 1
+        if (event_id and event_id in line) or (sender and sender in line):
+            mention = True
+    return (f"decrypt_errors_after_send={errors} "
+            f"a_log_mentions_event={'yes' if mention else 'no'} "
+            f"cause={'decrypt' if errors else 'not_shown'}")
+
+
 def mask_logins(text):
     """Every login-shaped word of the OCR text becomes <login>."""
     return re.sub(r"\b\w{2}_win_\w+", "<login>", text)
@@ -1633,8 +1667,10 @@ class Scenario:
         the send button proves nothing about what the client did with it."""
         sender = f"@{self.user(self.ub)}:{self.server_domain()}"
         for _ in range(3):
-            if [e for e in new_events(self.b_messages(), before_ids)
-                    if e.get("sender") == sender]:
+            mine = [e for e in new_events(self.b_messages(), before_ids)
+                    if e.get("sender") == sender]
+            if mine:
+                self.b_event = mine[0]
                 return
             time.sleep(self.cfg["sync_wait"] / 5)
         raise StepFail(f"{what} did not leave side B: no new event of B "
@@ -2286,13 +2322,41 @@ class Scenario:
         # writes first (a Megolm session A makes earlier is not shared with B)
         time.sleep(self.cfg["sync_wait"])
         before = self.room_event_ids()
+        self.b_event = None
         self.send_b("hello from B")
         self.frame_b("07-b-sent")
         self.await_b_event(before, "B's message")
         if not self.wait_text(lambda n: self.frame_a(n), "07-a-received",
                               "hello from b"):
             self.require_room_a("07-a-room", when="recv_ba")
-            raise StepFail("A did not show B's message")
+            raise StepFail("A did not show B's message; "
+                           + self.recv_note())
+
+    def recv_note(self):
+        """FAIL note of recv_ba: b_event=<id> plus A's app.log judged from
+        B's event origin_server_ts (host time of the failure minus the wait
+        when the event carries none). Never raises."""
+        try:
+            ev = self.b_event or {}
+            eid = ev.get("event_id", "")
+            ts = ev.get("origin_server_ts")
+            since = ts / 1000.0 if isinstance(ts, (int, float)) else 0.0
+            import guest_agent
+            tmp = guest_agent.guest_tmp().rstrip("\\")
+            text = ""
+            for name in app_log_files(self.run, self.launches):
+                try:
+                    text += self.read_guest(tmp + "\\" + name).decode(
+                        "utf-8-sig", "replace") + "\n"
+                except Exception:
+                    pass
+            sender = f"@{self.user(self.ub)}:{self.server_domain()}"
+            return (f"b_event={eid or 'unknown'} "
+                    + recv_diagnosis(text, since, eid, sender)
+                    + (" (since=origin_server_ts)" if since
+                       else " (since=start: event has no origin_server_ts)"))
+        except Exception as exc:
+            return f"diagnosis unavailable: {' '.join(str(exc).split())[:80]}"
 
     def send_ab(self):
         before = self.room_event_ids()

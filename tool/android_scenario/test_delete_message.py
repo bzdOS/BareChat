@@ -1,0 +1,232 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# START_TEST_DELETE_MESSAGE
+# purpose: Offline tests of the delete-message step decisions on synthetic screens
+#   and peer events: label shown and text gone, text still there, label missing,
+#   peer not redacted, latency over the limit, arb strings in both locales.
+# input: none. output: unittest/pytest result. sideEffects: reads the arb files.
+# END_TEST_DELETE_MESSAGE
+
+import os
+import sys
+import unittest
+from xml.sax.saxutils import quoteattr
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenario_lib as lib  # noqa: E402
+
+TEXT = "delete-me 120000"
+MARKERS = lib.arb_strings(lib.DELETED_OWN_KEYS)
+LIVE = "Вы\n" + TEXT + "\nЗашифровано\nОтправлено 17 нояб., 15:21\nДоставлено"
+GONE_RU = "Вы\n(удалено)\nСообщение удалено\nЗашифровано\nОтправлено 17 нояб., 15:27"
+GONE_EN = "You\n(redacted)\nMessage removed\nEncrypted\nSent 17 Nov, 15:27"
+PEER = "peer-enc 1\nЗашифровано\nПолучено 17 нояб., 15:22"
+
+
+def dump(*descs):
+    rows = ['<node class="android.widget.Button" text="" content-desc=%s bounds="[0,%d][400,%d]"/>'
+            % (quoteattr(d), 100 + i * 100, 190 + i * 100) for i, d in enumerate(descs)]
+    return lib.parse_dump("<hierarchy>" + "".join(rows) + "</hierarchy>")
+
+
+def ev(sender, redacted):
+    return {"sender": sender, "type": "m.room.encrypted",
+            "unsigned": {"redacted_because": {"type": "m.room.redaction"}} if redacted else {}}
+
+
+class DeleteState(unittest.TestCase):
+    def test_label_shown_text_gone_ru(self):
+        self.assertTrue(lib.own_deleted_state(dump(PEER, GONE_RU), TEXT, MARKERS, 0)[0])
+
+    def test_label_shown_text_gone_en(self):
+        self.assertTrue(lib.own_deleted_state(dump(PEER, GONE_EN), TEXT, MARKERS, 0)[0])
+
+    def test_text_still_there(self):
+        ok, why = lib.own_deleted_state(dump(PEER, LIVE, GONE_RU), TEXT, MARKERS, 0)
+        self.assertFalse(ok)
+        self.assertIn("still shown", why)
+
+    def test_label_missing(self):
+        ok, why = lib.own_deleted_state(dump(PEER), TEXT, MARKERS, 0)
+        self.assertFalse(ok)
+        self.assertIn("no new bubble", why)
+
+    def test_label_on_peer_bubble_is_not_own(self):
+        self.assertFalse(lib.own_deleted_state(dump("peer\n(удалено)\nСообщение удалено"), TEXT, MARKERS, 1)[0])
+
+    def test_real_dump(self):
+        real = lib.parse_dump(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                "testdata", "delete-message-real.xml"), encoding="utf-8").read())
+        self.assertTrue(lib.own_deleted_state(real, TEXT, MARKERS, 0)[0])
+        self.assertFalse(lib.own_deleted_state(real + dump(LIVE), TEXT, MARKERS, 0)[0])
+        self.assertFalse(lib.own_deleted_state(real, TEXT, MARKERS, 1)[0])
+        self.assertFalse(lib.own_deleted_state(dump(PEER), TEXT, MARKERS, 0)[0])
+
+    def test_arb_strings_both_locales(self):
+        self.assertIn("Сообщение удалено", MARKERS)
+        self.assertIn("Message removed", MARKERS)
+        acts = lib.arb_strings(lib.DELETE_ACTION_KEYS)
+        self.assertIn("Delete", acts)
+        self.assertIn("Удалить", acts)
+
+
+class PeerSide(unittest.TestCase):
+    def test_count_and_decision(self):
+        chunk = [ev("@phone:x", True), ev("@phone:x", False), ev("@peer:x", True)]
+        self.assertEqual(lib.redacted_from(chunk, "phone"), 1)
+        self.assertEqual(lib.parse_redacted_line("peer redacted ok room=enc redacted_from_sender=3"), 3)
+        self.assertIsNone(lib.parse_redacted_line("peer redacted FAIL"))
+        self.assertTrue(lib.peer_saw_redaction(1, 2))
+        self.assertFalse(lib.peer_saw_redaction(2, 2))
+        self.assertFalse(lib.peer_saw_redaction(None, 2))
+        self.assertFalse(lib.peer_saw_redaction(1, None))
+
+
+class Verdict(unittest.TestCase):
+    def test_ok(self):
+        ok, note = lib.delete_verdict(True, "", True, 3000, 10000)
+        self.assertTrue(ok)
+        self.assertIn("after 3000 ms (limit 10000 ms)", note)
+
+    def test_peer_not_redacted_fails(self):
+        ok, note = lib.delete_verdict(True, "", False, 3000, 10000)
+        self.assertFalse(ok)
+        self.assertIn("peer does not see", note)
+
+    def test_screen_fails(self):
+        ok, note = lib.delete_verdict(False, "original text still shown", True, 3000, 10000)
+        self.assertFalse(ok)
+        self.assertIn("original text still shown", note)
+
+    def test_latency_over_limit_fails(self):
+        ok, note = lib.delete_verdict(True, "", True, 12000, 10000)
+        self.assertFalse(ok)
+        self.assertIn("not shown within 10000 ms, shown late after 12000 ms", note)
+
+    def test_never_seen_fails(self):
+        ok, note = lib.delete_verdict(False, "no own bubble with the deleted label", True, None, 10000)
+        self.assertFalse(ok)
+        self.assertIn("not seen later either", note)
+
+    def test_limit_env(self):
+        self.assertEqual(lib.latency_limit_ms({"SCENARIO_DELETE_SHOW_LIMIT_MS": "500"},
+                                              "SCENARIO_DELETE_SHOW_LIMIT_MS", 10000), 500)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+# The live run of 30.11 tapped "Удалить у меня" (local hide) instead of "Удалить": a substring
+# needle hits the first node in document order. The menu button must be the delete-for-everyone one.
+class MenuNeedle(unittest.TestCase):
+    ACTS = lib.arb_strings(lib.DELETE_ACTION_KEYS)
+    HIDE = lib.arb_strings(lib.HIDE_FOR_ME_KEYS)
+
+    def pick(self, *descs):
+        n = lib.delete_button(dump(*descs), self.ACTS, self.HIDE)
+        return n["desc"] if n else None
+
+    def test_delete_for_me_first_is_skipped_ru(self):
+        self.assertEqual(self.pick("Удалить у меня", "Удалить"), "Удалить")
+
+    def test_delete_for_me_first_is_skipped_en(self):
+        self.assertEqual(self.pick("Delete for me", "Delete"), "Delete")
+
+    def test_only_delete_for_me_is_none(self):
+        self.assertIsNone(self.pick("Ответить", "Удалить у меня"))
+
+    def test_delete_first_is_taken(self):
+        self.assertEqual(self.pick("Удалить", "Удалить у меня"), "Удалить")
+
+    def test_confirm_skips_hide_for_me_dialog_button(self):
+        n = lib.delete_button(dump("Отмена", "Удалить у меня", "Удалить"),
+                              lib.arb_strings(lib.DELETE_CONFIRM_KEYS), self.HIDE)
+        self.assertEqual(n["desc"], "Удалить")
+
+
+# Live run 25/28: the delete action sits below the fold of the message menu, so a lookup in one
+# static dump misses it. The step must swipe until the right button shows up, for the action and
+# for the confirm, and still never pick the "Delete for me" button.
+class FakeDev:
+    """Frames by stage; a swipe moves to the next frame of the stage, a tap on a button of the
+    stage's target moves to the next stage."""
+
+    def __init__(self, stages):
+        self.stages, self.stage, self.frame = stages, 0, 0
+        self.taps, self.swipes = [], 0
+
+    def nodes(self):
+        frames = self.stages[self.stage]
+        return dump(*frames[min(self.frame, len(frames) - 1)])
+
+    def adb(self, *a):
+        if a[:3] == ("shell", "input", "swipe"):
+            self.swipes += 1
+            self.frame += 1
+        return b""
+
+    def tap_node(self, node):
+        self.taps.append(node["desc"])
+        self.stage, self.frame = min(self.stage + 1, len(self.stages) - 1), 0
+
+    def wait_for(self, pred, secs=15, step=1.5):
+        return self.nodes()
+
+    def evidence(self, label):
+        return label, self.nodes()
+
+
+class SwipeToDelete(unittest.TestCase):
+    def run_step(self, stages):
+        import scenario as sc
+        dev = FakeDev(stages)
+        r = sc.Runner.__new__(sc.Runner)
+        r.dev, r.stamp, r.latency = dev, "120000", []
+        r.compose = lambda text, replace_existing=False: None
+        r.hide_keyboard = lambda: None
+        r.open_menu_for = lambda text: dev.nodes()
+        r.peer = lambda *a: (False, "")
+        saved = (sc.time.sleep, os.environ.get("SCENARIO_PHONE"))
+        sc.time.sleep = lambda s: None
+        os.environ["SCENARIO_PHONE"] = "x"
+        try:
+            res = r.s_delete_message()
+        finally:
+            sc.time.sleep = saved[0]
+            if saved[1] is None:
+                os.environ.pop("SCENARIO_PHONE", None)
+        return dev, res
+
+    def test_action_below_fold_found_after_swipe_and_for_me_not_picked(self):
+        dev, res = self.run_step([
+            [["Ответить", "Копировать"], ["Ответить", "Удалить у меня", "Удалить"]],
+            [["Отмена"], ["Удалить"]],
+            [[GONE_RU]],
+        ])
+        self.assertEqual(dev.taps, ["Удалить", "Удалить"])
+        self.assertGreaterEqual(dev.swipes, 1)
+        self.assertNotIn("Удалить у меня", dev.taps)
+
+    def test_confirm_below_fold_found_after_swipe(self):
+        dev, res = self.run_step([
+            [["Удалить"]],
+            [["Отмена", "Подробнее"], ["Отмена", "Удалить у меня", "Удалить"]],
+            [[GONE_RU]],
+        ])
+        self.assertEqual(dev.taps, ["Удалить", "Удалить"])
+        self.assertNotIn("Удалить у меня", dev.taps)
+
+    def test_menu_item_default_pick_unchanged(self):
+        import scenario as sc
+        dev = FakeDev([[["Ответить"], ["Ответить", "Копировать"]]])
+        r = sc.Runner.__new__(sc.Runner)
+        r.dev = dev
+        sc.time.sleep, old = (lambda s: None), sc.time.sleep
+        try:
+            n = r.menu_item(["Копировать"])
+        finally:
+            sc.time.sleep = old
+        self.assertEqual(n["desc"], "Копировать")

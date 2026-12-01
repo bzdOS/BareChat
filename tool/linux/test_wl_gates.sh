@@ -57,6 +57,9 @@ l_enc="$(serve "$chunk_enc")"; l_plain="$(serve "$chunk_plain")"; l_none="$(serv
 n=0; bad=""
 not() { ! "$@"; }
 t() { local name="$1"; shift; n=$((n + 1)); "$@" >/dev/null 2>&1 || bad="$bad $name"; }
+# shellcheck source=/dev/null
+. "$here/stand_deps.sh"
+have_ocr() { stand_deps_have_ocr; }
 # purpose: like t, for a case that reads a frame through tesseract and ImageMagick: SKIPPED (named on stdout,
 #   not counted as passed) when the build node lacks them, never failed and never silently passed.
 skipped=0
@@ -100,24 +103,29 @@ t typed_lost_placeholder_unmapped test "$(g_typed_class "сообщение..." 
 # a repeat set is a verdict, not a note: full set GREEN, any missed line RED with the counts
 t repeat_green_full test "$(g_repeat_verdict 20 20)" = GREEN
 t repeat_green_small test "$(g_repeat_verdict 6 6)" = GREEN
-t repeat_red_zero test "$(g_repeat_verdict 0 20)" = "RED: 0/20 lines did not land whole"
-t repeat_red_partial test "$(g_repeat_verdict 19 20)" = "RED: 19/20 lines did not land whole"
-t repeat_red_unread test "$(g_repeat_verdict "" 20)" = "RED: 0/20 lines did not land whole"
+t repeat_red_zero test "$(g_repeat_verdict 0 20)" = "RED: 20/20 lines did not land whole"
+t repeat_red_partial test "$(g_repeat_verdict 19 20)" = "RED: 1/20 lines did not land whole"
+t repeat_red_unread test "$(g_repeat_verdict "" 20)" = "RED: 20/20 lines did not land whole"
 t repeat_red_bad_n test "$(g_repeat_verdict 20 x)" = "RED: 20/x lines did not land whole"
 # ---- r_set burst: the line is typed back-to-back after the composer click and the app's own
-# count, read from one frame after the burst, judges it — no probe keystroke and no frame can sit
-# between the click and the line. The old typed focus probe needed its own frame to verify, and the
-# 29.11 run lost a line exactly in that shot->ocr window (the probe's 'x' stayed in the field, the
-# line typed ~1.5 s later went nowhere; with a 2 s pause the same run went clean). burst_input_shape
-# holds the "nothing between the click and the typing" half; that a live window loses a line under
-# load is a stand fact no scripted stub can reproduce, so this section carries no mutation.
+# count, read from one frame after the burst, judges it. Between the click and the burst sits only
+# the field's own grey (composer_focused, a pixel scan): a field that reads unfocused gets up to
+# two more clicks and types only focused; a field that reads focused, takes the burst at wtype
+# rc=0 and still shows nothing is lost_focused and judges the product with no retry — that is the
+# loss the gate exists to catch. The old typed focus probe needed tesseract between the probe and
+# the line, and the 29.11 run lost a line exactly in that shot->tesseract window (the probe's 'x'
+# stayed in the field, the line typed ~1.5 s later went nowhere; with a 2 s pause the same run
+# went clean). burst_input_shape holds the "no keystroke between the click and the typing" half;
+# that a live window loses a line under load is a stand fact no scripted stub can reproduce, so
+# this section carries no mutation.
 sed -n '/^r_set() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/rs.sh"
 # shellcheck source=/dev/null
 . "$tmp/rs.sh"
-run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints the set's rline
+run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints the set's rline.
+          # FOCUS_Q = scripted composer_focused readings ("yes"/"no", one per click try), default focused
   (
-    # the counter index lives in a file: typed_count runs inside command substitution, and a
-    # shell variable would reset to the same line on every call
+    # the counter indices live in files: typed_count and composer_focused run inside command
+    # substitution, and a shell variable would reset to the same line on every call
     printf '%s\n' "$@" >"$tmp/rq"; : >"$tmp/rqn"
     typed_count() {
       local i v
@@ -125,6 +133,14 @@ run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints 
       printf '%s\n' "$i" >"$tmp/rqn"
       v="$(sed -n "${i}p" "$tmp/rq")"
       printf '%s' "$v"
+    }
+    printf '%s\n' ${FOCUS_Q:-yes yes} >"$tmp/fq"; : >"$tmp/fqn"
+    composer_focused() {
+      local i v
+      i=$(( $(cat "$tmp/fqn") + 1 ))
+      printf '%s\n' "$i" >"$tmp/fqn"
+      v="$(sed -n "${i}p" "$tmp/fq")"
+      [ "$v" = yes ]
     }
     composer_text() { printf '%s' "${CTEXT:-сообщение...}"; }
     frame_size() { echo 636 1051; }
@@ -135,6 +151,7 @@ run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints 
     with_b() { "$@"; }
     wl_input() { printf '%s\n' "$*" >>"$tmp/rb"; return 0; }
     click_at() { printf '%s\n' "click_at $1 $2" >>"$tmp/rb"; }
+    r_reopen_room() { printf '%s\n' "reopen" >>"$tmp/rb"; }
     room=scn-042421
     header_room_text() { printf '%s' "${HRTEXT:-scn-042421}"; }
     out="$tmp"; table="$tmp/t.tsv"; WL_R_N=2; : >"$tmp/rrows"; : >"$tmp/rb"
@@ -142,8 +159,8 @@ run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints 
     printf '%s\n' "$rline"
   )
 }
-# green set: two whole lines; the input log shows the burst shape — one click, one ctrl+a, one type,
-# one Return per repeat, nothing between the click and the typing
+# green set: two whole lines, both focused at the first click; the input log shows the burst shape —
+# one click, one ctrl+a, one type, one Return per repeat
 r_out="$(run_rs 12 12)"
 t burst_green_set test "$r_out" = "REPEAT: n=2 ok=2 truncated=0"
 t burst_rows_ok test "$(grep -c 'r_p2_0[12] OK' "$tmp/rrows")" = 2
@@ -155,14 +172,65 @@ click_at 318 1016
 key ctrl+a
 type
 key Return"
-# a dead click costs the row and reds the set: nothing readable reached the composer
+# a focused field that takes the burst and still reads nothing is lost_focused: the row is red and
+# there is NO retry — exactly one click for that line, the product answers for the loss
 r_out="$(run_rs "" 12)"
-t burst_dead_click_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 lost=1"
-t burst_dead_click_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
+t burst_lost_focused_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 lost_focused=1"
+t burst_lost_focused_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
+t burst_lost_focused_row_names_it test -n "$(grep 'lost_focused' "$tmp/rrows")"
+t burst_lost_focused_no_retry test "$(grep -c 'click_at' "$tmp/rb")" = 2
+# a field that reads unfocused after the click is a missed click: it is clicked again and the line
+# types only focused — the set stays green, the REPEAT line marks refocus=K
+r_out="$(FOCUS_Q="no yes yes" run_rs 12 12)"
+t burst_refocus_green_set test "$r_out" = "REPEAT: n=2 ok=2 truncated=0 refocus=1"
+t burst_refocus_input_shape test "$(cat "$tmp/rb")" = "click_at 318 1016
+click_at 318 1016
+key ctrl+a
+type
+key Return
+click_at 318 1016
+key ctrl+a
+type
+key Return"
+t burst_refocus_rows_ok test "$(grep -c 'r_p2_0[12] OK' "$tmp/rrows")" = 2
+t burst_refocus_row_notes_try test -n "$(grep 'focus try 1' "$tmp/rrows")"
+# a field that never reads focused is not typed into: no ctrl+a, no type for that line, the row
+# says the line was not judged, the set carries nofocus=K and stays red
+r_out="$(FOCUS_Q="no no no yes" run_rs 12 12)"
+t burst_nofocus_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 nofocus=1"
+t burst_nofocus_not_typed test "$(cat "$tmp/rb")" = "click_at 318 1016
+click_at 318 1016
+click_at 318 1016
+click_at 318 1016
+key ctrl+a
+type
+key Return"
+t burst_nofocus_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
+t burst_nofocus_row_unjudged test -n "$(grep 'not typed into anything' "$tmp/rrows")"
 # a partially landed line is a red row, not a note
 r_out="$(run_rs 5 12)"
 t burst_truncated_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=1"
 t burst_truncated_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
+# ---- composer_focused on frames: the field's grey is #E2E2E2 idle and #D9D9D9 focused. Two drawn
+# frames (the field at the geometry of the 30.11 run frames, 632x1022, rows 967..1014, x 37..563)
+# carry red/green, and the committed frames of the 30.11 run tie the function to the evidence the
+# lost lines were judged on: r-p0-04 (lost, field focused) and the freshly opened chat (idle).
+sed -n '/^composer_focused() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/cf.sh"
+# shellcheck source=/dev/null
+. "$tmp/cf.sh"
+mkdir -p "$tmp/cf"
+if have_ocr; then
+  magick -size 632x1022 xc:'#f9f9f9' -fill '#d9d9d9' -draw 'roundrectangle 37,967 563,1014 12,12' "$tmp/cf/focused.png" 2>/dev/null
+  magick -size 632x1022 xc:'#f9f9f9' -fill '#e2e2e2' -draw 'roundrectangle 37,967 563,1014 12,12' "$tmp/cf/idle.png" 2>/dev/null
+  composer_focused "$tmp/cf/focused.png"; cf_focused=$?
+  composer_focused "$tmp/cf/idle.png"; cf_idle=$?
+  composer_focused "$here/testdata/r_focus_lost_focused.png"; cf_real_lost=$?
+  composer_focused "$here/testdata/r_focus_chat_idle.png"; cf_real_idle=$?
+else cf_focused=x; cf_idle=x; cf_real_lost=x; cf_real_idle=x; fi
+to composer_focus_drawn_focused test "$cf_focused" = 0
+to composer_focus_drawn_idle test "$cf_idle" = 1
+to composer_focus_real_lost_focused test "$cf_real_lost" = 0
+to composer_focus_real_chat_idle test "$cf_real_idle" = 1
 # ---- the repeat room check: a clean count in another room's composer counted ok in the run of
 # 30.11 (lines 8-20 landed in lite-125239, every one read 12), so the counter verdict stands only
 # when the same frame's header names the run's room. Pure classes first, then the harness with a
@@ -178,6 +246,8 @@ HRTEXT='lite-125239'; r_out="$(run_rs 12 12)"; unset HRTEXT
 t wrongroom_red_set test "$r_out" = "REPEAT: n=2 ok=0 truncated=0 wrongroom=2"
 t wrongroom_rows_red test "$(grep -c 'r_p2_0[12] FAIL' "$tmp/rrows")" = 2
 t wrongroom_row_names_rooms test -n "$(grep 'the header shows lite-125239' "$tmp/rrows")"
+t wrongroom_nothing_typed test "$(grep -cE 'ctrl\+a|^type$' "$tmp/rb")" = 0
+t wrongroom_set_reopened test "$(grep -c reopen "$tmp/rb")" = 2
 r_out="$(run_rs 12 12)"
 t rightroom_set_unchanged test "$r_out" = "REPEAT: n=2 ok=2 truncated=0"
 sed -n '/^header_room_text() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/hr.sh"
@@ -186,8 +256,6 @@ frame_size() { identify -format '%w %h' "$1"; }
 EOF
 # shellcheck source=/dev/null
 . "$tmp/hr.sh"
-. "$here/stand_deps.sh"
-have_ocr() { stand_deps_have_ocr; }
 if have_ocr; then
   hr_ok="$(header_room_text "$here/testdata/r_repeat_scn-041421.png")"
   hr_bad="$(header_room_text "$here/testdata/r_repeat_lite-125239.png")"
@@ -203,8 +271,6 @@ cs() { g_chip_state "$fx/g2_$1.png" "$w"; }
 # bubble-colour strip (2409 px against a 2400 limit) — a false RED on a frame that shows the chip
 w2=hello-from-b-134827
 cs2() { g_chip_state "$fx/g2_134827_$1.png" "$w2"; }
-. "$here/stand_deps.sh"
-have_ocr() { stand_deps_have_ocr; }
 if have_ocr; then
   sBb="$(cs b-05-before-react)"; sBa="$(cs b-06-react-b)"; sAb="$(cs a-07b-before-react-a)"; sAa="$(cs a-09-react-a)"; sRb="$(cs b-07-revoke-b)"
   s2b="$(cs2 b-05-before-react)"; s2a="$(cs2 b-06-react-b)"
@@ -408,7 +474,7 @@ to counter_band_reads_generated_line test "$c12" = 12
 to counter_band_reads_generated_probe test "$c1" = 1
 to counter_band_reads_real_frame test "$cr" = 12
 # ---- ui_login: never types without a fresh frame showing the form (functions cut out of the sources) ----
-sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p' "$here/wl_scenario.sh" >"$tmp/ul.sh"
+sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p;/^list_needle() /p' "$here/wl_scenario.sh" >"$tmp/ul.sh"
 sed -n '/^login_state() {/,/^}/p;/^ui_login() {/,/^}/p' "$here/wl_gates.sh" >>"$tmp/ul.sh"
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then sed -i "s/\[ \"\$st\" = form \] || return 1/:/" "$tmp/ul.sh"; fi
 # shellcheck source=/dev/null
@@ -430,6 +496,16 @@ t login_form_seen_types test "$ntype" = 3 -a "$lrc" = 0
 t login_presses_return test -n "$(printf '%s' "$calls" | grep '^key Return')"
 login_run "$FORM" "$CHAT"
 t login_chat_after_attempt1_no_second_typing test "$ntype" = 3 -a "$lrc" = 0
+# the real OCR of the first-sync-complete list reads the placeholder cut at the ellipsis
+LIST_CUT='< поиск комна co все чаты'
+login_run "$LIST_CUT"
+t login_list_cut_placeholder_is_ready test "$ntype" = 0 -a "$lrc" = 0
+login_run "$FORM" "$LIST_CUT"
+t login_form_then_cut_list_is_ready test "$ntype" = 3 -a "$lrc" = 0
+needle="$(list_needle)"
+t needle_not_in_login_form test -z "$(printf '%s' "$FORM" | grep -E "$needle")"
+t needle_not_in_chat_view test -z "$(printf '%s' "$CHAT" | grep -E "$needle")"
+t needle_in_cut_list test -n "$(printf '%s' "$LIST_CUT" | grep -E "$needle")"
 login_run "$CHAT"
 t login_chat_at_start_types_nothing test "$ntype" = 0 -a "$lrc" = 0
 login_run "пусто"
