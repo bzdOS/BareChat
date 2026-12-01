@@ -211,16 +211,17 @@ t burst_nofocus_row_unjudged test -n "$(grep 'not typed into anything' "$tmp/rro
 r_out="$(run_rs 5 12)"
 t burst_truncated_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=1"
 t burst_truncated_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
-# ---- composer_focused on frames: the field's grey is #E2E2E2 idle and #D9D9D9 focused. Two drawn
+# ---- composer_focused on frames: the field's grey is #E2E2E2 idle and #D9D9D9 focused or hovered;
+# focus also needs the blue caret (#245FA6, drawn into the focused frame). Two drawn
 # frames (the field at the geometry of the 30.11 run frames, 632x1022, rows 967..1014, x 37..563)
 # carry red/green, and the committed frames of the 30.11 run tie the function to the evidence the
 # lost lines were judged on: r-p0-04 (lost, field focused) and the freshly opened chat (idle).
-sed -n '/^composer_focused() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/cf.sh"
+sed -n '/^composer_focused() {/,/^}/p;/^caret_pixels() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/cf.sh"
 # shellcheck source=/dev/null
 . "$tmp/cf.sh"
 mkdir -p "$tmp/cf"
 if have_ocr; then
-  magick -size 632x1022 xc:'#f9f9f9' -fill '#d9d9d9' -draw 'roundrectangle 37,967 563,1014 12,12' "$tmp/cf/focused.png" 2>/dev/null
+  magick -size 632x1022 xc:'#f9f9f9' -fill '#d9d9d9' -draw 'roundrectangle 37,967 563,1014 12,12' -fill '#245fa6' -draw 'rectangle 80,967 81,1014' "$tmp/cf/focused.png" 2>/dev/null
   magick -size 632x1022 xc:'#f9f9f9' -fill '#e2e2e2' -draw 'roundrectangle 37,967 563,1014 12,12' "$tmp/cf/idle.png" 2>/dev/null
   composer_focused "$tmp/cf/focused.png"; cf_focused=$?
   composer_focused "$tmp/cf/idle.png"; cf_idle=$?
@@ -229,8 +230,46 @@ if have_ocr; then
 else cf_focused=x; cf_idle=x; cf_real_lost=x; cf_real_idle=x; fi
 to composer_focus_drawn_focused test "$cf_focused" = 0
 to composer_focus_drawn_idle test "$cf_idle" = 1
-to composer_focus_real_lost_focused test "$cf_real_lost" = 0
+# that frame is hover grey without a caret (hover counted as focus): not focus
+to composer_focus_real_lost_focused test "$cf_real_lost" != 0
 to composer_focus_real_chat_idle test "$cf_real_idle" = 1
+# the grey alone is not focus: Linux paints the same #D9D9D9 on mouse hover (hover grey, tooltip, no
+# caret). Real stand frames (bottom 120 px of 632x1022 frames), tied to the lines they were judged on:
+# lost_focused lines whose focus frame had no caret must read not-focused (rc != 0), the focus frames
+# of OK lines with the blue caret must read focused. Needs ImageMagick, so the to guard.
+for f in r-p0-09-focus1 r-p2-04-focus1 r-p2-06-focus0 r-p2-11-focus0; do
+  composer_focused "$here/testdata/cf_$f.png"; cfr=$?
+  to "composer_focus_hover_no_caret_$f" test "$cfr" != 0
+  to "composer_focus_hover_no_caret_pixels_$f" test "$(caret_pixels "$here/testdata/cf_$f.png" 65 112)" = 0
+done
+for f in r-p0-08-focus0 r-p0-10-focus0; do
+  composer_focused "$here/testdata/cf_$f.png"; cfr=$?
+  to "composer_focus_caret_$f" test "$cfr" = 0
+done
+# ---- the caret blinks 500 ms on, 500 ms off on a free-running 1 s period, and a click on a focused
+# field does not restart it. Frames started at blink_wait phases 0, 333, 667 ms see the caret for
+# EVERY blink phase; the old single extra frame ~1.0 s later (same phase) misses for half of them.
+sed -n '/^blink_wait() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/bw.sh"
+# shellcheck source=/dev/null
+. "$tmp/bw.sh"
+# caret on at time ms for blink phase off-start $2: off during [p, p+500) mod 1000
+caret_on() { local x=$(( ( ($1 - $2) % 1000 + 1000 ) % 1000 )); [ "$x" -ge 500 ]; }
+bw_miss_new=0; bw_miss_old=0
+for p in $(seq 0 10 990); do
+  # each shot + judgement takes 450 ms (the live ~0.45 s) before the next wait is computed
+  at=0; seen=""; caret_on 0 "$p" && seen=1
+  for ph in 333 667; do
+    el=$(( at + 450 )); wm=$(blink_wait "$el" "$ph" | tr -d .); at=$(( el + 10#$wm ))
+    caret_on "$at" "$p" && seen=1
+  done
+  [ -n "$seen" ] || bw_miss_new=$((bw_miss_new + 1))
+  caret_on 0 "$p" || caret_on 1000 "$p" || bw_miss_old=$((bw_miss_old + 1))
+done
+t blink_wait_phase_333_after_450 test "$(blink_wait 450 333)" = 0.883
+t blink_wait_phase_667_after_1450 test "$(blink_wait 1450 667)" = 0.217
+t blink_wait_on_phase test "$(blink_wait 333 333)" = 0.000
+t blink_three_phases_always_see_caret test "$bw_miss_new" = 0
+t blink_old_one_period_spacing_misses test "$bw_miss_old" -gt 0
 # ---- the repeat room check: a clean count in another room's composer counted ok in the run of
 # 30.11 (lines 8-20 landed in lite-125239, every one read 12), so the counter verdict stands only
 # when the same frame's header names the run's room. Pure classes first, then the harness with a
