@@ -57,7 +57,9 @@ composer_text() {
 #   row scan as the composer read in wl_scenario.sh); the run's own shade then decides — pixels of
 #   the #D9D9D9 shade dominate the run's rows only when the field is focused. A pixel scan, not an
 #   OCR: nothing here must sit seconds between the click and the burst. output: rc 0 focused,
-#   rc 1 idle or no field grey found (a covered or unfocused field is a miss for the caller).
+#   rc 1 idle or no field grey found (a covered or unfocused field is a miss for the caller),
+#   rc 2 focused grey but no caret in this frame (hover, or the caret is in its blink-off half).
+#   The grey is not enough (hover paints it too): the caret must also be seen (caret_pixels).
 composer_focused() {
   local h y0 y1
   h="$(identify -format '%h' "$1")"
@@ -68,7 +70,17 @@ composer_focused() {
       END { if (s != "" && e - s >= 19) { rs = s; re = e } if (rs != "") print rs, re }')"
   [ -n "$y1" ] || return 1
   [ "$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage -alpha off -fuzz 1% -fill white -opaque '#D9D9D9' -fill black +opaque white -colorspace Gray -scale '1x1!' -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0 } END { print (v > 12 ? "yes" : "no") }')" = yes ]
+    awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0 } END { print (v > 12 ? "yes" : "no") }')" = yes ] || return 1
+  # the grey alone is not focus: on Linux the same #D9D9D9 shows on mouse hover. Focus needs the
+  # text caret, a thin vertical Material-primary bar inside the field (left 60%, inside y0..y1).
+  [ "$(caret_pixels "$1" "$y0" "$y1")" -ge 8 ] || return 2
+}
+# purpose: Count the caret-blue pixels (blue clearly above red, red low) in the left part of the
+#   composer band y0..y1 of a frame. input: $1 png, $2 y0, $3 y1. output: integer. Pixel read only.
+caret_pixels() {
+  local w; w="$(identify -format '%w' "$1")"
+  magick "$1" -alpha off -crop "$(( w * 60 / 100 ))x$(( $3 - $2 + 1 ))+$(( w * 5 / 100 ))+$2" +repage -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[(),: ]+' 'NR>1 && $5 - $3 >= 90 && $3 < 90 && $5 >= 140 { n++ } END { print n + 0 }'
 }
 # purpose: The character count the app shows above the composer ("12 символов"). input: $1 png.
 # output: the number, or nothing when the line is not readable. The line sits 63..88 px above the
@@ -472,10 +484,17 @@ r_reopen_room() {
 # another room's composer counts just the same (the run of 30.11 typed lines 8-20 into
 # lite-125239 and every one counted ok), so the same frame's header must show the run's room
 # (g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
+# purpose: How long to sleep so the next shot starts at a given phase of the 1 s caret blink,
+#   counted from the start of the first shot. input: $1 ms elapsed since then, $2 phase ms (0..999).
+#   output: seconds as d.ddd, in 0.000..0.999 (the next time elapsed mod 1000 equals the phase).
+blink_wait() {
+  local wt=$(( ( ($2 - $1 % 1000) % 1000 + 1000 ) % 1000 ))
+  printf '%d.%03d\n' $((wt / 1000)) $((wt % 1000))
+}
 # purpose: One set of repeats. input: $1 tag, $2 pause s. output: sets r_ok r_tr r_lost r_other,
 #   r_typefail r_room r_refocus r_nofocus, prints the line.
 r_set() {
-  local i c cn w h wrc rn="${WL_R_N:-20}" hr note att fc
+  local i c cn w h wrc rn="${WL_R_N:-20}" hr note att fc cfr t0 fx k ph
   r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0
   with_b shot "b-08-r-$1-start" repeat
   read -r w h <<<"$(frame_size "$last_frame")"
@@ -506,8 +525,27 @@ r_set() {
     for att in 0 1 2; do
       with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"
       [ "$2" != 0 ] && sleep "$2"
+      t0="$(date +%s%N)"
       with_b shot "r-$1-$(printf %02d "$i")-focus$att" repeat
-      if composer_focused "$last_frame"; then fc=$att; break; fi
+      composer_focused "$last_frame"; cfr=$?
+      if [ "$cfr" = 0 ]; then fc=$att; break; fi
+      # grey without a caret: hover paints the same grey, but the caret also blinks (500 ms on,
+      # 500 ms off, free-running: a click on a focused field does not restart it). One more frame
+      # at a fixed delay can land in the same off phase every time (the 30.11-01.12 nofocus lines:
+      # a ~1.0 s shot spacing against the 1.0 s blink period). So two more frames are started at
+      # 1/3 and 2/3 of the period after this one (mod 1 s, measured from the start of each shot):
+      # the off half-period covers at most two of three points a third apart, so a focused field
+      # shows its caret in at least one. A caret in any frame is focus; none leaves it unfocused.
+      if [ "$cfr" = 2 ]; then
+        fx=""
+        for k in b c; do
+          [ "$k" = b ] && ph=333 || ph=667
+          sleep "$(blink_wait "$(( ($(date +%s%N) - t0) / 1000000 ))" "$ph")"
+          with_b shot "r-$1-$(printf %02d "$i")-focus${att}$k" repeat
+          if composer_focused "$last_frame"; then fx=1; break; fi
+        done
+        if [ -n "$fx" ]; then fc=$att; break; fi
+      fi
     done
     if [ -z "$fc" ]; then
       r_nofocus=$((r_nofocus + 1))
