@@ -93,6 +93,25 @@ String chatExportLine(
 ) =>
     '[$time] ${displayNameFor(ev.senderId ?? '?', nicknames, memberNames)}: ${ev.body}';
 
+/// The "message sent" confirmation. The app theme floats snackbars at the
+/// bottom of the screen, which is exactly where the composer sits, so a click
+/// on the input right after sending hit the snackbar. The bottom margin lifts
+/// it clear of the input bar.
+class ChatViewSentToast {
+  static void show(BuildContext context) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context).chatViewMessageSent),
+          duration: const Duration(seconds: 1),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          width: null,
+        ),
+      );
+  }
+}
+
 /// One row of the composer's `@`-triggered autocomplete list. Rooms/spaces
 /// carry [roomId] (what accepting the suggestion actually links to) and
 /// [sublabel] (canonical alias, or id if it has none) so two same-named
@@ -271,6 +290,15 @@ String lennyText(String args) =>
 /// REQ-CHAT-015 (FluffyChat #281): same as [lennyText], for `/shrug`.
 String shrugText(String args) =>
     args.isEmpty ? r'¯\_(ツ)_/¯' : '$args ¯\\_(ツ)_/¯';
+
+/// Whether a horizontal drag on the chat screen is a real room-switch swipe:
+/// a fast fling that also travelled a real distance. A bare click that
+/// wobbled a pixel or two is not.
+@visibleForTesting
+bool isDeliberateRoomSwipe({
+  required double velocity,
+  required double distance,
+}) => velocity.abs() >= 300 && distance.abs() >= 40;
 
 class BCChatView extends StatefulWidget {
   final String roomId;
@@ -1650,6 +1678,7 @@ class BCChatViewController extends BCChatViewState
   /// apart from the pre-existing anywhere-on-screen swipe that switches
   /// between rooms below.
   double? _edgeSwipeStartDx;
+  double _edgeSwipeDx = 0;
 
   /// Width of the left-edge strip (logical pixels) a drag must start within
   /// to count as "swipe from the edge" rather than an ordinary room-switch
@@ -4040,14 +4069,7 @@ class BCChatViewController extends BCChatViewState
     } else if (mounted &&
         _ctrl.events.isNotEmpty &&
         _ctrl.events.first.status == BCEventStatus.sent) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(L10n.of(context).chatViewMessageSent),
-            duration: const Duration(seconds: 1),
-          ),
-        );
+      ChatViewSentToast.show(context);
     }
     _editCtrl.clear();
     // Scroll to the newest message after sending.
@@ -6353,11 +6375,16 @@ class BCChatViewController extends BCChatViewState
       // other interactive widget's hit-testing/gesture-arena behavior on
       // this screen for a gesture that already has a keyboard equivalent.
       child: GestureDetector(
-        onHorizontalDragStart: (details) =>
-            _edgeSwipeStartDx = details.globalPosition.dx,
+        onHorizontalDragStart: (details) {
+          _edgeSwipeStartDx = details.globalPosition.dx;
+          _edgeSwipeDx = 0;
+        },
+        onHorizontalDragUpdate: (details) => _edgeSwipeDx += details.delta.dx,
         onHorizontalDragEnd: (details) {
           final startDx = _edgeSwipeStartDx;
           _edgeSwipeStartDx = null;
+          final travelled = _edgeSwipeDx;
+          _edgeSwipeDx = 0;
           if (details.primaryVelocity == null) return;
           // FC #718: a rightward drag that started within the left-edge
           // strip exits to the room list — takes priority over the
@@ -6366,6 +6393,15 @@ class BCChatViewController extends BCChatViewState
               startDx <= _edgeSwipeZone &&
               details.primaryVelocity! > 0) {
             context.go('/bc/rooms');
+            return;
+          }
+          // A mouse click with 1-2 px of jitter on the composer or on the
+          // snackbar above it already starts this drag (a mouse's drag slop
+          // is 1 px) and ends with velocity ~0; that must not switch rooms.
+          if (!isDeliberateRoomSwipe(
+            velocity: details.primaryVelocity!,
+            distance: travelled,
+          )) {
             return;
           }
           final rooms = _backend.rooms

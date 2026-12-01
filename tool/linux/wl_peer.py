@@ -164,6 +164,48 @@ def cmd_wait(tokfile, room, needle, secs, sender_part=""):
         time.sleep(2)
 
 
+def cmd_ids(tokfile, room, sender_part):
+    """Event ids of every event of the sender in the room (any type), comma separated."""
+    st, js = call("GET", "/_matrix/client/v3/rooms/%s/messages?dir=b&limit=100" % q(room), token_of(tokfile))
+    if st != 200:
+        print("ids failed http=%s" % st)
+        return 1
+    ids = [e["event_id"] for e in js.get("chunk", []) if sender_part in str(e.get("sender", "")) and e.get("event_id")]
+    print("ids=" + ",".join(ids))
+    return 0
+
+
+def is_edit(ev):
+    return ev.get("content", {}).get("m.relates_to", {}).get("rel_type") == "m.replace"
+
+
+def cmd_newmsg(tokfile, room, needle, secs, sender_part, known=""):
+    """Wait for a message of the sender with the needle in its body that is its OWN new event: its id
+    is not in the known list and it is not an m.replace edit. A hit that is an edit is a failure
+    ('replaces'): the app sent the next message as another edit of an earlier one."""
+    skip = set(x for x in known.split(",") if x)
+    end = time.time() + float(secs)
+    tok = token_of(tokfile)
+    st = 0
+    while True:
+        st, js = call("GET", "/_matrix/client/v3/rooms/%s/messages?dir=b&limit=50" % q(room), tok)
+        edit = None
+        for ev in js.get("chunk", []) if st == 200 else []:
+            if ev.get("type") != "m.room.message" or sender_part not in str(ev.get("sender", "")):
+                continue
+            if needle not in ev.get("content", {}).get("body", "") or ev.get("event_id") in skip:
+                continue
+            if is_edit(ev):
+                edit = ev
+                continue
+            print("new event=%s" % ev.get("event_id"))
+            return 0
+        if time.time() >= end:
+            print("replaces an earlier message (edit event, no event of its own)" if edit else "not found (last http=%s)" % st)
+            return 1
+        time.sleep(2)
+
+
 def raw_summary(chunk, sender_part):
     """What the server shows for one sender: (plain m.reaction events anywhere, encrypted events
     from the sender, redactions from the sender, cleartext m.room.message from the sender)."""
@@ -305,7 +347,7 @@ def main(argv):
     table = {"login": (cmd_login, 2), "create": (cmd_create, 2), "send": (cmd_send, 3),
              "wait": (cmd_wait, 4), "enc": (cmd_enc, 2), "joined": (cmd_joined, 4),
              "raw": (cmd_raw, 3), "redact": (cmd_redact, 3), "decline-old": (cmd_decline_old, 2),
-             "logout": (cmd_logout, 1), "leave": (cmd_leave, 2), "list-stale": (cmd_list_stale, 1)}
+             "ids": (cmd_ids, 3), "newmsg": (cmd_newmsg, 5), "logout": (cmd_logout, 1), "leave": (cmd_leave, 2), "list-stale": (cmd_list_stale, 1)}
     if c not in table or len(a) < table[c][1]:
         print("bad command")
         return 2

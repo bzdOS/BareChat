@@ -51,6 +51,7 @@ abstract final class ChatlistFinders {
       find.byKey(ChatlistKeys.menuManualOrder);
   static Finder get roomPreview =>
       find.bySemanticsIdentifier(ChatlistIds.roomPreview);
+  static Finder get roomRow => find.bySemanticsIdentifier(ChatlistIds.roomRow);
 }
 
 abstract final class ChatFinders {

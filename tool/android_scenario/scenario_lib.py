@@ -1169,3 +1169,106 @@ _STAMP_RE = re.compile(r"\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}\Z")
 def stamp_ok(stamp):
     """True when `stamp` is a device logcat -T time `MM-DD HH:MM:SS.mmm`; empty or an error text is not."""
     return isinstance(stamp, str) and _STAMP_RE.match(stamp) is not None
+
+
+# START_DELETE_MESSAGE
+# purpose: Pure decisions of the "delete an ordinary message" step: the strings of
+#   the menu action and the removed-message markers come from the app's arb files,
+#   the screen check, the peer count and the combined verdict are plain functions.
+# input: parsed nodes, peer chunk of raw events. output: booleans, counts, (ok, note).
+# sideEffects: arb_strings reads the arb files.
+# END_DELETE_MESSAGE
+
+ARB_LOCALES = ["intl_ru.arb", "intl_en.arb"]
+
+
+# purpose: Strings of the given arb keys in every locale the scenario runs in.
+def arb_strings(keys, root=None):
+    root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    out = []
+    for f in ARB_LOCALES:
+        with open(os.path.join(root, "lib", "l10n", f), encoding="utf-8") as fh:
+            arb = json.load(fh)
+        out += [arb[k] for k in keys]
+    return out
+
+
+# The own deleted message is shown with the "message removed" label and the short
+# tag (the sender-deleted label belongs to the receiver's view, not to this one).
+DELETED_OWN_KEYS = ["chatViewMessageRemovedLabel", "chatViewRedactedTag"]
+DELETE_ACTION_KEYS = ["chatViewDeleteMessageTooltip", "delete"]
+DELETE_CONFIRM_KEYS = ["delete"]
+# The message menu also offers a local "delete for me" whose label contains the delete word
+# ("Удалить у меня" / "Delete for me"); a substring needle hits it first in document order.
+HIDE_FOR_ME_KEYS = ["chatViewHideForMeAction", "chatViewHideForMeTitle"]
+
+
+# purpose: The visible button that deletes for everyone, never the local "delete for me" one.
+# input: nodes, delete needles, hide-for-me strings, optional class. output: node or None.
+def delete_button(nodes, needles, hide_for_me, cls="Button"):
+    low = [n.lower() for n in needles]
+    hide = [h.lower() for h in hide_for_me]
+    for node in nodes:
+        if not visible(node) or (cls and node["cls"] != cls):
+            continue
+        hay = (node["text"] + "\n" + node["desc"]).lower()
+        if any(h in hay for h in hide):
+            continue
+        if any(n in hay for n in low):
+            return node
+    return None
+
+
+# purpose: Number of visible nodes (any class: the real bubble is a View, synthetic ones
+#   Buttons) whose description carries a deleted marker.
+def deleted_bubble_count(nodes, markers):
+    return sum(1 for n in nodes if visible(n)
+               and any(m.lower() in n["desc"].lower() for m in markers))
+
+
+# purpose: Does the screen show OUR message as deleted: no visible node still carries
+#   the text, and more deleted-marker bubbles are visible than before the delete
+#   (a deleted bubble has no sender line, so ownership is proven by the count growing).
+# input: nodes after, text, markers, before_count = deleted_bubble_count before deleting.
+# output: (ok, reason).
+def own_deleted_state(nodes, text, markers, before_count):
+    if any(visible(n) and text in (n["desc"] + "\n" + n["text"]) for n in nodes):
+        return False, "original text still shown"
+    now = deleted_bubble_count(nodes, markers)
+    if now > before_count:
+        return True, "own bubble shows the deleted label"
+    return False, "no new bubble with the deleted label (before=%d, now=%d)" % (before_count, now)
+
+
+# purpose: Number of events from `sender_user` that the server reports as redacted.
+def redacted_from(chunk, sender_user):
+    return sum(1 for e in chunk if str(e.get("sender", "")).startswith("@" + sender_user + ":")
+               and (e.get("unsigned") or {}).get("redacted_because"))
+
+
+# purpose: Peer verdict: more redacted events from the phone than before the delete.
+def peer_saw_redaction(before, after):
+    return after is not None and before is not None and after > before
+
+
+# purpose: Read the counter out of a peer `redacted` line, or None.
+def parse_redacted_line(line):
+    m = re.search(r"redacted_from_sender=(\d+)", line or "")
+    return int(m.group(1)) if m else None
+
+
+# purpose: Combined verdict of the delete step.
+# input: screen_ok/screen_why from own_deleted_state; peer_ok: peer saw the
+#   redaction; delay_ms/limit_ms as latency_verdict. output: (ok, note).
+def delete_verdict(screen_ok, screen_why, peer_ok, delay_ms, limit_ms):
+    lat_ok, lat_note = latency_verdict(delay_ms, limit_ms, "deleted message label on the phone")
+    bad = []
+    if not lat_ok:
+        bad.append(lat_note)
+    if not screen_ok:
+        bad.append(screen_why)
+    if not peer_ok:
+        bad.append("peer does not see the message as redacted")
+    if bad:
+        return False, "; ".join(bad)
+    return True, lat_note + "; peer sees the message redacted"

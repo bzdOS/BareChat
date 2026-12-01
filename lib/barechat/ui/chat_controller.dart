@@ -2124,9 +2124,50 @@ class ChatController extends ChangeNotifier {
   /// own — an unawaited/uncaught exception from here would previously have
   /// only been logged either way.
   Future<bool> deleteMessage(BCEvent event, {String? reason}) async {
+    // The deleted-message stub goes in before the redact round-trip, not
+    // after it: the send-queue job confirmation and the sync tick carrying
+    // the server-applied redaction can lag far behind the homeserver under
+    // load, and a stub that waits for them leaves the original text on
+    // screen for the whole window. Same shape history and applyRedactions
+    // give a redacted message, kept at its place so the bubble shows at
+    // once. A revoked reaction is bookkeeping, not a bubble, but the same
+    // confirmation lag held its chip on screen for the whole window too,
+    // so it drops out at once here — the mirror of the local echo
+    // [sendReaction] inserts.
+    BCEvent? swapped;
+    BCEvent? original;
+    final pre = events.indexWhere((e) => e.id == event.id);
+    if (pre >= 0 && !events[pre].redacted) {
+      final t = events[pre];
+      original = t;
+      if (event.isReaction) {
+        events = [...events]..removeAt(pre);
+        notifyListeners();
+      } else {
+        swapped = BCEvent(
+          t.id,
+          senderId: t.senderId,
+          senderName: t.senderName,
+          body: '',
+          formattedBody: '',
+          messageType: t.messageType,
+          eventType: t.eventType,
+          originServerTs: t.originServerTs,
+          redacted: true,
+          status: t.status,
+          content: <String, dynamic>{},
+        );
+        events = [...events]..[pre] = swapped;
+        notifyListeners();
+      }
+    }
     try {
       await _backend.redact(roomId, event.id, reason: reason);
-      events.remove(event);
+      final at = events.indexWhere((e) => e.id == event.id);
+      if (at >= 0 && event.isReaction) {
+        // A revoked reaction is bookkeeping, not a bubble: it goes away.
+        events = [...events]..removeAt(at);
+      }
       // REQ-CHAT-023: redacting a pinned message left it "pinned" forever
       // server-side — pinned_event_ids has no server-side cleanup of its
       // own on redaction (Matrix doesn't do this automatically), so a
@@ -2147,6 +2188,25 @@ class ChatController extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Delete failed: $e');
+      // Undo the optimistic swap only while the list still holds exactly
+      // it: once a sync tick carries the server-applied redaction, the
+      // merged instance replaces ours and that server-won state stays.
+      final at = events.indexWhere((n) => identical(n, swapped));
+      if (at >= 0) {
+        events = [...events]..[at] = original!;
+        notifyListeners();
+      }
+      // The revoked chip returns the same way it left at once — unless a
+      // sync tick already carried the server's copy back while the redact
+      // was failing: that server-won state stays.
+      if (event.isReaction && original != null) {
+        final back = events.indexWhere((n) => n.id == original!.id);
+        if (back < 0) {
+          events = [...events]
+            ..insert(pre.clamp(0, events.length), original);
+          notifyListeners();
+        }
+      }
       return false;
     }
   }

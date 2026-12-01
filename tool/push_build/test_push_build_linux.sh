@@ -9,7 +9,9 @@
 #   line naming the step while the Android verdict stays OK; a failing Android pipeline does not
 #   stop the Linux line; the evidence is pulled even after a red run; the pulled copy's path
 #   (the pull's "pulled: <id> -> <dest>" line) rides in the line (evidence=) and the hub note
-#   (Evidence:), on a red run and a green one, and without a pulled line there is no field.
+#   (Evidence:), on a red run and a green one, and without a pulled line there is no field. A run
+#   refused by the node's lock waits for it; a lock still held gives LINUX BUSY and a YELLOW row
+#   that the next tick runs again.
 # context: Usage: tool/push_build/test_push_build_linux.sh [script]   (defaults to the push_build.sh
 #   next to this file; a falsification passes a mutated copy). Prints one summary line.
 # END_PUSH_BUILD_LINUX_TEST
@@ -46,7 +48,9 @@ echo "\$1 \$2" >> "$T/fedlog"
 [ "\$1" != run ] || echo "\${SPARE_MODE-unset}" >> "$T/modelog"
 case "\$1" in
   push) [ ! -f "$T/push_fail" ] ;;
-  run) echo "\$(cat "$T/gate_line" 2>/dev/null || echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9") table=/var/tmp/wl-runs/scn-20260101-101010/steps.tsv"; exit "\$(cat "$T/run_rc" 2>/dev/null || echo 0)" ;;
+  run) n="\$(cat "$T/busy_n" 2>/dev/null || echo 0)"
+       if [ "\$n" -gt 0 ]; then echo \$((n - 1)) > "$T/busy_n"; echo "spare_node_run: another run is active on the node (/var/tmp/wl-runs/.run.lock held); not starting" >&2; exit 2; fi
+       echo "\$(cat "$T/gate_line" 2>/dev/null || echo "GATE=1 REPEAT=3 SCENARIO=OK steps=9") table=/var/tmp/wl-runs/scn-20260101-101010/steps.tsv"; exit "\$(cat "$T/run_rc" 2>/dev/null || echo 0)" ;;
   pull) [ ! -f "$T/pull_out" ] || cat "$T/pull_out"; exit 0 ;;
 esac
 EOF
@@ -173,6 +177,25 @@ reset; M19="$(newm)"
 bash "$SCRIPT"
 chk "no pulled line: no evidence field" "$(grep -c ' evidence=' "$S/master/linux.line")" 0
 rm -f "$T/pull_out"
+
+# BUSY (owner 30.11: a busy screen is a yellow master): the node refuses because another run holds
+# its lock. Freed while waiting: the run goes on and is judged as usual. Still held: LINUX BUSY,
+# the journal row YELLOW (not OK, not FAIL), and the same sha runs again on the next tick.
+export PB_LINUX_BUSY_POLL=0
+reset; rm -f "$T/busy_n"; echo 2 > "$T/busy_n"; M20="$(newm)"; PB_LINUX_BUSY_WAIT=5 bash "$SCRIPT"
+chk "busy, freed while waiting: LINUX OK" "$(lv)" "LINUX OK step=-"
+chk "busy, freed while waiting: three run calls" "$(grep -c '^run ' "$T/fedlog")" 3
+chk "busy, freed while waiting: journal OK" "$(awk -F'\t' -v s="$M20" '$2==s {v=$4} END {print v}' "$J")" OK
+reset; echo 99 > "$T/busy_n"; M21="$(newm)"; PB_LINUX_BUSY_WAIT=0 bash "$SCRIPT"
+chk "busy, still held: LINUX BUSY step=busy" "$(lv)" "LINUX BUSY step=busy"
+chk "busy, still held: no pull" "$(grep -c '^pull ' "$T/fedlog")" 0
+chk "busy, still held: journal YELLOW" "$(awk -F'\t' -v s="$M21" '$2==s {v=$4} END {print v}' "$J")" YELLOW
+chk "busy, still held: hub says busy, not failed" "$(grep -c 'LINUX BUSY' "$T/hub"):$(grep -c 'LINUX FAIL' "$T/hub")" 1:0
+chk "busy, still held: Android verdict intact" "$(verdict "$M21")" OK
+reset; echo 0 > "$T/busy_n"; PB_LINUX_BUSY_WAIT=0 bash "$SCRIPT"
+chk "yellow sha runs again on the next tick" "$(grep -c '^run ' "$T/fedlog")" 1
+chk "yellow sha rerun: now LINUX OK" "$(lv)" "LINUX OK step=-"
+rm -f "$T/busy_n"; unset PB_LINUX_BUSY_POLL
 
 if [ "$fail" = 0 ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $fail of $total:$names"; exit 1

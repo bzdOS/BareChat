@@ -24,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="menu-hide-empty" kind="button" semantics-id="chatlist.menu-hide-empty" key="chatlist_menu_hide_empty"/>
     <widget id="menu-manual-order" kind="button" semantics-id="chatlist.menu-manual-order" key="chatlist_menu_manual_order"/>
     <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview"/>
+    <widget id="room-row" kind="button" semantics-id="chatlist.room-row"/>
   </screen>
 
   <screen id="chat">

@@ -16,9 +16,12 @@
 #   Env: WL_R_N (repeats of R, default 20), WL_R_PAUSE (s between the focus click and typing in R,
 #   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6), (the hover bar is found on the frame by its yellow emoji, g_bar_find;
 #   the old WL_HOVER_DX/WL_HOVER_DY offsets are gone). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
-#   `REPEAT: n=N ok=K truncated=M` (plus `lost` when a whole line read nothing at all, `wtype_fail`
-#   when the input call itself failed); a set that missed lines is a red gate (step=repeat) — it
-#   used to only note FAIL rows while SCENARIO stayed OK, then
+#   `REPEAT: n=N ok=K truncated=M` (plus `lost_focused` when a whole line read nothing while the
+#   field was focused at typing — judged with no retry, it is the loss the gate exists to catch;
+#   `wtype_fail` when the input call itself failed; `nofocus` when no click focused the field in
+#   three tries and the line was not typed into anything; `refocus=K` lines that typed after K
+#   extra clicks — the click was the miss, not the app); a set that missed lines is a red gate
+#   (step=repeat) — it used to only note FAIL rows while SCENARIO stayed OK, then
 #   `SCENARIO: OK|FAIL step=<first red gate> table=<file>`.
 # END_WL_GATES
 
@@ -48,6 +51,25 @@ composer_text() {
   magick "$1" -crop "$(( w * 60 / 100 ))x60+$(( w * 22 / 100 ))+$((h - 60))" +repage -colorspace Gray -resize 300% "$out/.cmp.png" &&
     tesseract "$out/.cmp.png" - -l rus+eng --psm 7 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
 }
+# purpose: Whether the composer field of a frame holds focus. input: $1 png. The field's own grey
+#   says it: #E2E2E2 idle, #D9D9D9 focused (the same two shades the composer read masks, each at
+#   fuzz 1%, so the shades stay apart). The lowest grey run of the lower 70% is the field (the same
+#   row scan as the composer read in wl_scenario.sh); the run's own shade then decides — pixels of
+#   the #D9D9D9 shade dominate the run's rows only when the field is focused. A pixel scan, not an
+#   OCR: nothing here must sit seconds between the click and the burst. output: rc 0 focused,
+#   rc 1 idle or no field grey found (a covered or unfocused field is a miss for the caller).
+composer_focused() {
+  local h y0 y1
+  h="$(identify -format '%h' "$1")"
+  read -r y0 y1 <<<"$(magick "$1" -alpha off -fuzz 1% -fill white -opaque '#E2E2E2' -opaque '#D9D9D9' -fill black +opaque white -colorspace Gray -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[,: ]+' -v lo="$((h * 70 / 100))" 'NR>1 && $2 >= lo { v = substr($0, index($0, "gray(") + 5) + 0
+      if (v > 12) { if (s == "") s = $2; e = $2; next }
+      if (s != "" && e - s >= 19) { rs = s; re = e } s = "" }
+      END { if (s != "" && e - s >= 19) { rs = s; re = e } if (rs != "") print rs, re }')"
+  [ -n "$y1" ] || return 1
+  [ "$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage -alpha off -fuzz 1% -fill white -opaque '#D9D9D9' -fill black +opaque white -colorspace Gray -scale '1x1!' -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0 } END { print (v > 12 ? "yes" : "no") }')" = yes ]
+}
 # purpose: The character count the app shows above the composer ("12 символов"). input: $1 png.
 # output: the number, or nothing when the line is not readable. The line sits 63..88 px above the
 # bottom edge in every kept run (23-26.11, both focus-ring layouts: glyphs at y 972..988 of 1051),
@@ -74,7 +96,7 @@ header_room_text() {
 login_state() {
   local txt; shot "$1" "$2"; txt="$(ocr "$last_frame")"
   if has_all "$txt" 'вход в barechat|имя пользователя'; then login_st=form
-  elif has_all "$txt" 'поиск комнат|сообщение'; then login_st=ready
+  elif has_all "$txt" "$(list_needle)|сообщение"; then login_st=ready
   elif chats_syncing "$txt"; then login_st=syncing
   else login_st=other; fi
 }
@@ -312,7 +334,7 @@ wl_set_a_erase() {
 wl_open_room_by_search() {
   local pre="$1" stp="$2" try xy3 j
   for try in 1 2 3; do
-    wait_text "$pre" "$stp" "поиск комнат" 60 || continue
+    wait_text "$pre" "$stp" "$(list_needle)" 60 || continue
     xy3="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || continue
     # shellcheck disable=SC2086
     set -- $xy3
@@ -360,7 +382,7 @@ if [ "$a_dead" = 1 ]; then
   app_pids="$appsA"; app_stop
   app_start "$homeA" "$out/app-a1b.log"; appsA="$app_pids"
   wl_wait_first_frame "$out/app-a1b.log" 90 2>>"$log" || fail restart_a "first frame of A after the crash"
-  wait_text 11b-after-crash-a restart_a "поиск комнат" 60 || fail restart_a "chat list after the crash restart"
+  wait_text 11b-after-crash-a restart_a "$(list_needle)" 60 || fail restart_a "chat list after the crash restart"
   with_b type_send "$ml" g1_last
   wait_text 12-last-a g1_last "$ml" 60 || fail g1_last "B's last message shown in A's chat list before the restart under test"
   step g1_last "after A's crash and fresh start, B's last message $ml shown in A's chat list"
@@ -368,7 +390,7 @@ else
   close_bar
   # a failed receiver pass may have left A on the chat list: reopen the room first, never fail g1_last for it
   shot 12-pre-a g1_last
-  case "$(ocr "$last_frame")" in *"поиск комнат"*) wl_open_room_by_search 12-reopen-a g1_last || true ;; esac
+  case "$(ocr "$last_frame")" in *"$(list_needle)"*) wl_open_room_by_search 12-reopen-a g1_last || true ;; esac
   with_b type_send "$ml" g1_last
   wait_text 12-last-a g1_last "$chat_re && $ml" 60 || fail g1_last "B's last message shown in A's chat before the restart"
   step g1_last "B's last message $ml shown in A's chat before the restart"
@@ -384,7 +406,7 @@ g1_restart() {
   app_stop
   app_start "$homeA" "$out/app-$2.log"; appsA="$app_pids"
   wl_wait_first_frame "$out/app-$2.log" 90 2>>"$log" || fail restart_a "first frame of the restarted app ($3)"
-  wait_text "$2-list-first" restart_a "поиск комнат" 60 || fail restart_a "chat list shown after restart ($3)"
+  wait_text "$2-list-first" restart_a "$(list_needle)" 60 || fail restart_a "chat list shown after restart ($3)"
   printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользователя' && fail restart_a "sign-in form shown after restart ($3)"
   lt1="$text"
   sleep 5; shot "$2-list-settled" restart_a; lt2="$(ocr "$last_frame")"
@@ -397,24 +419,64 @@ g1_restart g1_preview 13 term
 # a second restart, the old process killed hard instead of asked to stop
 g1_restart g1_preview_kill 14 kill
 
+# purpose: Side B re-opens the run's room after the app navigated away mid-set (to the room list
+#   or another room): Shift+H is the app's own "to the room list" key on the chat screen, the
+#   search field then narrows the list to the run's room (stale rooms of older runs sit around —
+#   the same reason wl_open_room_by_search searches on A), the lowest rkey match is the row.
+#   input: none (reads $room, $rkey, $chat_re). output: rc 0 when the run room's chat is back on
+#   B's frame (last_frame), rc 1 after 3 tries; the caller's next line re-checks the header anyway.
+r_reopen_room() {
+  local try xy3 j
+  for try in 1 2 3; do
+    with_b wl_input key shift+h
+    sleep 2
+    with_b wait_text "r-reopen-$try" r_reopen "$(list_needle)" 30 || continue
+    xy3="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || continue
+    # shellcheck disable=SC2086
+    set -- $xy3
+    with_b click_at "$1" "$2"; sleep 1
+    with_b wl_input key ctrl+a; printf '%s' "$room" | with_b wl_input type; sleep 2
+    xy3="$(WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || continue
+    # shellcheck disable=SC2086
+    set -- $xy3
+    for j in 1 2 3; do
+      with_b click_at "$1" "$2"
+      with_b wait_text "r-reopen-$try-chat" r_reopen_chat "$chat_re" 12 && return 0
+    done
+  done
+  return 1
+}
+
 # ================= R: repeated typing in B's window =================
-# Each repeat: click on the composer, optional pause, ctrl+a, type the full line back-to-back — no
-# probe keystroke and no frame in between — then read the app's own character count above the
-# composer from one frame (12 = whole line) and Return. The snackbar that follows a send covers the
-# composer for a few seconds and swallows the next click, so the loop waits it out first. The typed
-# one-character focus probe is gone on purpose: verifying it needs a frame between the probe and
-# the line, and that shot->ocr window is exactly where a whole line was lost under load — the
-# probe's 'x' stayed in the field while the line typed seconds later went nowhere. Typed this close
-# to the click the line lands; the count read at the end judges the whole burst, and any count but
-# 12 is a red row — the gate still colors on the first missed line. The count alone does not say
-# WHERE the line went: another room's composer counts just the same (the run of 30.11 typed lines
-# 8-20 into lite-125239 and every one counted ok), so the same frame's header must show the run's
-# room (g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
+# Each repeat: click on the composer, the field's own grey decides what the click did — a pixel
+# scan, not an OCR, so nothing slow sits between the click and the burst — then ctrl+a, the full
+# line back-to-back, the app's own character count above the composer from one frame (12 = whole
+# line) and Return. The snackbar that follows a send covers the composer for a few seconds and
+# swallows the next click, so the loop waits it out first.
+#   A field that reads unfocused after the click is a click that went somewhere else: up to two
+# more clicks, each judged the same way, and the line types only once the field reads focused
+# (refocus=K in the REPEAT line, the frame of every try kept as evidence) — the miss was the
+# stand's delivery, not the app. A field that never reads focused is not typed into at all: a
+# burst typed while unfocused lands in whatever holds focus, which is the wrongroom lie, not
+# evidence (nofocus=K, the line is not judged, the set stays red). The typed one-character focus
+# probe stays gone: verifying it needed tesseract between the probe and the line, and that
+# shot->tesseract window is exactly where a whole line was lost under load — the probe's 'x'
+# stayed in the field while the line typed seconds later went nowhere. The shade read is
+# milliseconds (composer_focused), and it reads the state the burst types into.
+#   A field that reads focused, takes the whole burst at wtype rc=0 and still shows nothing is
+# the loss the gate exists to catch — a family's typed text vanishing — so it is lost_focused
+# and judged with no retry: the product answers for it, the instrument does not hide it (the run
+# of 30.11 lost 5 of 20 this way, every one of them on a focused field, r-p0-04 among them).
+# The count read at the end judges the whole burst, and any count but 12 is a red row — the gate
+# still colors on the first missed line. The count alone does not say WHERE the line went:
+# another room's composer counts just the same (the run of 30.11 typed lines 8-20 into
+# lite-125239 and every one counted ok), so the same frame's header must show the run's room
+# (g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
 # purpose: One set of repeats. input: $1 tag, $2 pause s. output: sets r_ok r_tr r_lost r_other,
-#   r_typefail r_room, prints the line.
+#   r_typefail r_room r_refocus r_nofocus, prints the line.
 r_set() {
-  local i c cn w h wrc rn="${WL_R_N:-20}" hr note
-  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0
+  local i c cn w h wrc rn="${WL_R_N:-20}" hr note att fc
+  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0
   with_b shot "b-08-r-$1-start" repeat
   read -r w h <<<"$(frame_size "$last_frame")"
   for i in $(seq 1 "$rn"); do
@@ -424,8 +486,36 @@ r_set() {
     # room (the run of 30.11 lost lines 7-20 exactly this way); it is evidence for the cause, the
     # verdict below is read from the frame after the typing.
     with_b shot "r-$1-$(printf %02d "$i")-pre" repeat
-    with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"
-    [ "$2" != 0 ] && sleep "$2"
+    # the pre frame also decides the room: a header naming another room means the app navigated
+    # away since the last Return — one such navigation (the run of 30.11 21:07Z, at line 14, right
+    # after a send-completed snackbar) had the gate type the remaining 5 lines and the whole pause
+    # set into the oldest stale room lite-check-130502. The line is not typed into the foreign
+    # room: the row is red, the run room is re-opened, the next line measures the room again.
+    # The check reads the pre frame, BEFORE the click — nothing slow sits between the click and
+    # the burst: the old probe's tesseract window was exactly where a whole line was lost.
+    hr="$(header_room_text "$last_frame")"
+    if [ "$(g_room_line_class ok "$hr" "$room")" = wrongroom ]; then
+      r_room=$((r_room + 1))
+      say "R $1 $i not the run room before typing: ${hr:-none}, the run room is $room; nothing typed, re-opening"
+      steps_row "$table" "r_$1_$(printf %02d "$i")" FAIL "$last_frame" "the app left the run room before the line was typed (the header shows ${hr:-none}, not the run room $room); nothing typed, the run room was re-opened"
+      r_reopen_room || say "R $1 $i re-open failed; the next line re-checks the header"
+      continue
+    fi
+    # the click is judged before anything is typed: the field's grey says whether it took focus
+    fc=""
+    for att in 0 1 2; do
+      with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"
+      [ "$2" != 0 ] && sleep "$2"
+      with_b shot "r-$1-$(printf %02d "$i")-focus$att" repeat
+      if composer_focused "$last_frame"; then fc=$att; break; fi
+    done
+    if [ -z "$fc" ]; then
+      r_nofocus=$((r_nofocus + 1))
+      say "R $1 $i nofocus: no click focused the composer in 3 tries, nothing typed (frames -focus0..2)"
+      steps_row "$table" "r_$1_$(printf %02d "$i")" FAIL "$last_frame" "the click never focused the composer (3 tries, frames -focus0..2), the line was not typed into anything and is not judged (pause before typing $2 s)"
+      continue
+    fi
+    [ "$fc" -gt 0 ] && r_refocus=$((r_refocus + 1))
     with_b wl_input key ctrl+a; printf '%s' "hello from B" | with_b wl_input type
     wrc=$?
     [ "$wrc" = 0 ] || r_typefail=$((r_typefail + 1))
@@ -439,19 +529,23 @@ r_set() {
       ok) r_ok=$((r_ok + 1)) ;;
       wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app counts ${cn:-?} characters)" ;;
       truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: app count=${cn:-?}" ;;
-      lost) r_lost=$((r_lost + 1)); say "R $1 $i nothing typed reached the composer (wtype rc=$wrc)" ;;
+      lost) r_lost=$((r_lost + 1)); say "R $1 $i lost_focused: the field was focused when the burst was typed (focus try $fc), nothing reached the composer (wtype rc=$wrc)" ;;
       *) r_other=$((r_other + 1)) ;;
     esac
-    note="typed line read as: $c, the app counts ${cn:-?} characters, wtype rc=$wrc (pause before typing $2 s)"
+    note="typed line read as: $c, the app counts ${cn:-?} characters, wtype rc=$wrc (pause before typing $2 s; the composer was focused at typing, focus try $fc)"
+    [ "$c" = lost ] && note="$note; lost_focused: nothing reached the focused composer, no retry"
     [ "$c" = wrongroom ] && note="$note; the header shows ${hr:-none}, not the run room $room"
+    [ "$fc" -gt 0 ] && note="$note; the click took focus on try $fc ($fc extra click(s) before typing)"
     steps_row "$table" "r_$1_$(printf %02d "$i")" "$([ "$c" = ok ] && echo OK || echo FAIL)" "$last_frame" "$note"
     with_b wl_input key Return
   done
   rline="REPEAT: n=$rn ok=$r_ok truncated=$r_tr"
-  [ "$r_lost" -gt 0 ] && rline="$rline lost=$r_lost"
+  [ "$r_lost" -gt 0 ] && rline="$rline lost_focused=$r_lost"
   [ "$r_other" -gt 0 ] && rline="$rline other=$r_other"
   [ "$r_typefail" -gt 0 ] && rline="$rline wtype_fail=$r_typefail"
   [ "$r_room" -gt 0 ] && rline="$rline wrongroom=$r_room"
+  [ "$r_nofocus" -gt 0 ] && rline="$rline nofocus=$r_nofocus"
+  [ "$r_refocus" -gt 0 ] && rline="$rline refocus=$r_refocus"
 }
 # purpose: Record one repeat set's table row and turn a missed line into a red gate: before, an
 #   ok=0/20 set only noted FAIL rows while SCENARIO stayed OK. The first missed set names the step

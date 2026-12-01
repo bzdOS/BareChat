@@ -28,6 +28,8 @@ SRC_ROOT="${SPARE_SRC_ROOT:-/var/tmp}"
 RUNS="${SPARE_RUNS:-/var/tmp/wl-runs}"
 PULL_DIR="${SPARE_PULL_DIR:-***REMOVED***/spare-runs}"
 KEEP_RUNS="${SPARE_KEEP_RUNS:-5}"
+# placing a build waits for the node run lock: replacing STORE/<sha8> under a running app breaks the run
+LOCK_WAIT="${SPARE_PUSH_LOCK_WAIT:-2400}"
 die() { echo "spare_node.sh: $*" >&2; exit 1; }
 rsh() { [ -n "$SSH" ] || die "SPARE_SSH is not set (the ssh command that reaches the spare node)"; $SSH "$@"; }
 
@@ -66,17 +68,23 @@ cmd_push() {
     || die "push: build.sh deliver-only failed"
   [ -f "$stage/latest/BASE.txt" ] && [ -f "$stage/latest/MANIFEST.sha256" ] || die "push: no BASE.txt/MANIFEST.sha256 after deliver-only"
   grep -q "^commit:[[:space:]]*$full" "$stage/latest/BASE.txt" || die "push: BASE.txt does not carry commit $full"
-  tar -C "$stage/latest" -cf - . | rsh "set -e; rm -rf '$STORE/.in-$s8'; mkdir -p '$STORE/.in-$s8'; tar -C '$STORE/.in-$s8' -xf -" \
+  # each push stages under its own name: a second push of the same sha must not delete the
+  # staging of the first one between its manifest check and its move
+  local in=".in-$s8.$$.$(date +%s)"
+  tar -C "$stage/latest" -cf - . | rsh "set -e; rm -rf '$STORE/$in'; mkdir -p '$STORE/$in'; tar -C '$STORE/$in' -xf -" \
     || die "push: copying the build failed"
-  rsh "cd '$STORE/.in-$s8' && sha256sum -c --quiet MANIFEST.sha256" >&2 \
-    || { rsh "rm -rf '$STORE/.in-$s8'"; die "push: MANIFEST.sha256 does not match on the node; build not kept"; }
-  rsh "set -e; rm -rf '$STORE/$s8'; mv '$STORE/.in-$s8' '$STORE/$s8'; touch '$STORE/$s8'" || die "push: placing the build failed"
+  rsh "cd '$STORE/$in' && sha256sum -c --quiet MANIFEST.sha256" >&2 \
+    || { rsh "rm -rf '$STORE/$in'"; die "push: MANIFEST.sha256 does not match on the node; build not kept"; }
+  rsh "set -e; mkdir -p '$RUNS'; exec 9>'$RUNS/.run.lock'; flock -w '$LOCK_WAIT' 9 || { echo 'a run holds the node lock' >&2; exit 4; }; rm -rf '$STORE/$s8'; mv '$STORE/$in' '$STORE/$s8'; touch '$STORE/$s8'" \
+    || { rsh "rm -rf '$STORE/$in'"; die "push: placing the build failed (a run held the node lock for ${LOCK_WAIT}s, or the move failed)"; }
   # tool/linux plus the two scripts wl_scenario.sh calls from <repo>/scripts
   git -C "$repo" archive "$full" tool/linux tool/showcase scripts/stand_accounts.sh scripts/leftover_check.py | rsh "set -e; d='$SRC_ROOT/wl-scn-src-$s8'; rm -rf \"\$d\"; mkdir -p \"\$d\"; tar -C \"\$d\" -xf -" \
     || die "push: copying the scenario sources failed"
   rsh "cat > '$STORE/.spare_node_run.sh.new' && mv '$STORE/.spare_node_run.sh.new' '$STORE/spare_node_run.sh'" \
     < "$here/spare_node_run.sh" || die "push: installing spare_node_run.sh failed"
-  rsh "bash -s -- '$STORE' '$SRC_ROOT' '$s8'" <<<"$RETAIN" || die "push: retention failed"
+  # retention deletes builds a run may be using: it runs under the node run lock, like the placement
+  rsh "mkdir -p '$RUNS'; exec 9>'$RUNS/.run.lock'; flock -w '$LOCK_WAIT' 9 || { echo 'a run holds the node lock' >&2; exit 4; }; bash -s -- '$STORE' '$SRC_ROOT' '$s8'" <<<"$RETAIN" \
+    || die "push: retention failed (a run held the node lock for ${LOCK_WAIT}s, or the cleanup failed)"
   echo "pushed: $s8 -> $STORE/$s8"
 }
 

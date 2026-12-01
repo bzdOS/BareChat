@@ -475,7 +475,7 @@ void main() {
           // as NAMED ONLY BY TOOLTIP.
           final switchAccount = allNodes(root)
               .where(
-                (n) => n.getSemanticsData().label.contains('Switch account'),
+                (n) => n.getSemanticsData().label.contains('Add or switch accounts'),
               )
               .toList();
           expect(
@@ -499,8 +499,8 @@ void main() {
           expect(
             findings.where(
               (f) =>
-                  f.tooltip.contains('Switch account') ||
-                  f.label.contains('Switch account'),
+                  f.tooltip.contains('Add or switch accounts') ||
+                  f.label.contains('Add or switch accounts'),
             ),
             isEmpty,
             reason: 'the switch-account control must raise no finding at all',

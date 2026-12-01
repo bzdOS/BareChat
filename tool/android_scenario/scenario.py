@@ -187,6 +187,8 @@ REACTION_SHOW_LIMIT_MS = 10000
 REACTION_REDACT_LIMIT_MS = 10000
 # How long past the limit the step keeps looking, only to record a late arrival.
 LATE_WINDOW_S = 20
+DELETE_SHOW_LIMIT_MS = 10000
+ENV_DELETE_LIMIT = "SCENARIO_DELETE_SHOW_LIMIT_MS"
 ENV_SHOW_LIMIT = "SCENARIO_REACTION_SHOW_LIMIT_MS"
 ENV_REDACT_LIMIT = "SCENARIO_REACTION_REDACT_LIMIT_MS"
 
@@ -293,11 +295,14 @@ class Runner:
         time.sleep(1.5)
         return d.nodes()
 
-    def menu_item(self, needles, max_swipes=6):
+    def menu_item(self, needles, max_swipes=6, pick=None):
         d = self.dev
+        if pick is None:
+            def pick(ns):
+                return lib.find(ns, needles, cls="Button")
         for _ in range(max_swipes + 1):
             ns = d.nodes()
-            n = lib.find(ns, needles, cls="Button")
+            n = pick(ns)
             if n:
                 return n
             d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
@@ -728,6 +733,46 @@ class Runner:
             why += "; " + lat_note
         return ok, name, why
 
+    def s_delete_message(self):
+        d = self.dev
+        text = "delete-me %s" % self.stamp
+        self.compose(text)
+        self.hide_keyboard()
+        d.wait_for(lambda n: lib.message_visible(n, text), 30)
+        ok_b, line_b = self.peer("redacted", "enc", os.environ["SCENARIO_PHONE"])
+        before = lib.parse_redacted_line(line_b) if ok_b else None
+        ns = self.open_menu_for(text)
+        markers = lib.arb_strings(lib.DELETED_OWN_KEYS)
+        deleted_before = lib.deleted_bubble_count(ns, markers) if ns is not None else 0
+        if ns is None:
+            name, _ = d.evidence("delete-no-message")
+            return False, name, lib.setup_failure("message to delete not found")
+        needles = lib.arb_strings(lib.DELETE_ACTION_KEYS)
+        hide = lib.arb_strings(lib.HIDE_FOR_ME_KEYS)
+        action = self.menu_item(needles, pick=lambda n: lib.delete_button(n, needles, hide))
+        if action is None:
+            name, _ = d.evidence("delete-no-menu")
+            return False, name, "no delete action in the message menu"
+        d.tap_node(action)
+        time.sleep(1.5)
+        confirm_keys = lib.arb_strings(lib.DELETE_CONFIRM_KEYS)
+        confirm = self.menu_item(confirm_keys, pick=lambda n: lib.delete_button(n, confirm_keys, hide))
+        if confirm is not None:
+            d.tap_node(confirm)
+        limit = lib.latency_limit_ms(os.environ, ENV_DELETE_LIMIT, DELETE_SHOW_LIMIT_MS)
+        start = time.monotonic()
+        delay, _ = lib.measure_latency(
+            d.nodes, lambda ns: lib.own_deleted_state(ns, text, markers, deleted_before)[0],
+            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
+        name, ns2 = d.evidence("delete-message")
+        screen_ok, screen_why = lib.own_deleted_state(ns2, text, markers, deleted_before)
+        ok_a, line_a = self.peer("redacted", "enc", os.environ["SCENARIO_PHONE"])
+        after = lib.parse_redacted_line(line_a) if ok_a else None
+        peer_ok = lib.peer_saw_redaction(before, after)
+        self.latency.append(("delete_message", delay, limit))
+        ok, note = lib.delete_verdict(screen_ok, screen_why, peer_ok, delay, limit)
+        return ok, name, note
+
     def _no_trace(self, label):
         ok_p, line = self.peer("react", "enc", os.environ["SCENARIO_PHONE"], "1")
         peer_n = gate.peer_reaction_count(line) if ok_p or "decrypted_reactions" in line else None
@@ -885,6 +930,7 @@ class Runner:
               e("reaction_redacted_no_trace", self.s_reaction_redacted_no_trace, ["reaction_redact_app_alive"]),
               e("reaction_redacted_no_trace_after_restart", self.s_reaction_redacted_no_trace_after_restart,
                 ["reaction_redacted_no_trace"]),
+              e("delete_message_both_sides", self.s_delete_message, ["reopen_encrypted_chat"]),
               e("net_cut", self.s_net_cut, ["reopen_encrypted_chat"]),
               e("net_offline_peer_message", self.s_net_offline_peer_message, ["net_cut"]),
               e("net_restore", self.s_net_restore, cleanup_for="net_cut"),

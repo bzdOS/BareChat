@@ -23,7 +23,7 @@ eval "$(sed -n '/^ocr() {/,/^}/p' "$here/wl_scenario.sh")"
 eval "$(declare -f ocr | sed '1s/ocr/ocr_raw/')"
 ocr() { local k="$T/c.$(printf '%s' "$1" | md5sum | cut -c1-12)"; [ -f "$k" ] || ocr_raw "$1" >"$k"; cat "$k"; }
 eval "$(sed -n '/^has_all() {/,/^}/p' "$here/wl_scenario.sh")"
-eval "$(sed -n '/^chats_syncing() {/,/^}/p' "$here/wl_scenario.sh")"
+eval "$(sed -n '/^chats_syncing() {/,/^}/p;/^list_needle() /p' "$here/wl_scenario.sh")"
 type chats_syncing >/dev/null 2>&1 || { echo "TEST: FAIL chats_syncing is not defined in wl_scenario.sh"; exit 1; }
 for f in login_054658-wait1 login_055515-wait1 login_054658-form1 login_055515-form1; do
   t="$(ocr "$here/testdata/$f.png")"

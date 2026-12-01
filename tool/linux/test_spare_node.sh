@@ -43,6 +43,10 @@ cmd="\$1"
 if [ -f "$T/tamper" ] && case "\$cmd" in *"sha256sum -c"*) true;; *) false;; esac; then
   d="\$(printf '%s' "\$cmd" | sed -n "s/^cd '\\([^']*\\)'.*/\\1/p")"; echo junk >> "\$d/lib/libx.so"
 fi
+# a test may have a run take the node lock right when retention starts
+if [ -f "$T/lock_on_retain" ] && case "\$cmd" in *"bash -s"*) true;; *) false;; esac; then
+  rm -f "$T/lock_on_retain"; mkdir -p "$T/node/runs"; flock "$T/node/runs/.run.lock" sleep 4 & sleep 1
+fi
 exec sh -c "\$cmd"
 EOS
 export SPARE_SSH="bash $T/fakessh" SPARE_BUNDLE="$T/bundle" SPARE_STORE="$T/node/store" SPARE_SRC_ROOT="$T/node/src" \
@@ -58,6 +62,13 @@ chk "build on node" "$([ -f "$T/node/store/$A8/BASE.txt" ] && [ -f "$T/node/stor
 chk "BASE.txt has the full sha" "$(grep -c "^commit:  $A" "$T/node/store/$A8/BASE.txt")" 1
 chk "scenario sources on node" "$(cat "$T/node/src/wl-scn-src-$A8/tool/linux/wl_scenario.sh" 2>/dev/null)" scenario
 chk "scripts the scenario calls are on node" "$(cat "$T/node/src/wl-scn-src-$A8/scripts/stand_accounts.sh" "$T/node/src/wl-scn-src-$A8/scripts/leftover_check.py" 2>/dev/null | tr '\n' ' ')" "accounts leftover "
+# a push does not replace a build while a run holds the node lock
+mkdir -p "$T/node/runs"; : > "$T/node/store/$A8/in-use"
+flock "$T/node/runs/.run.lock" sleep 4 & holder=$!; sleep 1
+SPARE_PUSH_LOCK_WAIT=1 push "$A" >/dev/null 2>&1; chk "push under a held run lock fails" "$([ $? != 0 ] && echo y)" y
+chk "the running build stays in place" "$([ -f "$T/node/store/$A8/in-use" ] && echo y)" y
+wait $holder; push "$A" >/dev/null 2>&1; chk "push after the run rc" "$?" 0
+chk "push after the run replaces the build" "$([ -f "$T/node/store/$A8/in-use" ] && echo y || echo n)" n
 chk "showcase sources on node (the lite run seeds from them)" "$(cat "$T/node/src/wl-scn-src-$A8/tool/showcase/seed.py" 2>/dev/null)" seed
 chk "launcher installed" "$(cmp -s "$here/spare_node_run.sh" "$T/node/store/spare_node_run.sh" && echo y)" y
 printf '%s\n' "$A8" > "$T/node/store/GREEN"
@@ -119,6 +130,10 @@ printf 'WL_PROBE=from-env-file\n' > "$T/wl.env"
 printf 'echo "probe=${WL_PROBE:-unset}"\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
 out="$(FR_ENV_FILE="$T/wl.env" FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 2>&1)"
 chk "env file settings reach the scenario" "$(printf '%s\n' "$out" | grep -c '^probe=from-env-file$')" 1
+# the scenario must not inherit the run lock fd: a child left behind by the scenario would hold the node lock
+printf 'if { true >&9; } 2>/dev/null; then echo fd9=open; else echo fd9=closed; fi\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
+out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$here/spare_node_run.sh" $S8 2>&1)"
+chk "scenario does not inherit the run lock fd" "$(printf '%s\n' "$out" | grep -c '^fd9=closed$')" 1
 printf 'echo "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' > "$T/node/src/wl-scn-src-$S8/tool/linux/wl_scenario.sh"
 # full mode is gated: unset, empty and an env file without the keys all mean WL_GATES=1 and 20 repeats;
 # an explicit value still wins; lite never gates
@@ -177,5 +192,16 @@ out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>/dev/
 chk "run verb: no SPARE_MODE keeps the full scenario" "$(printf '%s\n' "$out" | grep -c 'console=')" 0
 SPARE_MODE=bogus bash "$F" run "$D" >/dev/null 2>&1; chk "run verb: bad SPARE_MODE refused" "$([ $? != 0 ] && echo y)" y
 
+# retention waits for a run that took the node lock after the placement: the build it may use stays
+O8=0ldb0ld0; mkdir -p "$T/node/store/$O8"; printf 'commit:  %s\n' "${O8}x" > "$T/node/store/$O8/BASE.txt"; touch -d '2020-01-01' "$T/node/store/$O8"
+: > "$T/lock_on_retain"
+N="$(commit n)"; SPARE_PUSH_LOCK_WAIT=1 push "$N" >/dev/null 2>&1; chk "retention under a held run lock fails the push" "$([ $? != 0 ] && echo y)" y
+chk "retention under a held run lock keeps the old build" "$([ -d "$T/node/store/$O8" ] && echo y || echo n)" y
+wait; rm -f "$T/lock_on_retain"
+# a push leaves another push's staging of the same sha alone
+P="$(commit p)"; mkdir -p "$T/node/store/.in-${P:0:8}"; : > "$T/node/store/.in-${P:0:8}/other-push"
+push "$P" >/dev/null 2>&1; chk "push with a parallel staging of the same sha rc" "$?" 0
+chk "the other push's staging stays" "$([ -f "$T/node/store/.in-${P:0:8}/other-push" ] && echo y || echo n)" y
+chk "no staging of this push is left behind" "$(ls -a "$T/node/store" | grep -c "^\.in-${P:0:8}\.")" 0
 if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1

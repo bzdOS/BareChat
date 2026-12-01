@@ -53,9 +53,9 @@ sampler_file="$RUNS/.sampler-$s8.tsv"; : > "$sampler_file"
 ( while :; do
     printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1 /proc/loadavg)" "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" "$(temp)" >> "$sampler_file"
     sleep "$sample"
-  done ) &
+  done ) 9>&- &
 sampler=$!
-scoped() { ${FR_SYSTEMD_RUN:-systemd-run} --scope --quiet -p MemoryMax=6G nice -n 19 bash "$@" 2>&1 | tee -a "$log"; }
+scoped() { ${FR_SYSTEMD_RUN:-systemd-run} --scope --quiet -p MemoryMax=6G nice -n 19 bash "$@" 9>&- 2>&1 | tee -a "$log"; }
 if [ "$mode" = lite ]; then
   # lite: the plain GUI scenario once (no WL_GATES, so no second app and no repeats), console check, showcase dry run
   lite="$(dirname "$scn")/wl_lite_checks.sh"

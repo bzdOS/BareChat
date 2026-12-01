@@ -23,13 +23,14 @@ fi
 command -v identify >/dev/null || { echo "TEST: FAIL identify is missing"; exit 1; }
 out="$T"
 eval "$(sed -n '/^ocr() {/,/^}/p' "$here/wl_scenario.sh")"
-eval "$(sed -n '/^chats_syncing() {/,/^}/p' "$here/wl_scenario.sh")"
+eval "$(sed -n '/^chats_syncing() {/,/^}/p;/^list_needle() /p' "$here/wl_scenario.sh")"
 type chats_syncing >/dev/null 2>&1 || { echo "TEST: FAIL chats_syncing is not defined in wl_scenario.sh"; exit 1; }
 
 real="$(ocr "$here/testdata/login_a_chats0_spinner.png")"
 echo "OCR of the real frame: $real" >&2
 chats_syncing "$real"; chk "real chats0 spinner frame is syncing" "$?" 0
 chats_syncing "чаты (83) поиск комнат все 8"; chk "list with search field is not syncing" "$?" 1
+chats_syncing "чаты (83) < поиск комна co все 8"; chk "list with the cut placeholder is not syncing" "$?" 1
 chats_syncing "вход в barechat имя пользователя"; chk "login form is not syncing" "$?" 1
 chats_syncing "чаты сообщение"; chk "bare header without a count is not syncing" "$?" 1
 chats_syncing "chats (0)"; chk "english header is syncing" "$?" 0

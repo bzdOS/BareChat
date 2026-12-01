@@ -474,50 +474,7 @@ mixin RoomActions on BCChatListState {
   void _showShortcuts() {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                L10n.of(context).chatViewShortcutsTitle,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              _shortcutRow('Ctrl + K', 'Join room'),
-              _shortcutRow('Ctrl + N', 'New direct message'),
-              _shortcutRow('Ctrl + Shift + N', 'New group'),
-              _shortcutRow('Esc', 'Log out'),
-              _shortcutRow('Ctrl + E', 'Select messages'),
-              _shortcutRow('Ctrl + R', 'Refresh room'),
-              _shortcutRow('Ctrl + Shift + M', 'Mute/unmute room'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _shortcutRow(String keys, String action) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 160,
-            child: Text(
-              keys,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ),
-          Expanded(child: Text(action)),
-        ],
-      ),
+      builder: (ctx) => const ChatListShortcutsSheet(),
     );
   }
 
@@ -1581,9 +1538,8 @@ class BCChatListController extends BCChatListState
     final l10n = L10n.of(context);
     final am = AccountManager();
     if (am.accounts.length < 2) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.chatListAddAccountsHint)));
+      // Same route and call as the Add account button in Settings.
+      context.go('/bc/login');
       return;
     }
     showModalBottomSheet(
@@ -1628,6 +1584,14 @@ class BCChatListController extends BCChatListState
                       });
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.person_add),
+              title: Text(l10n.addAccount),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.go('/bc/login');
+              },
+            ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
@@ -2417,13 +2381,13 @@ class BCChatListController extends BCChatListState
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: Semantics(
                 button: true,
-                label: l10n.chatListSwitchAccountTooltip,
-                tooltip: l10n.chatListSwitchAccountTooltip,
+                label: l10n.userSettingsAddOrSwitchAccounts,
+                tooltip: l10n.userSettingsAddOrSwitchAccounts,
                 excludeSemantics: true,
                 onTap: () => unawaited(_switchAccount()),
                 child: IconButton(
                   icon: const Icon(Icons.swap_horiz),
-                  tooltip: l10n.chatListSwitchAccountTooltip,
+                  tooltip: l10n.userSettingsAddOrSwitchAccounts,
                   onPressed: _switchAccount,
                 ),
               ),
@@ -2441,7 +2405,9 @@ class BCChatListController extends BCChatListState
               ),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: PopupMenuButton<String>(
+              child: MergeSemantics(child: Semantics(
+                identifier: ChatlistIds.popupRoomOptions,
+                child: PopupMenuButton<String>(
                 key: ChatlistKeys.popupRoomOptions,
               tooltip: l10n.more,
               // REQ-THEME-037: the label goes INSIDE the button, on the icon it
@@ -2586,6 +2552,7 @@ class BCChatListController extends BCChatListState
                 ),
               ],
             ),
+            )),
             ),
           ],
         ),
@@ -3223,4 +3190,59 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
 
 class _ClearFilters {
   const _ClearFilters();
+}
+
+/// Content of the chat list's keyboard-shortcuts sheet. Every row is a key
+/// handled by the chat list's own key handlers; room-level shortcuts live in
+/// the chat view's own help.
+class ChatListShortcutsSheet extends StatelessWidget {
+  const ChatListShortcutsSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final rows = <(String, String)>[
+      ('Ctrl + F', l10n.chatListSearchChatsSemantics),
+      ('Ctrl + K', l10n.joinRoom),
+      ('Ctrl + N', l10n.chatListNewDmMenuItem),
+      ('Ctrl + Shift + N', l10n.chatListNewGroupMenuItem),
+      ('Ctrl + Shift + S', l10n.settings),
+      ('Esc', l10n.clearSearch),
+    ];
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.chatViewShortcutsTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            for (final (keys, action) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 160,
+                      child: Text(
+                        keys,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Text(action)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

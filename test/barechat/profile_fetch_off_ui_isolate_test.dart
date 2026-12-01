@@ -151,7 +151,19 @@ void main() {
       reason: 'the native core must load for this guard to mean anything',
     );
     await backend.init(dbPath: dir.path);
-    backend.login('http://127.0.0.1:${server.port}', 'slow', 'pw-123456');
+    // The Dart side of login() polls the core for at most `authAnswerTimeout`
+    // (30 s) and then throws "Login timed out". On a loaded host the core's
+    // login round trips can outlast that, while the core itself keeps going
+    // and lands the client later. An unawaited call would turn that throw
+    // into an unhandled error that fails the test no matter how long the
+    // loop below is willing to wait, so the outcome is captured here and only
+    // a failure that is not the poll giving up counts as a login failure.
+    Object? loginError;
+    unawaited(
+      backend
+          .login('http://127.0.0.1:${server.port}', 'slow', 'pw-123456')
+          .then<void>((_) {}, onError: (Object e) => loginError = e),
+    );
     // The core's discovery/login round trips are what this waits for. This is
     // setup, not the property under test: the old 40 s cap (400 x 100 ms)
     // expired on a heavily loaded host and failed `isLoggedIn isTrue` here
@@ -164,8 +176,14 @@ void main() {
       try {
         if (backend.isLoggedIn) break;
       } catch (_) {}
+      final err = loginError;
+      if (err != null && !err.toString().contains('timed out')) break;
     }
-    expect(backend.isLoggedIn, isTrue, reason: 'the fake homeserver login');
+    expect(
+      backend.isLoggedIn,
+      isTrue,
+      reason: 'the fake homeserver login (login error: $loginError)',
+    );
   });
 
   tearDown(() async {

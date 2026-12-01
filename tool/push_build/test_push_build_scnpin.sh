@@ -108,7 +108,9 @@ chk "save both: pin save journaled" "$(grep -c "scn-pin-save	windows-$wlabel" "$
 # tick 3: android green, windows still red — android's pins lift, windows' stay
 agreen; wred; newm >/dev/null; bash "$SCRIPT"
 chk "android lift: android lines cleared" "$(pins android)" 0
-chk "android lift: android saved run removed" "$(saved android)" 0
+chk "android lift: android saved run kept (grace)" "$(saved android)" 2
+chk "android lift: android saved run marked lifted" "$([ -f "$S/pinned-runs/android-$alabel/.lifted" ] && echo yes || echo no)" "yes"
+chk "android lift: windows saved runs not marked" "$(ls "$S"/pinned-runs/windows-*/.lifted 2>/dev/null | wc -l)" 0
 chk "android lift: windows pins untouched" "$(pins windows)" 3
 chk "android lift: windows saved runs untouched" "$(saved windows)" 2
 chk "android lift: lift noted in tick.log" "$(grep -c 'android OK .*, [0-9]* saved run' "$S/tick.log")" 1
@@ -117,7 +119,17 @@ chk "android lift: android row green" "$(row1)" "ANDROID OK"
 # tick 4: all green — windows' pins lift too, nothing left
 wgreen; newm >/dev/null; bash "$SCRIPT"
 chk "all green: pins empty" "$(pin | wc -l)" 0
-chk "all green: saved runs removed" "$(saved windows)" 0
+chk "all green: saved runs kept for the grace" "$(saved windows)" 3
+chk "all green: saved runs marked lifted" "$(ls "$S"/pinned-runs/windows-*/.lifted 2>/dev/null | wc -l)" 3
+chk "all green: lift noted as marked" "$(grep -c 'windows OK .*saved run(s) marked lifted' "$S/tick.log")" 1
+# grace: one lifted run older than 72h goes at the next pass, the younger one stays
+oldrun="$(ls -d "$S"/pinned-runs/windows-* | head -n 1)"; youngrun="$(ls -d "$S"/pinned-runs/windows-* | tail -n 1)"
+echo $(( $(date +%s) - 73*3600 )) > "$oldrun/.lifted"; echo $(( $(date +%s) - 71*3600 )) > "$youngrun/.lifted"
+newm >/dev/null; bash "$SCRIPT"
+chk "grace: lifted run older than 72h removed" "$([ -e "$oldrun" ] && echo there || echo gone)" "gone"
+chk "grace: lifted run younger than 72h stays" "$([ -e "$youngrun" ] && echo there || echo gone)" "there"
+PB_SCN_PIN_GRACE_H=1 bash "$SCRIPT" >/dev/null 2>&1; newm >/dev/null; PB_SCN_PIN_GRACE_H=1 bash "$SCRIPT"
+chk "grace: env override shortens it (71h > 1h)" "$([ -e "$youngrun" ] && echo there || echo gone)" "gone"
 chk "all green: windows row green" "$(row3)" "WINDOWS OK"
 wred() { echo fail > "$T/scn_mode"; }
 
@@ -137,6 +149,27 @@ label7="$(pin | grep '^windows ' | cut -d' ' -f2)"
 chk "cap: still one pin line" "$(pin | wc -l)" 1
 chk "cap: the newest run is pinned in place" "$([ -f "$S/master/windows/scn/$label7/steps.tsv" ] && echo yes || echo no)" "yes"
 chk "cap: no saved runs left" "$(saved windows)" 0
+
+# lifted runs go first when the cap forces eviction (fresh state, cap 2): two lifted saved runs
+# (old, older) and one fresh windows red; the pinned run must survive, the oldest lift goes
+reset; mkdir -p "$S/pinned-runs/windows-l1" "$S/pinned-runs/windows-l2"
+echo $(( $(date +%s) - 10*3600 )) > "$S/pinned-runs/windows-l1/.lifted"; echo $(( $(date +%s) - 20*3600 )) > "$S/pinned-runs/windows-l2/.lifted"
+export PB_SCN_PIN_MAX=2; wred; newm >/dev/null; bash "$SCRIPT"; unset PB_SCN_PIN_MAX
+chk "cap lifted: oldest lifted run evicted" "$([ -e "$S/pinned-runs/windows-l2" ] && echo there || echo gone)" "gone"
+chk "cap lifted: younger lifted run kept" "$([ -e "$S/pinned-runs/windows-l1" ] && echo there || echo gone)" "there"
+chk "cap lifted: the pinned run is still pinned" "$(pins windows)" 1
+wred; newm >/dev/null; PB_SCN_PIN_MAX=2 bash "$SCRIPT"
+chk "cap lifted: second pass drops the other lifted run, keeps the saved pinned one" "$(ls -d "$S"/pinned-runs/windows-* | grep -vc 'windows-l[12]$')" 1
+chk "cap lifted: lifted run gone after the second pass" "$([ -e "$S/pinned-runs/windows-l1" ] && echo there || echo gone)" "gone"
+
+# the FAIL verdict names the surviving path
+reset; ared; wred; newm >/dev/null; bash "$SCRIPT"
+elabel="$(pin | grep '^windows ' | cut -d' ' -f2)"; eal="$(pin | grep '^android ' | cut -d' ' -f2)"
+chk "evidence: windows.line carries evidence=" "$(grep -c "WINDOWS FAIL.* evidence=pinned-runs/windows-$elabel\$" "$S/master/windows.line")" 1
+chk "evidence: verdict3 windows row carries evidence=" "$(grep -c "^WINDOWS FAIL.* evidence=pinned-runs/windows-$elabel\$" "$S/master/verdict3")" 1
+chk "evidence: verdict3 android row carries evidence=" "$(grep -c "^ANDROID FAIL.* evidence=pinned-runs/android-$eal\$" "$S/master/verdict3")" 1
+agreen; wgreen; newm >/dev/null; bash "$SCRIPT"
+chk "evidence: an OK row has none" "$(grep -c 'evidence=' "$S/master/verdict3")" 0
 
 # tick 8: the pin is lifted by hand (a closed verdict-red task) — the run is deleted by the
 # next replacement again; an android red in the same tick pins independently

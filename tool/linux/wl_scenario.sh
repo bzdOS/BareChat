@@ -141,16 +141,94 @@ ocr() {
     magick "$1" -crop "x$((h * 10 / 100))+0+$((h * 4 / 100))" +repage -colorspace Gray -resize 300% "$out/.ocr.png" &&
       tesseract "$out/.ocr.png" - -l rus+eng --psm 6 2>/dev/null
     magick "$1" -crop "x$((h * 65 / 100))+0+$((h * 35 / 100))" +repage -colorspace Gray -resize 200% "$out/.ocr.png" &&
-      tesseract "$out/.ocr.png" - -l rus+eng --psm 12 2>/dev/null; } |
+      tesseract "$out/.ocr.png" - -l rus+eng --psm 12 2>/dev/null
+    # unscaled grey pass: the 200% passes lose the search placeholder on some frames
+    magick "$1" -colorspace Gray "$out/.ocr.png" && tesseract "$out/.ocr.png" - -l rus+eng --psm 11 2>/dev/null; } |
     python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
 }
+# purpose: Lower-cased text of the grey notice box under the chat header (the «Эта комната не защищена
+#   сквозным шифрованием» banner). input: $1 png. Whole-frame OCR misses this small box and tesseract
+#   reads a band only when it is tight around it, so the box is located first: pixels of the box grey
+#   (#E2E2E2) are masked, squeezed to one column, and the first run of >= 30 rows in the upper 60% of
+#   the frame is cropped (full width, no margin) and read with the block mode. No box: prints nothing.
+plain_banner_text() {
+  local h y0 y1 t="${out:-.}/.banner.png"; h="$(identify -format '%h' "$1")"
+  read -r y0 y1 <<<"$(magick "$1" -fuzz 1% -fill white -opaque '#E2E2E2' -fill black +opaque white -colorspace Gray \
+      -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[,: ]+' -v lim="$((h * 60 / 100))" 'NR>1 && $2 < lim { v = substr($0, index($0, "gray(") + 5) + 0
+      if (v > 60) { if (s == "") s = $2; e = $2; next }
+      if (s != "" && e - s >= 29) { print s, e; exit } s = "" }')"
+  [ -n "$y1" ] || return 0
+  # exactly the box rows, read bare and with a box-grey border: tesseract is sensitive to a few rows of the
+  # lighter page colour around the box (84 rows read nothing, 72 read the line), so no margin is added
+  { magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage -colorspace Gray -resize 300% "$t" &&
+      tesseract "$t" - -l rus+eng --psm 6 2>/dev/null
+    magick "$t" -bordercolor '#E2E2E2' -border 30 "$t" && tesseract "$t" - -l rus+eng --psm 6 2>/dev/null; } |
+    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
+}
+# purpose: Lower-cased text of the incoming chat bubbles (grey #E2E2E2 boxes) of a frame. input: $1 png.
+#   Whole-frame OCR does not read a bubble on the wide (952 px) lite frame, and tesseract reads a box only
+#   when the crop is tight around it. So the grey is masked, squeezed to one column, and every run of >= 20
+#   rows between 20% of the height (below the notice banner, which has the same grey) and 95% (the composer
+#   field, same grey, is the lowest run) is a bubble row band; its columns are found the same way, the box
+#   is cropped bare (no margin) and read with the block mode. No bubble: prints nothing.
+bubble_text() {
+  local h w y0 y1 x0 x1 t="${out:-.}/.bubble.png" m="-alpha off -fuzz 1% -fill white -opaque #E2E2E2 -fill black +opaque white -colorspace Gray"
+  h="$(identify -format '%h' "$1")"; w="$(identify -format '%w' "$1")"
+  local bands; bands="$(magick "$1" $m -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[,: ]+' -v lo="$((h * 20 / 100))" -v hi="$((h * 95 / 100))" 'NR>1 && $2 >= lo && $2 < hi { v = substr($0, index($0, "gray(") + 5) + 0
+      if (v > 12) { if (s == "") s = $2; e = $2; next }
+      if (s != "" && e - s >= 19) print s, e; s = "" }
+      END { if (s != "" && e - s >= 19) print s, e }')"
+  while read -r y0 y1; do
+    [ -n "$y1" ] || continue
+    read -r x0 x1 <<<"$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage $m -scale "${w}x1!" -depth 8 txt:/dev/stdout 2>/dev/null |
+      awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0
+        if (v > 120) { if (a == "") a = $1; b = $1 } } END { print a, b }')"
+    [ -n "$x1" ] && [ $((x1 - x0)) -ge 30 ] || continue
+    magick "$1" -crop "$((x1 - x0 + 1))x$((y1 - y0 + 1))+$x0+$y0" +repage -colorspace Gray -resize 300% "$t" &&
+      tesseract "$t" - -l rus+eng --psm 6 2>/dev/null
+  done <<<"$bands" |
+    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
+}
+# purpose: Lower-cased text typed into the composer field of a frame. input: $1 png. Whole-frame OCR does
+#   not read the composer text on the wide (952 px) lite frame. The composer is the LOWEST grey run (same
+#   row scan as bubble_text), but its grey is #E2E2E2 when idle and a darker #D9D9D9 when focused, so the
+#   mask takes both (each at fuzz 1%; the page #F9F9F9 and the footer line #EEEEEE stay out). The
+#   run's rows and the field's columns are cropped bare, scaled 300% and read with the block mode.
+#   No grey run in the lower 70%: prints nothing (callers fall back to whole-frame OCR).
+composer_text() {
+  local h w y0 y1 x0 x1 t="${out:-.}/.composer.png" m="-alpha off -fuzz 1% -fill white -opaque #E2E2E2 -opaque #D9D9D9 -fill black +opaque white -colorspace Gray"
+  h="$(identify -format '%h' "$1")"; w="$(identify -format '%w' "$1")"
+  read -r y0 y1 <<<"$(magick "$1" $m -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[,: ]+' -v lo="$((h * 70 / 100))" 'NR>1 && $2 >= lo { v = substr($0, index($0, "gray(") + 5) + 0
+      if (v > 12) { if (s == "") s = $2; e = $2; next }
+      if (s != "" && e - s >= 19) { rs = s; re = e } s = "" }
+      END { if (s != "" && e - s >= 19) { rs = s; re = e } if (rs != "") print rs, re }')"
+  [ -n "$y1" ] || return 0
+  read -r x0 x1 <<<"$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage $m -scale "${w}x1!" -depth 8 txt:/dev/stdout 2>/dev/null |
+    awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0
+      if (v > 120) { if (a == "") a = $1; b = $1 } } END { print a, b }')"
+  [ -n "$x1" ] && [ $((x1 - x0)) -ge 30 ] || return 0
+  magick "$1" -crop "$((x1 - x0 + 1))x$((y1 - y0 + 1))+$x0+$y0" +repage -colorspace Gray -resize 300% "$t" &&
+    tesseract "$t" - -l rus+eng --psm 6 2>/dev/null |
+    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
+}
+# purpose: Text of the composer field, whole-frame OCR only when no composer region is found. input: $1 png.
+# the composer read holds the typed text: OCR of the crop may split a run of digits with a space
+# ("141 755"), so spaces are dropped on both sides before the substring check
+composer_has() { local t="${1// /}" n="${2// /}"; case "$t" in *"$n"*) return 0 ;; esac; return 1; }
+composer_read() { local c; c="$(composer_text "$1")"; if [ -n "$c" ]; then printf '%s\n' "$c"; else ocr "$1"; fi; }
+# purpose: The one needle that says "the chat list is on screen": the stable prefix of the search field placeholder
+#   «Поиск комнат…» (OCR merges the last letter with the ellipsis, so it reads "поиск комна"). Lower case, an ERE.
+list_needle() { printf '%s' 'поиск комна'; }
 # purpose: The first-sync state of the chat list: the header «Чаты (N)» / "Chats (N)" is on screen and
 #   no list is (no search field), i.e. signed in and syncing, not a failure. input: $1 OCR text
 #   (lower case, as ocr prints it). output: none; rc 0 if syncing, 1 if not. The "(N)" is required,
 #   a bare "чаты" is not enough.
 chats_syncing() {
   printf '%s' "$1" | grep -Eq '(чаты|chats) ?[(\[{]? ?[0-9]+' || return 1
-  printf '%s' "$1" | grep -Eq 'поиск комнат|вход в barechat|имя пользователя' && return 1
+  printf '%s' "$1" | grep -Eq "$(list_needle)|вход в barechat|имя пользователя" && return 1
   return 0
 }
 # purpose: Position of a word in a frame. input: $1 png, $2 word. output: "x y" of its centre, rc 1 if absent.
@@ -161,7 +239,7 @@ word_at() {
   # from 18%: below the search field (y~161 of 1051) and above the chips row (y~217); the first
   # chat-list row title (y~268, text 260-276) was cut by 25% (=262), at 35% it was cut even earlier
   h="$(identify -format '%h' "$1")"; y0=$((h * ${WORD_AT_TOP:-18} / 100))
-  for mode in "12 200" "11 200" "12 300" "6 300"; do
+  for mode in "12 200" "11 200" "12 300" "6 300" "11 100"; do
     set -- "$1" "$2" $mode
     magick "$1" -crop "x$((h - y0))+0+$y0" +repage -colorspace Gray -resize "$4%" "$t.png" &&
       tesseract "$t.png" "$t" -l rus+eng --psm "$3" tsv >/dev/null 2>&1
@@ -184,7 +262,7 @@ word_at() {
 screen_of() {
   case "$1" in
     *"вход в barechat"*|*"имя пользователя"*) echo login ;;
-    *"поиск комнат"*) echo list ;;
+    *"$(list_needle)"*) echo list ;;
     *) echo other ;;
   esac
 }
@@ -209,6 +287,8 @@ wait_text() {
     # the erased stub is light italic on the own blue bubble: plain OCR is blind to it (green runs
     # burned the whole window waiting), so a stub wait also reads the own-bubble line
     case "$3" in *удалено*|*deleted*) text="$text $(g_ocr_own_text "$last_frame")" ;; esac
+    # a received bubble is not read by the whole-frame OCR on the wide lite frame: read the bubble boxes too
+    [ "${5:-}" = bubbles ] && text="$text $(bubble_text "$last_frame")"
     has_all "$text" "$3" && return 0
     [ $((SECONDS - t)) -ge "$lim" ] && return 1
     sleep 3
@@ -318,6 +398,21 @@ hs_wait_gone() {
     sleep 0.2
   done
 }
+# purpose: Delete room files older than 24 h from the stopped server's data/rooms (they pile up, about 50 a day,
+#   and a start with hundreds of them outlasts the budget). Only when WL_HS_DIR is set and the server does not
+#   answer; only the data/rooms subtree (never the accounts file, the node key or the token secret). Run as the
+#   server's user like hs_start. A missing rooms dir is a no-op. Output: one line "rooms pruned: N".
+hs_prune() {
+  local d="${WL_HS_DIR:-}/data/rooms" n
+  [ -n "${WL_HS_DIR:-}" ] && [ -d "$d" ] || return 0
+  hs_up && return 0
+  if [ "$(id -un)" = "${WL_HS_USER:-agent}" ]; then
+    n="$(find "$d" -type f -mmin +1440 -print -delete 2>/dev/null | wc -l)"
+  else
+    n="$(sudo -u "${WL_HS_USER:-agent}" -H find "$d" -type f -mmin +1440 -print -delete 2>/dev/null | wc -l)"
+  fi
+  echo "rooms pruned: $n"
+}
 # purpose: Stop, wait until it is gone, start ONCE with the fixed secret, wait for the answer.
 #   start.sh has its own short wait (15 s in the failing runs: it reported "no answer" while the server was
 #   still coming up); when it fails the server gets WL_HS_WAIT s (default 60) more to answer. Never a second start.
@@ -326,6 +421,7 @@ hs_restart() {
   local t src
   "$WL_HS_DIR/stop.sh" || { echo "stop.sh failed: $(hs_state)"; return 1; }
   hs_wait_gone || return 1
+  hs_prune
   if hs_start; then src=0; else src=$?; fi
   t=$SECONDS
   until hs_up; do
@@ -371,13 +467,13 @@ for try in 1 2 3; do
     # nothing is typed unless the login form is proven to be on screen: a password must never reach the chat composer
     if ! wait_text "02-login-a-retry$try" login_a 'вход в barechat|имя пользователя' 5; then
       # a slow first sync paints the list after the wait of the earlier attempt: that is signed in, nothing is typed
-      if printf '%s' "$text" | grep -Eq 'поиск комнат'; then
+      if printf '%s' "$text" | grep -Eq "$(list_needle)"; then
         lnote="chat list after sign-in; shown after $((SECONDS - lt))s, only on the check before retry $try, nothing retyped"
         signed=1; break
       fi
       if chats_syncing "$text"; then
         # signed in, the first sync is still running (header, spinner, no rows): wait, bounded by the sync wait
-        if wait_text "02-login-a-sync" login_a 'поиск комнат' "$sync_wait"; then
+        if wait_text "02-login-a-sync" login_a "$(list_needle)" "$sync_wait"; then
           lnote="chat list after sign-in; first-sync spinner for $((SECONDS - lt))s at retry $try, list shown, nothing retyped"
           signed=1; break
         fi
@@ -392,7 +488,7 @@ for try in 1 2 3; do
   wl_input key Tab; wl_input key ctrl+a; pw_of "$ua" | tr -d '\n' | wl_input type; sleep 0.5
   wl_input key Return
   say "login attempt $try"
-  wait_text 02-login-a login_a "поиск комнат" 40 && { signed=1; break; }
+  wait_text 02-login-a login_a "$(list_needle)" 40 && { signed=1; break; }
 done
 [ "$signed" = 1 ] || fail login_a "chat list shown after sign-in"
 step login_a "$lnote"
@@ -460,7 +556,7 @@ done
 [ "$opened" = 1 ] || fail open_a "chat screen (composer) shown after tapping the room (invite dialogs accepted: $dlg)"
 step join_a "A joined on the server ($jr); room opened into a chat; invite-dialog Accepts needed: $dlg"
 # the frame must say what the server says about encryption: this room is plain
-sleep 1; shot 06-chat-room-state room_state; text="$(ocr "$last_frame")"
+sleep 1; shot 06-chat-room-state room_state; text="$(ocr "$last_frame") $(plain_banner_text "$last_frame")"
 case "$enc" in
   plain) printf '%s' "$text" | grep -q "не защищена сквозным шифрованием" || fail room_state "frame says the room is not end-to-end encrypted (server: plain)" ;;
   encrypted*) [ "${WL_GATES:-0}" = 1 ] || fail room_state "room expected plain, server says: $enc"
@@ -484,8 +580,8 @@ send_a() {
   for i in 1 2 3; do
     wl_input key ctrl+a
     printf '%s' "$1" | wl_input type; sleep 1
-    shot "typed-$2" "$2"; text="$(ocr "$last_frame")"
-    case "$text" in *"$1"*) ok=1; break ;; esac
+    shot "typed-$2" "$2"; text="$(composer_read "$last_frame")"
+    composer_has "$text" "$1" && { ok=1; break; }
   done
   [ "$ok" = 1 ] || fail "$2" "typed text visible in the composer before Return"
   wl_input key Return; sleep 2
@@ -494,7 +590,7 @@ send_a() {
 # ---- 5 B writes, A shows it ----
 mb="hello-from-b-$run"
 peer send "$tokB" "$rid" "$mb" >>"$log" 2>&1 || fail b_to_a "side B sent a message"
-wait_text 07-b-to-a b_to_a "$mb" || fail b_to_a "B's message shown in A's chat"
+wait_text 07-b-to-a b_to_a "$mb" "" bubbles || fail b_to_a "B's message shown in A's chat"
 step b_to_a "B sent $mb through the server; A's chat shows it"
 
 # ---- 6 A writes, B receives ----
@@ -504,11 +600,40 @@ shot 08-a-to-b a_to_b
 fw="$(peer wait "$tokB" "$rid" "$ma" 40 "bc_lin_$ua")" || fail a_to_b "B received A's message on the server: $fw"
 step a_to_b "B read A's message on the server ($fw); frame is A's chat after sending"
 
+# ---- 6b A edits its message, then writes the next one ----
+# Same proof as the Windows scenario's edit step: the edit box is opened by a key (Up, no click),
+# " v1" is appended so the box is proven to hold the old text, Return sends, A's chat shows the
+# edited text, and the server has a NEW event of A. Then the next message must arrive as an event of
+# its own (not an m.replace edit of the edited one: an app that stays in edit mode would do that).
+me="to-edit-$run"; mx="after-edit-$run"
+send_a "$me" edit_send
+fw="$(peer wait "$tokB" "$rid" "$me" 40 "bc_lin_$ua")" || fail edit_send "B received the message to be edited: $fw"
+known="$(peer ids "$tokB" "$rid" "bc_lin_$ua")" || fail edit "A's event ids read from the server: $known"
+known="${known#ids=}"
+wl_input key Up; sleep 1
+ok=0
+for i in 1 2 3; do
+  printf '%s' " v1" | wl_input type; sleep 1
+  shot 08c-edit-typed edit; text="$(composer_read "$last_frame")"
+  case "$text" in *"$me v1"*) ok=1; break ;; esac
+done
+[ "$ok" = 1 ] || fail edit "the edit box holds the old text with ' v1' appended before Return"
+wl_input key Return; sleep 2
+wait_text 08d-edit-a edit "$me v1" || fail edit "the edited text is not shown"
+ne="$(peer ids "$tokB" "$rid" "bc_lin_$ua")" || fail edit "A's event ids read after the edit: $ne"
+ne="${ne#ids=}"
+[ "$ne" != "$known" ] || fail edit "the edit did not arrive in the room: no new event of A in it"
+step edit "A's chat shows '$me v1'; the server has a new event of A for the edit"
+send_a "$mx" next_after_edit
+nw="$(peer newmsg "$tokB" "$rid" "$mx" 40 "bc_lin_$ua" "$ne")" || fail next_after_edit "the next message arrived as an event of its own: $nw"
+wait_text 08e-next-a next_after_edit "$me v1 && $mx" || fail next_after_edit "A's chat shows the edited message and the next one as separate messages"
+step next_after_edit "the next message is a separate new event ($nw), the edited one is still shown"
+
 # ---- 7 restart A with its saved session ----
 app_stop
 app_start "$homeA" "$out/app-a2.log"
 wl_wait_first_frame "$out/app-a2.log" 90 2>>"$log" || fail restart_a "first frame of the restarted app"
-wait_text 09-restart-a restart_a "поиск комнат" 60 || fail restart_a "chat list shown after restart"
+wait_text 09-restart-a restart_a "$(list_needle)" 60 || fail restart_a "chat list shown after restart"
 printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользователя' && fail restart_a "sign-in form shown after restart"
 # The room is waited for, not looked up once: the list can paint before the room does. A room that
 # shows only after waiting is a finding of its own (a room joined just before quitting is missing
@@ -522,7 +647,7 @@ rt=$SECONDS; rlim=$(( sync_wait * wait_pct / 100 ))
 click_at "$1" "$2"; sleep 1
 wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
 shot 09-restart-a restart_a
-until xy="$(word_at "$last_frame" "$rkey")"; do
+until xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")"; do
   [ $((SECONDS - rt)) -ge "$rlim" ] && fail restart_a "room $room in the list after restart, not shown within $((SECONDS - rt))s"
   sleep 3; shot 09-restart-a restart_a
 done
@@ -534,8 +659,8 @@ step restart_a "list with $room shown after restart, no sign-in form; $rnote"
 for i in 1 2 3; do
   # shellcheck disable=SC2086
   set -- $xy; click_at "$1" "$2"
-  wait_text 10-restart-chat restart_chat "$ma && $mb" 12 && break
-  shot 09b-restart-list restart_chat; xy="$(word_at "$last_frame" "$rkey")" || true
+  wait_text 10-restart-chat restart_chat "$ma && $mb" 12 bubbles && break
+  shot 09b-restart-list restart_chat; xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || true
 done
 printf '%s' "$text" | grep -q "$ma" || fail restart_chat "A's own message shown in the chat after restart"
 printf '%s' "$text" | grep -q "$mb" || fail restart_chat "B's message shown in the chat after restart"
@@ -580,7 +705,7 @@ fw="$(peer wait "$tokB" "$rid" "$mr" 60 "bc_lin_$ua")" || fail send_after "B rec
 step send_after "B read A's message after the outage ($fw)"
 mn="after-outage-b-$run"
 peer send "$tokB" "$rid" "$mn" >>"$log" 2>&1 || fail recv_after "side B sent a message after the outage"
-wait_text 14-recv-after recv_after "$mn" 60 || fail recv_after "B's message after the outage shown in A's chat"
+wait_text 14-recv-after recv_after "$mn" 60 bubbles || fail recv_after "B's message after the outage shown in A's chat"
 step recv_after "A's chat shows B's message sent after the outage"
 
 # ---- finish: stop what this run started, then the shared leftover check ----

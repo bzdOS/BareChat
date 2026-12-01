@@ -127,6 +127,8 @@ case "\$1" in
   joined) echo joined ;;
   decline-old) echo "declined 5" ;;
   wait) echo "found sender=x" ;;
+  ids) if [ -e "$tmp/ids_same" ] || [ \$(( \$(grep -c '^peer ids' "$ev") % 2 )) = 1 ]; then echo "ids=e1,e2"; else echo "ids=e1,e2,e3"; fi ;;
+  newmsg) if [ -e "$tmp/next_replaces" ]; then echo "replaces an earlier message (edit event, no event of its own)"; exit 1; fi; echo "new event=e4" ;;
   *) echo sent ;;
 esac
 S
@@ -156,6 +158,11 @@ good_fixtures() {
   f typed-a_to_b "сообщение hello-from-a-@RUN@"
   f 07-b-to-a "hello-from-b-@RUN@ сообщение"
   f 08-a-to-b "hello-from-a-@RUN@ сообщение"
+  f typed-edit_send "сообщение to-edit-@RUN@"
+  f 08c-edit-typed "сообщение to-edit-@RUN@ v1"
+  f 08d-edit-a "to-edit-@RUN@ v1 сообщение"
+  f typed-next_after_edit "сообщение after-edit-@RUN@"
+  f 08e-next-a "to-edit-@RUN@ v1 after-edit-@RUN@ сообщение"
   f 09-restart-a "чаты поиск комнат @ROOM@"
   f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ сообщение"
   f 11-net-down "нет сети поиск комнат"
@@ -181,10 +188,10 @@ good_fixtures
 last1="$(run_scn "$tmp/out1")"
 table1="$(ls -d "$tmp"/out1/scn-*/steps.tsv 2>/dev/null | head -1)"
 [ -n "${WL_TEST_DEBUG:-}" ] && { echo "last1=$last1" >&2; cat "$table1" >&2; tail -5 "$tmp/stderr" >&2; }
-t ok_line test "${last1%% table=*}" = "SCENARIO: OK steps=13"
+t ok_line test "${last1%% table=*}" = "SCENARIO: OK steps=15"
 t table_exists test -s "${table1:-none}"
 order="$(cut -f1 "$table1" | tr '\n' ' ')"
-t block_order test "$order" = "leftover_start start_a login_a invite_a join_a room_state b_to_a a_to_b restart_a restart_chat net_down net_up send_after recv_after leftover_end "
+t block_order test "$order" = "leftover_start start_a login_a invite_a join_a room_state b_to_a a_to_b edit next_after_edit restart_a restart_chat net_down net_up send_after recv_after leftover_end "
 t every_row_ok bash -c '! cut -f2 "$0" | grep -qv OK' "$table1"
 t frames_distinct bash -c 'test "$(cut -f3 "$0" | grep . | sort | uniq | wc -l)" = "$(cut -f3 "$0" | grep -c .)"' "$table1"
 t stop_then_start bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2 | tr "\n" " " | grep -q "^stop.sh start.sh $"' "$ev"
@@ -246,7 +253,7 @@ good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp"/fix/*.search; : >"$ev"; base2d="$(grep -o -F "$ROOM" "$tmp/stdin" 2>/dev/null | wc -l)"; echo $((base2d + 2)) >"$tmp/search_min"
 f 09-restart-a "чаты поиск комнат scn-0001 scn-0002"; f 09-restart-a.search "чаты поиск комнат @ROOM@"
 last2d="$(run_scn "$tmp/out2d")"; tbl2d="$(ls -d "$tmp"/out2d/scn-*/steps.tsv | head -1)"
-t search_only_room_passes test "${last2d%% table=*}" = "SCENARIO: OK steps=13"
+t search_only_room_passes test "${last2d%% table=*}" = "SCENARIO: OK steps=15"
 t search_only_room_note bash -c 'grep -q "^restart_a	OK.*found through search" "$0"' "$tbl2d"
 t search_types_room_after_restart test "$(grep -o -F "$ROOM" "$tmp/stdin" | wc -l)" -ge $((base2d + 2))
 rm -f "$tmp"/fix/*.search; echo 999999 >"$tmp/search_min"
@@ -269,7 +276,7 @@ t fail4b_net_up_blank test "${last4b%% table=*}" = "SCENARIO: FAIL step=net_up"
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 printf 'TokSecretValue77' >"$tmp/tokfile"
 last5="$(WL_HS_TOKEN_SECRET_FILE="$tmp/tokfile" WL_HS_USER=nobodyx run_scn "$tmp/out5")"
-t secret_run_ok test "${last5%% table=*}" = "SCENARIO: OK steps=13"
+t secret_run_ok test "${last5%% table=*}" = "SCENARIO: OK steps=15"
 t secret_restart_first bash -c 'grep -n "^stop.sh\|^start.sh" "$0" | cut -d: -f2 | tr "\n" " " | grep -q "^stop.sh start.sh stop.sh start.sh $"' "$ev"
 t secret_exported_to_start test "$(grep -c "^start-env secret-set" "$ev")" = 2
 t secret_value_not_in_argv bash -c '! grep -q "$0" "$1"' TokSecretValue77 "$ev"
@@ -277,13 +284,13 @@ t secret_row_in_table grep -q "^server_secret	OK" "$(ls -d "$tmp"/out5/scn-*/ste
 # ---- 6: the server is down before the run: the scenario starts it itself and passes ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up"
 last6="$(run_scn "$tmp/out6")"
-t selfstart_run_ok test "${last6%% table=*}" = "SCENARIO: OK steps=13"
+t selfstart_run_ok test "${last6%% table=*}" = "SCENARIO: OK steps=15"
 t selfstart_first_event bash -c 'grep "^stop.sh\|^start.sh" "$0" | head -1 | grep -qx "start.sh"' "$ev"
 t selfstart_server_left_up test -e "$tmp/hs/up"
 # ---- 6b: start.sh gave up (nonzero rc) while the server was still starting: not a failed run ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/hs/up" "$tmp/hs/start_noanswer"; echo 2 >"$tmp/hs/start_delay"; echo 1 >"$tmp/hs/start_rc"
 last6b="$(run_scn "$tmp/out6b")"; tbl6b="$(ls -d "$tmp"/out6b/scn-*/steps.tsv 2>/dev/null | head -1)"
-t slowstart_run_ok test "${last6b%% table=*}" = "SCENARIO: OK steps=13"
+t slowstart_run_ok test "${last6b%% table=*}" = "SCENARIO: OK steps=15"
 t slowstart_no_server_fail bash -c '! grep -q "^server	FAIL" "$0"' "${tbl6b:-none}"
 rm -f "$tmp/hs/start_delay" "$tmp/hs/start_rc"
 # ---- 6c: start.sh rc nonzero and the server never answers: the failure names rc and state ----
@@ -301,13 +308,13 @@ t foreign_invite_fails_invite_a test "${last7%% table=*}" = "SCENARIO: FAIL step
 t foreign_invite_reason_named bash -c 'grep -q "^invite_a	FAIL.*foreign invites" "$0"' "$(ls -d "$tmp"/out7/scn-*/steps.tsv | head -1)"
 good_fixtures; f 03-invite-a "чаты поиск комнат приглашения требуют вашего внимания lite-654321 @ROOM@ принять"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last7b="$(run_scn "$tmp/out7b")"
-t own_invite_among_foreign_passes test "${last7b%% table=*}" = "SCENARIO: OK steps=13"
+t own_invite_among_foreign_passes test "${last7b%% table=*}" = "SCENARIO: OK steps=15"
 
 # ---- 8: OCR reads the Latin prefix as Cyrillic; the run's digits decide ----
 cyr_row() { printf 'чаты поиск комнат приглашения требуют вашего внимания $сп-%s принять' "$1"; }
 good_fixtures; f 03-invite-a "$(cyr_row $RUN)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last8="$(run_scn "$tmp/out8")"
-t cyrillic_prefix_own_digits_pass test "${last8%% table=*}" = "SCENARIO: OK steps=13"
+t cyrillic_prefix_own_digits_pass test "${last8%% table=*}" = "SCENARIO: OK steps=15"
 good_fixtures; f 03-invite-a "$(cyr_row 654321)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last8b="$(run_scn "$tmp/out8b")"
 t cyrillic_prefix_foreign_digits_fail test "${last8b%% table=*}" = "SCENARIO: FAIL step=invite_a"
@@ -366,7 +373,7 @@ f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ 2 сообщ."
 f 14-recv-after "after-outage-b-@RUN@ 3 сообщ."
 : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last12="$(run_scn "$tmp/out12")"
-t no_hint_ocr_still_passes test "${last12%% table=*}" = "SCENARIO: OK steps=13"
+t no_hint_ocr_still_passes test "${last12%% table=*}" = "SCENARIO: OK steps=15"
 # and a frame without the message is still not a pass, hint or no hint
 good_fixtures; f 07-b-to-a "сообщение"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last12b="$(run_scn "$tmp/out12b")"
@@ -394,7 +401,7 @@ good_fixtures
 # ---- 15: each side leaves and forgets the run's own room, on a pass, on a failure, and a cleanup error never changes the verdict ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/leave_fail" "$tmp/create_fail"
 last15="$(run_scn "$tmp/out15")"; dir15="$(ls -d "$tmp"/out15/scn-* | head -1)"
-t leave_pass_verdict test "${last15%% table=*}" = "SCENARIO: OK steps=13"
+t leave_pass_verdict test "${last15%% table=*}" = "SCENARIO: OK steps=15"
 t leave_pass_both_sides test "$(grep -c '^peer leave ' "$ev")" = 2
 t leave_only_the_run_room bash -c '! grep "^peer leave " "$0" | grep -qv " !room_x:stub.invalid$"' "$ev"
 t leave_before_logout bash -c 'grep -n "^peer leave\|^peer logout" "$0" | cut -d: -f2 | cut -d" " -f2 | tr "\n" " " | grep -q "^leave leave logout logout $"' "$ev"
@@ -406,7 +413,7 @@ t leave_fail_run_verdict test "${last15b%% table=*}" = "SCENARIO: FAIL step=rest
 t leave_fail_run_both_sides test "$(grep -c '^peer leave ' "$ev")" = 2
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; : >"$tmp/leave_fail"
 last15c="$(run_scn "$tmp/out15c")"; dir15c="$(ls -d "$tmp"/out15c/scn-* | head -1)"
-t leave_error_keeps_verdict test "${last15c%% table=*}" = "SCENARIO: OK steps=13"
+t leave_error_keeps_verdict test "${last15c%% table=*}" = "SCENARIO: OK steps=15"
 t leave_error_row_fail grep -q "^room_cleanup	FAIL" "$dir15c/cleanup.tsv"
 t leave_error_logged_in_log grep -q "cleanup: room not fully left" "$dir15c/scenario.log"
 t leave_error_masks_logins bash -c '! grep -rq "bc_lin_fixa" "$0" && grep -q "<L>" "$0/cleanup.tsv"' "$dir15c"
@@ -479,5 +486,35 @@ t syncing_forever_fails_login_a test "${last18b%% table=*}" = "SCENARIO: FAIL st
 t syncing_forever_names_state bash -c 'grep -q "^login_a	FAIL.*still first-sync spinner after [0-9]*s" "$0"' "$(ls -d "$tmp"/out18b/scn-*/steps.tsv | head -1)"
 t syncing_forever_password_once test "$(grep -o -F "$SECRET" "$tmp/stdin" | wc -l)" = 1
 good_fixtures; rm -f "$tmp"/fix/02-login-a-retry* "$tmp"/fix/02-login-a-sync* "$tmp"/fix/*.seen "$tmp/stdin"
+
+# ---- 19: the edit step: green, red when the edit replaces the next message, red when the edited text is not shown ----
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last19="$(run_scn "$tmp/out19")"; tbl19="$(ls -d "$tmp"/out19/scn-*/steps.tsv | head -1)"
+t edit_green test "${last19%% table=*}" = "SCENARIO: OK steps=15"
+t edit_rows_ok bash -c 'grep -q "^edit	OK" "$0" && grep -q "^next_after_edit	OK" "$0"' "$tbl19"
+t edit_opened_by_key_not_click bash -c 'awk "/^wtype/ && /Up/ {u=NR} /cursor set/ {c=NR} END {exit !(u > 0)}" "$0"' "$ev"
+t edit_peer_asked_for_ids test "$(grep -c '^peer ids ' "$ev")" = 2
+# red 1: the next message is sent as another edit (the app stayed in edit mode)
+: >"$ev"; touch "$tmp/next_replaces"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last19b="$(run_scn "$tmp/out19b")"
+t edit_replaces_next_red test "${last19b%% table=*}" = "SCENARIO: FAIL step=next_after_edit"
+t edit_replaces_next_reason bash -c 'grep -q "^next_after_edit	FAIL.*replaces an earlier message" "$0"' "$(ls -d "$tmp"/out19b/scn-*/steps.tsv | head -1)"
+rm -f "$tmp/next_replaces"
+# red 2: the edited text is not shown in A's chat
+f 08d-edit-a "to-edit-@RUN@ сообщение"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last19c="$(run_scn "$tmp/out19c")"
+t edit_text_missing_red test "${last19c%% table=*}" = "SCENARIO: FAIL step=edit"
+t edit_text_missing_reason bash -c 'grep -q "^edit	FAIL.*edited text is not shown" "$0"' "$(ls -d "$tmp"/out19c/scn-*/steps.tsv | head -1)"
+good_fixtures
+# red 3: the edit box does not hold the old text (only the appended text is in it)
+f 08c-edit-typed "сообщение v1"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last19d="$(run_scn "$tmp/out19d")"
+t edit_box_lacks_old_text_red test "${last19d%% table=*}" = "SCENARIO: FAIL step=edit"
+good_fixtures
+# red 4: the edit sent no new event
+: >"$ev"; touch "$tmp/ids_same"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last19e="$(run_scn "$tmp/out19e")"
+t edit_no_new_event_red test "${last19e%% table=*}" = "SCENARIO: FAIL step=edit"
+rm -f "$tmp/ids_same"
 
 fin

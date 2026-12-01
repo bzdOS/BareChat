@@ -287,6 +287,15 @@ def main(argv):
         print("peer rawevent %s room=%s present=%d type=%s" % ("ok" if hit else "FAIL", argv[1], len(hit),
                                                               hit[0].get("type") if hit else "-"))
         return 0 if hit else 1
+    if cmd == "redacted" and len(argv) >= 3:
+        try:
+            chunk = raw_messages(peer_u, a[peer_u], rooms[argv[1]])
+        except RuntimeError as ex:
+            print("peer redacted FAIL room=%s %s" % (argv[1], ex))
+            return 1
+        n = lib.redacted_from(chunk, lib.full_name(argv[2]))
+        print("peer redacted ok room=%s redacted_from_sender=%d" % (argv[1], n))
+        return 0
     if cmd == "react" and len(argv) >= 3:
         secs = int(argv[3]) if len(argv) > 3 else 60
         deadline = time.time() + secs

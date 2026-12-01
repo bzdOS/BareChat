@@ -241,6 +241,7 @@ dependencies = [
  "ruma-client-api",
  "ruma-common",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
