@@ -2188,7 +2188,51 @@ fn preview_event_from_delta(events: &[serde_json::Value]) -> Option<&serde_json:
             .rev()
             .find(|e| e.get("id").and_then(|v| v.as_str()) == Some(target));
     }
+    if is_replace_event(last) {
+        // An edit is not a message of its own: the previous non-edit,
+        // non-reaction event of the delta stands for the room. When there is
+        // none, only the edit remains, so it is shown with its new body (the
+        // Matrix fallback `body` carries a leading "* ").
+        if let Some(prev) = events
+            .iter()
+            .rev()
+            .find(|e| !is_replace_event(e) && e.get("event_type").and_then(|t| t.as_str()) != Some("m.reaction"))
+        {
+            return Some(prev);
+        }
+        return Some(last);
+    }
     Some(last)
+}
+
+/// True for an `m.replace` edit event (`content.m.relates_to.rel_type`).
+// Matrix spec (event replacements): an `m.replace` event is an edit of an
+// earlier event, not a message of its own, so it must not stand for the room.
+fn is_replace_event(e: &serde_json::Value) -> bool {
+    e.pointer("/content/m.relates_to/rel_type").and_then(|v| v.as_str()) == Some("m.replace")
+}
+
+/// The JSON stored as a room's `latest_event`: `ev` itself, except an edit,
+/// whose `body` is replaced by its `m.new_content` body (no leading "* ").
+fn preview_event_value(ev: &serde_json::Value) -> serde_json::Value {
+    let mut v = ev.clone();
+    if is_replace_event(ev) {
+        v["body"] = serde_json::json!(preview_body_of(ev));
+    }
+    v
+}
+
+/// The text a preview should show for `ev`: for an edit its `m.new_content`
+/// body, otherwise the event's own `body`.
+fn preview_body_of(ev: &serde_json::Value) -> String {
+    if is_replace_event(ev) {
+        if let Some(b) = ev.pointer("/content/m.new_content/body").and_then(|v| v.as_str()) {
+            return b.to_owned();
+        }
+        let b = ev.get("body").and_then(|v| v.as_str()).unwrap_or_default();
+        return b.strip_prefix("* ").unwrap_or(b).to_owned();
+    }
+    ev.get("body").and_then(|v| v.as_str()).unwrap_or_default().to_owned()
 }
 
 // ──────────────── space hierarchy helpers ────────────────
@@ -4938,7 +4982,7 @@ pub extern "C" fn barechat_sync(
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
-                                    room_json["latest_event"] = last.clone();
+                                    room_json["latest_event"] = preview_event_value(last);
                                     room_json["latest_event_time"] = serde_json::json!(last_ts);
                                 }
                             }
@@ -5310,7 +5354,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
-                                    room_json["latest_event"] = last.clone();
+                                    room_json["latest_event"] = preview_event_value(last);
                                     room_json["latest_event_time"] = serde_json::json!(last_ts);
                                 }
                             }
@@ -16884,6 +16928,34 @@ mod sync_truncation_ffi_tests {
     }
 }
 
+/// Matrix spec (client-server, default push rules): `m.notice` messages are
+/// don't-notify (`.m.rule.suppress_notices`), edits (`m.replace`) and
+/// annotations (`m.reaction`) are relations to an existing event, not new
+/// messages, and redactions notify nobody. Generic Matrix behaviour only.
+///
+/// Whether one event may raise the unread fallback count: only a
+/// `m.room.message` that is neither `m.notice` nor an `m.replace` edit,
+/// `m.room.encrypted` and `m.sticker`. Reactions, redactions, edits, notices,
+/// redacted events and every other type do not. An event without an
+/// `event_type` (legacy slice shape) counts.
+fn counts_as_unread(e: &serde_json::Value) -> bool {
+    if e.get("redacted").and_then(|v| v.as_bool()) == Some(true) {
+        return false;
+    }
+    match e.get("event_type").and_then(|t| t.as_str()) {
+        None => true,
+        Some("m.room.encrypted") | Some("m.sticker") => true,
+        Some("m.room.message") => {
+            let mt = e
+                .get("message_type")
+                .and_then(|v| v.as_str())
+                .or_else(|| e.pointer("/content/msgtype").and_then(|v| v.as_str()));
+            mt != Some("m.notice") && !is_replace_event(e)
+        }
+        Some(_) => false,
+    }
+}
+
 /// Count unread events from a timeline slice.
 ///
 /// Pure helper for the unread-count fallback: when matrix-sdk returns 0
@@ -16906,7 +16978,13 @@ pub fn count_unread_from_events(
     events[start..]
         .iter()
         .filter(|e| {
-            e.get("sender").and_then(|s| s.as_str()).map(|s| s != self_id).unwrap_or(true)
+            let from_other = e
+                .get("sender_id")
+                .or_else(|| e.get("sender"))
+                .and_then(|s| s.as_str())
+                .map(|s| s != self_id)
+                .unwrap_or(true);
+            from_other && counts_as_unread(e)
         })
         .count() as u64
 }
@@ -18159,13 +18237,18 @@ mod revoked_token_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(serve_revoked(listener));
-        let dir = std::env::temp_dir().join(format!("bc_revoked_{tag}"));
+        // Per-process dir: a fixed name let two concurrent `cargo test` runs
+        // (other agents/CI jobs on one host) delete each other's sqlite store.
+        let dir = std::env::temp_dir().join(format!("bc_revoked_{}_{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let client = Client::builder()
             .homeserver_url(&url)
             .sqlite_store(&dir, None)
             .handle_refresh_tokens()
+            // The mock listens on 127.0.0.1; a proxy taken from http_proxy /
+            // https_proxy in the environment would swallow the request.
+            .http_client(reqwest::Client::builder().no_proxy().build().unwrap())
             .build().await.unwrap();
         client.restore_session(matrix_sdk::authentication::matrix::MatrixSession {
             meta: SessionMeta {
@@ -18184,6 +18267,7 @@ mod revoked_token_tests {
         ).await.expect("sync_once timed out");
         let err = res.expect_err("revoked token must fail the sync");
         server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
         let loop_breaks = error_kind_ends_session(err.client_api_error_kind());
         let listener_flags = match rx.try_recv() {
             Ok(change) => session_change_ends_session(&change),
@@ -18228,5 +18312,68 @@ mod null_handle_tests {
             assert!(text.contains("null client handle"), "{text}");
             barechat_free_string(p);
         }
+    }
+}
+
+#[cfg(test)]
+mod unread_preview_filter_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn msg(id: &str, sender: &str, mt: &str) -> serde_json::Value {
+        json!({"id": id, "sender_id": sender, "event_type": "m.room.message",
+               "message_type": mt, "body": id, "redacted": false,
+               "content": {"msgtype": mt, "body": id}})
+    }
+    fn edit(id: &str, sender: &str, target: &str, new_body: &str) -> serde_json::Value {
+        json!({"id": id, "sender_id": sender, "event_type": "m.room.message",
+               "message_type": "m.text", "body": format!("* {new_body}"), "redacted": false,
+               "content": {"msgtype": "m.text", "body": format!("* {new_body}"),
+                 "m.new_content": {"msgtype": "m.text", "body": new_body},
+                 "m.relates_to": {"rel_type": "m.replace", "event_id": target}}})
+    }
+
+    #[test]
+    fn unread_counts_normal_message() {
+        assert_eq!(count_unread_from_events(&[msg("$a", "@b:x", "m.text")], "@me:x", None), 1);
+    }
+    #[test]
+    fn unread_skips_notice() {
+        assert_eq!(count_unread_from_events(&[msg("$a", "@b:x", "m.notice")], "@me:x", None), 0);
+    }
+    #[test]
+    fn unread_skips_edit_reaction_redaction_and_own() {
+        let ev = vec![
+            edit("$e", "@b:x", "$a", "new"),
+            json!({"id": "$r", "sender_id": "@b:x", "event_type": "m.reaction", "content": {}}),
+            json!({"id": "$d", "sender_id": "@b:x", "event_type": "m.room.redaction", "content": {}}),
+            msg("$m", "@me:x", "m.text"),
+        ];
+        assert_eq!(count_unread_from_events(&ev, "@me:x", None), 0);
+    }
+    #[test]
+    fn unread_counts_encrypted_and_sticker() {
+        let ev = vec![
+            json!({"id": "$1", "sender_id": "@b:x", "event_type": "m.room.encrypted"}),
+            json!({"id": "$2", "sender_id": "@b:x", "event_type": "m.sticker"}),
+        ];
+        assert_eq!(count_unread_from_events(&ev, "@me:x", None), 2);
+    }
+    #[test]
+    fn preview_skips_edit_to_previous_event() {
+        let ev = vec![msg("$a", "@b:x", "m.text"), edit("$e", "@b:x", "$a", "new")];
+        assert_eq!(preview_event_from_delta(&ev).unwrap()["id"], "$a");
+    }
+    #[test]
+    fn preview_only_edit_uses_new_content_without_star() {
+        let ev = vec![edit("$e", "@b:x", "$a", "new text")];
+        let p = preview_event_from_delta(&ev).unwrap();
+        assert_eq!(p["id"], "$e");
+        assert_eq!(preview_event_value(p)["body"], "new text");
+    }
+    #[test]
+    fn preview_plain_message_unchanged() {
+        let ev = vec![msg("$a", "@b:x", "m.text")];
+        assert_eq!(preview_event_value(preview_event_from_delta(&ev).unwrap())["body"], "$a");
     }
 }
