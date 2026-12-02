@@ -25,8 +25,10 @@
 #   `... undecryptable=1 utd_events=$id`;
 #   rc 0 ok, 1 not ok, 2 usage.
 # sideEffects: runs the console client (HTTP to the homeserver, per-user
-#   store under SCENARIO_DIR/peer-store); setup creates one encrypted room,
-#   newroom another (both invite the phone user); writes
+#   store under SCENARIO_DIR/peer-store); setup prunes the bc_and rooms of
+#   past runs (its own short-lived login: kicks the phone and third users
+#   out, then leaves) before creating one encrypted room, newroom another
+#   (both invite the phone user); writes
 #   SCENARIO_DIR/rooms.json (room ids only, no secrets).
 # END_SCENARIO_PEER
 
@@ -162,6 +164,78 @@ def rooms_path():
     return os.path.join(env("SCENARIO_DIR"), "rooms.json")
 
 
+# purpose: Kick-and-leave every previous bc_and room the peer is still joined
+#   to, so the phone's room list does not grow run over run (a long list ends
+#   up clipping the enc row below the screen and preview_after_restart never
+#   sees it). The phone itself never logs in from the host, so its membership
+#   is removed server-side: the peer created the rooms (power 100 vs 0) and
+#   kicks the phone and third users, then leaves itself. Rooms are matched by
+#   the bc_and name prefix the scenario owns; keep_ids (the current run's
+#   rooms) are never touched. `call` is injectable for tests.
+# input: peer account user/password, the peer's domain (after its @), room
+#   ids to keep, localparts to kick, optional fake call(method, path, body,
+#   token=None) returning parsed JSON.
+# output: (pruned, failed) room counts; raises RuntimeError without secrets.
+def prune_created_rooms(user, pw, domain, keep_ids, target_localparts, call=None):
+    import urllib.parse
+    import urllib.request
+    if call is None:
+        base = env("STAND_HOMESERVER").rstrip("/") + "/_matrix/client/v3"
+        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+        def call(method, path, body=None, token=None):
+            h = {"Content-Type": "application/json"}
+            if token:
+                h["Authorization"] = "Bearer " + token
+            rq = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                        headers=h, method=method)
+            with op.open(rq, timeout=60) as r:
+                return json.loads(r.read().decode() or "{}")
+
+    try:
+        tok = call("POST", "/login", {"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+                                       "password": pw, "initial_device_display_name": "scenario-prune"})["access_token"]
+    except Exception as ex:
+        raise RuntimeError("prune login failed: %s" % type(ex).__name__)
+    pruned, failed = 0, 0
+    try:
+        sync = call("GET", "/sync", token=tok)
+        join = ((sync.get("rooms") or {}).get("join")) or {}
+        targets = ["@%s:%s" % (lp.strip(), domain) for lp in target_localparts if lp and lp.strip()]
+        for rid in sorted(join):
+            if rid in set(keep_ids):
+                continue
+            name = ""
+            for ev in ((join[rid] or {}).get("state") or {}).get("events") or []:
+                if ev.get("type") == "m.room.name":
+                    name = (ev.get("content") or {}).get("name") or ""
+            if not name.startswith("bc_and "):
+                continue
+            bad = False
+            for mxid in targets:
+                try:
+                    call("POST", "/rooms/%s/kick" % urllib.parse.quote(rid, safe=""),
+                         {"user_id": mxid}, token=tok)
+                except Exception:
+                    bad = True
+            try:
+                call("POST", "/rooms/%s/leave" % urllib.parse.quote(rid, safe=""), {}, token=tok)
+            except Exception:
+                bad = True
+            if bad:
+                failed += 1
+            else:
+                pruned += 1
+        return pruned, failed
+    except Exception as ex:
+        raise RuntimeError("prune failed: %s" % type(ex).__name__)
+    finally:
+        try:
+            call("POST", "/logout", {}, token=tok)
+        except Exception:
+            pass
+
+
 def main(argv):
     if not argv:
         print("usage: peer.py setup | wait ROOM SENDER TEXT [SECS] | reply ROOM TEXT", file=sys.stderr)
@@ -187,6 +261,21 @@ def main(argv):
             print("peer setup failed: login: %s" % me.get("error"))
             return 1
         domain = uid.split(":", 1)[1]
+        # A fresh console client uploads its device keys only when it syncs; without this the
+        # phone's first encrypted send cannot find a peer device and never shares the room key.
+        sy = console(peer_u, a[peer_u], ["sync"], peer_u)
+        if not sy.get("ok"):
+            print("peer setup failed: sync: %s" % sy.get("error"))
+            return 1
+        # Rooms of past runs are kicked-and-left before the new room exists, so
+        # the phone's list does not grow run over run. Hygiene only: a failed
+        # prune is visible, never fatal for the run.
+        try:
+            pruned, failed = prune_created_rooms(peer_u, a[peer_u], domain, [],
+                                                 (phone_u, os.environ.get("SCENARIO_THIRD", "")))
+            print("peer setup prune rooms=%d failed=%d" % (pruned, failed))
+        except RuntimeError as ex:
+            print("peer setup prune failed: %s" % ex)
         for key, enc in (("enc", True),):
             args = ["create-room", "bc_and %s %s" % (key, stamp)] + (["--encrypt"] if enc else [])
             r = console(peer_u, a[peer_u], args, peer_u)
@@ -310,6 +399,17 @@ def main(argv):
         return 0 if n else 1
     if cmd == "reply" and len(argv) >= 3:
         r = console(peer_u, a[peer_u], ["send", rooms[argv[1]], argv[2]], peer_u)
+        if r.get("ok") and r.get("queued"):
+            # Queued sends are only flushed by the next console call (timeline respawns the
+            # send tasks); flush now and report ok only with the real event id.
+            tl = console(peer_u, a[peer_u], ["timeline", rooms[argv[1]], "30"], peer_u)
+            hit = [e for e in tl.get("events", [])
+                   if e.get("sender", "").startswith("@" + peer_u + ":") and e.get("body") == argv[2]
+                   and e.get("event_id", "").startswith("$")]
+            if not hit:
+                print("peer reply FAIL room=%s event_id=- reason=queued, not confirmed" % argv[1])
+                return 1
+            r = {"ok": True, "event_id": hit[0]["event_id"]}
         print("peer reply %s room=%s event_id=%s" % ("ok" if r.get("ok") else "FAIL", argv[1], r.get("event_id", "-")))
         return 0 if r.get("ok") else 1
     print("peer: bad arguments", file=sys.stderr)

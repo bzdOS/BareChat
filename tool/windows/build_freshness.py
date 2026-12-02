@@ -12,7 +12,8 @@
 #   wrong witness; the Rust core dll alone is no witness of the app at all
 #   (it is copied with the source timestamp, so its mtime says nothing about
 #   this run). The verdict is: the exe exists AND the exe or the Dart payload
-#   was written since the run started.
+#   was written since the run started; a relinked exe additionally needs a
+#   written Dart payload and an app.so that is not stale (half-built bundle).
 # input: mtimes of the bundle files (UTC), the run start (UTC)
 # output: (ok, fresh names, reason)
 # sideEffects: none
@@ -25,6 +26,7 @@ from datetime import datetime, timedelta
 EXE = "barechat.exe"
 # Written when Dart code changed: AOT snapshot (Release), kernel blob (Debug).
 DART_PAYLOAD = ("data/app.so", "data/flutter_assets/kernel_blob.bin")
+APP_SO = "data/app.so"
 WITNESSES = (EXE,) + DART_PAYLOAD
 SLACK_SECONDS = 2   # FAT/exFAT keep mtimes at 2 s granularity
 
@@ -41,15 +43,28 @@ SLACK_SECONDS = 2   # FAT/exFAT keep mtimes at 2 s granularity
 #   - a file other than WITNESSES (the core dll) never makes a run fresh
 # tags: [computation]
 # usedBy: [guest_build]
-def judge(mtimes, run_start, slack=SLACK_SECONDS):
+def judge(mtimes, run_start, slack=SLACK_SECONDS, allow_up_to_date=False):
     if mtimes.get(EXE) is None:
         return False, [], f"{EXE} is missing from the bundle"
     floor = run_start - timedelta(seconds=slack)
     fresh = [n for n in WITNESSES
              if mtimes.get(n) is not None and mtimes[n] >= floor]
     if not fresh:
+        if allow_up_to_date:
+            return True, [], "up to date: bundle untouched (allowed)"
         return False, [], ("nothing rebuilt: none of " + ", ".join(WITNESSES)
                            + " was written since the run started")
+    if EXE in fresh:
+        so = mtimes.get(APP_SO)
+        if so is not None and APP_SO not in fresh:
+            age = int((run_start - so).total_seconds())
+            return False, fresh, (f"half-built bundle: {EXE} was relinked but "
+                                  f"{APP_SO} is untouched, {age} s older than "
+                                  f"run start (mtime {so.isoformat()}, run "
+                                  f"start {run_start.isoformat()})")
+        if not any(n in fresh for n in DART_PAYLOAD):
+            return False, fresh, (f"half-built bundle: {EXE} was relinked but "
+                                  f"{APP_SO} is absent")
     return True, fresh, "fresh: " + ", ".join(fresh)
 # END_JUDGE
 

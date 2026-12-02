@@ -33,6 +33,7 @@ import 'package:barechat/l10n/l10n_en.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -89,9 +90,9 @@ void main() {
   // `.last`: in English the app bar's title and this screen's own heading
   // carry the same sentence ("Sign in to BareChat"), so a bare text finder
   // would match both and measure whichever came first.
-  final wordmark = find.byKey(const ValueKey('login_logo'));
-  final homeserverField = find.byKey(const ValueKey('login_homeserver_field'));
-  final usernameField = find.byKey(const ValueKey('login_username_field'));
+  final wordmark = find.byKey(LoginKeys.logo);
+  final homeserverField = find.byKey(LoginKeys.homeserver);
+  final usernameField = find.byKey(LoginKeys.username);
 
   testWidgets('with the keyboard up, the wordmark and heading are whole', (
     tester,

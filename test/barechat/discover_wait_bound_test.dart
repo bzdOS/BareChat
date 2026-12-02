@@ -23,6 +23,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 /// An address that never identifies itself: the shape of an unreachable host
 /// or a request that never completed. It resolves to nothing, ever.
@@ -74,7 +75,7 @@ void main() {
     // The button sits below the fold at this size, and a tap that misses is a
     // tap that never happened — which would make this test pass for the wrong
     // reason. Scroll it in first.
-    final buttonFinder = find.byKey(const ValueKey('login_sign_in_button'));
+    final buttonFinder = find.byKey(LoginKeys.signIn);
     await tester.ensureVisible(buttonFinder);
     await tester.pumpAndSettle();
     final button = tester.widget<ButtonStyleButton>(buttonFinder);

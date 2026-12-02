@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   setUpAll(() async {
@@ -55,7 +56,7 @@ void main() {
   ) async {
     await pumpBubble(t, ev(name: 'Alice'));
     final text = t.getRect(find.text('hi'));
-    final time = t.getRect(find.byKey(const ValueKey('bc-timestamp-text')));
+    final time = t.getRect(find.byKey(ChatKeys.bcTimestampText));
     final surface = t.getRect(
       find.byWidgetPredicate(
         (w) =>
@@ -106,7 +107,7 @@ void main() {
     testWidgets('tap ${dy.abs()}dp ${dy < 0 ? 'above' : 'below'} the time line '
         'reaches the time handler', (t) async {
       await pumpBubble(t, ev(name: 'Alice'));
-      final c = t.getCenter(find.byKey(const ValueKey('bc-timestamp-text')));
+      final c = t.getCenter(find.byKey(ChatKeys.bcTimestampText));
       expect(find.byType(SnackBar), findsNothing);
       await t.tapAt(c + Offset(0, dy));
       await t.pump();

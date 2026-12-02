@@ -86,8 +86,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
   void initState() {
     super.initState();
     _nameCtrl.addListener(_onNameChanged);
-    _syncSub = _backend.onSync.listen((_) {
-      if (mounted) setState(() => _syncSucceeded = true);
+    _syncSub = _backend.onSync.listen((r) {
+      // Local re-emissions carry an empty nextBatch; only a server sync counts.
+      if (mounted && r.nextBatch.isNotEmpty) {
+        setState(() => _syncSucceeded = true);
+      }
     });
     _load();
     _loadCustomFields();

@@ -108,6 +108,29 @@ class BuildEnvironment {
   }
 }
 
+/// Cargo flags that already select which targets are built.
+const _targetSelectionFlags = {
+  '--lib',
+  '--bins',
+  '--bin',
+  '--examples',
+  '--example',
+  '--tests',
+  '--test',
+  '--benches',
+  '--bench',
+  '--all-targets',
+};
+
+/// Returns [extraArgs] with `--lib` prepended unless the user's flags already
+/// select targets. Without it `cargo build -p <crate>` also compiles every
+/// bin target of the package, which the plugin never loads.
+List<String> cargoTargetSelectionArgs(List<String> extraArgs) {
+  final selects = extraArgs.any((a) =>
+      _targetSelectionFlags.contains(a.split('=').first));
+  return selects ? extraArgs : ['--lib', ...extraArgs];
+}
+
 class RustBuilder {
   final Target target;
   final BuildEnvironment environment;
@@ -153,7 +176,7 @@ class RustBuilder {
         (target.android == null && environment.glibcVersion != null)
             ? 'zigbuild'
             : 'build',
-        ...extraArgs,
+        ...cargoTargetSelectionArgs(extraArgs),
         '--manifest-path',
         manifestPath,
         '-p',

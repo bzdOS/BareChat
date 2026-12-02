@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   setUpAll(() async {
@@ -82,7 +83,7 @@ void main() {
     await tester.pumpWidget(bubble(encrypted: true, outgoing: true));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('x_tick_delivered')), findsOneWidget);
+    expect(find.byKey(ChatKeys.xTickDelivered), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Доставлено собеседнику')), findsOneWidget);
     expect(find.textContaining('Доставлено'), findsNothing);
     handle.dispose();

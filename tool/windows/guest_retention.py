@@ -6,11 +6,15 @@
 # START_GUEST_RETENTION_MODULE
 # MODULE: guest_retention.py
 # purpose: Keep only the latest build material on the guest: list, and with
-#   --apply delete, the other top-level C:\bc-* directories and the
-#   Temp\bc-guest\input* leftovers.
+#   --apply delete, the other top-level C:\bc-* directories, the
+#   Temp\bc-guest\input* leftovers, and old per-source-id cores under
+#   C:\bc-store\core\<target> (the newest STORE_KEEP per target stay;
+#   C:\bc-store itself is never deleted).
 # intent: Dry run by default. Deletion goes by exact paths taken from the same
 #   list, never by a mask, and every path is checked against the allowed
-#   roots and the keep list right before it is deleted.
+#   roots and the keep list right before it is deleted. The only path class
+#   ever deleted inside the protected C:\bc-store is exactly
+#   C:\bc-store\core\<target>\<id> (two segments under the store root).
 # input:
 #   [--candidate NAME ...]  directory names under C:\ kept as the current candidate
 #   [--keep NAME ...]       directory names kept because latest refers to them
@@ -62,6 +66,11 @@ BUILD_ROOT = "C:\\"
 BUILD_PREFIX = "bc-"
 TEMP_ROOT = "C:\\Windows\\Temp\\bc-guest"
 TEMP_PREFIX = "input"
+STORE_ROOT = "C:\\bc-store\\core"
+# Old per-source-id cores are the only thing ever deleted inside C:\bc-store:
+# every run pushes its own core fresh, so the newest STORE_KEEP per target is
+# generous headroom and the store stops growing without bound.
+STORE_KEEP = 3
 
 LIST_SCRIPT = r"""
 $ErrorActionPreference = 'Continue'
@@ -77,6 +86,8 @@ Get-ChildItem -Path 'C:\Windows\Temp\bc-guest\input*' -Force -ErrorAction Silent
     if ($_.PSIsContainer) { $n = Sz $_.FullName } else { $n = [int64]$_.Length }
     'ITEM|' + $_.FullName + '|' + $n
   }
+Get-ChildItem -Path 'C:\bc-store\core\*\*' -Directory -Force -ErrorAction SilentlyContinue |
+  ForEach-Object { 'STOREITEM|' + $_.FullName + '|' + (Sz $_.FullName) + '|' + $_.LastWriteTime.ToString('s') }
 """
 
 DELETE_SCRIPT = r"""
@@ -166,6 +177,8 @@ def allowed(path):
 
 def check_deletable(path, keep):
     """Raise unless path may be deleted."""
+    if is_store_core(path):
+        return  # the only deletion carved out of the protected C:\\bc-store
     if is_protected(path):
         raise G.GuestError(f"refusing {path}: protected")
     if not allowed(path):
@@ -181,12 +194,37 @@ def select(items, keep):
 
 
 def parse_listing(text):
-    out = []
+    out, store = [], []
     for line in text.splitlines():
         if line.startswith("ITEM|"):
             _, path, size = line.strip().split("|", 2)
             out.append((path, int(size)))
-    return out
+        elif line.startswith("STOREITEM|"):
+            _, path, size, mtime = line.strip().split("|", 3)
+            store.append((path, int(size), mtime))
+    return out, store
+
+
+def is_store_core(path):
+    """True for exactly C:\\bc-store\\core\\<target>\\<id>: two segments under
+    the store root, nothing deeper. Anything else inside C:\\bc-store stays."""
+    parts = _norm(path).split("\\")
+    return len(parts) == 5 and "\\".join(parts[:3]) == _norm(STORE_ROOT)
+
+
+def select_store(store, keep=STORE_KEEP):
+    """store: [(path, size, mtime)] -> [(path, size)] old per-target source-id
+    dirs, oldest first; the newest `keep` per target stay."""
+    by_target = {}
+    for path, size, mtime in store:
+        parts = path.rstrip("\\").split("\\")
+        by_target.setdefault(parts[-2].lower(), []).append(
+            (mtime, parts[-1].lower(), path, size))
+    todo = []
+    for lst in by_target.values():
+        lst.sort(reverse=True)
+        todo.extend((path, size) for _, _, path, size in lst[keep:])
+    return todo
 
 
 def is_sharing_violation(why):
@@ -248,7 +286,8 @@ def main(argv=None):
         rc, text = run_ps(LIST_SCRIPT, timeout=600)
         if rc != 0:
             raise G.GuestError(f"listing failed rc={rc}: {text[-200:]}")
-        todo = select(parse_listing(text), keep)
+        items, store_items = parse_listing(text)
+        todo = select(items, keep) + select_store(store_items)
         total = sum(s for _, s in todo)
         if not args.apply:
             for p, s in todo:

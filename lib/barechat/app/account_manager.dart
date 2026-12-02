@@ -28,6 +28,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
+import 'package:barechat/barechat/app/push_usecase.dart' show resolveBackgroundDbPath;
 import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -239,8 +240,20 @@ class AccountManager extends ChangeNotifier {
     _pendingHandoffUserId = null;
     final db = BareChatBackend().dbPath ?? await _dbFor(userId);
     if (_accounts.any((a) => a.userId == userId)) {
-      final existing = _accounts.firstWhere((a) => a.userId == userId);
-      _activeIndex = _accounts.indexWhere((a) => a.userId == userId);
+      final existingIndex = _accounts.indexWhere((a) => a.userId == userId);
+      final existing = _accounts[existingIndex];
+      _activeIndex = existingIndex;
+      // The same user signed in again at a DIFFERENT homeserver address: the
+      // record must follow the login, or the app keeps contacting the old
+      // (possibly dead) address on every start and for the background
+      // session. The store path stays the account's own.
+      if (homeserver.isNotEmpty && homeserver != existing.homeserver) {
+        _accounts[existingIndex] = Account(
+          userId: existing.userId,
+          homeserver: homeserver,
+          dbPath: existing.dbPath,
+        );
+      }
       await _persist();
       // Re-login of an ALREADY-registered account. [beginAddAccount] pointed
       // the singleton at a brand-new `barechat_new_<micros>.db`; this branch
@@ -277,7 +290,7 @@ class AccountManager extends ChangeNotifier {
     // (if any) keeps syncing/notifying in the background instead of going
     // dark — mirrors [switchTo]'s handoff below.
     if (handoffUserId != null && handoffUserId != userId) {
-      unawaited(_startBackgroundSessionForUserId(handoffUserId));
+      unawaited(_startBackgroundSessionAfterFirstSync(handoffUserId));
     }
     // REQ-AUTH-004/REQ-PUSH-008: give this brand-new account its own
     // UnifiedPush instance right away too — see [load]'s matching call for
@@ -425,6 +438,25 @@ class AccountManager extends ChangeNotifier {
     return null;
   }
 
+  /// Hand-off for [addAccount]: opening the displaced account's store is a
+  /// synchronous native call on the UI isolate (BackgroundAccountSession.start
+  /// -> backend.init -> barechat_init), so doing it while the new account is
+  /// still logging in stalls that login whenever the old account's server is
+  /// unreachable. Wait for the new account's first sync (bounded) and only
+  /// then open the old store; the old account loses at most that long of
+  /// background sync.
+  Future<void> _startBackgroundSessionAfterFirstSync(String userId) async {
+    final backend = BareChatBackend();
+    if (!backend.hasSynced) {
+      try {
+        await backend.onSync.first.timeout(const Duration(seconds: 20));
+      } catch (_) {
+        // No first sync in time: start anyway, as before.
+      }
+    }
+    await _startBackgroundSessionForUserId(userId);
+  }
+
   Future<void> _startBackgroundSessionForUserId(String userId) async {
     if (_background.containsKey(userId)) return; // already running
     final account = _findByUserId(userId);
@@ -484,4 +516,25 @@ class AccountManager extends ChangeNotifier {
     );
     await p.setInt(_keyActive, _activeIndex);
   }
+}
+
+// START_STARTUP_DB_PATH
+/// purpose: Choose which account's database the app opens at startup.
+// END_STARTUP_DB_PATH
+
+/// purpose: Pick the db the app must open at startup: the persisted active
+/// account's own store (the first account is `barechat.db`, an added one its
+/// `barechat_new_<ts>.db`), reusing [resolveBackgroundDbPath]'s prefs
+/// mapping. If that store is missing on disk, logs it and falls back to
+/// `barechat.db` instead of failing.
+Future<String> resolveStartupDbPath(String docsDirPath) async {
+  final primary = '$docsDirPath/barechat.db';
+  final chosen = await resolveBackgroundDbPath(docsDirPath);
+  if (chosen == primary) return primary;
+  if (FileSystemEntity.typeSync(chosen) == FileSystemEntityType.notFound) {
+    debugPrint('AccountManager: active account store $chosen missing, '
+        'falling back to $primary');
+    return primary;
+  }
+  return chosen;
 }

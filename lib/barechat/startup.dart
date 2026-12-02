@@ -2,7 +2,15 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_STARTUP
+/// purpose: Start-up step helpers: a per-step timeout and the mapping from any start-up failure to the error screen.
+// END_STARTUP
+
 import 'dart:async';
+
+import 'package:barechat/barechat/app/store_key_service.dart';
+import 'package:barechat/barechat/startup_error_app.dart';
+import 'package:flutter/widgets.dart';
 
 /// Named, injectable timeout for the startup await chain so unit tests can
 /// exercise the timeout path with a short duration instead of the real
@@ -26,3 +34,29 @@ Future<T> startupStep<T>(
 // input: none. output: Duration. sideEffects: none.
 const Duration appInitStepTimeout = Duration(seconds: 90);
 // END_APP_INIT_STEP_TIMEOUT
+
+/// purpose: Error screen for any exception thrown during start-up. A store-key
+/// failure gets its specific message; a timeout and every other exception get
+/// the generic screen, so the splash never stays up forever.
+Widget startupErrorFor(Object error, VoidCallback onRetry) {
+  if (error is StoreKeyUnavailableException) {
+    return StartupErrorApp(onRetry: onRetry, storeKeyUnavailable: true);
+  }
+  return StartupErrorApp(onRetry: onRetry);
+}
+
+/// purpose: Run start-up [steps] in order; on any exception return the error
+/// screen to show, otherwise null.
+Future<Widget?> runStartupSteps(
+  List<Future<void> Function()> steps,
+  VoidCallback onRetry,
+) async {
+  try {
+    for (final step in steps) {
+      await step();
+    }
+  } catch (e) {
+    return startupErrorFor(e, onRetry);
+  }
+  return null;
+}

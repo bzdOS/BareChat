@@ -20,6 +20,7 @@ import 'package:barechat/l10n/l10n_ru.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
 
 /// The message map of the Russian .arb: top-level keys, minus the `@@`
 /// metadata gen-l10n reads.
@@ -244,7 +245,7 @@ void main() {
   Color? _tint(WidgetTester tester) {
     final decoration = tester
         .widget<AnimatedContainer>(
-          find.byKey(const ValueKey('bc_chat_list_item_highlight_container')),
+          find.byKey(ChatlistKeys.bcChatListItemHighlightContainer),
         )
         .decoration;
     return (decoration as BoxDecoration?)?.color;

@@ -7,6 +7,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,7 +59,7 @@ void main() {
         reason: '$key too wide: $rect',
       );
     }
-    expect(find.byKey(const ValueKey('login_sign_in_button')), findsOneWidget);
+    expect(find.byKey(LoginKeys.signIn), findsOneWidget);
   });
 
   testWidgets('landscape 800: every field <= 480 wide and Sign in in tree', (
@@ -79,7 +80,7 @@ void main() {
         reason: '$key too wide: $rect',
       );
     }
-    expect(find.byKey(const ValueKey('login_sign_in_button')), findsOneWidget);
+    expect(find.byKey(LoginKeys.signIn), findsOneWidget);
   });
 
   testWidgets('portrait 360 with keyboard: Sign in in tree and on screen', (
@@ -91,7 +92,7 @@ void main() {
       keyboardUp: true,
       keyboardLogical: 260.0,
     );
-    final button = find.byKey(const ValueKey('login_sign_in_button'));
+    final button = find.byKey(LoginKeys.signIn);
     expect(button, findsOneWidget);
     // The button must be reachable (in tree); scroll if needed.
     final scroller = find.ancestor(

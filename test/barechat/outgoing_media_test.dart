@@ -11,6 +11,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 Uint8List _jpegWithGps() {
   final image = img.Image(width: 6, height: 6);
@@ -84,7 +85,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Remove metadata'), findsOneWidget);
-    final sw = find.byKey(const ValueKey('remove-metadata-toggle'));
+    final sw = find.byKey(ChatKeys.removeMetadataToggle);
     expect(tester.widget<SwitchListTile>(sw).value, isFalse);
     await tester.tap(sw);
     await tester.pumpAndSettle();

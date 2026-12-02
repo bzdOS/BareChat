@@ -37,7 +37,7 @@ import 'package:go_router/go_router.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:intl/intl.dart' as intl;
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:url_launcher/url_launcher.dart';
 
 /// Build a matrix.to permalink for a room, or (when [eventId] is given) a
@@ -1562,14 +1562,22 @@ class BCMessageBubble extends StatelessWidget {
                                           Flexible(
                                             child: RichText(
                                               text: TextSpan(
-                                                children: _linkifyWithEmoji(
-                                                  displayBody,
-                                                  _bodyStyle(
-                                                    theme,
-                                                    displayBody,
-                                                  ),
-                                                  context,
-                                                ),
+                                                children: hasFormatted
+                                                    ? parseHtmlToStyled(
+                                                        event.formattedBody!,
+                                                        _bodyStyle(
+                                                          theme,
+                                                          displayBody,
+                                                        ),
+                                                      )
+                                                    : _linkifyWithEmoji(
+                                                        displayBody,
+                                                        _bodyStyle(
+                                                          theme,
+                                                          displayBody,
+                                                        ),
+                                                        context,
+                                                      ),
                                               ),
                                             ),
                                           ),
@@ -2258,15 +2266,13 @@ class BCMessageBubble extends StatelessWidget {
                                                             alwaysShowTimestamp
                                                             ? 1
                                                             : 0,
-                                                        child: Text(
+                                                        child: withSemanticsId(ChatIds.bcTimestampText, Text(
                                                           timeStr,
                                                           // REQ-L10N-003/REQ-SMALL-003: stable key
                                                           // so tests can target this specific
                                                           // (locale-sensitive) label without a
                                                           // fragile text-content heuristic.
-                                                          key: const ValueKey(
-                                                            'bc-timestamp-text',
-                                                          ),
+                                                          key: ChatKeys.bcTimestampText,
                                                           style: TextStyle(
                                                             fontSize: 11,
                                                             // REQ-THEME-037/B4: the footer caption
@@ -2286,7 +2292,7 @@ class BCMessageBubble extends StatelessWidget {
                                                                       .colorScheme
                                                                       .onSurfaceVariant,
                                                           ),
-                                                        ),
+                                                        )),
                                                       ),
                                                     ),
                                                     if (selected)
@@ -2403,8 +2409,8 @@ class BCMessageBubble extends StatelessWidget {
                                                     'This message was edited at $editTimeTooltip')
                                               : (l10n?.chatViewEditedTooltip ??
                                                     'This message was edited'),
-                                          child: InkWell(
-                                            key: const ValueKey('x_edit_history_open'),
+                                          child: Semantics(identifier: ChatIds.xEditHistoryOpen, child: InkWell(
+                                            key: ChatKeys.xEditHistoryOpen,
                                             onTap: event.editHistory.isEmpty
                                                 ? null
                                                 : () => showEditHistoryDialog(context, event),
@@ -2431,7 +2437,7 @@ class BCMessageBubble extends StatelessWidget {
                                                     .onSurfaceVariant,
                                               ),
                                             ),
-                                          )),
+                                          ))),
                                         ),
                                       ],
                                       if (searchHighlight != null &&
@@ -2663,7 +2669,7 @@ class BCMessageBubble extends StatelessWidget {
             for (final pair in previewPairs)
               if (pair.og != null)
                 Stack(
-                  key: ValueKey('bc-url-preview-stack-${pair.url}'),
+                  key: ChatKeys.urlPreviewStack(pair.url),
                   children: [
                     BCUrlPreview(
                       data: pair.og!,
@@ -9230,13 +9236,13 @@ class _StatusIcon extends StatelessWidget {
       final label =
           l10n?.chatViewDeletedBySenderLabel ??
           'The sender deleted this on their side';
-      return Icon(
+      return withSemanticsId(ChatIds.xTickDeleted, Icon(
         Icons.close,
-        key: const ValueKey('x_tick_deleted'),
+        key: ChatKeys.xTickDeleted,
         size: 12,
         semanticLabel: label,
         color: theme.colorScheme.error,
-      );
+      ));
     }
     switch (status) {
       case BCEventStatus.sending:
@@ -9256,18 +9262,18 @@ class _StatusIcon extends StatelessWidget {
         );
       case BCEventStatus.sent:
         if (delivery == BCDeliveryState.sent) {
-          return Icon(
+          return withSemanticsId(ChatIds.xTickSent, Icon(
             Icons.check,
-            key: const ValueKey('x_tick_sent'),
+            key: ChatKeys.xTickSent,
             size: 12,
             semanticLabel: l10n?.chatViewTickSentLabel ?? 'Sent',
             color: color ?? theme.colorScheme.onSurfaceVariant,
-          );
+          ));
         }
         final read = delivery == BCDeliveryState.read;
-        return Icon(
+        return withSemanticsId(read ? ChatIds.xTickRead : ChatIds.xTickDelivered, Icon(
           Icons.done_all,
-          key: ValueKey(read ? 'x_tick_read' : 'x_tick_delivered'),
+          key: ValueKey(read ? ChatKeys.xTickRead : ChatKeys.xTickDelivered),
           size: 12,
           semanticLabel: read
               ? (l10n?.chatViewTickReadLabel ?? 'Read')
@@ -9276,7 +9282,7 @@ class _StatusIcon extends StatelessWidget {
           color: read
               ? Colors.lightBlueAccent
               : (color ?? theme.colorScheme.onSurfaceVariant),
-        );
+        ));
       // REQ-CHAT-064/065: durably queued (matrix-sdk's own persisted send
       // queue), not yet confirmed — will keep retrying on its own, so this
       // is deliberately NOT the error icon (that would say "gave up", which
@@ -9595,7 +9601,7 @@ Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      key: const ValueKey('x_edit_history_dialog'),
+      key: ChatKeys.xEditHistoryDialog,
       title: Text(l10n?.chatViewEditHistoryTitle ?? 'Edit history'),
       content: SizedBox(
         width: 360,
@@ -9604,7 +9610,7 @@ Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
           children: [
             for (var i = 0; i < versions.length; i++)
               ListTile(
-                key: ValueKey('x_edit_version_$i'),
+                key: ChatKeys.xEditVersion(i),
                 title: Text('${versions[i]['body']}'),
                 subtitle: i == 0
                     ? Text(l10n?.chatViewEditHistoryOriginal ?? 'Original')

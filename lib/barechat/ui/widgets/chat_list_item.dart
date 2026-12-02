@@ -13,7 +13,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/config/themes.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -56,6 +56,12 @@ class BCChatListItem extends StatelessWidget {
   /// rather than waiting for the next sync tick to clear it).
   final String? presence;
 
+  /// A short tag (alias, else the start of the room id) shown next to the
+  /// name when another room in the list is named the same, so the two rows
+  /// can be told apart; null for a room whose name is its own. See
+  /// `roomDisambiguators`.
+  final String? disambiguator;
+
   const BCChatListItem({
     super.key,
     required this.room,
@@ -71,6 +77,7 @@ class BCChatListItem extends StatelessWidget {
     this.folder,
     this.keyboardHighlighted = false,
     this.presence,
+    this.disambiguator,
   });
 
   @override
@@ -131,8 +138,10 @@ class BCChatListItem extends StatelessWidget {
               : l10n.chatListUndecryptableMessage)
         : lastEvent != null
         ? lastEvent.caption ?? lastEvent.body ?? ''
-        : room.topic != null && room.topic!.isNotEmpty
-        ? room.topic!
+        // The room topic is deliberately not a preview: it is a description,
+        // and shown here it passes for the last message. A room nobody has
+        // written in (a queue, a fresh group) read "bridged from queues/..."
+        // in the place a message goes, in 92 rows of one real account.
         : lastEvent == null && !room.isDirectChat && room.memberCount > 0
         ? '${room.memberCount} members'
         : room.isEncrypted &&
@@ -171,7 +180,7 @@ class BCChatListItem extends StatelessWidget {
     }
 
     return AnimatedContainer(
-      key: const ValueKey('bc_chat_list_item_highlight_container'),
+      key: ChatlistKeys.bcChatListItemHighlightContainer,
       duration: const Duration(milliseconds: 200),
       color: keyboardHighlighted
           ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
@@ -201,7 +210,9 @@ class BCChatListItem extends StatelessWidget {
       child: Semantics(
         identifier: ChatlistIds.roomRow,
         button: true,
-        label: displayName,
+        label: disambiguator == null
+            ? displayName
+            : '$displayName, $disambiguator',
         onTap: isInvite ? onInviteInfo : onTap,
         onLongPress: onLongPress == null
             ? null
@@ -327,6 +338,51 @@ class BCChatListItem extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (disambiguator != null)
+                              withSemanticsId(ChatlistIds.chatListItemDisambiguator, Padding(
+                                key: ChatlistKeys.chatListItemDisambiguator,
+                                // Right padding too: unlike the badges after it the
+                                // tag is the last thing before the timestamp, and
+                                // without it the two ran together
+                                // (`!hub-barechat10:46 AM`).
+                                padding: const EdgeInsets.only(
+                                  left: 6,
+                                  right: 6,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 140,
+                                  ),
+                                  // The row's own label already says it (see
+                                  // `label:` above): out of the tree here, or it
+                                  // would be announced twice.
+                                  child: ExcludeSemantics(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: theme
+                                            .colorScheme
+                                            .surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        disambiguator!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )),
                             if (room.isSpace)
                               Padding(
                                 padding: const EdgeInsets.only(left: 6),

@@ -14,6 +14,12 @@ abstract final class LoginIds {
   static const signIn = 'login.sign-in';
   static const forgotPassword = 'login.forgot-password';
   static const register = 'login.register';
+  static const error = 'login.error';
+  static const logo = 'login.logo';
+  static const signInFocusRing = 'login.sign-in-focus-ring';
+  static const connectionNote = 'login.connection-note';
+  static const connectionWarning = 'login.connection-warning';
+  static const wideForm = 'login.wide-form';
 }
 
 abstract final class LoginKeys {
@@ -21,9 +27,21 @@ abstract final class LoginKeys {
   static const username = ValueKey<String>('login_username_field');
   static const password = ValueKey<String>('login_password_field');
   static const signIn = ValueKey<String>('login_sign_in_button');
+  static const logo = ValueKey<String>('login_logo');
+  static const signInFocusRing = ValueKey<String>('login_sign_in_focus_ring');
+  static const connectionNote = ValueKey<String>('login_connection_note');
+  static const connectionWarning = ValueKey<String>('login_connection_warning');
+  static const wideForm = ValueKey<String>('login_wide_form');
 }
 
 abstract final class ChatlistIds {
+  static const roomTooltip = 'chatlist.room-tooltip';
+  static const bcChatListItemHighlightContainer =
+      'chatlist.bc-chat-list-item-highlight-container';
+  static const chatListItemDisambiguator =
+      'chatlist.chat-list-item-disambiguator';
+  static const moreFilters = 'chatlist.more-filters';
+  static const favouritesSectionHeader = 'chatlist.favourites-section-header';
   static const popupRoomOptions = 'chatlist.popup-room-options';
   static const menuJoinRoom = 'chatlist.menu-join-room';
   static const menuNewDm = 'chatlist.menu-new-dm';
@@ -33,9 +51,19 @@ abstract final class ChatlistIds {
   static const menuManualOrder = 'chatlist.menu-manual-order';
   static const roomPreview = 'chatlist.room-preview';
   static const roomRow = 'chatlist.room-row';
+  static const menuLogout = 'chatlist.menu-logout';
 }
 
 abstract final class ChatlistKeys {
+  static ValueKey<String> roomTooltip(String roomId) =>
+      ValueKey<String>('tt_$roomId');
+  static const bcChatListItemHighlightContainer =
+      ValueKey<String>('bc_chat_list_item_highlight_container');
+  static const chatListItemDisambiguator =
+      ValueKey<String>('chat_list_item_disambiguator');
+  static const moreFilters = ValueKey<String>('chat_list_more_filters');
+  static const favouritesSectionHeader =
+      ValueKey<String>('favourites_section_header');
   static const popupRoomOptions =
       ValueKey<String>('chatlist_popup_room_options');
   static const menuJoinRoom = ValueKey<String>('chatlist_menu_join_room');
@@ -44,9 +72,296 @@ abstract final class ChatlistKeys {
   static const menuNewSpace = ValueKey<String>('chatlist_menu_new_space');
   static const menuHideEmpty = ValueKey<String>('chatlist_menu_hide_empty');
   static const menuManualOrder = ValueKey<String>('chatlist_menu_manual_order');
+  static const menuLogout = ValueKey<String>('chatlist_menu_logout');
+}
+
+abstract final class AppSettingsIds {
+  static const agentSettingsTile = 'app-settings.agent-settings-tile';
+  static const agentHubTile = 'app-settings.agent-hub-tile';
+  static const back = 'app-settings.back';
+  static const clearRecentEmoji = 'app-settings.clear-recent-emoji';
+  static const clearRecentStickers = 'app-settings.clear-recent-stickers';
+  static const about = 'app-settings.about';
+  static const sourceCode = 'app-settings.source-code';
+  static const bugReport = 'app-settings.bug-report';
+  static const website = 'app-settings.website';
+  static const editStringField = 'app-settings.edit-string-field';
+  static const editCancel = 'app-settings.edit-cancel';
+  static const editSave = 'app-settings.edit-save';
+}
+
+abstract final class AppSettingsKeys {
+  static const agentSettingsTile = ValueKey<String>('agent_settings_tile');
+  static const agentHubTile = ValueKey<String>('agent_hub_tile');
+}
+
+abstract final class MediaSettingsIds {
+  static const mediaArchiveTile = 'media-settings.media-archive-tile';
+  static const mediaArchiveDelete = 'media-settings.media-archive-delete';
+  static const autoLoadImages = 'media-settings.auto-load-images';
+  static const linkPreviews = 'media-settings.link-previews';
+  static const showCaptions = 'media-settings.show-captions';
+  static const clearMediaCache = 'media-settings.clear-media-cache';
+  static const deleteDialogCancel = 'media-settings.delete-dialog-cancel';
+  static const deleteDialogConfirm = 'media-settings.delete-dialog-confirm';
+  static const fontSizeSlider = 'media-settings.font-size-slider';
+  static const stickerSizeSlider = 'media-settings.sticker-size-slider';
+  static const previewLinesSlider = 'media-settings.preview-lines-slider';
+  static const bubbleRadiusSlider = 'media-settings.bubble-radius-slider';
+}
+
+abstract final class MediaSettingsKeys {
+  static const mediaArchiveTile = ValueKey<String>('media-archive-tile');
+  static const mediaArchiveDelete = ValueKey<String>('media-archive-delete');
+}
+
+abstract final class RoomSettingsIds {
+  static const autoSaveMedia = 'room-settings.auto-save-media';
+  static const back = 'room-settings.back';
+  static const changeAvatar = 'room-settings.change-avatar';
+  static const memberSearch = 'room-settings.member-search';
+  static const inviteMember = 'room-settings.invite-member';
+  static const isDirect = 'room-settings.is-direct';
+  static const mentionsOnly = 'room-settings.mentions-only';
+  static const muted = 'room-settings.muted';
+  static const enableEncryption = 'room-settings.enable-encryption';
+  static const resetEncryptionKeys = 'room-settings.reset-encryption-keys';
+  static const clearLocalCache = 'room-settings.clear-local-cache';
+  static const clearAllMessages = 'room-settings.clear-all-messages';
+  static const leaveRoom = 'room-settings.leave-room';
+  static const forgetRoom = 'room-settings.forget-room';
+  static const confirmField = 'room-settings.confirm-field';
+  static const confirmCancel = 'room-settings.confirm-cancel';
+  static const confirmClear = 'room-settings.confirm-clear';
+  static const nameField = 'room-settings.name-field';
+  static const topicField = 'room-settings.topic-field';
+  static const copyRoomName = 'room-settings.copy-room-name';
+  static const copyRoomId = 'room-settings.copy-room-id';
+  static const copyTopic = 'room-settings.copy-topic';
+  static const saveNameTopic = 'room-settings.save-name-topic';
+  static const aclAdd = 'room-settings.acl-add';
+}
+
+abstract final class RoomSettingsKeys {
+  static const autoSaveMedia =
+      ValueKey<String>('room_settings_auto_save_media');
 }
 
 abstract final class ChatIds {
   static const messageList = 'chat.message-list';
   static const messageBubble = 'chat.message-bubble';
+  static const urlPreviewStack = 'chat.url-preview-stack';
+  static const xEditVersion = 'chat.x-edit-version';
+  static const bcTimestampText = 'chat.bc-timestamp-text';
+  static const chatHeaderRoomName = 'chat.chat-header-room-name';
+  static const chatHeaderSubtitle = 'chat.chat-header-subtitle';
+  static const chatComposerAttachFile = 'chat.chat-composer-attach-file';
+  static const chatComposerEmojiEntry = 'chat.chat-composer-emoji-entry';
+  static const chatComposerField = 'chat.chat-composer-field';
+  static const chatComposerStickerEntry = 'chat.chat-composer-sticker-entry';
+  static const chatSendButton = 'chat.chat-send-button';
+  static const removeMetadataToggle = 'chat.remove-metadata-toggle';
+  static const timelineBox = 'chat.timeline-box';
+  static const xEditHistoryDialog = 'chat.x-edit-history-dialog';
+  static const xEditHistoryOpen = 'chat.x-edit-history-open';
+  static const xTickDeleted = 'chat.x-tick-deleted';
+  static const xTickDelivered = 'chat.x-tick-delivered';
+  static const xTickRead = 'chat.x-tick-read';
+  static const xTickSent = 'chat.x-tick-sent';
+}
+
+abstract final class ChatKeys {
+  static ValueKey<String> urlPreviewStack(String url) =>
+      ValueKey<String>('bc-url-preview-stack-$url');
+  static ValueKey<String> xEditVersion(int index) =>
+      ValueKey<String>('x_edit_version_$index');
+  static const bcTimestampText = ValueKey<String>('bc-timestamp-text');
+  static const chatHeaderRoomName = ValueKey<String>('chatHeaderRoomName');
+  static const chatHeaderSubtitle = ValueKey<String>('chatHeaderSubtitle');
+  static const chatComposerAttachFile =
+      ValueKey<String>('chat_composer_attach_file');
+  static const chatComposerEmojiEntry =
+      ValueKey<String>('chat_composer_emoji_entry');
+  static const chatComposerField = ValueKey<String>('chat_composer_field');
+  static const chatComposerStickerEntry =
+      ValueKey<String>('chat_composer_sticker_entry');
+  static const chatSendButton = ValueKey<String>('chat_send_button');
+  static const removeMetadataToggle =
+      ValueKey<String>('remove-metadata-toggle');
+  static const timelineBox = ValueKey<String>('timelineBox');
+  static const xEditHistoryDialog = ValueKey<String>('x_edit_history_dialog');
+  static const xEditHistoryOpen = ValueKey<String>('x_edit_history_open');
+  static const xTickDeleted = ValueKey<String>('x_tick_deleted');
+  static const xTickDelivered = ValueKey<String>('x_tick_delivered');
+  static const xTickRead = ValueKey<String>('x_tick_read');
+  static const xTickSent = ValueKey<String>('x_tick_sent');
+}
+
+abstract final class DialogIds {
+  static const confirm = 'dialog.confirm';
+  static const cancel = 'dialog.cancel';
+}
+
+abstract final class StoryViewerIds {
+  static const storyMedia = 'story-viewer.story-media';
+  static const storyHeader = 'story-viewer.story-header';
+  static const storyProgressBar = 'story-viewer.story-progress-bar';
+  static const storyDeleteButton = 'story-viewer.story-delete-button';
+  static const storyOverlayText = 'story-viewer.story-overlay-text';
+  static const storyReplyAffordance = 'story-viewer.story-reply-affordance';
+}
+
+abstract final class StoryViewerKeys {
+  static ValueKey<String> storyMedia(String eventId) =>
+      ValueKey<String>('story-media-$eventId');
+  static const storyHeader = ValueKey<String>('story-header');
+  static const storyProgressBar = ValueKey<String>('story-progress-bar');
+  static const storyDeleteButton = ValueKey<String>('story-delete-button');
+  static const storyOverlayText = ValueKey<String>('story-overlay-text');
+  static const storyReplyAffordance =
+      ValueKey<String>('story-reply-affordance');
+}
+
+abstract final class StoriesBarIds {
+  static const storyAvatar = 'stories-bar.story-avatar';
+  static const storyRing = 'stories-bar.story-ring';
+  static const addStorySlot = 'stories-bar.add-story-slot';
+}
+
+abstract final class StoriesBarKeys {
+  static ValueKey<String> storyAvatar(String roomId) =>
+      ValueKey<String>('story-avatar-$roomId');
+  static const storyRing = ValueKey<String>('story-ring');
+  static const addStorySlot = ValueKey<String>('add-story-slot');
+}
+
+abstract final class UrlPreviewIds {
+  static const preview = 'url-preview.preview';
+}
+
+abstract final class UrlPreviewKeys {
+  static ValueKey<String> preview(String url) =>
+      ValueKey<String>('bc-url-preview-$url');
+}
+
+abstract final class SpacesSidebarIds {
+  static const row = 'spaces-sidebar.row';
+  static const toggle = 'spaces-sidebar.toggle';
+  static const railResizeHandle = 'spaces-sidebar.rail-resize-handle';
+  static const railCollapseButton = 'spaces-sidebar.rail-collapse-button';
+}
+
+abstract final class SpacesSidebarKeys {
+  static ValueKey<String> row(String roomId) =>
+      ValueKey<String>('spaces-sidebar-row-$roomId');
+  static ValueKey<String> toggle(String roomId) =>
+      ValueKey<String>('spaces-sidebar-toggle-$roomId');
+  static const railResizeHandle = ValueKey<String>('spaces-rail-resize-handle');
+  static const railCollapseButton =
+      ValueKey<String>('spaces-rail-collapse-button');
+}
+
+abstract final class AgentHubIds {
+  static const hubUnavailable = 'agent-hub.hub-unavailable';
+  static const hubNode = 'agent-hub.hub-node';
+  static const hubNotFound = 'agent-hub.hub-not-found';
+  static const hubCreate = 'agent-hub.hub-create';
+  static const hubSync = 'agent-hub.hub-sync';
+  static const hubSettings = 'agent-hub.hub-settings';
+  static const hubFolder = 'agent-hub.hub-folder';
+  static const hubError = 'agent-hub.hub-error';
+  static const hubSyncMsg = 'agent-hub.hub-sync-msg';
+  static const hubField = 'agent-hub.hub-field';
+  static const hubTask = 'agent-hub.hub-task';
+}
+
+abstract final class AgentHubKeys {
+  static const hubUnavailable = ValueKey<String>('hub_unavailable');
+  static const hubNode = ValueKey<String>('hub_node');
+  static const hubNotFound = ValueKey<String>('hub_not_found');
+  static const hubCreate = ValueKey<String>('hub_create');
+  static const hubSync = ValueKey<String>('hub_sync');
+  static const hubSettings = ValueKey<String>('hub_settings');
+  static const hubFolder = ValueKey<String>('hub_folder');
+  static const hubError = ValueKey<String>('hub_error');
+  static const hubSyncMsg = ValueKey<String>('hub_sync_msg');
+  static ValueKey<String> hubField(int index) =>
+      ValueKey<String>('hub_field_$index');
+  static ValueKey<String> hubTask(String taskId) =>
+      ValueKey<String>('hub_task_$taskId');
+}
+
+abstract final class AgentChatIds {
+  static const agentToolRow = 'agent-chat.agent-tool-row';
+  static const agentConfirmCard = 'agent-chat.agent-confirm-card';
+  static const agentConfirmDecline = 'agent-chat.agent-confirm-decline';
+  static const agentConfirmSend = 'agent-chat.agent-confirm-send';
+  static const agentInput = 'agent-chat.agent-input';
+  static const agentSend = 'agent-chat.agent-send';
+  static const agentClear = 'agent-chat.agent-clear';
+  static const agentConfirmText = 'agent-chat.agent-confirm-text';
+}
+
+abstract final class AgentChatKeys {
+  static const agentToolRow = ValueKey<String>('agent_tool_row');
+  static const agentConfirmCard = ValueKey<String>('agent_confirm_card');
+  static const agentConfirmDecline = ValueKey<String>('agent_confirm_decline');
+  static const agentConfirmSend = ValueKey<String>('agent_confirm_send');
+  static const agentInput = ValueKey<String>('agent_input');
+  static const agentSend = ValueKey<String>('agent_send');
+  static const agentClear = ValueKey<String>('agent_clear');
+  static const agentConfirmText = ValueKey<String>('agent_confirm_text');
+}
+
+abstract final class AgentListEntryIds {
+  static const agentListEntry = 'agent-list-entry.agent-list-entry';
+}
+
+abstract final class AgentListEntryKeys {
+  static const agentListEntry = ValueKey<String>('agent_list_entry');
+}
+
+abstract final class AgentSettingsIds {
+  static const agentKeyInput = 'agent-settings.agent-key-input';
+  static const agentKeySave = 'agent-settings.agent-key-save';
+  static const agentKeyMasked = 'agent-settings.agent-key-masked';
+  static const agentKeyRemove = 'agent-settings.agent-key-remove';
+}
+
+abstract final class AgentSettingsKeys {
+  static const agentKeyInput = ValueKey<String>('agent_key_input');
+  static const agentKeySave = ValueKey<String>('agent_key_save');
+  static const agentKeyMasked = ValueKey<String>('agent_key_masked');
+  static const agentKeyRemove = ValueKey<String>('agent_key_remove');
+}
+
+abstract final class StoryComposerIds {
+  static const storyPickCamera = 'story-composer.story-pick-camera';
+  static const storyPickPhoto = 'story-composer.story-pick-photo';
+  static const storyPickVideo = 'story-composer.story-pick-video';
+  static const storyPreviewGesture = 'story-composer.story-preview-gesture';
+  static const storyCaptionField = 'story-composer.story-caption-field';
+  static const storyPostButton = 'story-composer.story-post-button';
+  static const storyChangeMedia = 'story-composer.story-change-media';
+}
+
+abstract final class StoryComposerKeys {
+  static const storyPickCamera = ValueKey<String>('story_pick_camera');
+  static const storyPickPhoto = ValueKey<String>('story_pick_photo');
+  static const storyPickVideo = ValueKey<String>('story_pick_video');
+  static const storyPreviewGesture = ValueKey<String>('story_preview_gesture');
+  static const storyCaptionField = ValueKey<String>('story_caption_field');
+  static const storyPostButton = ValueKey<String>('story_post_button');
+  static const storyChangeMedia = ValueKey<String>('story_change_media');
+}
+
+abstract final class AdaptiveShellIds {
+  static const sidebarResizeHandle = 'adaptive-shell.sidebar-resize-handle';
+  static const sidebarCollapseButton = 'adaptive-shell.sidebar-collapse-button';
+}
+
+abstract final class AdaptiveShellKeys {
+  static const sidebarResizeHandle = ValueKey<String>('sidebar-resize-handle');
+  static const sidebarCollapseButton =
+      ValueKey<String>('sidebar-collapse-button');
 }

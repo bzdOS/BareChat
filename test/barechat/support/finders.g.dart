@@ -22,9 +22,44 @@ abstract final class LoginFinders {
   static Finder get forgotPassword =>
       find.bySemanticsIdentifier(LoginIds.forgotPassword);
   static Finder get register => find.bySemanticsIdentifier(LoginIds.register);
+  static Finder get error => find.bySemanticsIdentifier(LoginIds.error);
+  static Finder get logo => find.bySemanticsIdentifier(LoginIds.logo);
+  static Finder get logoByKey => find.byKey(LoginKeys.logo);
+  static Finder get signInFocusRing =>
+      find.bySemanticsIdentifier(LoginIds.signInFocusRing);
+  static Finder get signInFocusRingByKey =>
+      find.byKey(LoginKeys.signInFocusRing);
+  static Finder get connectionNote =>
+      find.bySemanticsIdentifier(LoginIds.connectionNote);
+  static Finder get connectionNoteByKey => find.byKey(LoginKeys.connectionNote);
+  static Finder get connectionWarning =>
+      find.bySemanticsIdentifier(LoginIds.connectionWarning);
+  static Finder get connectionWarningByKey =>
+      find.byKey(LoginKeys.connectionWarning);
+  static Finder get wideForm => find.bySemanticsIdentifier(LoginIds.wideForm);
+  static Finder get wideFormByKey => find.byKey(LoginKeys.wideForm);
 }
 
 abstract final class ChatlistFinders {
+  static Finder get roomTooltip =>
+      find.bySemanticsIdentifier(ChatlistIds.roomTooltip);
+  static Finder roomTooltipByKey(String roomId) =>
+      find.byKey(ChatlistKeys.roomTooltip(roomId));
+  static Finder get bcChatListItemHighlightContainer =>
+      find.bySemanticsIdentifier(ChatlistIds.bcChatListItemHighlightContainer);
+  static Finder get bcChatListItemHighlightContainerByKey =>
+      find.byKey(ChatlistKeys.bcChatListItemHighlightContainer);
+  static Finder get chatListItemDisambiguator =>
+      find.bySemanticsIdentifier(ChatlistIds.chatListItemDisambiguator);
+  static Finder get chatListItemDisambiguatorByKey =>
+      find.byKey(ChatlistKeys.chatListItemDisambiguator);
+  static Finder get moreFilters =>
+      find.bySemanticsIdentifier(ChatlistIds.moreFilters);
+  static Finder get moreFiltersByKey => find.byKey(ChatlistKeys.moreFilters);
+  static Finder get favouritesSectionHeader =>
+      find.bySemanticsIdentifier(ChatlistIds.favouritesSectionHeader);
+  static Finder get favouritesSectionHeaderByKey =>
+      find.byKey(ChatlistKeys.favouritesSectionHeader);
   static Finder get popupRoomOptions =>
       find.bySemanticsIdentifier(ChatlistIds.popupRoomOptions);
   static Finder get popupRoomOptionsByKey =>
@@ -52,6 +87,120 @@ abstract final class ChatlistFinders {
   static Finder get roomPreview =>
       find.bySemanticsIdentifier(ChatlistIds.roomPreview);
   static Finder get roomRow => find.bySemanticsIdentifier(ChatlistIds.roomRow);
+  static Finder get menuLogout =>
+      find.bySemanticsIdentifier(ChatlistIds.menuLogout);
+  static Finder get menuLogoutByKey => find.byKey(ChatlistKeys.menuLogout);
+}
+
+abstract final class AppSettingsFinders {
+  static Finder get agentSettingsTile =>
+      find.bySemanticsIdentifier(AppSettingsIds.agentSettingsTile);
+  static Finder get agentSettingsTileByKey =>
+      find.byKey(AppSettingsKeys.agentSettingsTile);
+  static Finder get agentHubTile =>
+      find.bySemanticsIdentifier(AppSettingsIds.agentHubTile);
+  static Finder get agentHubTileByKey =>
+      find.byKey(AppSettingsKeys.agentHubTile);
+  static Finder get back => find.bySemanticsIdentifier(AppSettingsIds.back);
+  static Finder get clearRecentEmoji =>
+      find.bySemanticsIdentifier(AppSettingsIds.clearRecentEmoji);
+  static Finder get clearRecentStickers =>
+      find.bySemanticsIdentifier(AppSettingsIds.clearRecentStickers);
+  static Finder get about => find.bySemanticsIdentifier(AppSettingsIds.about);
+  static Finder get sourceCode =>
+      find.bySemanticsIdentifier(AppSettingsIds.sourceCode);
+  static Finder get bugReport =>
+      find.bySemanticsIdentifier(AppSettingsIds.bugReport);
+  static Finder get website =>
+      find.bySemanticsIdentifier(AppSettingsIds.website);
+  static Finder get editStringField =>
+      find.bySemanticsIdentifier(AppSettingsIds.editStringField);
+  static Finder get editCancel =>
+      find.bySemanticsIdentifier(AppSettingsIds.editCancel);
+  static Finder get editSave =>
+      find.bySemanticsIdentifier(AppSettingsIds.editSave);
+}
+
+abstract final class MediaSettingsFinders {
+  static Finder get mediaArchiveTile =>
+      find.bySemanticsIdentifier(MediaSettingsIds.mediaArchiveTile);
+  static Finder get mediaArchiveTileByKey =>
+      find.byKey(MediaSettingsKeys.mediaArchiveTile);
+  static Finder get mediaArchiveDelete =>
+      find.bySemanticsIdentifier(MediaSettingsIds.mediaArchiveDelete);
+  static Finder get mediaArchiveDeleteByKey =>
+      find.byKey(MediaSettingsKeys.mediaArchiveDelete);
+  static Finder get autoLoadImages =>
+      find.bySemanticsIdentifier(MediaSettingsIds.autoLoadImages);
+  static Finder get linkPreviews =>
+      find.bySemanticsIdentifier(MediaSettingsIds.linkPreviews);
+  static Finder get showCaptions =>
+      find.bySemanticsIdentifier(MediaSettingsIds.showCaptions);
+  static Finder get clearMediaCache =>
+      find.bySemanticsIdentifier(MediaSettingsIds.clearMediaCache);
+  static Finder get deleteDialogCancel =>
+      find.bySemanticsIdentifier(MediaSettingsIds.deleteDialogCancel);
+  static Finder get deleteDialogConfirm =>
+      find.bySemanticsIdentifier(MediaSettingsIds.deleteDialogConfirm);
+  static Finder get fontSizeSlider =>
+      find.bySemanticsIdentifier(MediaSettingsIds.fontSizeSlider);
+  static Finder get stickerSizeSlider =>
+      find.bySemanticsIdentifier(MediaSettingsIds.stickerSizeSlider);
+  static Finder get previewLinesSlider =>
+      find.bySemanticsIdentifier(MediaSettingsIds.previewLinesSlider);
+  static Finder get bubbleRadiusSlider =>
+      find.bySemanticsIdentifier(MediaSettingsIds.bubbleRadiusSlider);
+}
+
+abstract final class RoomSettingsFinders {
+  static Finder get autoSaveMedia =>
+      find.bySemanticsIdentifier(RoomSettingsIds.autoSaveMedia);
+  static Finder get autoSaveMediaByKey =>
+      find.byKey(RoomSettingsKeys.autoSaveMedia);
+  static Finder get back => find.bySemanticsIdentifier(RoomSettingsIds.back);
+  static Finder get changeAvatar =>
+      find.bySemanticsIdentifier(RoomSettingsIds.changeAvatar);
+  static Finder get memberSearch =>
+      find.bySemanticsIdentifier(RoomSettingsIds.memberSearch);
+  static Finder get inviteMember =>
+      find.bySemanticsIdentifier(RoomSettingsIds.inviteMember);
+  static Finder get isDirect =>
+      find.bySemanticsIdentifier(RoomSettingsIds.isDirect);
+  static Finder get mentionsOnly =>
+      find.bySemanticsIdentifier(RoomSettingsIds.mentionsOnly);
+  static Finder get muted => find.bySemanticsIdentifier(RoomSettingsIds.muted);
+  static Finder get enableEncryption =>
+      find.bySemanticsIdentifier(RoomSettingsIds.enableEncryption);
+  static Finder get resetEncryptionKeys =>
+      find.bySemanticsIdentifier(RoomSettingsIds.resetEncryptionKeys);
+  static Finder get clearLocalCache =>
+      find.bySemanticsIdentifier(RoomSettingsIds.clearLocalCache);
+  static Finder get clearAllMessages =>
+      find.bySemanticsIdentifier(RoomSettingsIds.clearAllMessages);
+  static Finder get leaveRoom =>
+      find.bySemanticsIdentifier(RoomSettingsIds.leaveRoom);
+  static Finder get forgetRoom =>
+      find.bySemanticsIdentifier(RoomSettingsIds.forgetRoom);
+  static Finder get confirmField =>
+      find.bySemanticsIdentifier(RoomSettingsIds.confirmField);
+  static Finder get confirmCancel =>
+      find.bySemanticsIdentifier(RoomSettingsIds.confirmCancel);
+  static Finder get confirmClear =>
+      find.bySemanticsIdentifier(RoomSettingsIds.confirmClear);
+  static Finder get nameField =>
+      find.bySemanticsIdentifier(RoomSettingsIds.nameField);
+  static Finder get topicField =>
+      find.bySemanticsIdentifier(RoomSettingsIds.topicField);
+  static Finder get copyRoomName =>
+      find.bySemanticsIdentifier(RoomSettingsIds.copyRoomName);
+  static Finder get copyRoomId =>
+      find.bySemanticsIdentifier(RoomSettingsIds.copyRoomId);
+  static Finder get copyTopic =>
+      find.bySemanticsIdentifier(RoomSettingsIds.copyTopic);
+  static Finder get saveNameTopic =>
+      find.bySemanticsIdentifier(RoomSettingsIds.saveNameTopic);
+  static Finder get aclAdd =>
+      find.bySemanticsIdentifier(RoomSettingsIds.aclAdd);
 }
 
 abstract final class ChatFinders {
@@ -59,4 +208,273 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.messageList);
   static Finder get messageBubble =>
       find.bySemanticsIdentifier(ChatIds.messageBubble);
+  static Finder get urlPreviewStack =>
+      find.bySemanticsIdentifier(ChatIds.urlPreviewStack);
+  static Finder urlPreviewStackByKey(String url) =>
+      find.byKey(ChatKeys.urlPreviewStack(url));
+  static Finder get xEditVersion =>
+      find.bySemanticsIdentifier(ChatIds.xEditVersion);
+  static Finder xEditVersionByKey(int index) =>
+      find.byKey(ChatKeys.xEditVersion(index));
+  static Finder get bcTimestampText =>
+      find.bySemanticsIdentifier(ChatIds.bcTimestampText);
+  static Finder get bcTimestampTextByKey =>
+      find.byKey(ChatKeys.bcTimestampText);
+  static Finder get chatHeaderRoomName =>
+      find.bySemanticsIdentifier(ChatIds.chatHeaderRoomName);
+  static Finder get chatHeaderRoomNameByKey =>
+      find.byKey(ChatKeys.chatHeaderRoomName);
+  static Finder get chatHeaderSubtitle =>
+      find.bySemanticsIdentifier(ChatIds.chatHeaderSubtitle);
+  static Finder get chatHeaderSubtitleByKey =>
+      find.byKey(ChatKeys.chatHeaderSubtitle);
+  static Finder get chatComposerAttachFile =>
+      find.bySemanticsIdentifier(ChatIds.chatComposerAttachFile);
+  static Finder get chatComposerAttachFileByKey =>
+      find.byKey(ChatKeys.chatComposerAttachFile);
+  static Finder get chatComposerEmojiEntry =>
+      find.bySemanticsIdentifier(ChatIds.chatComposerEmojiEntry);
+  static Finder get chatComposerEmojiEntryByKey =>
+      find.byKey(ChatKeys.chatComposerEmojiEntry);
+  static Finder get chatComposerField =>
+      find.bySemanticsIdentifier(ChatIds.chatComposerField);
+  static Finder get chatComposerFieldByKey =>
+      find.byKey(ChatKeys.chatComposerField);
+  static Finder get chatComposerStickerEntry =>
+      find.bySemanticsIdentifier(ChatIds.chatComposerStickerEntry);
+  static Finder get chatComposerStickerEntryByKey =>
+      find.byKey(ChatKeys.chatComposerStickerEntry);
+  static Finder get chatSendButton =>
+      find.bySemanticsIdentifier(ChatIds.chatSendButton);
+  static Finder get chatSendButtonByKey => find.byKey(ChatKeys.chatSendButton);
+  static Finder get removeMetadataToggle =>
+      find.bySemanticsIdentifier(ChatIds.removeMetadataToggle);
+  static Finder get removeMetadataToggleByKey =>
+      find.byKey(ChatKeys.removeMetadataToggle);
+  static Finder get timelineBox =>
+      find.bySemanticsIdentifier(ChatIds.timelineBox);
+  static Finder get timelineBoxByKey => find.byKey(ChatKeys.timelineBox);
+  static Finder get xEditHistoryDialog =>
+      find.bySemanticsIdentifier(ChatIds.xEditHistoryDialog);
+  static Finder get xEditHistoryDialogByKey =>
+      find.byKey(ChatKeys.xEditHistoryDialog);
+  static Finder get xEditHistoryOpen =>
+      find.bySemanticsIdentifier(ChatIds.xEditHistoryOpen);
+  static Finder get xEditHistoryOpenByKey =>
+      find.byKey(ChatKeys.xEditHistoryOpen);
+  static Finder get xTickDeleted =>
+      find.bySemanticsIdentifier(ChatIds.xTickDeleted);
+  static Finder get xTickDeletedByKey => find.byKey(ChatKeys.xTickDeleted);
+  static Finder get xTickDelivered =>
+      find.bySemanticsIdentifier(ChatIds.xTickDelivered);
+  static Finder get xTickDeliveredByKey => find.byKey(ChatKeys.xTickDelivered);
+  static Finder get xTickRead => find.bySemanticsIdentifier(ChatIds.xTickRead);
+  static Finder get xTickReadByKey => find.byKey(ChatKeys.xTickRead);
+  static Finder get xTickSent => find.bySemanticsIdentifier(ChatIds.xTickSent);
+  static Finder get xTickSentByKey => find.byKey(ChatKeys.xTickSent);
+}
+
+abstract final class DialogFinders {
+  static Finder get confirm => find.bySemanticsIdentifier(DialogIds.confirm);
+  static Finder get cancel => find.bySemanticsIdentifier(DialogIds.cancel);
+}
+
+abstract final class StoryViewerFinders {
+  static Finder get storyMedia =>
+      find.bySemanticsIdentifier(StoryViewerIds.storyMedia);
+  static Finder storyMediaByKey(String eventId) =>
+      find.byKey(StoryViewerKeys.storyMedia(eventId));
+  static Finder get storyHeader =>
+      find.bySemanticsIdentifier(StoryViewerIds.storyHeader);
+  static Finder get storyHeaderByKey => find.byKey(StoryViewerKeys.storyHeader);
+  static Finder get storyProgressBar =>
+      find.bySemanticsIdentifier(StoryViewerIds.storyProgressBar);
+  static Finder get storyProgressBarByKey =>
+      find.byKey(StoryViewerKeys.storyProgressBar);
+  static Finder get storyDeleteButton =>
+      find.bySemanticsIdentifier(StoryViewerIds.storyDeleteButton);
+  static Finder get storyDeleteButtonByKey =>
+      find.byKey(StoryViewerKeys.storyDeleteButton);
+  static Finder get storyOverlayText =>
+      find.bySemanticsIdentifier(StoryViewerIds.storyOverlayText);
+  static Finder get storyOverlayTextByKey =>
+      find.byKey(StoryViewerKeys.storyOverlayText);
+  static Finder get storyReplyAffordance =>
+      find.bySemanticsIdentifier(StoryViewerIds.storyReplyAffordance);
+  static Finder get storyReplyAffordanceByKey =>
+      find.byKey(StoryViewerKeys.storyReplyAffordance);
+}
+
+abstract final class StoriesBarFinders {
+  static Finder get storyAvatar =>
+      find.bySemanticsIdentifier(StoriesBarIds.storyAvatar);
+  static Finder storyAvatarByKey(String roomId) =>
+      find.byKey(StoriesBarKeys.storyAvatar(roomId));
+  static Finder get storyRing =>
+      find.bySemanticsIdentifier(StoriesBarIds.storyRing);
+  static Finder get storyRingByKey => find.byKey(StoriesBarKeys.storyRing);
+  static Finder get addStorySlot =>
+      find.bySemanticsIdentifier(StoriesBarIds.addStorySlot);
+  static Finder get addStorySlotByKey =>
+      find.byKey(StoriesBarKeys.addStorySlot);
+}
+
+abstract final class UrlPreviewFinders {
+  static Finder get preview =>
+      find.bySemanticsIdentifier(UrlPreviewIds.preview);
+  static Finder previewByKey(String url) =>
+      find.byKey(UrlPreviewKeys.preview(url));
+}
+
+abstract final class SpacesSidebarFinders {
+  static Finder get row => find.bySemanticsIdentifier(SpacesSidebarIds.row);
+  static Finder rowByKey(String roomId) =>
+      find.byKey(SpacesSidebarKeys.row(roomId));
+  static Finder get toggle =>
+      find.bySemanticsIdentifier(SpacesSidebarIds.toggle);
+  static Finder toggleByKey(String roomId) =>
+      find.byKey(SpacesSidebarKeys.toggle(roomId));
+  static Finder get railResizeHandle =>
+      find.bySemanticsIdentifier(SpacesSidebarIds.railResizeHandle);
+  static Finder get railResizeHandleByKey =>
+      find.byKey(SpacesSidebarKeys.railResizeHandle);
+  static Finder get railCollapseButton =>
+      find.bySemanticsIdentifier(SpacesSidebarIds.railCollapseButton);
+  static Finder get railCollapseButtonByKey =>
+      find.byKey(SpacesSidebarKeys.railCollapseButton);
+}
+
+abstract final class AgentHubFinders {
+  static Finder get hubUnavailable =>
+      find.bySemanticsIdentifier(AgentHubIds.hubUnavailable);
+  static Finder get hubUnavailableByKey =>
+      find.byKey(AgentHubKeys.hubUnavailable);
+  static Finder get hubNode => find.bySemanticsIdentifier(AgentHubIds.hubNode);
+  static Finder get hubNodeByKey => find.byKey(AgentHubKeys.hubNode);
+  static Finder get hubNotFound =>
+      find.bySemanticsIdentifier(AgentHubIds.hubNotFound);
+  static Finder get hubNotFoundByKey => find.byKey(AgentHubKeys.hubNotFound);
+  static Finder get hubCreate =>
+      find.bySemanticsIdentifier(AgentHubIds.hubCreate);
+  static Finder get hubCreateByKey => find.byKey(AgentHubKeys.hubCreate);
+  static Finder get hubSync => find.bySemanticsIdentifier(AgentHubIds.hubSync);
+  static Finder get hubSyncByKey => find.byKey(AgentHubKeys.hubSync);
+  static Finder get hubSettings =>
+      find.bySemanticsIdentifier(AgentHubIds.hubSettings);
+  static Finder get hubSettingsByKey => find.byKey(AgentHubKeys.hubSettings);
+  static Finder get hubFolder =>
+      find.bySemanticsIdentifier(AgentHubIds.hubFolder);
+  static Finder get hubFolderByKey => find.byKey(AgentHubKeys.hubFolder);
+  static Finder get hubError =>
+      find.bySemanticsIdentifier(AgentHubIds.hubError);
+  static Finder get hubErrorByKey => find.byKey(AgentHubKeys.hubError);
+  static Finder get hubSyncMsg =>
+      find.bySemanticsIdentifier(AgentHubIds.hubSyncMsg);
+  static Finder get hubSyncMsgByKey => find.byKey(AgentHubKeys.hubSyncMsg);
+  static Finder get hubField =>
+      find.bySemanticsIdentifier(AgentHubIds.hubField);
+  static Finder hubFieldByKey(int index) =>
+      find.byKey(AgentHubKeys.hubField(index));
+  static Finder get hubTask => find.bySemanticsIdentifier(AgentHubIds.hubTask);
+  static Finder hubTaskByKey(String taskId) =>
+      find.byKey(AgentHubKeys.hubTask(taskId));
+}
+
+abstract final class AgentChatFinders {
+  static Finder get agentToolRow =>
+      find.bySemanticsIdentifier(AgentChatIds.agentToolRow);
+  static Finder get agentToolRowByKey => find.byKey(AgentChatKeys.agentToolRow);
+  static Finder get agentConfirmCard =>
+      find.bySemanticsIdentifier(AgentChatIds.agentConfirmCard);
+  static Finder get agentConfirmCardByKey =>
+      find.byKey(AgentChatKeys.agentConfirmCard);
+  static Finder get agentConfirmDecline =>
+      find.bySemanticsIdentifier(AgentChatIds.agentConfirmDecline);
+  static Finder get agentConfirmDeclineByKey =>
+      find.byKey(AgentChatKeys.agentConfirmDecline);
+  static Finder get agentConfirmSend =>
+      find.bySemanticsIdentifier(AgentChatIds.agentConfirmSend);
+  static Finder get agentConfirmSendByKey =>
+      find.byKey(AgentChatKeys.agentConfirmSend);
+  static Finder get agentInput =>
+      find.bySemanticsIdentifier(AgentChatIds.agentInput);
+  static Finder get agentInputByKey => find.byKey(AgentChatKeys.agentInput);
+  static Finder get agentSend =>
+      find.bySemanticsIdentifier(AgentChatIds.agentSend);
+  static Finder get agentSendByKey => find.byKey(AgentChatKeys.agentSend);
+  static Finder get agentClear =>
+      find.bySemanticsIdentifier(AgentChatIds.agentClear);
+  static Finder get agentClearByKey => find.byKey(AgentChatKeys.agentClear);
+  static Finder get agentConfirmText =>
+      find.bySemanticsIdentifier(AgentChatIds.agentConfirmText);
+  static Finder get agentConfirmTextByKey =>
+      find.byKey(AgentChatKeys.agentConfirmText);
+}
+
+abstract final class AgentListEntryFinders {
+  static Finder get agentListEntry =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListEntry);
+  static Finder get agentListEntryByKey =>
+      find.byKey(AgentListEntryKeys.agentListEntry);
+}
+
+abstract final class AgentSettingsFinders {
+  static Finder get agentKeyInput =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentKeyInput);
+  static Finder get agentKeyInputByKey =>
+      find.byKey(AgentSettingsKeys.agentKeyInput);
+  static Finder get agentKeySave =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentKeySave);
+  static Finder get agentKeySaveByKey =>
+      find.byKey(AgentSettingsKeys.agentKeySave);
+  static Finder get agentKeyMasked =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentKeyMasked);
+  static Finder get agentKeyMaskedByKey =>
+      find.byKey(AgentSettingsKeys.agentKeyMasked);
+  static Finder get agentKeyRemove =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentKeyRemove);
+  static Finder get agentKeyRemoveByKey =>
+      find.byKey(AgentSettingsKeys.agentKeyRemove);
+}
+
+abstract final class StoryComposerFinders {
+  static Finder get storyPickCamera =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyPickCamera);
+  static Finder get storyPickCameraByKey =>
+      find.byKey(StoryComposerKeys.storyPickCamera);
+  static Finder get storyPickPhoto =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyPickPhoto);
+  static Finder get storyPickPhotoByKey =>
+      find.byKey(StoryComposerKeys.storyPickPhoto);
+  static Finder get storyPickVideo =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyPickVideo);
+  static Finder get storyPickVideoByKey =>
+      find.byKey(StoryComposerKeys.storyPickVideo);
+  static Finder get storyPreviewGesture =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyPreviewGesture);
+  static Finder get storyPreviewGestureByKey =>
+      find.byKey(StoryComposerKeys.storyPreviewGesture);
+  static Finder get storyCaptionField =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyCaptionField);
+  static Finder get storyCaptionFieldByKey =>
+      find.byKey(StoryComposerKeys.storyCaptionField);
+  static Finder get storyPostButton =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyPostButton);
+  static Finder get storyPostButtonByKey =>
+      find.byKey(StoryComposerKeys.storyPostButton);
+  static Finder get storyChangeMedia =>
+      find.bySemanticsIdentifier(StoryComposerIds.storyChangeMedia);
+  static Finder get storyChangeMediaByKey =>
+      find.byKey(StoryComposerKeys.storyChangeMedia);
+}
+
+abstract final class AdaptiveShellFinders {
+  static Finder get sidebarResizeHandle =>
+      find.bySemanticsIdentifier(AdaptiveShellIds.sidebarResizeHandle);
+  static Finder get sidebarResizeHandleByKey =>
+      find.byKey(AdaptiveShellKeys.sidebarResizeHandle);
+  static Finder get sidebarCollapseButton =>
+      find.bySemanticsIdentifier(AdaptiveShellIds.sidebarCollapseButton);
+  static Finder get sidebarCollapseButtonByKey =>
+      find.byKey(AdaptiveShellKeys.sidebarCollapseButton);
 }

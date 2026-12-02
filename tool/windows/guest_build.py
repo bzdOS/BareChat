@@ -232,7 +232,7 @@ def parse_verify(text, run_start, sha12, allow_reuse=False):
             mark = parts[1]
     ok, fresh, why = F.judge(mt, run_start)
     reused = False
-    if not ok and allow_reuse and mt.get(F.EXE) is not None:
+    if (not ok and allow_reuse and mt.get(F.EXE) is not None and not fresh):
         # Incremental run over unchanged inputs: nothing was written. The
         # witness is then the revision inside app.so (checked below), which
         # an old exe of another revision cannot have.

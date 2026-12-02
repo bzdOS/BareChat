@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,11 +63,11 @@ void main() {
     // vanished from the tree with it.)
     const secret = 'hunter2-secret-value';
     await tester.enterText(
-      find.byKey(const ValueKey('login_password_field')),
+      find.byKey(LoginKeys.password),
       secret,
     );
     await tester.pumpAndSettle();
-    final field = find.byKey(const ValueKey('login_password_field'));
+    final field = find.byKey(LoginKeys.password);
     expect(field, findsOneWidget);
     final node = tester.getSemantics(field);
     final data = node.getSemanticsData();
@@ -107,7 +108,7 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await pumpLogin(tester);
-    final field = find.byKey(const ValueKey('login_password_field'));
+    final field = find.byKey(LoginKeys.password);
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
     expect(
@@ -155,7 +156,7 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await pumpLogin(tester);
-    final field = find.byKey(const ValueKey('login_password_field'));
+    final field = find.byKey(LoginKeys.password);
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
     final node = tester.getSemantics(field);
@@ -346,9 +347,9 @@ void main() {
     // an explicit minHeight: 48 so the short-body branch never shrinks them
     // below Material's 48dp tap-target floor.
     for (final key in const [
-      ValueKey('login_homeserver_field'),
-      ValueKey('login_username_field'),
-      ValueKey('login_password_field'),
+      LoginKeys.homeserver,
+      LoginKeys.username,
+      LoginKeys.password,
     ]) {
       final field = find.byKey(key);
       expect(field, findsOneWidget, reason: key.toString());
@@ -385,7 +386,7 @@ void main() {
     );
     expect(find.byIcon(Icons.expand_less), findsOneWidget);
     // The primary credential path never moved.
-    expect(find.byKey(const ValueKey('login_sign_in_button')), findsOneWidget);
+    expect(find.byKey(LoginKeys.signIn), findsOneWidget);
   });
 
   testWidgets('import-session button meets the 48dp tap target', (

@@ -18,6 +18,7 @@
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   // Every optional callback enabled — exactly the BCInputBar construction
@@ -89,7 +90,7 @@ void main() {
       // send button's own tooltip, Paste image lives in the field's context
       // menu and Self-destruct in the Formatting menu. The send control shows
       // a mic while the field is empty and a voice callback is wired.
-      expect(find.byKey(const ValueKey('chat_send_button')), findsOneWidget);
+      expect(find.byKey(ChatKeys.chatSendButton), findsOneWidget);
       expect(find.byIcon(Icons.mic), findsOneWidget);
       expect(find.byIcon(Icons.emoji_emotions_outlined), findsOneWidget);
       expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
@@ -163,7 +164,7 @@ void main() {
         lessThan(900),
       );
       expect(
-        tester.getRect(find.byKey(const ValueKey('chat_send_button'))).right,
+        tester.getRect(find.byKey(ChatKeys.chatSendButton)).right,
         lessThan(900),
       );
       expect(find.byIcon(Icons.text_fields), findsOneWidget);

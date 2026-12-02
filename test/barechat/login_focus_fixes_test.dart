@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 class _NoopRecordPlatform extends RecordPlatform {
   @override
@@ -115,7 +116,7 @@ void main() {
       await tester.pump();
 
       final pass = tester.widget<TextField>(
-        find.byKey(const ValueKey('login_password_field')),
+        find.byKey(LoginKeys.password),
       );
       expect(pass.enabled, isTrue, reason: 'sign-in finished');
       expect(

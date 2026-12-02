@@ -19,6 +19,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show UrlPreviewKeys;
 
 /// purpose: Cached OpenGraph metadata for a URL.
 class OGData {
@@ -235,7 +236,7 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
       ),
     );
     return Dismissible(
-      key: ValueKey('bc-url-preview-${widget.data.url}'),
+      key: UrlPreviewKeys.preview(widget.data.url),
       direction: DismissDirection.horizontal,
       onDismissed: (_) => setState(() => _dismissed = true),
       child: card,

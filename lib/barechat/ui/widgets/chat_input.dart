@@ -6,6 +6,7 @@
 /// purpose: Input bar + reply preview bar for chat view.
 // END_CHAT_INPUT
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -26,13 +27,13 @@ class BCRemoveMetadataToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SwitchListTile(
+    return withSemanticsId(ChatIds.removeMetadataToggle, SwitchListTile(
       dense: true,
-      key: const ValueKey('remove-metadata-toggle'),
+      key: ChatKeys.removeMetadataToggle,
       title: Text(L10n.of(context).removeMetadata),
       value: value,
       onChanged: onChanged,
-    );
+    ));
   }
 }
 
@@ -591,6 +592,7 @@ class _BCInputBarState extends State<BCInputBar> {
         semanticTooltip = sendLater;
     }
     return Semantics(
+      identifier: ChatIds.chatSendButton,
       button: true,
       label: label,
       tooltip: semanticTooltip,
@@ -606,7 +608,7 @@ class _BCInputBarState extends State<BCInputBar> {
           width: 48,
           height: 48,
           child: IconButton(
-            key: const ValueKey('chat_send_button'),
+            key: ChatKeys.chatSendButton,
             icon: Icon(icon),
             color: action == _PrimaryAction.stopRecording
                 ? Colors.red
@@ -835,12 +837,10 @@ class _BCInputBarState extends State<BCInputBar> {
                                           : widget.onEmoji?.call(),
                                       itemBuilder: (context) => [
                                         PopupMenuItem(
-                                          key: const ValueKey(
-                                            'chat_composer_emoji_entry',
-                                          ),
+                                          key: ChatKeys.chatComposerEmojiEntry,
                                           value: false,
                                           enabled: widget.onEmoji != null,
-                                          child: Row(
+                                          child: Semantics(identifier: ChatIds.chatComposerEmojiEntry, child: Row(
                                             children: [
                                               const Icon(
                                                 Icons.emoji_emotions_outlined,
@@ -849,14 +849,12 @@ class _BCInputBarState extends State<BCInputBar> {
                                               const SizedBox(width: 12),
                                               Text(l10n?.emojis ?? 'Emojis'),
                                             ],
-                                          ),
+                                          )),
                                         ),
                                         PopupMenuItem(
-                                          key: const ValueKey(
-                                            'chat_composer_sticker_entry',
-                                          ),
+                                          key: ChatKeys.chatComposerStickerEntry,
                                           value: true,
-                                          child: Row(
+                                          child: Semantics(identifier: ChatIds.chatComposerStickerEntry, child: Row(
                                             children: [
                                               const Icon(
                                                 Icons.sticky_note_2_outlined,
@@ -868,7 +866,7 @@ class _BCInputBarState extends State<BCInputBar> {
                                                     'Stickers',
                                               ),
                                             ],
-                                          ),
+                                          )),
                                         ),
                                       ],
                                     ),
@@ -876,6 +874,7 @@ class _BCInputBarState extends State<BCInputBar> {
                           ),
                           const SizedBox(width: 4),
                           Semantics(
+                            identifier: ChatIds.chatComposerAttachFile,
                             button: true,
                             label:
                                 l10n?.chatInputAttachFileTooltip ??
@@ -889,9 +888,7 @@ class _BCInputBarState extends State<BCInputBar> {
                               width: 48,
                               height: 48,
                               child: IconButton(
-                                key: const ValueKey(
-                                  'chat_composer_attach_file',
-                                ),
+                                key: ChatKeys.chatComposerAttachFile,
                                 icon: const Icon(Icons.attach_file_outlined),
                                 onPressed: widget.onPickMedia,
                               ),
@@ -913,7 +910,7 @@ class _BCInputBarState extends State<BCInputBar> {
                       // ordinary order after it.
                       final fieldCore = FocusTraversalOrder(
                         order: const NumericFocusOrder(0),
-                        child: Focus(
+                        child: withSemanticsId(ChatIds.chatComposerField, Focus(
                           // REQ-PLAT-056: this `Focus` exists purely to intercept
                           // Enter/Shift+Enter/Ctrl+V key events ahead of the TextField
                           // below, which already owns [widget.focusNode] and reports its
@@ -940,7 +937,7 @@ class _BCInputBarState extends State<BCInputBar> {
                           // REQ-PLAT-056 entry), but it removes a genuine, unnecessary
                           // structural irregularity in this file rather than a
                           // best-effort guess with no basis.
-                          key: const ValueKey('chat_composer_field'),
+                          key: ChatKeys.chatComposerField,
                           includeSemantics: false,
                           onKeyEvent: (node, event) {
                             // Desktop: Enter sends (or inserts newline when sendOnEnter is off),
@@ -1112,7 +1109,7 @@ class _BCInputBarState extends State<BCInputBar> {
                               ),
                             ),
                           ),
-                        ),
+                        )),
                       );
                       return Row(
                         children: [

@@ -973,6 +973,24 @@ foreach ($rel in $bundleFiles) {
     }
 }
 
+# Half-built bundle (rule shared with build_freshness.py): a relinked exe with a
+# stale or absent data\app.so is a crashed earlier build's payload, never fresh.
+$appSoPath = Join-Path $releaseDir "data\app.so"
+$exeIsFresh = $freshArtifacts -contains "barechat.exe"
+$appSoIsFresh = $freshArtifacts -contains "data\app.so"
+$payloadIsFresh = $appSoIsFresh -or ($freshArtifacts -contains "data\flutter_assets\kernel_blob.bin")
+if ($exeIsFresh -and ((Test-Path $appSoPath) -and -not $appSoIsFresh -or -not $payloadIsFresh)) {
+    if (Test-Path $appSoPath) {
+        $soAge = ($runStartedUtc - (Get-Item $appSoPath).LastWriteTimeUtc).TotalSeconds
+        Write-Log ("FAIL: half-built bundle: barechat.exe was relinked but data\app.so is untouched, {0:N0} s older than run start." -f $soAge)
+    } else {
+        Write-Log "FAIL: half-built bundle: barechat.exe was relinked but data\app.so is absent."
+    }
+    Write-Log "  A crashed earlier build left the Dart payload behind; remove the bundle and build again."
+    Write-Log ("Log file: {0}" -f $logFile)
+    exit 1
+}
+
 if ($AllowUpToDate -and (Test-Path $artifactPath) -and $freshArtifacts.Count -eq 0) {
     Write-Log "Up to date: no input changed, bundle left as it was (-AllowUpToDate)."
 } elseif (-not (Test-Path $artifactPath) -or $freshArtifacts.Count -eq 0) {

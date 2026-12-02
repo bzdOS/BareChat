@@ -5,6 +5,7 @@
 
 import 'package:accessibility_tools/accessibility_tools.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
+import 'package:barechat/barechat/ui/core_log_overlay.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/barechat/features/locale_resolution.dart';
@@ -211,13 +212,15 @@ class App extends StatelessWidget {
                     // already give. Innermost wrap so its overlay sits above
                     // AppLockGate/QuitShortcuts and can annotate everything
                     // they render, including themselves.
-                    builder: (context, child) => QuitShortcuts(
+                    builder: (context, child) => CoreLogOverlayHost(
+                      child: QuitShortcuts(
                       child: AppLockGate(
                         child: overlayAllowed
                             ? AccessibilityTools(
                                 child: child ?? const SizedBox.shrink(),
                               )
                             : (child ?? const SizedBox.shrink()),
+                      ),
                       ),
                     ),
                   ),

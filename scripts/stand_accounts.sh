@@ -54,7 +54,7 @@ register)
   # first request outright is done after step 1.
   # The stand is LAN-local: the caller's proxy must never see these requests
   # (a proxy in the environment has answered 502 for the stand's address).
-  post() { printf '%s' "$1" | curl -sS --noproxy '*' -o "$resp" -w '%{http_code}' \
+  post() { printf '%s' "$1" | curl -sS --max-time 30 --noproxy '*' -o "$resp" -w '%{http_code}' \
       -H 'Content-Type: application/json' --data-binary @- "$url"; }
   fields="$(printf '"username":"%s","password":"%s","inhibit_login":true' "$user" "$pw")"
   code="$(post "{$fields}")" || die "request failed"

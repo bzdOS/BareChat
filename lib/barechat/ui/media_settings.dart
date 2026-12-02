@@ -9,6 +9,8 @@
 
 /// Media settings: auto-display images (#1747), sticker size (#2491), GIF autoplay
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show MediaSettingsIds, MediaSettingsKeys;
+import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -72,14 +74,14 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
         title: Text(l10n.deleteMediaArchive),
         content: Text(l10n.deleteMediaArchiveBody),
         actions: [
-          TextButton(
+          withSemanticsId(MediaSettingsIds.deleteDialogCancel, TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(l10n.cancel),
-          ),
-          FilledButton(
+          )),
+          withSemanticsId(MediaSettingsIds.deleteDialogConfirm, FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.deleteMediaArchive),
-          ),
+          )),
         ],
       ),
     );
@@ -146,24 +148,24 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             subtitle: Text('${_app.doubleOf('fontSize')}'),
             trailing: SizedBox(
               width: 150,
-              child: Slider(
+              child: withSemanticsId(MediaSettingsIds.fontSizeSlider, Slider(
                 value: _app.doubleOf('fontSize'),
                 min: 11,
                 max: 22,
                 onChanged: (v) => _app.setDouble('fontSize', v),
                 divisions: 11,
-              ),
+              )),
             ),
             leading: const Icon(Icons.format_size),
           ),
           Tooltip(
             message: l10n.loadImagesAutomaticallyTooltip,
-            child: SwitchListTile(
+            child: withSemanticsId(MediaSettingsIds.autoLoadImages, SwitchListTile(
               title: Text(l10n.autoLoadImages),
               value: _app.boolOf('autoImages'),
               onChanged: (v) => _app.setBool('autoImages', v),
               secondary: const Icon(Icons.image),
-            ),
+            )),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
@@ -217,32 +219,32 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               ),
             ),
           ),
-          SwitchListTile(
+          withSemanticsId(MediaSettingsIds.linkPreviews, SwitchListTile(
             title: Text(l10n.showLinkPreviews),
             subtitle: Text(l10n.showLinkPreviewsDescription),
             value: _app.boolOf('linkPreviews'),
             onChanged: (v) => _app.setBool('linkPreviews', v),
             secondary: const Icon(Icons.link),
-          ),
-          SwitchListTile(
+          )),
+          withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
             title: Text(l10n.showImageCaptions),
             subtitle: Text(l10n.showImageCaptionsDescription),
             value: _app.boolOf('showCaptions'),
             onChanged: (v) => _app.setBool('showCaptions', v),
             secondary: const Icon(Icons.subtitles),
-          ),
+          )),
           ListTile(
             title: Text(l10n.stickerSize),
             subtitle: Text('${_app.doubleOf('stickerSize').toInt()}%'),
             trailing: SizedBox(
               width: 150,
-              child: Slider(
+              child: withSemanticsId(MediaSettingsIds.stickerSizeSlider, Slider(
                 value: _app.doubleOf('stickerSize'),
                 min: 50,
                 max: 150,
                 onChanged: (v) => _app.setDouble('stickerSize', v),
                 divisions: 10,
-              ),
+              )),
             ),
             leading: const Icon(Icons.auto_awesome),
           ),
@@ -251,7 +253,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             subtitle: Text('${_app.doubleOf('previewLines').toInt()}'),
             trailing: SizedBox(
               width: 150,
-              child: Slider(
+              child: withSemanticsId(MediaSettingsIds.previewLinesSlider, Slider(
                 value: _app.doubleOf('previewLines') == 0
                     ? 8
                     : _app.doubleOf('previewLines'),
@@ -259,7 +261,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                 max: 15,
                 onChanged: (v) => _app.setDouble('previewLines', v),
                 divisions: 14,
-              ),
+              )),
             ),
             leading: const Icon(Icons.subject),
           ),
@@ -270,7 +272,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             ),
             trailing: SizedBox(
               width: 150,
-              child: Slider(
+              child: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, Slider(
                 value: _app.doubleOf('bubbleRadius') == 0
                     ? 12
                     : _app.doubleOf('bubbleRadius'),
@@ -278,7 +280,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                 max: 20,
                 onChanged: (v) => _app.setDouble('bubbleRadius', v),
                 divisions: 8,
-              ),
+              )),
             ),
             leading: const Icon(Icons.rounded_corner),
           ),
@@ -340,7 +342,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: OutlinedButton.icon(
+            child: withSemanticsId(MediaSettingsIds.clearMediaCache, OutlinedButton.icon(
               onPressed: _clearingCache || (_cacheBytes ?? 0) == 0
                   ? null
                   : _clearCache,
@@ -352,7 +354,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                     )
                   : const Icon(Icons.delete_outline),
               label: Text(l10n.clearMediaCacheNow),
-            ),
+            )),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
@@ -364,8 +366,8 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               ),
             ),
           ),
-          ListTile(
-            key: const ValueKey('media-archive-tile'),
+          withSemanticsId(MediaSettingsIds.mediaArchiveTile, ListTile(
+            key: MediaSettingsKeys.mediaArchiveTile,
             leading: const Icon(Icons.inventory_2_outlined),
             title: Text(l10n.mediaArchive),
             subtitle: Text(
@@ -373,15 +375,15 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   ? l10n.calculatingEllipsis
                   : l10n.mediaArchiveSize(_formatBytes(_archiveBytes!)),
             ),
-          ),
+          )),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: OutlinedButton.icon(
-              key: const ValueKey('media-archive-delete'),
+            child: withSemanticsId(MediaSettingsIds.mediaArchiveDelete, OutlinedButton.icon(
+              key: MediaSettingsKeys.mediaArchiveDelete,
               onPressed: (_archiveBytes ?? 0) == 0 ? null : _deleteArchive,
               icon: const Icon(Icons.delete_forever_outlined),
               label: Text(l10n.deleteMediaArchive),
-            ),
+            )),
           ),
         ],
       ),

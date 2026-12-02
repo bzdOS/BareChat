@@ -14,11 +14,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final hsField = find.byKey(const ValueKey('login_homeserver_field'));
+  final hsField = find.byKey(LoginKeys.homeserver);
 
   Future<void> pumpLogin(WidgetTester tester, {Locale? locale}) async {
     await AppSettings.init(loadWebConfigFile: false);

@@ -43,6 +43,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 /// Same fake as message_bubble_test.dart's REQ-CHAT-037 group — real
 /// platform channels don't exist in a `flutter test` sandbox.
@@ -186,7 +187,7 @@ void main() {
       await tester.pump();
 
       final timestampArea = find.ancestor(
-        of: find.byKey(const ValueKey('bc-timestamp-text')),
+        of: find.byKey(ChatKeys.bcTimestampText),
         matching: find.byType(InkWell),
       );
       expect(timestampArea, findsOneWidget);

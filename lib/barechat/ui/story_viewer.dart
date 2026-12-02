@@ -28,6 +28,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show StoryViewerIds, StoryViewerKeys;
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -565,7 +566,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            key: ValueKey('story-media-${item.eventId}'),
+            key: StoryViewerKeys.storyMedia(item.eventId),
             child: _buildMedia(item),
           ),
           // REQ-MISC-004 (FC #258, "text position in stories"): the
@@ -594,12 +595,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             left: 8,
             right: 8,
             child: Column(
-              key: const Key('story-header'),
+              key: StoryViewerKeys.storyHeader,
               children: [
                 AnimatedBuilder(
                   animation: _progress ?? kAlwaysDismissedAnimation,
                   builder: (context, _) => Row(
-                    key: const Key('story-progress-bar'),
+                    key: StoryViewerKeys.storyProgressBar,
                     children: _progressSegments(),
                   ),
                 ),
@@ -624,8 +625,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       ),
                     ),
                     if (_isAuthor(item))
-                      IconButton(
-                        key: const Key('story-delete-button'),
+                      withSemanticsId(StoryViewerIds.storyDeleteButton, IconButton(
+                        key: StoryViewerKeys.storyDeleteButton,
                         tooltip: L10n.of(context).deleteStoryTooltip,
                         icon: const Icon(
                           Icons.delete_outline,
@@ -633,7 +634,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         ),
                         onPressed: () =>
                             _confirmAndDeleteStory(item, author.roomId),
-                      ),
+                      )),
                     IconButton(
                       tooltip: L10n.of(context).close,
                       icon: const Icon(Icons.close, color: Colors.white),
@@ -751,8 +752,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   Widget _buildOverlayText(StoryItem item) {
     final text = item.overlayText;
     if (text == null || text.isEmpty) return const SizedBox.shrink();
-    return Container(
-      key: const Key('story-overlay-text'),
+    return withSemanticsId(StoryViewerIds.storyOverlayText, Container(
+      key: StoryViewerKeys.storyOverlayText,
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * 0.8,
       ),
@@ -772,7 +773,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildReplyAffordance() {
@@ -807,8 +808,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       label: replyToStory,
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          key: const Key('story-reply-affordance'),
+        child: withSemanticsId(StoryViewerIds.storyReplyAffordance, InkWell(
+          key: StoryViewerKeys.storyReplyAffordance,
           borderRadius: BorderRadius.circular(24),
           focusColor: Colors.white24,
           onTap: widget.onReply,
@@ -833,7 +834,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }

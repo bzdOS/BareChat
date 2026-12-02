@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/features/dev_overlay.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/features/session_end_router.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -23,6 +24,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/devtools/textinput_outgoing_probe.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
+import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/android_photo_picker.dart';
 import 'package:barechat/barechat/features/focus_trace.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
@@ -33,8 +35,6 @@ import 'package:barechat/barechat/features/dev_inspect_server.dart';
 import 'package:barechat/barechat/features/dev_test_login.dart';
 import 'package:barechat/barechat/features/dev_vmservice.dart';
 import 'package:barechat/barechat/startup.dart';
-import 'package:barechat/barechat/startup_error_app.dart';
-import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/features/edge_to_edge_navbar.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
@@ -122,6 +122,7 @@ void main(List<String> args) async {
   // if hello's first-frame marker appears and these stop early, the gap is
   // inside our start-up; if both stop at the same point, it is the stack.
   debugPrint('BAREMAIN 1 main entered');
+  diagTrace('0 main entered');
   // REQ-PLAT-036 (FC #2493/#2509 "app reports as previous version"): read the
   // real, dynamically-derived version (PackageInfo, sourced from
   // pubspec.yaml at build time) instead of a hand-maintained literal that
@@ -244,43 +245,39 @@ void main(List<String> args) async {
   );
 
   debugPrint('BAREMAIN 6 splash up, entering settings init');
-  try {
-    await startupStep(() async => AppSettings.init());
-  } on TimeoutException {
-    runApp(
-      StartupErrorApp(
-        onRetry: () => main(const []),
-      ),
-    );
+  final settingsError = await runStartupSteps([
+    () => startupStep(() async => AppSettings.init()),
+  ], () => main(const []));
+  if (settingsError != null) {
+    runApp(settingsError);
     return;
   }
   debugPrint('BAREMAIN 7 settings init done');
+  diagTrace('7 settings init done');
   String? dbPath;
+  String? docsPath;
   try {
     final dir = await getApplicationDocumentsDirectory();
-    dbPath = '${dir.path}/barechat.db';
+    docsPath = dir.path;
+    dbPath = await resolveStartupDbPath(dir.path);
   } catch (_) {}
+  // Freeze/delay diagnosis (lib/barechat/perf_trace.dart): started before the
+  // first FFI call so every synchronous call of the Rust core is timed. In the
+  // documents directory itself, not the store's: the store directory follows
+  // the active account.
+  if (docsPath != null) unawaited(PerfTrace.start(docsPath));
+  if (docsPath != null) diagTraceDir = docsPath;
+  diagTrace('7b dbPath=$dbPath');
 
-  try {
-    await startupStep(
+  final initError = await runStartupSteps([
+    () => startupStep(
       () async => AppState().init(dbPath: dbPath),
       timeout: appInitStepTimeout,
-    );
-    await startupStep(() async => AccountManager().load());
-  } on StoreKeyUnavailableException {
-    runApp(
-      StartupErrorApp(
-        onRetry: () => main(const []),
-        storeKeyUnavailable: true,
-      ),
-    );
-    return;
-  } on TimeoutException {
-    runApp(
-      StartupErrorApp(
-        onRetry: () => main(const []),
-      ),
-    );
+    ),
+    () => startupStep(() async => AccountManager().load()),
+  ], () => main(const []));
+  if (initError != null) {
+    runApp(initError);
     return;
   }
   // An automated desktop run (the Windows UX audit) cannot type credentials
@@ -290,6 +287,7 @@ void main(List<String> args) async {
   // Inert unless BARECHAT_TEST_LOGIN is set, which a normal launch never does,
   // and it fails to the login screen rather than throwing.
   await runTestLoginIfRequested();
+  diagTrace('7e test login step done');
   // REQ-AUTH-004/REQ-PUSH-008: resume background sync for every registered
   // account other than the one AppState().init just restored, so a cold
   // start with multiple signed-in accounts doesn't leave every account but
@@ -327,7 +325,9 @@ void main(List<String> args) async {
   // capture is taken from a debug build, and without this the overlay lands in
   // the frame on top of the composer. One channel call on launch, cached in
   // DevOverlay; see lib/barechat/features/dev_overlay.dart.
+  diagTrace('7f before DevOverlay.load');
   await DevOverlay.load();
+  diagTrace('7g DevOverlay.load done');
 
   // REQ-THEME-028 (#56): once "Transparent navigation bar (Android)" is on,
   // actually request edge-to-edge SystemUiMode so content genuinely draws
@@ -363,6 +363,7 @@ void main(List<String> args) async {
 
   // Switch to the real app
   debugPrint('BAREMAIN 8 before runApp App');
+  diagTrace('8 before runApp App');
   runApp(const App());
   // REQ-AUTH-013 (hard logout, no requirement of its own): server-ended session (hard logout) -> same local cleanup as
   // the explicit logout, then the sign-in screen with a short notice.
@@ -388,6 +389,7 @@ void main(List<String> args) async {
   );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     debugPrint('BAREMAIN 9 first frame rendered');
+    diagTrace('9 first frame rendered');
   });
 
   // REQ-CALL-002: surface a real incoming-call UI. AppState().calls is the

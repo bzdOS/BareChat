@@ -60,6 +60,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show StoryComposerIds, StoryComposerKeys;
 
 /// Converts a drag/tap's local position within a preview box of [boxSize]
 /// into normalized 0.0–1.0 coordinates, top-left anchored, clamped to the
@@ -357,30 +358,30 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
             Text(l10n.sharePhotoOrVideoToStory, textAlign: TextAlign.center),
             const SizedBox(height: 24),
             if (_cameraSupported) ...[
-              FilledButton.icon(
-                key: const Key('story_pick_camera'),
+              withSemanticsId(StoryComposerIds.storyPickCamera, FilledButton.icon(
+                key: StoryComposerKeys.storyPickCamera,
                 icon: const Icon(Icons.camera_alt),
                 label: Text(l10n.takePhoto),
                 onPressed: () =>
                     _pickMedia(isVideo: false, source: ImageSource.camera),
-              ),
+              )),
               const SizedBox(height: 8),
             ],
-            OutlinedButton.icon(
-              key: const Key('story_pick_photo'),
+            withSemanticsId(StoryComposerIds.storyPickPhoto, OutlinedButton.icon(
+              key: StoryComposerKeys.storyPickPhoto,
               icon: const Icon(Icons.photo_library),
               label: Text(l10n.choosePhoto),
               onPressed: () =>
                   _pickMedia(isVideo: false, source: ImageSource.gallery),
-            ),
+            )),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const Key('story_pick_video'),
+            withSemanticsId(StoryComposerIds.storyPickVideo, OutlinedButton.icon(
+              key: StoryComposerKeys.storyPickVideo,
               icon: const Icon(Icons.videocam),
               label: Text(l10n.chooseVideo),
               onPressed: () =>
                   _pickMedia(isVideo: true, source: ImageSource.gallery),
-            ),
+            )),
           ],
         ),
       ),
@@ -430,8 +431,8 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
           // the whole point is that any point in this whole preview area
           // is a valid drop target. See requirements/audit/ui_theme.xml's
           // REQ-THEME-019 entry.
-          child: GestureDetector(
-            key: const Key('story_preview_gesture'),
+          child: withSemanticsId(StoryComposerIds.storyPreviewGesture, GestureDetector(
+            key: StoryComposerKeys.storyPreviewGesture,
             onPanUpdate: (details) =>
                 _updateOverlayPosition(details.globalPosition),
             onTapDown: (details) =>
@@ -476,7 +477,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                 ],
               ),
             ),
-          ),
+          )),
         ),
         if (_error != null)
           Padding(
@@ -488,8 +489,8 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
           ),
         Padding(
           padding: const EdgeInsets.all(8),
-          child: TextField(
-            key: const Key('story_caption_field'),
+          child: withSemanticsId(StoryComposerIds.storyCaptionField, TextField(
+            key: StoryComposerKeys.storyCaptionField,
             controller: _captionController,
             maxLines: 2,
             decoration: InputDecoration(
@@ -497,14 +498,14 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
               border: const OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
-          ),
+          )),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              TextButton(
-                key: const Key('story_change_media'),
+              withSemanticsId(StoryComposerIds.storyChangeMedia, TextButton(
+                key: StoryComposerKeys.storyChangeMedia,
                 onPressed: _posting
                     ? null
                     : () => setState(() {
@@ -514,10 +515,10 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                         _videoThumbnail = null;
                       }),
                 child: Text(l10n.changeMedia),
-              ),
+              )),
               const Spacer(),
-              FilledButton(
-                key: const Key('story_post_button'),
+              withSemanticsId(StoryComposerIds.storyPostButton, FilledButton(
+                key: StoryComposerKeys.storyPostButton,
                 onPressed: _posting ? null : _post,
                 child: _posting
                     ? const SizedBox(
@@ -529,7 +530,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                         ),
                       )
                     : Text(l10n.postAction),
-              ),
+              )),
             ],
           ),
         ),

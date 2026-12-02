@@ -15,6 +15,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show StoriesBarKeys;
 
 Map<String, dynamic> fakeAuthor({
   required String roomId,
@@ -220,7 +221,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('story-avatar-!r2:x')));
+        await tester.tap(find.byKey(StoriesBarKeys.storyAvatar('!r2:x')));
         await tester.pump();
 
         expect(gotAuthors?.length, 2);
@@ -246,7 +247,7 @@ void main() {
         await tester.pumpAndSettle();
         final pushesBefore = observer.pushCount;
 
-        await tester.tap(find.byKey(const ValueKey('story-avatar-!r1:x')));
+        await tester.tap(find.byKey(StoriesBarKeys.storyAvatar('!r1:x')));
 
         // Navigator.push fires didPush synchronously, so this doesn't need
         // a pump to observe — deliberately not asserting on
@@ -277,7 +278,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(loadCount, 1);
 
-        await tester.tap(find.byKey(const ValueKey('story-avatar-!r1:x')));
+        await tester.tap(find.byKey(StoriesBarKeys.storyAvatar('!r1:x')));
         await tester.pump();
         // With no itemsLoader override the pushed real StoryViewerScreen
         // hits BareChatBackend() with no live session, fails soft, and

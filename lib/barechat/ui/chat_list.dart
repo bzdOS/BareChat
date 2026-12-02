@@ -9,6 +9,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/room_disambiguation.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/domain/room_store.dart'
     show
@@ -17,6 +18,7 @@ import 'package:barechat/barechat/domain/room_store.dart'
         filterByArchived,
         spaceChildRoomIds;
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
@@ -28,6 +30,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/domain/startup_progress.dart';
+import 'package:barechat/barechat/ui/widgets/startup_progress_label.dart';
 
 class BCChatList extends StatefulWidget {
   /// DI seam for tests (same shape as BCSpacesSidebar's own `rooms`
@@ -136,6 +140,8 @@ abstract class BCChatListState extends State<BCChatList>
   bool _initialLoading = true;
   String? _syncError;
   DateTime? _lastSync;
+  StreamSubscription<void>? _syncOkSub;
+  StreamSubscription<void>? _syncErrSub;
 
   /// A sync THIS screen asked for is in flight. The header's spinner says
   /// "working on it", so it belongs to work whose start the user can see -- a
@@ -307,6 +313,16 @@ abstract class BCChatListState extends State<BCChatList>
   /// aggregation, not just the list body itself. Defaults to the real
   /// backend singleton's live room list, unchanged from before this seam
   /// existed.
+  /// The backend's startup-progress reader, when it has one.
+  StartupProgressSource? get _startupSource {
+    try {
+      final Object b = _backend.backend;
+      return b is StartupProgressSource ? b : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   List<BCRoom> get rooms => widget.rooms ?? _backend.rooms;
 
   // REQ-ROOM-007: a space is "unread" if it or any of its (recursive)
@@ -402,8 +418,8 @@ abstract class BCChatListState extends State<BCChatList>
       await _backend.startSync();
       if (mounted)
         setState(() {
-          _lastSync = DateTime.now();
-          _syncFailed = false;
+          // Starting the loop is not a server answer: the "Synced" time and
+          // the failure flag follow the poll results (onSync/onSyncError).
           _syncing = false;
         });
     } catch (e) {
@@ -872,6 +888,28 @@ class BCChatListController extends BCChatListState
       return;
     }
     _backend.addListener(_onData);
+    _syncOkSub = _backend.onSync.listen((r) {
+      if (!mounted) return;
+      // Local re-emissions of the room list (preview hydration, join
+      // marks) carry no server batch token and are not a server answer:
+      // they must neither stamp "Synced" nor clear a failed sync. They
+      // still change the rows (a hydrated preview), so the list rebuilds.
+      if (r.nextBatch.isEmpty) {
+        setState(() {});
+        return;
+      }
+      setState(() {
+        _lastSync = DateTime.now();
+        _syncFailed = false;
+      });
+    });
+    _syncErrSub = _backend.onSyncError.listen((_) {
+      if (!mounted) return;
+      setState(() {
+        _syncFailed = true;
+        _initialLoading = false;
+      });
+    });
     // Test-injected room list (widget.rooms != null): never treat it as
     // "still loading" and never kick off a real backend sync below — there
     // is no live session behind a test-supplied list, so `rooms.isEmpty`
@@ -1093,6 +1131,8 @@ class BCChatListController extends BCChatListState
   @override
   void dispose() {
     _backend.removeListener(_onData);
+    _syncOkSub?.cancel();
+    _syncErrSub?.cancel();
     _app.removeListener(_onAppState);
     _notifDebounce?.cancel();
     _searchDebounce?.cancel();
@@ -1112,8 +1152,6 @@ class BCChatListController extends BCChatListState
     setState(() {
       _initialLoading = false;
       _syncError = null;
-      _lastSync = DateTime.now();
-      _syncFailed = false;
     });
     // Sync mute flags for any new rooms from the backend
     _app.refreshMuted();
@@ -1176,7 +1214,10 @@ class BCChatListController extends BCChatListState
         .take(30);
     for (final room in directRooms) {
       try {
-        final members = await _backend.getMembers(room.id);
+        // Display only: the local store first (no request); the full read
+        // only when the store has nobody yet.
+        var members = await _backend.getMembersLocal(room.id);
+        if (members.isEmpty) members = await _backend.getMembers(room.id);
         if (members.isEmpty) continue;
         final other = members.firstWhere(
           (m) => m.userId != myId,
@@ -1747,8 +1788,8 @@ class BCChatListController extends BCChatListState
       unawaited(_app.setRoomListFilter(BCChatFilter.all.name));
       unawaited(_app.setManualOrder(false));
     });
-    final more = PopupMenuButton<Object>(
-      key: const ValueKey('chat_list_more_filters'),
+    final more = withSemanticsId(ChatlistIds.moreFilters, PopupMenuButton<Object>(
+      key: ChatlistKeys.moreFilters,
       tooltip: l10n.chatListMoreFiltersTooltip,
       icon: Badge(
         isLabelVisible: hiddenActive,
@@ -1795,7 +1836,7 @@ class BCChatListController extends BCChatListState
             child: Text(l10n.clear),
           ),
       ],
-    );
+    ));
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       // The filter row must stay on one line (UX242 (1)): a Row whose chips
@@ -1860,7 +1901,11 @@ class BCChatListController extends BCChatListState
   /// run with a collapsible "Favourites" header — collapsing it hides just
   /// those rooms while the rest of the list keeps rendering normally below.
   List<Widget> _chatListItems() {
-    final items = <Widget>[];
+    // On-device agent contact (not a Matrix room); empty without a key.
+    final items = <Widget>[const AgentListEntry()];
+    // Over every known room, not the filtered ones, so a tag does not come
+    // and go as the search text or the filter changes.
+    final disambiguators = roomDisambiguators(rooms);
     final groupFavourites =
         _filter == BCChatFilter.all && _searchQuery.isEmpty && !_manualOrder;
     var favouritesHeaderShown = false;
@@ -1871,14 +1916,14 @@ class BCChatListController extends BCChatListState
         favouritesHeaderShown = true;
         final favCount = _filteredRooms.where((r) => r.isFavourite).length;
         items.add(
-          _FavouritesSectionHeader(
-            key: const ValueKey('favourites_section_header'),
+          withSemanticsId(ChatlistIds.favouritesSectionHeader, _FavouritesSectionHeader(
+            key: ChatlistKeys.favouritesSectionHeader,
             count: favCount,
             collapsed: _app.favouritesSectionCollapsed,
             onToggle: () => _app.setFavouritesSectionCollapsed(
               !_app.favouritesSectionCollapsed,
             ),
-          ),
+          )),
         );
       }
       final unread = _isUnread(room);
@@ -1895,7 +1940,7 @@ class BCChatListController extends BCChatListState
       final isInvite = room.membership == BCMembership.invite;
       items.add(
         Tooltip(
-          key: ValueKey('tt_${room.id}'),
+          key: ChatlistKeys.roomTooltip(room.id),
           message: L10n.of(context).chatListOpenChatTooltip,
           child: BCChatListItem(
             key: ValueKey(room.id),
@@ -1914,6 +1959,7 @@ class BCChatListController extends BCChatListState
             folder: _app.folderOf(room.id),
             keyboardHighlighted: room.id == _highlightedSearchRoomId,
             presence: _dmPresence[room.id],
+            disambiguator: disambiguators[room.id],
           ),
         ),
       );
@@ -2019,7 +2065,24 @@ class BCChatListController extends BCChatListState
           ],
         );
       } else {
-        content = Column(
+        content = _syncFailed
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.sync_problem, size: 64, color: theme.colorScheme.error),
+                  const SizedBox(height: 16),
+                  Text(
+                    L10n.of(context).chatListSyncFailedTitle,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.tonal(
+                    onPressed: _refresh,
+                    child: Text(L10n.of(context).chatListSyncFailedTapRetryLabel),
+                  ),
+                ],
+              )
+            : Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
@@ -2113,6 +2176,7 @@ class BCChatListController extends BCChatListState
   /// `onReorderItem`, which does that index correction itself.
   Widget _reorderableList() {
     final roomsInOrder = _filteredRooms;
+    final disambiguators = roomDisambiguators(rooms);
     return SliverReorderableList(
       itemCount: roomsInOrder.length,
       // onReorderItem, not onReorder: the replacement already adjusts newIndex
@@ -2157,6 +2221,7 @@ class BCChatListController extends BCChatListState
             folder: _app.folderOf(room.id),
             keyboardHighlighted: room.id == _highlightedSearchRoomId,
             presence: _dmPresence[room.id],
+            disambiguator: disambiguators[room.id],
           ),
           trailing: ReorderableDragStartListener(
             index: index,
@@ -2324,6 +2389,10 @@ class BCChatListController extends BCChatListState
                         ),
                       ),
                     ),
+                    if (widget.rooms == null && _startupSource != null) ...[
+                      const SizedBox(width: 6),
+                      BCStartupProgressLabel(source: _startupSource!),
+                    ],
                   ],
                   if (_syncError != null) ...[
                     const SizedBox(width: 8),
@@ -2457,41 +2526,41 @@ class BCChatListController extends BCChatListState
                 PopupMenuItem(
                   key: ChatlistKeys.menuJoinRoom,
                   value: 'join',
-                  child: ListTile(
+                  child: withSemanticsId(ChatlistIds.menuJoinRoom, ListTile(
                     leading: const Icon(Icons.add),
                     title: Text(l10n.chatListJoinRoomMenuItem),
-                  ),
+                  )),
                 ),
                 PopupMenuItem(
                   key: ChatlistKeys.menuNewDm,
                   value: 'dm',
-                  child: ListTile(
+                  child: withSemanticsId(ChatlistIds.menuNewDm, ListTile(
                     leading: const Icon(Icons.person_add),
                     title: Text(l10n.chatListNewDmMenuItem),
-                  ),
+                  )),
                 ),
                 PopupMenuItem(
                   key: ChatlistKeys.menuNewGroup,
                   value: 'group',
-                  child: ListTile(
+                  child: withSemanticsId(ChatlistIds.menuNewGroup, ListTile(
                     leading: const Icon(Icons.group_add),
                     title: Text(l10n.chatListNewGroupMenuItem),
-                  ),
+                  )),
                 ),
                 PopupMenuItem(
                   key: ChatlistKeys.menuNewSpace,
                   value: 'space',
-                  child: ListTile(
+                  child: withSemanticsId(ChatlistIds.menuNewSpace, ListTile(
                     leading: const Icon(Icons.workspaces_outline),
                     title: Text(l10n.chatListNewSpaceMenuItem),
-                  ),
+                  )),
                 ),
                 const PopupMenuDivider(),
                 CheckedPopupMenuItem<String>(
                   key: ChatlistKeys.menuHideEmpty,
                   value: 'hideempty',
                   checked: _hideEmpty,
-                  child: Text(l10n.chatListHideEmptyLabel),
+                  child: withSemanticsId(ChatlistIds.menuHideEmpty, Text(l10n.chatListHideEmptyLabel)),
                 ),
                 // REQ-ROOM-003: toggle drag-to-reorder mode. The saved order
                 // itself always persists — this only switches the active sort.
@@ -2499,7 +2568,7 @@ class BCChatListController extends BCChatListState
                   key: ChatlistKeys.menuManualOrder,
                   value: 'manualorder',
                   checked: _manualOrder,
-                  child: Text(l10n.chatListManualOrderLabel),
+                  child: withSemanticsId(ChatlistIds.menuManualOrder, Text(l10n.chatListManualOrderLabel)),
                 ),
                 const PopupMenuDivider(),
                 // FC #541: mark all as read.
@@ -2544,11 +2613,12 @@ class BCChatListController extends BCChatListState
                   ),
                 ),
                 PopupMenuItem(
+                  key: ChatlistKeys.menuLogout,
                   value: 'logout',
-                  child: ListTile(
+                  child: withSemanticsId(ChatlistIds.menuLogout, ListTile(
                     leading: const Icon(Icons.logout),
                     title: Text(l10n.logout),
-                  ),
+                  )),
                 ),
               ],
             ),

@@ -57,7 +57,7 @@ matrix-sdk-crypto = "0.18"
 # so a plain `tokio::net::TcpListener` in this crate's own test code
 # (make_client_tests, REQ-MISC-011) doesn't depend on some other dependency
 # continuing to request them.
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"

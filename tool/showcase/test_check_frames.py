@@ -146,6 +146,22 @@ class NewChecksTest(unittest.TestCase):
             self.assertEqual(run(self.dirx({'a.xml': bad})).returncode, 1, bad)
         self.assertEqual(run(self.dirx({'a.xml': 'Сервер: https://matrix.example.org/'})).returncode, 0)
 
+    def test_foreign_server_address_red_neutral_green(self):
+        for bad in ('Сервер: https://chat.corp.test/', 'https://matrix.example.org.evil.test/', 'http://matrix.example.com'):
+            self.assertEqual(run(self.dirx({'a.xml': bad})).returncode, 1, bad)
+        self.assertEqual(run(self.dirx({'a.xml': 'https://matrix.example.org/x'})).returncode, 0)
+
+    def test_neutral_address_matches_data_file(self):
+        import json
+        d = json.load(open(os.path.join(os.path.dirname(check_frames.__file__), 'showcase.json'), encoding='utf-8'))
+        import seed
+        addr = seed.client_value(d, 'server_address')
+        self.assertEqual(run(self.dirx({'a.xml': 'Сервер: ' + addr})).returncode, 0)
+        self.assertEqual(seed.client_value(d, 'windows_display_name'), d['personas']['anna'])
+        out = subprocess.run([sys.executable, seed.__file__, '--print-client', 'server_address'],
+                             capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), addr)
+
 
 @unittest.skipUnless(importlib.util.find_spec('PIL') and importlib.util.find_spec('numpy'), 'no PIL/numpy')
 class SliverTest(unittest.TestCase):

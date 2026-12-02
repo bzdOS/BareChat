@@ -33,9 +33,37 @@ def test_dart_only_edit_is_a_build():
     assert ok and fresh == ["data/app.so"]
 
 
-def test_exe_relinked_is_a_build():
-    ok, fresh, _ = F.judge({"barechat.exe": NEW, "data/app.so": OLD}, START)
-    assert ok and fresh == ["barechat.exe"]
+def test_exe_fresh_app_so_stale_fails_naming_app_so_and_age():
+    ok, fresh, why = F.judge({"barechat.exe": NEW, "data/app.so": OLD}, START)
+    assert not ok and "data/app.so" in why and "39600 s" in why
+
+
+def test_exe_fresh_app_so_absent_fails():
+    ok, _, why = F.judge({"barechat.exe": NEW, "data/app.so": None}, START)
+    assert not ok and "data/app.so" in why and "absent" in why
+
+
+def test_both_fresh_ok_without_kernel_blob():
+    ok, fresh, _ = F.judge({"barechat.exe": NEW, "data/app.so": NEW,
+                            "data/flutter_assets/kernel_blob.bin": None}, START)
+    assert ok and fresh == ["barechat.exe", "data/app.so"]
+
+
+def test_both_untouched_allow_up_to_date_ok_else_fails():
+    m = {"barechat.exe": OLD, "data/app.so": OLD}
+    ok, fresh, _ = F.judge(m, START, allow_up_to_date=True)
+    assert ok and fresh == []
+    assert not F.judge(m, START)[0]
+
+
+def test_stale_app_so_with_fresh_exe_fails_even_with_allow_up_to_date():
+    assert not F.judge({"barechat.exe": NEW, "data/app.so": OLD}, START,
+                       allow_up_to_date=True)[0]
+
+
+def test_parse_verify_reuse_does_not_rescue_half_built_bundle():
+    assert not B.parse_verify(_report(exe=NEW, so=OLD), START, "abc",
+                              allow_reuse=True)[0]
 
 
 def test_nothing_written_fails():
@@ -62,8 +90,9 @@ def test_debug_kernel_blob_counts():
 
 def test_slack_boundary():
     edge = START - timedelta(seconds=2)
-    assert F.judge({"barechat.exe": edge}, START)[0]
-    assert not F.judge({"barechat.exe": edge - timedelta(seconds=1)}, START)[0]
+    assert F.judge({"barechat.exe": edge, "data/app.so": edge}, START)[0]
+    late = edge - timedelta(seconds=1)
+    assert not F.judge({"barechat.exe": late, "data/app.so": late}, START)[0]
 
 
 def test_build_ps1_names_the_same_witnesses():

@@ -17,6 +17,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,7 +45,7 @@ void main() {
   }
 
   Future<void> enterServer(WidgetTester tester, String value) async {
-    final field = find.byKey(const ValueKey('login_homeserver_field'));
+    final field = find.byKey(LoginKeys.homeserver);
     await tester.ensureVisible(field);
     await tester.enterText(field, value);
     await tester.pumpAndSettle();
@@ -81,7 +82,7 @@ void main() {
   ) async {
     await pumpLogin(tester);
     final fieldTop = tester
-        .getTopLeft(find.byKey(const ValueKey('login_homeserver_field')))
+        .getTopLeft(find.byKey(LoginKeys.homeserver))
         .dy;
 
     final above = <String>[];

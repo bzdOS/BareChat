@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +46,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Step one: the address.
-      await tester.tap(find.byKey(const ValueKey('login_homeserver_field')));
+      await tester.tap(find.byKey(LoginKeys.homeserver));
       await tester.pump();
       tester.testTextInput.enterText('https://hs.example.org');
       await tester.pump();
@@ -102,7 +103,7 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('login_homeserver_field')));
+      await tester.tap(find.byKey(LoginKeys.homeserver));
       await tester.pump();
       tester.testTextInput.enterText('https://hs.example.org');
       await tester.pump();
@@ -113,7 +114,7 @@ void main() {
           .widget<InputDecorator>(
             find
                 .descendant(
-                  of: find.byKey(const ValueKey('login_username_field')),
+                  of: find.byKey(LoginKeys.username),
                   matching: find.byType(InputDecorator),
                 )
                 .first,
@@ -155,7 +156,7 @@ void main() {
       );
 
       // The user goes back to the address to change it and starts typing.
-      await tester.tap(find.byKey(const ValueKey('login_homeserver_field')));
+      await tester.tap(find.byKey(LoginKeys.homeserver));
       await tester.pump();
       tester.testTextInput.enterText('https://hs.example.org');
       await tester.pump();

@@ -5,6 +5,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 Widget _bar({
   required Locale locale,
@@ -58,7 +59,7 @@ void main() {
     // The user taps the emoji/stickers button, then the Stickers entry.
     await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat_composer_sticker_entry')));
+    await tester.tap(find.byKey(ChatKeys.chatComposerStickerEntry));
     await tester.pumpAndSettle();
     expect(stickers, 1);
     expect(emojis, 0);
@@ -66,7 +67,7 @@ void main() {
     // The emoji entry of the same menu still reaches the emoji picker.
     await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat_composer_emoji_entry')));
+    await tester.tap(find.byKey(ChatKeys.chatComposerEmojiEntry));
     await tester.pumpAndSettle();
     expect(emojis, 1);
     expect(stickers, 1);
@@ -84,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(emojis, 1);
     expect(
-      find.byKey(const ValueKey('chat_composer_sticker_entry')),
+      find.byKey(ChatKeys.chatComposerStickerEntry),
       findsNothing,
     );
   });

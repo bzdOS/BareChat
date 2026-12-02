@@ -13,6 +13,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 int _n = 0;
 BCMessageBubble _bubble() => BCMessageBubble(
@@ -105,11 +106,11 @@ void main() {
     final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(700, 500));
     await mouse.moveTo(
-      t.getCenter(find.byKey(const ValueKey('bc-timestamp-text'))),
+      t.getCenter(find.byKey(ChatKeys.bcTimestampText)),
     );
     await t.pump(const Duration(milliseconds: 300));
     final inks = find.ancestor(
-      of: find.byKey(const ValueKey('bc-timestamp-text')),
+      of: find.byKey(ChatKeys.bcTimestampText),
       matching: find.byType(InkWell),
     );
     expect(inks, findsWidgets);

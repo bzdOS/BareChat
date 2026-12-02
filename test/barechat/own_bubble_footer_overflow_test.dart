@@ -12,6 +12,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -67,7 +68,7 @@ void main() {
       ) async {
         await pump(tester, w, loc);
         expect(tester.takeException(), isNull);
-        expect(find.byKey(const ValueKey('bc-timestamp-text')), findsOneWidget);
+        expect(find.byKey(ChatKeys.bcTimestampText), findsOneWidget);
       });
     }
   }

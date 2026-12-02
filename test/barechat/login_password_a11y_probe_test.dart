@@ -57,6 +57,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 Size probeSize = const Size(1100, 2200);
 double dpr = 2.75;
@@ -170,7 +171,7 @@ void main() {
 
     // Is the password field reachable by its own semantics node, and does the
     // value stay out of the tree (REQ-SEC-PWD-001) at the same time?
-    final pw = find.byKey(const ValueKey('login_password_field'));
+    final pw = find.byKey(LoginKeys.password);
     // ignore: avoid_print
     print('password widget found: ${pw.evaluate().length}');
     await tester.enterText(pw, 'probe-secret');

@@ -16,6 +16,7 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/push_usecase.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
+import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
@@ -515,7 +516,9 @@ class AppState extends ChangeNotifier {
 
   /// Call once at startup — loads persisted state and boots the backend.
   Future<void> init({String? dbPath}) async {
+    diagTrace('A1 backend.init start');
     await backend.init(dbPath: dbPath);
+    diagTrace('A2 backend.init done');
     // REQ-CALL-002: (re-)subscribe the call engine to this backend's sync
     // stream — must happen after every backend.init() (also called
     // directly by AccountManager.switchTo on account switch, see there),
@@ -523,7 +526,9 @@ class AppState extends ChangeNotifier {
     // whose call-signal stream a prior subscription would otherwise go
     // stale against.
     unawaited(calls.init());
+    diagTrace('A3 before SharedPreferences');
     final p = await SharedPreferences.getInstance();
+    diagTrace('A4 prefs ok');
     for (final s in kSettings) {
       switch (s.type) {
         case 'bool':

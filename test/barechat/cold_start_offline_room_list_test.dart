@@ -10,13 +10,14 @@
 ///
 /// The fix: [SyncUseCase._seedRoomsFromLocalStore] calls
 /// [MatrixBackend.getRooms] (which reads `client.joined_rooms()` from
-/// the persisted store — no network needed) and merges the result into an
-/// **empty** [RoomStore]. This file tests the three properties the fix
-/// relies on:
+/// the persisted store — no network needed) and adds the result to the
+/// [RoomStore]. This file tests the properties the fix relies on:
 ///
 ///   1. RoomStore.merge with an empty store populates it from backend data.
 ///   2. A later sync result wins over the seed (seed is strictly weaker).
-///   3. The store being non-empty when the seed runs is a no-op.
+///   3. A seed that lands after a sync batch (the read runs off the UI
+///      isolate) adds the rooms the batch did not list, and never
+///      overwrites or resurrects a room.
 ///
 /// These are hermetic pure-function tests — no live .so or network needed.
 import 'package:barechat/barechat/domain/room_store.dart';
@@ -82,23 +83,55 @@ void main() {
       expect(a?.name, 'Updated A');
     });
 
-    test('store already non-empty when seed runs is a no-op (seed skips)', () {
+    test('a seed that lands after a sync batch adds the missing rooms only', () {
       final store = RoomStore();
 
-      // Pre-populate with a sync result (simulates race: sync beat seed).
-      store.merge([_room('!existing:hs')]);
-      expect(store.length, 1);
+      // The first sync batch lists just the rooms that changed...
+      store.merge([
+        BCRoom(
+          '!a:hs',
+          name: 'Fresh A',
+          membership: BCMembership.join,
+          latestEventTime: 1735776000000,
+        ),
+      ]);
 
-      // Seed data arrives — but store is not empty, so the real
-      // _seedRoomsFromLocalStore guard (`!store.isEmpty`) would skip it.
-      // We verify that merging a different set doesn't lose the sync data.
-      store.merge([_room('!seed-only:hs')]);
+      // ...and the seed read (off the UI isolate, so it can finish later)
+      // brings every joined room, with an older copy of !a:hs.
+      final added = store.addMissing([
+        _room('!a:hs'),
+        _room('!b:hs'),
+        _room('!c:hs'),
+      ]);
 
-      // Both present — but the point is the seed data should never
-      // OVERWRITE what the sync already established.
-      expect(store.length, 2);
-      final existing = store.byId('!existing:hs');
-      expect(existing, isNotNull);
+      expect(added, 2);
+      expect(store.length, 3);
+      // The sync data for !a:hs is not overwritten by the older seed copy.
+      expect(store.byId('!a:hs')?.name, 'Fresh A');
+      expect(store.byId('!b:hs'), isNotNull);
+      // Seeding the same list again adds nothing.
+      expect(store.addMissing([_room('!b:hs')]), 0);
+    });
+
+    test('a seed does not bring back a room the store dropped as left', () {
+      final store = RoomStore();
+      store.merge([
+        _room('!stay:hs'),
+        _room('!gone:hs', membership: BCMembership.leave),
+      ]);
+      // The next batch does not mention !gone:hs: the leave is confirmed.
+      store.merge([_room('!stay:hs')]);
+      expect(store.byId('!gone:hs'), isNull);
+
+      // A stale seed read still lists it as joined.
+      final added = store.addMissing([_room('!stay:hs'), _room('!gone:hs')]);
+
+      expect(added, 0);
+      expect(store.byId('!gone:hs'), isNull);
+
+      // After clear() (account switch) nothing is remembered.
+      store.clear();
+      expect(store.addMissing([_room('!gone:hs')]), 1);
     });
 
     test(

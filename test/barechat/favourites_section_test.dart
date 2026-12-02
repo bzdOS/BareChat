@@ -35,6 +35,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
 
 /// Faithful reproduction of chat_list.dart's `_chatListItems()` favourites-
 /// grouping loop (chat_list.dart:1046-1074) for a fixed "all filter, no
@@ -64,7 +65,7 @@ class _FavouritesHarnessState extends State<_FavouritesHarness> {
         final favCount = widget.rooms.where((r) => r.isFavourite).length;
         items.add(
           ListTile(
-            key: const ValueKey('favourites_section_header'),
+            key: ChatlistKeys.favouritesSectionHeader,
             title: Text('Favourites ($favCount)'),
             trailing: Icon(
               _app.favouritesSectionCollapsed
@@ -134,7 +135,7 @@ void main() {
     await tester.pumpWidget(_FavouritesHarness(rooms: rooms));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('favourites_section_header')));
+    await tester.tap(find.byKey(ChatlistKeys.favouritesSectionHeader));
     await tester.pumpAndSettle();
 
     expect(
@@ -155,7 +156,7 @@ void main() {
     expect(find.text('Favourites (2)'), findsOneWidget);
 
     // Tap again to re-expand.
-    await tester.tap(find.byKey(const ValueKey('favourites_section_header')));
+    await tester.tap(find.byKey(ChatlistKeys.favouritesSectionHeader));
     await tester.pumpAndSettle();
     expect(AppState().favouritesSectionCollapsed, isFalse);
     expect(find.text('Fav One'), findsOneWidget);
@@ -173,7 +174,7 @@ void main() {
     await tester.pump();
 
     expect(
-      find.byKey(const ValueKey('favourites_section_header')),
+      find.byKey(ChatlistKeys.favouritesSectionHeader),
       findsNothing,
     );
     expect(find.text('Plain One'), findsOneWidget);

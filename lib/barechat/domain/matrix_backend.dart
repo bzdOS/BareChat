@@ -2,7 +2,30 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_MATRIX_BACKEND
+/// purpose: The contract every chat backend implements (rooms, messages, auth,
+///   encryption, devices, media) plus the exceptions it throws.
+// END_MATRIX_BACKEND
 import 'package:barechat/barechat/domain/models.dart';
+
+/// purpose: A backend that can list a room's members from its local store
+///   alone, with no request to the server. Kept apart from [MatrixBackend] so a
+///   backend without this read still satisfies the contract; callers use
+///   [roomMembersLocal], which falls back to the full read.
+abstract interface class LocalMembersSource {
+  /// purpose: The room's members as the local store has them now: answers in
+  ///   milliseconds and may be incomplete until the full list has been read.
+  Future<List<BCUser>> getMembersLocal(String roomId);
+}
+
+/// purpose: Read a room's members from the local store when [backend] can, else
+///   with its full read.
+/// input: backend: MatrixBackend — the backend to read from; roomId: String.
+/// output: the members, as a future list of users.
+Future<List<BCUser>> roomMembersLocal(MatrixBackend backend, String roomId) =>
+    backend is LocalMembersSource
+        ? (backend as LocalMembersSource).getMembersLocal(roomId)
+        : backend.getMembers(roomId);
 
 /// Thrown when the homeserver requires User-Interactive Auth (a password) to
 /// complete an operation — [MatrixBackend.bootstrapCrossSigning] (REQ-AUTH-026,

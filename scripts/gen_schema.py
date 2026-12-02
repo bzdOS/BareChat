@@ -95,6 +95,21 @@ def field(name, expr):
     return "  static const %s =\n      %s;" % (name, expr)
 
 
+# START_PARAM_KEY
+# purpose: Format one parameterised key function; its key is the prefix plus the parameter.
+# input: name: str; prefix: str — the key text before the parameter; param: str; ptype: str —
+#   the Dart type of the parameter (String, int or String?).
+# output: str — one or two lines, no trailing newline.
+# END_PARAM_KEY
+def param_key(name, prefix, param, ptype="String"):
+    text = quote(prefix)[:-1] + "$" + param + "'"
+    line = "  static ValueKey<String> %s(%s %s) =>" % (name, ptype, param)
+    expr = "ValueKey<String>(%s);" % text
+    if len(line) + 1 + len(expr) <= 80:
+        return line + " " + expr
+    return line + "\n      " + expr
+
+
 # START_GENERATE
 # purpose: Build the Dart source text from the data file.
 # input: xml: str — path of the validated data file.
@@ -108,7 +123,10 @@ def generate(xml):
         widgets = screen.findall("widget")
         ids = [field(camel(w.get("id")), quote(w.get("semantics-id"))) for w in widgets]
         keys = [
-            field(camel(w.get("id")), "ValueKey<String>(%s)" % quote(w.get("key")))
+            param_key(camel(w.get("id")), w.get("key"), w.get("param"),
+                      w.get("param-type", "String"))
+            if w.get("param")
+            else field(camel(w.get("id")), "ValueKey<String>(%s)" % quote(w.get("key")))
             for w in widgets
             if w.get("key")
         ]
@@ -150,7 +168,13 @@ def generate_finders(xml):
             lines.append(
                 getter(name, "find.bySemanticsIdentifier(%sIds.%s)" % (cls, name))
             )
-            if w.get("key"):
+            if w.get("key") and w.get("param"):
+                lines.append(
+                    "  static Finder %s(%s %s) =>\n      find.byKey(%sKeys.%s(%s));"
+                    % (camel(w.get("id") + "-by-key"), w.get("param-type", "String"),
+                       w.get("param"), cls, name, w.get("param"))
+                )
+            elif w.get("key"):
                 lines.append(
                     getter(
                         camel(w.get("id") + "-by-key"),
@@ -161,6 +185,203 @@ def generate_finders(xml):
             "abstract final class %sFinders {\n%s\n}\n" % (cls, "\n".join(lines))
         )
     return FINDERS_HEADER + "\n" + "\n".join(chunks)
+
+
+DEFAULT_HEADLESS_DIR = os.path.join(ROOT, "test", "barechat", "generated")
+
+HEADLESS_HEADER = (
+    "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
+    "//\n"
+    "// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat\n"
+    "//\n"
+    "// SPDX-License-Identifier: AGPL-3.0-or-later\n"
+    "\n"
+    "import 'package:barechat/barechat/barechat_backend.dart';\n"
+    "import 'package:barechat/barechat/ui/login.dart';\n"
+    "import 'package:barechat/config/setting_keys.dart';\n"
+    "import 'package:barechat/l10n/l10n.dart';\n"
+    "import 'package:barechat/l10n/l10n_en.dart';\n"
+    "import 'package:flutter/material.dart';\n"
+    "import 'package:flutter_test/flutter_test.dart';\n"
+    "import 'package:mocktail/mocktail.dart';\n"
+    "import 'package:shared_preferences/shared_preferences.dart';\n"
+    "\n"
+    "import '../../mocks/mock_matrix_backend.dart';\n"
+    "import '../support/finders.g.dart';\n"
+)
+
+HEADLESS_PROLOGUE = """
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late MockMatrixBackend mock;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    mock = MockMatrixBackend();
+    when(() => mock.discoverHomeserver(any()))
+        .thenAnswer((_) async => 'https://example.org');
+    when(() => mock.login(any(), any(), any())).thenAnswer(
+        (_) async => throw Exception('403 Forbidden: M_FORBIDDEN wrong password'));
+    BareChatBackend.injectTestBackend(mock);
+  });
+
+  tearDown(BareChatBackend.resetBackend);
+
+  testWidgets('scenario SCN', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCLogin(),
+      ),
+    );
+    await tester.pumpAndSettle();
+"""
+
+
+HEADLESS_LOGOUT_HEADER = (
+    "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
+    "//\n"
+    "// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat\n"
+    "//\n"
+    "// SPDX-License-Identifier: AGPL-3.0-or-later\n"
+    "\n"
+    "import 'package:barechat/barechat/barechat_backend.dart';\n"
+    "import 'package:barechat/barechat/domain/models.dart';\n"
+    "import 'package:barechat/barechat/ui/chat_list.dart';\n"
+    "import 'package:barechat/barechat/ui/login.dart';\n"
+    "import 'package:barechat/l10n/l10n.dart';\n"
+    "import 'package:barechat/l10n/l10n_en.dart';\n"
+    "import 'package:flutter/material.dart';\n"
+    "import 'package:flutter_test/flutter_test.dart';\n"
+    "import 'package:go_router/go_router.dart';\n"
+    "import 'package:intl/date_symbol_data_local.dart';\n"
+    "import 'package:shared_preferences/shared_preferences.dart';\n"
+    "\n"
+    "import '../support/finders.g.dart';\n"
+)
+
+HEADLESS_LOGOUT_PROLOGUE = """
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await initializeDateFormatting();
+    SharedPreferences.setMockInitialValues({});
+    await BareChatBackend().init();
+  });
+
+  testWidgets('scenario SCN', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => BCChatList(
+            rooms: [
+              BCRoom('!r:localhost', name: 'Room', membership: BCMembership.join),
+            ],
+            isLoggedIn: true,
+          ),
+        ),
+        GoRoute(path: '/bc/login', builder: (context, state) => const BCLogin()),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        routerConfig: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+"""
+
+# scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
+HEADLESS_SCENARIOS = {
+    "login": (HEADLESS_HEADER, HEADLESS_PROLOGUE, [
+        "    await tester.pump(const Duration(seconds: 1));",
+        "    await tester.pump(const Duration(seconds: 1));"]),
+    "logout": (HEADLESS_LOGOUT_HEADER, HEADLESS_LOGOUT_PROLOGUE, [
+        "    await tester.pumpAndSettle();"]),
+}
+
+
+# START_GENERATE_HEADLESS
+# purpose: Build the headless widget tests, one Dart file per scenario that has steps for
+#   platform "headless". Steps find widgets by the semantics id of a screen widget (enter-text,
+#   tap) and read the text from the l10n string named by l10n-key (expect-text; with a
+#   semantics-id the text must be inside that widget). Only the
+#   login and logout scenarios are wired so far (HEADLESS_SCENARIOS); another scenario is an
+#   error. A tap step with by="key" finds the widget by its ValueKey instead of its identifier.
+# input: xml: str — path of the validated data file.
+# output: dict file name -> Dart source; name is <scenario>_scenario_g_test.dart.
+# END_GENERATE_HEADLESS
+def generate_headless(xml):
+    root = ET.parse(xml).getroot()
+    finder = {}
+    for screen in root.findall("screen"):
+        for w in screen.findall("widget"):
+            finder[w.get("semantics-id")] = "%sFinders.%s" % (
+                camel(screen.get("id"), upper=True), camel(w.get("id")))
+    key_finder = {}
+    for screen in root.findall("screen"):
+        for w in screen.findall("widget"):
+            if w.get("param") and not w.get("key"):
+                raise SystemExit("widget %s: param needs a key prefix" % w.get("id"))
+            if w.get("key") and not w.get("param"):
+                key_finder[w.get("semantics-id")] = "%sFinders.%s" % (
+                    camel(screen.get("id"), upper=True), camel(w.get("id") + "-by-key"))
+    out = {}
+    for scn in root.findall("scenario"):
+        steps = [st for st in scn.findall("step") if "headless" in st.get("platforms").split()]
+        if not steps:
+            continue
+        if scn.get("id") not in HEADLESS_SCENARIOS:
+            raise SystemExit("headless scenario %s: only %s are wired" % (
+                scn.get("id"), " and ".join(sorted(HEADLESS_SCENARIOS))))
+        header, prologue, tap_wait = HEADLESS_SCENARIOS[scn.get("id")]
+        body = []
+        for st in steps:
+            sid, act = st.get("semantics-id"), st.get("action")
+            if st.get("by") == "key" and sid not in key_finder:
+                raise SystemExit("step %s: widget %s has no key" % (st.get("id"), sid))
+            if (act in ("enter-text", "tap", "expect-present") or (act == "expect-text" and sid)) and sid not in finder:
+                raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
+            body.append("    // step %s" % st.get("id"))
+            if act == "enter-text":
+                body.append("    await tester.enterText(%s, %s);" % (finder[sid], quote(st.get("value"))))
+                body.append("    await tester.pump();")
+            elif act == "tap":
+                fnd = finder[sid]
+                if st.get("by") == "key":
+                    fnd = key_finder[sid]
+                body.append("    await tester.tap(%s);" % fnd)
+                body.extend(tap_wait)
+            elif act == "expect-present":
+                if sid not in finder:
+                    raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
+                body.append("    expect(%s, findsOneWidget);" % finder[sid])
+            elif act == "expect-text":
+                text = "find.text(L10nEn().%s)" % camel(st.get("l10n-key"))
+                if sid:
+                    text = "find.descendant(of: %s, matching: %s)" % (finder[sid], text)
+                body.append("    expect(%s, findsOneWidget);" % text)
+            else:
+                raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))
+        out["%s_scenario_g_test.dart" % scn.get("id")] = (
+            header + prologue.replace("SCN", scn.get("id"))
+            + "\n".join(body) + "\n    handle.dispose();\n  });\n}\n")
+    return out
 
 
 DEFAULT_STEPS_DIR = os.path.join(ROOT, "tool", "scenario", "generated")
@@ -198,6 +419,25 @@ def generate_steps(xml):
     return out
 
 
+# START_GENERATE_IDS_PY
+# purpose: Build the Python module the stand scenarios import to find a widget by
+#   its semantics id (resource-id on Android, AutomationId on Windows).
+# input: xml: str — path of the validated data file.
+# output: str — Python source: SEMANTICS_IDS[screen id][widget id] = semantics id.
+# END_GENERATE_IDS_PY
+def generate_ids_py(xml):
+    root = ET.parse(xml).getroot()
+    lines = ["# GENERATED — do not edit, run python3 scripts/gen_schema.py", "",
+             "SEMANTICS_IDS = {"]
+    for screen in root.findall("screen"):
+        lines.append("    %r: {" % screen.get("id"))
+        for w in screen.findall("widget"):
+            lines.append("        %r: %r," % (w.get("id"), w.get("semantics-id")))
+        lines.append("    },")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 # START_MAIN
 # purpose: Command-line entry.
 # input: argv: list[str] — optional --xml, --xsd, --out.
@@ -210,15 +450,24 @@ def main(argv):
     ap.add_argument("--xsd", default=DEFAULT_XSD)
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--finders-out", default=DEFAULT_FINDERS)
+    ap.add_argument("--headless-dir", default=None,
+                    help="directory for the headless widget tests (default test/barechat/generated "
+                         "when --xml and --out are the defaults; otherwise none are written)")
     ap.add_argument("--steps-dir", default=None,
                     help="directory for the scenario step tables (default tool/scenario/generated "
                          "when --xml and --out are the defaults; otherwise none are written)")
     args = ap.parse_args(argv[1:])
     steps_dir = args.steps_dir or (DEFAULT_STEPS_DIR if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
+    headless_dir = args.headless_dir or (DEFAULT_HEADLESS_DIR if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     code, line = check_schema_xsd.validate(args.xml, args.xsd)
     if code != 0:
         print(line, file=sys.stderr)
         return 1
+    if headless_dir:
+        os.makedirs(headless_dir, exist_ok=True)
+        for name, text in generate_headless(args.xml).items():
+            with open(os.path.join(headless_dir, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
     for path, text in (
         (args.out, generate(args.xml)),
         (args.finders_out, generate_finders(args.xml)),
@@ -228,7 +477,9 @@ def main(argv):
             fh.write(text)
     if steps_dir:
         os.makedirs(steps_dir, exist_ok=True)
-        for name, text in generate_steps(args.xml).items():
+        tables = generate_steps(args.xml)
+        tables["ids_g.py"] = generate_ids_py(args.xml)
+        for name, text in tables.items():
             with open(os.path.join(steps_dir, name), "w", encoding="utf-8") as fh:
                 fh.write(text)
     return 0

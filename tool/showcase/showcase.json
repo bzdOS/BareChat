@@ -1,4 +1,8 @@
 {
+  "client": {
+    "server_address": "https://matrix.example.org",
+    "windows_display_name": "anna"
+  },
   "personas": {
     "anna": "Анна Соколова",
     "ilya": "Илья Воронов",

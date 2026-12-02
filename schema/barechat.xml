@@ -13,9 +13,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="sign-in" kind="button" semantics-id="login.sign-in" key="login_sign_in_button" l10n-key="signIn"/>
     <widget id="forgot-password" kind="link" semantics-id="login.forgot-password" l10n-key="loginForgotPasswordTitle"/>
     <widget id="register" kind="link" semantics-id="login.register" l10n-key="loginNoAccountRegister"/>
+    <widget id="error" kind="text" semantics-id="login.error"/>
+    <widget id="logo" kind="image" semantics-id="login.logo" key="login_logo"/>
+    <widget id="sign-in-focus-ring" kind="button" semantics-id="login.sign-in-focus-ring" key="login_sign_in_focus_ring"/>
+    <widget id="connection-note" kind="text" semantics-id="login.connection-note" key="login_connection_note"/>
+    <widget id="connection-warning" kind="text" semantics-id="login.connection-warning" key="login_connection_warning"/>
+    <widget id="wide-form" kind="list" semantics-id="login.wide-form" key="login_wide_form"/>
   </screen>
 
   <screen id="chatlist">
+    <widget id="room-tooltip" kind="list" semantics-id="chatlist.room-tooltip" key="tt_" param="roomId"/>
+    <widget id="bc-chat-list-item-highlight-container" kind="list" semantics-id="chatlist.bc-chat-list-item-highlight-container" key="bc_chat_list_item_highlight_container"/>
+    <widget id="chat-list-item-disambiguator" kind="text" semantics-id="chatlist.chat-list-item-disambiguator" key="chat_list_item_disambiguator"/>
+    <widget id="more-filters" kind="button" semantics-id="chatlist.more-filters" key="chat_list_more_filters"/>
+    <widget id="favourites-section-header" kind="button" semantics-id="chatlist.favourites-section-header" key="favourites_section_header"/>
     <widget id="popup-room-options" kind="button" semantics-id="chatlist.popup-room-options" key="chatlist_popup_room_options"/>
     <widget id="menu-join-room" kind="button" semantics-id="chatlist.menu-join-room" key="chatlist_menu_join_room"/>
     <widget id="menu-new-dm" kind="button" semantics-id="chatlist.menu-new-dm" key="chatlist_menu_new_dm"/>
@@ -25,11 +36,93 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="menu-manual-order" kind="button" semantics-id="chatlist.menu-manual-order" key="chatlist_menu_manual_order"/>
     <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview"/>
     <widget id="room-row" kind="button" semantics-id="chatlist.room-row"/>
+    <widget id="menu-logout" kind="button" semantics-id="chatlist.menu-logout" key="chatlist_menu_logout"/>
+  </screen>
+
+  <screen id="app-settings">
+    <widget id="agent-settings-tile" kind="button" semantics-id="app-settings.agent-settings-tile" key="agent_settings_tile"/>
+    <widget id="agent-hub-tile" kind="button" semantics-id="app-settings.agent-hub-tile" key="agent_hub_tile"/>
+    <widget id="back" kind="button" semantics-id="app-settings.back" l10n-key="back"/>
+    <widget id="clear-recent-emoji" kind="button" semantics-id="app-settings.clear-recent-emoji" l10n-key="clearRecentEmoji"/>
+    <widget id="clear-recent-stickers" kind="button" semantics-id="app-settings.clear-recent-stickers" l10n-key="clearRecentStickers"/>
+    <widget id="about" kind="button" semantics-id="app-settings.about"/>
+    <widget id="source-code" kind="link" semantics-id="app-settings.source-code" l10n-key="sourceCode"/>
+    <widget id="bug-report" kind="button" semantics-id="app-settings.bug-report" l10n-key="bugReportPageTitle"/>
+    <widget id="website" kind="link" semantics-id="app-settings.website" l10n-key="website"/>
+    <widget id="edit-string-field" kind="text-field" semantics-id="app-settings.edit-string-field"/>
+    <widget id="edit-cancel" kind="button" semantics-id="app-settings.edit-cancel" l10n-key="cancel"/>
+    <widget id="edit-save" kind="button" semantics-id="app-settings.edit-save" l10n-key="save"/>
+  </screen>
+
+  <screen id="media-settings">
+    <widget id="media-archive-tile" kind="button" semantics-id="media-settings.media-archive-tile" key="media-archive-tile"/>
+    <widget id="media-archive-delete" kind="button" semantics-id="media-settings.media-archive-delete" key="media-archive-delete"/>
+    <widget id="auto-load-images" kind="toggle" semantics-id="media-settings.auto-load-images" l10n-key="autoLoadImages"/>
+    <widget id="link-previews" kind="toggle" semantics-id="media-settings.link-previews" l10n-key="showLinkPreviews"/>
+    <widget id="show-captions" kind="toggle" semantics-id="media-settings.show-captions" l10n-key="showImageCaptions"/>
+    <widget id="clear-media-cache" kind="button" semantics-id="media-settings.clear-media-cache" l10n-key="clearMediaCacheNow"/>
+    <widget id="delete-dialog-cancel" kind="button" semantics-id="media-settings.delete-dialog-cancel" l10n-key="cancel"/>
+    <widget id="delete-dialog-confirm" kind="button" semantics-id="media-settings.delete-dialog-confirm" l10n-key="deleteMediaArchive"/>
+    <widget id="font-size-slider" kind="slider" semantics-id="media-settings.font-size-slider" l10n-key="messageFontSize"/>
+    <widget id="sticker-size-slider" kind="slider" semantics-id="media-settings.sticker-size-slider" l10n-key="stickerSize"/>
+    <widget id="preview-lines-slider" kind="slider" semantics-id="media-settings.preview-lines-slider" l10n-key="messagePreviewLines"/>
+    <widget id="bubble-radius-slider" kind="slider" semantics-id="media-settings.bubble-radius-slider" l10n-key="bubbleRadius"/>
+  </screen>
+
+  <screen id="room-settings">
+    <widget id="auto-save-media" kind="toggle" semantics-id="room-settings.auto-save-media" key="room_settings_auto_save_media"/>
+    <widget id="back" kind="button" semantics-id="room-settings.back" l10n-key="back"/>
+    <widget id="change-avatar" kind="button" semantics-id="room-settings.change-avatar" l10n-key="roomSettingsChangeAvatar"/>
+    <widget id="member-search" kind="text-field" semantics-id="room-settings.member-search" l10n-key="roomSettingsSearchMembers"/>
+    <widget id="invite-member" kind="button" semantics-id="room-settings.invite-member" l10n-key="memberListInviteMember"/>
+    <widget id="is-direct" kind="toggle" semantics-id="room-settings.is-direct" l10n-key="chatViewDirectMessage"/>
+    <widget id="mentions-only" kind="toggle" semantics-id="room-settings.mentions-only" l10n-key="chatViewMentionsOnlyItem"/>
+    <widget id="muted" kind="toggle" semantics-id="room-settings.muted" l10n-key="roomSettingsNotificationsMuted"/>
+    <widget id="enable-encryption" kind="button" semantics-id="room-settings.enable-encryption" l10n-key="enableEncryption"/>
+    <widget id="reset-encryption-keys" kind="button" semantics-id="room-settings.reset-encryption-keys" l10n-key="roomSettingsResetEncryptionKeys"/>
+    <widget id="clear-local-cache" kind="button" semantics-id="room-settings.clear-local-cache" l10n-key="roomSettingsClearLocalTimelineCache"/>
+    <widget id="clear-all-messages" kind="button" semantics-id="room-settings.clear-all-messages" l10n-key="roomSettingsClearEntireRoomMessages"/>
+    <widget id="leave-room" kind="button" semantics-id="room-settings.leave-room" l10n-key="chatViewLeaveRoomTitle"/>
+    <widget id="forget-room" kind="button" semantics-id="room-settings.forget-room" l10n-key="roomSettingsForgetRoom"/>
+    <widget id="confirm-field" kind="text-field" semantics-id="room-settings.confirm-field"/>
+    <widget id="confirm-cancel" kind="button" semantics-id="room-settings.confirm-cancel" l10n-key="cancel"/>
+    <widget id="confirm-clear" kind="button" semantics-id="room-settings.confirm-clear" l10n-key="roomSettingsClearAllMessages"/>
+    <widget id="name-field" kind="text-field" semantics-id="room-settings.name-field" l10n-key="roomSettingsRoomName"/>
+    <widget id="topic-field" kind="text-field" semantics-id="room-settings.topic-field" l10n-key="roomSettingsTopicLabel"/>
+    <widget id="copy-room-name" kind="button" semantics-id="room-settings.copy-room-name" l10n-key="roomSettingsCopyTheRoomName"/>
+    <widget id="copy-room-id" kind="button" semantics-id="room-settings.copy-room-id" l10n-key="chatViewShortcutCopyRoomId"/>
+    <widget id="copy-topic" kind="button" semantics-id="room-settings.copy-topic" l10n-key="chatViewCopyTopic"/>
+    <widget id="save-name-topic" kind="button" semantics-id="room-settings.save-name-topic" l10n-key="save"/>
+    <widget id="acl-add" kind="button" semantics-id="room-settings.acl-add" l10n-key="roomSettingsBlockAServer"/>
   </screen>
 
   <screen id="chat">
     <widget id="message-list" kind="list" semantics-id="chat.message-list"/>
     <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble"/>
+    <widget id="url-preview-stack" kind="list" semantics-id="chat.url-preview-stack" key="bc-url-preview-stack-" param="url"/>
+    <widget id="x-edit-version" kind="list" semantics-id="chat.x-edit-version" key="x_edit_version_" param="index" param-type="int"/>
+    <widget id="bc-timestamp-text" kind="text" semantics-id="chat.bc-timestamp-text" key="bc-timestamp-text"/>
+    <widget id="chat-header-room-name" kind="text" semantics-id="chat.chat-header-room-name" key="chatHeaderRoomName"/>
+    <widget id="chat-header-subtitle" kind="text" semantics-id="chat.chat-header-subtitle" key="chatHeaderSubtitle"/>
+    <widget id="chat-composer-attach-file" kind="button" semantics-id="chat.chat-composer-attach-file" key="chat_composer_attach_file"/>
+    <widget id="chat-composer-emoji-entry" kind="button" semantics-id="chat.chat-composer-emoji-entry" key="chat_composer_emoji_entry"/>
+    <widget id="chat-composer-field" kind="text-field" semantics-id="chat.chat-composer-field" key="chat_composer_field"/>
+    <widget id="chat-composer-sticker-entry" kind="button" semantics-id="chat.chat-composer-sticker-entry" key="chat_composer_sticker_entry"/>
+    <widget id="chat-send-button" kind="button" semantics-id="chat.chat-send-button" key="chat_send_button"/>
+    <widget id="remove-metadata-toggle" kind="toggle" semantics-id="chat.remove-metadata-toggle" key="remove-metadata-toggle"/>
+    <widget id="timeline-box" kind="list" semantics-id="chat.timeline-box" key="timelineBox"/>
+    <widget id="x-edit-history-dialog" kind="list" semantics-id="chat.x-edit-history-dialog" key="x_edit_history_dialog"/>
+    <widget id="x-edit-history-open" kind="button" semantics-id="chat.x-edit-history-open" key="x_edit_history_open"/>
+    <widget id="x-tick-deleted" kind="icon" semantics-id="chat.x-tick-deleted" key="x_tick_deleted"/>
+    <widget id="x-tick-delivered" kind="icon" semantics-id="chat.x-tick-delivered" key="x_tick_delivered"/>
+    <widget id="x-tick-read" kind="icon" semantics-id="chat.x-tick-read" key="x_tick_read"/>
+    <widget id="x-tick-sent" kind="icon" semantics-id="chat.x-tick-sent" key="x_tick_sent"/>
+  </screen>
+
+  <!-- the shared confirmDialog helper's two buttons (lib/barechat/ui/utils.dart) -->
+  <screen id="dialog">
+    <widget id="confirm" kind="button" semantics-id="dialog.confirm"/>
+    <widget id="cancel" kind="button" semantics-id="dialog.cancel"/>
   </screen>
 
   <frame id="01-start-a" screen="login"/>
@@ -57,6 +150,27 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="toolbar-inside-viewport" action="check" semantics-id="chat.message-toolbar" assert="rect-inside" within-semantics-id="chat.message-list" platforms="linux windows"/>
   </scenario>
 
+  <!-- Headless widget scenario for the login screen, generated into
+       test/barechat/generated/login_scenario_g_test.dart. Steps find widgets by the semantics ids
+       above; the error text is the l10n string named by l10n-key. The password is a fake value. -->
+  <scenario id="login">
+    <step id="enter-homeserver" action="enter-text" semantics-id="login.homeserver" value="https://example.org" platforms="headless"/>
+    <step id="enter-username" action="enter-text" semantics-id="login.username" value="alice" platforms="headless"/>
+    <step id="enter-password" action="enter-text" semantics-id="login.password" value="wrong" platforms="headless"/>
+    <step id="tap-sign-in" action="tap" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="expect-wrong-password" action="expect-text" semantics-id="login.error" l10n-key="loginErrorWrongPassword" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless logout scenario: open the chat list's more menu, choose Logout, the confirmation
+       dialog asks the question, confirm, and the login screen is shown. -->
+  <scenario id="logout">
+    <step id="open-more-menu" action="tap" semantics-id="chatlist.popup-room-options" by="key" platforms="headless"/>
+    <step id="choose-logout" action="tap" semantics-id="chatlist.menu-logout" by="key" platforms="headless"/>
+    <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless"/>
+    <step id="confirm-logout" action="tap" semantics-id="dialog.confirm" platforms="headless"/>
+    <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
+  </scenario>
+
   <persona id="anna" display-name="Анна Соколова"/>
   <persona id="ilya" display-name="Илья Воронов"/>
   <persona id="marina" display-name="Марина Белова"/>
@@ -65,4 +179,82 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <stand-role id="linux" prefix="bc_lin_"/>
   <stand-role id="android" prefix="bc_and_"/>
   <stand-role id="windows" prefix="bc_win_"/>
+
+  <screen id="story-viewer">
+    <widget id="story-media" kind="image" semantics-id="story-viewer.story-media" key="story-media-" param="eventId"/>
+    <widget id="story-header" kind="list" semantics-id="story-viewer.story-header" key="story-header"/>
+    <widget id="story-progress-bar" kind="list" semantics-id="story-viewer.story-progress-bar" key="story-progress-bar"/>
+    <widget id="story-delete-button" kind="button" semantics-id="story-viewer.story-delete-button" key="story-delete-button"/>
+    <widget id="story-overlay-text" kind="text" semantics-id="story-viewer.story-overlay-text" key="story-overlay-text"/>
+    <widget id="story-reply-affordance" kind="button" semantics-id="story-viewer.story-reply-affordance" key="story-reply-affordance"/>
+  </screen>
+
+  <screen id="stories-bar">
+    <widget id="story-avatar" kind="button" semantics-id="stories-bar.story-avatar" key="story-avatar-" param="roomId"/>
+    <widget id="story-ring" kind="image" semantics-id="stories-bar.story-ring" key="story-ring"/>
+    <widget id="add-story-slot" kind="button" semantics-id="stories-bar.add-story-slot" key="add-story-slot"/>
+  </screen>
+
+  <screen id="url-preview">
+    <widget id="preview" kind="list" semantics-id="url-preview.preview" key="bc-url-preview-" param="url"/>
+  </screen>
+
+  <screen id="spaces-sidebar">
+    <widget id="row" kind="button" semantics-id="spaces-sidebar.row" key="spaces-sidebar-row-" param="roomId"/>
+    <widget id="toggle" kind="button" semantics-id="spaces-sidebar.toggle" key="spaces-sidebar-toggle-" param="roomId"/>
+    <widget id="rail-resize-handle" kind="button" semantics-id="spaces-sidebar.rail-resize-handle" key="spaces-rail-resize-handle"/>
+    <widget id="rail-collapse-button" kind="button" semantics-id="spaces-sidebar.rail-collapse-button" key="spaces-rail-collapse-button"/>
+  </screen>
+
+  <screen id="agent-hub">
+    <widget id="hub-unavailable" kind="text" semantics-id="agent-hub.hub-unavailable" key="hub_unavailable"/>
+    <widget id="hub-node" kind="text" semantics-id="agent-hub.hub-node" key="hub_node"/>
+    <widget id="hub-not-found" kind="text" semantics-id="agent-hub.hub-not-found" key="hub_not_found"/>
+    <widget id="hub-create" kind="button" semantics-id="agent-hub.hub-create" key="hub_create"/>
+    <widget id="hub-sync" kind="button" semantics-id="agent-hub.hub-sync" key="hub_sync"/>
+    <widget id="hub-settings" kind="button" semantics-id="agent-hub.hub-settings" key="hub_settings"/>
+    <widget id="hub-folder" kind="text" semantics-id="agent-hub.hub-folder" key="hub_folder"/>
+    <widget id="hub-error" kind="text" semantics-id="agent-hub.hub-error" key="hub_error"/>
+    <widget id="hub-sync-msg" kind="text" semantics-id="agent-hub.hub-sync-msg" key="hub_sync_msg"/>
+    <widget id="hub-field" kind="text-field" semantics-id="agent-hub.hub-field" key="hub_field_" param="index" param-type="int"/>
+    <widget id="hub-task" kind="list" semantics-id="agent-hub.hub-task" key="hub_task_" param="taskId"/>
+  </screen>
+
+  <screen id="agent-chat">
+    <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row"/>
+    <widget id="agent-confirm-card" kind="list" semantics-id="agent-chat.agent-confirm-card" key="agent_confirm_card"/>
+    <widget id="agent-confirm-decline" kind="button" semantics-id="agent-chat.agent-confirm-decline" key="agent_confirm_decline"/>
+    <widget id="agent-confirm-send" kind="button" semantics-id="agent-chat.agent-confirm-send" key="agent_confirm_send"/>
+    <widget id="agent-input" kind="text-field" semantics-id="agent-chat.agent-input" key="agent_input"/>
+    <widget id="agent-send" kind="button" semantics-id="agent-chat.agent-send" key="agent_send"/>
+    <widget id="agent-clear" kind="button" semantics-id="agent-chat.agent-clear" key="agent_clear"/>
+    <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text"/>
+  </screen>
+
+  <screen id="agent-list-entry">
+    <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
+  </screen>
+
+  <screen id="agent-settings">
+    <widget id="agent-key-input" kind="text-field" semantics-id="agent-settings.agent-key-input" key="agent_key_input"/>
+    <widget id="agent-key-save" kind="button" semantics-id="agent-settings.agent-key-save" key="agent_key_save"/>
+    <widget id="agent-key-masked" kind="text" semantics-id="agent-settings.agent-key-masked" key="agent_key_masked"/>
+    <widget id="agent-key-remove" kind="button" semantics-id="agent-settings.agent-key-remove" key="agent_key_remove"/>
+  </screen>
+
+  <screen id="story-composer">
+    <widget id="story-pick-camera" kind="button" semantics-id="story-composer.story-pick-camera" key="story_pick_camera"/>
+    <widget id="story-pick-photo" kind="button" semantics-id="story-composer.story-pick-photo" key="story_pick_photo"/>
+    <widget id="story-pick-video" kind="button" semantics-id="story-composer.story-pick-video" key="story_pick_video"/>
+    <widget id="story-preview-gesture" kind="image" semantics-id="story-composer.story-preview-gesture" key="story_preview_gesture"/>
+    <widget id="story-caption-field" kind="text-field" semantics-id="story-composer.story-caption-field" key="story_caption_field"/>
+    <widget id="story-post-button" kind="button" semantics-id="story-composer.story-post-button" key="story_post_button"/>
+    <widget id="story-change-media" kind="button" semantics-id="story-composer.story-change-media" key="story_change_media"/>
+  </screen>
+
+  <screen id="adaptive-shell">
+    <widget id="sidebar-resize-handle" kind="button" semantics-id="adaptive-shell.sidebar-resize-handle" key="sidebar-resize-handle"/>
+    <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button"/>
+  </screen>
+
 </barechat>

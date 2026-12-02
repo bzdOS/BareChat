@@ -81,11 +81,15 @@ functions:
   - name: barechat_get_rooms
     params: [{name: handle, type: pointer}]
     ret: string
-  - name: barechat_get_room
+  # barechat_get_room (blocking) is deliberately not bound here: it asks the
+  # server for the space marker and parks the calling thread meanwhile. Dart
+  # uses the _start job twin; result via barechat_job_poll(handle, op).
+  - name: barechat_get_room_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   # barechat_send_message (blocking) is deliberately not bound here: it parks
   # the calling thread for up to 20 s. Dart uses the _start job twin below.
   # Job twin of barechat_send_message: returns 0 at once, result via
@@ -286,11 +290,16 @@ functions:
       - {name: room_id, type: string}
       - {name: user_id, type: string}
     ret: i32
-  - name: barechat_get_members
+  # barechat_get_members (blocking) is deliberately not bound here: members()
+  # can ask the server for the whole list. Dart uses the _start job twin
+  # (local_only != 0 reads the local store only).
+  - name: barechat_get_members_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-    ret: string
+      - {name: local_only, type: i32}
+      - {name: op, type: string}
+    ret: i32
   # REQ-CHAT-064/065: list a room's still-pending (durably queued, not yet
   # confirmed sent) messages — see barechat_get_pending_sends's own doc
   # comment in native/barechat_core/src/lib.rs, and MatrixBackend.getPendingSends.
@@ -468,6 +477,14 @@ functions:
     params:
       - {name: handle, type: pointer}
     ret: string
+  - name: barechat_startup_progress
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_ensure_history_backup
+    params:
+      - {name: handle, type: pointer}
+    ret: string
   - name: barechat_recover_backup
     params:
       - {name: handle, type: pointer}
@@ -534,12 +551,16 @@ functions:
       - {name: device_id, type: string}
       - {name: display_name, type: string}
     ret: i32
-  - name: barechat_get_state_event
+  # barechat_get_state_event (blocking) is deliberately not bound here: an empty
+  # m.room.encryption answer asks the server (up to 8 s). Dart uses the _start
+  # job twin; the result is {"content": "<json string>"}.
+  - name: barechat_get_state_event_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_type, type: string}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   # REQ-EMOJI-006/REQ-EMOJI-019: MSC2545 room image-pack ("custom emoji")
   # fetch — excluded from auto-gen (declared on MatrixBackend, same as
   # getStateEvent above) because its raw-JSON-passthrough contract (return
@@ -584,6 +605,7 @@ functions:
       - {name: description, type: string}
       - {name: timeout_ms, type: i32}
     ret: string
+    result: event_id
   - name: barechat_send_beacon_update
     params:
       - {name: handle, type: pointer}
@@ -591,11 +613,13 @@ functions:
       - {name: beacon_info_event_id, type: string}
       - {name: geo_uri, type: string}
     ret: string
+    result: event_id
   - name: barechat_stop_location_beacon
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: string
+    result: event_id
   # REQ-CHAT-013: per-recipient read receipts for a "Message Info" sheet.
   - name: barechat_get_receipts
     params:
@@ -638,10 +662,13 @@ functions:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
     ret: i32
-  - name: barechat_get_ignored_users
+  # barechat_get_ignored_users (blocking) is deliberately not bound here: it is
+  # a fresh server fetch. Dart uses the _start job twin.
+  - name: barechat_get_ignored_users_start
     params:
       - {name: handle, type: pointer}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_get_access_token
     params:
       - {name: handle, type: pointer}

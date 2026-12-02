@@ -40,6 +40,7 @@
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart'
     show BareChatBackend, resolveMxcUrl;
+import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 
 class BackgroundAccountSession {
@@ -62,7 +63,7 @@ class BackgroundAccountSession {
     required String dbPath,
   }) async {
     final backend = RustSdkBackend();
-    await backend.init(dbPath: dbPath);
+    await diagTraced('TL bgInit', () => backend.initOffUi(dbPath: dbPath));
     if (!backend.isLoggedIn) {
       backend.dispose();
       return null;

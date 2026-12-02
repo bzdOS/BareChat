@@ -240,8 +240,35 @@ class RoomStore {
     for (final id in toRemove) {
       _rooms.remove(id);
       _pendingLeave.remove(id);
+      _removedIds.add(id);
     }
     return rooms;
+  }
+
+  /// Rooms that [merge] confirmed as left and dropped, so a late
+  /// [addMissing] cannot bring one back from a stale local-store read.
+  final Set<String> _removedIds = {};
+
+  /// Adds the rooms in [cached] that the store does not know yet and returns
+  /// how many it added. A room already in the store is never touched: its data
+  /// comes from a sync batch and is fresher than a local-store read. A room
+  /// [merge] has dropped as left is not added back.
+  ///
+  /// Used for the cold-start seed from the local store. The seed read runs off
+  /// the UI isolate and can finish after the first sync batch has landed; the
+  /// batch lists only the rooms that changed, so ignoring a late seed would
+  /// leave the list holding those few rooms and none of the others.
+  int addMissing(List<BCRoom> cached) {
+    var added = 0;
+    for (final room in cached) {
+      if (_rooms.containsKey(room.id) || _removedIds.contains(room.id)) {
+        continue;
+      }
+      _rooms[room.id] = room;
+      if (room.membership == BCMembership.leave) _pendingLeave.add(room.id);
+      added++;
+    }
+    return added;
   }
 
   /// Clear everything (logout / account switch).
@@ -249,6 +276,7 @@ class RoomStore {
     _rooms.clear();
     _unreadSpike.clear();
     _pendingLeave.clear();
+    _removedIds.clear();
   }
 }
 

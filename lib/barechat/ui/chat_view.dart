@@ -55,7 +55,7 @@ import 'package:intl/intl.dart' as intl;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'chat_controller.dart';
 
 /// REQ-ROOM-012: what kind of thing a composer `@`-autocomplete row
@@ -1814,26 +1814,26 @@ class BCChatViewController extends BCChatViewState
     }
   }
 
+  /// Names and avatars come first from the local store (no request, so they
+  /// show at once), then the full list is read in the background and replaces
+  /// them when it arrives. A read still running when the next tick fires is
+  /// not started twice.
   Future<void> _loadMemberAvatars() async {
+    if (_memberLoadRunning) return;
+    _memberLoadRunning = true;
+    final roomId = widget.roomId;
     try {
-      final members = await _backend.getMembers(widget.roomId);
-      if (!mounted) return;
-      final rawNames = <String, String>{};
-      for (final m in members) {
-        final dn = m.displayName;
-        if (dn != null && dn.isNotEmpty) rawNames[m.userId] = dn;
-      }
-      setState(() {
-        _memberNames
-          ..clear()
-          // ignore: invalid_use_of_visible_for_testing_member
-          ..addAll(disambiguateMemberNames(rawNames));
-        for (final m in members) {
-          if (m.avatarUrl != null && m.avatarUrl!.isNotEmpty) {
-            _memberAvatars[m.userId] = m.avatarUrl!;
-          }
+      if (_memberNames.isEmpty && _memberAvatars.isEmpty) {
+        try {
+          final local = await _backend.getMembersLocal(roomId);
+          if (mounted && roomId == widget.roomId) _applyMembers(local);
+        } catch (e) {
+          debugPrint('ChatView: local members of $roomId unavailable: $e');
         }
-      });
+      }
+      final members = await _backend.getMembers(roomId);
+      if (!mounted || roomId != widget.roomId) return;
+      _applyMembers(members, replaceNames: true);
       await _loadMemberPresence(members);
     } catch (e) {
       // Best-effort avatar warm-up for the app-bar/member UI — a failure
@@ -1843,7 +1843,33 @@ class BCChatViewController extends BCChatViewState
       debugPrint(
         'ChatView: loading member avatars for room ${widget.roomId} failed: $e',
       );
+    } finally {
+      _memberLoadRunning = false;
     }
+  }
+
+  bool _memberLoadRunning = false;
+
+  /// purpose: Put [members]' display names and avatars into the maps the header
+  ///   and bubbles read. With [replaceNames] the name map is rebuilt from
+  ///   [members] (the full list is authoritative); otherwise entries are added.
+  void _applyMembers(List<BCUser> members, {bool replaceNames = false}) {
+    final rawNames = <String, String>{};
+    for (final m in members) {
+      final dn = m.displayName;
+      if (dn != null && dn.isNotEmpty) rawNames[m.userId] = dn;
+    }
+    setState(() {
+      if (replaceNames) _memberNames.clear();
+      _memberNames
+        // ignore: invalid_use_of_visible_for_testing_member
+        .addAll(disambiguateMemberNames(rawNames));
+      for (final m in members) {
+        if (m.avatarUrl != null && m.avatarUrl!.isNotEmpty) {
+          _memberAvatars[m.userId] = m.avatarUrl!;
+        }
+      }
+    });
   }
 
   /// REQ-CHAT-060: fetch each member's last-known presence (local store —
@@ -2283,17 +2309,27 @@ class BCChatViewController extends BCChatViewState
   /// backend). `_backend.rooms` is the same already-synced in-memory list
   /// BCChatList/the room directory read (no extra round trip needed, unlike
   /// `getMembers` above).
+  final LatestCallGuard _mentionCalls = LatestCallGuard();
+
   Future<void> _loadMentions(String query) async {
+    final ticket = _mentionCalls.begin();
     try {
-      final members = await _backend.getMembers(widget.roomId);
-      if (!mounted) return;
-      setState(() {
-        _mentionResults = buildMentionSuggestions(
-          query,
-          members: members,
-          rooms: _backend.rooms,
-        );
-      });
+      await readMembersLocalThenFull(
+        local: () => _backend.getMembersLocal(widget.roomId),
+        full: () => _backend.getMembers(widget.roomId),
+        onMembers: (members) {
+          // A slower read from an earlier keystroke must not overwrite the
+          // suggestions of a later one.
+          if (!mounted || !_mentionCalls.isLatest(ticket)) return;
+          setState(() {
+            _mentionResults = buildMentionSuggestions(
+              query,
+              members: members,
+              rooms: _backend.rooms,
+            );
+          });
+        },
+      );
     } catch (_) {
       // Fires on every keystroke of an @mention; a failed member fetch just
       // means no suggestions show for this query and the user can still
@@ -6506,24 +6542,20 @@ class BCChatViewController extends BCChatViewState
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
+                                      withSemanticsId(ChatIds.chatHeaderRoomName, Text(
                                         c.roomName ?? widget.roomId,
-                                        key: const ValueKey(
-                                          'chatHeaderRoomName',
-                                        ),
+                                        key: ChatKeys.chatHeaderRoomName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,
                                           fontSize: 16,
                                         ),
-                                      ),
+                                      )),
                                       // One subtitle line: member count, message count, unread, encryption.
-                                      Text(
+                                      withSemanticsId(ChatIds.chatHeaderSubtitle, Text(
                                         _subtitleSuffix,
-                                        key: const ValueKey(
-                                          'chatHeaderSubtitle',
-                                        ),
+                                        key: ChatKeys.chatHeaderSubtitle,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -6531,7 +6563,7 @@ class BCChatViewController extends BCChatViewState
                                           color:
                                               theme.colorScheme.onSurfaceVariant,
                                         ),
-                                      ),
+                                      )),
                                     ],
                                   ),
                                 ),
@@ -7230,7 +7262,7 @@ class BCChatViewController extends BCChatViewState
                               : const SizedBox.shrink(),
                         ),
                       Expanded(
-                        key: const ValueKey('timelineBox'),
+                        key: ChatKeys.timelineBox,
                         child: Stack(
                           children: [
                             Positioned.fill(
@@ -8855,6 +8887,39 @@ class _ProfileSheet extends StatefulWidget {
   State<_ProfileSheet> createState() => _ProfileSheetState();
 }
 
+/// purpose: Show a room's members at once from the local store, then again
+///   from the full read when it arrives, so a display-only list does not wait
+///   on the network and no name is lost. A failing local read is skipped; a
+///   failing full read propagates.
+/// input: local, full: the two reads; onMembers: called with each result, local
+///   first.
+@visibleForTesting
+Future<void> readMembersLocalThenFull({
+  required Future<List<BCUser>> Function() local,
+  required Future<List<BCUser>> Function() full,
+  required void Function(List<BCUser> members) onMembers,
+}) async {
+  try {
+    onMembers(await local());
+  } catch (e) {
+    debugPrint('ChatView: local members unavailable: $e');
+  }
+  onMembers(await full());
+}
+
+/// purpose: Tells overlapping async calls apart: each call takes a ticket from
+///   [begin], and only the newest ticket is [isLatest].
+@visibleForTesting
+class LatestCallGuard {
+  int _seq = 0;
+
+  /// purpose: Start a call. output: its ticket.
+  int begin() => ++_seq;
+
+  /// purpose: Whether [ticket] is still the newest call.
+  bool isLatest(int ticket) => ticket == _seq;
+}
+
 class _ProfileSheetState extends State<_ProfileSheet> {
   BCUser? _member;
 
@@ -8866,16 +8931,24 @@ class _ProfileSheetState extends State<_ProfileSheet> {
 
   Future<void> _load() async {
     try {
-      final members = await widget.backend.getMembers(widget.roomId);
-      if (!mounted) return;
-      BCUser? found;
-      for (final m in members) {
-        if (m.userId == widget.userId) {
-          found = m;
-          break;
-        }
-      }
-      setState(() => _member = found);
+      await readMembersLocalThenFull(
+        local: () => widget.backend.getMembersLocal(widget.roomId),
+        full: () => widget.backend.getMembers(widget.roomId),
+        onMembers: (members) {
+          if (!mounted) return;
+          BCUser? found;
+          for (final m in members) {
+            if (m.userId == widget.userId) {
+              found = m;
+              break;
+            }
+          }
+          // The full list never erases what the local read already showed.
+          if (found != null || _member == null) {
+            setState(() => _member = found ?? _member);
+          }
+        },
+      );
     } catch (e) {
       // Best-effort profile-sheet load; a failure just leaves the sheet
       // showing the userId fallback instead of the display name/avatar, but

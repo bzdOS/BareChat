@@ -87,7 +87,7 @@ void main() {
 
   for (final size in const [Size(1280, 720), Size(400, 800)]) {
     final tag = '${size.width.toInt()}x${size.height.toInt()}';
-    final more = find.byKey(const ValueKey('chat_list_more_filters'));
+    final more = find.byKey(ChatlistKeys.moreFilters);
 
     testWidgets('$tag: controls share one row, list starts right below', (
       tester,

@@ -1,0 +1,172 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:barechat/barechat/perf_trace.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The freeze diagnosis must (a) not change what the wrapped call returns,
+/// (b) name a blocking call WHILE it blocks (only a second isolate can: the
+/// blocked one writes nothing until it is free), and (c) cost next to nothing.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('wrappers pass arguments and results through, for several arities', () {
+    final a0 = PerfTrace.w0<int>('t_a0', () => 7);
+    final a1 = PerfTrace.w1<int, int>('t_a1', (x) => x + 1);
+    final a3 = PerfTrace.w3<int, String, bool, String>(
+      't_a3',
+      (x, s, b) => '$x$s$b',
+    );
+    expect(a0(), 7);
+    expect(a1(41), 42);
+    expect(a3(1, 'x', true), '1xtrue');
+    expect(PerfTrace.statsFor('t_a1')['count'], 1);
+  });
+
+  test('an exception inside the call still clears the in-call slot', () {
+    final boom = PerfTrace.w0<void>('t_boom', () => throw StateError('x'));
+    expect(boom, throwsStateError);
+    expect(PerfTrace.snapshot()['inFfi'], isNull);
+    expect(PerfTrace.statsFor('t_boom')['count'], 1);
+  });
+
+  test('a call over 50 ms is logged with its name and duration', () {
+    final slow = PerfTrace.w0<void>(
+      't_slow',
+      () => sleep(const Duration(milliseconds: 120)),
+    );
+    slow();
+    final lines = PerfTrace.recentLines
+        .map((l) => jsonDecode(l) as Map<String, dynamic>)
+        .where((m) => m['k'] == 'ffi_slow' && m['call'] == 't_slow')
+        .toList();
+    expect(lines, hasLength(1));
+    expect(lines.single['ms'], inInclusiveRange(100, 400));
+    expect(PerfTrace.statsFor('t_slow')['maxUs'], greaterThan(100000));
+  });
+
+  test('the watchdog names a blocking call while it is still blocking', () async {
+    final dir = Directory.systemTemp.createTempSync('perf_trace_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    await PerfTrace.start(dir.path);
+    expect(PerfTrace.snapshot()['watchdog'], isTrue);
+
+    final blocked = PerfTrace.w0<void>(
+      't_blocked',
+      () => sleep(const Duration(milliseconds: 900)),
+    );
+    final uiFile = File('${dir.path}/perf-trace.jsonl');
+    final wdFile = File('${dir.path}/perf-trace-watchdog.jsonl');
+    // While `blocked` runs, this isolate does nothing at all; the lines it
+    // leaves can only have come from the watchdog.
+    blocked();
+    await PerfTrace.stop();
+
+    final rows = [...uiFile.readAsLinesSync(), ...wdFile.readAsLinesSync()]
+        .map((l) => jsonDecode(l) as Map<String, dynamic>)
+        .toList();
+    final fromWatchdog = rows.where(
+      (m) => m['src'] == 'watchdog' && m['k'] == 'ffi_blocked',
+    );
+    expect(fromWatchdog, isNotEmpty, reason: rows.join('\n'));
+    expect(fromWatchdog.first['call'], 't_blocked');
+    expect(fromWatchdog.first['ms'], inInclusiveRange(200, 800));
+    expect(
+      rows.any((m) => m['src'] == 'ui' && m['k'] == 'ffi_slow' && m['call'] == 't_blocked'),
+      isTrue,
+    );
+    for (final m in rows) {
+      // Only names, durations and timestamps: nothing else may leak in.
+      expect(
+        m.keys.toSet().difference({'t', 'src', 'k', 'call', 'ms', 'pid', 'os', 'ffiNames',
+            'totalMs', 'buildMs', 'rasterMs', 'n', 'over16', 'over100', 'over1000',
+            'worstTotalMs', 'worstBuildMs', 'worstRasterMs', 'note', 'error'}),
+        isEmpty,
+        reason: '$m',
+      );
+    }
+  });
+
+  test('a background call is listed while it runs and counted when it ends', () async {
+    final gate = Completer<int>();
+    final running = PerfTrace.background<int>('t_bg', () => gate.future);
+    // Still running: it must be visible, or a 70 s call would look like nothing.
+    final during = (PerfTrace.snapshot()['inBackground']! as List)
+        .cast<Map<String, Object?>>()
+        .where((m) => m['call'] == 't_bg');
+    expect(during, hasLength(1));
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    gate.complete(5);
+    expect(await running, 5);
+
+    final after = (PerfTrace.snapshot()['inBackground']! as List)
+        .cast<Map<String, Object?>>()
+        .where((m) => m['call'] == 't_bg');
+    expect(after, isEmpty);
+    expect(PerfTrace.statsFor('bg:t_bg')['count'], 1);
+    final slow = PerfTrace.recentLines
+        .map((l) => jsonDecode(l) as Map<String, dynamic>)
+        .where((m) => m['k'] == 'bg_slow' && m['call'] == 't_bg');
+    expect(slow, hasLength(1));
+  });
+
+  test('a background call that throws is still removed from the running list', () async {
+    await expectLater(
+      PerfTrace.background<void>('t_bg_boom', () async => throw StateError('x')),
+      throwsStateError,
+    );
+    final left = (PerfTrace.snapshot()['inBackground']! as List)
+        .cast<Map<String, Object?>>()
+        .where((m) => m['call'] == 't_bg_boom');
+    expect(left, isEmpty);
+  });
+
+  test('an app event carries its name and numbers, and a long error is cut', () {
+    PerfTrace.event('t_event', n: 3, ms: 12);
+    PerfTrace.event('t_event_failed', error: 'x' * 500);
+    final rows = PerfTrace.recentLines
+        .map((l) => jsonDecode(l) as Map<String, dynamic>)
+        .where((m) => m['k'] == 'app')
+        .toList();
+    final ok = rows.firstWhere((m) => m['call'] == 't_event');
+    expect(ok['n'], 3);
+    expect(ok['ms'], 12);
+    expect(ok.containsKey('error'), isFalse);
+    final failed = rows.firstWhere((m) => m['call'] == 't_event_failed');
+    expect((failed['error'] as String).length, 160);
+  });
+
+  test('overhead per wrapped call (measured, JIT: an upper bound)', () {
+    int plain(int x) => x + 1;
+    final wrapped = PerfTrace.w1<int, int>('t_bench', plain);
+    const n = 2000000;
+    var acc = 0;
+    for (var i = 0; i < 200000; i++) {
+      acc += wrapped(i) + plain(i); // warm up
+    }
+    final sw1 = Stopwatch()..start();
+    for (var i = 0; i < n; i++) {
+      acc += plain(i);
+    }
+    sw1.stop();
+    final sw2 = Stopwatch()..start();
+    for (var i = 0; i < n; i++) {
+      acc += wrapped(i);
+    }
+    sw2.stop();
+    final plainNs = sw1.elapsedMicroseconds * 1000 / n;
+    final wrappedNs = sw2.elapsedMicroseconds * 1000 / n;
+    // ignore: avoid_print
+    print('PERF plain=${plainNs.toStringAsFixed(1)} ns  '
+        'wrapped=${wrappedNs.toStringAsFixed(1)} ns  '
+        'overhead=${(wrappedNs - plainNs).toStringAsFixed(1)} ns/call  (acc=$acc)');
+    // A synchronous FFI call into the core costs microseconds to seconds, so
+    // even a generous 2 µs bound is a rounding error next to it.
+    expect(wrappedNs - plainNs, lessThan(2000));
+  });
+}

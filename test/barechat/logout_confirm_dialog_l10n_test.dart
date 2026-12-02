@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +58,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(app(locale));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chatlist_popup_room_options')));
+    await tester.tap(find.byKey(ChatlistKeys.popupRoomOptions));
     await tester.pumpAndSettle();
     final entry = find.descendant(
       of: find.byType(PopupMenuItem<String>),

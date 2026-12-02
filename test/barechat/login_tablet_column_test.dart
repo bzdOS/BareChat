@@ -21,6 +21,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 /// Counts login attempts and then stops: the form must come back with an
 /// error, never reaching the post-login tail, so the test stays hermetic.
@@ -81,7 +82,7 @@ void main() {
   ) async {
     await pumpLogin(tester);
 
-    final button = find.byKey(const ValueKey('login_sign_in_button'));
+    final button = find.byKey(LoginKeys.signIn);
     expect(
       button,
       findsOneWidget,
@@ -107,7 +108,7 @@ void main() {
 
     // The height-loss stimulus, as in task/ime-input-fix: the keyboard takes
     // real height while everything else stays put.
-    final button = find.byKey(const ValueKey('login_sign_in_button'));
+    final button = find.byKey(LoginKeys.signIn);
     final scroller = find.ancestor(
       of: button,
       matching: find.byType(Scrollable),

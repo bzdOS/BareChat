@@ -21,10 +21,12 @@
 #   STAND_HOMESERVER    base URL of the test homeserver
 #   STAND_ACCOUNTS_FILE credentials file (mode 600) for scripts/stand_accounts.sh
 #   BC_CONSOLE_BIN      console client binary used by peer.py
-#   SCENARIO_EXISTING_ACCOUNTS  optional: 1 = use accounts already in the credentials file, never
-#                       register; needs SCENARIO_ACCOUNT_SUFFIX (the run id after phone/peer/third).
-#                       A missing account is a refusal. The registration step shows as SKIP and the
-#                       result line carries skipped=K. Default: register as before.
+#   SCENARIO_PHONE, SCENARIO_PEER, SCENARIO_THIRD  the three existing accounts the run signs in
+#                       as. The scenario never registers an account; with none of these set (and
+#                       no SCENARIO_EXISTING_ACCOUNTS suffix) the run is a refusal.
+#   SCENARIO_EXISTING_ACCOUNTS  optional: 1 = derive the three names from SCENARIO_ACCOUNT_SUFFIX
+#                       (phone/peer/third + suffix), accounts already in the credentials file.
+#                       A missing account is a refusal. The registration step always shows as SKIP.
 #   SCENARIO_FRAME_LIST_MENU, SCENARIO_FRAME_LIST_SEARCH  optional: 1 = extra frame of the open
 #                       chat-list menu / the open chat-list search field. Default: off.
 #   SCENARIO_DEVICE_LOCK  path of the device lock file, no default (unset: refusal before the
@@ -271,7 +273,14 @@ class Runner:
         else:
             d.tap_node(field)
             time.sleep(0.7)
-        d.type_text(text)
+        try:
+            d.type_text(text)
+        except subprocess.TimeoutExpired:
+            # adb to the device can stall for minutes; a hung injection may or
+            # may not have typed the text, so empty the composer and type again
+            time.sleep(5)
+            d.clear_field(self.composer(d.nodes()))
+            d.type_text(text)
         self.send_composer()
 
     def message_node(self, ns, text):
@@ -525,6 +534,10 @@ class Runner:
         text = "secret %s" % self.stamp
         self.compose(text)
         self.hide_keyboard()
+        # The sent bubble is drawn after the send round-trip; one dump taken
+        # at once can precede it. Wait for it (bounded), still requiring the
+        # encrypted marker, so a bubble without the marker still fails.
+        self.dev.wait_for(lambda n: lib.encrypted_message_visible(n, text), 20)
         name, ns = self.dev.evidence("sent-enc")
         shown = lib.encrypted_message_visible(ns, text)
         self.expect_preview = text  # the last message the room has until the peer answers
@@ -603,7 +616,7 @@ class Runner:
                 ok, why = lib.room_preview(ns, self.rooms["names"]["enc"], text)
                 if ok:
                     break
-                if "not in the list" in why:
+                if "not in the list" in why or "clipped" in why:
                     d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
             time.sleep(3)
         name, _ = d.evidence("preview-after-restart")
@@ -828,7 +841,7 @@ class Runner:
         text = "offline %s" % self.stamp
         ns = d.wait_for(lambda n: lib.message_visible(n, text), 90)
         name, ns = d.evidence("net-peer-message-arrived")
-        return lib.encrypted_message_visible(ns, text), name, ""
+        return lib.encrypted_message_visible(ns, text), name, lib.encrypted_message_reason(ns, text)
 
     def s_net_phone_after(self):
         text = "back %s" % self.stamp
@@ -964,6 +977,12 @@ def reset_app(dev):
 
 
 def install(dev):
+    # purpose: Install APK_PATH, tolerating a stale package a failed uninstall left behind.
+    #   A bare `adb install` over an existing package fails silently (the wrapper keeps
+    #   stdout only), and the tick then died at provenance with a misleading hash mismatch
+    #   (tick 2c0c2e1: on-device d52ecd vs built 74ab2c). `-r` reinstalls over the stale
+    #   package; any other install failure is reported with adb's own words, not as a
+    #   provenance mismatch.
     """Install APK_PATH when given. Returns the on-device sha256 ('' when not provable)."""
     apk, want = os.environ.get("APK_PATH", ""), os.environ.get("APK_SHA256", "")
     if apk:
@@ -975,7 +994,10 @@ def install(dev):
         if why:
             dev.reset_failure = why
             return ""
-        dev.adb("install", apk)
+        out = dev.adb("install", "-r", apk)
+        if "Success" not in out:
+            dev.reset_failure = "adb install failed: %s" % " ".join(out.split())[:120]
+            return ""
         on_dev = installed_sha(dev)
         return on_dev if on_dev == got else ""
     return installed_sha(dev)
@@ -1014,14 +1036,23 @@ def run_locked(parent):
         tee.close()
 
 
+def account_names(rid, env):
+    """The fixed existing account suffixes: SCENARIO_PHONE/PEER/THIRD from the environment;
+    in existing-accounts mode with a suffix, phone/peer/third + suffix. -> (phone, peer, third) or None."""
+    got = tuple((env.get(k, "") or "").strip() for k in ("SCENARIO_PHONE", "SCENARIO_PEER", "SCENARIO_THIRD"))
+    if all(got):
+        return got
+    if rid and lib.existing_mode(env):
+        return ("phone" + rid, "peer" + rid, "third" + rid)
+    return None
+
+
 def prepare_accounts(rid, env):
-    """Register the three accounts, or in existing-accounts mode only check the file. -> (ok, failed)."""
-    names = ["phone" + rid, "peer" + rid, "third" + rid]
-    if not lib.existing_mode(env):
-        return lib.ensure(names)
-    if not rid:
-        return 0, ["SCENARIO_ACCOUNT_SUFFIX(not set)"]
-    return lib.use_existing(names, env.get("STAND_ACCOUNTS_FILE", ""))
+    """Check that the fixed existing accounts are in the accounts file. Never registers. -> (ok, failed)."""
+    names = account_names(rid, env)
+    if names is None:
+        return 0, ["SCENARIO_PHONE/SCENARIO_PEER/SCENARIO_THIRD(not set; this scenario never registers accounts)"]
+    return lib.use_existing(list(names), env.get("STAND_ACCOUNTS_FILE", ""))
 
 
 def _expected_sha_from_env() -> str:
@@ -1077,16 +1108,14 @@ def run_main(parent, outdir):
             except Exception:
                 pass
     # Build the Runner early so the provenance step enters steps.tsv like every other step.
-    existing = lib.existing_mode(os.environ)
-    rid = os.environ.get("SCENARIO_ACCOUNT_SUFFIX", "") if existing else time.strftime("%H%M%S")
+    rid = os.environ.get("SCENARIO_ACCOUNT_SUFFIX", "")
     ok, failed = prepare_accounts(rid, os.environ)
     if failed:
         print("FAIL accounts " + "; ".join(failed))
         print("SCENARIO: FAIL steps=0/1 mode=%s apk=%s failed=accounts" % (mode, sha))
         lib.discard_run(outdir)
         return 1
-    os.environ["SCENARIO_PHONE"], os.environ["SCENARIO_PEER"] = "phone" + rid, "peer" + rid
-    os.environ["SCENARIO_THIRD"] = "third" + rid
+    os.environ["SCENARIO_PHONE"], os.environ["SCENARIO_PEER"], os.environ["SCENARIO_THIRD"] = account_names(rid, os.environ)
     r = Runner(dev, dict(os.environ))
     # First step: build provenance via installed APK sha (no run-as). Red when another APK is on device.
     prov_ok, prov_why = lib.provenance_verdict(expected_sha, sha)
@@ -1099,9 +1128,8 @@ def run_main(parent, outdir):
     except Exception:
         pass
     r.record("build_provenance", prov_ok, [], prov_why)
-    if existing:
-        r.record("register_accounts", True, [],
-                 lib.SKIP_MARK + "existing accounts from the accounts file, nothing registered")
+    r.record("register_accounts", True, [],
+             lib.SKIP_MARK + "existing accounts from the accounts file, nothing registered")
     args = sys.argv[1:]
     if args[:2] == ["--repeat-block", "peer_to_phone"] and len(args) == 3 and args[2].isdigit():
         r.run_repeat(int(args[2]))

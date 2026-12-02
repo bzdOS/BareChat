@@ -67,11 +67,11 @@ def test_passwords_not_in_output(monkeypatch, tmp_path, capsys):
     assert SECRET not in out
 
 
-def test_default_registers_as_before(monkeypatch, tmp_path):
+def test_default_refuses_and_never_registers(monkeypatch, tmp_path):
     calls = count_register(monkeypatch)
     ok, failed = scn.prepare_accounts("123456", {"STAND_ACCOUNTS_FILE": accounts_file(tmp_path)})
-    assert (ok, failed) == (3, [])
-    assert calls == [["register", "phone123456"], ["register", "peer123456"], ["register", "third123456"]]
+    assert (ok, failed) == (0, ["SCENARIO_PHONE/SCENARIO_PEER/SCENARIO_THIRD(not set; this scenario never registers accounts)"])
+    assert calls == []
 
 
 def test_skip_row_in_table_and_final_line():

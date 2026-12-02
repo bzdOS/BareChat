@@ -40,6 +40,7 @@
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -151,7 +152,7 @@ void main() {
         // With an empty field and a voice callback wired, the send control
         // shows a mic (the same button turns into Send once text is typed),
         // so it is found by its key rather than by the Send icon.
-        final sendFinder = find.byKey(const ValueKey('chat_send_button'));
+        final sendFinder = find.byKey(ChatKeys.chatSendButton);
         expect(sendFinder, findsOneWidget);
         await tester.ensureVisible(sendFinder);
         await tester.pump();
