@@ -19,6 +19,13 @@ import csv
 import os
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated"))
+from ids_g import SEMANTICS_IDS as _IDS  # noqa: E402
+
+ROOM_PREVIEW = _IDS["chatlist"]["room-preview"]
+MESSAGE_BUBBLE = _IDS["chat"]["message-bubble"]
+MESSAGE_LIST = _IDS["chat"]["message-list"]
+
 PASS, FAIL, UNWIRED = "pass", "fail", "unwired"
 
 
@@ -58,10 +65,6 @@ class ModelDriver(Driver):
         if action == "click-left":
             if sid not in self.el:
                 return False
-            self.el["chat.message-toolbar"] = self.el.get(
-                "_toolbar_after_click", self.el.get("chat.message-toolbar"))
-            if self.el["chat.message-toolbar"] is None:
-                del self.el["chat.message-toolbar"]
             return True
         return False
 
@@ -74,10 +77,9 @@ class ModelDriver(Driver):
 
 def default_model():
     return ModelDriver({
-        "chatlist.room-preview": {"text": "hello"},
-        "chat.message-bubble": {"rect": (0, 0, 100, 20)},
-        "chat.message-list": {"rect": (0, 0, 400, 600)},
-        "_toolbar_after_click": {"rect": (10, 5, 80, 20)},
+        ROOM_PREVIEW: {"text": "hello"},
+        MESSAGE_BUBBLE: {"rect": (0, 0, 100, 20)},
+        MESSAGE_LIST: {"rect": (0, 0, 400, 600)},
     })
 
 

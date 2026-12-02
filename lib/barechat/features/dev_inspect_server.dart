@@ -63,7 +63,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:barechat/barechat/features/generated/inspect_endpoints.g.dart';
 import 'package:barechat/barechat/perf_trace.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/config/build_info.dart';
 import 'package:flutter/material.dart';
@@ -74,7 +76,7 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 /// construction (the [HttpServer.bind] call hard-codes `127.0.0.1`); a
 /// port that would require root is rejected at startup so a misconfigured
 /// environment fails loudly instead of silently disabling.
-const int kInspectPort = 9770;
+const int kInspectPort = InspectEndpoints.port;
 
 /// Mirrors [DevVmService]'s introspection surface over plain HTTP for
 /// release builds where the Dart VM Service is not available.
@@ -139,35 +141,26 @@ class DevInspectServer {
     final path = req.uri.path;
     try {
       switch (path) {
-        case '/state':
+        case InspectEndpoints.state:
           await _replyJson(req, DevCtl.instance.snapshot());
-        case '/semantics':
+        case InspectEndpoints.semantics:
           await _replyJson(req, _dumpSemantics());
-        case '/screenshot':
+        case InspectEndpoints.screenshot:
           await _handleScreenshot(req);
-        case '/activate':
+        case InspectEndpoints.activate:
           await _handleActivate(req);
-        case '/scroll':
+        case InspectEndpoints.scroll:
           await _handleScroll(req);
-        case '/setText':
+        case InspectEndpoints.setText:
           await _handleSetText(req);
-        case '/login':
+        case InspectEndpoints.login:
           await _handleLogin(req);
-        case '/trace':
+        case InspectEndpoints.trace:
           await _replyJson(req, PerfTrace.snapshot());
         default:
           await _replyJson(req, {
             'error': 'unknown path',
-            'known': [
-              '/state',
-              '/semantics',
-              '/screenshot',
-              '/activate',
-              '/scroll',
-              '/setText',
-              '/login',
-              '/trace',
-            ],
+            'known': InspectEndpoints.all,
           }, status: HttpStatus.notFound);
       }
     } catch (e, st) {

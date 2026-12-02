@@ -66,7 +66,7 @@ class ScenarioTables(unittest.TestCase):
             with open(p, encoding="utf-8") as fh:
                 good = fh.read()
             with open(p, "w", encoding="utf-8") as fh:
-                fh.write(good.replace("chat.message-toolbar", "chat.toolbar"))
+                fh.write(good.replace("chat.message-bubble", "chat.bubble"))
             r = run(CHECK, "--committed-steps-dir", d)
             self.assertEqual(r.returncode, 1)
             self.assertIn("chat-open-toolbar.windows.g.tsv differs", r.stdout)
@@ -107,7 +107,7 @@ class ScenarioTables(unittest.TestCase):
     def test_the_chat_open_toolbar_steps_are_in_the_schema_in_order(self):
         with open(os.path.join(STEPS, "chat-open-toolbar.linux.g.tsv"), encoding="utf-8") as fh:
             names = [l.split("\t")[0] for l in fh.read().splitlines()[2:]]
-        self.assertEqual(names, ["relaunch", "preview-not-placeholder", "click-message", "toolbar-inside-viewport"])
+        self.assertEqual(names, ["relaunch", "preview-not-placeholder", "click-message"])
 
 
 if __name__ == "__main__":

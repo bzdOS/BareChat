@@ -368,6 +368,45 @@ class GenSchemaTest(unittest.TestCase):
         self.assertEqual(stale, [], "wrapped now: remove from the allowlist")
         self.assertEqual(sorted(self.UNWRAPPED_ALLOWLIST - seen), [], "not a schema widget")
 
+    # Step ids that no schema widget or lib widget carries yet; the step is
+    # UNWIRED on purpose. Remove the entry when the widget gets defined.
+    KNOWN_UNDEFINED_IDS = set()
+
+    def test_scenario_drivers_use_ids_g_not_semantics_literals(self):
+        import glob
+        import re
+        import xml.etree.ElementTree as ET
+        root = ET.parse(XML).getroot()
+        screens = {sc.get("id") for sc in root.iter("screen")}
+        ids = {w.get("semantics-id") for w in root.iter("widget")}
+        files = glob.glob(os.path.join(ROOT, "tool", "scenario", "**", "*.py"), recursive=True)
+        files += glob.glob(os.path.join(ROOT, "scripts", "ux_*.py"))
+        files = [f for f in files if os.sep + "generated" + os.sep not in f]
+        self.assertTrue(any(f.endswith("headless_runner.py") for f in files))
+        lit = re.compile(r"""(['"])([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)\1""")
+        bad = []
+        for path in sorted(files):
+            with open(path, encoding="utf-8") as fh:
+                for n, line in enumerate(fh, 1):
+                    for m in lit.finditer(line):
+                        v = m.group(2)
+                        if v in ids or (v.split(".")[0] in screens and v not in self.KNOWN_UNDEFINED_IDS):
+                            bad.append("%s:%d: %s" % (os.path.relpath(path, ROOT), n, v))
+        self.assertEqual(bad, [])
+
+    def test_scenario_steps_reference_defined_widgets(self):
+        import xml.etree.ElementTree as ET
+        root = ET.parse(XML).getroot()
+        ids = {w.get("semantics-id") for w in root.iter("widget")}
+        bad = []
+        for st in root.iter("step"):
+            for attr in ("semantics-id", "within-semantics-id"):
+                v = st.get(attr)
+                if v and v not in ids and v not in self.KNOWN_UNDEFINED_IDS:
+                    bad.append("%s %s=%s" % (st.get("id"), attr, v))
+        self.assertEqual(bad, [])
+        self.assertEqual(sorted(self.KNOWN_UNDEFINED_IDS & ids), [], "defined now: drop it from KNOWN_UNDEFINED_IDS")
+
     def test_agent_screens_use_the_shared_semantics_helper(self):
         import glob
         import re
@@ -462,6 +501,63 @@ class GenSchemaTest(unittest.TestCase):
         self.assertIn("// step first", text)
         self.assertIn("// step second", text)
         self.assertIn("find.descendant(of: LoginFinders.error, matching: find.text(L10nEn().signIn))", text)
+
+    def test_inspect_endpoints_single_sourced(self):
+        # The path of every inspection endpoint exists as a literal only in the schema and the
+        # files generated from it. The Dart server, the Python clients and the scenario drivers
+        # use InspectEndpoints.* / inspect_g.INSPECT_*; a new quoted path or the port number in
+        # them fails here.
+        import glob
+        import re
+        import xml.etree.ElementTree as ET
+        root = ET.parse(XML).getroot()
+        paths = [e.get("path") for e in root.findall("inspect-endpoint")]
+        port = root.find("inspect-port").get("value")
+        self.assertGreaterEqual(len(paths), 8)
+        quoted = re.compile(r"""['"](%s)['"]""" % "|".join(re.escape(p) for p in paths))
+        gen_dart = os.path.join("lib", "barechat", "features", "generated")
+        dart = os.path.join(ROOT, "lib", "barechat", "features", "dev_inspect_server.dart")
+        py_files = []
+        for sub in ("scripts", "tool"):
+            for dirpath, _, names in os.walk(os.path.join(ROOT, sub)):
+                if os.sep + "generated" in dirpath + os.sep:
+                    continue
+                py_files += [os.path.join(dirpath, n) for n in names
+                             if n.endswith(".py") and not n.startswith("test_")]
+        self.assertTrue(any(f.endswith("ux_add_account_flow.py") for f in py_files))
+        bad = []
+        for f in [dart] + py_files:
+            with open(f, encoding="utf-8") as fh:
+                for n, line in enumerate(fh, 1):
+                    code = line.split("//")[0] if f.endswith(".dart") else line.split("#")[0]
+                    if quoted.search(code) or re.search(r"\b%s\b" % port, code):
+                        bad.append("%s:%d" % (os.path.relpath(f, ROOT), n))
+        self.assertEqual(bad, [], "literal inspect path or port outside the schema: %s" % bad)
+        self.assertIn("InspectEndpoints.", open(dart, encoding="utf-8").read())
+
+    def test_inspect_py_matches_schema(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "inspect_g", os.path.join(ROOT, "tool", "scenario", "generated", "inspect_g.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.INSPECT_ENDPOINTS["set-text"], ("/setText", "POST"))
+        self.assertEqual(mod.INSPECT_BASE, "http://127.0.0.1:%d" % mod.INSPECT_PORT)
+
+    def test_check_fails_on_changed_inspect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = os.path.join(tmp, "inspect_endpoints.g.dart")
+            path = os.path.join(ROOT, "lib", "barechat", "features", "generated", "inspect_endpoints.g.dart")
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            with open(copy, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            self.assertEqual(run(CHECK, "--committed-inspect", copy).returncode, 0)
+            with open(copy, "w", encoding="utf-8") as fh:
+                fh.write(text.replace("'/setText'", "'/settext'", 1))
+            res = run(CHECK, "--committed-inspect", copy)
+            self.assertEqual(res.returncode, 1)
+            self.assertEqual(res.stdout.strip(), "schema-gen: FAIL inspect_endpoints.g.dart differs")
 
 
 if __name__ == "__main__":

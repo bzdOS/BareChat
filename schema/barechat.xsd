@@ -83,6 +83,20 @@ only an account-name prefix, never a login or a password.
     </xs:restriction>
   </xs:simpleType>
 
+  <!-- HTTP path of the debug inspection server: one slash, then letters -->
+  <xs:simpleType name="InspectPathType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="/[A-Za-z]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="InspectMethodType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="GET"/>
+      <xs:enumeration value="POST"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="StandPrefixType">
     <xs:restriction base="xs:string">
       <xs:pattern value="bc_[a-z]+_"/>
@@ -146,6 +160,18 @@ only an account-name prefix, never a login or a password.
             <xs:field xpath="@id"/>
           </xs:unique>
         </xs:element>
+        <xs:element name="inspect-port">
+          <xs:complexType>
+            <xs:attribute name="value" type="xs:unsignedShort" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="inspect-endpoint">
+          <xs:complexType>
+            <xs:attribute name="id" type="IdType" use="required"/>
+            <xs:attribute name="path" type="InspectPathType" use="required"/>
+            <xs:attribute name="method" type="InspectMethodType" use="required"/>
+          </xs:complexType>
+        </xs:element>
         <xs:element name="stand-role">
           <xs:complexType>
             <xs:attribute name="id" type="IdType" use="required"/>
@@ -174,6 +200,14 @@ only an account-name prefix, never a login or a password.
     <xs:unique name="standRoleUnique">
       <xs:selector xpath="stand-role"/>
       <xs:field xpath="@id"/>
+    </xs:unique>
+    <xs:unique name="inspectEndpointUnique">
+      <xs:selector xpath="inspect-endpoint"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
+    <xs:unique name="inspectEndpointPathUnique">
+      <xs:selector xpath="inspect-endpoint"/>
+      <xs:field xpath="@path"/>
     </xs:unique>
     <xs:keyref name="frameScreenRef" refer="screenKey">
       <xs:selector xpath="frame"/>

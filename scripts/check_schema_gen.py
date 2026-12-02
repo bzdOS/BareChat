@@ -54,6 +54,10 @@ def main(argv):
         help="directory of the committed headless widget tests; default test/barechat/generated "
              "when --xml is the default, otherwise they are not compared",
     )
+    ap.add_argument(
+        "--committed-inspect",
+        default=os.path.join(ROOT, "lib", "barechat", "features", "generated", "inspect_endpoints.g.dart"),
+    )
     args = ap.parse_args(argv[1:])
     default_xml = os.path.join(ROOT, "schema", "barechat.xml")
     steps_committed = args.committed_steps_dir or (
@@ -66,6 +70,7 @@ def main(argv):
             args.committed_finders,
             os.path.join("finders", os.path.basename(args.committed_finders)),
         ),
+        (args.committed_inspect, os.path.join("inspect", os.path.basename(args.committed_inspect))),
     ]
     with tempfile.TemporaryDirectory() as tmp:
         for _, rel in pairs:
@@ -75,6 +80,7 @@ def main(argv):
                 sys.executable, GEN, "--xml", args.xml, "--xsd", args.xsd,
                 "--out", os.path.join(tmp, pairs[0][1]),
                 "--finders-out", os.path.join(tmp, pairs[1][1]),
+                "--inspect-out", os.path.join(tmp, pairs[2][1]),
                 "--steps-dir", os.path.join(tmp, "steps"),
                 "--headless-dir", os.path.join(tmp, "headless"),
             ],
@@ -115,7 +121,7 @@ def main(argv):
         if steps_committed:
             gen_dir = os.path.join(tmp, "steps")
             gen_names = set(os.listdir(gen_dir)) if os.path.isdir(gen_dir) else set()
-            have_names = {n for n in os.listdir(steps_committed) if (n.endswith(".g.tsv") or n == "ids_g.py")} \
+            have_names = {n for n in os.listdir(steps_committed) if (n.endswith(".g.tsv") or n in ("ids_g.py", "inspect_g.py"))} \
                 if os.path.isdir(steps_committed) else set()
             if gen_names != have_names:
                 print("schema-gen: FAIL scenario step tables differ in names: %s"

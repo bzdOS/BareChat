@@ -6,7 +6,7 @@
 
 Drives a running BareChat build compiled with
 `--dart-define=BARECHAT_INSPECT=true` over its localhost-only HTTP channel
-(lib/barechat/features/dev_inspect_server.dart, 127.0.0.1:9770): presses what
+(lib/barechat/features/dev_inspect_server.dart, the inspect port from the schema): presses what
 is on screen by its semantics label, fills fields by node id, and saves an
 in-app screenshot (no OS screen-recording permission needed) plus the visible
 labels after every step, with the time each step took.
@@ -27,7 +27,11 @@ import sys
 import time
 import urllib.request
 
-BASE = "http://127.0.0.1:9770"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tool", "scenario", "generated"))
+from inspect_g import (  # noqa: E402
+    INSPECT_ACTIVATE, INSPECT_BASE, INSPECT_SCREENSHOT, INSPECT_SEMANTICS, INSPECT_SET_TEXT)
+
+BASE = INSPECT_BASE
 APP = None  # macOS .app to bring to the front before each step (see front())
 
 
@@ -58,7 +62,7 @@ def _post(path, body, timeout=15):
 
 
 def nodes():
-    return json.loads(_get("/semantics"))["nodes"]
+    return json.loads(_get(INSPECT_SEMANTICS))["nodes"]
 
 
 def labels():
@@ -109,7 +113,7 @@ class Walk:
         self.step += 1
         base = os.path.join(self.out, f"{self.step:02d}-{name}")
         with open(base + ".png", "wb") as f:
-            f.write(_get("/screenshot", timeout=30))
+            f.write(_get(INSPECT_SCREENSHOT, timeout=30))
         labs = labels()
         with open(base + ".labels.txt", "w") as f:
             for n in labs:
@@ -122,7 +126,7 @@ class Walk:
         n = find(pattern, kind) or find(pattern)
         if not n:
             raise SystemExit(f"no on-screen element matching {pattern!r}; see last .labels.txt")
-        _post("/activate", {"label": pattern})
+        _post(INSPECT_ACTIVATE, {"label": pattern})
         return n
 
     def fill(self, pattern, text):
@@ -142,7 +146,7 @@ class Walk:
                 break
         if not n:
             raise SystemExit(f"field {pattern!r} did not take focus; see last .labels.txt")
-        r = _post("/setText", {"id": n["id"], "text": text})
+        r = _post(INSPECT_SET_TEXT, {"id": n["id"], "text": text})
         if r.get("error"):
             raise SystemExit(f"setText {pattern!r}: {r}")
         return n
