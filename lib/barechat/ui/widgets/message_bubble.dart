@@ -756,7 +756,16 @@ class BCMessageBubble extends StatelessWidget {
                               // rather than being cut off with "…", per the
                               // requirement's "display in full without
                               // overflow".
-                              child: Text(
+                              // the long-press target was 17dp
+                              // high (Material asks 48). Same gesture, taller
+                              // hit area; the name stays vertically centred.
+                              child: ConstrainedBox(
+                                key: const ValueKey('bubble_sender_chip'),
+                                constraints: const BoxConstraints(minHeight: 48),
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  widthFactor: 1,
+                                  child: Text(
                                 // REQ-MISC-010: a local nickname override
                                 // (if the viewer set one for this sender)
                                 // takes priority, then the room-member display
@@ -773,6 +782,8 @@ class BCMessageBubble extends StatelessWidget {
                                   fontSize: 12,
                                   color: color,
                                   fontWeight: FontWeight.w600,
+                                ),
+                                  ),
                                 ),
                               ),
                             ),

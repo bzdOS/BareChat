@@ -218,6 +218,22 @@ void main() {
   }
 
   // covers: REQ-CHAT-011
+  // the incoming sender-name chip (long-press copies the sender
+  // ID) was 17dp high; it must offer a 48dp target and keep its name.
+  testWidgets('incoming sender-name chip is >= 48dp high', (
+    tester,
+  ) async {
+    await tester.pumpWidget(bubbleOf(event('e1', body: 'hi')));
+    await tester.pump();
+    final chip = find.byKey(const ValueKey('bubble_sender_chip'));
+    expect(chip, findsOneWidget);
+    expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+    expect(
+      find.descendant(of: chip, matching: find.text('alice')),
+      findsOneWidget,
+    );
+  });
+
   group('REQ-CHAT-011: m.notice/m.emote rendering', () {
     testWidgets(
       'm.notice renders as a distinguished notice, not "Unsupported message type"',

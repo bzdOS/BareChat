@@ -16,6 +16,7 @@ import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
@@ -74,6 +75,47 @@ void main() {
     await tester.tap(find.text('Room 39'));
     await tester.pump();
     expect(tapped, contains('!r39:server.org'));
+  });
+
+  // no semantics node may be named ONLY by a tooltip. A room
+  // with no last message (so no trailing date) used to expose an inner node
+  // with the avatar tooltip, a tap action and no label.
+  testWidgets('a room with no messages exposes no tooltip-only '
+      'tappable semantics node', (tester) async {
+    final handle = tester.ensureSemantics();
+    final room = BCRoom('!empty:server.org', name: 'lnx-empty');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Tooltip(
+            message: 'Open chat',
+            child: BCChatListItem(room: room, onTap: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final offenders = <String>[];
+    void walk(SemanticsNode n) {
+      final data = n.getSemanticsData();
+      if (data.tooltip.isNotEmpty &&
+          data.label.isEmpty &&
+          (data.hasAction(SemanticsAction.tap) ||
+              data.hasAction(SemanticsAction.longPress))) {
+        offenders.add('node ${n.id} tooltip="${data.tooltip}"');
+      }
+      n.visitChildren((c) {
+        walk(c);
+        return true;
+      });
+    }
+
+    walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+    expect(offenders, isEmpty);
+    handle.dispose();
   });
 
   // covers: REQ-ROOM-007
