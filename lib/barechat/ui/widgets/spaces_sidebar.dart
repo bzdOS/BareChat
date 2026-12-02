@@ -57,6 +57,8 @@ import 'package:barechat/barechat/domain/room_store.dart'
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show SpacesSidebarIds, SpacesSidebarKeys;
+import 'package:barechat/barechat/ui/utils.dart';
 
 /// The hierarchy content itself: a scrollable tree of the user's top-level
 /// joined spaces, each expandable in place to reveal its direct children.
@@ -305,7 +307,7 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
         : room.hasNewMessages;
     return [
       _SpaceTreeRow(
-        key: ValueKey('spaces-sidebar-row-${room.id}'),
+        key: SpacesSidebarKeys.row(room.id),
         room: room,
         depth: depth,
         expanded: expanded,
@@ -372,7 +374,7 @@ class _SpaceTreeRow extends StatelessWidget {
                 height: 22,
                 child: hasChildren
                     ? IconButton(
-                        key: ValueKey('spaces-sidebar-toggle-${room.id}'),
+                        key: SpacesSidebarKeys.toggle(room.id),
                         padding: EdgeInsets.zero,
                         iconSize: 16,
                         constraints: const BoxConstraints(
@@ -581,8 +583,8 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
               // in-context collapse button below is the keyboard-reachable way
               // to remove the rail entirely, so no keyboard user is stuck
               // unable to reach [child] because of this handle.
-              child: GestureDetector(
-                key: const Key('spaces-rail-resize-handle'),
+              child: withSemanticsId(SpacesSidebarIds.railResizeHandle, GestureDetector(
+                key: SpacesSidebarKeys.railResizeHandle,
                 behavior: HitTestBehavior.translucent,
                 onHorizontalDragUpdate: _onDragUpdate,
                 onHorizontalDragEnd: _onDragEnd,
@@ -590,7 +592,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
                   width: dividerWidth,
                   child: Center(child: VerticalDivider(width: 1)),
                 ),
-              ),
+              )),
             ),
             Expanded(child: widget.child),
           ],
@@ -605,8 +607,8 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
           left: width - 4,
           child: Material(
             color: Colors.transparent,
-            child: IconButton(
-              key: const Key('spaces-rail-collapse-button'),
+            child: withSemanticsId(SpacesSidebarIds.railCollapseButton, IconButton(
+              key: SpacesSidebarKeys.railCollapseButton,
               tooltip: 'Hide spaces sidebar',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.first_page, size: 18),
@@ -618,7 +620,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
                 // as AdaptiveChatShell's own collapse button does.
                 setState(() {});
               },
-            ),
+            )),
           ),
         ),
       ],

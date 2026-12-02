@@ -67,6 +67,22 @@ void main() {
     expect(calls, ['end', 'signin']);
   });
 
+  test('router: a second hard logout after re-sign-in is handled again', () async {
+    final c = StreamController<void>.broadcast();
+    final calls = <String>[];
+    routeToSignInOnSessionEnd(
+      signal: c.stream,
+      endSession: () async => calls.add('end'),
+      goToSignIn: () => calls.add('signin'),
+    );
+    c.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    // User signed in again; the new session's token is revoked later.
+    c.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, ['end', 'signin', 'end', 'signin']);
+  });
+
   test('router: no signal, no navigation', () async {
     final c = StreamController<void>.broadcast();
     final calls = <String>[];

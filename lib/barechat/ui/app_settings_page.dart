@@ -2,14 +2,22 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_APP_SETTINGS_PAGE
+/// purpose: The app settings screen: every app-level preference in one
+/// place, plus entry points to the agent key and the local hub pages.
+// END_APP_SETTINGS_PAGE
 /// App settings hub — addresses 30+ FC issues in one place.
 /// All values live in AppState (single source of truth).
 /// Rows are generated from requirements/settings.xml (see kSettings).
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show AppSettingsIds, AppSettingsKeys;
+import 'package:barechat/barechat/agent/hub/hub_page.dart';
+import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/bug_report_page.dart';
 import 'package:barechat/barechat/ui/icon_map.dart';
 import 'package:barechat/barechat/ui/setting_labels.dart';
+import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
@@ -57,6 +65,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: Semantics(
+          identifier: AppSettingsIds.back,
           button: true,
           label: l10n.back,
           tooltip: l10n.back,
@@ -110,7 +119,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                 ),
               },
           _section(l10n.about),
-          ListTile(
+          withSemanticsId(AppSettingsIds.clearRecentEmoji, ListTile(
             leading: const Icon(Icons.delete_sweep),
             title: Text(l10n.clearRecentEmoji),
             onTap: () async {
@@ -120,8 +129,8 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                 context,
               ).showSnackBar(SnackBar(content: Text(l10n.recentEmojiCleared)));
             },
-          ),
-          ListTile(
+          )),
+          withSemanticsId(AppSettingsIds.clearRecentStickers, ListTile(
             leading: const Icon(Icons.auto_awesome),
             title: Text(l10n.clearRecentStickers),
             onTap: () async {
@@ -131,8 +140,8 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                 SnackBar(content: Text(l10n.recentStickersCleared)),
               );
             },
-          ),
-          ListTile(
+          )),
+          withSemanticsId(AppSettingsIds.about, ListTile(
             title: Text(l10n.appVersionLabel(_version ?? '…')),
             subtitle: Text(l10n.basedOnFluffyChat),
             leading: const Icon(Icons.info),
@@ -140,26 +149,44 @@ class _BCAppSettingsState extends State<BCAppSettings> {
             // already-existing dynamic-version About dialog that no settings
             // screen had ever actually called.
             onTap: () => PlatformInfos.showDialog(context),
-          ),
-          ListTile(
+          )),
+          withSemanticsId(AppSettingsIds.sourceCode, ListTile(
             leading: const Icon(Icons.source),
             title: Text(l10n.sourceCode),
             onTap: () => _openUrl(AppConfig.sourceCodeUrl),
-          ),
-          ListTile(
+          )),
+          withSemanticsId(AppSettingsIds.agentSettingsTile, ListTile(
+            key: AppSettingsKeys.agentSettingsTile,
+            leading: const Icon(Icons.smart_toy_outlined),
+            title: Text(l10n.agentSettingsTitle),
+            subtitle: Text(l10n.agentSettingsSubtitle),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const AgentSettingsPage())),
+          )),
+          withSemanticsId(AppSettingsIds.agentHubTile, ListTile(
+            key: AppSettingsKeys.agentHubTile,
+            leading: const Icon(Icons.hub_outlined),
+            title: Text(l10n.agentHubTitle),
+            subtitle: Text(l10n.agentHubSubtitle),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const HubPage())),
+          )),
+          withSemanticsId(AppSettingsIds.bugReport, ListTile(
             leading: const Icon(Icons.bug_report),
             title: Text(l10n.bugReportPageTitle),
             subtitle: Text(l10n.reportIssueDescription),
             onTap: () => Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const BCBugReportPage())),
-          ),
+          )),
           if (AppConfig.websiteUrl.isNotEmpty)
-            ListTile(
+            withSemanticsId(AppSettingsIds.website, ListTile(
               leading: const Icon(Icons.public),
               title: Text(l10n.website),
               onTap: () => _openUrl(AppConfig.websiteUrl),
-            ),
+            )),
         ],
       ),
     );
@@ -187,23 +214,23 @@ class _BCAppSettingsState extends State<BCAppSettings> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(label),
-        content: TextField(
+        content: withSemanticsId(AppSettingsIds.editStringField, TextField(
           controller: ctrl,
           decoration: const InputDecoration(border: OutlineInputBorder()),
           autofocus: true,
-        ),
+        )),
         actions: [
-          TextButton(
+          withSemanticsId(AppSettingsIds.editCancel, TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(l10n.cancel),
-          ),
-          FilledButton(
+          )),
+          withSemanticsId(AppSettingsIds.editSave, FilledButton(
             onPressed: () async {
               await _app.setString(key, ctrl.text.trim());
               if (dialogContext.mounted) Navigator.of(dialogContext).pop();
             },
             child: Text(l10n.save),
-          ),
+          )),
         ],
       ),
     );

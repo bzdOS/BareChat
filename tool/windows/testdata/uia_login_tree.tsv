@@ -1,0 +1,6 @@
+UIA1		ControlType.Window	0	0	1280	720	0	BareChat
+UIA1		ControlType.Text	700	120	300	20	0	Вход
+UIA1	login.homeserver	ControlType.Edit	701	187	389	48	0	Сервер
+UIA1	login.username	ControlType.Edit	701	300	389	46	0	Логин
+UIA1	login.password	ControlType.Edit	701	360	389	53	0	Пароль
+UIA1	login.sign-in	ControlType.Button	760	430	120	40	0	Войти

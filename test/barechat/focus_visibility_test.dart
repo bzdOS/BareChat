@@ -69,6 +69,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 // --- Shared Tab-traversal + pixel-capture helpers (each keyboard/rendering
 // test file in this suite keeps its own copy rather than a shared utility —
@@ -423,7 +424,7 @@ void main() {
         ),
       );
       final target = find.ancestor(
-        of: find.byKey(const ValueKey('bc-timestamp-text')),
+        of: find.byKey(ChatKeys.bcTimestampText),
         matching: find.byType(InkWell),
       );
       await expectFocusIsVisible(

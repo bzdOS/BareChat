@@ -17,6 +17,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
 
 class _ThinBackend implements MatrixBackend {
   @override
@@ -103,7 +104,7 @@ void main() {
       findsWidgets,
     );
     // Open the "More filters" menu: the remaining chips live there.
-    await tester.tap(find.byKey(const ValueKey('chat_list_more_filters')));
+    await tester.tap(find.byKey(ChatlistKeys.moreFilters));
     await tester.pumpAndSettle();
     expect(
       find.byTooltip('Комнаты, сгруппированные в пространство'),

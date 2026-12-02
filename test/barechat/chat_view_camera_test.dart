@@ -17,6 +17,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 final _tinyPng = Uint8List.fromList([
   0x89,
@@ -127,7 +128,7 @@ void main() {
   });
 
   Future<void> tapCameraTile(WidgetTester tester) async {
-    final attach = find.byKey(const ValueKey('chat_composer_attach_file'));
+    final attach = find.byKey(ChatKeys.chatComposerAttachFile);
     expect(attach, findsOneWidget);
     await tester.tap(attach);
     await tester.pump(const Duration(milliseconds: 300));

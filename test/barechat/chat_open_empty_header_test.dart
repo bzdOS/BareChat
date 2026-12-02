@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 const _roomId = '!r:localhost';
 const _roomName = 'scn-21-room-name';
@@ -104,10 +105,10 @@ void main() {
     ) async {
       await pumpChat(tester);
       final title = tester.getRect(
-        find.byKey(const ValueKey('chatHeaderRoomName')),
+        find.byKey(ChatKeys.chatHeaderRoomName),
       );
       final sub = tester.getRect(
-        find.byKey(const ValueKey('chatHeaderSubtitle')),
+        find.byKey(ChatKeys.chatHeaderSubtitle),
       );
       expect((sub.left - title.left).abs(), lessThanOrEqualTo(1.0));
       expect(sub.top, greaterThanOrEqualTo(title.bottom - 1));
@@ -118,8 +119,8 @@ void main() {
       tester,
     ) async {
       await pumpChat(tester);
-      final name = find.byKey(const ValueKey('chatHeaderRoomName'));
-      final sub = find.byKey(const ValueKey('chatHeaderSubtitle'));
+      final name = find.byKey(ChatKeys.chatHeaderRoomName);
+      final sub = find.byKey(ChatKeys.chatHeaderSubtitle);
       final area = find.ancestor(of: name, matching: find.byType(InkWell));
       expect(area, findsOneWidget);
       expect(

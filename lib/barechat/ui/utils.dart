@@ -11,13 +11,16 @@ import 'dart:io' show Platform;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' as intl;
+import 'package:url_launcher/url_launcher.dart' as html_launcher;
 
 /// REQ-FIND-005 (#57): what pressing Tab inside a search field with live
 /// results should do — shared by in-chat search (chat_view.dart, jumping
@@ -193,6 +196,29 @@ List<BCUser> sortMembersByPowerLevel(List<BCUser> members) {
 ///   branch, message_bubble.dart, which is what a non-empty
 ///   `formatted_body` actually goes through — not [parseHtmlToSpans], which
 ///   is a separate, narrower helper used only for search/caption contexts).
+/// Tap recognizers for HTML links, one per URL and reused across rebuilds.
+/// parseHtmlToStyled runs inside build(), where nothing can dispose what it
+/// creates; a fresh recognizer per build would pile up. An idle recognizer
+/// holds no timer or pointer route, so sharing one per URL (bounded, oldest
+/// dropped) is safe: the closure only ever opens that one URL.
+final Map<String, TapGestureRecognizer> _htmlLinkRecognizers = {};
+
+TapGestureRecognizer _htmlLinkRecognizer(Uri uri) {
+  final key = uri.toString();
+  final existing = _htmlLinkRecognizers.remove(key);
+  final r = existing ??
+      (TapGestureRecognizer()
+        ..onTap = () => html_launcher.launchUrl(
+          uri,
+          mode: html_launcher.LaunchMode.externalApplication,
+        ));
+  _htmlLinkRecognizers[key] = r; // re-insert: most recently used last
+  if (_htmlLinkRecognizers.length > 256) {
+    _htmlLinkRecognizers.remove(_htmlLinkRecognizers.keys.first);
+  }
+  return r;
+}
+
 List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
   final result = <InlineSpan>[];
   var bold = false, italic = false, link = false, strike = false, code = false;
@@ -207,12 +233,47 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
   final cellBuffer = StringBuffer();
 
   String decodeEntities(String s) => s
-      .replaceAll('&amp;', '&')
+      .replaceAllMapped(RegExp(r'&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));'), (m) {
+        final cp = int.tryParse(
+          m.group(1) ?? m.group(2)!,
+          radix: m.group(1) != null ? 16 : 10,
+        );
+        if (cp == null || cp <= 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+          return m.group(0)!;
+        }
+        return String.fromCharCode(cp);
+      })
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&nbsp;', ' ');
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&');
+
+  // Link scheme allowlist: only these are tappable; anything else
+  // (javascript:, data:, file:, ...) renders as plain text.
+  Uri? safeHref(String? href) {
+    if (href == null) return null;
+    final u = Uri.tryParse(decodeEntities(href).trim());
+    if (u == null) return null;
+    const ok = {'http', 'https', 'mailto', 'matrix'};
+    return ok.contains(u.scheme.toLowerCase()) ? u : null;
+  }
+
+  Color? parseColor(String? v) {
+    if (v == null) return null;
+    final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(v.trim());
+    if (m == null) return null;
+    return Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
+  }
+
+  Uri? linkUri;
+  final colorStack = <Color?>[];
+  Color? currentColor() {
+    for (var i = colorStack.length - 1; i >= 0; i--) {
+      if (colorStack[i] != null) return colorStack[i];
+    }
+    return null;
+  }
 
   void addBreak() {
     // Nothing emitted yet (this tag opened the message) — skip the break so
@@ -251,12 +312,17 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
             fontWeight: bold ? FontWeight.w700 : baseStyle.fontWeight,
             fontStyle: italic ? FontStyle.italic : baseStyle.fontStyle,
             decoration: TextDecoration.combine([
-              if (link) TextDecoration.underline,
+              if (link && linkUri != null) TextDecoration.underline,
               if (strike) TextDecoration.lineThrough,
             ]),
-            color: link ? Colors.blue : baseStyle.color,
+            color: link && linkUri != null
+                ? Colors.blue
+                : (currentColor() ?? baseStyle.color),
             fontFamily: code ? 'monospace' : baseStyle.fontFamily,
           ),
+          recognizer: link && linkUri != null
+              ? _htmlLinkRecognizer(linkUri!)
+              : null,
         ),
       );
       continue;
@@ -288,10 +354,44 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
     }
     if (tag == '<a' || tag.startsWith('<a ') || tag.startsWith('<a>')) {
       link = true;
+      linkUri = safeHref(
+        RegExp('href\\s*=\\s*["\']([^"\']*)["\']', caseSensitive: false)
+            .firstMatch(token)
+            ?.group(1),
+      );
       continue;
     }
     if (tag == '</a>') {
       link = false;
+      linkUri = null;
+      continue;
+    }
+    if (RegExp(r'^<h[1-6][\s>]').hasMatch(tag)) {
+      addBreak();
+      bold = true;
+      continue;
+    }
+    if (RegExp(r'^</h[1-6]>').hasMatch(tag)) {
+      bold = false;
+      addBreak();
+      continue;
+    }
+    if (tag.startsWith('<hr')) {
+      addBreak();
+      addMarker('────────');
+      addBreak();
+      continue;
+    }
+    if (tag.startsWith('<span') || tag.startsWith('<font')) {
+      final m = RegExp(
+        r'(?:data-mx-color|color)\s*=\s*[\x22\x27]([^\x22\x27]*)[\x22\x27]',
+        caseSensitive: false,
+      ).firstMatch(token);
+      colorStack.add(parseColor(m?.group(1)));
+      continue;
+    }
+    if (tag == '</span>' || tag == '</font>') {
+      if (colorStack.isNotEmpty) colorStack.removeLast();
       continue;
     }
     if (tag.startsWith('<tg-forward')) continue;
@@ -852,6 +952,7 @@ Widget hideValueFromSemantics({
   String? label,
   FocusNode? tapFocuses,
   ValueChanged<String>? setText,
+  String? identifier,
   required Widget child,
 }) {
   // The wrapper is the field's ONLY node in the platform tree (the child is
@@ -870,6 +971,7 @@ Widget hideValueFromSemantics({
     container: true,
     excludeSemantics: true,
     textField: true,
+    identifier: identifier,
     label: label,
     focusable: tapFocuses != null,
     focused: tapFocuses?.hasFocus ?? false,
@@ -1265,22 +1367,28 @@ Future<bool> confirmDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(
-            cancelLabel ??
-                Localizations.of<L10n>(context, L10n)?.cancel ??
-                'Cancel',
+        Semantics(
+          identifier: DialogIds.cancel,
+          child: TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              cancelLabel ??
+                  Localizations.of<L10n>(context, L10n)?.cancel ??
+                  'Cancel',
+            ),
           ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          style: destructive
-              ? FilledButton.styleFrom(
-                  backgroundColor: Theme.of(ctx).colorScheme.error,
-                )
-              : null,
-          child: Text(confirmLabel),
+        Semantics(
+          identifier: DialogIds.confirm,
+          child: FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(ctx).colorScheme.error,
+                  )
+                : null,
+            child: Text(confirmLabel),
+          ),
         ),
       ],
     ),
@@ -1442,3 +1550,10 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
   final dd = dt.day.toString().padLeft(2, '0');
   return '$mm/$dd/${dt.year} $time';
 }
+
+/// purpose: Give [child] its schema Semantics identifier, merged into the
+///   widget's own node so the tap target and the id are one node.
+/// input: id: String — a generated `<Screen>Ids` constant; child: Widget.
+/// output: Widget — [child] wrapped in MergeSemantics(Semantics(identifier)).
+Widget withSemanticsId(String id, Widget child) =>
+    MergeSemantics(child: Semantics(identifier: id, child: child));

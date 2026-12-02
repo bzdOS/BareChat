@@ -56,9 +56,15 @@ DOCS_ITEMS = ("barechat.db",)
 # getApplicationSupportDirectory, shared_preferences_windows
 # (shared_preferences.json), FailedSendStore's fallback directory
 # (lib/barechat/app/failed_send_store.dart) and the files of
-# flutter_secure_storage_windows 4.1.0 (<prefix><key>.secure).
+# flutter_secure_storage_windows 4.1.0. That plugin keeps EVERY value
+# (so also the at-rest store key of StoreKeyService) in ONE DPAPI-encrypted
+# file, flutter_secure_storage.dat, in this directory — measured against
+# the pinned plugin source; there is no Credential Manager entry and no
+# per-key <prefix><key>.secure files in this layout, so those two sweeps
+# below only cover leftovers of a different plugin version.
 SUPPORT_DIR = ("Contributors to BareChat", "BareChat")
-SUPPORT_ITEMS = ("shared_preferences.json", "failed_sends")
+SUPPORT_ITEMS = ("shared_preferences.json", "failed_sends",
+                 "flutter_secure_storage.dat")
 # SECURE_STORAGE_KEY_PREFIX of that plugin: ${BINARY_NAME}_ + fixed text
 # (windows/CMakeLists.txt BINARY_NAME "barechat"; plugin CMakeLists.txt).
 SECURE_PREFIX = "barechat_VGhpcyBpcyB0aGUgcHJlZml4IGZv_"

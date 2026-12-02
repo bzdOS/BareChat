@@ -63,10 +63,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/config/build_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 /// Port the introspection server listens on. Localhost-only by
 /// construction (the [HttpServer.bind] call hard-codes `127.0.0.1`); a
@@ -151,6 +153,8 @@ class DevInspectServer {
           await _handleSetText(req);
         case '/login':
           await _handleLogin(req);
+        case '/trace':
+          await _replyJson(req, PerfTrace.snapshot());
         default:
           await _replyJson(req, {
             'error': 'unknown path',
@@ -162,6 +166,7 @@ class DevInspectServer {
               '/scroll',
               '/setText',
               '/login',
+              '/trace',
             ],
           }, status: HttpStatus.notFound);
       }
@@ -210,7 +215,20 @@ class DevInspectServer {
         ? null
         : RendererBinding.instance.renderViews.first.flutterView;
     final pixelRatio = view?.devicePixelRatio ?? 1.0;
-    final image = await boundary.toImage(pixelRatio: pixelRatio);
+    // The first RepaintBoundary under the view is the bottom page only:
+    // dialogs, side panels and bottom sheets live in later overlay entries
+    // and came out as blank areas. The render view's own root layer holds
+    // the whole composited frame, so capture that; its transform already
+    // scales logical to physical pixels, hence physical bounds at ratio 1.
+    final rootView = RendererBinding.instance.renderViews.first;
+    // ignore: invalid_use_of_protected_member
+    final rootLayer = rootView.layer;
+    final ui.Image image;
+    if (rootLayer is OffsetLayer && view != null) {
+      image = await rootLayer.toImage(Offset.zero & view.physicalSize);
+    } else {
+      image = await boundary.toImage(pixelRatio: pixelRatio);
+    }
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     if (data == null) {
       await _replyJson(req, {
@@ -674,7 +692,7 @@ class DevInspectServer {
       void visit(Element element) {
         if (found) return;
         final widget = element.widget;
-        if (widget.key == const ValueKey('login_sign_in_button')) {
+        if (widget.key == LoginKeys.signIn) {
           // Try to invoke onPressed via the button's own mechanism.
           // FilledButton stores onPressed in its own field.
           if (widget is FilledButton && widget.onPressed != null) {

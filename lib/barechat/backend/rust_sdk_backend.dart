@@ -5,9 +5,34 @@ import 'dart:isolate';
 import 'dart:convert';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:barechat/barechat/domain/core_log_source.dart';
+import 'package:barechat/barechat/domain/latest_wins_sender.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/startup_progress.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// purpose: A core call answered with {"error": ...} (a null native handle,
+///   a failed request); carries the core's text. Its toString keeps the
+///   "Exception: <text>" shape the UI error mapping already matches on.
+class CoreError implements Exception {
+  final String message;
+  const CoreError(this.message);
+  @override
+  String toString() => 'Exception: $message';
+}
+
+/// purpose: The single decode point for core JSON: returns the decoded value,
+///   or throws [CoreError] when the core answered {"error": ...}. [what]
+///   prefixes the text as "<what> failed: ...".
+Object? decodeCoreJson(String json, {String? what}) {
+  final data = jsonDecode(json);
+  if (data is Map && data.containsKey('error')) {
+    throw CoreError(what == null ? '${data['error']}' : '$what failed: ${data['error']}');
+  }
+  return data;
+}
 
 typedef _JobPollC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _JobPollDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
@@ -57,8 +82,8 @@ typedef _SyncDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetRoomsC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRoomsDart = Pointer<Utf8> Function(Pointer<Void>);
 
-typedef _GetRoomC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _GetRoomDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetRoomStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetRoomStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SendMessageStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMessageStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -156,8 +181,8 @@ typedef _UnbanUserDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8
 typedef _InviteUserC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _InviteUserDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _GetMembersC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _GetMembersDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetMembersStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _GetMembersStartDart = int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Utf8>);
 
 typedef _GetPendingSendsC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetPendingSendsDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
@@ -219,6 +244,12 @@ typedef _SendReplyStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer
 typedef _GetRecoveryKeyC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyDart = Pointer<Utf8> Function(Pointer<Void>);
 
+typedef _StartupProgressC = Pointer<Utf8> Function(Pointer<Void>);
+typedef _StartupProgressDart = Pointer<Utf8> Function(Pointer<Void>);
+
+typedef _EnsureHistoryBackupC = Pointer<Utf8> Function(Pointer<Void>);
+typedef _EnsureHistoryBackupDart = Pointer<Utf8> Function(Pointer<Void>);
+
 typedef _RecoverBackupC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _RecoverBackupDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
@@ -255,8 +286,8 @@ typedef _DeleteDeviceWithPasswordDart = int Function(Pointer<Void>, Pointer<Utf8
 typedef _RenameDeviceC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _RenameDeviceDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _GetStateEventC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _GetStateEventDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetStateEventStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetStateEventStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _GetRoomImagePackC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetRoomImagePackDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
@@ -297,8 +328,8 @@ typedef _IgnoreUserDart = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _UnignoreUserC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _UnignoreUserDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _GetIgnoredUsersC = Pointer<Utf8> Function(Pointer<Void>);
-typedef _GetIgnoredUsersDart = Pointer<Utf8> Function(Pointer<Void>);
+typedef _GetIgnoredUsersStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetIgnoredUsersStartDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
 typedef _GetAccessTokenC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetAccessTokenDart = Pointer<Utf8> Function(Pointer<Void>);
@@ -444,7 +475,9 @@ typedef _DeleteStoryDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Ut
 typedef _FreeStringC = Void Function(Pointer<Utf8>);
 typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
-class RustSdkBackend implements MatrixBackend {
+/// purpose: The real backend over the Rust SDK's C ABI: owns the native
+/// handle, drives sync jobs, and reports the session end to the router.
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedSource, StartupProgressSource {
   DynamicLibrary? _lib;
   Pointer<Void> _handle = nullptr;
 
@@ -463,14 +496,10 @@ class RustSdkBackend implements MatrixBackend {
   late final _IsLoggedInDart _isLoggedIn;
   late final _UserIdDart _userId;
   late final _SyncDart _sync;
-  late final _GetRoomsDart _getRooms;
-  late final _GetRoomDart _getRoom;
+  late final _GetRoomStartDart _getRoomStart;
   late final _SendMessageStartDart _sendMessageStart;
   late final _SendCallEventDart _sendCallEvent;
   late final _SendReactionStartDart _sendReactionStart;
-  late final _SetTypingDart _setTyping;
-  late final _MarkReadDart _markRead;
-  late final _SetDisplayNameDart _setDisplayName;
   late final _DeactivateAccountDart _deactivateAccount;
   late final _DeactivateAccountUiaInfoDart _deactivateAccountUiaInfo;
   late final _DeactivateAccountWithAuthDart _deactivateAccountWithAuth;
@@ -493,14 +522,13 @@ class RustSdkBackend implements MatrixBackend {
   late final _BanUserDart _banUser;
   late final _UnbanUserDart _unbanUser;
   late final _InviteUserDart _inviteUser;
-  late final _GetMembersDart _getMembers;
+  late final _GetMembersStartDart _getMembersStart;
   late final _GetPendingSendsDart _getPendingSends;
   late final _SendMediaStartDart _sendMediaStart;
   late final _SearchUserDirectoryDart _searchUserDirectory;
   late final _GetMessagesDart _getMessages;
   late final _ClearMessageCacheDart _clearMessageCache;
   late final _RedactStartDart _redactStart;
-  late final _JoinRoomDart _joinRoom;
   late final _CreateRoomDart _createRoom;
   late final _CreateSpaceDart _createSpace;
   late final _AddSpaceChildDart _addSpaceChild;
@@ -514,6 +542,8 @@ class RustSdkBackend implements MatrixBackend {
   late final _SendEditStartDart _sendEditStart;
   late final _SendReplyStartDart _sendReplyStart;
   late final _GetRecoveryKeyDart _getRecoveryKey;
+  late final _StartupProgressDart _startupProgress;
+  late final _EnsureHistoryBackupDart _ensureHistoryBackup;
   late final _RecoverBackupDart _recoverBackup;
   late final _BootstrapCrossSigningWithPasswordDart _bootstrapCrossSigningWithPassword;
   late final _VerificationIncomingDart _verificationIncoming;
@@ -526,21 +556,15 @@ class RustSdkBackend implements MatrixBackend {
   late final _DeleteDeviceDart _deleteDevice;
   late final _DeleteDeviceWithPasswordDart _deleteDeviceWithPassword;
   late final _RenameDeviceDart _renameDevice;
-  late final _GetStateEventDart _getStateEvent;
-  late final _GetRoomImagePackDart _getRoomImagePack;
-  late final _GetUserImagePackDart _getUserImagePack;
+  late final _GetStateEventStartDart _getStateEventStart;
   late final _SendStateEventStartDart _sendStateEventStart;
   late final _StartLocationBeaconDart _startLocationBeacon;
   late final _SendBeaconUpdateDart _sendBeaconUpdate;
   late final _StopLocationBeaconDart _stopLocationBeacon;
-  late final _GetReceiptsDart _getReceipts;
   late final _GetPresenceDart _getPresence;
-  late final _GetEventDart _getEvent;
-  late final _ReportContentDart _reportContent;
-  late final _KnockDart _knock;
   late final _IgnoreUserDart _ignoreUser;
   late final _UnignoreUserDart _unignoreUser;
-  late final _GetIgnoredUsersDart _getIgnoredUsers;
+  late final _GetIgnoredUsersStartDart _getIgnoredUsersStart;
   late final _GetAccessTokenDart _getAccessToken;
   late final _ExportSessionDart _exportSession;
   late final _ImportSessionDart _importSession;
@@ -596,149 +620,173 @@ class RustSdkBackend implements MatrixBackend {
     if (!_available) return;
     final lib = _tryLoadLibrary()!;
     _lib = lib;
-    _jobPoll = _lib!.lookupFunction<_JobPollC, _JobPollDart>('barechat_job_poll');
-    _syncStart = _lib!.lookupFunction<_SyncStartC, _SyncStartDart>('barechat_sync_start');
-    _syncPoll = _lib!.lookupFunction<_SyncPollC, _SyncPollDart>('barechat_sync_poll');
-    _lastError = _lib!.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
-    _init = _lib!.lookupFunction<_InitC, _InitDart>('barechat_init');
-    _storeState = _lib!.lookupFunction<_StoreStateC, _StoreStateDart>('barechat_store_state');
-    _wipeStore = _lib!.lookupFunction<_WipeStoreC, _WipeStoreDart>('barechat_wipe_store');
-    _destroy = _lib!.lookupFunction<_DestroyC, _DestroyDart>('barechat_destroy');
-    _login = _lib!.lookupFunction<_LoginC, _LoginDart>('barechat_login');
-    _register = _lib!.lookupFunction<_RegisterC, _RegisterDart>('barechat_register');
-    _authPoll = _lib!.lookupFunction<_AuthPollC, _AuthPollDart>('barechat_auth_poll');
-    _logout = _lib!.lookupFunction<_LogoutC, _LogoutDart>('barechat_logout');
-    _isLoggedIn = _lib!.lookupFunction<_IsLoggedInC, _IsLoggedInDart>('barechat_is_logged_in');
-    _userId = _lib!.lookupFunction<_UserIdC, _UserIdDart>('barechat_user_id');
-    _sync = _lib!.lookupFunction<_SyncC, _SyncDart>('barechat_sync');
-    _getRooms = _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
-    _getRoom = _lib!.lookupFunction<_GetRoomC, _GetRoomDart>('barechat_get_room');
-    _sendMessageStart = _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start');
-    _sendCallEvent = _lib!.lookupFunction<_SendCallEventC, _SendCallEventDart>('barechat_send_call_event');
-    _sendReactionStart = _lib!.lookupFunction<_SendReactionStartC, _SendReactionStartDart>('barechat_send_reaction_start');
-    _setTyping = _lib!.lookupFunction<_SetTypingC, _SetTypingDart>('barechat_set_typing');
-    _markRead = _lib!.lookupFunction<_MarkReadC, _MarkReadDart>('barechat_mark_read');
-    _setDisplayName = _lib!.lookupFunction<_SetDisplayNameC, _SetDisplayNameDart>('barechat_set_display_name');
-    _deactivateAccount = _lib!.lookupFunction<_DeactivateAccountC, _DeactivateAccountDart>('barechat_deactivate_account');
-    _deactivateAccountUiaInfo = _lib!.lookupFunction<_DeactivateAccountUiaInfoC, _DeactivateAccountUiaInfoDart>('barechat_deactivate_account_uia_info');
-    _deactivateAccountWithAuth = _lib!.lookupFunction<_DeactivateAccountWithAuthC, _DeactivateAccountWithAuthDart>('barechat_deactivate_account_with_auth');
-    _refreshAccessToken = _lib!.lookupFunction<_RefreshAccessTokenC, _RefreshAccessTokenDart>('barechat_refresh_access_token');
-    _setOwnAvatar = _lib!.lookupFunction<_SetOwnAvatarC, _SetOwnAvatarDart>('barechat_set_own_avatar');
-    _setProfileField = _lib!.lookupFunction<_SetProfileFieldC, _SetProfileFieldDart>('barechat_set_profile_field');
-    _getProfileField = _lib!.lookupFunction<_GetProfileFieldC, _GetProfileFieldDart>('barechat_get_profile_field');
-    _deleteProfileField = _lib!.lookupFunction<_DeleteProfileFieldC, _DeleteProfileFieldDart>('barechat_delete_profile_field');
-    _getDevices = _lib!.lookupFunction<_GetDevicesC, _GetDevicesDart>('barechat_get_devices');
-    _crossSigningStatus = _lib!.lookupFunction<_CrossSigningStatusC, _CrossSigningStatusDart>('barechat_cross_signing_status');
-    _bootstrapCrossSigning = _lib!.lookupFunction<_BootstrapCrossSigningC, _BootstrapCrossSigningDart>('barechat_bootstrap_cross_signing');
-    _verifyDevice = _lib!.lookupFunction<_VerifyDeviceC, _VerifyDeviceDart>('barechat_verify_device');
-    _leaveRoom = _lib!.lookupFunction<_LeaveRoomC, _LeaveRoomDart>('barechat_leave_room');
-    _setRoomName = _lib!.lookupFunction<_SetRoomNameC, _SetRoomNameDart>('barechat_set_room_name');
-    _setRoomTopic = _lib!.lookupFunction<_SetRoomTopicC, _SetRoomTopicDart>('barechat_set_room_topic');
-    _pinEvent = _lib!.lookupFunction<_PinEventC, _PinEventDart>('barechat_pin_event');
-    _unpinEvent = _lib!.lookupFunction<_UnpinEventC, _UnpinEventDart>('barechat_unpin_event');
-    _setRoomAvatar = _lib!.lookupFunction<_SetRoomAvatarC, _SetRoomAvatarDart>('barechat_set_room_avatar');
-    _kickUser = _lib!.lookupFunction<_KickUserC, _KickUserDart>('barechat_kick_user');
-    _banUser = _lib!.lookupFunction<_BanUserC, _BanUserDart>('barechat_ban_user');
-    _unbanUser = _lib!.lookupFunction<_UnbanUserC, _UnbanUserDart>('barechat_unban_user');
-    _inviteUser = _lib!.lookupFunction<_InviteUserC, _InviteUserDart>('barechat_invite_user');
-    _getMembers = _lib!.lookupFunction<_GetMembersC, _GetMembersDart>('barechat_get_members');
-    _getPendingSends = _lib!.lookupFunction<_GetPendingSendsC, _GetPendingSendsDart>('barechat_get_pending_sends');
-    _sendMediaStart = _lib!.lookupFunction<_SendMediaStartC, _SendMediaStartDart>('barechat_send_media_start');
-    _searchUserDirectory = _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory');
-    _getMessages = _lib!.lookupFunction<_GetMessagesC, _GetMessagesDart>('barechat_get_messages');
-    _clearMessageCache = _lib!.lookupFunction<_ClearMessageCacheC, _ClearMessageCacheDart>('barechat_clear_message_cache');
-    _redactStart = _lib!.lookupFunction<_RedactStartC, _RedactStartDart>('barechat_redact_start');
-    _joinRoom = _lib!.lookupFunction<_JoinRoomC, _JoinRoomDart>('barechat_join_room');
-    _createRoom = _lib!.lookupFunction<_CreateRoomC, _CreateRoomDart>('barechat_create_room');
-    _createSpace = _lib!.lookupFunction<_CreateSpaceC, _CreateSpaceDart>('barechat_create_space');
-    _addSpaceChild = _lib!.lookupFunction<_AddSpaceChildC, _AddSpaceChildDart>('barechat_add_space_child');
-    _removeSpaceChild = _lib!.lookupFunction<_RemoveSpaceChildC, _RemoveSpaceChildDart>('barechat_remove_space_child');
-    _getSpaceChildren = _lib!.lookupFunction<_GetSpaceChildrenC, _GetSpaceChildrenDart>('barechat_get_space_children');
-    _uploadMedia = _lib!.lookupFunction<_UploadMediaC, _UploadMediaDart>('barechat_upload_media');
-    _uploadMediaForRoom = _lib!.lookupFunction<_UploadMediaForRoomC, _UploadMediaForRoomDart>('barechat_upload_media_for_room');
-    _prepareStickerMedia = _lib!.lookupFunction<_PrepareStickerMediaC, _PrepareStickerMediaDart>('barechat_prepare_sticker_media');
-    _decryptMedia = _lib!.lookupFunction<_DecryptMediaC, _DecryptMediaDart>('barechat_decrypt_media');
-    _pruneMediaCache = _lib!.lookupFunction<_PruneMediaCacheC, _PruneMediaCacheDart>('barechat_prune_media_cache');
-    _sendEditStart = _lib!.lookupFunction<_SendEditStartC, _SendEditStartDart>('barechat_send_edit_start');
-    _sendReplyStart = _lib!.lookupFunction<_SendReplyStartC, _SendReplyStartDart>('barechat_send_reply_start');
-    _getRecoveryKey = _lib!.lookupFunction<_GetRecoveryKeyC, _GetRecoveryKeyDart>('barechat_get_recovery_key');
-    _recoverBackup = _lib!.lookupFunction<_RecoverBackupC, _RecoverBackupDart>('barechat_recover_backup');
-    _bootstrapCrossSigningWithPassword = _lib!.lookupFunction<_BootstrapCrossSigningWithPasswordC, _BootstrapCrossSigningWithPasswordDart>('barechat_bootstrap_cross_signing_with_password');
-    _verificationIncoming = _lib!.lookupFunction<_VerificationIncomingC, _VerificationIncomingDart>('barechat_verification_incoming');
-    _verificationStart = _lib!.lookupFunction<_VerificationStartC, _VerificationStartDart>('barechat_verification_start');
-    _verificationAccept = _lib!.lookupFunction<_VerificationAcceptC, _VerificationAcceptDart>('barechat_verification_accept');
-    _verificationStatus = _lib!.lookupFunction<_VerificationStatusC, _VerificationStatusDart>('barechat_verification_status');
-    _verificationConfirm = _lib!.lookupFunction<_VerificationConfirmC, _VerificationConfirmDart>('barechat_verification_confirm');
-    _verificationMismatch = _lib!.lookupFunction<_VerificationMismatchC, _VerificationMismatchDart>('barechat_verification_mismatch');
-    _verificationCancel = _lib!.lookupFunction<_VerificationCancelC, _VerificationCancelDart>('barechat_verification_cancel');
-    _deleteDevice = _lib!.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>('barechat_delete_device');
-    _deleteDeviceWithPassword = _lib!.lookupFunction<_DeleteDeviceWithPasswordC, _DeleteDeviceWithPasswordDart>('barechat_delete_device_with_password');
-    _renameDevice = _lib!.lookupFunction<_RenameDeviceC, _RenameDeviceDart>('barechat_rename_device');
-    _getStateEvent = _lib!.lookupFunction<_GetStateEventC, _GetStateEventDart>('barechat_get_state_event');
-    _getRoomImagePack = _lib!.lookupFunction<_GetRoomImagePackC, _GetRoomImagePackDart>('barechat_get_room_image_pack');
-    _getUserImagePack = _lib!.lookupFunction<_GetUserImagePackC, _GetUserImagePackDart>('barechat_get_user_image_pack');
-    _sendStateEventStart = _lib!.lookupFunction<_SendStateEventStartC, _SendStateEventStartDart>('barechat_send_state_event_start');
-    _startLocationBeacon = _lib!.lookupFunction<_StartLocationBeaconC, _StartLocationBeaconDart>('barechat_start_location_beacon');
-    _sendBeaconUpdate = _lib!.lookupFunction<_SendBeaconUpdateC, _SendBeaconUpdateDart>('barechat_send_beacon_update');
-    _stopLocationBeacon = _lib!.lookupFunction<_StopLocationBeaconC, _StopLocationBeaconDart>('barechat_stop_location_beacon');
-    _getReceipts = _lib!.lookupFunction<_GetReceiptsC, _GetReceiptsDart>('barechat_get_receipts');
-    _getPresence = _lib!.lookupFunction<_GetPresenceC, _GetPresenceDart>('barechat_get_presence');
-    _getEvent = _lib!.lookupFunction<_GetEventC, _GetEventDart>('barechat_get_event');
-    _reportContent = _lib!.lookupFunction<_ReportContentC, _ReportContentDart>('barechat_report_content');
-    _knock = _lib!.lookupFunction<_KnockC, _KnockDart>('barechat_knock');
-    _ignoreUser = _lib!.lookupFunction<_IgnoreUserC, _IgnoreUserDart>('barechat_ignore_user');
-    _unignoreUser = _lib!.lookupFunction<_UnignoreUserC, _UnignoreUserDart>('barechat_unignore_user');
-    _getIgnoredUsers = _lib!.lookupFunction<_GetIgnoredUsersC, _GetIgnoredUsersDart>('barechat_get_ignored_users');
-    _getAccessToken = _lib!.lookupFunction<_GetAccessTokenC, _GetAccessTokenDart>('barechat_get_access_token');
-    _exportSession = _lib!.lookupFunction<_ExportSessionC, _ExportSessionDart>('barechat_export_session');
-    _importSession = _lib!.lookupFunction<_ImportSessionC, _ImportSessionDart>('barechat_import_session');
-    _sendPollResponse = _lib!.lookupFunction<_SendPollResponseC, _SendPollResponseDart>('barechat_send_poll_response');
-    _setUserPowerLevel = _lib!.lookupFunction<_SetUserPowerLevelC, _SetUserPowerLevelDart>('barechat_set_user_power_level');
-    _backupState = _lib!.lookupFunction<_BackupStateC, _BackupStateDart>('barechat_backup_state');
-    _enableBackup = _lib!.lookupFunction<_EnableBackupC, _EnableBackupDart>('barechat_enable_backup');
-    _getSsoUrl = _lib!.lookupFunction<_GetSsoUrlC, _GetSsoUrlDart>('barechat_get_sso_url');
-    _loginWithToken = _lib!.lookupFunction<_LoginWithTokenC, _LoginWithTokenDart>('barechat_login_with_token');
-    _loginWithAccessToken = _lib!.lookupFunction<_LoginWithAccessTokenC, _LoginWithAccessTokenDart>('barechat_login_with_access_token');
-    _discoverHomeserver = _lib!.lookupFunction<_DiscoverHomeserverC, _DiscoverHomeserverDart>('barechat_discover_homeserver');
-    _requestPasswordReset = _lib!.lookupFunction<_RequestPasswordResetC, _RequestPasswordResetDart>('barechat_request_password_reset');
-    _resendPasswordReset = _lib!.lookupFunction<_ResendPasswordResetC, _ResendPasswordResetDart>('barechat_resend_password_reset');
-    _confirmPasswordReset = _lib!.lookupFunction<_ConfirmPasswordResetC, _ConfirmPasswordResetDart>('barechat_confirm_password_reset');
-    _registerWithAuth = _lib!.lookupFunction<_RegisterWithAuthC, _RegisterWithAuthDart>('barechat_register_with_auth');
-    _requestRegistrationTokenEmail = _lib!.lookupFunction<_RequestRegistrationTokenEmailC, _RequestRegistrationTokenEmailDart>('barechat_request_registration_token_email');
-    _requestRegistrationTokenMsisdn = _lib!.lookupFunction<_RequestRegistrationTokenMsisdnC, _RequestRegistrationTokenMsisdnDart>('barechat_request_registration_token_msisdn');
-    _submitVerificationToken = _lib!.lookupFunction<_SubmitVerificationTokenC, _SubmitVerificationTokenDart>('barechat_submit_verification_token');
-    _setIsDirect = _lib!.lookupFunction<_SetIsDirectC, _SetIsDirectDart>('barechat_set_is_direct');
-    _discardRoomKey = _lib!.lookupFunction<_DiscardRoomKeyC, _DiscardRoomKeyDart>('barechat_discard_room_key');
-    _enableEncryption = _lib!.lookupFunction<_EnableEncryptionC, _EnableEncryptionDart>('barechat_enable_encryption');
-    _forget = _lib!.lookupFunction<_ForgetC, _ForgetDart>('barechat_forget');
-    _setUnreadFlag = _lib!.lookupFunction<_SetUnreadFlagC, _SetUnreadFlagDart>('barechat_set_unread_flag');
-    _getRoomNotificationMode = _lib!.lookupFunction<_GetRoomNotificationModeC, _GetRoomNotificationModeDart>('barechat_get_room_notification_mode');
-    _setRoomNotificationMode = _lib!.lookupFunction<_SetRoomNotificationModeC, _SetRoomNotificationModeDart>('barechat_set_room_notification_mode');
-    _unmuteRoom = _lib!.lookupFunction<_UnmuteRoomC, _UnmuteRoomDart>('barechat_unmute_room');
-    _setRoomFavourite = _lib!.lookupFunction<_SetRoomFavouriteC, _SetRoomFavouriteDart>('barechat_set_room_favourite');
-    _setRoomLowPriority = _lib!.lookupFunction<_SetRoomLowPriorityC, _SetRoomLowPriorityDart>('barechat_set_room_low_priority');
-    _setRoomArchived = _lib!.lookupFunction<_SetRoomArchivedC, _SetRoomArchivedDart>('barechat_set_room_archived');
-    _searchMessages = _lib!.lookupFunction<_SearchMessagesC, _SearchMessagesDart>('barechat_search_messages');
-    _mediaCacheSize = _lib!.lookupFunction<_MediaCacheSizeC, _MediaCacheSizeDart>('barechat_media_cache_size');
+    _jobPoll = PerfTrace.w2('job_poll', _lib!.lookupFunction<_JobPollC, _JobPollDart>('barechat_job_poll'));
+    _syncStart = PerfTrace.w2('sync_start', _lib!.lookupFunction<_SyncStartC, _SyncStartDart>('barechat_sync_start'));
+    _syncPoll = PerfTrace.w1('sync_poll', _lib!.lookupFunction<_SyncPollC, _SyncPollDart>('barechat_sync_poll'));
+    _lastError = PerfTrace.w1('last_error', _lib!.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error'));
+    _init = PerfTrace.w2('init', _lib!.lookupFunction<_InitC, _InitDart>('barechat_init'));
+    _storeState = PerfTrace.w1('store_state', _lib!.lookupFunction<_StoreStateC, _StoreStateDart>('barechat_store_state'));
+    _wipeStore = PerfTrace.w1('wipe_store', _lib!.lookupFunction<_WipeStoreC, _WipeStoreDart>('barechat_wipe_store'));
+    _destroy = PerfTrace.w1('destroy', _lib!.lookupFunction<_DestroyC, _DestroyDart>('barechat_destroy'));
+    _login = PerfTrace.w4('login', _lib!.lookupFunction<_LoginC, _LoginDart>('barechat_login'));
+    _register = PerfTrace.w4('register', _lib!.lookupFunction<_RegisterC, _RegisterDart>('barechat_register'));
+    _authPoll = PerfTrace.w1('auth_poll', _lib!.lookupFunction<_AuthPollC, _AuthPollDart>('barechat_auth_poll'));
+    _logout = PerfTrace.w1('logout', _lib!.lookupFunction<_LogoutC, _LogoutDart>('barechat_logout'));
+    _isLoggedIn = PerfTrace.w1('is_logged_in', _lib!.lookupFunction<_IsLoggedInC, _IsLoggedInDart>('barechat_is_logged_in'));
+    _userId = PerfTrace.w1('user_id', _lib!.lookupFunction<_UserIdC, _UserIdDart>('barechat_user_id'));
+    _sync = PerfTrace.w2('sync', _lib!.lookupFunction<_SyncC, _SyncDart>('barechat_sync'));
     // Resolved here only so a core missing this symbol fails at init; the
-    // call site (mediaUploadLimit) looks it up again where it is used.
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
+    _getRoomStart = PerfTrace.w3('get_room_start', _lib!.lookupFunction<_GetRoomStartC, _GetRoomStartDart>('barechat_get_room_start'));
+    _sendMessageStart = PerfTrace.w4('send_message_start', _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start'));
+    _sendCallEvent = PerfTrace.w4('send_call_event', _lib!.lookupFunction<_SendCallEventC, _SendCallEventDart>('barechat_send_call_event'));
+    _sendReactionStart = PerfTrace.w5('send_reaction_start', _lib!.lookupFunction<_SendReactionStartC, _SendReactionStartDart>('barechat_send_reaction_start'));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SetTypingC, _SetTypingDart>('barechat_set_typing');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_MarkReadC, _MarkReadDart>('barechat_mark_read');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_SetDisplayNameC, _SetDisplayNameDart>('barechat_set_display_name');
+    _deactivateAccount = PerfTrace.w2('deactivate_account', _lib!.lookupFunction<_DeactivateAccountC, _DeactivateAccountDart>('barechat_deactivate_account'));
+    _deactivateAccountUiaInfo = PerfTrace.w1('deactivate_account_uia_info', _lib!.lookupFunction<_DeactivateAccountUiaInfoC, _DeactivateAccountUiaInfoDart>('barechat_deactivate_account_uia_info'));
+    _deactivateAccountWithAuth = PerfTrace.w2('deactivate_account_with_auth', _lib!.lookupFunction<_DeactivateAccountWithAuthC, _DeactivateAccountWithAuthDart>('barechat_deactivate_account_with_auth'));
+    _refreshAccessToken = PerfTrace.w1('refresh_access_token', _lib!.lookupFunction<_RefreshAccessTokenC, _RefreshAccessTokenDart>('barechat_refresh_access_token'));
+    _setOwnAvatar = PerfTrace.w2('set_own_avatar', _lib!.lookupFunction<_SetOwnAvatarC, _SetOwnAvatarDart>('barechat_set_own_avatar'));
+    _setProfileField = PerfTrace.w3('set_profile_field', _lib!.lookupFunction<_SetProfileFieldC, _SetProfileFieldDart>('barechat_set_profile_field'));
+    _getProfileField = PerfTrace.w2('get_profile_field', _lib!.lookupFunction<_GetProfileFieldC, _GetProfileFieldDart>('barechat_get_profile_field'));
+    _deleteProfileField = PerfTrace.w2('delete_profile_field', _lib!.lookupFunction<_DeleteProfileFieldC, _DeleteProfileFieldDart>('barechat_delete_profile_field'));
+    _getDevices = PerfTrace.w2('get_devices', _lib!.lookupFunction<_GetDevicesC, _GetDevicesDart>('barechat_get_devices'));
+    _crossSigningStatus = PerfTrace.w1('cross_signing_status', _lib!.lookupFunction<_CrossSigningStatusC, _CrossSigningStatusDart>('barechat_cross_signing_status'));
+    _bootstrapCrossSigning = PerfTrace.w1('bootstrap_cross_signing', _lib!.lookupFunction<_BootstrapCrossSigningC, _BootstrapCrossSigningDart>('barechat_bootstrap_cross_signing'));
+    _verifyDevice = PerfTrace.w3('verify_device', _lib!.lookupFunction<_VerifyDeviceC, _VerifyDeviceDart>('barechat_verify_device'));
+    _leaveRoom = PerfTrace.w2('leave_room', _lib!.lookupFunction<_LeaveRoomC, _LeaveRoomDart>('barechat_leave_room'));
+    _setRoomName = PerfTrace.w3('set_room_name', _lib!.lookupFunction<_SetRoomNameC, _SetRoomNameDart>('barechat_set_room_name'));
+    _setRoomTopic = PerfTrace.w3('set_room_topic', _lib!.lookupFunction<_SetRoomTopicC, _SetRoomTopicDart>('barechat_set_room_topic'));
+    _pinEvent = PerfTrace.w3('pin_event', _lib!.lookupFunction<_PinEventC, _PinEventDart>('barechat_pin_event'));
+    _unpinEvent = PerfTrace.w3('unpin_event', _lib!.lookupFunction<_UnpinEventC, _UnpinEventDart>('barechat_unpin_event'));
+    _setRoomAvatar = PerfTrace.w3('set_room_avatar', _lib!.lookupFunction<_SetRoomAvatarC, _SetRoomAvatarDart>('barechat_set_room_avatar'));
+    _kickUser = PerfTrace.w4('kick_user', _lib!.lookupFunction<_KickUserC, _KickUserDart>('barechat_kick_user'));
+    _banUser = PerfTrace.w4('ban_user', _lib!.lookupFunction<_BanUserC, _BanUserDart>('barechat_ban_user'));
+    _unbanUser = PerfTrace.w3('unban_user', _lib!.lookupFunction<_UnbanUserC, _UnbanUserDart>('barechat_unban_user'));
+    _inviteUser = PerfTrace.w3('invite_user', _lib!.lookupFunction<_InviteUserC, _InviteUserDart>('barechat_invite_user'));
+    _getMembersStart = PerfTrace.w4('get_members_start', _lib!.lookupFunction<_GetMembersStartC, _GetMembersStartDart>('barechat_get_members_start'));
+    _getPendingSends = PerfTrace.w2('get_pending_sends', _lib!.lookupFunction<_GetPendingSendsC, _GetPendingSendsDart>('barechat_get_pending_sends'));
+    _sendMediaStart = PerfTrace.w13('send_media_start', _lib!.lookupFunction<_SendMediaStartC, _SendMediaStartDart>('barechat_send_media_start'));
+    _searchUserDirectory = PerfTrace.w3('search_user_directory', _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory'));
+    _getMessages = PerfTrace.w4('get_messages', _lib!.lookupFunction<_GetMessagesC, _GetMessagesDart>('barechat_get_messages'));
+    _clearMessageCache = PerfTrace.w2('clear_message_cache', _lib!.lookupFunction<_ClearMessageCacheC, _ClearMessageCacheDart>('barechat_clear_message_cache'));
+    _redactStart = PerfTrace.w5('redact_start', _lib!.lookupFunction<_RedactStartC, _RedactStartDart>('barechat_redact_start'));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_JoinRoomC, _JoinRoomDart>('barechat_join_room');
+    _createRoom = PerfTrace.w6('create_room', _lib!.lookupFunction<_CreateRoomC, _CreateRoomDart>('barechat_create_room'));
+    _createSpace = PerfTrace.w4('create_space', _lib!.lookupFunction<_CreateSpaceC, _CreateSpaceDart>('barechat_create_space'));
+    _addSpaceChild = PerfTrace.w5('add_space_child', _lib!.lookupFunction<_AddSpaceChildC, _AddSpaceChildDart>('barechat_add_space_child'));
+    _removeSpaceChild = PerfTrace.w3('remove_space_child', _lib!.lookupFunction<_RemoveSpaceChildC, _RemoveSpaceChildDart>('barechat_remove_space_child'));
+    _getSpaceChildren = PerfTrace.w2('get_space_children', _lib!.lookupFunction<_GetSpaceChildrenC, _GetSpaceChildrenDart>('barechat_get_space_children'));
+    _uploadMedia = PerfTrace.w5('upload_media', _lib!.lookupFunction<_UploadMediaC, _UploadMediaDart>('barechat_upload_media'));
+    _uploadMediaForRoom = PerfTrace.w6('upload_media_for_room', _lib!.lookupFunction<_UploadMediaForRoomC, _UploadMediaForRoomDart>('barechat_upload_media_for_room'));
+    _prepareStickerMedia = PerfTrace.w3('prepare_sticker_media', _lib!.lookupFunction<_PrepareStickerMediaC, _PrepareStickerMediaDart>('barechat_prepare_sticker_media'));
+    _decryptMedia = PerfTrace.w3('decrypt_media', _lib!.lookupFunction<_DecryptMediaC, _DecryptMediaDart>('barechat_decrypt_media'));
+    _pruneMediaCache = PerfTrace.w3('prune_media_cache', _lib!.lookupFunction<_PruneMediaCacheC, _PruneMediaCacheDart>('barechat_prune_media_cache'));
+    _sendEditStart = PerfTrace.w8('send_edit_start', _lib!.lookupFunction<_SendEditStartC, _SendEditStartDart>('barechat_send_edit_start'));
+    _sendReplyStart = PerfTrace.w6('send_reply_start', _lib!.lookupFunction<_SendReplyStartC, _SendReplyStartDart>('barechat_send_reply_start'));
+    _getRecoveryKey = PerfTrace.w1('get_recovery_key', _lib!.lookupFunction<_GetRecoveryKeyC, _GetRecoveryKeyDart>('barechat_get_recovery_key'));
+    _startupProgress = PerfTrace.w1('startup_progress', _lib!.lookupFunction<_StartupProgressC, _StartupProgressDart>('barechat_startup_progress'));
+    _ensureHistoryBackup = PerfTrace.w1('ensure_history_backup', _lib!.lookupFunction<_EnsureHistoryBackupC, _EnsureHistoryBackupDart>('barechat_ensure_history_backup'));
+    _recoverBackup = PerfTrace.w2('recover_backup', _lib!.lookupFunction<_RecoverBackupC, _RecoverBackupDart>('barechat_recover_backup'));
+    _bootstrapCrossSigningWithPassword = PerfTrace.w2('bootstrap_cross_signing_with_password', _lib!.lookupFunction<_BootstrapCrossSigningWithPasswordC, _BootstrapCrossSigningWithPasswordDart>('barechat_bootstrap_cross_signing_with_password'));
+    _verificationIncoming = PerfTrace.w1('verification_incoming', _lib!.lookupFunction<_VerificationIncomingC, _VerificationIncomingDart>('barechat_verification_incoming'));
+    _verificationStart = PerfTrace.w3('verification_start', _lib!.lookupFunction<_VerificationStartC, _VerificationStartDart>('barechat_verification_start'));
+    _verificationAccept = PerfTrace.w3('verification_accept', _lib!.lookupFunction<_VerificationAcceptC, _VerificationAcceptDart>('barechat_verification_accept'));
+    _verificationStatus = PerfTrace.w1('verification_status', _lib!.lookupFunction<_VerificationStatusC, _VerificationStatusDart>('barechat_verification_status'));
+    _verificationConfirm = PerfTrace.w1('verification_confirm', _lib!.lookupFunction<_VerificationConfirmC, _VerificationConfirmDart>('barechat_verification_confirm'));
+    _verificationMismatch = PerfTrace.w1('verification_mismatch', _lib!.lookupFunction<_VerificationMismatchC, _VerificationMismatchDart>('barechat_verification_mismatch'));
+    _verificationCancel = PerfTrace.w1('verification_cancel', _lib!.lookupFunction<_VerificationCancelC, _VerificationCancelDart>('barechat_verification_cancel'));
+    _deleteDevice = PerfTrace.w2('delete_device', _lib!.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>('barechat_delete_device'));
+    _deleteDeviceWithPassword = PerfTrace.w3('delete_device_with_password', _lib!.lookupFunction<_DeleteDeviceWithPasswordC, _DeleteDeviceWithPasswordDart>('barechat_delete_device_with_password'));
+    _renameDevice = PerfTrace.w3('rename_device', _lib!.lookupFunction<_RenameDeviceC, _RenameDeviceDart>('barechat_rename_device'));
+    _getStateEventStart = PerfTrace.w4('get_state_event_start', _lib!.lookupFunction<_GetStateEventStartC, _GetStateEventStartDart>('barechat_get_state_event_start'));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_GetRoomImagePackC, _GetRoomImagePackDart>('barechat_get_room_image_pack');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_GetUserImagePackC, _GetUserImagePackDart>('barechat_get_user_image_pack');
+    _sendStateEventStart = PerfTrace.w6('send_state_event_start', _lib!.lookupFunction<_SendStateEventStartC, _SendStateEventStartDart>('barechat_send_state_event_start'));
+    _startLocationBeacon = PerfTrace.w4('start_location_beacon', _lib!.lookupFunction<_StartLocationBeaconC, _StartLocationBeaconDart>('barechat_start_location_beacon'));
+    _sendBeaconUpdate = PerfTrace.w4('send_beacon_update', _lib!.lookupFunction<_SendBeaconUpdateC, _SendBeaconUpdateDart>('barechat_send_beacon_update'));
+    _stopLocationBeacon = PerfTrace.w2('stop_location_beacon', _lib!.lookupFunction<_StopLocationBeaconC, _StopLocationBeaconDart>('barechat_stop_location_beacon'));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_GetReceiptsC, _GetReceiptsDart>('barechat_get_receipts');
+    _getPresence = PerfTrace.w2('get_presence', _lib!.lookupFunction<_GetPresenceC, _GetPresenceDart>('barechat_get_presence'));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_GetEventC, _GetEventDart>('barechat_get_event');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_ReportContentC, _ReportContentDart>('barechat_report_content');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_KnockC, _KnockDart>('barechat_knock');
+    _ignoreUser = PerfTrace.w2('ignore_user', _lib!.lookupFunction<_IgnoreUserC, _IgnoreUserDart>('barechat_ignore_user'));
+    _unignoreUser = PerfTrace.w2('unignore_user', _lib!.lookupFunction<_UnignoreUserC, _UnignoreUserDart>('barechat_unignore_user'));
+    _getIgnoredUsersStart = PerfTrace.w2('get_ignored_users_start', _lib!.lookupFunction<_GetIgnoredUsersStartC, _GetIgnoredUsersStartDart>('barechat_get_ignored_users_start'));
+    _getAccessToken = PerfTrace.w1('get_access_token', _lib!.lookupFunction<_GetAccessTokenC, _GetAccessTokenDart>('barechat_get_access_token'));
+    _exportSession = PerfTrace.w2('export_session', _lib!.lookupFunction<_ExportSessionC, _ExportSessionDart>('barechat_export_session'));
+    _importSession = PerfTrace.w4('import_session', _lib!.lookupFunction<_ImportSessionC, _ImportSessionDart>('barechat_import_session'));
+    _sendPollResponse = PerfTrace.w4('send_poll_response', _lib!.lookupFunction<_SendPollResponseC, _SendPollResponseDart>('barechat_send_poll_response'));
+    _setUserPowerLevel = PerfTrace.w4('set_user_power_level', _lib!.lookupFunction<_SetUserPowerLevelC, _SetUserPowerLevelDart>('barechat_set_user_power_level'));
+    _backupState = PerfTrace.w1('backup_state', _lib!.lookupFunction<_BackupStateC, _BackupStateDart>('barechat_backup_state'));
+    _enableBackup = PerfTrace.w1('enable_backup', _lib!.lookupFunction<_EnableBackupC, _EnableBackupDart>('barechat_enable_backup'));
+    _getSsoUrl = PerfTrace.w3('get_sso_url', _lib!.lookupFunction<_GetSsoUrlC, _GetSsoUrlDart>('barechat_get_sso_url'));
+    _loginWithToken = PerfTrace.w3('login_with_token', _lib!.lookupFunction<_LoginWithTokenC, _LoginWithTokenDart>('barechat_login_with_token'));
+    _loginWithAccessToken = PerfTrace.w5('login_with_access_token', _lib!.lookupFunction<_LoginWithAccessTokenC, _LoginWithAccessTokenDart>('barechat_login_with_access_token'));
+    _discoverHomeserver = PerfTrace.w2('discover_homeserver', _lib!.lookupFunction<_DiscoverHomeserverC, _DiscoverHomeserverDart>('barechat_discover_homeserver'));
+    _requestPasswordReset = PerfTrace.w3('request_password_reset', _lib!.lookupFunction<_RequestPasswordResetC, _RequestPasswordResetDart>('barechat_request_password_reset'));
+    _resendPasswordReset = PerfTrace.w5('resend_password_reset', _lib!.lookupFunction<_ResendPasswordResetC, _ResendPasswordResetDart>('barechat_resend_password_reset'));
+    _confirmPasswordReset = PerfTrace.w5('confirm_password_reset', _lib!.lookupFunction<_ConfirmPasswordResetC, _ConfirmPasswordResetDart>('barechat_confirm_password_reset'));
+    _registerWithAuth = PerfTrace.w5('register_with_auth', _lib!.lookupFunction<_RegisterWithAuthC, _RegisterWithAuthDart>('barechat_register_with_auth'));
+    _requestRegistrationTokenEmail = PerfTrace.w4('request_registration_token_email', _lib!.lookupFunction<_RequestRegistrationTokenEmailC, _RequestRegistrationTokenEmailDart>('barechat_request_registration_token_email'));
+    _requestRegistrationTokenMsisdn = PerfTrace.w5('request_registration_token_msisdn', _lib!.lookupFunction<_RequestRegistrationTokenMsisdnC, _RequestRegistrationTokenMsisdnDart>('barechat_request_registration_token_msisdn'));
+    _submitVerificationToken = PerfTrace.w5('submit_verification_token', _lib!.lookupFunction<_SubmitVerificationTokenC, _SubmitVerificationTokenDart>('barechat_submit_verification_token'));
+    _setIsDirect = PerfTrace.w3('set_is_direct', _lib!.lookupFunction<_SetIsDirectC, _SetIsDirectDart>('barechat_set_is_direct'));
+    _discardRoomKey = PerfTrace.w2('discard_room_key', _lib!.lookupFunction<_DiscardRoomKeyC, _DiscardRoomKeyDart>('barechat_discard_room_key'));
+    _enableEncryption = PerfTrace.w2('enable_encryption', _lib!.lookupFunction<_EnableEncryptionC, _EnableEncryptionDart>('barechat_enable_encryption'));
+    _forget = PerfTrace.w2('forget', _lib!.lookupFunction<_ForgetC, _ForgetDart>('barechat_forget'));
+    _setUnreadFlag = PerfTrace.w3('set_unread_flag', _lib!.lookupFunction<_SetUnreadFlagC, _SetUnreadFlagDart>('barechat_set_unread_flag'));
+    _getRoomNotificationMode = PerfTrace.w2('get_room_notification_mode', _lib!.lookupFunction<_GetRoomNotificationModeC, _GetRoomNotificationModeDart>('barechat_get_room_notification_mode'));
+    _setRoomNotificationMode = PerfTrace.w3('set_room_notification_mode', _lib!.lookupFunction<_SetRoomNotificationModeC, _SetRoomNotificationModeDart>('barechat_set_room_notification_mode'));
+    _unmuteRoom = PerfTrace.w4('unmute_room', _lib!.lookupFunction<_UnmuteRoomC, _UnmuteRoomDart>('barechat_unmute_room'));
+    _setRoomFavourite = PerfTrace.w3('set_room_favourite', _lib!.lookupFunction<_SetRoomFavouriteC, _SetRoomFavouriteDart>('barechat_set_room_favourite'));
+    _setRoomLowPriority = PerfTrace.w3('set_room_low_priority', _lib!.lookupFunction<_SetRoomLowPriorityC, _SetRoomLowPriorityDart>('barechat_set_room_low_priority'));
+    _setRoomArchived = PerfTrace.w3('set_room_archived', _lib!.lookupFunction<_SetRoomArchivedC, _SetRoomArchivedDart>('barechat_set_room_archived'));
+    _searchMessages = PerfTrace.w3('search_messages', _lib!.lookupFunction<_SearchMessagesC, _SearchMessagesDart>('barechat_search_messages'));
+    _mediaCacheSize = PerfTrace.w1('media_cache_size', _lib!.lookupFunction<_MediaCacheSizeC, _MediaCacheSizeDart>('barechat_media_cache_size'));
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_MediaUploadLimitC, _MediaUploadLimitDart>('barechat_media_upload_limit');
-    _clearMediaCache = _lib!.lookupFunction<_ClearMediaCacheC, _ClearMediaCacheDart>('barechat_clear_media_cache');
-    _archiveSentMedia = _lib!.lookupFunction<_ArchiveSentMediaC, _ArchiveSentMediaDart>('barechat_archive_sent_media');
-    _mediaArchiveSize = _lib!.lookupFunction<_MediaArchiveSizeC, _MediaArchiveSizeDart>('barechat_media_archive_size');
-    _deleteMediaArchive = _lib!.lookupFunction<_DeleteMediaArchiveC, _DeleteMediaArchiveDart>('barechat_delete_media_archive');
-    _eraseMedia = _lib!.lookupFunction<_EraseMediaC, _EraseMediaDart>('barechat_erase_media');
-    _eraseRoomMedia = _lib!.lookupFunction<_EraseRoomMediaC, _EraseRoomMediaDart>('barechat_erase_room_media');
-    _ensureStoryRoom = _lib!.lookupFunction<_EnsureStoryRoomC, _EnsureStoryRoomDart>('barechat_ensure_story_room');
-    _postStory = _lib!.lookupFunction<_PostStoryC, _PostStoryDart>('barechat_post_story');
-    _inviteStoryViewer = _lib!.lookupFunction<_InviteStoryViewerC, _InviteStoryViewerDart>('barechat_invite_story_viewer');
-    _removeStoryViewer = _lib!.lookupFunction<_RemoveStoryViewerC, _RemoveStoryViewerDart>('barechat_remove_story_viewer');
-    _listStoryViewers = _lib!.lookupFunction<_ListStoryViewersC, _ListStoryViewersDart>('barechat_list_story_viewers');
-    _storyFeed = _lib!.lookupFunction<_StoryFeedC, _StoryFeedDart>('barechat_story_feed');
-    _getStoryItems = _lib!.lookupFunction<_GetStoryItemsC, _GetStoryItemsDart>('barechat_get_story_items');
-    _markStorySeen = _lib!.lookupFunction<_MarkStorySeenC, _MarkStorySeenDart>('barechat_mark_story_seen');
-    _deleteStory = _lib!.lookupFunction<_DeleteStoryC, _DeleteStoryDart>('barechat_delete_story');
-    _freeString = _lib!.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    _clearMediaCache = PerfTrace.w1('clear_media_cache', _lib!.lookupFunction<_ClearMediaCacheC, _ClearMediaCacheDart>('barechat_clear_media_cache'));
+    _archiveSentMedia = PerfTrace.w3('archive_sent_media', _lib!.lookupFunction<_ArchiveSentMediaC, _ArchiveSentMediaDart>('barechat_archive_sent_media'));
+    _mediaArchiveSize = PerfTrace.w1('media_archive_size', _lib!.lookupFunction<_MediaArchiveSizeC, _MediaArchiveSizeDart>('barechat_media_archive_size'));
+    _deleteMediaArchive = PerfTrace.w1('delete_media_archive', _lib!.lookupFunction<_DeleteMediaArchiveC, _DeleteMediaArchiveDart>('barechat_delete_media_archive'));
+    _eraseMedia = PerfTrace.w2('erase_media', _lib!.lookupFunction<_EraseMediaC, _EraseMediaDart>('barechat_erase_media'));
+    _eraseRoomMedia = PerfTrace.w2('erase_room_media', _lib!.lookupFunction<_EraseRoomMediaC, _EraseRoomMediaDart>('barechat_erase_room_media'));
+    _ensureStoryRoom = PerfTrace.w1('ensure_story_room', _lib!.lookupFunction<_EnsureStoryRoomC, _EnsureStoryRoomDart>('barechat_ensure_story_room'));
+    _postStory = PerfTrace.w10('post_story', _lib!.lookupFunction<_PostStoryC, _PostStoryDart>('barechat_post_story'));
+    _inviteStoryViewer = PerfTrace.w2('invite_story_viewer', _lib!.lookupFunction<_InviteStoryViewerC, _InviteStoryViewerDart>('barechat_invite_story_viewer'));
+    _removeStoryViewer = PerfTrace.w2('remove_story_viewer', _lib!.lookupFunction<_RemoveStoryViewerC, _RemoveStoryViewerDart>('barechat_remove_story_viewer'));
+    _listStoryViewers = PerfTrace.w1('list_story_viewers', _lib!.lookupFunction<_ListStoryViewersC, _ListStoryViewersDart>('barechat_list_story_viewers'));
+    _storyFeed = PerfTrace.w1('story_feed', _lib!.lookupFunction<_StoryFeedC, _StoryFeedDart>('barechat_story_feed'));
+    _getStoryItems = PerfTrace.w2('get_story_items', _lib!.lookupFunction<_GetStoryItemsC, _GetStoryItemsDart>('barechat_get_story_items'));
+    _markStorySeen = PerfTrace.w3('mark_story_seen', _lib!.lookupFunction<_MarkStorySeenC, _MarkStorySeenDart>('barechat_mark_story_seen'));
+    _deleteStory = PerfTrace.w3('delete_story', _lib!.lookupFunction<_DeleteStoryC, _DeleteStoryDart>('barechat_delete_story'));
+    _freeString = PerfTrace.w1('free_string', _lib!.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string'));
   }
 
   void _check() {
@@ -769,8 +817,7 @@ class RustSdkBackend implements MatrixBackend {
     for (var i = 0; i < maxIters; i++) {
       final ptr = _jobPoll(_handle, _toUtf8(op));
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception('$action failed: ${data['error']}');
+      final data = decodeCoreJson(json, what: action) as Map<String, dynamic>;
       if (data.isNotEmpty) return data;
       await Future.delayed(const Duration(milliseconds: 100));
     }
@@ -819,8 +866,10 @@ class RustSdkBackend implements MatrixBackend {
       if (lib != null) return lib;
     } else if (Platform.isIOS) { return DynamicLibrary.process(); }
     else if (Platform.isMacOS) {
-      final lib = _open('libbarechat_core.dylib');
-      if (lib != null) return lib;
+      // The core is linked into the app, not shipped as a dylib: macos/
+      // barechat_core.podspec force_loads the static archive, and no dylib
+      // is in the bundle. Resolve it the iOS way.
+      return DynamicLibrary.process();
     } else if (Platform.isWindows) {
       // No "lib" prefix on Windows — matches what `cargo build` names a
       // cdylib there. windows/CMakeLists.txt copies barechat_core.dll next to
@@ -865,6 +914,40 @@ class RustSdkBackend implements MatrixBackend {
 // scripts/gen_ffi.py at the __AUTO_METHODS__ marker.
 // EDIT THIS FILE (not gen_ffi.py) when adding a manual override.
 // ---- Higher-level interface methods ----
+  late final int Function(Pointer<Void>) _sessionEndedFn = _lib!
+      .lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
+          'barechat_session_ended');
+
+  /// purpose: True once the core has seen the server end this session
+  ///   (token revoked or device removed); the router signs the user out.
+  @override
+  bool get sessionEnded =>
+      _available && _handle != nullptr && _sessionEndedFn(_handle) != 0;
+
+  /// purpose: Core log lines newer than [afterSeq] from the native ring
+  ///   buffer, oldest first; empty when the library predates the ring or
+  ///   the call fails. Debug log overlay only.
+  List<CoreLogLine> pollCoreLog(int afterSeq) {
+    if (!_available || _lib == null) return const [];
+    try {
+      final fn = _lib!.lookupFunction<Pointer<Utf8> Function(Uint64),
+          Pointer<Utf8> Function(int)>('barechat_log_since');
+      final ptr = fn(afterSeq);
+      if (ptr == nullptr) return const [];
+      try {
+        final j = jsonDecode(ptr.toDartString()) as Map<String, dynamic>;
+        return [
+          for (final l in (j['lines'] as List))
+            CoreLogLine((l['seq'] as num).toInt(), l['text'] as String),
+        ];
+      } finally {
+        _freeString(ptr);
+      }
+    } catch (_) {
+      return const [];
+    }
+  }
+
   // ---- Higher-level interface methods ----
 
   @override
@@ -919,8 +1002,7 @@ class RustSdkBackend implements MatrixBackend {
     final ptr = _sync(_handle, s);
     if (s != nullptr) malloc.free(s);
     final json = _fromUtf8(ptr);
-    final data = jsonDecode(json) as Map<String, dynamic>;
-    if (data.containsKey('error')) throw Exception(data['error']);
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
     final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? [];
     return BCSyncResult(data['next_batch'] as String, rooms: rooms);
   }
@@ -1062,6 +1144,40 @@ class RustSdkBackend implements MatrixBackend {
       }
     }
   }
+  /// A core call of the shape `String f(handle)` on a short-lived isolate, under
+  /// the dispose guard, timed as `bg:<name>` (see [PerfTrace.background]).
+  /// Returns the JSON text, '' when the core answered nothing.
+  Future<String> _stringCallOffUi(String symbol) {
+    final address = _handle.address;
+    return PerfTrace.background(
+      symbol.replaceFirst('barechat_', ''),
+      () => _guardedOffIsolate(() => _stringCallIsolate(symbol, address)),
+    );
+  }
+  /// Static on purpose. A closure handed to [Isolate.run] is sent to the new
+  /// isolate together with every scope it was created in; created inside the
+  /// closure of [_stringCallOffUi] (which uses `this`) it would carry this
+  /// whole backend, and with it the [DynamicLibrary], which cannot cross an
+  /// isolate boundary: the call then failed at once with "Illegal argument in
+  /// isolate message", before touching the core. Here only [symbol] and the
+  /// handle's address are in scope.
+  static Future<String> _stringCallIsolate(String symbol, int address) =>
+      Isolate.run(() => _stringCallInIsolate(symbol, address));
+  /// The body of [_stringCallOffUi]. Like [_ownProfileFieldInIsolate] it
+  /// resolves the library on its own isolate and takes the handle as an address.
+  static String _stringCallInIsolate(String symbol, int handleAddress) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final ptr = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+        Pointer<Utf8> Function(Pointer<Void>)>(symbol)(
+            Pointer<Void>.fromAddress(handleAddress));
+    if (ptr == nullptr) return '';
+    final s = ptr.toDartString();
+    freeString(ptr);
+    return s;
+  }
   /// How many background reads are inside the core right now, and whether a
   /// [dispose] arrived while they were.
   ///
@@ -1123,11 +1239,45 @@ class RustSdkBackend implements MatrixBackend {
   /// read: same wording, without the FFI call this class no longer makes here.
   String _ownProfileError(String action, String raw) =>
       raw.isEmpty ? '$action failed' : '$action failed: $raw';
+  /// [init] without blocking the UI isolate. `barechat_init` is a synchronous
+  /// native call that opens the store and restores the session; for an
+  /// account whose server is unreachable it can hold the calling isolate for
+  /// tens of seconds, and called on the UI isolate that froze a login in
+  /// progress. Here it runs on a short-lived isolate and only the handle's
+  /// address comes back (same contract as [_guardedOffIsolate]'s readers).
+  /// Same arguments and same resulting state as [init].
+  Future<void> initOffUi({String? dbPath, String? storeKey}) async {
+    _check();
+    final address = await _initIsolate(dbPath, storeKey ?? '');
+    if (_destroyed) {
+      // Disposed while the core was opening: free what it just made.
+      if (address != 0) _destroy(Pointer<Void>.fromAddress(address));
+      return;
+    }
+    _handle = Pointer<Void>.fromAddress(address);
+  }
+  /// Static on purpose, for the reason given at [_stringCallIsolate]: only the
+  /// two strings are in scope, never this backend or its [DynamicLibrary].
+  static Future<int> _initIsolate(String? dbPath, String key) =>
+      Isolate.run(() => _initInIsolate(dbPath, key));
+  static int _initInIsolate(String? dbPath, String key) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final init = lib.lookupFunction<_InitC, _InitDart>('barechat_init');
+    final path = dbPath?.toNativeUtf8(allocator: malloc) ?? nullptr;
+    final k = key.toNativeUtf8(allocator: malloc);
+    try {
+      return init(path, k).address;
+    } finally {
+      if (path != nullptr) malloc.free(path);
+      malloc.free(k);
+    }
+  }
   @override Future<List<BCDevice>> getDevices(String userId) async {
     _check(); final u = _toUtf8(userId);
-    try { final ptr = _getDevices(_handle, u); final json = _fromUtf8(ptr); final data = jsonDecode(json);
+    try { final ptr = _getDevices(_handle, u); final json = _fromUtf8(ptr); final data = decodeCoreJson(json);
       if (data is List) return data.map((d) => BCDevice.fromJson(d as Map<String, dynamic>)).toList();
-      if (data is Map && data.containsKey('error')) throw Exception(data['error']); return [];
+      return [];
     } finally { malloc.free(u); }
   }
   @override Future<void> verifyDevice(String userId, String deviceId) async {
@@ -1230,7 +1380,7 @@ class RustSdkBackend implements MatrixBackend {
     } finally { malloc.free(u); malloc.free(s); malloc.free(c); malloc.free(t); }
   }
   @override Future<Map<String, dynamic>> crossSigningStatus() async {
-    _check(); final ptr = _crossSigningStatus(_handle); final json = _fromUtf8(ptr); return jsonDecode(json) as Map<String, dynamic>;
+    _check(); final ptr = _crossSigningStatus(_handle); final json = _fromUtf8(ptr); return decodeCoreJson(json) as Map<String, dynamic>;
   }
   @override Future<String> backupState() async {
     _check(); final ptr = _backupState(_handle); return _fromUtf8(ptr);
@@ -1238,21 +1388,142 @@ class RustSdkBackend implements MatrixBackend {
   @override Future<void> enableBackup() async {
     _check(); final result = _enableBackup(_handle); if (result != 0) throw Exception('Backup enable failed');
   }
-  @override Future<void> knockRoom(String roomIdOrAlias, {String? reason}) { _check(); final r = _toUtf8(roomIdOrAlias); final rs = _toUtf8(reason ?? ''); try { final res = _knock(_handle, r, rs); if (res != 0) throw Exception('Knock failed'); } finally { malloc.free(r); malloc.free(rs); } return Future.value(); }
+@override Future<void> knockRoom(String roomIdOrAlias, {String? reason}) async {
+    _check();
+    final address = _handle.address;
+    final res = await _guardedOffIsolate(
+        () => _knockIsolate(address, roomIdOrAlias, reason ?? ''));
+    if (res != 0) throw Exception('Knock failed');
+  }
+
+  /// Sends the knock to the server inside `block_on`; off the UI isolate like
+  /// [_getEventIsolate], through static helpers only.
+  static Future<int> _knockIsolate(int address, String room, String reason) =>
+      Isolate.run(() => _knockInIsolate(address, room, reason));
+
+  static int _knockInIsolate(int handleAddress, String room, String reason) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_KnockC, _KnockDart>('barechat_knock');
+    final r = room.toNativeUtf8(allocator: malloc);
+    final rs = reason.toNativeUtf8(allocator: malloc);
+    try {
+      return call(Pointer<Void>.fromAddress(handleAddress), r, rs);
+    } finally {
+      malloc.free(r);
+      malloc.free(rs);
+    }
+  }
   @override Future<void> forget(String roomId) { _check(); final r = _toUtf8(roomId); try { final res = _forget(_handle, r); if (res != 0) throw Exception(_lastFfiError('Forget')); } finally { malloc.free(r); } return Future.value(); }
-  @override Future<void> reportContent(String roomId, String eventId, {String? reason}) { _check(); final r = _toUtf8(roomId); final e = _toUtf8(eventId); final rs = _toUtf8(reason ?? ''); try { final res = _reportContent(_handle, r, e, rs); if (res != 0) throw Exception('Report failed'); } finally { malloc.free(r); malloc.free(e); malloc.free(rs); } return Future.value(); }
-  @override Future<String?> getEvent(String roomId, String eventId) async { _check(); final r = _toUtf8(roomId); final e = _toUtf8(eventId); try { final ptr = _getEvent(_handle, r, e); return ptr != nullptr ? _fromUtf8(ptr) : null; } finally { malloc.free(r); malloc.free(e); } }
-  @override Future<String?> getStateEvent(String roomId, String eventType) async { _check(); final r = _toUtf8(roomId); final t = _toUtf8(eventType); try { final ptr = _getStateEvent(_handle, r, t); return ptr != nullptr ? _fromUtf8(ptr) : null; } finally { malloc.free(r); malloc.free(t); } }
+@override Future<void> reportContent(String roomId, String eventId, {String? reason}) async {
+    _check();
+    final address = _handle.address;
+    final res = await _guardedOffIsolate(
+        () => _reportContentIsolate(address, roomId, eventId, reason ?? ''));
+    if (res != 0) throw Exception('Report failed');
+  }
+
+  /// The report goes to the server inside `block_on`; off the UI isolate like
+  /// [_getEventIsolate], through static helpers only.
+  static Future<int> _reportContentIsolate(
+          int address, String roomId, String eventId, String reason) =>
+      Isolate.run(() => _reportContentInIsolate(address, roomId, eventId, reason));
+
+  static int _reportContentInIsolate(
+      int handleAddress, String roomId, String eventId, String reason) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_ReportContentC, _ReportContentDart>(
+        'barechat_report_content');
+    final r = roomId.toNativeUtf8(allocator: malloc);
+    final e = eventId.toNativeUtf8(allocator: malloc);
+    final rs = reason.toNativeUtf8(allocator: malloc);
+    try {
+      return call(Pointer<Void>.fromAddress(handleAddress), r, e, rs);
+    } finally {
+      malloc.free(r);
+      malloc.free(e);
+      malloc.free(rs);
+    }
+  }
+  @override Future<String?> getEvent(String roomId, String eventId) async {
+    _check();
+    if (_handle == nullptr) return null;
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _getEventIsolate(address, roomId, eventId));
+  }
+
+  /// A cache miss makes the core fetch the event from the server inside
+  /// `block_on`; called directly that parked the UI isolate for as long as the
+  /// network took, once per pinned message. Static, so the isolate message
+  /// carries no `this` and no DynamicLibrary.
+  static Future<String?> _getEventIsolate(
+          int address, String roomId, String eventId) =>
+      Isolate.run(() => _getEventInIsolate(address, roomId, eventId));
+
+  static String? _getEventInIsolate(
+      int handleAddress, String roomId, String eventId) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_GetEventC, _GetEventDart>('barechat_get_event');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final r = roomId.toNativeUtf8(allocator: malloc);
+    final e = eventId.toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = call(Pointer<Void>.fromAddress(handleAddress), r, e);
+      if (ptr == nullptr) return null;
+      final s = ptr.toDartString();
+      freeString(ptr);
+      return s;
+    } finally {
+      malloc.free(r);
+      malloc.free(e);
+    }
+  }
+  /// purpose: Room state of one event type as the merged JSON content, read as a
+  ///   job so the UI isolate never parks on it (an empty `m.room.encryption`
+  ///   answer asks the server, up to 8 s). Null when the room is unknown.
+  @override
+  Future<String?> getStateEvent(String roomId, String eventType) async {
+    _check();
+    final r = _toUtf8(roomId);
+    final t = _toUtf8(eventType);
+    final op = 'get_state_event:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getStateEventStart(_handle, r, t, o) != 0) return null;
+    } finally { malloc.free(r); malloc.free(t); malloc.free(o); }
+    final data = jsonDecode(await _pollJobText(op, 'GetStateEvent'));
+    return data is Map ? data['content'] as String? : null;
+  }
   // REQ-EMOJI-006/REQ-EMOJI-019: raw-JSON passthrough, same shape as
   // getStateEvent above — not auto-generated (see ffi_spec.yaml's comment)
   // since the generic string wrapper would decode-then-`.toString()` this
   // instead of returning the real JSON.
-  @override Future<String?> getRoomImagePack(String roomId) async { _check(); final r = _toUtf8(roomId); try { final ptr = _getRoomImagePack(_handle, r); return ptr != nullptr ? _fromUtf8(ptr) : null; } finally { malloc.free(r); } }
+  @override Future<String?> getRoomImagePack(String roomId) async {
+    _check();
+    if (_handle == nullptr) return null;
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _getRoomImagePackIsolate(address, roomId));
+  }
+
+  static Future<String?> _getRoomImagePackIsolate(int address, String roomId) =>
+      Isolate.run(() =>
+          _stringCallArgsInIsolate(address, 'barechat_get_room_image_pack', [roomId]));
 
   // REQ-EMOJI-006: account-wide image pack — same raw-JSON-passthrough
   // override reason as getRoomImagePack above, just no room_id param/no
   // string to malloc/free here.
-  @override Future<String?> getUserImagePack() async { _check(); final ptr = _getUserImagePack(_handle); return ptr != nullptr ? _fromUtf8(ptr) : null; }
+  @override Future<String?> getUserImagePack() async {
+    _check();
+    if (_handle == nullptr) return null;
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _getUserImagePackIsolate(address));
+  }
+
+  static Future<String?> _getUserImagePackIsolate(int address) => Isolate.run(
+      () => _stringCallArgsInIsolate(address, 'barechat_get_user_image_pack', []));
 
   // REQ-CHAT-052: send a well-formed custom state event (developer/advanced
   // affordance). [contentJson] must be a JSON object string.
@@ -1276,48 +1547,6 @@ class RustSdkBackend implements MatrixBackend {
   // REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): see the Rust
   // doc comments on barechat_start_location_beacon/barechat_send_beacon_
   // update/barechat_stop_location_beacon for the on-wire event shapes.
-  @override
-  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs) async {
-    _check();
-    final r = _toUtf8(roomId);
-    final d = _toUtf8(description);
-    try {
-      final ptr = _startLocationBeacon(_handle, r, d, timeoutMs);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(d); }
-  }
-
-  @override
-  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri) async {
-    _check();
-    final r = _toUtf8(roomId);
-    final b = _toUtf8(beaconInfoEventId);
-    final g = _toUtf8(geoUri);
-    try {
-      final ptr = _sendBeaconUpdate(_handle, r, b, g);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(b); malloc.free(g); }
-  }
-
-  @override
-  Future<String?> stopLocationBeacon(String roomId) async {
-    _check();
-    final r = _toUtf8(roomId);
-    try {
-      final ptr = _stopLocationBeacon(_handle, r);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); }
-  }
-
   // REQ-CALL-001/002/003, REQ-E2EE-006: real Matrix VoIP call-signaling
   // event (m.call.invite/answer/candidates/hangup/...) — see
   // barechat_send_call_event's Rust doc comment for why this is separate
@@ -1332,8 +1561,7 @@ class RustSdkBackend implements MatrixBackend {
     try {
       final ptr = _sendCallEvent(_handle, r, t, c);
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
       return data['event_id']?.toString();
     } finally { malloc.free(r); malloc.free(t); malloc.free(c); }
   }
@@ -1342,15 +1570,60 @@ class RustSdkBackend implements MatrixBackend {
   @override
   Future<List<Map<String, dynamic>>> getReceipts(String roomId, String eventId) async {
     _check();
-    final r = _toUtf8(roomId);
-    final e = _toUtf8(eventId);
+    if (_handle == nullptr) return const [];
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(
+        () => _getReceiptsIsolate(address, roomId, eventId));
+    if (json == null) return const [];
+    final data = jsonDecode(json);
+    if (data is List) return data.cast<Map<String, dynamic>>();
+    return const [];
+  }
+
+  /// Read on room open, once per message-info sheet; called directly it parked
+  /// the UI isolate inside the core. Static, so the isolate message carries
+  /// no `this` and no DynamicLibrary.
+  static Future<String?> _getReceiptsIsolate(
+          int address, String roomId, String eventId) =>
+      Isolate.run(() => _stringCallArgsInIsolate(
+          address, 'barechat_get_receipts', [roomId, eventId]));
+
+  /// One `String f(handle, args...)` core call on the isolate it runs on:
+  /// strings in and out, freed here. Null when the core returns null.
+  static String? _stringCallArgsInIsolate(
+      int handleAddress, String symbol, List<String> args) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final handle = Pointer<Void>.fromAddress(handleAddress);
+    final ptrs = [for (final a in args) a.toNativeUtf8(allocator: malloc)];
     try {
-      final ptr = _getReceipts(_handle, r, e);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json);
-      if (data is List) return data.cast<Map<String, dynamic>>();
-      return const [];
-    } finally { malloc.free(r); malloc.free(e); }
+      final Pointer<Utf8> out;
+      switch (args.length) {
+        case 0:
+          out = lib
+              .lookupFunction<_GetUserImagePackC, _GetUserImagePackDart>(symbol)(
+                  handle);
+        case 1:
+          out = lib
+              .lookupFunction<_GetRoomImagePackC, _GetRoomImagePackDart>(symbol)(
+                  handle, ptrs[0]);
+        case 2:
+          out = lib.lookupFunction<_GetReceiptsC, _GetReceiptsDart>(symbol)(
+              handle, ptrs[0], ptrs[1]);
+        default:
+          throw ArgumentError('unsupported arity ${args.length}');
+      }
+      if (out == nullptr) return null;
+      final s = out.toDartString();
+      freeString(out);
+      return s;
+    } finally {
+      for (final p in ptrs) {
+        malloc.free(p);
+      }
+    }
   }
 
   // REQ-CHAT-060: a user's last-known presence (local store, no network
@@ -1403,20 +1676,50 @@ class RustSdkBackend implements MatrixBackend {
       if (res != 0) throw Exception(_lastFfiError('Rename device'));
     } finally { malloc.free(d); malloc.free(n); }
   }
-  @override Future<String?> getRecoveryKey() async { _check(); final ptr = _getRecoveryKey(_handle); if (ptr == nullptr) return null; final json = _fromUtf8(ptr); final data = jsonDecode(json) as Map<String, dynamic>; if (data.containsKey('error')) throw Exception(data['error']); return data['recovery_key']?.toString(); }
+  /// purpose: Startup progress from the core (stage, rooms probed so far);
+  ///   the none value when the library predates it or the call fails.
+  @override
+  BCStartupProgress readStartupProgress() {
+    if (!_available || _handle == nullptr) return BCStartupProgress.none;
+    try {
+      final ptr = _startupProgress(_handle);
+      if (ptr == nullptr) return BCStartupProgress.none;
+      return BCStartupProgress.fromJson(
+          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+    } catch (_) {
+      return BCStartupProgress.none;
+    }
+  }
+  /// #1846: creates secret storage plus the server-side key backup when the
+  /// account has none. Returns the decoded core JSON: `state` is `created`
+  /// (then `recovery_key` is present, once), `enabled`, `needs_recovery_key`
+  /// (enter the key via [recoverBackup]) or `unknown`; a core failure throws.
+  Future<Map<String, dynamic>> ensureHistoryBackup() async {
+    _check();
+    final ptr = _ensureHistoryBackup(_handle);
+    if (ptr == nullptr) throw Exception('ensure history backup failed');
+    final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
+    return data;
+  }
+  @override Future<String?> getRecoveryKey() async { _check(); final ptr = _getRecoveryKey(_handle); if (ptr == nullptr) return null; final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; return data['recovery_key']?.toString(); }
   @override Future<void> ignoreUser(String userId) { _check(); final u = _toUtf8(userId); try { final r = _ignoreUser(_handle, u); if (r != 0) throw Exception('Ignore failed'); } finally { malloc.free(u); } return Future.value(); }
   @override Future<void> unignoreUser(String userId) { _check(); final u = _toUtf8(userId); try { final r = _unignoreUser(_handle, u); if (r != 0) throw Exception('Unignore failed'); } finally { malloc.free(u); } return Future.value(); }
 
+  /// purpose: The account's ignored user ids, a fresh server fetch run as a job
+  ///   so the UI isolate never parks on it.
   @override
   Future<List<String>> getIgnoredUsers() async {
     if (!_available || _handle == nullptr) return const [];
-    final ptr = _getIgnoredUsers(_handle);
-    final json = _fromUtf8(ptr);
-    final data = jsonDecode(json) as List;
+    final op = 'get_ignored_users:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getIgnoredUsersStart(_handle, o) != 0) return const [];
+    } finally { malloc.free(o); }
+    final data = jsonDecode(await _pollJobText(op, 'GetIgnoredUsers')) as List;
     return data.map((u) => u.toString()).toList();
   }
   @override Future<void> syncStart({String? since}) async { _check(); final s = since != null ? _toUtf8(since) : nullptr; try { final r = _syncStart(_handle, s); if (r != 0) throw Exception(_lastFfiError('Sync start')); } finally { if (s != nullptr) malloc.free(s); } }
-  @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = jsonDecode(json) as Map<String, dynamic>; if (data.containsKey('error')) throw Exception(data['error']); if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
+  @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
   @override Future<String?> getAccessToken() async {
     _check();
     final ptr = _getAccessToken(_handle);
@@ -1444,8 +1747,7 @@ class RustSdkBackend implements MatrixBackend {
     try {
       final ptr = _exportSession(_handle, p);
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json);
-      if (data is Map && data.containsKey('error')) throw Exception(data['error']);
+      decodeCoreJson(json);
       return json;
     } finally { malloc.free(p); }
   }
@@ -1467,8 +1769,7 @@ class RustSdkBackend implements MatrixBackend {
     try {
       final ptr = _importSession(d, e, p, k);
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
       return data['homeserver']?.toString() ?? '';
     } finally { malloc.free(d); malloc.free(e); malloc.free(p); malloc.free(k); }
   }
@@ -1584,7 +1885,7 @@ class RustSdkBackend implements MatrixBackend {
   @override Future<Map<String, dynamic>> verificationStatus() async {
     _check();
     final ptr = _verificationStatus(_handle);
-    return jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+    return decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
   }
   @override Future<void> verificationConfirm() async {
     _check();
@@ -1816,16 +2117,51 @@ class RustSdkBackend implements MatrixBackend {
     }
   }
 
-  Future<void> knock(String room_id_or_alias, String reason) async {
+  @override
+  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs) async {
     _check();
-    final _room_id_or_alias = _toUtf8(room_id_or_alias);
-    final _reason = _toUtf8(reason);
+    final _roomId = _toUtf8(roomId);
+    final _description = _toUtf8(description);
     try {
-      final result = _knock(_handle, _room_id_or_alias, _reason);
-      if (result != 0) throw Exception(_lastFfiError('Knock'));
+      final ptr = _startLocationBeacon(_handle, _roomId, _description, timeoutMs);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data['event_id']?.toString();
     } finally {
-      if (_room_id_or_alias != nullptr) malloc.free(_room_id_or_alias);
-      if (_reason != nullptr) malloc.free(_reason);
+      malloc.free(_roomId);
+      malloc.free(_description);
+    }
+  }
+
+  @override
+  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _beaconInfoEventId = _toUtf8(beaconInfoEventId);
+    final _geoUri = _toUtf8(geoUri);
+    try {
+      final ptr = _sendBeaconUpdate(_handle, _roomId, _beaconInfoEventId, _geoUri);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data['event_id']?.toString();
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_beaconInfoEventId);
+      malloc.free(_geoUri);
+    }
+  }
+
+  @override
+  Future<String?> stopLocationBeacon(String roomId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final ptr = _stopLocationBeacon(_handle, _roomId);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data['event_id']?.toString();
+    } finally {
+      malloc.free(_roomId);
     }
   }
 
@@ -1867,9 +2203,8 @@ class RustSdkBackend implements MatrixBackend {
     try {
       for (var i = 0; i < 15000; i++) {
         final ptr = _jobPoll(_handle, po);
-        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
         // Plain error text, as the blocking call gave: chat_controller matches on it.
-        if (data.containsKey('error')) throw Exception(data['error']);
+        final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
         if (data.isNotEmpty) {
           // REQ-CHAT-064/065: barechat_send_message routes through
           // matrix-sdk's own persisted send queue (see its own doc comment in
@@ -1931,8 +2266,7 @@ class RustSdkBackend implements MatrixBackend {
     try {
       for (var i = 0; i < 15000; i++) {
         final ptr = _jobPoll(_handle, po);
-        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
-        if (data.containsKey('error')) throw Exception(data['error']);
+        final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
         if (data.isNotEmpty) return data;
         await Future.delayed(const Duration(milliseconds: 20));
       }
@@ -1940,50 +2274,142 @@ class RustSdkBackend implements MatrixBackend {
     throw Exception('$what timed out');
   }
 
+  /// purpose: Tells the room whether the user is typing. The core sends the
+  /// notice to the server inside the call and waits for the answer, so on the
+  /// UI isolate a slow or unreachable server would hold the app for the 30 s
+  /// network timeout while the user types (the same class as [markRead]). It
+  /// runs on a short-lived isolate, one call per room at a time with only the
+  /// newest state kept behind it: a notice that is overtaken by a newer one is
+  /// worth nothing. A notice that fails is logged and dropped, as before (the
+  /// core's return code was never looked at).
   @override
   Future<void> setTyping(String roomId, bool typing) async {
     _check();
-    final r = _toUtf8(roomId);
-    final t = _toUtf8(typing ? '1' : '0');
-    try { _setTyping(_handle, r, t); }
-    finally { malloc.free(r); malloc.free(t); }
+    if (_handle == nullptr) return;
+    try {
+      await _setTypingSender.send(
+        roomId,
+        typing ? '1' : '0',
+        (state) => _handle == nullptr
+            ? Future<void>.value()
+            : _roomStrCallOffUi('barechat_set_typing', roomId, state),
+      );
+    } catch (e) {
+      PerfTrace.event('set_typing_failed', error: e);
+    }
   }
 
+  final LatestWinsSender<String> _setTypingSender = LatestWinsSender<String>();
+
+  /// purpose: Marks a room read up to [eventId]. The core sends the receipt to
+  /// the server inside the call and waits for the answer; run on the UI isolate
+  /// that wait held the whole app, measured at 30 003 ms (the network timeout)
+  /// the first time a room was opened while the server was unreachable, with
+  /// the watchdog naming `mark_read` the whole time. So it runs on a short-lived
+  /// isolate, one call per room at a time with only the newest event kept
+  /// behind it. A receipt that fails is not an error the caller can act on (it
+  /// never was: the core's return code was ignored), so it is logged and
+  /// dropped.
   @override
   Future<void> markRead(String roomId, String eventId) async {
     _check();
-    final r = _toUtf8(roomId);
-    final e = _toUtf8(eventId);
-    try { _markRead(_handle, r, e); }
-    finally { malloc.free(r); malloc.free(e); }
+    if (_handle == nullptr) return;
+    try {
+      await _markReadSender.send(
+        roomId,
+        eventId,
+        (event) => _handle == nullptr
+            ? Future<void>.value()
+            : _roomStrCallOffUi('barechat_mark_read', roomId, event),
+      );
+    } catch (e) {
+      PerfTrace.event('mark_read_failed', error: e);
+    }
   }
 
+  final LatestWinsSender<String> _markReadSender = LatestWinsSender<String>();
+
+  /// A core call of the shape `int f(handle, str, str)` on a short-lived
+  /// isolate, under the dispose guard, timed as `bg:<name>`. Like
+  /// [_stringCallOffUi], the isolate is spawned by a static helper.
+  Future<void> _roomStrCallOffUi(String symbol, String first, String second) {
+    final address = _handle.address;
+    return PerfTrace.background(
+      symbol.replaceFirst('barechat_', ''),
+      () => _guardedOffIsolate(
+        () => _roomStrCallIsolate(symbol, address, first, second),
+      ),
+    );
+  }
+
+  static Future<void> _roomStrCallIsolate(
+          String symbol, int address, String first, String second) =>
+      Isolate.run(() => _roomStrCallInIsolate(symbol, address, first, second));
+
+  static void _roomStrCallInIsolate(
+      String symbol, int handleAddress, String first, String second) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_MarkReadC, _MarkReadDart>(symbol);
+    final a = first.toNativeUtf8(allocator: malloc);
+    final b = second.toNativeUtf8(allocator: malloc);
+    try {
+      call(Pointer<Void>.fromAddress(handleAddress), a, b);
+    } finally {
+      malloc.free(a);
+      malloc.free(b);
+    }
+  }
+
+  /// The room list runs in the core through `block_on` over the client's state
+  /// store (sqlite) and, before the core cached its space-marker probes, the
+  /// network. Measured on a real account of 209 rooms: `getRooms` held the UI
+  /// isolate 71 s and 74 s at CPU 0.5% — waiting, not computing — and one frame
+  /// took 145 s: no input, no scroll, no inspect port. So it runs on another
+  /// isolate, where a slow read costs only the time until its answer.
   @override
   Future<List<BCRoom>> getRooms() async {
     _check();
-    final ptr = _getRooms(_handle);
-    return _parseRooms(_fromUtf8(ptr));
+    if (_handle == nullptr) return const [];
+    return _parseRooms(await _stringCallOffUi('barechat_get_rooms'));
   }
 
+  /// purpose: One room's metadata, read as a job so the UI isolate never parks
+  ///   on it (the lookup asks the server for the space marker). Null for an
+  ///   unknown room.
   @override
   Future<BCRoom?> getRoom(String roomId) async {
     _check();
     final r = _toUtf8(roomId);
-    final ptr = _getRoom(_handle, r);
-    malloc.free(r);
-    final json = _fromUtf8(ptr);
+    final op = 'get_room:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getRoomStart(_handle, r, o) != 0) return null;
+    } finally { malloc.free(r); malloc.free(o); }
+    final json = await _pollJobText(op, 'GetRoom');
     if (json == 'null') return null;
     return BCRoom.fromJson(jsonDecode(json) as Map<String, dynamic>);
   }
 
+  /// purpose: A room's full member list, read as a job so the UI isolate never
+  ///   parks on it (the first read of a room can ask the server for the list).
   @override
-  Future<List<BCUser>> getMembers(String roomId) async {
+  Future<List<BCUser>> getMembers(String roomId) => _members(roomId, false);
+
+  /// purpose: A room's members from the local store only: no request, answers
+  ///   in milliseconds, possibly incomplete until [getMembers] has run.
+  @override
+  Future<List<BCUser>> getMembersLocal(String roomId) => _members(roomId, true);
+
+  Future<List<BCUser>> _members(String roomId, bool localOnly) async {
     _check();
     final r = _toUtf8(roomId);
-    final ptr = _getMembers(_handle, r);
-    malloc.free(r);
-    final json = _fromUtf8(ptr);
-    final data = jsonDecode(json) as List;
+    final op = 'get_members:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getMembersStart(_handle, r, localOnly ? 1 : 0, o) != 0) return const [];
+    } finally { malloc.free(r); malloc.free(o); }
+    final data = jsonDecode(await _pollJobText(op, 'GetMembers')) as List;
     return data.map((m) => BCUser(
       (m as Map<String, dynamic>)['user_id'] as String,
       displayName: m['display_name']?.toString(),
@@ -1991,6 +2417,29 @@ class RustSdkBackend implements MatrixBackend {
       membership: m['membership']?.toString(),
       powerLevel: (m['power_level'] as num?)?.toInt(),
     )).toList();
+  }
+
+  int _readSeq = 0;
+
+  /// purpose: Poll a `*_start` job until it has a result, with the isolate free
+  ///   in between, and return the raw result text. A job error is thrown as an
+  ///   Exception carrying the core's text. Capped at 5 minutes; the core bounds
+  ///   its own request at 60 s.
+  Future<String> _pollJobText(String op, String what) async {
+    final po = _toUtf8(op);
+    try {
+      for (var i = 0; i < 15000; i++) {
+        final text = _fromUtf8(_jobPoll(_handle, po));
+        if (text != '{}') {
+          if (text.startsWith('{"error"')) {
+            decodeCoreJson(text, what: what);
+          }
+          return text;
+        }
+        await Future.delayed(const Duration(milliseconds: 20));
+      }
+    } finally { malloc.free(po); }
+    throw Exception('$what timed out');
   }
 
   /// REQ-FIND-011 (#1574): a real homeserver user-directory search — job-
@@ -2432,10 +2881,24 @@ class RustSdkBackend implements MatrixBackend {
     String roomId,
   ) async {
     _check();
-    final r = _toUtf8(roomId);
+    final address = _handle.address;
+    final result =
+        await _guardedOffIsolate(() => _joinRoomIsolate(address, roomId));
+    if (result != 0) throw Exception('Join room failed');
+  }
+
+  /// The join waits for the server inside `block_on`; off the UI isolate like
+  /// [_getEventIsolate], through static helpers only.
+  static Future<int> _joinRoomIsolate(int address, String roomId) =>
+      Isolate.run(() => _joinRoomInIsolate(address, roomId));
+
+  static int _joinRoomInIsolate(int handleAddress, String roomId) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_JoinRoomC, _JoinRoomDart>('barechat_join_room');
+    final r = roomId.toNativeUtf8(allocator: malloc);
     try {
-      final result = _joinRoom(_handle, r);
-      if (result != 0) throw Exception('Join room failed');
+      return call(Pointer<Void>.fromAddress(handleAddress), r);
     } finally {
       malloc.free(r);
     }
@@ -2502,10 +2965,25 @@ class RustSdkBackend implements MatrixBackend {
     String name,
   ) async {
     _check();
-    final n = _toUtf8(name);
+    final address = _handle.address;
+    final result =
+        await _guardedOffIsolate(() => _setDisplayNameIsolate(address, name));
+    if (result != 0) throw Exception('Set display name failed');
+  }
+
+  /// The profile update goes to the server inside `block_on`; off the UI
+  /// isolate like [_getEventIsolate], through static helpers only.
+  static Future<int> _setDisplayNameIsolate(int address, String name) =>
+      Isolate.run(() => _setDisplayNameInIsolate(address, name));
+
+  static int _setDisplayNameInIsolate(int handleAddress, String name) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_SetDisplayNameC, _SetDisplayNameDart>(
+        'barechat_set_display_name');
+    final n = name.toNativeUtf8(allocator: malloc);
     try {
-      final result = _setDisplayName(_handle, n);
-      if (result != 0) throw Exception('Set display name failed');
+      return call(Pointer<Void>.fromAddress(handleAddress), n);
     } finally {
       malloc.free(n);
     }

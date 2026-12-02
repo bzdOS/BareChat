@@ -9,7 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:barechat/barechat/app/account_manager.dart';
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds, LoginKeys;
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -1564,12 +1564,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               // under it were the same words a second and third time.
               final wordmark = Tooltip(
                 message: L10n.of(context).loginAppTooltip,
-                child: Icon(
+                child: withSemanticsId(LoginIds.logo, Icon(
                   Icons.chat_bubble_outline,
-                  key: const ValueKey('login_logo'),
+                  key: LoginKeys.logo,
                   size: 36,
                   color: theme.colorScheme.primary,
-                ),
+                )),
               );
               final form = <Widget>[
                 wordmark,
@@ -1596,10 +1596,13 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(
-                                _error!,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onErrorContainer,
+                              child: Semantics(
+                                identifier: LoginIds.error,
+                                child: Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onErrorContainer,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1638,8 +1641,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   message: L10n.of(context).loginServerAddressTooltip,
                   child: KeyedSubtree(
                     key: _hsFieldKey,
-                    child: TextField(
-                      key: const ValueKey('login_homeserver_field'),
+                    child: Semantics(
+                      identifier: LoginIds.homeserver,
+                      child: TextField(
+                      key: LoginKeys.homeserver,
                       controller: _homeserverController,
                       focusNode: _hsFocusNode,
                       enabled: !_loading,
@@ -1658,6 +1663,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       onChanged: (_) =>
                           setState(() => _resolvedHomeserver = null),
                       onSubmitted: (_) => _userFocusNode.requestFocus(),
+                    ),
                     ),
                   ),
                 ),
@@ -1708,11 +1714,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 ],
                 if (_homeserverController.text.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Row(
+                  withSemanticsId(homeserverIsHttps ? LoginIds.connectionNote : LoginIds.connectionWarning, Row(
                     key: ValueKey(
                       homeserverIsHttps
-                          ? 'login_connection_note'
-                          : 'login_connection_warning',
+                          ? LoginKeys.connectionNote
+                          : LoginKeys.connectionWarning,
                     ),
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1742,7 +1748,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         ),
                       ),
                     ],
-                  ),
+                  )),
                 ],
                 const SizedBox(height: 4),
                 const SizedBox(height: 12),
@@ -1751,7 +1757,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   child: Semantics(
                     identifier: LoginIds.username,
                     child: TextField(
-                      key: const ValueKey('login_username_field'),
+                      key: LoginKeys.username,
                       controller: _userController,
                       focusNode: _userFocusNode,
                       enabled: !_loading,
@@ -1774,6 +1780,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   child: Stack(
                     children: [
                       hideValueFromSemantics(
+                        identifier: LoginIds.password,
                         label: L10n.of(context).password,
                         tapFocuses: _passwordFocusNode,
                         setText: (text) => setState(() {
@@ -1782,7 +1789,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         child: KeyedSubtree(
                           key: _passwordFieldKey,
                           child: TextField(
-                            key: const ValueKey('login_password_field'),
+                            key: LoginKeys.password,
                             controller: _passwordController,
                             focusNode: _passwordFocusNode,
                             enabled: !_loading,
@@ -1861,8 +1868,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     // END_LOGIN_SIGN_IN_FOCUS_RING
                     child: AnimatedBuilder(
                       animation: _signInFocusNode,
-                      builder: (context, child) => DecoratedBox(
-                        key: const ValueKey('login_sign_in_focus_ring'),
+                      builder: (context, child) => withSemanticsId(LoginIds.signInFocusRing, DecoratedBox(
+                        key: LoginKeys.signInFocusRing,
                         decoration: BoxDecoration(
                           border: Border.all(
                             color: _signInFocusNode.hasFocus
@@ -1873,7 +1880,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           borderRadius: BorderRadius.circular(28),
                         ),
                         child: child,
-                      ),
+                      )),
                       child: SizedBox(
                         key: _signInButtonKey,
                         width: double.infinity,
@@ -1881,7 +1888,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         child: MergeSemantics(child: Semantics(
                           identifier: LoginIds.signIn,
                           child: FilledButton.icon(
-                            key: const ValueKey('login_sign_in_button'),
+                            key: LoginKeys.signIn,
                             focusNode: _signInFocusNode,
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(64, 48),
@@ -1933,7 +1940,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             SizedBox(
                               width: 48,
                               height: 48,
-                              child: Checkbox(
+                              child: withSemanticsId(LoginIds.staySignedIn, Checkbox(
                                 value: _rememberMe,
                                 semanticLabel: L10n.of(
                                   context,
@@ -1945,7 +1952,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                                     : (v) => setState(
                                         () => _rememberMe = v ?? true,
                                       ),
-                              ),
+                              )),
                             ),
                             Expanded(
                               child: Text(L10n.of(context).loginStaySignedIn),
@@ -1964,7 +1971,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     message: L10n.of(context).loginPasswordResetHelpTooltip,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
-                      child: TextButton(
+                      child: withSemanticsId(LoginIds.forgotPassword, TextButton(
                         onPressed: _showForgotPasswordDialog,
                         // a11y-fix: 48dp minimum tap target, as above.
                         style: TextButton.styleFrom(
@@ -1980,7 +1987,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
+                      )),
                     ),
                   ),
                 ),
@@ -1988,7 +1995,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   alignment: Alignment.centerLeft,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
-                    child: Semantics(
+                    child: withSemanticsId(LoginIds.register, Semantics(
                       button: true,
                       label: _registering
                           ? L10n.of(context).loginAlreadyHaveAccount
@@ -2012,7 +2019,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                               : L10n.of(context).loginNoAccountRegister,
                         ),
                       ),
-                    ),
+                    )),
                   ),
                 ),
                 if (_registering) ...[
@@ -2400,8 +2407,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 // a reader of the tree saw two fields instead of three. It is
                 // still in the scroll, under the password.
                 bool isConnectionNote(Widget block) =>
-                    block.key == const ValueKey('login_connection_note') ||
-                    block.key == const ValueKey('login_connection_warning');
+                    block.key == LoginKeys.connectionNote ||
+                    block.key == LoginKeys.connectionWarning;
                 final rest = <Widget>[
                   for (final block in form)
                     if (!identical(block, wordmark) &&
@@ -2489,7 +2496,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 448),
                         child: Column(
-                          key: const ValueKey('login_wide_form'),
+                          key: LoginKeys.wideForm,
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: fields,

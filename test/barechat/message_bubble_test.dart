@@ -31,6 +31,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 /// REQ-CHAT-037: fake url_launcher backend (real platform channels don't
 /// exist in a `flutter test` sandbox) that just records what would have been
@@ -71,8 +72,10 @@ void main() {
     String? msgType,
     Map<String, dynamic>? content,
     int? ts,
+    String? formattedBody,
   }) => BCEvent(
     id,
+    formattedBody: formattedBody,
     senderId: '@alice:example.org',
     senderName: 'Alice',
     body: body,
@@ -226,6 +229,33 @@ void main() {
         expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
       },
     );
+
+    testWidgets('m.notice with a formatted_body renders its formatting (bold) '
+        'and keeps javascript: links inert', (tester) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event(
+            '1',
+            body: 'Build failed on main',
+            msgType: 'm.notice',
+            formattedBody:
+                '<b>Build failed</b> on <a href="javascript:alert(1)">main</a>',
+          ),
+        ),
+      );
+      final finder = richTextContaining('Build failed on main');
+      expect(finder, findsOneWidget);
+      final root = tester.widget<RichText>(finder).text as TextSpan;
+      final spans = <TextSpan>[];
+      root.visitChildren((s) {
+        if (s is TextSpan && s.text != null) spans.add(s);
+        return true;
+      });
+      final bold = spans.firstWhere((s) => s.text == 'Build failed');
+      expect(bold.style!.fontWeight, FontWeight.w700);
+      final link = spans.firstWhere((s) => s.text == 'main');
+      expect(link.recognizer, isNull);
+    });
 
     testWidgets('m.emote renders with a "* sender" prefix in italics', (
       tester,
@@ -751,7 +781,7 @@ void main() {
     });
 
     Finder timestampOpacity(WidgetTester tester) {
-      final textFinder = find.byKey(const ValueKey('bc-timestamp-text'));
+      final textFinder = find.byKey(ChatKeys.bcTimestampText);
       return find.ancestor(of: textFinder, matching: find.byType(Opacity));
     }
 
@@ -774,7 +804,7 @@ void main() {
         await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
         await tester.pump();
 
-        final textFinder = find.byKey(const ValueKey('bc-timestamp-text'));
+        final textFinder = find.byKey(ChatKeys.bcTimestampText);
         expect(
           textFinder,
           findsOneWidget,
@@ -1499,7 +1529,7 @@ void main() {
         // locale too, rather than a hardcoded 'D/M'.
         final old = DateTime.now().subtract(const Duration(days: 20));
         final ts = old.millisecondsSinceEpoch;
-        final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
+        final timestampText = find.byKey(ChatKeys.bcTimestampText);
 
         await tester.pumpWidget(
           bubbleOf(
@@ -1534,7 +1564,7 @@ void main() {
       'English relative-time wording is unchanged (regression guard): '
       '"just now"/"Xm ago"/"Xh ago"/"Xd ago"',
       (tester) async {
-        final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
+        final timestampText = find.byKey(ChatKeys.bcTimestampText);
 
         await tester.pumpWidget(
           bubbleOf(
@@ -1602,7 +1632,7 @@ void main() {
       'German and French (both given real translations this pass) render '
       'actual localized relative-time wording, not the English literal',
       (tester) async {
-        final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
+        final timestampText = find.byKey(ChatKeys.bcTimestampText);
 
         await tester.pumpWidget(
           translatedBubbleOf(
@@ -1725,7 +1755,7 @@ void main() {
         final ts = DateTime(2024, 5, 1, 10, 0).millisecondsSinceEpoch;
         final e = event('1', body: 'hello', ts: ts);
         final avatar = find.byType(BCAvatar);
-        final timestamp = find.byKey(const ValueKey('bc-timestamp-text'));
+        final timestamp = find.byKey(ChatKeys.bcTimestampText);
 
         await tester.pumpWidget(
           wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')),
@@ -1762,7 +1792,7 @@ void main() {
       (tester) async {
         final ts = DateTime(2024, 5, 1, 10, 0).millisecondsSinceEpoch;
         final e = event('1', body: 'hello', ts: ts);
-        final timestamp = find.byKey(const ValueKey('bc-timestamp-text'));
+        final timestamp = find.byKey(ChatKeys.bcTimestampText);
 
         await tester.pumpWidget(
           wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')),
@@ -4391,16 +4421,21 @@ void main() {
       expect(fill, isNot(scheme.primary));
     });
 
-    test('WCAG contrast onSurfaceVariant vs surfaceContainerHighest >= 4.5:1', () {
-      final scheme = darkScheme();
-      final ratio = contrastRatio(
-        scheme.onSurfaceVariant,
-        scheme.surfaceContainerHighest,
-      );
-      // ignore: avoid_print
-      print('WCAG contrast onSurfaceVariant/surfaceContainerHighest = '
-          '${ratio.toStringAsFixed(2)}:1');
-      expect(ratio, greaterThanOrEqualTo(4.5));
-    });
+    test(
+      'WCAG contrast onSurfaceVariant vs surfaceContainerHighest >= 4.5:1',
+      () {
+        final scheme = darkScheme();
+        final ratio = contrastRatio(
+          scheme.onSurfaceVariant,
+          scheme.surfaceContainerHighest,
+        );
+        // ignore: avoid_print
+        print(
+          'WCAG contrast onSurfaceVariant/surfaceContainerHighest = '
+          '${ratio.toStringAsFixed(2)}:1',
+        );
+        expect(ratio, greaterThanOrEqualTo(4.5));
+      },
+    );
   });
 }

@@ -16,6 +16,7 @@
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   late TextEditingController controller;
@@ -139,7 +140,7 @@ void main() {
     await pumpComposer(tester);
 
     final composer = tester.getRect(find.byType(BCInputBar));
-    final send = tester.getRect(find.byKey(const ValueKey('chat_send_button')));
+    final send = tester.getRect(find.byKey(ChatKeys.chatSendButton));
 
     expect(
       composer.bottom - send.bottom,

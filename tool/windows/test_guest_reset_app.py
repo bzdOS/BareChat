@@ -47,7 +47,8 @@ def test_script_names_exactly_the_app_state():
     s = R.build_script()
     assert not re.findall(r"@[A-Z]+@", s.replace("@OUT@", ""))
     assert "@('barechat.db')" in s
-    assert "@('shared_preferences.json', 'failed_sends')" in s
+    assert "@('shared_preferences.json', 'failed_sends', " in s
+    assert "'flutter_secure_storage.dat')" in s
     assert "'Contributors to BareChat'" in s and "'BareChat'" in s
     assert "'barechat_VGhpcyBpcyB0aGUgcHJlZml4IGZv_'" in s
     assert "'.secure'" in s

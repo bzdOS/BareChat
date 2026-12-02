@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	wired
+enter-homeserver	enter-text	login.homeserver	-	-	-	yes
+enter-username	enter-text	login.username	-	-	-	yes
+enter-password	enter-text	login.password	-	-	-	yes
+tap-sign-in	tap	login.sign-in	-	-	-	yes
+expect-wrong-password	expect-text	login.error	-	loginErrorWrongPassword	-	yes

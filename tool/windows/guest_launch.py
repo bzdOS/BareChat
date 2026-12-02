@@ -86,6 +86,7 @@ def log_tag_part(tag):
 def task_name():
     return f"{TASK}-{os.getpid()}"
 CLOSE_TIMEOUT = 30
+CAPTURE_TIMEOUT = 60  # seconds the guest screen capture may take before frame_error=timeout
 # Worst case of the evidence probes in LAUNCH (15 + 8 + 8 + 10 s bounds).
 EVIDENCE_BUDGET = 45
 
@@ -109,7 +110,7 @@ function Rep($s) {
 }
 try {
   Add-Type -AssemblyName System.Drawing
-  Add-Type @'
+  $wSrc = @'
 using System;
 using System.Runtime.InteropServices;
 public class W {
@@ -122,6 +123,7 @@ public class W {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
 }
 '@
+  Add-Type $wSrc
   [void][W]::SetProcessDPIAware()
   function Wiggle { foreach ($i in 1..3) { [void][W]::SetCursorPos(200 + $i * 7, 200 + $i * 5); [W]::mouse_event(1, 3, 3, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 150 } }
   Rep ('whoami=' + (whoami))
@@ -196,6 +198,7 @@ public class W {
   }
   Wiggle
   # stdout/stderr go to files; the app is otherwise started exactly as before
+@RUSTLOG@
   $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutF -RedirectStandardError $stderrF
   $null = $p.Handle   # keep the handle open so ExitCode stays readable
   Rep ('pid=' + $p.Id)
@@ -218,26 +221,39 @@ public class W {
       $w = $r.R - $r.L; $ht = $r.B - $r.T
       Rep ("rect=$($r.L),$($r.T),$($r.R),$($r.B) visible=" + [W]::IsWindowVisible($h))
       if ($w -gt 0 -and $ht -gt 0) {
-        $black = 1
-        foreach ($try in 1..4) {
-          Wiggle; Start-Sleep -Seconds 1
-          $bmp = New-Object System.Drawing.Bitmap $w, $ht
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($r.L, $r.T, 0, 0, (New-Object System.Drawing.Size $w, $ht))
-          $g.Dispose()
-          $black = 1
-          foreach ($gx in 1..9) { foreach ($gy in 1..9) {
-            $c = $bmp.GetPixel([int]($w * $gx / 10), [int]($ht * $gy / 10))
-            if ($c.R -ne 0 -or $c.G -ne 0 -or $c.B -ne 0) { $black = 0 } } }
-          if (-not $black) { break }
-          if ($try -lt 4) { $bmp.Dispose() }
-        }
+        # The capture (Wiggle, CopyFromScreen, GetPixel) can hang on a guest
+        # whose desktop is not painting; it runs in a bounded job so that a
+        # hang writes frame_error=timeout and the script still reaches END.
         $png = Join-Path $out 'frame.png'
-        $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
-        $bmp.Dispose()
-        Rep ("frame_size=${w}x${ht}")
-        Rep ("frame_black=$black")
-        Rep ('frame_sha256=' + (Get-FileHash $png -Algorithm SHA256).Hash.ToLower())
+        $o = Invoke-Bounded {
+          param($a)
+          Add-Type -AssemblyName System.Drawing
+          Add-Type $a[0]
+          [void][W]::SetProcessDPIAware()
+          $L = [int]$a[1]; $T = [int]$a[2]; $w = [int]$a[3]; $ht = [int]$a[4]; $png = $a[5]
+          $black = 1
+          foreach ($try in 1..4) {
+            foreach ($i in 1..3) { [void][W]::SetCursorPos(200 + $i * 7, 200 + $i * 5); [W]::mouse_event(1, 3, 3, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 150 }
+            Start-Sleep -Seconds 1
+            $bmp = New-Object System.Drawing.Bitmap $w, $ht
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($L, $T, 0, 0, (New-Object System.Drawing.Size $w, $ht))
+            $g.Dispose()
+            $black = 1
+            foreach ($gx in 1..9) { foreach ($gy in 1..9) {
+              $c = $bmp.GetPixel([int]($w * $gx / 10), [int]($ht * $gy / 10))
+              if ($c.R -ne 0 -or $c.G -ne 0 -or $c.B -ne 0) { $black = 0 } } }
+            if (-not $black) { break }
+            if ($try -lt 4) { $bmp.Dispose() }
+          }
+          $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+          $bmp.Dispose()
+          "frame_size=${w}x${ht}"
+          "frame_black=$black"
+          'frame_sha256=' + (Get-FileHash $png -Algorithm SHA256).Hash.ToLower()
+        } @CAPTURE_SEC@ @($wSrc, $r.L, $r.T, $w, $ht, $png)
+        if ($o -eq 'timeout') { Rep 'frame_error=timeout' }
+        else { foreach ($l in ($o -split "`n")) { if ($l -match '^frame_(size|black|sha256)=') { Rep $l } } }
       }
     }
     Collect-Evidence $p $true
@@ -463,6 +479,19 @@ def parse(report):
     return kv
 
 
+RUST_LOG_FILTER = "matrix_sdk=info,barechat_core=info"
+
+
+def rust_log_lines(value):
+    """PowerShell lines that set RUST_LOG for the launched app. An empty
+    value yields nothing: RUST_LOG="" would silence even errors. Single
+    quotes are doubled by ps_quote, so the value cannot leave its literal."""
+    if not value:
+        return ""
+    q = G.ps_quote(value)
+    return f"  $env:RUST_LOG = {q}\n  Rep ('rust_log=' + {q})"
+
+
 # CONTRACT: argv -> precheck -> stage -> run in session 1 -> collect -> verdict
 def main():
     # START_GUEST_LAUNCH_ARGS
@@ -477,6 +506,11 @@ def main():
     ap.add_argument("--run-as", default=os.environ.get("BC_GUEST_RUN_AS", ""),
                     help="DOMAIN\\user logged on in session 1 "
                          "(or BC_GUEST_RUN_AS)")
+    ap.add_argument("--rust-log",
+                    default=os.environ.get("BC_GUEST_RUST_LOG",
+                                           RUST_LOG_FILTER),
+                    help="RUST_LOG for the app (or BC_GUEST_RUST_LOG); "
+                         "empty leaves RUST_LOG unset")
     args = ap.parse_args()
     # END_GUEST_LAUNCH_ARGS
 
@@ -507,7 +541,9 @@ def main():
                   .replace("@CLOSE@", "$true" if args.close else "$false")
                   .replace("@OUT@", G.ps_quote(out))
                   .replace("@LOGTAG@", log_tag_part(args.log_tag))
-                  .replace("@CLOSE_MS@", str(CLOSE_TIMEOUT * 1000)))
+                  .replace("@CAPTURE_SEC@", str(CAPTURE_TIMEOUT))
+                  .replace("@CLOSE_MS@", str(CLOSE_TIMEOUT * 1000))
+                  .replace("@RUSTLOG@", rust_log_lines(args.rust_log)))
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
         try:
             rc, text = G.guest_ps(START.replace("@SESSION1RU@", G.SESSION1_RU)
@@ -587,6 +623,14 @@ def main():
         if kv.get("hwnd", "0") == "0":
             raise G.GuestError(f"pid {pid} alive but has no main window")
         if "frame_sha256" not in kv:
+            if "frame_error" in kv:
+                # The app is up and has a window; the guest could not paint
+                # a frame in time. Not an app failure: say so distinctly.
+                raise G.GuestError(
+                    f"ENVIRONMENT: pid {pid} alive with a window but the "
+                    f"guest screen capture failed (frame_error="
+                    f"{kv['frame_error']} after {CAPTURE_TIMEOUT}s); the "
+                    "app was not judged")
             raise G.GuestError(f"pid {pid}: no frame was captured")
         # END_GUEST_LAUNCH_CHECK
         # START_GUEST_LAUNCH_FRAME

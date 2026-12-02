@@ -49,6 +49,7 @@ import 'dart:io';
 
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -117,6 +118,7 @@ Future<String?> _testLoginPath() async {
 /// that has not been `init()`ed has no session store to write into.
 Future<bool> runTestLoginIfRequested() async {
   final path = await _testLoginPath();
+  diagTrace('TL path=${path == null ? 'null' : 'set'}');
   if (path == null || path.isEmpty) return false;
 
   final file = File(path);
@@ -148,9 +150,9 @@ Future<bool> runTestLoginIfRequested() async {
     // registered the store has to be opened for adding rather than replacing,
     // or the second login wipes the first one's sessions.
     if (AccountManager().accounts.isNotEmpty) {
-      await AccountManager().beginAddAccount();
+      await diagTraced('TL beginAdd', () => AccountManager().beginAddAccount());
     }
-    await BareChatBackend().login(homeserver, user, password);
+    await diagTraced('TL login', () => BareChatBackend().login(homeserver, user, password));
     final userId = BareChatBackend().userId;
     if (userId == null) {
       bcDebug('testlogin', {'event': 'noUserId'});
@@ -158,11 +160,14 @@ Future<bool> runTestLoginIfRequested() async {
     }
     // Without this the session lives in the store but no account records it, so
     // it is gone again after a restart.
-    await AccountManager().addAccount(userId: userId, homeserver: homeserver);
-    await BareChatBackend().startSync(fromLogin: true);
+    await diagTraced('TL addAccount',
+        () => AccountManager().addAccount(userId: userId, homeserver: homeserver));
+    await diagTraced('TL startSync', () => BareChatBackend().startSync(fromLogin: true));
+    diagTrace('TL signedIn');
     bcDebug('testlogin', {'event': 'signedIn', 'userId': userId});
     return true;
   } catch (e) {
+    diagTrace('TL loginFailed');
     bcDebug('testlogin', {'event': 'loginFailed', 'error': '$e'});
     return false;
   }

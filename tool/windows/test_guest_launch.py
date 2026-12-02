@@ -353,3 +353,24 @@ def test_unreadable_session_fails_distinctly(monkeypatch, capsys):
 def test_session_read_as_other_than_1_fails(monkeypatch, capsys):
     code, out, _ = _launch_without_session_line(monkeypatch, capsys, [(0, "0")])
     assert code != 0 and "runs in session 0, not 1" in out
+
+
+def test_launch_template_has_rust_log_slot_before_start_process():
+    assert L.LAUNCH.index("@RUSTLOG@") < L.LAUNCH.index("Start-Process")
+
+
+def test_default_rust_log_line_present():
+    built = L.LAUNCH.replace("@RUSTLOG@", L.rust_log_lines(L.RUST_LOG_FILTER))
+    assert "$env:RUST_LOG = 'matrix_sdk=info,barechat_core=info'" in built
+    assert "rust_log=" in built
+
+
+def test_empty_rust_log_inserts_nothing():
+    assert L.rust_log_lines("") == ""
+    built = L.LAUNCH.replace("@RUSTLOG@", L.rust_log_lines(""))
+    assert "RUST_LOG" not in built
+
+
+def test_rust_log_quote_cannot_break_out():
+    line = L.rust_log_lines("a\'; Remove-Item x; \'")
+    assert "$env:RUST_LOG = \'a\'\'; Remove-Item x; \'\'\'" in line

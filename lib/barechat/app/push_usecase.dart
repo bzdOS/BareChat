@@ -95,11 +95,24 @@ class PushUseCase {
     DarwinNotificationCategory(
       kMessageNotificationCategoryId,
       actions: <DarwinNotificationAction>[
-        DarwinNotificationAction.text('reply', 'Reply', buttonTitle: 'Send'),
+        DarwinNotificationAction.text(
+          'reply',
+          'Reply',
+          buttonTitle: 'Send',
+          // macOS force-unwraps the placeholder when the plugin registers
+          // the category; leaving it null crashes at startup. No BuildContext
+          // or locale exists when this static list is built, so the text is
+          // English like the two neighbouring action titles.
+          placeholder: 'Message',
+        ),
         DarwinNotificationAction.plain('mark_read', 'Mark as read'),
       ],
     ),
   ];
+
+  /// purpose: The Darwin notification categories registered at init, exposed so a test can check the reply action carries a placeholder.
+  @visibleForTesting
+  static List<DarwinNotificationCategory> get notificationCategoriesForTest => _notificationCategories;
 
   PushUseCase(this._backend);
 

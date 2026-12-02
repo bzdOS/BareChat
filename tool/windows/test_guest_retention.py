@@ -321,3 +321,59 @@ def test_other_hresult_other_text_fails(monkeypatch, capsys, tmp_path):
 def test_hresult_alone_is_sharing_violation():
     assert R.is_sharing_violation("xyz hresult=0x80070020")
     assert not R.is_sharing_violation("xyz hresult=0x80070005")
+
+
+# ---- (e) old source-id cores under C:\bc-store\core\<target> go, newest stay ----
+
+STORE = "\n".join([
+    "STOREITEM|C:\\bc-store\\core\\x86_64-pc-windows-gnu\\aa11|100|2026-12-01T08:00:00",
+    "STOREITEM|C:\\bc-store\\core\\x86_64-pc-windows-gnu\\bb22|110|2026-12-01T09:00:00",
+    "STOREITEM|C:\\bc-store\\core\\x86_64-pc-windows-gnu\\cc33|120|2026-12-01T10:00:00",
+    "STOREITEM|C:\\bc-store\\core\\x86_64-pc-windows-gnu\\dd44|130|2026-12-01T11:00:00",
+    "STOREITEM|C:\\bc-store\\core\\x86_64-pc-windows-gnu\\ee55|140|2026-12-01T12:00:00",
+    "STOREITEM|C:\\bc-store\\core\\aarch64-linux-android\\ff66|150|2026-12-01T07:00:00",
+]) + "\n"
+
+
+def test_store_listing_keeps_newest_per_target():
+    items, store = R.parse_listing(LISTING + STORE)
+    assert len(items) == 11 and len(store) == 6
+    todo = R.select_store(store)
+    # newest three x86_64 ids (ee55, dd44, cc33) and the only aarch64 id stay
+    assert todo == [("C:\\bc-store\\core\\x86_64-pc-windows-gnu\\bb22", 110),
+                    ("C:\\bc-store\\core\\x86_64-pc-windows-gnu\\aa11", 100)]
+
+
+def test_store_core_depth_exact():
+    for good in ("C:\\bc-store\\core\\x86_64-pc-windows-gnu\\9301",
+                 "c:/bc-store/core/some-target/id"):
+        assert R.is_store_core(good)
+        R.check_deletable(good, R.keep_set([], []))  # must not raise
+    for bad in ("C:\\bc-store", "C:\\bc-store\\core",
+                "C:\\bc-store\\core\\x86_64-pc-windows-gnu",
+                "C:\\bc-store\\core\\x86_64-pc-windows-gnu\\id\\deeper",
+                "C:\\bc-store\\other\\id"):
+        assert not R.is_store_core(bad)
+        with pytest.raises(R.G.GuestError):
+            R.check_deletable(bad, R.keep_set([], []))
+
+
+def test_store_delete_is_exact_path(monkeypatch, capsys):
+    fake = Fake()
+
+    def with_store(script, timeout=0):
+        if "@PATHS@" not in script and "Remove-Item" not in script:
+            return 0, LISTING + STORE  # list script: not recorded
+        return Fake.guest_ps(fake, script, timeout)  # records the delete itself
+
+    monkeypatch.setattr(R, "run_ps", with_store)
+    with pytest.raises(SystemExit) as e:
+        R.main(CAND + ["--apply"])
+    out = capsys.readouterr().out
+    assert e.value.code == 0
+    assert "removed=6 freed=3222" in out
+    deletes = [s for s in fake.scripts if "Remove-Item" in s]
+    assert len(deletes) == 1
+    assert "aa11" in deletes[0] and "bb22" in deletes[0]
+    for kept in ("cc33", "dd44", "ee55", "ff66"):
+        assert kept not in deletes[0]

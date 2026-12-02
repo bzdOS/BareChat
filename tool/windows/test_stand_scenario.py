@@ -303,7 +303,7 @@ class FakeB:
         self.password_lands, self.first_type_frames = password_lands, None
         sc.disp, sc.pid_b = ":99", 1
         sc.xdo = self.xdo
-        sc.type_b = lambda text: self.xdo("type", text)
+        sc.type_b = lambda text, delay=25: self.xdo("type", text)
         sc.b_window = self.window
         sc.frame_b = self.frame
         sc.ocr_text = lambda name: self.text()
@@ -443,13 +443,16 @@ def test_b_sign_in_presses_return_once_the_password_masks_are_seen(
 class FakeGuest:
     """The guest's firewall as a set of rule names, behind Scenario.ps."""
 
-    def __init__(self, removal_works=True):
+    def __init__(self, removal_works=True, input_files=""):
         self.rules = set()
         self.removal_works = removal_works
+        self.input_files = input_files
 
     def ps(self, script):
+        if "TICKS" in script or "UtcNow" in script:   # the guest clock
+            return 0, "TICKS 1000\n"
         if "-Filter 'input*'" in script:   # the password-file look
-            return 0, "CHECKED\n"
+            return 0, self.input_files + "CHECKED\n"
         name = script.split("-DisplayName '")[1].split("'")[0]
         if "New-NetFirewallRule" in script:
             self.rules.add(name)
@@ -975,10 +978,13 @@ def test_password_file_left_in_the_guest_is_a_failed_last_row(tmp_path,
     line, rc = _run(sc, [("one", lambda: None)])
     assert rc == 1 and line.startswith(f"SCENARIO: FAIL step={S.PASSWORD_STEP}")
     assert "input42.ps1" in line and "of this run" in line
+    # Pre-existing files warn instead of failing: a file locked by a dead
+    # guest process (sharing violation, retention exit 2) must not hold every
+    # later tick red; the run's own leftovers above still fail.
     sc = _scenario(tmp_path / "y", FakeGuest(), monkeypatch)
     sc.ps = PwGuest("input7.ps1 10").ps   # older than the guest start (1000)
     line, rc = _run(sc, [("one", lambda: None)])
-    assert rc == 1 and "from before this run: input7.ps1" in line
+    assert rc == 0 and "from before this run: input7.ps1" in line
     sc = _scenario(tmp_path / "x", FakeGuest(), monkeypatch)
     sc.ps = PwGuest(None).ps
     line, rc = _run(sc, [("one", lambda: None)])
@@ -1129,6 +1135,19 @@ def test_files_older_than_the_run_are_named_as_earlier_ones():
     assert "earlier input files, from before this run: a.ps1" in r
     assert "input files of this run: b.ps1" in r
     assert "this run" in S.password_files_reason([["a", "1"]], None)
+
+
+def test_only_this_runs_files_fail_the_password_gate(tmp_path, monkeypatch):
+    # purpose: A file a dead guest process keeps locked (sharing violation,
+    #   retention exit 2) warns in the verdict line instead of failing the
+    #   tick; the run's own leftovers still fail. Red on master (old files
+    #   fail there), green on the branch; uses only APIs present on master.
+    sc = _scenario(tmp_path, FakeGuest(input_files="LEFT input11 500 \n"), monkeypatch)
+    line, rc = _run(sc, [("one", lambda: None)])
+    assert rc == 0 and "from before this run: input11" in line
+    sc = _scenario(tmp_path / "z", FakeGuest(input_files="LEFT input22 2000 \n"), monkeypatch)
+    line, rc = _run(sc, [("one", lambda: None)])
+    assert rc == 1 and "input files of this run: input22" in line
 
 
 # -- withdraw point ---------------------------------------------------------
@@ -4272,7 +4291,7 @@ def _send_b_scn(tmp_path, monkeypatch, readback):
     # so the order "ready before typing" can be asserted
     sc.wait_b_room_ready = lambda prefix: calls.append(("ready", prefix))
     sc.click_b = lambda pt: calls.append(("click", pt))
-    sc.type_b = lambda text: calls.append(("type", text))
+    sc.type_b = lambda text, delay=25: calls.append(("type", text))
     sc.xdo = lambda *a, **k: calls.append(("xdo",) + a)
     sc.frame_b = lambda name: calls.append(("frame", name)) or name
     monkeypatch.setattr(S, "ocr", lambda path, box=None, *a, **k: readback)
@@ -4303,14 +4322,38 @@ def test_send_b_sends_nothing_on_a_truncated_composer(
     assert [c for c in calls if c[0] == "type"] == [("type", "hello from B")]
 
 
-def test_send_b_reads_ascii_text_back_with_the_english_model(
+def test_send_b_reads_the_composer_back_with_russian_and_english_models(
         tmp_path, monkeypatch):
     sc, calls = _send_b_scn(tmp_path, monkeypatch, "hello from B")
     langs = []
     monkeypatch.setattr(S, "ocr", lambda path, box=None, *a, **k:
                         langs.append(k.get("lang")) or "hello from B")
     REAL_SEND_B(sc, "hello from B")
-    assert langs == ["eng"]
+    assert langs == ["rus+eng"]
+
+
+def test_send_b_retypes_slower_when_the_composer_is_provably_empty(
+        tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch, "")
+    delays = []
+    sc.type_b = lambda text, delay=25: (delays.append(delay),
+                                        calls.append(("type", text)))
+    reads = iter(["сообщение", "hello from B"])
+    monkeypatch.setattr(S, "ocr", lambda path, box=None, *a, **k: next(reads))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    sc.say = lambda *a, **k: None
+    REAL_SEND_B(sc, "hello from B")
+    assert delays == [25, 90]
+    assert S.B_SEND in [c[1] for c in calls if c[0] == "click"]
+
+
+def test_send_b_never_retypes_a_partial_composer(tmp_path, monkeypatch):
+    sc, calls = _send_b_scn(tmp_path, monkeypatch, "he")
+    delays = []
+    sc.type_b = lambda text, delay=25: delays.append(delay)
+    with pytest.raises(S.StepFail):
+        REAL_SEND_B(sc, "hello from B")
+    assert delays == [25]
 
 
 def test_send_b_accepts_a_cyrillic_confusable_readback(tmp_path, monkeypatch):
@@ -4327,6 +4370,93 @@ def test_send_b_still_fails_on_a_truncated_readback_with_confusables(
         REAL_SEND_B(sc, "hello from B")
     assert S.B_SEND not in [c[1] for c in calls if c[0] == "click"]
     assert ("xdo", "key", "Return") not in calls
+
+
+# The room settings frame of run 20261202T021748Z (05-encrypted), whose OCR
+# is quoted here: the encrypt step was judged OK on it while it still read
+# «Эта комната не зашифрована» with the enable button untouched — the false
+# positive the evidence predicate now refuses (the words are the real rus+eng
+# read of that frame, the tesseract noise is dropped).
+ENCRYPT_OFF_FRAME = ("настройки комнаты шифрование эта комната не зашифрована "
+                     "— сообщения может прочитать кто угодно включить "
+                     "шифрование после включения шифрование остаётся навсегда")
+# The ON state's settings block (room_settings.dart, if (_isEncrypted)
+# branches): the enabled line, no «не», no button.
+ENCRYPT_ON_FRAME = ("шифрование сквозное шифрование эта комната зашифрована "
+                    "только подключённые устройства могут читать сообщения")
+
+
+def _encrypt_scn(tmp_path, monkeypatch, reads):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    calls = []
+    sc.click = lambda pt: calls.append(("click", pt))
+    sc.say = lambda text: calls.append(("say", text))
+    reads = iter(reads)
+    monkeypatch.setattr(sc, "body_a", lambda path: next(reads))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, calls
+
+
+REAL_ENCRYPT = S.Scenario.encrypt
+
+
+def test_encrypt_passes_when_the_frame_shows_the_enabled_line(
+        tmp_path, monkeypatch):
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch, [ENCRYPT_ON_FRAME])
+    REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_ENCRYPTION) == 1
+    assert ("click", S.ENABLE_CONFIRM) in calls
+    assert ("click", S.BACK) in calls
+
+
+def test_encrypt_presses_again_when_the_frame_still_offers_the_button(
+        tmp_path, monkeypatch):
+    # the run frame above was judged OK by the blind clicks; the first read
+    # here is its text, so the step must press the enable button again and
+    # log the attempt before passing
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch,
+                             [ENCRYPT_OFF_FRAME, ENCRYPT_ON_FRAME])
+    REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_ENCRYPTION) == 2
+    assert ("click", S.BACK) in calls
+    assert any(c[0] == "say" and "attempt 1" in c[1] for c in calls)
+
+
+def test_encrypt_fails_after_three_off_frames(tmp_path, monkeypatch):
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch, [ENCRYPT_OFF_FRAME] * 3)
+    with pytest.raises(S.StepFail, match="encryption still not enabled"):
+        REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_ENCRYPTION) == 3
+    assert ("click", S.BACK) not in calls
+
+
+def test_encrypt_fails_without_a_second_press_on_an_unknown_frame(
+        tmp_path, monkeypatch):
+    # neither the enabled line nor the button: the screen under the click is
+    # unknown, so a re-click could hit something else — fail at once
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch, [" совсем другая сцена "])
+    with pytest.raises(S.StepFail, match="neither the enabled line"):
+        REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_ENCRYPTION) == 1
+
+
+def test_encryption_on_refuses_the_frame_that_was_judged_ok():
+    assert S.encryption_on(ENCRYPT_ON_FRAME)
+    assert not S.encryption_on(ENCRYPT_OFF_FRAME)
+    assert not S.encryption_on("")
+    # a dropped «не» must not flip the OFF state to ON: the button is on it
+    assert not S.encryption_on("комната зашифрована включить шифрование")
+
+
+def test_encryption_off_button_reads_both_off_markers():
+    assert S.encryption_off_button(ENCRYPT_OFF_FRAME)
+    assert S.encryption_off_button("включить шифрование")
+    assert not S.encryption_off_button(ENCRYPT_ON_FRAME)
+    assert not S.encryption_off_button("")
 
 
 def test_room_name_differs_for_the_same_time_on_different_days():
@@ -4620,3 +4750,72 @@ def test_recv_diagnosis_reads_coloured_log_timestamps():
            "\x1b[2m2026-01-02T10:00:05.1Z\x1b[0m \x1b[33m WARN\x1b[0m Failed to decrypt a room event: Can't find the room key\n")
     assert S.recv_diagnosis(log, since, "$ev1", "@user_b:localhost").startswith(
         "decrypt_errors_after_send=1 ")
+
+
+def test_menu_item_late_click_is_not_clicked_again_on_the_dialog(tmp_path,
+                                                                 monkeypatch):
+    # The first click is handled after the 11b frame: the next frame differs
+    # (the dialog is opening). A second click would hit the dialog's barrier.
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [_MENU_FULL, _MENU_FULL])
+    from PIL import Image
+    n = []
+
+    def frame(name):
+        n.append(name)
+        path = os.path.join(sc.out, f"m{'2' if name == '11b2-menu' else ''}.png")
+        Image.new("RGB", (40, 40), (255, 0, 0) if name == "11b2-menu"
+                  else (0, 0, 0)).save(path)
+        return path
+    sc.frame_a = frame
+    sc.click_menu_item("Новая группа")
+    assert clicks == [S.MENU, (1160, 160)]
+
+
+def test_menu_item_click_goes_to_the_settled_label_position(tmp_path,
+                                                            monkeypatch):
+    # The first frame shows the label still moving; the click must go where
+    # the label settled, read from two consecutive frames.
+    moving = _menu_tsv(("Настройки", 1, 1, 2200, 700, 200, 40))
+    final = _menu_tsv(("Настройки", 1, 1, 2200, 900, 200, 40))
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [moving, final, final, _MENU_CLOSED])
+    from PIL import Image
+    n = []
+
+    def frame(name):
+        n.append(name)
+        path = os.path.join(sc.out, f"s{len(n)}.png")
+        Image.new("RGB", (40, 40), (len(n), 0, 0)).save(path)
+        return path
+    sc.frame_a = frame
+    sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU, (1150, 460)]
+    assert n[:3] == ["11a-menu", "11a2-menu", "11a3-menu"]
+
+
+def test_menu_item_never_settling_fails_with_the_frames(tmp_path, monkeypatch):
+    tsvs = [_menu_tsv(("Настройки", 1, 1, 2200, 300 + 400 * i, 200, 40))
+            for i in range(S.MENU_STABLE_FRAMES)]
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch, tsvs)
+    from PIL import Image
+    n = []
+
+    def frame(name):
+        n.append(name)
+        path = os.path.join(sc.out, f"s{len(n)}.png")
+        Image.new("RGB", (40, 40), (len(n), 0, 0)).save(path)
+        return path
+    sc.frame_a = frame
+    with pytest.raises(S.StepFail, match="never settled"):
+        sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU]
+
+
+def test_menu_item_not_delivered_text_names_click_and_label(tmp_path,
+                                                            monkeypatch):
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch,
+                                       [_MENU_FULL, _MENU_FULL, _MENU_FULL])
+    with pytest.raises(S.StepFail, match=r"click at \(1150, 460\), label "
+                                         r"centre was \(1150, 460\) in m.png"):
+        sc.click_menu_item("Настройки")

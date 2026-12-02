@@ -56,6 +56,8 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show AdaptiveShellIds, AdaptiveShellKeys;
+import 'package:barechat/barechat/ui/utils.dart';
 
 class AdaptiveChatShell extends StatefulWidget {
   /// Minimum width (logical pixels) the sidebar is offered at. Below this a
@@ -239,8 +241,8 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
                 // remove the sidebar entirely, so no keyboard user is ever
                 // stuck unable to reach the chat pane because of this handle.
                 // See requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
-                child: GestureDetector(
-                  key: const Key('sidebar-resize-handle'),
+                child: withSemanticsId(AdaptiveShellIds.sidebarResizeHandle, GestureDetector(
+                  key: AdaptiveShellKeys.sidebarResizeHandle,
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragUpdate: (d) => _onDragUpdate(d, maxAllowed),
                   onHorizontalDragEnd: _onDragEnd,
@@ -251,7 +253,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
                     width: dividerWidth,
                     child: Center(child: VerticalDivider(width: 1)),
                   ),
-                ),
+                )),
               ),
               Expanded(child: widget.chat),
             ],
@@ -267,8 +269,8 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
           Positioned(
             top: 8,
             left: width - 4,
-            child: IconButton(
-              key: const Key('sidebar-collapse-button'),
+            child: withSemanticsId(AdaptiveShellIds.sidebarCollapseButton, IconButton(
+              key: AdaptiveShellKeys.sidebarCollapseButton,
               tooltip: 'Hide room list sidebar',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.first_page, size: 18),
@@ -276,7 +278,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
                 AppState().setBool('roomListSidebar', false);
                 setState(() => _foldOverrideDismissed = true);
               },
-            ),
+            )),
           ),
         ],
       ),

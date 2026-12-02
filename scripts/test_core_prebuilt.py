@@ -277,7 +277,9 @@ class CiEnv(unittest.TestCase):
     yaml, looking at the job's steps text, not at job names."""
 
     FILES = ("build.yml", "release.yaml", "integrate.yaml")
-    USES_FLUTTER = re.compile(r"flutter\S*\s+(build|drive)\b|integration_test")
+    # `tool/linux/build.sh` is the release Linux recipe: it calls `flutter build linux`
+    # itself, so a job that runs it is a Flutter build too.
+    USES_FLUTTER = re.compile(r"flutter\S*\s+(build|drive)\b|integration_test|tool/linux/build\.sh")
 
     def jobs(self):
         for f in self.FILES:

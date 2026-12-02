@@ -22,6 +22,7 @@ PATTERNS = [
         r'|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2})(?!\d|\.\d)')),
     ('unencrypted-room', re.compile(r'not end-to-end encrypted|не защищена сквозным', re.I)),
     ('server.invalid', re.compile(r'server\.invalid', re.I)),
+    ('foreign-server', re.compile(r'https?://(?!matrix\.example\.org(?![\w.-]))[^\s/]+', re.I)),
     ('windows-activation', re.compile(r'activate windows|windows activation|активаци[яи] windows', re.I)),
     ('identifier', re.compile(r'\b[A-Za-z]+(?:[_-][A-Za-z0-9]+)+\b|\b[A-Za-z]+\d+[A-Za-z0-9]*\b')),
 ]

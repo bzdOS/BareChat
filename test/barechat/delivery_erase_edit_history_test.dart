@@ -6,6 +6,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 BCEvent _msg(String id, String sender, String body, int ts) => BCEvent(
   id,
@@ -91,13 +92,13 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_bubble(mine, BCDeliveryState.sent));
       await tester.pump();
-      expect(find.byKey(const ValueKey('x_tick_sent')), findsOneWidget);
+      expect(find.byKey(ChatKeys.xTickSent), findsOneWidget);
       await tester.pumpWidget(_bubble(mine, BCDeliveryState.delivered));
       await tester.pump();
-      expect(find.byKey(const ValueKey('x_tick_delivered')), findsOneWidget);
+      expect(find.byKey(ChatKeys.xTickDelivered), findsOneWidget);
       await tester.pumpWidget(_bubble(mine, BCDeliveryState.read));
       await tester.pump();
-      final icon = tester.widget<Icon>(find.byKey(const ValueKey('x_tick_read')));
+      final icon = tester.widget<Icon>(find.byKey(ChatKeys.xTickRead));
       expect(icon.icon, Icons.done_all);
       expect(icon.color, Colors.lightBlueAccent);
     });
@@ -131,8 +132,8 @@ void main() {
       await tester.pumpWidget(_bubble(kept, BCDeliveryState.sent));
       await tester.pump();
       expect(find.text('secret'), findsOneWidget);
-      expect(find.byKey(const ValueKey('x_tick_deleted')), findsOneWidget);
-      expect(find.byKey(const ValueKey('x_tick_sent')), findsNothing);
+      expect(find.byKey(ChatKeys.xTickDeleted), findsOneWidget);
+      expect(find.byKey(ChatKeys.xTickSent), findsNothing);
     });
   });
 
@@ -171,11 +172,11 @@ void main() {
           eraseLocal: false).single;
       await tester.pumpWidget(_bubble(folded, BCDeliveryState.sent, outgoing: false));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('x_edit_history_open')));
+      await tester.tap(find.byKey(ChatKeys.xEditHistoryOpen));
       // the bubble's double-tap recognizer holds the arena for its timeout
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('x_edit_history_dialog')), findsOneWidget);
+      expect(find.byKey(ChatKeys.xEditHistoryDialog), findsOneWidget);
       expect(find.text('first'), findsOneWidget);
       expect(find.text('second'), findsWidgets);
     });

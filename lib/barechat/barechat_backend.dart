@@ -15,10 +15,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/account_record.dart';
+import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
+import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
+import 'package:barechat/barechat/domain/core_log_source.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_usecase.dart';
@@ -134,6 +137,13 @@ class BareChatBackend extends ChangeNotifier {
   /// used to silently null out the reply/mark-read callback).
   void Function(NotificationResponse)? notificationResponseHandler;
 
+  /// purpose: Core log lines newer than [afterSeq] for the debug overlay;
+  ///   empty when the backend cannot provide them.
+  List<CoreLogLine> pollCoreLog(int afterSeq) {
+    final b = _backend;
+    return b is RustSdkBackend ? b.pollCoreLog(afterSeq) : const [];
+  }
+
   MatrixBackend get backend => _backend!;
   bool get isAvailable =>
       _backend is RustSdkBackend && (_backend as RustSdkBackend).isAvailable;
@@ -161,9 +171,10 @@ class BareChatBackend extends ChangeNotifier {
   StreamSubscription<void>? _sessionEndedSub;
   void _forwardSessionEnded() {
     _sessionEndedSub?.cancel();
-    _sessionEndedSub = _sync.onSessionEnded.listen(
-      (_) => _sessionEndedController.add(null),
-    );
+    _sessionEndedSub = _sync.onSessionEnded.listen((_) {
+      restoreLog(restoreTokenRefusedLine);
+      _sessionEndedController.add(null);
+    });
   }
 
   /// REQ-CALL-002/003: real Matrix VoIP call-signaling events
@@ -200,7 +211,9 @@ class BareChatBackend extends ChangeNotifier {
   ///     installs — i.e. everyone, since no public release has shipped — get
   ///     encryption from the start.
   Future<String?> _resolveStoreKey(String dbPath) async {
+    diagTrace('B1a storeState call');
     final state = await _backend!.storeState(dbPath);
+    diagTrace('B1b storeState needsMigration=${state.needsMigration} encrypted=${state.encrypted}');
 
     if (state.needsMigration) {
       debugPrint(
@@ -219,6 +232,7 @@ class BareChatBackend extends ChangeNotifier {
       // deeper in the SDK.
       final existing = await _storeKeys.existingKeyFor(dbPath);
       if (existing == null) {
+        restoreLog(restoreStoreKeyAbsentLine(dbPath));
         throw StateError(
           'The store at $dbPath is encrypted but its key is missing from '
           'secure storage, so it cannot be opened. The store has to be '
@@ -235,6 +249,7 @@ class BareChatBackend extends ChangeNotifier {
     try {
       return await _obtainStoreKey(dbPath);
     } on StoreKeyUnavailableException catch (e) {
+      restoreLog(restoreStoreKeyUnavailableLine(dbPath, e.cause ?? e));
       if (noLinuxSessionBus && !e.timedOut) {
         debugPrint(
           'BareChat: no DBUS session bus on Linux and secure storage is '
@@ -265,10 +280,14 @@ class BareChatBackend extends ChangeNotifier {
       _pendingStoreKeys.remove(dbPath);
     });
     try {
-      return await pending.timeout(storeKeyTimeout);
+      final k = await pending.timeout(storeKeyTimeout);
+      diagTrace('B1c keychain key obtained');
+      return k;
     } on TimeoutException catch (e) {
+      diagTrace('B1c keychain TIMEOUT $e');
       throw StoreKeyUnavailableException(e, timedOut: true);
     } catch (e) {
+      diagTrace('B1c keychain ERROR $e');
       throw StoreKeyUnavailableException(e, timedOut: false);
     }
   }
@@ -308,10 +327,34 @@ class BareChatBackend extends ChangeNotifier {
     }
     // An ephemeral (no dbPath) client has nothing on disk to protect, so
     // there is no key to resolve — tests rely on this path.
-    final storeKey = (dbPath != null && dbPath.isNotEmpty)
-        ? await _resolveStoreKey(dbPath)
-        : null;
-    await _backend!.init(dbPath: dbPath, storeKey: storeKey);
+    final restoring = dbPath != null && dbPath.isNotEmpty;
+    String? sessionFileFailure;
+    if (restoring) {
+      sessionFileFailure = sessionFileFailureLine(dbPath);
+      if (sessionFileFailure != null) restoreLog(sessionFileFailure);
+    }
+    diagTrace('B1 resolve store key');
+    final String? storeKey;
+    try {
+      storeKey = (dbPath != null && dbPath.isNotEmpty)
+          ? await _resolveStoreKey(dbPath)
+          : null;
+    } catch (e) {
+      // The specific reason (absent / unavailable) is logged where it is
+      // decided; anything else lands here with its message.
+      if (restoring && e is! StoreKeyUnavailableException && e is! StateError) {
+        restoreLog(restoreOtherErrorLine(dbPath, e));
+      }
+      rethrow;
+    }
+    diagTrace('B2 store key resolved (null=${storeKey == null}), calling native init');
+    try {
+      await _backend!.init(dbPath: dbPath, storeKey: storeKey);
+    } catch (e) {
+      if (restoring) restoreLog(restoreStoreOpenFailedLine(dbPath, e));
+      rethrow;
+    }
+    diagTrace('B3 native init returned');
     // resolveMxc is a tear-off of the method below; it's fine that `_auth`
     // (which it reads) isn't assigned yet — by the time SyncUseCase actually
     // calls it (during a poll, well after init() returns), it will be.
@@ -327,14 +370,25 @@ class BareChatBackend extends ChangeNotifier {
       resolveMxc: resolveMxc,
       onNotificationResponse: notificationResponseHandler,
     );
+    diagTrace('B4 SyncUseCase built');
     _forwardSessionEnded();
     _auth = AuthUseCase(_backend!);
+    if (restoring) {
+      if (_auth.isLoggedIn) {
+        restoreLog(restoreOkLine);
+      } else if (sessionFileFailure == null) {
+        restoreLog(restoreClientBuildFailedLine(dbPath));
+      }
+    }
     if (!_testMode) {
       await _restoreHomeserverForRestoredSession(dbPath);
     }
+    diagTrace('B5 homeserver restore done');
     _room = RoomUseCase(_backend!);
     _space = SpaceUseCase(_backend!);
+    diagTrace('B6 before initNotifications');
     await _sync.initNotifications();
+    diagTrace('B7 initNotifications done');
     _sync.onSync.listen((_) => notifyListeners());
   }
 
@@ -573,6 +627,9 @@ class BareChatBackend extends ChangeNotifier {
   /// True while a sync loop is running (started and not stopped).
   bool get isSyncRunning => _sync.isRunning;
 
+  /// True once the current account's sync has delivered a first batch.
+  bool get hasSynced => _sync.hasSynced;
+
   void stopSync() {
     _sync.stop();
   }
@@ -583,6 +640,11 @@ class BareChatBackend extends ChangeNotifier {
   // ───── Rooms ─────
   Future<BCRoom?> getRoom(String roomId) => _room.getRoom(roomId);
   Future<List<BCUser>> getMembers(String roomId) => _room.getMembers(roomId);
+
+  /// purpose: A room's members from the local store only (no request, answers
+  ///   at once, possibly incomplete); see [getMembers] for the full list.
+  Future<List<BCUser>> getMembersLocal(String roomId) =>
+      _room.getMembersLocal(roomId);
 
   /// REQ-FIND-011 (#1574): search the homeserver's user directory by
   /// display name/user id, so a person can be found to start a DM with

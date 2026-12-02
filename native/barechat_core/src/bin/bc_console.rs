@@ -52,7 +52,42 @@ fn fail(e: impl std::fmt::Display) -> ! {
     std::process::exit(1);
 }
 
+/// First non-empty line of the token file; the token is never printed.
+fn read_token_file(path: &str) -> Result<String, String> {
+    let text = std::fs::read_to_string(path).map_err(|_| "cannot read token file".to_string())?;
+    let t = text.lines().next().unwrap_or("").trim().to_string();
+    if t.is_empty() { Err("token file is empty".to_string()) } else { Ok(t) }
+}
+
+/// Sign in with an access token (BC_TOKEN_FILE): whoami supplies user and
+/// device, then the session is restored through the real core client.
+async fn token_client(hs: &str, token: &str) -> Result<Client, String> {
+    use matrix_sdk::authentication::{matrix::MatrixSession, SessionTokens};
+    use matrix_sdk::SessionMeta;
+    let url = format!("{}/_matrix/client/v3/account/whoami", hs.trim_end_matches('/'));
+    let resp = reqwest::Client::new().get(url).bearer_auth(token).send().await
+        .map_err(|e| format!("whoami request failed: {}", scrub(&e.without_url().to_string(), token)))?;
+    let status = resp.status();
+    let v: serde_json::Value = resp.json().await.unwrap_or(serde_json::Value::Null);
+    if !status.is_success() {
+        return Err(format!("whoami refused: http {} {}", status.as_u16(), v.get("errcode").and_then(|x| x.as_str()).unwrap_or("")));
+    }
+    let uid = v.get("user_id").and_then(|x| x.as_str()).ok_or("whoami has no user_id")?;
+    let dev = v.get("device_id").and_then(|x| x.as_str()).ok_or("whoami has no device_id")?;
+    let client = barechat_core::make_client(hs, None, None).await?;
+    let session = MatrixSession {
+        meta: SessionMeta { user_id: uid.try_into().map_err(|_| "bad user_id".to_string())?, device_id: dev.into() },
+        tokens: SessionTokens { access_token: token.to_string(), refresh_token: None },
+    };
+    client.restore_session(session).await.map_err(|e| scrub(&e.to_string(), token))?;
+    let _ = client.event_cache().subscribe();
+    Ok(client)
+}
+
 async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<Client, String> {
+    if let Ok(path) = std::env::var("BC_TOKEN_FILE") {
+        if !path.is_empty() { return token_client(hs, &read_token_file(&path)?).await; }
+    }
     let db = db_path();
     let key = store_key();
     // Offline-capable: if a saved session exists on disk, restore it instead
@@ -358,15 +393,15 @@ async fn cmd_e2ee(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> 
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status> [args...]");
-    eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     std::process::exit(2);
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status> [args...]");
-    println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     std::process::exit(0);
 }
@@ -470,6 +505,188 @@ fn form_login_sync(hs: &str, user: &str, pass: &str) -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// Secret input and probe verbs
+// ---------------------------------------------------------------------------
+
+/// Resolve the password argument. `-` reads one line from `stdin`,
+/// `@PATH` reads the first line of the file at PATH, anything else is the
+/// literal value (kept for the existing scenarios). Trailing CR/LF stripped.
+fn resolve_secret(arg: &str, stdin: &mut dyn std::io::BufRead) -> Result<String, String> {
+    let mut line = String::new();
+    if arg == "-" {
+        stdin.read_line(&mut line).map_err(|_| "cannot read password from stdin".to_string())?;
+    } else if let Some(path) = arg.strip_prefix('@') {
+        let text = std::fs::read_to_string(path).map_err(|_| "cannot read password file".to_string())?;
+        line = text.lines().next().unwrap_or("").to_string();
+    } else {
+        return Ok(arg.to_string());
+    }
+    let line = line.trim_end_matches(['\r', '\n']).to_string();
+    if line.is_empty() { return Err("password is empty".to_string()); }
+    Ok(line)
+}
+
+/// Classify an error for a step line without leaking secrets: the text is
+/// cut to 300 chars and any occurrence of the password is masked.
+fn scrub(msg: &str, secret: &str) -> String {
+    let m = if secret.len() >= 3 { msg.replace(secret, "***") } else { msg.to_string() };
+    m.chars().take(300).collect()
+}
+
+fn step(name: &str, ok: bool, ms: u128, detail: serde_json::Value) {
+    out(&serde_json::json!({"step": name, "ok": ok, "ms": ms as u64, "detail": detail}));
+}
+
+fn step_exit(name: &str, started: std::time::Instant, r: Result<serde_json::Value, String>, secret: &str) -> Result<(), String> {
+    let ms = started.elapsed().as_millis();
+    match r {
+        Ok(d) => { let ok = d.get("ok").and_then(|v| v.as_bool()).unwrap_or(true); step(name, ok, ms, d); if !ok { std::process::exit(1); } }
+        Err(e) => { step(name, false, ms, serde_json::json!({"error": scrub(&e, secret)})); std::process::exit(1); }
+    }
+    Ok(())
+}
+
+/// Login, then the first /sync, then the time until every joined room has a
+/// display name (what the room list needs to be usable).
+async fn probe_first_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<serde_json::Value, String> {
+    let t0 = std::time::Instant::now();
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let login_ms = t0.elapsed().as_millis() as u64;
+    let t1 = std::time::Instant::now();
+    client.sync_once(SyncSettings::default().timeout(Duration::from_secs(0))).await.map_err(|e| e.to_string())?;
+    let first_sync_ms = t1.elapsed().as_millis() as u64;
+    let rooms = client.joined_rooms();
+    for r in rooms.iter() { let _ = r.display_name().await; }
+    let usable_ms = t1.elapsed().as_millis() as u64;
+    let ids: Vec<String> = rooms.iter().map(|r| r.room_id().to_string()).collect();
+    Ok(serde_json::json!({"login_ms": login_ms, "first_sync_ms": first_sync_ms, "rooms_usable_ms": usable_ms, "rooms": ids.len(), "room_ids": ids}))
+}
+
+/// Open each room like the UI: members, then the last `limit` events.
+async fn probe_open_rooms(hs: &str, user: &str, pass: &str, device_id: Option<&str>, limit: u64, room_ids: &[&str]) -> Result<serde_json::Value, String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    client.sync_once(SyncSettings::default().timeout(Duration::from_secs(0))).await.map_err(|e| e.to_string())?;
+    let mut per = Vec::new();
+    let mut all_ok = true;
+    for id in room_ids {
+        let t = std::time::Instant::now();
+        let res: Result<(usize, usize, u64, u64), String> = async {
+            let rid = RoomId::parse(*id).map_err(|e| e.to_string())?;
+            let room = client.get_room(&rid).ok_or_else(|| "room not found locally".to_string())?;
+            let tm = std::time::Instant::now();
+            let members = room.members(matrix_sdk::RoomMemberships::JOIN).await.map_err(|e| e.to_string())?;
+            let members_ms = tm.elapsed().as_millis() as u64;
+            let th = std::time::Instant::now();
+            let mut o = MessagesOptions::backward();
+            o.limit = UInt::new(limit).unwrap_or(UInt::new(20).unwrap());
+            let msgs = room.messages(o).await.map_err(|e| e.to_string())?;
+            Ok((members.len(), msgs.chunk.len(), members_ms, th.elapsed().as_millis() as u64))
+        }.await;
+        let ms = t.elapsed().as_millis() as u64;
+        match res {
+            Ok((m, h, mm, hm)) => per.push(serde_json::json!({"room_id": id, "ok": true, "ms": ms, "timeline_ms": hm, "members": m, "events": h, "members_ms": mm})),
+            Err(e) => { all_ok = false; per.push(serde_json::json!({"room_id": id, "ok": false, "ms": ms, "error": scrub(&e, pass)})); }
+        }
+    }
+    Ok(serde_json::json!({"ok": all_ok, "rooms": per}))
+}
+
+/// Send from one session and see the event arrive through a second session of
+/// the same account via /sync.
+async fn probe_roundtrip(hs: &str, user: &str, pass: &str, room_id: &str, body: &str) -> Result<serde_json::Value, String> {
+    let a = authed_client(hs, user, pass, None).await?;
+    let b = authed_client(hs, user, pass, None).await?;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let mut token = b.sync_once(SyncSettings::default().timeout(Duration::from_secs(0))).await.map_err(|e| e.to_string())?.next_batch;
+    a.sync_once(SyncSettings::default().timeout(Duration::from_secs(0))).await.map_err(|e| e.to_string())?;
+    let room = a.get_room(&rid).ok_or_else(|| "room not found locally".to_string())?;
+    barechat_core::ensure_recipient_devices_fresh(&room).await;
+    let t = std::time::Instant::now();
+    let val = serde_json::to_value(RoomMessageEventContent::text_plain(body)).unwrap_or(serde_json::json!({}));
+    let eid = match barechat_core::send_text_message_checked_with_outbox(None, None, &room, val).await.map_err(|e| e.to_string())? {
+        barechat_core::SendOutcome::Sent(e) => e.to_string(),
+        barechat_core::SendOutcome::Queued(_) => return Err("send was queued, not sent".to_string()),
+    };
+    let sent_ms = t.elapsed().as_millis() as u64;
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while std::time::Instant::now() < deadline {
+        let resp = b.sync_once(SyncSettings::default().token(token.clone()).timeout(Duration::from_secs(5))).await.map_err(|e| e.to_string())?;
+        token = resp.next_batch.clone();
+        if let Some(j) = resp.rooms.joined.get(&rid) {
+            if j.timeline.events.iter().any(|e| e.raw().get_field::<String>("event_id").ok().flatten().as_deref() == Some(eid.as_str())) {
+                return Ok(serde_json::json!({"sent_ms": sent_ms, "received_ms": t.elapsed().as_millis() as u64}));
+            }
+        }
+    }
+    Ok(serde_json::json!({"ok": false, "error": "message not received by second session within 30 s", "sent_ms": sent_ms}))
+}
+
+/// Revoke this session's token with a real logout, then call the server with
+/// the dead token: expect M_UNKNOWN_TOKEN with soft_logout=false, and the core
+/// to publish the session-ended change.
+async fn probe_revoke(hs: &str, user: &str, pass: &str) -> Result<serde_json::Value, String> {
+    use ruma::api::{error::ErrorKind, client::{session::logout, account::whoami}};
+    let client = authed_client(hs, user, pass, None).await?;
+    let mut changes = client.subscribe_to_session_changes();
+    client.send(logout::v3::Request::new()).await.map_err(|e| e.to_string())?;
+    let (refused, soft) = match client.send(whoami::v3::Request::new()).await {
+        Ok(_) => (false, None),
+        Err(e) => match e.client_api_error_kind() {
+            Some(ErrorKind::UnknownToken(d)) => (true, Some(d.soft_logout)),
+            _ => (false, None),
+        },
+    };
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let mut core_reported = false;
+    while let Ok(c) = changes.try_recv() {
+        if matches!(c, matrix_sdk::SessionChange::UnknownToken { .. }) { core_reported = true; }
+    }
+    let ok = refused && soft == Some(false) && core_reported;
+    Ok(serde_json::json!({"ok": ok, "refused_unknown_token": refused, "soft_logout": soft, "core_reported_session_ended": core_reported}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn secret_from_stdin() {
+        let mut r = std::io::Cursor::new(b"hunter2\r\nrest".to_vec());
+        assert_eq!(resolve_secret("-", &mut r).unwrap(), "hunter2");
+    }
+    #[test]
+    fn secret_from_file_first_line() {
+        let p = std::env::temp_dir().join(format!("bcc-secret-{}", std::process::id()));
+        std::fs::write(&p, "pw one\nsecond\n").unwrap();
+        let arg = format!("@{}", p.display());
+        let mut r = std::io::Cursor::new(Vec::new());
+        assert_eq!(resolve_secret(&arg, &mut r).unwrap(), "pw one");
+        std::fs::remove_file(&p).unwrap();
+    }
+    #[test]
+    fn secret_literal_and_errors() {
+        let mut r = std::io::Cursor::new(Vec::new());
+        assert_eq!(resolve_secret("plain", &mut r).unwrap(), "plain");
+        assert!(resolve_secret("-", &mut r).is_err());
+        assert!(resolve_secret("@/nonexistent-dir-x/none", &mut r).is_err());
+    }
+    #[test]
+    fn token_file_first_line() {
+        let p = std::env::temp_dir().join(format!("bcc-token-{}", std::process::id()));
+        std::fs::write(&p, "tok123\nignored\n").unwrap();
+        assert_eq!(read_token_file(p.to_str().unwrap()).unwrap(), "tok123");
+        std::fs::write(&p, "\n").unwrap();
+        assert!(read_token_file(p.to_str().unwrap()).is_err());
+        std::fs::remove_file(&p).unwrap();
+        assert!(read_token_file("/nonexistent-dir-x/none").is_err());
+    }
+    #[test]
+    fn scrub_masks_and_truncates() {
+        assert_eq!(scrub("bad hunter2 here", "hunter2"), "bad *** here");
+        assert_eq!(scrub(&"x".repeat(500), "pw").len(), 300);
+    }
+}
+
 #[tokio::main]
 async fn main() {
     barechat_core::init_logging();
@@ -497,6 +714,19 @@ async fn main() {
             i += 1;
         }
     }
+    // BC_TOKEN_FILE: user/pass are not given on the command line; keep the
+    // positional layout by inserting placeholders that are never used.
+    let token_mode = std::env::var("BC_TOKEN_FILE").map_or(false, |p| !p.is_empty());
+    if token_mode && cmd != "versions" { pos.insert(0, "-"); pos.insert(1, "-"); }
+    // Password slot (index 1) may be "-" (stdin) or "@file".
+    let mut secret_store: Option<String> = None;
+    if pos.get(1).map_or(false, |p| *p == "-" || p.starts_with('@')) && cmd != "versions" && !token_mode {
+        match resolve_secret(pos[1], &mut std::io::stdin().lock()) {
+            Ok(v) => secret_store = Some(v),
+            Err(e) => fail(e),
+        }
+    }
+    if let Some(v) = secret_store.as_deref() { pos[1] = v; }
     let get = |n: usize, what: &str| -> &str {
         *pos.get(n).unwrap_or_else(|| { eprintln!("missing {what}"); usage(); })
     };
@@ -522,6 +752,29 @@ async fn main() {
         "timeline" => {
             let limit: u64 = pos.get(3).and_then(|s| s.parse().ok()).unwrap_or(10);
             cmd_timeline(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
+        }
+        "first-sync" => {
+            let t = std::time::Instant::now();
+            let r = probe_first_sync(&hs, get(0, "user"), get(1, "pass"), device_id).await;
+            step_exit("first_sync", t, r, get(1, "pass"))
+        }
+        "open-room" => {
+            let limit: u64 = get(2, "limit").parse().unwrap_or(20);
+            let ids: Vec<&str> = pos[3..].to_vec();
+            if ids.is_empty() { eprintln!("missing room-id"); usage(); }
+            let t = std::time::Instant::now();
+            let r = probe_open_rooms(&hs, get(0, "user"), get(1, "pass"), device_id, limit, &ids).await;
+            step_exit("open_rooms", t, r, get(1, "pass"))
+        }
+        "roundtrip" => {
+            let t = std::time::Instant::now();
+            let r = probe_roundtrip(&hs, get(0, "user"), get(1, "pass"), get(2, "room-id"), get(3, "body")).await;
+            step_exit("roundtrip", t, r, get(1, "pass"))
+        }
+        "revoke-check" => {
+            let t = std::time::Instant::now();
+            let r = probe_revoke(&hs, get(0, "user"), get(1, "pass")).await;
+            step_exit("revoke", t, r, get(1, "pass"))
         }
         "e2ee-status" => cmd_e2ee(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         _ => usage(),

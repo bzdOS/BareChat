@@ -12,6 +12,7 @@ import 'package:barechat/l10n/l10n_en.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final server = find.byKey(const ValueKey('login_homeserver_field'));
+  final server = find.byKey(LoginKeys.homeserver);
 
   testWidgets('20: a failed check never shows a confirmed server', (
     tester,
@@ -41,11 +42,11 @@ void main() {
     await pumpLogin(tester);
     await tester.enterText(server, 'https://nowhere.invalid');
     await tester.enterText(
-      find.byKey(const ValueKey('login_username_field')),
+      find.byKey(LoginKeys.username),
       'u',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('login_password_field')),
+      find.byKey(LoginKeys.password),
       'p',
     );
     final state = tester.state<BCLoginController>(find.byType(BCLogin));
@@ -70,7 +71,7 @@ void main() {
       await pumpLogin(tester);
       await tester.enterText(server, 'http://example.test');
       await tester.pumpAndSettle();
-      final warning = find.byKey(const ValueKey('login_connection_warning'));
+      final warning = find.byKey(LoginKeys.connectionWarning);
       expect(warning, findsOneWidget);
       expect(
         find.descendant(

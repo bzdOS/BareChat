@@ -17,10 +17,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 Color _ringColor(WidgetTester tester) {
   final box = tester.widget<DecoratedBox>(
-    find.byKey(const ValueKey('login_sign_in_focus_ring')),
+    find.byKey(LoginKeys.signInFocusRing),
   );
   return ((box.decoration as BoxDecoration).border as Border).top.color;
 }
@@ -41,11 +42,11 @@ Future<void> _pumpLogin(WidgetTester tester) async {
   // The button is disabled until both fields are filled, and a disabled
   // button is not focusable by design; type them, as a user would.
   await tester.enterText(
-    find.byKey(const ValueKey('login_username_field')),
+    find.byKey(LoginKeys.username),
     'bob',
   );
   await tester.enterText(
-    find.byKey(const ValueKey('login_password_field')),
+    find.byKey(LoginKeys.password),
     'secret',
   );
   await tester.pump();
@@ -77,7 +78,7 @@ void main() {
     await tester.pump();
 
     final signInBtn = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('login_sign_in_button')),
+      find.byKey(LoginKeys.signIn),
     );
     expect(
       signInBtn.focusNode!.hasFocus,
@@ -101,7 +102,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     final signInBtn = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('login_sign_in_button')),
+      find.byKey(LoginKeys.signIn),
     );
     expect(signInBtn.focusNode!.hasFocus, isTrue);
 

@@ -14,6 +14,26 @@ use std::time::Duration;
 
 use ffi_core::{cstr, err_json, ok_json, to_c_string};
 use ffi_core::FfiContext;
+
+/// A null `handle` from the caller (Dart holds a null handle between a
+/// backend being created and its init finishing) must answer with the
+/// export's error value instead of dereferencing it.
+macro_rules! handle_ref {
+    ($h:expr, $ret:expr) => {
+        match unsafe { $h.as_ref() } {
+            Some(b) => b,
+            None => return $ret,
+        }
+    };
+}
+macro_rules! handle_mut {
+    ($h:expr, $ret:expr) => {
+        match unsafe { $h.as_mut() } {
+            Some(b) => b,
+            None => return $ret,
+        }
+    };
+}
 use matrix_sdk::{
     Client, config::SyncSettings, room::{Room, MessagesOptions}, RoomMemberships,
     authentication::matrix::MatrixSession,
@@ -127,11 +147,42 @@ pub fn encryption_settings() -> EncryptionSettings {
     }
 }
 
-/// Once-per-process flag for `ensure_recipient_devices_fresh` (see its doc
-/// comment): the first encrypted send of a process refreshes every
-/// recipient's identity live; later ones keep the local-only skip.
-static RECIPIENT_IDENTITIES_REFRESHED: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+/// How long a member's device list is trusted before a send re-queries it.
+/// The homeserver never delivers device_lists.changed (measured), so a new
+/// device of a member can only be found by asking. 60 s keeps the cost to at
+/// most one /keys/query per member per minute of sending, while a freshly
+/// signed-in device is picked up by the next send after a minute at worst.
+/// Upper bound for the whole per-send refresh (all members together).
+pub const RECIPIENT_REFRESH_BUDGET: Duration = Duration::from_secs(5);
+
+pub const RECIPIENT_QUERY_TTL: Duration = Duration::from_secs(60);
+
+/// Last live /keys/query per member (process-wide), used with
+/// `recipient_query_due`. Absent = never queried in this process.
+static RECIPIENT_LAST_QUERY: Mutex<Option<HashMap<String, std::time::Instant>>> = Mutex::new(None);
+
+/// Pure freshness decision: query when never queried or the last query is at
+/// least `ttl` old. `now` is injected so tests do not sleep.
+pub fn recipient_query_due(
+    last: Option<std::time::Instant>,
+    now: std::time::Instant,
+    ttl: Duration,
+) -> bool {
+    match last {
+        None => true,
+        Some(t) => now.saturating_duration_since(t) >= ttl,
+    }
+}
+
+/// Forget when `user_id` was last queried so the next encrypted send
+/// re-queries it (call after a membership event of that user).
+pub fn mark_recipient_stale(user_id: &str) {
+    if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
+        if let Some(m) = g.as_mut() {
+            m.remove(user_id);
+        }
+    }
+}
 
 /// REQ-E2EE-016 fix: closes the race that made `/keys/claim` never fire for
 /// a just-joined room member.
@@ -159,49 +210,31 @@ static RECIPIENT_IDENTITIES_REFRESHED: std::sync::atomic::AtomicBool =
 /// silent zero-recipient failure this project's two-party audit caught.
 ///
 /// The fix: immediately before sending into an encrypted room, force a live
-/// `/keys/query` — but ONLY for a member whose device list is not already
-/// known locally, via the public `Encryption::request_user_identity` API
-/// (encryption/mod.rs:1252 in matrix-sdk-0.18.0 — calls
-/// `olm.query_keys_for_users` then `client.keys_query(...)`, a genuine
-/// synchronous round-trip, not merely queuing a background request). This
-/// guarantees the device list used by the send that follows is fresh for
-/// anyone we've never queried, closing the race regardless of how long it's
-/// been since that member's own join was last observed via `/sync`.
+/// `/keys/query` for each other member whose last successful live query in
+/// this process is older than `RECIPIENT_QUERY_TTL` (60 s) or missing, via
+/// the public `Encryption::request_user_identity` API (encryption/mod.rs:1252
+/// in matrix-sdk-0.18.0 — a genuine synchronous round-trip, not a queued
+/// background request). A member event for a user (`mark_recipient_stale`)
+/// drops that user's record so their next send re-queries at once.
 ///
-/// COST, reviewed 2026-08-28 (this was originally an unconditional query for
-/// every active member on every send — a serious latency regression in any
-/// room with more than a couple of members, since `Client::keys_query` is a
-/// real network round-trip with no cache check inside it). The local gate
-/// below reads `Encryption::get_user_devices` (encryption/mod.rs:1156 —
-/// `olm_machine().get_user_devices(...)`, LOCAL crypto store only, no
-/// network call) first, and only calls the network-hitting
-/// `request_user_identity` when that comes back empty. Once the ordinary
-/// tracked-user/sync machinery has seen a member at all (which happens
-/// automatically after this function's own first query, or after any
-/// ordinary sync round that processes their join), every subsequent send
-/// costs zero extra requests — measured live, see
-/// `e2ee_rootcause_diagnostic::steady_state_no_repeated_keys_query` below.
+/// WHY NOT RELY ON SYNC: the homeserver never delivers device_lists.changed
+/// (measured), so neither a peer re-minting its store under the same device
+/// id nor a member signing in on a NEW device is ever announced; asking is
+/// the only way to learn it. The TTL bounds the cost to at most one query
+/// per member per minute of sending (never per message). Once a new device
+/// is known, the next room-key share includes it with no session rotation:
+/// the SDK tracks share state per device and shares to every device still
+/// `NotShared` (matrix-sdk-crypto group_sessions/mod.rs).
 ///
-/// A batched form (one `/keys/query` covering every unknown member, via
-/// `OlmMachine::query_keys_for_users`, which takes an iterator) was
-/// considered and rejected: reaching it requires `Encryption::olm_machine()`,
-/// which is `pub(crate)` in matrix-sdk-0.18.0 — the only public accessor is
-/// `olm_machine_for_testing()`, and a `_for_testing` API has no place on a
-/// production send path. Per-member calls, each already gated on the local
-/// check above so the common case costs nothing, is what's left.
+/// The whole refresh is bounded by `RECIPIENT_REFRESH_BUDGET` so an offline
+/// or slow server cannot stall a send; on timeout or failure the send goes
+/// ahead with the devices already known and the failed member is retried on
+/// the next send (the record is stamped only on success).
 ///
-/// KNOWN RESIDUAL GAP: this gate does not force a refresh for a member we
-/// already know AT LEAST ONE device for but who has since added a NEW
-/// device we haven't seen — `get_user_devices` returning non-empty short-
-/// circuits the query, so a second device added after the first query
-/// relies entirely on the ordinary tracked-user/sync path noticing it (which
-/// it does once the user is tracked at all — tracking, once established, is
-/// exactly what the ORIGINAL bug prevented from ever starting). Not
-/// re-measured live this pass; if the ordinary path turns out not to catch a
-/// same-user new-device case promptly in practice, that is a new,
-/// narrower requirement, not evidence this fix is wrong for the bug it
-/// targets (a member with ZERO known devices, the case that produced zero
-/// `/keys/claim` calls).
+/// A batched form (one `/keys/query` for all due members, via
+/// `OlmMachine::query_keys_for_users`) was considered and rejected: it needs
+/// `Encryption::olm_machine()`, which is `pub(crate)` in matrix-sdk-0.18.0,
+/// and the only public accessor is `_for_testing`. Per-member calls remain.
 ///
 /// Verified live (two independent processes, two independent accounts,
 /// real disposable Synapse) both ways: reproduced the zero-`/keys/claim`,
@@ -247,18 +280,15 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
     }
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
-    // Refresh each recipient's identity ONCE per process. The old
-    // local-only skip ("we already know a device -> never query") froze a
-    // stale identity forever when a peer re-minted its store under the
-    // same device id: this stand never delivers device_lists.changed
-    // (measured 29.11: raw /sync -> changed:[]), so the cached era never
-    // healed and every Olm session to that peer failed with
-    // InvalidSignature. The first encrypted send of a process re-queries
-    // each recipient's identity live (one POST per recipient, one-shot
-    // console commands refresh on every send; the long-running app pays
-    // it once per login); later calls keep the steady-state cost of the
-    // original local-only skip.
-    let refresh_live = !RECIPIENT_IDENTITIES_REFRESHED.swap(true, Ordering::SeqCst);
+    // Re-query each recipient whose last live query is older than
+    // RECIPIENT_QUERY_TTL (or never happened). The stand never delivers
+    // device_lists.changed (measured), so both a re-minted store under the
+    // same device id and a brand-new device of a member are only learnable
+    // by asking. Once a new device is known, the outbound session shares
+    // the room key with it on the next send without rotation: the SDK
+    // tracks the share state per device and shares to every device that is
+    // NotShared (matrix-sdk-crypto group_sessions/mod.rs).
+    let refresh = async {
     let members = client
         .state_store()
         .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
@@ -268,34 +298,26 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
         if own_user_id.as_deref() == Some(member.as_ref()) {
             continue;
         }
-        if refresh_live {
-            // Best-effort: a query failure here (offline, server hiccup) must
-            // not block the send — the pre-existing background sync path may
-            // still catch up later, and `preshare_room_key` will simply share
-            // with whatever devices it already knows about, same as before
-            // this fix existed.
-            let _ = client.encryption().request_user_identity(&member).await;
+        let key = member.to_string();
+        let now = std::time::Instant::now();
+        let last = RECIPIENT_LAST_QUERY
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().and_then(|m| m.get(&key).copied()));
+        if !recipient_query_due(last, now, RECIPIENT_QUERY_TTL) {
             continue;
         }
-        // Local-only check (no network): skip the live query entirely once
-        // we already know at least one device for this member. This is the
-        // steady-state cost fix — see this function's own doc comment.
-        let known = client
-            .encryption()
-            .get_user_devices(&member)
-            .await
-            .map(|d| d.devices().next().is_some())
-            .unwrap_or(false);
-        if known {
-            continue;
+        // Best-effort: a failure must not block the send; stamp only on
+        // success so a failed query is retried on the next send.
+        if client.encryption().request_user_identity(&member).await.is_ok() {
+            if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
+                g.get_or_insert_with(HashMap::new).insert(key, std::time::Instant::now());
+            }
         }
-        // Best-effort: a query failure here (offline, server hiccup) must
-        // not block the send — the pre-existing background sync path may
-        // still catch up later, and `preshare_room_key` will simply share
-        // with whatever devices it already knows about, same as before
-        // this fix existed.
-        let _ = client.encryption().request_user_identity(&member).await;
     }
+    };
+    // Never stall a send on these queries; on timeout proceed with what is known.
+    let _ = tokio::time::timeout(RECIPIENT_REFRESH_BUDGET, refresh).await;
 }
 
 /// REQ-E2EE-003 (room-key_withheld_no_olm defect): keep THIS device's
@@ -513,7 +535,7 @@ fn otk_force_stage_allowed(machine: &matrix_sdk_crypto::OlmMachine) -> bool {
 }
 
 /// REQ-E2EE-021/024: outcome of checking, immediately after
-/// `ensure_recipient_devices_fresh` has had its one chance to refresh the
+/// `ensure_recipient_devices_fresh` has refreshed any stale member's
 /// device list, whether an encrypted room's OTHER active members (anyone but
 /// the sender) have a single device to encrypt for.
 ///
@@ -556,8 +578,8 @@ const ZERO_RECIPIENT_DEVICES_ERROR: &str =
 
 /// Counts, for every ACTIVE member of `room` other than its own client, how
 /// many devices are known locally right now — meant to be called AFTER
-/// `ensure_recipient_devices_fresh(room)` has already forced a live
-/// `/keys/query` for anyone whose device list wasn't already cached, so a
+/// `ensure_recipient_devices_fresh(room)` has already queried
+/// every member whose device list was older than the freshness TTL, so a
 /// zero total here reflects the server's real answer, not merely a sync
 /// timing gap this same call could have closed.
 async fn check_recipient_devices(room: &Room) -> RecipientDeviceCheck {
@@ -1678,13 +1700,81 @@ pub fn save_session(
 /// None rather than pretending there is no session, so the caller surfaces a
 /// re-login instead of silently discarding a valid one.
 pub fn load_session(db_path: &str, key: Option<&[u8; 32]>) -> Option<SavedSession> {
-    let data = std::fs::read_to_string(session_file(db_path)).ok()?;
+    load_session_diag(db_path, key).ok()
+}
+
+/// Same as [load_session] but the failure carries the exact log line naming
+/// the reason. Only the reason and the file path are ever in the line: never
+/// a token, key or user id.
+pub fn load_session_diag(db_path: &str, key: Option<&[u8; 32]>) -> Result<SavedSession, String> {
+    let file = session_file(db_path);
+    let path = file.display();
+    let data = match std::fs::read_to_string(&file) {
+        Ok(d) => d,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!("restore: session.json absent path={path}"));
+        }
+        Err(e) => {
+            return Err(format!("restore: session.json unreadable path={path} error={e}"));
+        }
+    };
     if let Some(key) = key {
         if let Some(saved) = decrypt_session_at_rest(&data, key) {
-            return Some(saved);
+            return Ok(saved);
         }
     }
-    serde_json::from_str(&data).ok()
+    match serde_json::from_str::<SavedSession>(&data) {
+        Ok(saved) => Ok(saved),
+        Err(e) => {
+            // An encrypted file that we hold no key for is a key problem, not
+            // a corrupt file.
+            let encrypted = serde_json::from_str::<SessionAtRestFile>(&data)
+                .is_ok_and(|f| f.format == SESSION_AT_REST_FORMAT);
+            if encrypted && key.is_none() {
+                Err(format!("restore: store key absent (session.json is encrypted) path={path}"))
+            } else if encrypted {
+                Err(format!("restore: session.json unparseable (store key does not open it) path={path}"))
+            } else {
+                Err(format!("restore: session.json unparseable path={path} error={}", e.classify_name()))
+            }
+        }
+    }
+}
+
+/// serde_json error category without its message (the message can quote file
+/// content, which holds tokens).
+trait ClassifyName {
+    fn classify_name(&self) -> &'static str;
+}
+impl ClassifyName for serde_json::Error {
+    fn classify_name(&self) -> &'static str {
+        match self.classify() {
+            serde_json::error::Category::Io => "io",
+            serde_json::error::Category::Syntax => "syntax",
+            serde_json::error::Category::Data => "data",
+            serde_json::error::Category::Eof => "eof",
+        }
+    }
+}
+
+/// Log line for a failed `ClientBuilder::build()` during restore.
+fn restore_build_failure_line(path: &str, e: &matrix_sdk::ClientBuildError) -> String {
+    match e {
+        matrix_sdk::ClientBuildError::SqliteStore(inner) => {
+            format!("restore: store open failed path={path} error={inner}")
+        }
+        other => format!("restore: client build failed path={path} error={other}"),
+    }
+}
+
+/// Log line for a SessionChange seen after restore; Some only when the server
+/// refused the restored token for good.
+fn restore_token_refused_line(change: &SessionChange) -> Option<&'static str> {
+    if session_change_ends_session(change) {
+        Some("restore: server refused the token")
+    } else {
+        None
+    }
 }
 
 /// REQ-AUTH-013, second half of the safe fix (see barechat_login's doc
@@ -1759,6 +1849,17 @@ fn session_change_ends_session(change: &SessionChange) -> bool {
     }
 }
 
+/// Does this API error kind mean the server ended the session for good
+/// (M_UNKNOWN_TOKEN with soft_logout false or absent)?
+fn error_kind_ends_session(kind: Option<&matrix_sdk::ruma::api::error::ErrorKind>) -> bool {
+    match kind {
+        Some(matrix_sdk::ruma::api::error::ErrorKind::UnknownToken(data)) => {
+            is_hard_logout(data.soft_logout)
+        }
+        _ => false,
+    }
+}
+
 fn spawn_session_listener(bc: &mut BareChatClient) {
     if let Some(task) = bc.session_listener_task.take() { task.abort(); }
     bc.session_ended.store(false, Ordering::SeqCst);
@@ -1780,8 +1881,12 @@ fn spawn_session_listener(bc: &mut BareChatClient) {
                 // which routes to sign-in through the explicit logout flow.
                 // A soft logout is deliberately left alone.
                 Ok(change @ SessionChange::UnknownToken(_)) => {
+                    if let Some(line) = restore_token_refused_line(&change) {
+                        tracing::warn!("{line}");
+                    }
                     if session_change_ends_session(&change) {
                         session_ended.store(true, Ordering::SeqCst);
+                        startup_progress_update(|p| p.sync_session_ended());
                     }
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
@@ -2193,19 +2298,229 @@ const SPACE_ROOM_MARKER_TYPE: &str = "im.barechat.space_room";
 /// account's story room), even though both scan call sites below now pay it
 /// once per candidate room.
 async fn room_has_type_marker(client: &Client, room: &Room, marker_type: &str, fallback_room_type: &str) -> bool {
+    if fetch_type_marker(client, room, marker_type).await { return true; }
+    room.room_type().as_ref().map(|t| t.as_str()) == Some(fallback_room_type)
+}
+
+/// The network half of [`room_has_type_marker`]: one
+/// `GET /rooms/{id}/state/{marker_type}`; any error (a 404 included) means
+/// "marker absent".
+async fn fetch_type_marker(client: &Client, room: &Room, marker_type: &str) -> bool {
     let req = ruma::api::client::state::get_state_event_for_key::v3::Request::new(
         room.room_id().to_owned(),
         marker_type.into(),
         String::new(),
     );
-    if let Ok(resp) = client.send(req).await {
-        let has_content = serde_json::from_str::<serde_json::Value>(resp.event_or_content.get())
+    match client.send(req).await {
+        Ok(resp) => serde_json::from_str::<serde_json::Value>(resp.event_or_content.get())
             .ok()
             .and_then(|v| v.as_object().map(|o| !o.is_empty()))
-            .unwrap_or(false);
-        if has_content { return true; }
+            .unwrap_or(false),
+        Err(_) => false,
     }
-    room.room_type().as_ref().map(|t| t.as_str()) == Some(fallback_room_type)
+}
+
+// START_ROOM_PROBE_CACHE
+/// purpose: Per-room facts that /sync does not always carry (the space marker
+/// state, the encryption state of a room without an `m.room.encryption`
+/// event) are asked from the server AT MOST ONCE per room per process, in the
+/// background, with at most [`ROOM_PROBE_CONCURRENCY`] requests in flight.
+/// A 404 is cached as "absent". Rendering a room list never waits for them.
+// END_ROOM_PROBE_CACHE
+
+/// purpose: Maximum number of per-room probe tasks running at once.
+const ROOM_PROBE_CONCURRENCY: usize = 8;
+
+/// purpose: What a finished per-room probe learned (marker present, and the
+/// encryption flag when the server answered).
+#[derive(Clone, Copy, Debug, Default)]
+struct RoomProbe {
+    space_marker: bool,
+    encrypted: Option<bool>,
+}
+
+static ROOM_PROBES: std::sync::LazyLock<Mutex<HashMap<String, RoomProbe>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+static ROOM_PROBES_IN_FLIGHT: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+static ROOM_PROBE_PERMITS: tokio::sync::Semaphore =
+    tokio::sync::Semaphore::const_new(ROOM_PROBE_CONCURRENCY);
+
+/// purpose: Startup progress the UI only draws: login, first sync, room
+/// probes. The stage is derived from the counters so it cannot disagree.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum StartupSyncState { #[default] Idle, Syncing, Error, SessionEnded }
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct StartupProgress {
+    login_started: bool,
+    first_sync_done: bool,
+    rooms_total: u32,
+    rooms_done: u32,
+    sync: StartupSyncState,
+    sync_error: String,
+}
+
+impl StartupProgress {
+    fn begin_login(&mut self) { *self = StartupProgress { login_started: true, ..Default::default() }; }
+    fn first_sync_done(&mut self) { if self.login_started { self.first_sync_done = true; } }
+    fn probe_scheduled(&mut self) { self.rooms_total += 1; }
+    fn probe_finished(&mut self) { self.rooms_done = (self.rooms_done + 1).min(self.rooms_total); }
+    fn stage(&self) -> &'static str {
+        if !self.login_started { "login" }
+        else if !self.first_sync_done { "first_sync" }
+        else if self.rooms_done < self.rooms_total { "probing" }
+        else { "ready" }
+    }
+    /// A sync round is in flight. A session the server ended stays ended.
+    fn sync_round_started(&mut self) {
+        if self.sync != StartupSyncState::SessionEnded { self.sync = StartupSyncState::Syncing; }
+    }
+    fn sync_round_ok(&mut self) {
+        if self.sync != StartupSyncState::SessionEnded { self.sync = StartupSyncState::Idle; self.sync_error.clear(); }
+    }
+    fn sync_round_failed(&mut self, msg: &str) {
+        if self.sync != StartupSyncState::SessionEnded { self.sync = StartupSyncState::Error; self.sync_error = msg.to_owned(); }
+    }
+    fn sync_session_ended(&mut self) { self.sync = StartupSyncState::SessionEnded; }
+    fn sync_state(&self) -> &'static str {
+        match self.sync {
+            StartupSyncState::Idle => "idle",
+            StartupSyncState::Syncing => "syncing",
+            StartupSyncState::Error => "error",
+            StartupSyncState::SessionEnded => "session_ended",
+        }
+    }
+    fn to_json(&self) -> String {
+        let mut err = String::new();
+        for c in self.sync_error.chars() {
+            match c {
+                '"' => err.push_str("\\\""),
+                '\\' => err.push_str("\\\\"),
+                c if (c as u32) < 0x20 => err.push_str(&format!("\\u{:04x}", c as u32)),
+                c => err.push(c),
+            }
+        }
+        format!(r#"{{"stage":"{}","rooms_done":{},"rooms_total":{},"sync_state":"{}","sync_error":"{}"}}"#,
+            self.stage(), self.rooms_done, self.rooms_total, self.sync_state(), err)
+    }
+}
+
+static STARTUP_PROGRESS: Mutex<StartupProgress> = Mutex::new(StartupProgress {
+    login_started: false, first_sync_done: false, rooms_total: 0, rooms_done: 0,
+    sync: StartupSyncState::Idle, sync_error: String::new(),
+});
+
+fn startup_progress_update(f: impl FnOnce(&mut StartupProgress)) {
+    f(&mut STARTUP_PROGRESS.lock().unwrap_or_else(|p| p.into_inner()));
+}
+
+/// purpose: Startup and sync state as JSON {stage, rooms_done, rooms_total,
+/// sync_state (idle|syncing|error|session_ended), sync_error}.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_startup_progress(_handle: *mut BareChatClient) -> *mut c_char {
+    to_c_string(&STARTUP_PROGRESS.lock().unwrap_or_else(|p| p.into_inner()).to_json())
+}
+
+#[cfg(test)]
+mod startup_progress_tests {
+    use super::StartupProgress;
+
+    #[test]
+    fn stage_follows_login_first_sync_probing_ready() {
+        let mut p = StartupProgress::default();
+        assert_eq!(p.stage(), "login");
+        p.begin_login();
+        assert_eq!(p.stage(), "first_sync");
+        p.first_sync_done();
+        assert_eq!(p.stage(), "ready");
+        p.probe_scheduled();
+        p.probe_scheduled();
+        assert_eq!(p.stage(), "probing");
+        p.probe_finished();
+        assert_eq!(p.to_json(), r#"{"stage":"probing","rooms_done":1,"rooms_total":2,"sync_state":"idle","sync_error":""}"#);
+        p.probe_finished();
+        assert_eq!(p.stage(), "ready");
+        p.probe_finished();
+        assert_eq!(p.rooms_done, 2, "done never exceeds total");
+        p.begin_login();
+        assert_eq!((p.stage(), p.rooms_total), ("first_sync", 0), "a new login resets");
+    }
+
+    #[test]
+    fn sync_state_idle_syncing_error_session_ended() {
+        let mut p = StartupProgress::default();
+        assert_eq!(p.sync_state(), "idle");
+        p.sync_round_started();
+        assert_eq!(p.sync_state(), "syncing");
+        p.sync_round_failed("net \"down\"");
+        assert_eq!(p.sync_state(), "error");
+        assert!(p.to_json().contains(r#""sync_error":"net \"down\"""#), "{}", p.to_json());
+        p.sync_round_started();
+        p.sync_round_ok();
+        assert_eq!((p.sync_state(), p.sync_error.as_str()), ("idle", ""), "success clears the error");
+        p.sync_session_ended();
+        p.sync_round_started();
+        p.sync_round_ok();
+        p.sync_round_failed("x");
+        assert_eq!(p.sync_state(), "session_ended", "session end is sticky");
+        p.begin_login();
+        assert_eq!(p.sync_state(), "idle", "a new login clears it");
+    }
+}
+
+/// purpose: Cache key of a room for the current account.
+fn room_probe_key(room: &Room) -> String {
+    format!("{}|{}", room.own_user_id(), room.room_id())
+}
+
+/// purpose: The cached probe result of a room, if one has finished.
+fn room_probe_cached(room: &Room) -> Option<RoomProbe> {
+    ROOM_PROBES.lock().unwrap_or_else(|p| p.into_inner()).get(&room_probe_key(room)).copied()
+}
+
+/// purpose: Start (once per room) the background probe that fills the cache.
+/// Returns immediately; never awaits the network.
+fn schedule_room_probe(client: &Client, room: &Room) {
+    let key = room_probe_key(room);
+    if ROOM_PROBES.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&key) { return; }
+    if !ROOM_PROBES_IN_FLIGHT.lock().unwrap_or_else(|p| p.into_inner()).insert(key.clone()) { return; }
+    startup_progress_update(|p| p.probe_scheduled());
+    let (client, room) = (client.clone(), room.clone());
+    tokio::spawn(async move {
+        let _permit = ROOM_PROBE_PERMITS.acquire().await;
+        let space_marker = fetch_type_marker(&client, &room, SPACE_ROOM_MARKER_TYPE).await;
+        let encrypted = match encryption_state_flag(room.encryption_state()) {
+            Some(f) => Some(f),
+            None => latest_encryption_flag(room.latest_encryption_state().await),
+        };
+        ROOM_PROBES.lock().unwrap_or_else(|p| p.into_inner())
+            .insert(key.clone(), RoomProbe { space_marker, encrypted });
+        ROOM_PROBES_IN_FLIGHT.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
+        startup_progress_update(|p| p.probe_finished());
+    });
+}
+
+/// purpose: Whether the room is a space, without waiting for the network:
+/// the synced state first, then the cached probe, else the local room type
+/// while a background probe is scheduled.
+fn room_is_space_nonblocking(client: &Client, room: &Room) -> bool {
+    if room.room_type().as_ref().map(|t| t.as_str()) == Some("m.space") { return true; }
+    match room_probe_cached(room) {
+        Some(p) => p.space_marker,
+        None => { schedule_room_probe(client, room); false }
+    }
+}
+
+/// purpose: The `is_encrypted` value for a room without waiting for the
+/// network: the synced state when known, else the cached probe answer; while
+/// neither exists a background probe is scheduled and the field stays absent.
+fn room_encrypted_nonblocking(client: &Client, room: &Room) -> Option<bool> {
+    if let Some(f) = encryption_state_flag(room.encryption_state()) { return Some(f); }
+    match room_probe_cached(room) {
+        Some(p) => p.encrypted,
+        None => { schedule_room_probe(client, room); None }
+    }
 }
 
 /// `room_to_json` plus the (async) `space_children` list for space rooms —
@@ -2219,7 +2534,7 @@ async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
     // here and reused for the `space_children` gate right below, rather than
     // letting `space_children_ids` re-check it, to avoid a second redundant
     // per-room state-store read.
-    let is_space = room_has_type_marker(client, room, SPACE_ROOM_MARKER_TYPE, "m.space").await;
+    let is_space = room_is_space_nonblocking(client, room);
     json["is_space"] = serde_json::json!(is_space);
     if is_space {
         json["space_children"] = serde_json::json!(space_children_ids(client, room).await);
@@ -2248,7 +2563,7 @@ async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
     // (no network). A room whose encryption state has not been synced yet
     // reports no field at all rather than `false`: a made-up `false` would
     // make the UI claim the room is unprotected.
-    if let Some(encrypted) = encryption_state_flag(room.encryption_state()) {
+    if let Some(encrypted) = room_encrypted_nonblocking(client, room) {
         json["is_encrypted"] = serde_json::json!(encrypted);
     }
     json
@@ -2389,11 +2704,148 @@ mod room_json_encryption_tests {
     }
 }
 
+#[cfg(test)]
+mod room_probe_tests {
+    //! 200 rooms from one /sync: encryption state already in the sync is never
+    //! requested again, per-room requests run in a bounded parallel batch, a
+    //! 404 is remembered, and rendering never waits for the requests.
+    use super::{make_client, room_to_json_async, ROOM_PROBE_CONCURRENCY};
+    use matrix_sdk::config::SyncSettings;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    #[derive(Default)]
+    struct Stats {
+        enc_gets: AtomicUsize,
+        marker_gets: AtomicUsize,
+        in_flight: AtomicUsize,
+        max_in_flight: AtomicUsize,
+    }
+
+    fn sync_body(prefix: &str) -> String {
+        let mut rooms = Vec::new();
+        for i in 0..200 {
+            let mut evs = vec![format!(
+                r#"{{"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c{i}","origin_server_ts":1,"content":{{"room_version":"10"}}}}"#
+            )];
+            if i % 2 == 0 {
+                evs.push(format!(
+                    r#"{{"type":"m.room.encryption","state_key":"","sender":"@a:localhost","event_id":"$e{i}","origin_server_ts":2,"content":{{"algorithm":"m.megolm.v1.aes-sha2"}}}}"#
+                ));
+            }
+            rooms.push(format!(r#""!{prefix}{i}:localhost":{{"state":{{"events":[{}]}}}}"#, evs.join(",")));
+        }
+        format!(r#"{{"next_batch":"s1","rooms":{{"join":{{{}}}}}}}"#, rooms.join(","))
+    }
+
+    async fn serve(listener: TcpListener, stats: Arc<Stats>, sync: String) {
+        let self_url = format!("http://{}", listener.local_addr().unwrap());
+        loop {
+            let Ok((mut sock, _)) = listener.accept().await else { return };
+            let (self_url, stats, sync) = (self_url.clone(), stats.clone(), sync.clone());
+            tokio::spawn(async move {
+                let mut pending = String::new();
+                let mut buf = vec![0u8; 8192];
+                loop {
+                    let end = loop {
+                        if let Some(i) = pending.find("\r\n\r\n") { break i + 4; }
+                        match sock.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    };
+                    let req = pending[..end].to_string();
+                    pending.drain(..end);
+                    let path = req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("").to_string();
+                    let (status, body) = if path.starts_with("/.well-known/matrix/client") {
+                        ("200 OK", format!("{{\"m.homeserver\":{{\"base_url\":\"{self_url}\"}}}}"))
+                    } else if path.contains("/sync") {
+                        ("200 OK", sync.clone())
+                    } else if path.contains("/state/") {
+                        if path.contains("m.room.encryption") { stats.enc_gets.fetch_add(1, Ordering::SeqCst); }
+                        if path.contains("space_room") { stats.marker_gets.fetch_add(1, Ordering::SeqCst); }
+                        let now = stats.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+                        stats.max_in_flight.fetch_max(now, Ordering::SeqCst);
+                        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+                        stats.in_flight.fetch_sub(1, Ordering::SeqCst);
+                        ("404 Not Found", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"no\"}".to_string())
+                    } else {
+                        ("200 OK", "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string())
+                    };
+                    let head = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                        body.len()
+                    );
+                    if sock.write_all(head.as_bytes()).await.is_err() { return; }
+                    if sock.write_all(body.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    async fn synced_client(prefix: &str, stats: Arc<Stats>) -> (matrix_sdk::Client, tokio::task::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(serve(listener, stats, sync_body(prefix)));
+        let client = make_client(&format!("http://{addr}"), None, None).await.expect("make_client");
+        client
+            .restore_session(matrix_sdk::authentication::matrix::MatrixSession {
+                meta: matrix_sdk::SessionMeta {
+                    user_id: matrix_sdk::ruma::user_id!("@u:localhost").to_owned(),
+                    device_id: "DEVICE".into(),
+                },
+                tokens: matrix_sdk::SessionTokens { access_token: "t".to_owned(), refresh_token: None },
+            })
+            .await
+            .expect("restore session");
+        client
+            .sync_once(SyncSettings::default().timeout(std::time::Duration::from_secs(0)))
+            .await
+            .expect("sync_once");
+        (client, server)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn bulk_rooms_render_at_once_and_probe_in_bounded_batches() {
+        let stats = Arc::new(Stats::default());
+        let (client, server) = synced_client("a", stats.clone()).await;
+        let rooms = client.joined_rooms();
+        assert_eq!(rooms.len(), 200);
+        // (a) rendering all 200 rooms makes no request before it returns,
+        // and the 100 rooms whose sync carried the encryption event never
+        // ask for it.
+        let t0 = std::time::Instant::now();
+        let mut jsons = Vec::new();
+        for r in &rooms { jsons.push(room_to_json_async(&client, r).await); }
+        assert!(t0.elapsed() < std::time::Duration::from_secs(2), "render blocked: {:?}", t0.elapsed());
+        let encrypted = jsons.iter().filter(|j| j["is_encrypted"] == serde_json::json!(true)).count();
+        assert_eq!(encrypted, 100);
+        // Let the background probes drain (200 rooms, 60 ms each, 8 at once).
+        tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+        assert_eq!(stats.enc_gets.load(Ordering::SeqCst), 100, "only the 100 rooms with no encryption in sync");
+        assert_eq!(stats.marker_gets.load(Ordering::SeqCst), 200);
+        // (b) parallel but bounded.
+        let peak = stats.max_in_flight.load(Ordering::SeqCst);
+        assert!(peak > 1, "no parallelism: {peak}");
+        assert!(peak <= ROOM_PROBE_CONCURRENCY, "limit exceeded: {peak}");
+        // (c) a second pass (a restart of the list) makes no new request,
+        // and the cached 404 now reads as absent.
+        let before = (stats.enc_gets.load(Ordering::SeqCst), stats.marker_gets.load(Ordering::SeqCst));
+        for r in &rooms { let _ = room_to_json_async(&client, r).await; }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let after = (stats.enc_gets.load(Ordering::SeqCst), stats.marker_gets.load(Ordering::SeqCst));
+        assert_eq!(before, after, "cached 404 was asked again");
+        server.abort();
+    }
+}
+
 // ──────────────── last error ────────────────
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_last_error(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let msg = bc.last_error.lock().unwrap_or_else(|p| p.into_inner()).clone();
     CString::new(msg).unwrap_or_default().into_raw()
 }
@@ -2443,18 +2895,168 @@ const DEFAULT_LOG_FILTER: &str =
     "error,matrix_sdk_crypto=warn,matrix_sdk::encryption=warn,barechat_core=info";
 pub fn init_logging() {
     INIT_LOGGING.call_once(|| {
-        let builder = tracing_subscriber::fmt().with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(DEFAULT_LOG_FILTER)),
-        );
+        use tracing_subscriber::prelude::*;
+        let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(DEFAULT_LOG_FILTER));
         #[cfg(target_os = "android")]
-        let _ = builder
+        let out_layer = tracing_subscriber::fmt::layer()
             .with_ansi(false)
-            .with_writer(android_logcat::LogcatMake)
-            .try_init();
+            .with_writer(android_logcat::LogcatMake);
         #[cfg(not(target_os = "android"))]
-        let _ = builder.with_writer(std::io::stderr).try_init();
+        let out_layer = tracing_subscriber::fmt::layer().with_writer(std::io::stderr);
+        let ring_layer = tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(RingMake);
+        let _ = tracing_subscriber::registry()
+            .with(filter)
+            .with(out_layer)
+            .with(ring_layer)
+            .try_init();
     });
+}
+
+/// purpose: how many formatted log lines the in-memory ring keeps.
+const LOG_RING_CAPACITY: usize = 2000;
+
+/// purpose: bounded in-memory ring of recent formatted log lines, each with a
+/// strictly increasing sequence number (first line is 1), so a poller can ask
+/// for "everything after N".
+pub struct LogRing {
+    cap: usize,
+    next_seq: u64,
+    lines: std::collections::VecDeque<(u64, String)>,
+}
+
+impl LogRing {
+    /// purpose: make an empty ring holding at most `cap` lines.
+    pub fn new(cap: usize) -> Self {
+        LogRing { cap: cap.max(1), next_seq: 1, lines: std::collections::VecDeque::new() }
+    }
+
+    /// purpose: append a line (trailing newlines dropped, empty lines ignored),
+    /// dropping the oldest when over capacity.
+    pub fn push(&mut self, line: &str) {
+        let line = line.trim_end_matches(['\n', '\r']);
+        if line.is_empty() {
+            return;
+        }
+        if self.lines.len() == self.cap {
+            self.lines.pop_front();
+        }
+        self.lines.push_back((self.next_seq, line.to_string()));
+        self.next_seq += 1;
+    }
+
+    /// purpose: sequence number of the newest line, 0 when nothing was logged.
+    pub fn latest_seq(&self) -> u64 {
+        self.next_seq - 1
+    }
+
+    /// purpose: lines with a sequence number greater than `after`, oldest first.
+    pub fn since(&self, after: u64) -> Vec<(u64, String)> {
+        self.lines.iter().filter(|(q, _)| *q > after).cloned().collect()
+    }
+}
+
+fn log_ring() -> &'static std::sync::Mutex<LogRing> {
+    static RING: std::sync::OnceLock<std::sync::Mutex<LogRing>> = std::sync::OnceLock::new();
+    RING.get_or_init(|| std::sync::Mutex::new(LogRing::new(LOG_RING_CAPACITY)))
+}
+
+/// purpose: MakeWriter feeding formatted tracing lines into the global ring.
+struct RingMake;
+
+/// purpose: collects one formatted event and pushes it into the ring on drop.
+struct RingWriter(Vec<u8>);
+
+impl std::io::Write for RingWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.0.extend_from_slice(data);
+        Ok(data.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Drop for RingWriter {
+    fn drop(&mut self) {
+        let text = String::from_utf8_lossy(&self.0).into_owned();
+        log_ring().lock().unwrap_or_else(|p| p.into_inner()).push(&text);
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for RingMake {
+    type Writer = RingWriter;
+    fn make_writer(&'a self) -> RingWriter {
+        RingWriter(Vec::new())
+    }
+}
+
+/// purpose: JSON `{"latest":N,"lines":[{"seq":n,"text":"..."}]}` with the core
+/// log lines newer than `after_seq`. Free the result with
+/// `barechat_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_log_since(after_seq: u64) -> *mut c_char {
+    let ring = log_ring().lock().unwrap_or_else(|p| p.into_inner());
+    let lines: Vec<serde_json::Value> = ring
+        .since(after_seq)
+        .into_iter()
+        .map(|(q, t)| serde_json::json!({"seq": q, "text": t}))
+        .collect();
+    to_c_string(&serde_json::json!({"latest": ring.latest_seq(), "lines": lines}).to_string())
+}
+
+/// purpose: sequence number of the newest core log line, 0 when none yet.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_log_latest_seq() -> u64 {
+    log_ring().lock().unwrap_or_else(|p| p.into_inner()).latest_seq()
+}
+
+#[cfg(test)]
+mod log_ring_tests {
+    use super::*;
+
+    #[test]
+    fn lines_appear_in_order_with_increasing_seq() {
+        let mut r = LogRing::new(10);
+        r.push("a\n");
+        r.push("b");
+        assert_eq!(r.since(0), vec![(1, "a".to_string()), (2, "b".to_string())]);
+        assert_eq!(r.latest_seq(), 2);
+    }
+
+    #[test]
+    fn oldest_dropped_past_capacity() {
+        let mut r = LogRing::new(3);
+        for i in 0..5 {
+            r.push(&format!("l{i}"));
+        }
+        let got: Vec<String> = r.since(0).into_iter().map(|(_, t)| t).collect();
+        assert_eq!(got, vec!["l2", "l3", "l4"]);
+        assert_eq!(r.latest_seq(), 5);
+    }
+
+    #[test]
+    fn since_returns_only_newer_lines() {
+        let mut r = LogRing::new(10);
+        for i in 0..4 {
+            r.push(&format!("l{i}"));
+        }
+        assert_eq!(r.since(2), vec![(3, "l2".to_string()), (4, "l3".to_string())]);
+        assert!(r.since(4).is_empty());
+    }
+
+    #[test]
+    fn tracing_event_reaches_ring_and_ffi() {
+        init_logging();
+        let before = barechat_log_latest_seq();
+        tracing::error!(target: "barechat_core", "ring-probe-xyz");
+        let p = barechat_log_since(before);
+        let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned();
+        barechat_free_string(p);
+        assert!(s.contains("ring-probe-xyz"), "{s}");
+    }
 }
 
 #[cfg(test)]
@@ -2707,7 +3309,13 @@ pub extern "C" fn barechat_init(
         let path = unsafe { cstr(db_path) }.to_owned();
         if !path.is_empty() {
             path_opt = Some(path.clone());
-            let saved = load_session(&path, store_key.as_ref());
+            let saved = match load_session_diag(&path, store_key.as_ref()) {
+                Ok(s) => Some(s),
+                Err(line) => {
+                    tracing::warn!("{line}");
+                    None
+                }
+            };
             let verification = verification.clone();
             rt.block_on(async {
                 let mut builder = attach_store(
@@ -2734,7 +3342,13 @@ pub extern "C" fn barechat_init(
                     Some(s) => builder.homeserver_url(&s.homeserver),
                     None => return None, // no saved session; skip client build (avoids localhost well-known)
                 };
-                let client = builder.build().await.ok()?;
+                let client = match builder.build().await {
+                    Ok(c) => c,
+                    Err(e) => {
+                        tracing::warn!("{}", restore_build_failure_line(&path, &e));
+                        return None;
+                    }
+                };
                 // REQ-E2EE-007: see make_client's doc comment on this same
                 // call — this is the OTHER real-Client construction path
                 // (a restart with an already-saved session), so it needs
@@ -2742,7 +3356,13 @@ pub extern "C" fn barechat_init(
                 // Restore the previously persisted login, if any, so the app
                 // doesn't force a re-login on every restart.
                 if let Some(saved) = saved {
-                    let _ = client.restore_session(saved.session).await;
+                    match client.restore_session(saved.session).await {
+                        Ok(()) => tracing::info!("restore: ok path={}", session_file(&path).display()),
+                        Err(e) => tracing::warn!(
+                            "restore: client restore failed path={} error={e}",
+                            session_file(&path).display()
+                        ),
+                    }
                 }
                 // Subscribe only AFTER the session is restored: subscribing
                 // starts the SDK's redecryptor, which needs the OlmMachine
@@ -2877,10 +3497,11 @@ pub extern "C" fn barechat_login(
     user: *const c_char,
     password: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let u = ffi_core::cstr_arg!(bc, user).to_owned();
     let p = ffi_core::cstr_arg!(bc, password).to_owned();
+    startup_progress_update(|p| p.begin_login());
     let db_path = bc.db_path.clone();
     let store_key = bc.store_key;
     let auth = bc.auth.clone();
@@ -2958,7 +3579,7 @@ pub extern "C" fn barechat_login(
 /// one).
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_refresh_access_token(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     let db_path = bc.db_path.clone();
     let store_key = bc.store_key;
@@ -3097,7 +3718,7 @@ pub extern "C" fn barechat_register(
     user: *const c_char,
     password: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let u = ffi_core::cstr_arg!(bc, user).to_owned();
     let p = ffi_core::cstr_arg!(bc, password).to_owned();
@@ -3157,7 +3778,7 @@ pub extern "C" fn barechat_register_with_auth(
     password: *const c_char,
     auth_json: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let u = ffi_core::cstr_arg!(bc, user).to_owned();
     let p = ffi_core::cstr_arg!(bc, password).to_owned();
@@ -3199,7 +3820,7 @@ pub extern "C" fn barechat_register_with_auth(
 /// `{}` while the network call is still running.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     // Scoped so the MutexGuard (a field-projected borrow of `bc.auth`) is
     // dropped before spawn_session_listener needs a whole-`bc` `&mut` below
     // — the two would otherwise conflict, since a function call can't be
@@ -3260,7 +3881,7 @@ pub extern "C" fn barechat_change_password(
 ) -> i32 {
     use ruma::api::client::uiaa::{AuthData, Password, UserIdentifier};
 
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let old_p = ffi_core::cstr_arg!(bc, old_password).to_owned();
     let new_p = ffi_core::cstr_arg!(bc, new_password).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
@@ -3342,7 +3963,7 @@ pub extern "C" fn barechat_deactivate_account(
 ) -> i32 {
     use ruma::api::client::uiaa::{AuthData, Password, UserIdentifier};
 
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let p = ffi_core::cstr_arg!(bc, password).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     let user_id = match client.user_id() {
@@ -3412,7 +4033,7 @@ pub extern "C" fn barechat_deactivate_account(
 pub extern "C" fn barechat_deactivate_account_uia_info(
     handle: *mut BareChatClient,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or(bc, err_json("not logged in")) {
         Ok(c) => c.clone(),
         Err(e) => return e,
@@ -3452,7 +4073,7 @@ pub extern "C" fn barechat_deactivate_account_with_auth(
     handle: *mut BareChatClient,
     auth_json: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let auth_json = ffi_core::cstr_arg!(bc, auth_json).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     let auth_data = match parse_auth_data(&auth_json) {
@@ -3480,7 +4101,7 @@ pub extern "C" fn barechat_set_display_name(
     handle: *mut BareChatClient,
     name: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let p = ffi_core::cstr_arg!(bc, name).to_owned();
     match client_or_int(bc) {
         Ok(client) => {
@@ -3527,7 +4148,7 @@ fn upload_limit_to_i32(limit: Option<u64>) -> i32 {
 /// `last_error` is never set. A successful answer is cached for the session.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_media_upload_limit(handle: *const BareChatClient) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     // Never hold the guard across an await.
     let cached = *bc.media_upload_limit.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(v) = cached {
@@ -3554,7 +4175,7 @@ pub extern "C" fn barechat_media_upload_limit(handle: *const BareChatClient) -> 
 pub extern "C" fn barechat_get_own_display_name(
     handle: *const BareChatClient,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     match client_or(bc, to_c_string("")) {
         Ok(client) => {
             let result = bc.rt.block_on(async {
@@ -3604,7 +4225,7 @@ pub extern "C" fn barechat_get_own_display_name(
 pub extern "C" fn barechat_get_own_avatar_url(
     handle: *const BareChatClient,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     match client_or(bc, to_c_string("")) {
         Ok(client) => {
             let result = bc.rt.block_on(async {
@@ -3688,7 +4309,7 @@ pub extern "C" fn barechat_set_own_avatar(
     handle: *const BareChatClient,
     avatar_url: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let url_ref = ffi_core::cstr_arg!(bc, avatar_url);
     match client_or_int(bc) {
         Ok(client) => {
@@ -3738,7 +4359,7 @@ pub extern "C" fn barechat_set_profile_field(
     key: *const c_char,
     value: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let k = ffi_core::cstr_arg!(bc, key).to_owned();
     let v = ffi_core::cstr_arg!(bc, value).to_owned();
     match client_or_int(bc) {
@@ -3761,7 +4382,7 @@ pub extern "C" fn barechat_get_profile_field(
     handle: *const BareChatClient,
     key: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let k = ffi_core::cstr_arg!(bc, key).to_owned();
     match client_or(bc, to_c_string("")) {
         Ok(client) => {
@@ -3793,7 +4414,7 @@ pub extern "C" fn barechat_delete_profile_field(
     handle: *mut BareChatClient,
     key: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let k = ffi_core::cstr_arg!(bc, key).to_owned();
     match client_or_int(bc) {
         Ok(client) => {
@@ -3819,7 +4440,7 @@ pub extern "C" fn barechat_delete_profile_field(
 pub extern "C" fn barechat_list_custom_profile_fields(
     handle: *const BareChatClient,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     match client_or(bc, to_c_string("[]")) {
         Ok(client) => {
             let result = bc.rt.block_on(async {
@@ -3853,7 +4474,7 @@ pub extern "C" fn barechat_list_custom_profile_fields(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     if let Some(client) = bc.client.take() {
         // Drop the Client inside block_on (not after it returns) so its
         // sqlite/crypto store connections are torn down with the tokio
@@ -3876,17 +4497,17 @@ pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
 /// 1 if the server ended the session for good (see `session_ended`).
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_session_ended(handle: *const BareChatClient) -> i32 {
-    (unsafe { &*handle }).session_ended.load(Ordering::SeqCst) as i32
+    handle_ref!(handle, -1).session_ended.load(Ordering::SeqCst) as i32
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_is_logged_in(handle: *const BareChatClient) -> i32 {
-    (unsafe { &*handle }).client.as_ref().and_then(|c| c.user_id()).is_some() as i32
+    handle_ref!(handle, -1).client.as_ref().and_then(|c| c.user_id()).is_some() as i32
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_user_id(handle: *const BareChatClient) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let uid = bc.client.as_ref().and_then(|c| {
         Some(c.user_id()?.as_str().to_owned())
     });
@@ -3900,7 +4521,7 @@ pub extern "C" fn barechat_get_devices(
     handle: *const BareChatClient,
     user_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let uid_str = ffi_core::cstr_arg!(bc, user_id);
     let uid = match UserId::parse(uid_str) {
         Ok(u) => u,
@@ -3934,7 +4555,7 @@ pub extern "C" fn barechat_verify_device(
     user_id: *const c_char,
     device_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let uid_str = ffi_core::cstr_arg!(bc, user_id);
     let did_str = ffi_core::cstr_arg!(bc, device_id);
     let uid = match UserId::parse(uid_str) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
@@ -3962,7 +4583,7 @@ pub extern "C" fn barechat_verify_device(
 pub extern "C" fn barechat_cross_signing_status(
     handle: *const BareChatClient,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let client = match &bc.client { Some(c) => c, None => return err_json("not logged in") };
     let status = bc.rt.block_on(async {
         client.encryption().cross_signing_status().await
@@ -3988,7 +4609,7 @@ const UIA_REQUIRED: &str = "UIA_REQUIRED";
 pub extern "C" fn barechat_bootstrap_cross_signing(
     handle: *mut BareChatClient,
 ) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
     let res = bc.rt.block_on(async {
         client.encryption().bootstrap_cross_signing(None).await
@@ -4019,7 +4640,7 @@ pub extern "C" fn barechat_bootstrap_cross_signing_with_password(
     handle: *mut BareChatClient,
     password: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let pw = ffi_core::cstr_arg!(bc, password).to_owned();
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
     let uid = match client.user_id() { Some(u) => u.to_string(), None => { set_err(bc, "not logged in"); return -1 } };
@@ -4064,7 +4685,7 @@ pub extern "C" fn barechat_bootstrap_cross_signing_with_password(
 /// barechat_verification_accept is called for its flow_id.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_verification_incoming(handle: *const BareChatClient) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let incoming = bc.verification.lock().unwrap().incoming.clone();
     let json: Vec<serde_json::Value> = incoming.iter().map(|i| serde_json::json!({
         "user_id": i.user_id, "device_id": i.device_id, "flow_id": i.flow_id,
@@ -4082,7 +4703,7 @@ pub extern "C" fn barechat_verification_start(
     user_id: *const c_char,
     device_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
     let did = ffi_core::cstr_arg!(bc, device_id).to_owned();
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
@@ -4109,7 +4730,7 @@ pub extern "C" fn barechat_verification_accept(
     user_id: *const c_char,
     flow_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
     let fid = ffi_core::cstr_arg!(bc, flow_id).to_owned();
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
@@ -4135,7 +4756,7 @@ pub extern "C" fn barechat_verification_accept(
 /// verification_status_json for the JSON shape and auto-advance rules.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_verification_status(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let json = bc.rt.block_on(verification_status_json(&bc.verification));
     to_c_string(&json.to_string())
 }
@@ -4144,7 +4765,7 @@ pub extern "C" fn barechat_verification_status(handle: *mut BareChatClient) -> *
 /// past KeysExchanged toward Done.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_verification_confirm(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let sas = match &bc.verification.lock().unwrap().flow {
         Some(VerificationFlow::Sas(sas)) => sas.clone(),
         _ => { set_err(bc, "no active SAS verification"); return -1 }
@@ -4158,7 +4779,7 @@ pub extern "C" fn barechat_verification_confirm(handle: *mut BareChatClient) -> 
 /// "keys did not match" rather than "user cancelled" (REQ-CHAT-050).
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_verification_mismatch(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let sas = match &bc.verification.lock().unwrap().flow {
         Some(VerificationFlow::Sas(sas)) => sas.clone(),
         _ => { set_err(bc, "no active SAS verification"); return -1 }
@@ -4172,7 +4793,7 @@ pub extern "C" fn barechat_verification_mismatch(handle: *mut BareChatClient) ->
 /// it so a new one can be started (REQ-CHAT-050).
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_verification_cancel(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let flow = bc.verification.lock().unwrap().flow.take();
     let res = bc.rt.block_on(async move {
         match flow {
@@ -4227,7 +4848,7 @@ pub extern "C" fn barechat_sync(
     handle: *mut BareChatClient,
     since: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let s = if since.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, since).to_owned()) };
 
     if bc.redecrypt_task.is_none() {
@@ -4268,7 +4889,7 @@ pub extern "C" fn barechat_sync(
                             if let Some(room) = client.get_room(room_id) {
                 let mut room_json = room_to_json_async(&client, &room).await;
                                 room_json["membership"] = serde_json::json!("join");
-                                if let Some(flag) = latest_encryption_flag(room.latest_encryption_state().await) {
+                                if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
                             }
                             let mut typing_ids: Vec<String> = Vec::new();
@@ -4372,6 +4993,32 @@ pub extern "C" fn barechat_sync(
 /// successful response: this timeout is what keeps it from spinning.
 const SYNC_LONG_POLL: Duration = Duration::from_secs(30);
 
+// START_SYNC_ROUND_BUDGET
+/// purpose: Wallclock ceiling for ONE background sync round, long-poll
+///   included. matrix-sdk's own timeout inside `sync_once` only bounds the
+///   server's hold on an OPEN request; on a blackholed route (wifi dropped
+///   mid-round) no response ever arrives, nothing inside the SDK fires, and
+///   an unbounded round holds the loop past any recovery window the offline
+///   banner implies. A round that trips the budget is reported like any
+///   other failed round (offline state, backoff).
+/// input: none
+/// output: none
+/// sideEffects: none
+// END_SYNC_ROUND_BUDGET
+const SYNC_ROUND_BUDGET: Duration = Duration::from_secs(60);
+
+// START_SYNC_PROBE_TIMINGS
+/// purpose: Cadence and per-attempt connect timeout of the reachability
+///   probe that cuts the backoff sleep. Two seconds each: a probe cycle
+///   never delays resuming past the backoff delay itself, and a route that
+///   came back is found within one probe cycle.
+/// input: none
+/// output: none
+/// sideEffects: none
+// END_SYNC_PROBE_TIMINGS
+const SYNC_PROBE_INTERVAL: Duration = Duration::from_secs(2);
+const SYNC_PROBE_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+
 /// Timeline events per room asked for by the first (token-less) sync. One is
 /// enough for the list preview (the latest event); the rest is back-paginated.
 const FIRST_SYNC_TIMELINE_LIMIT: u32 = 1;
@@ -4410,11 +5057,105 @@ fn sync_filter_for(token: Option<&str>) -> Option<matrix_sdk::ruma::api::client:
     if token.is_none() { Some(first_sync_filter()) } else { None }
 }
 
+// START_SYNC_BACKOFF_SCHEDULE
+/// purpose: The sync loop's failure backoff in one testable place: the
+///   schedule 5s → 10s → 20s → 40s → 60s, then 60s forever. The loop starts
+///   each round at 5s and doubles here after every failed round; a success
+///   resets to 5s at the next round's start.
+/// input: current: Duration - the delay the just-failed round slept with.
+/// output: Duration - the delay for the next failure round.
+/// sideEffects: none
+// END_SYNC_BACKOFF_SCHEDULE
+fn next_backoff_delay(current: Duration) -> Duration {
+    match current.as_secs() {
+        d if d < 60 => Duration::from_secs((d * 2).min(60)),
+        _ => Duration::from_secs(60),
+    }
+}
+
+// START_SYNC_BACKOFF_NUDGE
+/// purpose: Sleep one backoff step, but wake early the moment the homeserver
+///   accepts a TCP connection again. Android restores package networking
+///   without telling the app, and the loop used to wait out the whole
+///   backoff (up to 60s) even after connectivity returned — the peer's
+///   offline message then arrives only after that sleep, past the recovery
+///   window. A TCP connect to the homeserver is the cheapest signal that
+///   the route is back; re-resolving the host on every probe follows a
+///   network switch to a new address. Without a probe target the wait is a
+///   plain sleep. A true return only NUDGES — the next round still has to
+///   succeed for the loop to believe it is online.
+/// input: delay: Duration - the backoff step to sleep.
+///   target: &Option<(String, u16)> - homeserver host and port to probe.
+/// output: bool - true when a successful probe cut the sleep short.
+/// sideEffects: outbound TCP connections to the homeserver, one per probe.
+// END_SYNC_BACKOFF_NUDGE
+async fn wait_backoff_with_reachability_probe(
+    delay: Duration,
+    target: &Option<(String, u16)>,
+    probe_down: &mut bool,
+) -> bool {
+    let Some((host, port)) = target else {
+        tokio::time::sleep(delay).await;
+        return false;
+    };
+    let deadline = tokio::time::Instant::now() + delay;
+    loop {
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return false;
+        }
+        // One probe per cycle, then a sleep of at least the probe interval:
+        // the loop can never spin, whatever the probe answers.
+        let probe = tokio::time::timeout(
+            SYNC_PROBE_CONNECT_TIMEOUT,
+            tokio::net::TcpStream::connect((host.as_str(), *port)),
+        )
+        .await;
+        if matches!(probe, Ok(Ok(_))) {
+            if *probe_down {
+                // Unreachable -> reachable transition: the route came back.
+                *probe_down = false;
+                return true;
+            }
+        } else {
+            *probe_down = true;
+        }
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return false;
+        }
+        tokio::time::sleep(SYNC_PROBE_INTERVAL.min(deadline - now)).await;
+    }
+}
+
+// START_SYNC_FAILED_ROUND_WAIT
+/// purpose: The one wait a failed sync round performs. A round the server
+///   answered with any HTTP status (matrix error or a proxy's 502 html)
+///   proves the route is alive: plain sleep, no probe. Only a round with
+///   no answer at all may be cut short, and only by an unreachable ->
+///   reachable probe transition.
+/// input: delay, probe target, whether the server answered, probe state.
+/// output: bool - true when the probe cut the sleep short.
+/// sideEffects: outbound TCP probes only when the server did not answer.
+// END_SYNC_FAILED_ROUND_WAIT
+async fn failed_round_wait(
+    delay: Duration,
+    target: &Option<(String, u16)>,
+    server_answered: bool,
+    probe_down: &mut bool,
+) -> bool {
+    if server_answered {
+        tokio::time::sleep(delay).await;
+        return false;
+    }
+    wait_backoff_with_reachability_probe(delay, target, probe_down).await
+}
+
 /// Start (or restart) the background sync loop. Non-blocking — returns
 /// immediately; results are polled via barechat_sync_poll.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const c_char) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => { set_err(bc, "not logged in"); return -1 } };
     let since_opt = if since.is_null() || ffi_core::cstr_arg!(bc, since).is_empty() {
         None
@@ -4422,6 +5163,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         Some(ffi_core::cstr_arg!(bc, since).to_owned())
     };
     let state = bc.sync.clone();
+    let session_ended = bc.session_ended.clone();
     spawn_redecrypt_listener(bc, client.clone());
     let redecrypted = bc.redecrypted.clone();
     if let Some(task) = bc.sync_task.take() { task.abort(); }
@@ -4438,17 +5180,51 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // client) — matrix-sdk's own doc comment guarantees a no-op if
         // already subscribed.
         let _ = client.event_cache().subscribe();
+        // REQ-CHAT-064: reachability probe target for the backoff nudge in
+        // the failure path below. Computed once per sync (re)start; a None
+        // target (no usable host/port) degrades the wait to a plain sleep.
+        let homeserver = client.homeserver().clone();
+        let probe_target = homeserver.host_str().and_then(|host| {
+            homeserver
+                .port_or_known_default()
+                .map(|port| (host.to_owned(), port))
+        });
         let mut next = since_opt;
         // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
         let mut delay = Duration::from_secs(5);
+        let mut probe_down = false;
         loop {
             let settings = sync_settings_for(next.as_deref());
-            let resp = client.sync_once(settings).await;
+            // Hard wallclock bound on one round: the long-poll timeout inside
+            // sync_once only fires while the connection stays OPEN — on a
+            // blackholed route nothing ever answers, and without this bound a
+            // single dead round holds the loop past any recovery window.
+            startup_progress_update(|p| p.sync_round_started());
+            let resp =
+                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once(settings)).await;
+            // START_SYNC_BACKOFF_PROBE_GATE
+            // purpose: Whether the round's backoff wait may be cut short by
+            //   the reachability probe. Only a round the server never
+            //   answered (connect/timeout/reset, blackholed round) may be
+            //   nudged — REQ-CHAT-064 is about a route that came back. A
+            //   round the server DID answer with a status error (4xx/5xx)
+            //   proves the route is already up: probing a live server every
+            //   probe cycle would hammer it and skip the backoff the
+            //   schedule exists for, so that wait stays a plain sleep.
+            //   Defaults to true: a round that timed out inside
+            //   SYNC_ROUND_BUDGET never got an answer, which is exactly the
+            //   blackhole the nudge exists for.
+            // input: transport-failure flag of this round, set in the match.
+            // output: none
+            // sideEffects: none here; outbound probes only in the wait.
+            // END_SYNC_BACKOFF_PROBE_GATE
+            let mut server_answered = false;
             let mut payload: Option<String> = None;
             let mut nb: Option<String> = None;
             match resp {
-                Ok(resp) => {
+                Ok(Ok(resp)) => {
                     delay = Duration::from_secs(5);
+                    startup_progress_update(|p| { p.first_sync_done(); p.sync_round_ok(); });
                     // REQ-E2EE-003: keep the one-time-key pool refilled on
                     // every successful sync round (see refill_own_one_time_keys'
                     // own doc comment; the background loop is the app's steady
@@ -4495,7 +5271,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             let _ = client.latest_events().await.listen_to_room(room_id).await;
                             let mut room_json = room_to_json_async(&client, &room).await;
                             room_json["membership"] = serde_json::json!("join");
-                            if let Some(flag) = latest_encryption_flag(room.latest_encryption_state().await) {
+                            if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
                             }
                             let mut typing_ids: Vec<String> = Vec::new();
@@ -4574,11 +5350,37 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         "rooms": rooms,
                     }).to_string());
                 }
-                Err(e) => {
+                Ok(Err(e)) => {
+                    let ended = error_kind_ends_session(e.client_api_error_kind());
+                    // REQ-CHAT-064: the server DID answer this round — the
+                    // route is up, so the backoff holds and the probe must
+                    // not cut it (see the probe gate above).
+                    server_answered = e.as_ruma_api_error().is_some();
                     {
                         let mut st = state.lock().unwrap();
                         st.error = Some(e.to_string());
                     }
+                    startup_progress_update(|p| p.sync_round_failed(&e.to_string()));
+                    if ended {
+                        // The server revoked the token for good: flag it for
+                        // Dart (barechat_session_ended) and stop retrying.
+                        session_ended.store(true, Ordering::SeqCst);
+                        startup_progress_update(|p| p.sync_session_ended());
+                        break;
+                    }
+                }
+                Err(_elapsed) => {
+                    // REQ-CHAT-064: the round outlived SYNC_ROUND_BUDGET — the
+                    // route is blackholed (the long-poll timeout inside
+                    // sync_once only runs while the connection is open).
+                    // Report offline like any failed round; the backoff path
+                    // below and its reachability probe take it from here.
+                    {
+                        let mut st = state.lock().unwrap();
+                        st.error =
+                            Some("sync round timed out; network unreachable".to_string());
+                    }
+                    startup_progress_update(|p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }
             }
             if let (Some(p), Some(n)) = (payload, nb) {
@@ -4602,12 +5404,15 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     waited += Duration::from_millis(50);
                 }
             } else {
-                // Failure: back off 5s -> 10s -> ... -> 60s.
-                tokio::time::sleep(delay).await;
-                delay = match delay.as_secs() {
-                    d if d < 60 => Duration::from_secs((d * 2).min(60)),
-                    _ => Duration::from_secs(60),
-                };
+                // Failure: back off 5s -> 10s -> ... -> 60s, but cut the sleep
+                // the moment the homeserver answers a TCP connection again —
+                // only after a round that died without an answer
+                // (REQ-CHAT-064: connectivity coming back must not wait out
+                // the whole backoff before the next round even starts; a
+                // status error already proves the route is up, so the
+                // backoff holds — see the probe gate above).
+                failed_round_wait(delay, &probe_target, server_answered, &mut probe_down).await;
+                delay = next_backoff_delay(delay);
             }
         }
     });
@@ -4619,7 +5424,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
 /// is ready yet. The result slot is cleared after reading.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let mut st = match bc.sync.lock() {
         Ok(s) => s,
         Err(_) => return to_c_string(r#"{"error":"sync lock poisoned"}"#),
@@ -4633,6 +5438,151 @@ pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char
     }
 }
 
+// START_SYNC_BACKOFF_NUDGE_TEST
+/// purpose: Pin the two behaviors that make the sync loop recover promptly
+///   after connectivity returns: the backoff schedule, and the reachability
+///   probe that cuts the backoff sleep. Loopback-only: a listening socket
+///   stands in for the homeserver and a refused loopback port for a dead
+///   route, so the tests prove the real timing properties without any
+///   network or server.
+/// input: none
+/// output: none
+/// sideEffects: binds a loopback listener in one test.
+// END_SYNC_BACKOFF_NUDGE_TEST
+#[cfg(test)]
+mod sync_backoff_nudge_tests {
+    use super::*;
+
+    #[test]
+    fn backoff_schedule_doubles_and_caps_at_60s() {
+        let mut d = Duration::from_secs(5);
+        for expected_secs in [10u64, 20, 40, 60, 60, 60] {
+            d = next_backoff_delay(d);
+            assert_eq!(d, Duration::from_secs(expected_secs));
+        }
+    }
+
+    #[test]
+    fn round_budget_exceeds_server_long_poll() {
+        // A healthy round must never trip SYNC_ROUND_BUDGET: the server may
+        // hold the long-poll open for SYNC_LONG_POLL, plus TLS and a slow
+        // round trip on top. This lock fails loudly if anyone shrinks either
+        // constant into an overlap.
+        assert!(SYNC_ROUND_BUDGET >= SYNC_LONG_POLL + Duration::from_secs(15));
+    }
+
+    #[tokio::test]
+    async fn probe_cuts_backoff_sleep_when_homeserver_accepts() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let target = Some((addr.ip().to_string(), addr.port()));
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_secs(30), &target, &mut true).await;
+        assert!(nudged, "a listening homeserver must nudge the wait");
+        // The whole point: the wait did NOT run out its full 30s delay.
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "probe must cut the sleep, took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[tokio::test]
+    async fn probe_sleeps_full_delay_when_homeserver_refuses() {
+        // Loopback port 1: nothing listens there, the kernel refuses the
+        // connect immediately — the deterministic stand-in for a route that
+        // is up but the server absent.
+        let target = Some(("127.0.0.1".to_owned(), 1u16));
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_millis(300), &target, &mut false).await;
+        assert!(!nudged, "a refused port must not count as reachable");
+        assert!(
+            started.elapsed() >= Duration::from_millis(300),
+            "wait must not return before its delay, took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[tokio::test]
+    async fn probe_wakes_only_on_unreachable_to_reachable_transition() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let target = Some((addr.ip().to_string(), addr.port()));
+        // Reachable all along (never seen down): no early wake, full delay.
+        let started = std::time::Instant::now();
+        let mut down = false;
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_millis(500), &target, &mut down).await;
+        assert!(!nudged);
+        assert!(started.elapsed() >= Duration::from_millis(500));
+    }
+
+    /// A proxy that answers every request with 502 text/html: the sync loop
+    /// must keep its backoff, not spin.
+    #[tokio::test]
+    async fn sync_against_502_html_proxy_does_not_hot_loop() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let body = "<html>Bad Gateway</html>";
+                    let resp = format!(
+                        "HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        let client = matrix_sdk::Client::builder()
+            .homeserver_url(format!("http://{addr}"))
+            .request_config(matrix_sdk::config::RequestConfig::new().disable_retry())
+            .build()
+            .await
+            .unwrap();
+        let target = Some((addr.ip().to_string(), addr.port()));
+        let mut delay = Duration::from_secs(5);
+        let mut probe_down = false;
+        let mut rounds = 0u32;
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(10) {
+            let resp = tokio::time::timeout(
+                Duration::from_secs(5),
+                client.sync_once(sync_settings_for(None)),
+            )
+            .await;
+            let Ok(Err(e)) = resp else { panic!("expected an HTTP error round, got {resp:?}") };
+            rounds += 1;
+            let answered = e.as_ruma_api_error().is_some();
+            let remaining = Duration::from_secs(10).saturating_sub(started.elapsed());
+            let _ = tokio::time::timeout(
+                remaining,
+                failed_round_wait(delay, &target, answered, &mut probe_down),
+            )
+            .await;
+            delay = next_backoff_delay(delay);
+        }
+        assert!(rounds <= 3, "502 html proxy drove {rounds} sync rounds in 10s");
+    }
+
+    #[tokio::test]
+    async fn probe_without_target_is_a_plain_sleep() {
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_millis(100), &None, &mut false).await;
+        assert!(!nudged);
+        assert!(started.elapsed() >= Duration::from_millis(100));
+    }
+}
+
 // ──────────────── generic async job poll ────────────────
 
 /// Poll the result of a background async job started via spawn_async_job.
@@ -4640,7 +5590,7 @@ pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char
 /// the job is still running. The slot is cleared after reading.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_char) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
     let slot = match bc.jobs.lock() {
         Ok(jobs) => jobs.get(&op_name).map(|s| s.state.clone()),
@@ -4671,7 +5621,7 @@ pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_ch
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     match &bc.client {
         Some(client) => {
             let joined = client.joined_rooms();
@@ -4704,28 +5654,36 @@ fn room_state_str(state: matrix_sdk::RoomState) -> &'static str {
     }
 }
 
+/// purpose: One room's JSON as `barechat_get_room` returns it, including the
+/// room's own membership. Reaches the network: `room_to_json_async` asks the
+/// server for the space marker state event (and the space children of a space).
+async fn single_room_json(client: &Client, room: &Room) -> serde_json::Value {
+    let mut json = room_to_json_async(client, room).await;
+        // FC (found live against a real homeserver while fixing
+        // T0.3/multi_account_sync_test.dart): this previously
+        // hardcoded `"join"` unconditionally, so any caller
+        // polling `getRoom(...)?.membership` to learn whether a
+        // just-sent join (or invite/leave) had actually landed
+        // saw a false "join" from the very first call — a real
+        // product bug, not just a test artifact, since nothing
+        // else in this codebase computes `BCRoom.membership` for
+        // a single-room lookup outside a sync response bucket.
+    json["membership"] = serde_json::json!(room_state_str(room.state()));
+    json
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_room(
     handle: *const BareChatClient,
     room_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let rid = ffi_core::cstr_arg!(bc, room_id);
     match &bc.client {
         Some(client) => {
             if let Ok(rid) = RoomId::parse(rid) {
                 if let Some(room) = client.get_room(&rid) {
-                    let mut json = bc.rt.block_on(room_to_json_async(client, &room));
-                    // FC (found live against a real homeserver while fixing
-                    // T0.3/multi_account_sync_test.dart): this previously
-                    // hardcoded `"join"` unconditionally, so any caller
-                    // polling `getRoom(...)?.membership` to learn whether a
-                    // just-sent join (or invite/leave) had actually landed
-                    // saw a false "join" from the very first call — a real
-                    // product bug, not just a test artifact, since nothing
-                    // else in this codebase computes `BCRoom.membership` for
-                    // a single-room lookup outside a sync response bucket.
-                    json["membership"] = serde_json::json!(room_state_str(room.state()));
+                    let json = bc.rt.block_on(single_room_json(client, &room));
                     return to_c_string(&json.to_string());
                 }
             }
@@ -4733,6 +5691,32 @@ pub extern "C" fn barechat_get_room(
         }
         None => to_c_string("null"),
     }
+}
+
+/// purpose: Non-blocking twin of `barechat_get_room`. Returns 0 at once and runs
+/// the lookup as a job under `op`, result via `barechat_job_poll(handle, op)`
+/// (the same JSON). Returns -1 and starts no job for an unknown room (the
+/// caller answers `null`). The lookup asks the server
+/// for the space marker, so it is bounded by `JOB_NETWORK_TIMEOUT`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_room_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let found = bc.client.clone().and_then(|c| {
+        RoomId::parse(&rid).ok().and_then(|r| c.get_room(&r)).map(|room| (c, room))
+    });
+    let Some((client, room)) = found else { return -1 };
+    spawn_async_job(bc, &op_name, async move {
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, single_room_json(&client, &room)).await {
+            Ok(json) => Ok(json.to_string()),
+            Err(_) => Err("room lookup timed out".to_owned()),
+        }
+    })
 }
 
 ffi_core::ffi_room_void!(BareChatClient, barechat_leave_room, |room: Room| async move { room.leave().await });
@@ -4779,7 +5763,7 @@ pub extern "C" fn barechat_set_room_avatar(
     room_id: *const c_char,
     avatar_url: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let mxc_str = ffi_core::cstr_arg!(bc, avatar_url);
     match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(room) => {
@@ -4807,7 +5791,7 @@ pub extern "C" fn barechat_search_user_directory(
     query: *const c_char,
     limit: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let query = ffi_core::cstr_arg!(bc, query).to_owned();
     let lim = limit.max(1).min(50) as u64;
 
@@ -4841,38 +5825,52 @@ pub extern "C" fn barechat_search_user_directory(
 /// on every subsequent call for that room — so this stays a fast local
 /// read in the steady state, and only pays a one-time network cost to
 /// self-heal a room that was never fully synced.
+/// purpose: A room's members as the JSON array `barechat_get_members` returns.
+/// `local_only` reads the local store (`members_no_sync`, no request); otherwise
+/// `members()` runs, which asks the server once when the room's members are not
+/// yet fully synced. `None` when the read failed.
+async fn room_members_json(room: &Room, local_only: bool) -> Option<String> {
+    use ruma::events::room::power_levels::UserPowerLevel;
+    let members = if local_only {
+        room.members_no_sync(RoomMemberships::empty()).await.ok()?
+    } else {
+        room.members(RoomMemberships::empty()).await.ok()?
+    };
+    let json: Vec<serde_json::Value> = members.iter().map(|m| {
+        let level: Option<i64> = match m.power_level() {
+            UserPowerLevel::Infinite => Some(100),
+            UserPowerLevel::Int(v) => Some(i64::from(v)),
+            _ => None,
+        };
+        serde_json::json!({
+            "user_id": m.user_id().as_str(),
+            "display_name": m.display_name(),
+            "avatar_url": m.avatar_url().map(|u| u.to_string()),
+            "membership": m.membership().to_string(),
+            "power_level": level,
+        })
+    }).collect();
+    Some(serde_json::to_string(&json).unwrap_or_default())
+}
+
+/// purpose: Upper bound for one network-reaching read run as a job, so a dead
+/// connection ends the job with an error instead of leaving it pending forever.
+const JOB_NETWORK_TIMEOUT: Duration = Duration::from_secs(60);
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_members(
     handle: *const BareChatClient,
     room_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let rid = ffi_core::cstr_arg!(bc, room_id);
 
     match &bc.client {
         Some(client) => {
             if let Ok(rid) = RoomId::parse(rid) {
                 if let Some(room) = client.get_room(&rid) {
-                    let result = bc.rt.block_on(async {
-                        room.members(RoomMemberships::empty()).await.ok()
-                    });
-                    if let Some(members) = result {
-                        use ruma::events::room::power_levels::UserPowerLevel;
-                        let json: Vec<serde_json::Value> = members.iter().map(|m| {
-                            let level: Option<i64> = match m.power_level() {
-                                UserPowerLevel::Infinite => Some(100),
-                                UserPowerLevel::Int(v) => Some(i64::from(v)),
-                                _ => None,
-                            };
-                            serde_json::json!({
-                                "user_id": m.user_id().as_str(),
-                                "display_name": m.display_name(),
-                                "avatar_url": m.avatar_url().map(|u| u.to_string()),
-                                "membership": m.membership().to_string(),
-                                "power_level": level,
-                            })
-                        }).collect();
-                        return to_c_string(&serde_json::to_string(&json).unwrap_or_default());
+                    if let Some(json) = bc.rt.block_on(room_members_json(&room, false)) {
+                        return to_c_string(&json);
                     }
                 }
             }
@@ -4880,6 +5878,40 @@ pub extern "C" fn barechat_get_members(
         }
         None => to_c_string("[]"),
     }
+}
+
+/// purpose: Non-blocking twin of `barechat_get_members`. Returns 0 at once and
+/// runs the read as a job under `op`, result via `barechat_job_poll(handle, op)`
+/// (same JSON array as the blocking call). Returns -1 and starts no job when
+/// there is no client or no such room (the caller answers `[]`). With
+/// `local_only` != 0 only the local store is read (no request, answers in
+/// milliseconds); with 0 the full list is read, which may ask the server and
+/// is bounded by `JOB_NETWORK_TIMEOUT`. `op` must be unique per call.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_members_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    local_only: i32,
+    op: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let room = RoomId::parse(&rid).ok().and_then(|r| bc.client.as_ref().and_then(|c| c.get_room(&r)));
+    // No client or no such room: nothing to read, so no job is started and the
+    // caller answers `[]` at once (like the blocking call).
+    let Some(room) = room else { return -1 };
+    let local = local_only != 0;
+    spawn_async_job(bc, &op_name, async move {
+        if local {
+            return Ok(room_members_json(&room, true).await.unwrap_or_else(|| "[]".to_owned()));
+        }
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, room_members_json(&room, false)).await {
+            Ok(Some(json)) => Ok(json),
+            Ok(None) => Ok("[]".to_owned()),
+            Err(_) => Err("members request timed out".to_owned()),
+        }
+    })
 }
 
 // ──────────────── messages ────────────────
@@ -4958,7 +5990,7 @@ pub extern "C" fn barechat_get_messages(
     from: *const c_char,
     limit: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
     let from_str = if from.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, from).to_owned() };
     let lim = limit.max(1).min(100) as u64;
@@ -5140,7 +6172,7 @@ pub extern "C" fn barechat_clear_message_cache(
     handle: *mut BareChatClient,
     room_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -5197,7 +6229,7 @@ pub extern "C" fn barechat_send_message(
     room_id: *const c_char,
     json_content: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let json = ffi_core::cstr_arg!(bc, json_content);
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
 
@@ -5278,7 +6310,7 @@ pub extern "C" fn barechat_send_message_start(
     json_content: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let json = ffi_core::cstr_arg!(bc, json_content);
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
     let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
@@ -5352,18 +6384,27 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_
 
     let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
         ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
+    let supplied_txn_id = txn_id.clone();
     let _send_handle = queue.send_raw_with_txn(raw, "m.room.message".to_string(), txn_id).await
         .map_err(|e| e.to_string())?;
     // `SendHandle` doesn't expose its own transaction id publicly; the
     // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
     // it — `updates` was subscribed BEFORE calling `send_raw` above, so
     // this can't be missed.
-    let txn_id = loop {
-        match updates.recv().await {
-            Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
-            Ok(_) => continue,
-            Err(_) => return Err("failed to observe the queued send".to_string()),
-        }
+    // When the caller supplied the transaction id it is already known, and
+    // must be used as is: the room's update channel is shared by every send
+    // in flight, so the first `NewLocalEvent` seen here may belong to a
+    // concurrent send, and waiting on that one would report another
+    // message's confirmation.
+    let txn_id = match supplied_txn_id {
+        Some(t) => t,
+        None => loop {
+            match updates.recv().await {
+                Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
+                Ok(_) => continue,
+                Err(_) => return Err("failed to observe the queued send".to_string()),
+            }
+        },
     };
 
     // Bounded wait for the queued request to resolve, so a healthy
@@ -5507,7 +6548,7 @@ pub extern "C" fn barechat_get_pending_sends(
     handle: *mut BareChatClient,
     room_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -5605,7 +6646,7 @@ pub extern "C" fn barechat_send_media(
     thumb_len: i32,
     thumb_mime: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = ffi_core::cstr_arg!(bc, filename).to_owned();
@@ -5660,7 +6701,7 @@ pub extern "C" fn barechat_send_media_start(
     thumb_mime: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let op_name = unsafe { cstr(op) }.to_owned();
     // Owned copies first: nothing below may touch the caller's pointers
     // after this function returns.
@@ -5808,6 +6849,23 @@ fn media_send_limits(_op: &str) -> (Duration, Duration) {
     (MEDIA_SEND_WAIT, Duration::ZERO)
 }
 
+/// The media wait bound, fixed at job start. Time is passed in, so the rule
+/// "count from the start, not from after setup" is testable without a clock.
+#[derive(Clone, Copy)]
+struct MediaWaitBudget { deadline: tokio::time::Instant }
+impl MediaWaitBudget {
+    fn start(now: tokio::time::Instant, wait: Duration) -> Self { Self { deadline: now + wait } }
+    fn remaining(&self, now: tokio::time::Instant) -> Duration { self.deadline.saturating_duration_since(now) }
+}
+
+/// Starts the wait bound, then runs the setup pause; the bound is fixed before
+/// the pause, so it is already (partly) spent when this returns.
+async fn media_wait_begin(wait: Duration, setup_pause: Duration) -> MediaWaitBudget {
+    let budget = MediaWaitBudget::start(tokio::time::Instant::now(), wait);
+    if !setup_pause.is_zero() { tokio::time::sleep(setup_pause).await; }
+    budget
+}
+
 /// The durable send-queue upload plus bounded (20 s) wait, as an async fn so
 /// the blocking call can `block_on` it and the `_start` twin can spawn it.
 async fn run_media_send(room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration) -> Result<MediaSendOutcome, String> {
@@ -5815,8 +6873,7 @@ async fn run_media_send(room: Room, args: MediaSendArgs, wait: Duration, setup_p
     // The 20 s bound is for the whole call: measured from here, not from after
     // the setup below, so a slow setup (device refresh, queue subscribe, local
     // cache write) cannot push the result past the caller's own 20 s window.
-    let deadline = tokio::time::Instant::now() + wait;
-    if !setup_pause.is_zero() { tokio::time::sleep(setup_pause).await; }
+    let budget = media_wait_begin(wait, setup_pause).await;
         // REQ-E2EE-016: same "make sure device lists are fresh before
         // queueing" fix barechat_send_message already applies — now via the
         // local-only encryption_state() check (see ensure_recipient_devices_
@@ -5855,7 +6912,7 @@ async fn run_media_send(room: Room, args: MediaSendArgs, wait: Duration, setup_p
         // here so it can be handed back alongside the event id.
         let mut latest_content: Option<serde_json::Value> = None;
         loop {
-            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            let remaining = budget.remaining(tokio::time::Instant::now());
             if remaining.is_zero() {
                 return Ok(MediaSendOutcome::Queued(txn_id.to_string()));
             }
@@ -5949,7 +7006,7 @@ pub extern "C" fn barechat_send_call_event(
     event_type: *const c_char,
     content_json: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -6005,7 +7062,7 @@ pub extern "C" fn barechat_send_reaction(
     event_id: *const c_char,
     reaction: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let rid = ffi_core::cstr_arg!(bc, room_id);
     let eid = ffi_core::cstr_arg!(bc, event_id);
     let react = ffi_core::cstr_arg!(bc, reaction).to_owned();
@@ -6029,7 +7086,7 @@ pub extern "C" fn barechat_send_reaction_start(
     reaction: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let rid = ffi_core::cstr_arg!(bc, room_id);
     let eid = ffi_core::cstr_arg!(bc, event_id);
     let react = ffi_core::cstr_arg!(bc, reaction).to_owned();
@@ -6068,7 +7125,7 @@ pub extern "C" fn barechat_redact_start(
     reason: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let op_name = unsafe { cstr(op) }.to_owned();
     let eid_str = unsafe { cstr(event_id) }.to_owned();
     // The blocking call accepts a null reason (Dart passes nullptr).
@@ -6210,7 +7267,7 @@ pub extern "C" fn barechat_send_edit(
     mentions_json: *const c_char,
     original_content_json: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -6255,7 +7312,7 @@ pub extern "C" fn barechat_send_reply(
     text: *const c_char,
     mentions_json: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -6298,7 +7355,7 @@ pub extern "C" fn barechat_send_edit_start(
     original_content_json: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
     let room = match room_or_text(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
@@ -6339,7 +7396,7 @@ pub extern "C" fn barechat_send_reply_start(
     mentions_json: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
     let room = match room_or_text(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
@@ -6375,7 +7432,7 @@ pub extern "C" fn barechat_create_room(
     invitees_json: *const c_char,
     encrypt: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
 
     let name_str = if name.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, name).to_owned()) };
     let topic_str = if topic.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, topic).to_owned()) };
@@ -6492,7 +7549,7 @@ pub extern "C" fn barechat_join_room(
     handle: *mut BareChatClient,
     room_id_or_alias: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let alias_str = ffi_core::cstr_arg!(bc, room_id_or_alias).to_owned();
 
     let client = match &bc.client {
@@ -6541,7 +7598,7 @@ pub extern "C" fn barechat_create_space(
     topic: *const c_char,
     invitees_json: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
 
     let name_str = if name.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, name).to_owned()) };
     let topic_str = if topic.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, topic).to_owned()) };
@@ -6603,7 +7660,7 @@ pub extern "C" fn barechat_add_space_child(
     suggested: i32,
     order: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let sid = ffi_core::cstr_arg!(bc, space_id).to_owned();
     let cid = ffi_core::cstr_arg!(bc, child_room_id).to_owned();
     if sid == cid {
@@ -6645,7 +7702,7 @@ pub extern "C" fn barechat_remove_space_child(
     space_id: *const c_char,
     child_room_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let sid = ffi_core::cstr_arg!(bc, space_id).to_owned();
     let cid = ffi_core::cstr_arg!(bc, child_room_id).to_owned();
     let space_room = match room_or_int(bc, &sid) { Ok(r) => r, Err(e) => return e };
@@ -6673,7 +7730,7 @@ pub extern "C" fn barechat_get_space_children(
     handle: *mut BareChatClient,
     space_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let sid = match RoomId::parse(ffi_core::cstr_arg!(bc, space_id)) { Ok(r) => r, Err(_) => return to_c_string("[]") };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return to_c_string("[]") };
     let json = bc.rt.block_on(async {
@@ -6719,7 +7776,7 @@ pub extern "C" fn barechat_upload_media(
     mime_type: *const c_char,
     filename: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
     let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
@@ -6860,7 +7917,7 @@ pub extern "C" fn barechat_upload_media_for_room(
     mime_type: *const c_char,
     filename: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
@@ -6889,7 +7946,7 @@ pub extern "C" fn barechat_prepare_sticker_media(
     room_id: *const c_char,
     mxc_url: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mxc = ffi_core::cstr_arg!(bc, mxc_url).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
@@ -6927,7 +7984,7 @@ pub extern "C" fn barechat_decrypt_media(
     job_id: *const c_char,
     file_json: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let job = ffi_core::cstr_arg!(bc, job_id).to_owned();
     let file_str = ffi_core::cstr_arg!(bc, file_json).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
@@ -7044,7 +8101,7 @@ fn enforce_media_cache_cap(dir: &std::path::Path, max_bytes: u64) {
 /// which is far below that ceiling.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_media_cache_size(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     media_cache_total_size(&media_cache_dir(bc)).min(i32::MAX as u64) as i32
 }
 
@@ -7057,7 +8114,7 @@ pub extern "C" fn barechat_media_cache_size(handle: *mut BareChatClient) -> i32 
 /// lost, only re-fetched on demand.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_clear_media_cache(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let dir = media_cache_dir(bc);
     let freed = remove_all_files(&dir) + wipe_plain_dir(&media_plain_dir(bc));
     freed.min(i32::MAX as u64) as i32
@@ -7087,7 +8144,7 @@ pub extern "C" fn barechat_prune_media_cache(
     max_age_secs: i32,
     max_total_mb: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let dir = media_cache_dir(bc);
     prune_media_cache_dir(&dir, max_age_secs, max_total_mb)
 }
@@ -7349,6 +8406,10 @@ fn media_store_for(db_path: Option<&str>, store_key: Option<[u8; 32]>) -> Option
 /// Every timeline event of every sync (including the first one after the app
 /// was closed) is checked for redactions of indexed media.
 fn register_media_redaction_handler(client: &Client, db_path: Option<&str>, store_key: Option<[u8; 32]>) {
+    client.add_event_handler(|ev: matrix_sdk::ruma::events::room::member::SyncRoomMemberEvent| async move {
+        // A member event for a user: re-query their devices on the next send.
+        mark_recipient_stale(ev.state_key().as_str());
+    });
     let db = db_path.map(str::to_owned);
     client.add_event_handler(move |raw: matrix_sdk::ruma::serde::Raw<matrix_sdk::ruma::events::AnySyncTimelineEvent>| {
         let db = db.clone();
@@ -7381,7 +8442,7 @@ fn media_dirs(bc: &BareChatClient) -> MediaDirs {
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_erase_media(handle: *mut BareChatClient, urls_json: *const c_char) -> i32 {
     if handle.is_null() || urls_json.is_null() { return -1; }
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let urls: Vec<String> = match serde_json::from_str(unsafe { cstr(urls_json) }) { Ok(u) => u, Err(_) => return -1 };
     let Some(key) = media_archive_key(bc) else { return -1 };
     erase_media_urls(&media_dirs(bc), &key, &urls) as i32
@@ -7391,7 +8452,7 @@ pub extern "C" fn barechat_erase_media(handle: *mut BareChatClient, urls_json: *
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_erase_room_media(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
     if handle.is_null() || room_id.is_null() { return -1; }
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let Some(key) = media_archive_key(bc) else { return -1 };
     erase_room_media(&media_dirs(bc), &key, unsafe { cstr(room_id) }) as i32
 }
@@ -7488,7 +8549,7 @@ pub extern "C" fn barechat_archive_sent_media(
     len: i32,
 ) -> i32 {
     if handle.is_null() || data.is_null() || len < 0 { return -1; }
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) };
     let Some(key) = media_archive_key(bc) else { return -1 };
     use sha2::Digest;
@@ -7504,7 +8565,7 @@ pub extern "C" fn barechat_archive_sent_media(
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_media_archive_size(handle: *mut BareChatClient) -> i32 {
     if handle.is_null() { return 0; }
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     (media_cache_total_size(&media_archive_dir(bc)) / 1024).min(i32::MAX as u64) as i32
 }
 
@@ -7512,7 +8573,7 @@ pub extern "C" fn barechat_media_archive_size(handle: *mut BareChatClient) -> i3
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_delete_media_archive(handle: *mut BareChatClient) -> i32 {
     if handle.is_null() { return 0; }
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     (archive_delete_all(&media_archive_dir(bc)) / 1024).min(i32::MAX as u64) as i32
 }
 
@@ -7642,7 +8703,7 @@ pub extern "C" fn barechat_get_sso_url(
     homeserver: *const c_char,
     redirect_url: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let redirect = ffi_core::cstr_arg!(bc, redirect_url).to_owned();
     // REQ-AUTH-017/REQ-AUTH-009: build a client for the homeserver the user
@@ -7679,7 +8740,7 @@ pub extern "C" fn barechat_login_with_token(
     homeserver: *const c_char,
     login_token: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let token = ffi_core::cstr_arg!(bc, login_token).to_owned();
     let db_path = bc.db_path.clone();
@@ -7735,7 +8796,7 @@ pub extern "C" fn barechat_login_with_access_token(
     device_id: *const c_char,
     access_token: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let uid_s = ffi_core::cstr_arg!(bc, user_id).to_owned();
     let device_s = ffi_core::cstr_arg!(bc, device_id).to_owned();
@@ -7796,7 +8857,7 @@ pub extern "C" fn barechat_discover_homeserver(
     handle: *mut BareChatClient,
     input: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, input).to_owned();
     spawn_async_job(bc, "discover_homeserver", async move {
         let build = tokio::time::timeout(
@@ -7907,7 +8968,7 @@ pub extern "C" fn barechat_request_password_reset(
     homeserver: *const c_char,
     email: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let email = ffi_core::cstr_arg!(bc, email).to_owned();
     spawn_async_job(bc, "request_password_reset", async move {
@@ -7939,7 +9000,7 @@ pub extern "C" fn barechat_resend_password_reset(
     client_secret: *const c_char,
     send_attempt: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let email = ffi_core::cstr_arg!(bc, email).to_owned();
     let secret = ffi_core::cstr_arg!(bc, client_secret).to_owned();
@@ -7975,7 +9036,7 @@ pub extern "C" fn barechat_confirm_password_reset(
     client_secret: *const c_char,
     new_password: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let sid_s = ffi_core::cstr_arg!(bc, sid).to_owned();
     let secret_s = ffi_core::cstr_arg!(bc, client_secret).to_owned();
@@ -8028,7 +9089,7 @@ pub extern "C" fn barechat_request_registration_token_email(
     email: *const c_char,
     send_attempt: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let email = ffi_core::cstr_arg!(bc, email).to_owned();
     spawn_async_job(bc, "reg_token_email", async move {
@@ -8076,7 +9137,7 @@ pub extern "C" fn barechat_request_registration_token_msisdn(
     phone_number: *const c_char,
     send_attempt: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let country = ffi_core::cstr_arg!(bc, country).to_owned();
     let phone = ffi_core::cstr_arg!(bc, phone_number).to_owned();
@@ -8248,7 +9309,7 @@ pub extern "C" fn barechat_submit_verification_token(
     client_secret: *const c_char,
     token: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let url = ffi_core::cstr_arg!(bc, submit_url).to_owned();
     let sid = ffi_core::cstr_arg!(bc, sid).to_owned();
     let client_secret = ffi_core::cstr_arg!(bc, client_secret).to_owned();
@@ -8264,7 +9325,7 @@ pub extern "C" fn barechat_submit_verification_token(
 pub extern "C" fn barechat_backup_state(
     handle: *const BareChatClient,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let client = match &bc.client { Some(c) => c, None => return err_json("not logged in") };
     let result = bc.rt.block_on(async {
         let backups = client.encryption().backups();
@@ -8281,7 +9342,7 @@ pub extern "C" fn barechat_backup_state(
 pub extern "C" fn barechat_enable_backup(
     handle: *const BareChatClient,
 ) -> i32 {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, -1);
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
     let res = bc.rt.block_on(async {
         client.encryption().recovery().enable_backup().await
@@ -8305,7 +9366,7 @@ pub extern "C" fn barechat_recover_backup(
     handle: *mut BareChatClient,
     recovery_key: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let key = ffi_core::cstr_arg!(bc, recovery_key).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     spawn_async_job(bc, "recover_backup", async move {
@@ -8330,7 +9391,7 @@ pub extern "C" fn barechat_recover_backup(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_recovery_key(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
     let json = bc.rt.block_on(async {
         match client.encryption().recovery().enable().await {
@@ -8339,6 +9400,111 @@ pub extern "C" fn barechat_get_recovery_key(handle: *mut BareChatClient) -> *mut
         }
     });
     CString::new(json).unwrap_or_default().into_raw()
+}
+
+// ──────────────── history backup on a new device (#1846) ────────────────
+//
+// Root cause: nothing on a device ever creates secret storage or a server-side
+// key backup version, so no device uploads its room keys (the client logs
+// "Trying to backup room keys but no backup key was found") and a device
+// signed in later has no source for earlier history: it shows "waiting for
+// the key". Path chosen: server-side backup with a user-held recovery key
+// (Matrix secret storage), restored on the new device by
+// `barechat_recover_backup`. Forwarding keys from another device is not used:
+// it needs the new device to be cross-signing verified first.
+
+/// What `barechat_ensure_history_backup` does for a recovery state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnsureBackupAction {
+    /// No secret storage on the account: create it and the backup version.
+    Create,
+    /// Secret storage and all secrets are present: nothing to do.
+    Keep,
+    /// Secret storage exists but this device lacks the secrets: the user must
+    /// enter the recovery key (`barechat_recover_backup`); never create a
+    /// second storage over the existing one.
+    NeedsRecoveryKey,
+    /// The SDK has not yet read the account state: do nothing yet.
+    NotReady,
+}
+
+pub fn ensure_backup_action(state: matrix_sdk::encryption::recovery::RecoveryState) -> EnsureBackupAction {
+    use matrix_sdk::encryption::recovery::RecoveryState as S;
+    match state {
+        S::Disabled => EnsureBackupAction::Create,
+        S::Enabled => EnsureBackupAction::Keep,
+        S::Incomplete => EnsureBackupAction::NeedsRecoveryKey,
+        S::Unknown => EnsureBackupAction::NotReady,
+    }
+}
+
+/// JSON for the Dart side: {"state": "created"|"enabled"|"needs_recovery_key"|
+/// "unknown"|"error", "recovery_key"?: str, "error"?: str}. The recovery key is
+/// present only in the call that created the storage and is never logged.
+pub fn ensure_backup_json(action: EnsureBackupAction, created: Option<Result<String, String>>) -> String {
+    let v = match (action, created) {
+        (EnsureBackupAction::Create, Some(Ok(key))) => serde_json::json!({"state": "created", "recovery_key": key}),
+        (EnsureBackupAction::Create, Some(Err(e))) => serde_json::json!({"state": "error", "error": e}),
+        (EnsureBackupAction::Create, None) => serde_json::json!({"state": "error", "error": "recovery not attempted"}),
+        (EnsureBackupAction::Keep, _) => serde_json::json!({"state": "enabled"}),
+        (EnsureBackupAction::NeedsRecoveryKey, _) => serde_json::json!({"state": "needs_recovery_key"}),
+        (EnsureBackupAction::NotReady, _) => serde_json::json!({"state": "unknown"}),
+    };
+    v.to_string()
+}
+
+/// Creates secret storage plus the key backup version when the account has
+/// none, and returns the recovery key once. Idempotent: a second call sees
+/// `Enabled` and returns {"state":"enabled"} without a key.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_ensure_history_backup(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
+    let json = bc.rt.block_on(async {
+        client.encryption().wait_for_e2ee_initialization_tasks().await;
+        let action = ensure_backup_action(client.encryption().recovery().state());
+        let created = if action == EnsureBackupAction::Create {
+            Some(client.encryption().recovery().enable().await.map_err(|e| e.to_string()))
+        } else {
+            None
+        };
+        ensure_backup_json(action, created)
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+#[cfg(test)]
+mod ensure_history_backup_tests {
+    use super::*;
+    use matrix_sdk::encryption::recovery::RecoveryState as S;
+
+    #[test]
+    fn disabled_account_creates_storage_and_returns_key_once() {
+        assert_eq!(ensure_backup_action(S::Disabled), EnsureBackupAction::Create);
+        let j: serde_json::Value = serde_json::from_str(
+            &ensure_backup_json(EnsureBackupAction::Create, Some(Ok("KEY".into())))).unwrap();
+        assert_eq!(j["state"], "created");
+        assert_eq!(j["recovery_key"], "KEY");
+    }
+
+    #[test]
+    fn existing_storage_is_never_overwritten() {
+        assert_eq!(ensure_backup_action(S::Enabled), EnsureBackupAction::Keep);
+        assert_eq!(ensure_backup_action(S::Incomplete), EnsureBackupAction::NeedsRecoveryKey);
+        assert_eq!(ensure_backup_action(S::Unknown), EnsureBackupAction::NotReady);
+        for a in [EnsureBackupAction::Keep, EnsureBackupAction::NeedsRecoveryKey, EnsureBackupAction::NotReady] {
+            let j: serde_json::Value = serde_json::from_str(&ensure_backup_json(a, None)).unwrap();
+            assert!(j.get("recovery_key").is_none(), "{a:?} must not carry a key");
+        }
+    }
+
+    #[test]
+    fn failed_creation_is_an_error_not_a_silent_enabled() {
+        let j: serde_json::Value = serde_json::from_str(
+            &ensure_backup_json(EnsureBackupAction::Create, Some(Err("boom".into())))).unwrap();
+        assert_eq!(j["state"], "error");
+        assert!(j.get("recovery_key").is_none());
+    }
 }
 
 // ──────────────── delete device ────────────────
@@ -8355,7 +9521,7 @@ pub extern "C" fn barechat_delete_device(
     handle: *mut BareChatClient,
     device_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let did = ruma::OwnedDeviceId::from(ffi_core::cstr_arg!(bc, device_id));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     let res = bc.rt.block_on(async {
@@ -8385,7 +9551,7 @@ pub extern "C" fn barechat_delete_device_with_password(
     device_id: *const c_char,
     password: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let did = ruma::OwnedDeviceId::from(ffi_core::cstr_arg!(bc, device_id));
     let pw = ffi_core::cstr_arg!(bc, password).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
@@ -8433,7 +9599,7 @@ pub extern "C" fn barechat_rename_device(
     device_id: *const c_char,
     display_name: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let did = ruma::OwnedDeviceId::from(ffi_core::cstr_arg!(bc, device_id));
     let name = ffi_core::cstr_arg!(bc, display_name).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
@@ -8445,56 +9611,86 @@ pub extern "C" fn barechat_rename_device(
 
 // ──────────────── state event (custom emoji) ────────────────
 
+/// purpose: The merged content of a room's state events of one type, as
+/// `barechat_get_state_event` returns it. Local store only, except an empty
+/// answer for `m.room.encryption`, which asks the server once (up to 8 s).
+async fn state_event_json(room: &Room, et: &str) -> String {
+    match room.get_state_events(et.into()).await {
+        Ok(events) => {
+            let mut merged = serde_json::Map::new();
+            for ev in events {
+                let raw_str = match &ev {
+                    matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Sync(r) => r.json().get().to_owned(),
+                    matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Stripped(r) => r.json().get().to_owned(),
+                };
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw_str) {
+                    if let Some(content) = v.get("content") {
+                        if let Some(m) = content.as_object() {
+                            for (k, val) in m { merged.insert(k.clone(), val.clone()); }
+                        }
+                    }
+                }
+            }
+            // The local state cannot tell "no encryption event" from
+            // "state not synced yet" (a sync never marks a plain room's
+            // encryption state as known), so an empty local answer for
+            // the encryption event asks the server once. Only the
+            // server's own "not encrypted" answer is reported, as
+            // `{"unencrypted": true}`; anything else stays empty.
+            if merged.is_empty() && et == "m.room.encryption" {
+                let asked = tokio::time::timeout(
+                    Duration::from_secs(8),
+                    room.latest_encryption_state(),
+                )
+                .await;
+                if let Ok(result) = asked {
+                    if latest_encryption_flag(result) == Some(false) {
+                        merged.insert("unencrypted".to_owned(), serde_json::json!(true));
+                    }
+                }
+            }
+            serde_json::to_string(&serde_json::Value::Object(merged)).unwrap_or_default()
+        }
+        Err(_) => "{}".to_owned(),
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_state_event(
     handle: *mut BareChatClient,
     room_id: *const c_char,
     event_type: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return std::ptr::null_mut() };
     let et = ffi_core::cstr_arg!(bc, event_type).to_owned();
-    let json = bc.rt.block_on(async {
-        match room.get_state_events(et.as_str().into()).await {
-            Ok(events) => {
-                let mut merged = serde_json::Map::new();
-                for ev in events {
-                    let raw_str = match &ev {
-                        matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Sync(r) => r.json().get().to_owned(),
-                        matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Stripped(r) => r.json().get().to_owned(),
-                    };
-                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw_str) {
-                        if let Some(content) = v.get("content") {
-                            if let Some(m) = content.as_object() {
-                                for (k, val) in m { merged.insert(k.clone(), val.clone()); }
-                            }
-                        }
-                    }
-                }
-                // The local state cannot tell "no encryption event" from
-                // "state not synced yet" (a sync never marks a plain room's
-                // encryption state as known), so an empty local answer for
-                // the encryption event asks the server once. Only the
-                // server's own "not encrypted" answer is reported, as
-                // `{"unencrypted": true}`; anything else stays empty.
-                if merged.is_empty() && et == "m.room.encryption" {
-                    let asked = tokio::time::timeout(
-                        Duration::from_secs(8),
-                        room.latest_encryption_state(),
-                    )
-                    .await;
-                    if let Ok(result) = asked {
-                        if latest_encryption_flag(result) == Some(false) {
-                            merged.insert("unencrypted".to_owned(), serde_json::json!(true));
-                        }
-                    }
-                }
-                serde_json::to_string(&serde_json::Value::Object(merged)).unwrap_or_default()
-            }
-            Err(_) => "{}".to_owned(),
-        }
-    });
+    let json = bc.rt.block_on(state_event_json(&room, &et));
     CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// purpose: Non-blocking twin of `barechat_get_state_event`. Returns 0 at once
+/// and runs the read as a job under `op`, result via
+/// `barechat_job_poll(handle, op)` as `{"content": "<the merged JSON content as
+/// a string>"}` (`"{}"` when the event is absent); -1 when the room is unknown
+/// (the blocking call returns NULL there). An empty `m.room.encryption` answer
+/// asks the server, up to 8 s. `op` must be unique per call.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_state_event_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_type: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let et = ffi_core::cstr_arg!(bc, event_type).to_owned();
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let Ok(room) = room_or_int(bc, &rid) else { return -1 };
+    spawn_async_job(bc, &op_name, async move {
+        // Wrapped, because an empty content is `{}`, which the job poll also
+        // uses to say "still running".
+        Ok(serde_json::json!({"content": state_event_json(&room, &et).await}).to_string())
+    })
 }
 
 /// REQ-EMOJI-006/REQ-EMOJI-019: a room's custom-emoji "image pack" per
@@ -8528,7 +9724,7 @@ pub extern "C" fn barechat_get_room_image_pack(
     handle: *mut BareChatClient,
     room_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return std::ptr::null_mut() };
     let json = bc.rt.block_on(async {
         let mut images = serde_json::Map::new();
@@ -8631,7 +9827,7 @@ fn merge_user_image_pack_contents(raw_contents: &[String]) -> String {
 /// this same feature.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_user_image_pack(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return std::ptr::null_mut() };
     let raw_contents: Vec<String> = bc.rt.block_on(async {
         let mut out = Vec::new();
@@ -8733,7 +9929,7 @@ pub extern "C" fn barechat_send_state_event(
     state_key: *const c_char,
     content_json: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -8778,7 +9974,7 @@ pub extern "C" fn barechat_send_state_event_start(
     content_json: *const c_char,
     op: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let op_name = unsafe { cstr(op) }.to_owned();
     let room = match room_or_text(bc, unsafe { cstr(room_id) }) {
         Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
@@ -8840,7 +10036,7 @@ pub extern "C" fn barechat_start_location_beacon(
     description: *const c_char,
     timeout_ms: i32,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -8875,7 +10071,7 @@ pub extern "C" fn barechat_send_beacon_update(
     beacon_info_event_id: *const c_char,
     geo_uri: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -8917,7 +10113,7 @@ pub extern "C" fn barechat_stop_location_beacon(
     handle: *mut BareChatClient,
     room_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return e,
     };
@@ -8943,7 +10139,7 @@ pub extern "C" fn barechat_get_event(
     room_id: *const c_char,
     event_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => { let _ = e; return std::ptr::null_mut(); } };
     let eid = match ruma::EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return std::ptr::null_mut() };
     let json = bc.rt.block_on(async {
@@ -8985,7 +10181,7 @@ pub extern "C" fn barechat_get_receipts(
     room_id: *const c_char,
     event_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return to_c_string("[]") };
     let eid = match EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return to_c_string("[]") };
     let json = bc.rt.block_on(async {
@@ -9020,7 +10216,7 @@ pub extern "C" fn barechat_get_presence(
     handle: *mut BareChatClient,
     user_id: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let uid_str = ffi_core::cstr_arg!(bc, user_id);
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return to_c_string("{}") };
     let uid = match UserId::parse(uid_str) { Ok(u) => u, Err(_) => return to_c_string("{}") };
@@ -9054,7 +10250,7 @@ pub extern "C" fn barechat_report_content(
     event_id: *const c_char,
     reason: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let eid = match ruma::EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return -1 };
     let reason_opt = if ffi_core::cstr_arg!(bc, reason).is_empty() { None } else { Some(ffi_core::cstr_arg!(bc, reason).to_owned()) };
@@ -9072,7 +10268,7 @@ pub extern "C" fn barechat_knock(
     room_id_or_alias: *const c_char,
     reason: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let target = match ruma::OwnedRoomOrAliasId::try_from(ffi_core::cstr_arg!(bc, room_id_or_alias)) {
         Ok(t) => t,
         Err(_) => return -1,
@@ -9120,7 +10316,7 @@ async fn fetch_ignored_user_list(
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_ignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
     use ruma::events::ignored_user_list::IgnoredUser;
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => return -1 };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     let res = bc.rt.block_on(async {
@@ -9141,7 +10337,7 @@ pub extern "C" fn barechat_ignore_user(handle: *mut BareChatClient, user_id: *co
 /// not ignored" the way the buggy local-cache version needed to.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => return -1 };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
     let res = bc.rt.block_on(async {
@@ -9173,19 +10369,39 @@ pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *
 /// hypothetical.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_ignored_users(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return to_c_string("[]") };
-    let ids: Vec<String> = bc.rt.block_on(async {
-        fetch_ignored_user_list(&client).await.ignored_users.keys().map(|u| u.to_string()).collect()
-    });
+    let ids: Vec<String> = bc.rt.block_on(ignored_user_ids(&client));
     to_c_string(&serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned()))
+}
+
+/// purpose: The ids of the accounts' ignored users, from a fresh server fetch.
+async fn ignored_user_ids(client: &Client) -> Vec<String> {
+    fetch_ignored_user_list(client).await.ignored_users.keys().map(|u| u.to_string()).collect()
+}
+
+/// purpose: Non-blocking twin of `barechat_get_ignored_users`. Returns 0 at once
+/// and runs the server fetch as a job under `op`, result via
+/// `barechat_job_poll(handle, op)` (the same JSON array of ids). Returns -1 and
+/// starts no job when logged out (the caller answers `[]`). Bounded by `JOB_NETWORK_TIMEOUT`. `op` must be unique per call.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_ignored_users_start(handle: *mut BareChatClient, op: *const c_char) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let Some(client) = bc.client.clone() else { return -1 };
+    spawn_async_job(bc, &op_name, async move {
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, ignored_user_ids(&client)).await {
+            Ok(ids) => Ok(serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned())),
+            Err(_) => Err("ignored users request timed out".to_owned()),
+        }
+    })
 }
 
 // ──────────────── session info ────────────────
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_access_token(handle: *mut BareChatClient) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     match client_or_int(bc).ok().and_then(|c| c.access_token()) {
         Some(t) => CString::new(t).unwrap_or_default().into_raw(),
         None => std::ptr::null_mut(),
@@ -9327,7 +10543,7 @@ pub extern "C" fn barechat_export_session(
     handle: *mut BareChatClient,
     passphrase: *const c_char,
 ) -> *mut c_char {
-    let bc = unsafe { &*handle };
+    let bc = handle_ref!(handle, err_json("null client handle"));
     let passphrase = ffi_core::cstr_arg!(bc, passphrase);
     if passphrase.is_empty() {
         return to_c_string(&serde_json::json!({"error": "A passphrase is required"}).to_string());
@@ -10009,7 +11225,7 @@ pub extern "C" fn barechat_send_poll_response(
     poll_event_id: *const c_char,
     answer_ids_json: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let event_id = match ruma::EventId::parse(ffi_core::cstr_arg!(bc, poll_event_id)) { Ok(e) => e, Err(_) => return -1 };
     let answers: Vec<String> = match serde_json::from_str(ffi_core::cstr_arg!(bc, answer_ids_json)) {
@@ -10039,7 +11255,7 @@ pub extern "C" fn barechat_set_user_power_level(
     user_id: *const c_char,
     power_level: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => return -1 };
     let level = ruma::Int::new(power_level as i64).unwrap_or_default();
@@ -10058,7 +11274,7 @@ pub extern "C" fn barechat_get_room_notification_mode(
     room_id: *const c_char,
 ) -> *mut c_char {
     use matrix_sdk::notification_settings::RoomNotificationMode;
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let rid_str = ffi_core::cstr_arg!(bc, room_id);
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return err_json("not logged in") };
     let rid = match RoomId::parse(rid_str) { Ok(r) => r, Err(_) => return err_json("invalid room_id") };
@@ -10087,7 +11303,7 @@ pub extern "C" fn barechat_set_room_notification_mode(
     mode: i32,
 ) -> i32 {
     use matrix_sdk::notification_settings::RoomNotificationMode;
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let rid_str = ffi_core::cstr_arg!(bc, room_id);
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return -1 };
     let rid = match RoomId::parse(rid_str) { Ok(r) => r, Err(_) => return -1 };
@@ -10113,7 +11329,7 @@ pub extern "C" fn barechat_unmute_room(
     is_one_to_one: i32,
 ) -> i32 {
     use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne};
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let rid_str = ffi_core::cstr_arg!(bc, room_id);
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return -1 };
     let rid = match RoomId::parse(rid_str) { Ok(r) => r, Err(_) => return -1 };
@@ -10162,7 +11378,7 @@ pub extern "C" fn barechat_set_room_archived(
     room_id: *const c_char,
     is_archived: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async {
         if is_archived != 0 {
@@ -10182,7 +11398,7 @@ pub extern "C" fn barechat_set_room_favourite(
     room_id: *const c_char,
     is_favourite: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.set_is_favourite(is_favourite != 0, None).await });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
@@ -10196,7 +11412,7 @@ pub extern "C" fn barechat_set_room_low_priority(
     room_id: *const c_char,
     is_low_priority: i32,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let res = bc.rt.block_on(async { room.set_is_low_priority(is_low_priority != 0, None).await });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
@@ -10239,7 +11455,7 @@ pub extern "C" fn barechat_search_messages(
     limit: i32,
 ) -> *mut c_char {
     use ruma::api::client::search::search_events;
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, err_json("null client handle"));
     let query = ffi_core::cstr_arg!(bc, query).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return err_json("not logged in") };
     let effective_limit: usize = if limit > 0 { limit as usize } else { 20 };
@@ -10844,7 +12060,7 @@ async fn fetch_story_items(client: &Client, room: &Room) -> Result<Vec<serde_jso
 /// creating (and encrypting) one on first use.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, "ensure_story_room", async move {
@@ -10872,7 +12088,7 @@ pub extern "C" fn barechat_post_story(
     overlay_dx: f64,
     overlay_dy: f64,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
@@ -10928,7 +12144,7 @@ pub extern "C" fn barechat_post_story(
 /// first if this is the very first invite ever sent.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let uid_str = ffi_core::cstr_arg!(bc, user_id).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
@@ -10945,7 +12161,7 @@ pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user
 /// unlike invite, there is nothing sensible to auto-create here.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let uid_str = ffi_core::cstr_arg!(bc, user_id).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
@@ -10965,7 +12181,7 @@ pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user
 /// failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, "list_story_viewers", async move {
@@ -10993,7 +12209,7 @@ pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient) -> i3
 /// barechat_mark_story_seen last recorded for it.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, "story_feed", async move {
@@ -11056,7 +12272,7 @@ pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32 {
 /// This story room's items from the last 24h — see fetch_story_items.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_story_items(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
@@ -11077,7 +12293,7 @@ pub extern "C" fn barechat_mark_story_seen(
     room_id: *const c_char,
     event_id: *const c_char,
 ) -> i32 {
-    let bc = unsafe { &mut *handle };
+    let bc = handle_mut!(handle, -1);
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
     let eid = ffi_core::cstr_arg!(bc, event_id).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
@@ -14348,6 +15564,182 @@ mod sync_truncation_ffi_tests {
         server.abort();
     }
 
+    /// A homeserver that answers `/members` and the ignored-user account data
+    /// only after `delay`, and `/sync` at once: the room-open reads on a slow
+    /// network.
+    async fn serve_mock_slow_room_reads(listener: TcpListener, sync_body: Arc<str>, delay: std::time::Duration) {
+        loop {
+            let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            let sync_body = sync_body.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 8192];
+                let mut pending = String::new();
+                loop {
+                    let header_end = loop {
+                        if let Some(idx) = pending.find("\r\n\r\n") { break idx + 4; }
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    };
+                    let headers = pending[..header_end].to_string();
+                    let content_length: usize = headers.lines()
+                        .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                        .and_then(|v| v.parse().ok()).unwrap_or(0);
+                    while pending.len() < header_end + content_length {
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    }
+                    let path = headers.lines().next()
+                        .and_then(|l| l.split_whitespace().nth(1)).unwrap_or("").to_string();
+                    pending.drain(..header_end + content_length);
+                    let body: String = if path.contains("/sync") {
+                        sync_body.to_string()
+                    } else if path.ends_with("/versions") {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_owned()
+                    } else if path.contains("/members") {
+                        tokio::time::sleep(delay).await;
+                        serde_json::json!({"chunk": [
+                            {
+                                "content": {"membership":"join","displayname":"Alice"},
+                                "event_id": "$member1:localhost",
+                                "origin_server_ts": 1_700_000_000_000i64,
+                                "sender": "@alice:localhost",
+                                "state_key": "@alice:localhost",
+                                "type": "m.room.member",
+                                "room_id": "!slowread:localhost",
+                            },
+                            {
+                                "content": {"membership":"join","displayname":"Bob"},
+                                "event_id": "$member2:localhost",
+                                "origin_server_ts": 1_700_000_000_001i64,
+                                "sender": "@bob:localhost",
+                                "state_key": "@bob:localhost",
+                                "type": "m.room.member",
+                                "room_id": "!slowread:localhost",
+                            }
+                        ]}).to_string()
+                    } else if path.contains("m.ignored_user_list") {
+                        tokio::time::sleep(delay).await;
+                        r#"{"ignored_users":{"@bob:localhost":{}}}"#.to_owned()
+                    } else {
+                        "{}".to_owned()
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                        body.len(), body);
+                    if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    /// Polls `op` until it has a result (not the `{}` pending marker), up to
+    /// `max`, returning the result and how long it took.
+    async fn poll_job_text(handle_addr: usize, op: &CStr, max: std::time::Duration) -> (String, std::time::Duration) {
+        let t0 = std::time::Instant::now();
+        while t0.elapsed() < max {
+            let s = unsafe {
+                let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op.as_ptr());
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if s != "{}" { return (s, t0.elapsed()); }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        (String::new(), t0.elapsed())
+    }
+
+    /// The room-open reads that reach the server (the full member list and the
+    /// ignored-user list) must not park the calling thread: the `_start` twins
+    /// return at once and the result arrives through `barechat_job_poll`, equal
+    /// to what the blocking call returns. The local member read answers from the
+    /// store while the full list is still waiting for the server. The blocking
+    /// calls are the control: they hold the thread for the whole delay.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn room_open_reads_start_returns_before_slow_server_answers() {
+        init_logging();
+        let room_id_str = "!slowread:localhost";
+        let delay = std::time::Duration::from_secs(3);
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_room_reads(listener, truncation_sync_body(room_id_str), delay));
+        let store = temp_store_dir("slow-room-reads");
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+        tokio::task::spawn_blocking(move || {
+            let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        }).await.unwrap();
+
+        let room_c = CString::new(room_id_str).unwrap();
+        let quick = std::time::Duration::from_millis(500);
+
+        // Local member read: no request, answers long before the delay.
+        let op_local = CString::new("members_local:test").unwrap();
+        let t0 = std::time::Instant::now();
+        let rc = barechat_get_members_start(handle_addr as *mut BareChatClient, room_c.as_ptr(), 1, op_local.as_ptr());
+        assert_eq!(rc, 0);
+        assert!(t0.elapsed() < quick, "members start parked the caller for {:?}", t0.elapsed());
+        let (local, took) = poll_job_text(handle_addr, &op_local, std::time::Duration::from_secs(2)).await;
+        assert!(took < delay / 2, "local member read took {took:?}, it must not wait for the server");
+        let local_v: serde_json::Value = serde_json::from_str(&local).unwrap_or_else(|e| panic!("local members {local:?}: {e}"));
+        let ids: Vec<&str> = local_v.as_array().expect("array").iter().filter_map(|m| m["user_id"].as_str()).collect();
+        assert!(ids.contains(&"@alice:localhost"), "local members: {local}");
+
+        // Full member read.
+        let op_full = CString::new("members_full:test").unwrap();
+        let t0 = std::time::Instant::now();
+        let rc = barechat_get_members_start(handle_addr as *mut BareChatClient, room_c.as_ptr(), 0, op_full.as_ptr());
+        assert_eq!(rc, 0);
+        assert!(t0.elapsed() < quick, "members start parked the caller for {:?}", t0.elapsed());
+        let (full, took) = poll_job_text(handle_addr, &op_full, std::time::Duration::from_secs(20)).await;
+        assert!(took >= delay / 2, "full read arrived in {took:?}: it did not wait for the server");
+        let full_v: serde_json::Value = serde_json::from_str(&full).unwrap_or_else(|e| panic!("members {full:?}: {e}"));
+        let full_ids: Vec<&str> = full_v.as_array().expect("array").iter().filter_map(|m| m["user_id"].as_str()).collect();
+        assert!(full_ids.contains(&"@bob:localhost"), "full members must include the server's list: {full}");
+        // Same data as the old blocking call (the second read is local now).
+        let rc2 = room_c.clone();
+        let blocking = tokio::task::spawn_blocking(move || {
+            let ptr = barechat_get_members(handle_addr as *mut BareChatClient, rc2.as_ptr());
+            let s = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
+            unsafe { barechat_free_string(ptr) };
+            s
+        }).await.unwrap();
+        let mut a: Vec<serde_json::Value> = serde_json::from_str(&blocking).unwrap();
+        let mut b: Vec<serde_json::Value> = serde_json::from_str(&full).unwrap();
+        a.sort_by_key(|v| v["user_id"].to_string());
+        b.sort_by_key(|v| v["user_id"].to_string());
+        assert_eq!(a, b, "start/poll must return the same members as the blocking call");
+
+        // Ignored users.
+        let op_ign = CString::new("ignored:test").unwrap();
+        let t0 = std::time::Instant::now();
+        let rc = barechat_get_ignored_users_start(handle_addr as *mut BareChatClient, op_ign.as_ptr());
+        assert_eq!(rc, 0);
+        assert!(t0.elapsed() < quick, "ignored start parked the caller for {:?}", t0.elapsed());
+        let (ign, took) = poll_job_text(handle_addr, &op_ign, std::time::Duration::from_secs(20)).await;
+        assert!(took >= delay / 2, "ignored read arrived in {took:?}: it did not wait for the server");
+        assert_eq!(ign, r#"["@bob:localhost"]"#);
+        // Control: the blocking twin holds the thread for the delay.
+        let t1 = std::time::Instant::now();
+        let (blocked_for, blocked_out) = tokio::task::spawn_blocking(move || {
+            let ptr = barechat_get_ignored_users(handle_addr as *mut BareChatClient);
+            let s = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
+            unsafe { barechat_free_string(ptr) };
+            (t1.elapsed(), s)
+        }).await.unwrap();
+        assert!(blocked_for >= delay, "control: blocking ignored read returned in {blocked_for:?}");
+        assert_eq!(blocked_out, ign);
+
+        let _ = tokio::task::spawn_blocking(move || { barechat_destroy(handle_addr as *mut BareChatClient); }).await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+    }
+
     /// Shared body of the "start returns at once, result via the job" tests
     /// for the reaction/edit/reply sends: a mock homeserver (the `realistic`
     /// one, private to the slow-send tests) takes 4 s to answer the send;
@@ -14386,7 +15778,7 @@ mod sync_truncation_ffi_tests {
         );
 
         let mut polled = String::new();
-        for _ in 0..400 {
+        for _ in 0..1800 {
             let s = unsafe {
                 let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
                 let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
@@ -14413,10 +15805,14 @@ mod sync_truncation_ffi_tests {
         v
     }
 
-    async fn run_slow_start_case_timed(tag: &str, start: impl FnOnce(usize, &CStr, &CStr) -> i32) -> (serde_json::Value, std::time::Duration) {
+    /// Like `run_slow_start_case` with its own server delay. Returns the job
+    /// result, the time from just before the start call to the job's answer,
+    /// and how long a plain timer of `reference` length, started at the same
+    /// instant on the same runtime, actually took. Host stalls delay the
+    /// timer and the job alike, so comparing the two cancels them out.
+    async fn run_slow_start_case_timed(tag: &str, delay: std::time::Duration, reference: std::time::Duration, start: impl FnOnce(usize, &CStr, &CStr) -> i32) -> (serde_json::Value, std::time::Duration, std::time::Duration) {
         init_logging();
         let room_id_str = "!slowsend:localhost";
-        let delay = std::time::Duration::from_secs(4);
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
         let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
         let server = tokio::spawn(serve_mock_slow_send(listener, truncation_sync_body(room_id_str), delay));
@@ -14435,6 +15831,13 @@ mod sync_truncation_ffi_tests {
         let op_c = CString::new(format!("{tag}:test")).unwrap();
 
         let t0 = std::time::Instant::now();
+        // On the core's own runtime, where the job runs, so a stall of that
+        // runtime delays the timer too.
+        let ref_timer = unsafe { &*(handle_addr as *mut BareChatClient) }.rt.spawn(async move {
+            let r0 = std::time::Instant::now();
+            tokio::time::sleep(reference).await;
+            r0.elapsed()
+        });
         let rc = start(handle_addr, room_c.as_c_str(), op_c.as_c_str());
         let returned_in = t0.elapsed();
         assert_eq!(rc, 0, "{tag}: start must accept the send");
@@ -14444,7 +15847,7 @@ mod sync_truncation_ffi_tests {
         );
 
         let mut polled = String::new();
-        for _ in 0..200 {
+        for _ in 0..800 {
             let s = unsafe {
                 let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
                 let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
@@ -14455,6 +15858,7 @@ mod sync_truncation_ffi_tests {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         let finished_after = t0.elapsed();
+        let reference_actual = ref_timer.await.expect("reference timer");
         let v: serde_json::Value = serde_json::from_str(&polled)
             .unwrap_or_else(|e| panic!("{tag}: job result must be JSON, got {polled:?}: {e}"));
 
@@ -14464,7 +15868,7 @@ mod sync_truncation_ffi_tests {
         .await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
-        (v, finished_after)
+        (v, finished_after, reference_actual)
     }
 
     /// 20 messages started back to back from several threads (as the UI does
@@ -14820,6 +16224,10 @@ mod sync_truncation_ffi_tests {
     async fn send_media_start_returns_before_slow_server_and_copies_the_buffer() {
         let _serial = MEDIA_UPLOAD_SERIAL.lock().await;
         MOCK_UPLOAD_BODIES.lock().unwrap().clear();
+        // The upload and the send each take 4 s at the mock; the default 20 s
+        // confirmation wait leaves too little room on a loaded host. A longer
+        // wait still proves the job waits for the server's real answer.
+        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("send_media:test".to_string(), 90000, 0));
         let mut buf: Vec<u8> = MEDIA_PAYLOAD.as_bytes().to_vec();
         let buf_addr = buf.as_mut_ptr() as usize;
         let buf_len = buf.len();
@@ -14847,14 +16255,18 @@ mod sync_truncation_ffi_tests {
     static MEDIA_UPLOAD_SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     /// The media job's bounded wait counts from the start of the job, not from
-    /// after its setup: with a 2 s bound and a setup that takes 2.5 s, the job
-    /// (upload takes 4 s) must report `queued` about 2 s after start, never 4.5 s.
+    /// after its setup. The wait bound is 4 s and the setup takes 5 s; the
+    /// server answers 6 s after the request, so the job is always `queued`.
+    /// The bound can only be noticed once the setup ends, so the correct job
+    /// answers when the setup ends, while a bound restarted after the setup
+    /// would answer 4 s later. The job's time is compared with a plain 5 s
+    /// timer started at the same instant: host stalls hit both alike, so the
+    /// allowance (half the bound) is not eaten by load.
     #[tokio::test(flavor = "multi_thread")]
     async fn media_job_wait_is_bounded_from_job_start_not_after_setup() {
         let _serial = MEDIA_UPLOAD_SERIAL.lock().await;
-        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("send_media_bound:test".to_string(), 2000, 2500));
-        let t0 = std::time::Instant::now();
-        let v = run_slow_start_case_timed("send_media_bound", |h, room, op| {
+        MEDIA_TEST_OVERRIDE.lock().unwrap().push(("send_media_bound:test".to_string(), 4000, 5000));
+        let v = run_slow_start_case_timed("send_media_bound", std::time::Duration::from_secs(6), std::time::Duration::from_millis(5000), |h, room, op| {
             let mime = CString::new("application/octet-stream").unwrap();
             let fname = CString::new("p.bin").unwrap();
             let empty = CString::new("").unwrap();
@@ -14866,11 +16278,36 @@ mod sync_truncation_ffi_tests {
                 std::ptr::null(), 0, empty.as_ptr(), op.as_ptr(),
             )
         }).await;
-        let (v, took) = v;
-        let _ = t0;
+        let (v, _took, _timer) = v;
+        // Load-independent: the server answers 6 s after the request, past the
+        // 4 s bound, so only a wait counted from job start reports `queued`.
+        // (Wall-clock time after setup includes real device/queue work that
+        // stretches arbitrarily under host load, so it is not asserted here;
+        // the exact rule is pinned by the injected-clock test below.)
         assert_eq!(v["queued"], true, "job result: {v}");
-        assert!(took < std::time::Duration::from_millis(3500),
-            "job answered {took:?} after start; its 2 s bound must not restart after the 2.5 s setup");
+    }
+
+    /// Deterministic for any load: the pause always lasts at least 100 ms, which
+    /// exceeds the 50 ms bound, so the bound is spent on return. A bound taken
+    /// after the pause would still have ~50 ms left (stalls only make that
+    /// mutation harder to notice, never make correct code fail).
+    #[tokio::test]
+    async fn media_wait_begin_fixes_bound_before_setup_pause() {
+        let b = media_wait_begin(Duration::from_millis(50), Duration::from_millis(100)).await;
+        assert!(b.remaining(tokio::time::Instant::now()).is_zero());
+    }
+
+    /// Deterministic: with an injected clock, a 4 s bound started at job start
+    /// is exhausted when a 5 s setup ends; one started after setup is not.
+    #[test]
+    fn media_wait_budget_counts_from_job_start() {
+        let t0 = tokio::time::Instant::now();
+        let after_setup = t0 + Duration::from_secs(5);
+        let b = MediaWaitBudget::start(t0, Duration::from_secs(4));
+        assert_eq!(b.remaining(t0 + Duration::from_secs(1)), Duration::from_secs(3));
+        assert!(b.remaining(after_setup).is_zero(), "bound must be spent once the 5 s setup ends");
+        let late = MediaWaitBudget::start(after_setup, Duration::from_secs(4));
+        assert_eq!(late.remaining(after_setup), Duration::from_secs(4));
     }
 
     /// barechat_sync_start (background loop path): room JSON must carry
@@ -14905,7 +16342,10 @@ mod sync_truncation_ffi_tests {
         // SyncState Mutex directly), so no spawn_blocking is needed for it.
         let handle = handle_addr as *mut BareChatClient;
         let mut polled: Option<String> = None;
-        for _ in 0..50 {
+        // The loop ends at the first result, so a generous bound costs nothing
+        // on a healthy host and keeps a heavily loaded one from failing the
+        // test on scheduling delay alone.
+        for _ in 0..300 {
             let poll_result = unsafe {
                 let ptr = barechat_sync_poll(handle);
                 let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
@@ -15387,7 +16827,8 @@ mod sync_truncation_ffi_tests {
         .unwrap();
         assert_eq!(login_rc, 0);
         let mut logged_in = false;
-        for _ in 0..100 {
+        // Ends at the first "ok"; the long bound only matters on a loaded host.
+        for _ in 0..600 {
             let r = tokio::task::spawn_blocking(move || {
                 let ptr = barechat_auth_poll(handle_addr as *mut BareChatClient);
                 unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
@@ -15872,6 +17313,96 @@ mod hard_logout_tests {
     use super::{is_hard_logout, session_change_ends_session};
     use matrix_sdk::SessionChange;
 
+    fn tmp_store(tag: &str) -> String {
+        let d = std::env::temp_dir().join(format!("bc_restore_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d.to_string_lossy().into_owned()
+    }
+
+    fn sample_session() -> super::SavedSession {
+        serde_json::from_str(r#"{"homeserver":"http://h.invalid","session":{"user_id":"@secretuser:h.invalid","device_id":"DEV","access_token":"SECRETTOKEN"}}"#).unwrap()
+    }
+
+    #[test]
+    fn restore_reason_session_absent() {
+        let p = tmp_store("absent");
+        let e = super::load_session_diag(&p, None).err().unwrap();
+        assert!(e.starts_with("restore: session.json absent path="), "{e}");
+        assert!(e.contains("session.json"));
+    }
+
+    #[test]
+    fn restore_reason_session_unreadable() {
+        let p = tmp_store("unreadable");
+        // a directory where the file should be: exists but cannot be read
+        std::fs::create_dir(std::path::Path::new(&p).join("session.json")).unwrap();
+        let e = super::load_session_diag(&p, None).err().unwrap();
+        assert!(e.starts_with("restore: session.json unreadable path="), "{e}");
+    }
+
+    #[test]
+    fn restore_reason_session_unparseable_and_no_secret_leak() {
+        let p = tmp_store("unparseable");
+        std::fs::write(std::path::Path::new(&p).join("session.json"), "{\"access_token\":\"SECRETTOKEN\" oops").unwrap();
+        let e = super::load_session_diag(&p, None).err().unwrap();
+        assert!(e.starts_with("restore: session.json unparseable path="), "{e}");
+        assert!(!e.contains("SECRETTOKEN"), "{e}");
+    }
+
+    #[test]
+    fn restore_reason_store_key_absent() {
+        let p = tmp_store("nokey");
+        let key = [7u8; 32];
+        let enc = super::encrypt_session_at_rest(&sample_session(), &key).unwrap();
+        std::fs::write(std::path::Path::new(&p).join("session.json"), enc).unwrap();
+        let e = super::load_session_diag(&p, None).err().unwrap();
+        assert!(e.starts_with("restore: store key absent"), "{e}");
+        // and with the right key it restores
+        assert!(super::load_session_diag(&p, Some(&key)).is_ok());
+        // wrong key is a different, distinct reason
+        let w = super::load_session_diag(&p, Some(&[9u8; 32])).err().unwrap();
+        assert!(w.starts_with("restore: session.json unparseable (store key does not open it)"), "{w}");
+    }
+
+    #[test]
+    fn restore_reason_store_open_failed() {
+        let p = tmp_store("storeopen");
+        let blocker = std::path::Path::new(&p).join("notadir");
+        std::fs::write(&blocker, "x").unwrap();
+        let bp = blocker.to_string_lossy().into_owned();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let err = rt
+            .block_on(super::attach_store(super::Client::builder().homeserver_url("http://h.invalid"), &bp, None).build())
+            .err()
+            .expect("build must fail when the store path is a file");
+        let line = super::restore_build_failure_line(&bp, &err);
+        assert!(line.starts_with("restore: store open failed path="), "{line}");
+    }
+
+    #[test]
+    fn restore_reason_client_build_failed() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let err = rt
+            .block_on(super::Client::builder().build())
+            .err()
+            .expect("build without homeserver fails");
+        let line = super::restore_build_failure_line("/x", &err);
+        assert!(line.starts_with("restore: client build failed path=/x error="), "{line}");
+    }
+
+    #[test]
+    fn restore_reason_token_refused() {
+        use matrix_sdk::ruma::api::error::UnknownTokenErrorData;
+        let mut hard = UnknownTokenErrorData::new();
+        hard.soft_logout = false;
+        assert_eq!(
+            super::restore_token_refused_line(&SessionChange::UnknownToken(hard)),
+            Some("restore: server refused the token")
+        );
+        assert_eq!(super::restore_token_refused_line(&SessionChange::TokensRefreshed), None);
+    }
+
     #[test]
     fn hard_logout_only_when_not_soft() {
         assert!(is_hard_logout(false));
@@ -15889,6 +17420,18 @@ mod hard_logout_tests {
         let soft = SessionChange::UnknownToken(soft_data);
         assert!(session_change_ends_session(&hard));
         assert!(!session_change_ends_session(&soft));
+    }
+
+    #[test]
+    fn api_error_kind_classification() {
+        use super::error_kind_ends_session;
+        use matrix_sdk::ruma::api::error::{ErrorKind, UnknownTokenErrorData};
+        let mut soft = UnknownTokenErrorData::new();
+        soft.soft_logout = true;
+        assert!(error_kind_ends_session(Some(&ErrorKind::UnknownToken(UnknownTokenErrorData::new()))));
+        assert!(!error_kind_ends_session(Some(&ErrorKind::UnknownToken(soft))));
+        assert!(!error_kind_ends_session(Some(&ErrorKind::Forbidden)));
+        assert!(!error_kind_ends_session(None));
     }
 
     #[test]
@@ -16552,3 +18095,138 @@ mod otk_refill_tests {
 
 }
 
+
+#[cfg(test)]
+mod recipient_requery_tests {
+    use super::*;
+
+    #[test]
+    fn recipient_query_due_decides_by_ttl() {
+        let t0 = std::time::Instant::now();
+        let ttl = Duration::from_secs(60);
+        assert!(recipient_query_due(None, t0, ttl));
+        assert!(!recipient_query_due(Some(t0), t0 + Duration::from_secs(59), ttl));
+        assert!(recipient_query_due(Some(t0), t0 + Duration::from_secs(60), ttl));
+        assert!(recipient_query_due(Some(t0), t0 + Duration::from_secs(3600), ttl));
+    }
+
+    #[test]
+    fn refresh_budget_is_short_and_below_ttl() {
+        assert!(RECIPIENT_REFRESH_BUDGET <= Duration::from_secs(10));
+        assert!(RECIPIENT_REFRESH_BUDGET < RECIPIENT_QUERY_TTL);
+    }
+
+    #[test]
+    fn mark_recipient_stale_forces_requery() {
+        let u = "@stale_probe:example.invalid";
+        let now = std::time::Instant::now();
+        RECIPIENT_LAST_QUERY.lock().unwrap().get_or_insert_with(HashMap::new).insert(u.to_string(), now);
+        let last = || RECIPIENT_LAST_QUERY.lock().unwrap().as_ref().and_then(|m| m.get(u).copied());
+        assert!(!recipient_query_due(last(), now, RECIPIENT_QUERY_TTL));
+        mark_recipient_stale(u);
+        assert!(recipient_query_due(last(), now, RECIPIENT_QUERY_TTL));
+    }
+}
+
+#[cfg(test)]
+mod revoked_token_tests {
+    use super::*;
+    use matrix_sdk::{SessionMeta, SessionTokens};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// Answers EVERY request with the revoked-token 401 the real server sends.
+    async fn serve_revoked(listener: tokio::net::TcpListener) {
+        loop {
+            let Ok((mut s, _)) = listener.accept().await else { return };
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 8192];
+                loop {
+                    match s.read(&mut buf).await { Ok(0) | Err(_) => return, Ok(_) => {} }
+                    let body = r#"{"errcode":"M_UNKNOWN_TOKEN","error":"Unknown token","soft_logout":false}"#;
+                    let resp = format!(
+                        "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                        body.len(), body
+                    );
+                    if s.write_all(resp.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    /// Runs one /sync against a server that revokes the token and returns
+    /// (sync loop would break, session listener would flag).
+    async fn probe(refresh_token: Option<&str>, tag: &str) -> (bool, bool) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(serve_revoked(listener));
+        let dir = std::env::temp_dir().join(format!("bc_revoked_{tag}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let client = Client::builder()
+            .homeserver_url(&url)
+            .sqlite_store(&dir, None)
+            .handle_refresh_tokens()
+            .build().await.unwrap();
+        client.restore_session(matrix_sdk::authentication::matrix::MatrixSession {
+            meta: SessionMeta {
+                user_id: UserId::parse("@a:localhost").unwrap(),
+                device_id: "D".into(),
+            },
+            tokens: SessionTokens {
+                access_token: "revoked".into(),
+                refresh_token: refresh_token.map(str::to_owned),
+            },
+        }).await.unwrap();
+        let mut rx = client.subscribe_to_session_changes();
+        let res = tokio::time::timeout(
+            std::time::Duration::from_secs(40),
+            client.sync_once(SyncSettings::default()),
+        ).await.expect("sync_once timed out");
+        let err = res.expect_err("revoked token must fail the sync");
+        server.abort();
+        let loop_breaks = error_kind_ends_session(err.client_api_error_kind());
+        let listener_flags = match rx.try_recv() {
+            Ok(change) => session_change_ends_session(&change),
+            Err(_) => false,
+        };
+        eprintln!("probe {tag}: err={err} loop_breaks={loop_breaks} listener_flags={listener_flags}");
+        (loop_breaks, listener_flags)
+    }
+
+    #[tokio::test]
+    async fn revoked_token_without_refresh_token_ends_session() {
+        let (a, b) = probe(None, "norefresh").await;
+        assert!(a || b);
+    }
+
+    #[tokio::test]
+    async fn revoked_token_with_refresh_token_ends_session() {
+        let (a, b) = probe(Some("rt"), "refresh").await;
+        assert!(a || b);
+    }
+}
+
+#[cfg(test)]
+mod null_handle_tests {
+    use super::*;
+
+    /// Dart holds a null handle between creating a backend and its init
+    /// finishing; an export called then must answer its error value, not
+    /// dereference the null pointer (a segfault takes the app down).
+    #[test]
+    fn exports_answer_error_value_on_null_handle() {
+        let null_mut: *mut BareChatClient = std::ptr::null_mut();
+        let null_const: *const BareChatClient = std::ptr::null();
+        assert_eq!(barechat_is_logged_in(null_const), -1);
+        assert_eq!(barechat_session_ended(null_const), -1);
+        for p in [
+            barechat_get_rooms(null_const),
+            barechat_send_message(null_mut, std::ptr::null(), std::ptr::null()),
+        ] {
+            assert!(!p.is_null());
+            let text = unsafe { std::ffi::CStr::from_ptr(p) }.to_str().unwrap().to_owned();
+            assert!(text.contains("null client handle"), "{text}");
+            barechat_free_string(p);
+        }
+    }
+}

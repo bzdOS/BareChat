@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,7 +48,7 @@ void main() {
     'the input connection opened by a tap survives the screen settling',
     (tester) async {
       await pumpLogin(tester);
-      final username = find.byKey(const ValueKey('login_username_field'));
+      final username = find.byKey(LoginKeys.username);
       expect(username, findsOneWidget);
 
       await tester.tap(username);
@@ -79,7 +80,7 @@ void main() {
 
   testWidgets('typing reaches the field after those rebuilds', (tester) async {
     await pumpLogin(tester);
-    final username = find.byKey(const ValueKey('login_username_field'));
+    final username = find.byKey(LoginKeys.username);
 
     await tester.tap(username);
     await tester.pump();
@@ -151,7 +152,7 @@ void main() {
         tester,
         delay: const Duration(milliseconds: 400),
       );
-      final username = find.byKey(const ValueKey('login_username_field'));
+      final username = find.byKey(LoginKeys.username);
 
       // Measured: with the preferences read still outstanding there is no
       // field to tap. The screen waits for it, so on a real device a slow
@@ -183,7 +184,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
-      final username = find.byKey(const ValueKey('login_username_field'));
+      final username = find.byKey(LoginKeys.username);
       await tester.tap(username);
       await tester.pump();
       expect(tester.testTextInput.hasAnyClients, isTrue);

@@ -68,7 +68,7 @@ void main() {
       'Hello',
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.tap(find.byKey(ChatKeys.chatSendButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     while (tester.takeException() != null) {}

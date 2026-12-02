@@ -32,7 +32,9 @@ class _FakeBackend implements MatrixBackend {
 
   @override
   Future<BCSyncResult?> syncPoll() async {
-    if (_pollIndex >= pollResults.length) return null;
+    if (_pollIndex >= pollResults.length) {
+      return repeatLastPoll ? pollResults.last : null;
+    }
     return pollResults[_pollIndex++];
   }
 
@@ -59,6 +61,36 @@ class _FakeBackend implements MatrixBackend {
     getRoomsCalls++;
     return cachedRooms;
   }
+
+  /// Canned getMessages timelines by call index: an empty list stands for a
+  /// timeline the room keys have not decrypted yet. Once the canned lists
+  /// run out, the last one repeats.
+  List<List<BCEvent>> messageTimelines = const [];
+  int messageCalls = 0;
+
+  @override
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async {
+    var i = messageCalls;
+    if (messageTimelines.isEmpty) {
+      i = -1;
+    } else if (i >= messageTimelines.length) {
+      i = messageTimelines.length - 1;
+    }
+    messageCalls++;
+    return BCMessagesResult(
+      i < 0 ? const <BCEvent>[] : List<BCEvent>.of(messageTimelines[i]),
+      end: '',
+      start: '',
+    );
+  }
+
+  /// When true, syncPoll keeps returning the last canned result instead of
+  /// ending, so the poll-triggered preview passes keep running.
+  bool repeatLastPoll = false;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -130,17 +162,26 @@ void main() {
 
   // covers: REQ-MISC-024
   test(
-    'the local-store seed never overwrites rooms a sync already delivered',
+    'the local-store seed adds rooms a sync did not list and never overwrites ones it delivered',
     () async {
       // A sync result is strictly fresher than the on-disk snapshot: it carries
       // this tick's newEvents, unread counts and memberships. So if the store is
-      // already populated when the seed resolves, the seed must decline.
+      // already populated when the seed resolves, the seed must not replace
+      // those rooms; it only adds rooms the store lacks (a sync lists just the
+      // rooms that changed).
       final backend = _FakeBackend([])
-        ..cachedRooms = [BCRoom('!stale:localhost')];
+        ..cachedRooms = [
+          BCRoom('!stale:localhost'),
+          BCRoom('!fresh:localhost',
+              name: 'cached name', unreadCount: 1, latestEventTime: 1),
+        ];
       final useCase = SyncUseCase(backend);
 
       // Stand in for "a poll already merged fresher data".
-      useCase.store.merge([BCRoom('!fresh:localhost')]);
+      useCase.store.merge([
+        BCRoom('!fresh:localhost',
+            name: 'sync name', unreadCount: 7, latestEventTime: 99),
+      ]);
 
       useCase.start();
       await Future.delayed(const Duration(milliseconds: 50));
@@ -148,10 +189,93 @@ void main() {
       expect(backend.getRoomsCalls, 1, reason: 'the seed path must have run');
       expect(
         useCase.store.rooms.map((r) => r.id).toList(),
-        ['!fresh:localhost'],
-        reason: 'it ran, looked, and correctly left the fresher data alone',
+        unorderedEquals(['!fresh:localhost', '!stale:localhost']),
+        reason: 'the fresh room stays first and untouched; the unlisted one is added',
       );
+      final kept = useCase.store.rooms.firstWhere((r) => r.id == '!fresh:localhost');
+      expect(kept.name, 'sync name', reason: 'seed must not overwrite a synced room');
+      expect(kept.unreadCount, 7);
+      expect(kept.latestEventTime, 99);
       useCase.stop();
+    },
+  );
+
+  test('hasSynced is false after a local-store seed, true after a server sync',
+      () async {
+    final backend = _FakeBackend([BCSyncResult('s1', rooms: [])])
+      ..cachedRooms = [BCRoom('!restored:localhost')];
+    final useCase = SyncUseCase(backend);
+    useCase.initNotifications();
+    final seen = <String>[];
+    useCase.onSync.listen((r) => seen.add(r.nextBatch));
+    final serverSync = useCase.onSync.firstWhere((r) => r.nextBatch == 's1');
+    useCase.start();
+    // Seed emission happens first; the poll loop is asserted after it below.
+    await Future.delayed(const Duration(milliseconds: 5));
+    if (seen.isNotEmpty && seen.first.isEmpty) {
+      expect(useCase.hasSynced, isFalse,
+          reason: 'seed emission is not a server sync');
+    }
+    await serverSync.timeout(const Duration(seconds: 5));
+    expect(seen, contains(''), reason: 'seed must have emitted locally');
+    expect(seen, contains('s1'), reason: 'server sync must have emitted');
+    expect(useCase.hasSynced, isTrue);
+    useCase.stop();
+  });
+
+  test('hasSynced stays false when only the local seed emitted', () async {
+    final backend = _FakeBackend([])
+      ..cachedRooms = [BCRoom('!restored:localhost')];
+    final useCase = SyncUseCase(backend);
+    final seen = <String>[];
+    useCase.onSync.listen((r) => seen.add(r.nextBatch));
+    useCase.start();
+    await Future.delayed(const Duration(milliseconds: 100));
+    expect(seen, equals(['']), reason: 'only the seed emitted');
+    expect(useCase.store.rooms, isNotEmpty);
+    expect(useCase.hasSynced, isFalse);
+    useCase.stop();
+  });
+
+  test(
+    'an empty preview fetch is retried and hydrates once events are visible',
+    () async {
+      // Right after a restart the room keys have not landed yet, so the
+      // first preview fetch sees no visible events. That empty result must
+      // not be cached as final: a later pass refetches, and once the key
+      // arrives the preview fills in.
+      final backend = _FakeBackend([
+            BCSyncResult('b1', rooms: [
+              BCRoom('!enc:localhost', isDirectChat: true),
+            ]),
+          ])
+          ..repeatLastPoll = true
+          ..messageTimelines = [
+            const [],
+            [BCEvent('ev1', senderId: '@peer:localhost', body: 'hello')],
+          ];
+      final useCase = SyncUseCase(backend);
+      useCase.previewRetryMillis = 0;
+      useCase.start();
+      final deadline = DateTime.now().add(const Duration(seconds: 8));
+      String? body;
+      while (DateTime.now().isBefore(deadline)) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        body = useCase.store.byId('!enc:localhost')?.latestEvent?.body;
+        if (body == 'hello') break;
+      }
+      useCase.stop();
+      expect(
+        backend.messageCalls,
+        greaterThanOrEqualTo(2),
+        reason: 'the first empty fetch must not have been the last',
+      );
+      expect(
+        body,
+        'hello',
+        reason: 'preview hydrated on a retried fetch after '
+            '${backend.messageCalls} getMessages calls',
+      );
     },
   );
 

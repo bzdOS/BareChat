@@ -43,6 +43,7 @@
 import argparse
 import base64
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -457,7 +458,7 @@ def _diagnose():
 # output: report text; GuestError "cleanup <path>" when a file is still there
 # sideEffects: [guest task, guest files; deletes the task and both paths]
 # tags: [io]
-def session_report(start_ps, out, script, blob=None):
+def session_report(start_ps, out, script, blob=None, secret=True):
     report = ""
     try:
         if blob is not None:
@@ -487,42 +488,134 @@ def session_report(start_ps, out, script, blob=None):
             if report.rstrip().endswith("END"):
                 break
     finally:
-        left = scrub_guest(out, script)
+        left = scrub_guest(out, script, secret=secret)
         if left:
             raise G.GuestError("cleanup " + left)
     return report
 # END_SESSION_REPORT
 
 
-# START_SCRUB_GUEST
-# purpose: Delete the scheduled task and the two guest paths, then look again.
-# input: out, script - guest paths
-# output: "" when both are gone, else the first path still present (or the
-#   script when the check itself failed); never the file content
-# sideEffects: [guest task and files removed]
-# tags: [io]
-def scrub_guest(out, script, again=False):
-    try:
-        rc, text = G.guest_ps(
-            f"$null = schtasks /End /TN {task_name()} 2>&1\n"
-            f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
-            f"foreach ($t in 1..40) {{\n"
-            f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
-            f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
-            f"if (-not ((Test-Path -LiteralPath {G.ps_quote(out)}) -or "
-            f"(Test-Path -LiteralPath {G.ps_quote(script)}))) {{ break }}\n"
-            f"Start-Sleep -Milliseconds 500 }}\n"
-            f"foreach ($p in {G.ps_quote(out)}, {G.ps_quote(script)}) "
-            f"{{ if (Test-Path -LiteralPath $p) {{ 'LEFT ' + $p }} }}\n"
-            "'CHECKED'\n", timeout=90)
-    except (G.GuestError, subprocess.TimeoutExpired):
-        return script if again else scrub_guest(out, script, again=True)
-    if "CHECKED" not in text:
-        return script if again else scrub_guest(out, script, again=True)
+# START_OWN_HOLDERS
+# purpose: Pick, from a process listing, the powershell processes whose
+#   command line names one of the run's own exact guest paths. Nothing else
+#   qualifies: not another powershell, not cmd/conhost, not a process of a
+#   neighbouring run whose path only starts with the same text (input1 vs
+#   input12).
+# input: procs - [(pid:int, name:str, cmdline:str)]; paths - guest paths
+# output: [(pid, name)] in listing order
+# sideEffects: none
+# tags: [pure]
+_SHELLS = ("powershell.exe", "pwsh.exe", "powershell", "pwsh")
+
+
+def own_holders(procs, paths):
+    pats = [re.compile(r"(?<![\w\\/.-])" + re.escape(p) + r"(?!\w)",
+                       re.IGNORECASE) for p in paths]
+    return [(pid, name) for pid, name, cl in procs
+            if name.lower() in _SHELLS and any(r.search(cl) for r in pats)]
+# END_OWN_HOLDERS
+
+
+def _parse_procs(text):
+    procs = []
     for line in text.splitlines():
-        if line.startswith("LEFT "):
-            return line[5:].strip()
-    return ""
+        parts = line.rstrip("\r").split("\t", 3)
+        if len(parts) == 4 and parts[0] == "PROC" and parts[1].isdigit():
+            procs.append((int(parts[1]), parts[2], parts[3]))
+    return procs
+
+
+_LIST_PROCS = (
+    "Get-CimInstance Win32_Process | ForEach-Object {\n"
+    "  if ($_.CommandLine) { 'PROC' + [char]9 + $_.ProcessId + [char]9 + "
+    "$_.Name + [char]9 + ($_.CommandLine -replace '[\\r\\n\\t]', ' ') }\n"
+    "}\n")
+
+
+def _list_procs():
+    rc, text = G.guest_ps(_LIST_PROCS + "'CHECKED'\n", timeout=90)
+    if "CHECKED" not in text:
+        raise G.GuestError("process list not confirmed")
+    return _parse_procs(text)
+
+
+# START_SCRUB_ONCE
+# purpose: One cleanup pass: end and delete the scheduled task, stop the
+#   powershell processes that name the run's own exact paths (and only
+#   those), delete the two paths with retries, then look again.
+# input: out, script - guest paths
+# output: ([left paths], [(pid, name) still naming a left path])
+# sideEffects: [guest task, guest powershell holders, guest files removed]
+# tags: [io]
+def _scrub_once(out, script):
+    rc, text = G.guest_ps(
+        f"$null = schtasks /End /TN {task_name()} 2>&1\n"
+        f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
+        "'CHECKED'\n", timeout=90)
+    if "CHECKED" not in text:
+        raise G.GuestError("task end not confirmed")
+    holders = own_holders(_list_procs(), [out, script])
+    if holders:
+        ids = ",".join(str(pid) for pid, _ in holders)
+        G.guest_ps(f"Stop-Process -Id {ids} -Force "
+                   "-ErrorAction SilentlyContinue\n'CHECKED'\n", timeout=90)
+    rc, text = G.guest_ps(
+        f"foreach ($t in 1..40) {{\n"
+        f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
+        f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
+        f"if (-not ((Test-Path -LiteralPath {G.ps_quote(out)}) -or "
+        f"(Test-Path -LiteralPath {G.ps_quote(script)}))) {{ break }}\n"
+        f"Start-Sleep -Milliseconds 500 }}\n"
+        f"foreach ($p in {G.ps_quote(out)}, {G.ps_quote(script)}) {{\n"
+        "  if (Test-Path -LiteralPath $p) { 'LEFT ' + $p }\n"
+        "}\n"
+        "'CHECKED'\n", timeout=90)
+    if "CHECKED" not in text:
+        raise G.GuestError("cleanup not confirmed")
+    left = [ln[5:].strip() for ln in text.splitlines()
+            if ln.startswith("LEFT ")]
+    still = []
+    if left:
+        try:   # best effort: the pid is for the report only
+            still = own_holders(_list_procs(), [out, script])
+        except (G.GuestError, subprocess.TimeoutExpired):
+            pass
+    return left, still
+# END_SCRUB_ONCE
+
+
+# START_SCRUB_GUEST
+# purpose: Delete the run's own two guest paths. Before deleting, stop the
+#   powershell processes whose command line names exactly those paths (a
+#   hung one keeps a handle on input<N>.ps1 and Remove-Item fails); no other
+#   process is touched. A path still present afterwards is a FAIL only when
+#   it may hold a secret: the script file of a run that typed text (the
+#   password) or sent a file path. The scratch directory (the report) and
+#   the script of a click/key/scroll/close run carry none, so there the left
+#   path is a cleanup warning on stderr naming the holder pid.
+# input: out, script - guest paths; secret - the script may hold a secret
+#   (default True: strict)
+# output: "" when clean or only warned, else the first secret-bearing path
+#   still present, suffixed " held-by=<name:pid,...>" when known (or the
+#   script when the check itself failed twice); never the file content
+# sideEffects: [guest helper processes, guest task and files removed]
+# tags: [io]
+def scrub_guest(out, script, again=False, secret=True):
+    try:
+        left, holders = _scrub_once(out, script)
+    except (G.GuestError, subprocess.TimeoutExpired):
+        return script if again else scrub_guest(out, script, again=True,
+                                                secret=secret)
+    suffix = (" held-by=" + ",".join(f"{n}:{p}" for p, n in holders)
+              if holders else "")
+    fail = ""
+    for path in left:
+        if (secret and path == script) or path not in (out, script):
+            fail = fail or path + suffix
+        else:
+            print(f"cleanup-warning: {path} still present{suffix}",
+                  file=sys.stderr)
+    return fail
 # END_SCRUB_GUEST
 
 
@@ -571,7 +664,8 @@ def main():
             .replace("@OUTQ@", G.ps_quote(out))
             .replace("@SCRIPTQ@", G.ps_quote(script))
             .replace("@GRANTFILE@", grant), out, script,
-            blob=b"\xef\xbb\xbf" + text.encode("utf-8"))
+            blob=b"\xef\xbb\xbf" + text.encode("utf-8"),
+            secret=args.cmd in ("type", "text-file"))
         if "END" not in report.split():
             raise G.GuestError("session-1 script did not finish; report so "
                                "far: " + report.replace("\n", " | ")[-300:])

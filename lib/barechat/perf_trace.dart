@@ -1,0 +1,683 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/// Cheap, always-on diagnosis of UI freezes and slow calls.
+///
+/// Why it exists: a synchronous FFI call into the Rust core runs on the UI
+/// isolate, so while it waits for the server nothing is drawn and no click
+/// is taken. Without this module the only way to find which call it was is an
+/// external `sample` of the process, and nothing remains afterwards.
+///
+/// What it records, and what each part costs:
+///  * every synchronous FFI call (see `PerfTrace.w0`..`w13`, applied to the
+///    lookups in rust_sdk_backend.dart): two monotonic clock reads, three
+///    stores into native memory and three integer updates (count, total,
+///    max per call name). No allocation on this path.
+///  * a watchdog isolate reads that native slot every 250 ms. A call that has
+///    lasted 200 ms is logged at once, then again at 1 s, 5 s, 15 s, 60 s and
+///    every minute, so a freeze is named while it is still going on: a log
+///    written by the blocked isolate itself could only appear when it is over.
+///  * a 100 ms heartbeat on the UI isolate: a late tick (more than 300 ms)
+///    is logged as `loop_late`; the watchdog logs `ui_stalled` when the
+///    heartbeat stops for 3 s outside any FFI call.
+///  * frame timings from the engine (`addTimingsCallback`): a frame over
+///    100 ms is logged, and every 10 s a summary when any frame was over 16 ms.
+///  * core calls that run on another isolate (`PerfTrace.background`): they
+///    cannot freeze the UI, so they are not reported by the watchdog; they get
+///    `bg:<name>` totals, a `bg_slow` line when one lasted 200 ms or more, and
+///    /trace lists the ones still running as `inBackground`.
+///
+/// Where it goes: a ring of the last 200 lines in memory (served by the
+/// inspect server at /trace) and two files in `<Documents>`: `perf-trace.jsonl`
+/// (UI isolate, async sink) and `perf-trace-watchdog.jsonl` (the watchdog
+/// isolate's own lines, so two writers never share one file), each rotated to
+/// `.1` at 5 MiB. Merge the two by the `t` field. A slow event is one short
+/// JSON line; nothing is written on the UI isolate while things are fast. Only call names, durations and
+/// timestamps are recorded: no arguments, message text, tokens or user ids.
+///
+/// Off with `--dart-define=BARECHAT_PERF_TRACE=false`.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:developer' show Timeline;
+import 'dart:ffi';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/scheduler.dart';
+
+class PerfTrace {
+  PerfTrace._();
+
+  static const bool enabled = bool.fromEnvironment(
+    'BARECHAT_PERF_TRACE',
+    defaultValue: true,
+  );
+
+  /// A synchronous FFI call at least this long gets its own log line.
+  static const int slowFfiMicros = 50 * 1000;
+
+  /// A core call that runs off the UI isolate is only worth a line when it is
+  /// slow enough for a user to wait on the answer; it never freezes a frame.
+  static const int slowBackgroundMicros = 200 * 1000;
+
+  /// Background calls that have not returned yet, by serial number.
+  static final Map<int, ({String name, int start})> _pending =
+      <int, ({String name, int start})>{};
+  static int _pendingSeq = 0;
+
+  static const int _maxIds = 512;
+  static const int _overflow = _maxIds - 1;
+  static const int _ringSize = 200;
+  static const int _rotateBytes = 5 * 1024 * 1024;
+
+  // Shared with the watchdog isolate by address:
+  //   [0] id of the FFI call in progress   [1] its start (µs, 0 = none)
+  //   [2] heartbeat of the UI isolate (µs)
+  static final Pointer<Int64> _slot = calloc<Int64>(8);
+
+  static final List<String> _names = <String>[''];
+  static final Map<String, int> _ids = <String, int>{};
+  static final Int64List _count = Int64List(_maxIds);
+  static final Int64List _total = Int64List(_maxIds);
+  static final Int64List _max = Int64List(_maxIds);
+
+  static final List<String?> _ring = List<String?>.filled(_ringSize, null);
+  static int _ringPos = 0;
+
+  static IOSink? _sink;
+  static String? _path;
+  static String? _watchdogPath;
+  static SendPort? _watchdog;
+  static Timer? _beat;
+  static int _lastBeat = 0;
+  static int _beats = 0;
+  static bool _slowSinceBeat = false;
+
+  static int _frames = 0, _f16 = 0, _f100 = 0, _f1000 = 0;
+  static int _worstTotal = 0, _worstBuild = 0, _worstRaster = 0;
+  static int _framesAll = 0, _f16All = 0, _f100All = 0, _f1000All = 0;
+
+  static int _register(String name) {
+    final known = _ids[name];
+    if (known != null) return known;
+    if (_names.length >= _overflow) return _overflow;
+    final id = _names.length;
+    _names.add(name);
+    _ids[name] = id;
+    _watchdog?.send(<Object>[id, name]);
+    return id;
+  }
+
+  static String _nameOf(int id) =>
+      id > 0 && id < _names.length ? _names[id] : (id == _overflow ? 'other' : '#$id');
+
+  @pragma('vm:prefer-inline')
+  static int _enter(int id) {
+    final t = Timeline.now;
+    _slot[0] = id;
+    _slot[1] = t;
+    return t;
+  }
+
+  @pragma('vm:prefer-inline')
+  static void _leave(int id, int t) {
+    _slot[1] = 0;
+    final d = Timeline.now - t;
+    _count[id]++;
+    _total[id] += d;
+    if (d > _max[id]) _max[id] = d;
+    if (d >= slowFfiMicros) {
+      _slowSinceBeat = true;
+      _emit(<String, Object?>{'k': 'ffi_slow', 'call': _nameOf(id), 'ms': d ~/ 1000});
+    }
+  }
+
+  /// Times a core call that runs on another isolate. It does not touch the
+  /// in-call slot — the UI isolate is not inside the core, so the watchdog
+  /// must not report a freeze — but its duration (queue and isolate start
+  /// included) lands in the per-name totals as `bg:<name>`, and one over
+  /// [slowBackgroundMicros] leaves a `bg_slow` line: names and durations only.
+  static Future<T> background<T>(String name, Future<T> Function() run) async {
+    if (!enabled) return run();
+    final id = _register('bg:$name');
+    final t = Timeline.now;
+    // A call that is still running leaves no totals line until it ends, so a
+    // 70-second one would look like nothing happened: keep the running ones
+    // where /trace can list them.
+    final seq = _pendingSeq++;
+    _pending[seq] = (name: name, start: t);
+    try {
+      return await run();
+    } finally {
+      _pending.remove(seq);
+      final d = Timeline.now - t;
+      _count[id]++;
+      _total[id] += d;
+      if (d > _max[id]) _max[id] = d;
+      if (d >= slowBackgroundMicros) {
+        _emit(<String, Object?>{'k': 'bg_slow', 'call': name, 'ms': d ~/ 1000});
+      }
+    }
+  }
+
+  /// One line the app reports about itself: a name and, optionally, a count,
+  /// a duration or the failure that stopped it. For the few spots where a
+  /// `catch` would otherwise swallow the only evidence (e.g. the cold-start
+  /// room read) — names and numbers, never room or message content.
+  static void event(String name, {int? n, int? ms, Object? error}) {
+    if (!enabled) return;
+    final e = error == null ? null : '$error';
+    _emit(<String, Object?>{
+      'k': 'app',
+      'call': name,
+      'n': ?n,
+      'ms': ?ms,
+      if (e != null) 'error': e.length > 160 ? e.substring(0, 160) : e,
+    });
+  }
+
+  // ── wrappers for the typed FFI function fields ─────────────────────────
+  static R Function() w0<R>(String name, R Function() f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return () {
+      final t = _enter(id);
+      try {
+        return f();
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A) w1<A, R>(String name, R Function(A) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0) {
+      final t = _enter(id);
+      try {
+        return f(a0);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B) w2<A, B, R>(String name, R Function(A, B) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C) w3<A, B, C, R>(String name, R Function(A, B, C) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D) w4<A, B, C, D, R>(String name, R Function(A, B, C, D) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E) w5<A, B, C, D, E, R>(String name, R Function(A, B, C, D, E) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F) w6<A, B, C, D, E, F, R>(String name, R Function(A, B, C, D, E, F) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G) w7<A, B, C, D, E, F, G, R>(String name, R Function(A, B, C, D, E, F, G) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G, H) w8<A, B, C, D, E, F, G, H, R>(String name, R Function(A, B, C, D, E, F, G, H) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6, a7);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G, H, I) w9<A, B, C, D, E, F, G, H, I, R>(String name, R Function(A, B, C, D, E, F, G, H, I) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6, a7, a8);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G, H, I, J) w10<A, B, C, D, E, F, G, H, I, J, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G, H, I, J, K) w11<A, B, C, D, E, F, G, H, I, J, K, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J, K) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9, K a10) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G, H, I, J, K, L) w12<A, B, C, D, E, F, G, H, I, J, K, L, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J, K, L) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9, K a10, L a11) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+  static R Function(A, B, C, D, E, F, G, H, I, J, K, L, M) w13<A, B, C, D, E, F, G, H, I, J, K, L, M, R>(String name, R Function(A, B, C, D, E, F, G, H, I, J, K, L, M) f) {
+    final id = _register(name);
+    if (!enabled) return f;
+    return (A a0, B a1, C a2, D a3, E a4, F a5, G a6, H a7, I a8, J a9, K a10, L a11, M a12) {
+      final t = _enter(id);
+      try {
+        return f(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
+      } finally {
+        _leave(id, t);
+      }
+    };
+  }
+
+
+  /// Starts the file log, the heartbeat, the frame listener and the watchdog.
+  /// [dir] is where `perf-trace.jsonl` and `perf-trace-watchdog.jsonl` go. Safe to call twice.
+  static Future<void> start(String dir) async {
+    if (!enabled || _path != null) return;
+    final path = '$dir/perf-trace.jsonl';
+    _path = path;
+    _watchdogPath = '$dir/perf-trace-watchdog.jsonl';
+    try {
+      for (final p in <String>[path, _watchdogPath!]) {
+        final f = File(p);
+        if (f.existsSync() && f.lengthSync() > _rotateBytes) {
+          f.renameSync('$p.1');
+        }
+      }
+      // One writer per file: Dart's append mode only seeks to the end once at
+      // open (no O_APPEND), so the UI isolate's sink and the watchdog isolate
+      // appending to the same file overwrote each other's lines.
+      final sink = File(path).openWrite(mode: FileMode.writeOnlyAppend);
+      sink.done.catchError((Object _) {
+        _sink = null;
+        return null;
+      });
+      _sink = sink;
+    } catch (_) {}
+    _emit(<String, Object?>{
+      'k': 'start',
+      'pid': pid,
+      'os': Platform.operatingSystem,
+      'ffiNames': _names.length - 1,
+    });
+    _lastBeat = Timeline.now;
+    _slot[2] = _lastBeat;
+    _beat = Timer.periodic(const Duration(milliseconds: 100), _onBeat);
+    try {
+      SchedulerBinding.instance.addTimingsCallback(_onFrames);
+    } catch (_) {}
+    await _spawnWatchdog();
+  }
+
+  static Future<void> _spawnWatchdog() async {
+    try {
+      final rp = ReceivePort();
+      final ready = Completer<SendPort>();
+      rp.listen((Object? m) {
+        if (m is SendPort && !ready.isCompleted) ready.complete(m);
+      });
+      await Isolate.spawn(
+        _watchdogMain,
+        <Object?>[rp.sendPort, _slot.address, _watchdogPath],
+        debugName: 'perf-watchdog',
+      );
+      final sp = await ready.future.timeout(const Duration(seconds: 3));
+      for (var i = 1; i < _names.length; i++) {
+        sp.send(<Object>[i, _names[i]]);
+      }
+      _watchdog = sp;
+    } catch (e) {
+      _emit(<String, Object?>{'k': 'watchdog_failed', 'error': '$e'});
+    }
+  }
+
+  static void _onBeat(Timer _) {
+    final n = Timeline.now;
+    final prev = _lastBeat;
+    _lastBeat = n;
+    _slot[2] = n;
+    if (prev != 0 && !_slowSinceBeat) {
+      final late = n - prev - 100000;
+      if (late > 300000) {
+        _emit(<String, Object?>{'k': 'loop_late', 'ms': late ~/ 1000});
+      }
+    }
+    _slowSinceBeat = false;
+    if (++_beats % 100 == 0) _frameSummary();
+  }
+
+  static void _onFrames(List<FrameTiming> timings) {
+    for (final t in timings) {
+      final b = t.buildDuration.inMicroseconds;
+      final r = t.rasterDuration.inMicroseconds;
+      final tot = t.totalSpan.inMicroseconds;
+      _frames++;
+      _framesAll++;
+      if (b > 16000 || r > 16000) {
+        _f16++;
+        _f16All++;
+      }
+      if (tot > 100000) {
+        _f100++;
+        _f100All++;
+        _emit(<String, Object?>{
+          'k': 'frame_slow',
+          'totalMs': tot ~/ 1000,
+          'buildMs': b ~/ 1000,
+          'rasterMs': r ~/ 1000,
+        });
+      }
+      if (tot > 1000000) {
+        _f1000++;
+        _f1000All++;
+      }
+      if (tot > _worstTotal) _worstTotal = tot;
+      if (b > _worstBuild) _worstBuild = b;
+      if (r > _worstRaster) _worstRaster = r;
+    }
+  }
+
+  static void _frameSummary() {
+    if (_f16 > 0 || _f100 > 0) {
+      _emit(<String, Object?>{
+        'k': 'frames',
+        'n': _frames,
+        'over16': _f16,
+        'over100': _f100,
+        'over1000': _f1000,
+        'worstTotalMs': _worstTotal ~/ 1000,
+        'worstBuildMs': _worstBuild ~/ 1000,
+        'worstRasterMs': _worstRaster ~/ 1000,
+      });
+    }
+    _frames = _f16 = _f100 = _f1000 = 0;
+    _worstTotal = _worstBuild = _worstRaster = 0;
+  }
+
+  static void _emit(Map<String, Object?> e) {
+    final line = jsonEncode(<String, Object?>{
+      't': DateTime.now().toIso8601String(),
+      'src': 'ui',
+      ...e,
+    });
+    _ring[_ringPos % _ringSize] = line;
+    _ringPos++;
+    final s = _sink;
+    if (s != null) {
+      try {
+        s.writeln(line);
+      } catch (_) {}
+    }
+  }
+
+  /// State for the inspect server's /trace: totals per FFI call name (the
+  /// longest total first), the call in progress, frame counters and the last
+  /// events. Runs on the UI isolate, so it cannot answer during a freeze:
+  /// read `perf-trace.jsonl` from disk then.
+  static Map<String, Object?> snapshot() {
+    final rows = <Map<String, Object?>>[];
+    for (var i = 1; i < _names.length; i++) {
+      if (_count[i] == 0) continue;
+      rows.add(<String, Object?>{
+        'call': _names[i],
+        'count': _count[i],
+        'totalMs': _total[i] / 1000,
+        'maxMs': _max[i] / 1000,
+      });
+    }
+    rows.sort(
+      (a, b) => (b['totalMs']! as double).compareTo(a['totalMs']! as double),
+    );
+    final recent = <Object?>[];
+    final n = math.min(_ringPos, _ringSize);
+    for (var k = _ringPos - n; k < _ringPos; k++) {
+      final line = _ring[k % _ringSize];
+      if (line != null) recent.add(jsonDecode(line));
+    }
+    final s = _slot[1];
+    return <String, Object?>{
+      'enabled': enabled,
+      'file': _path,
+      'watchdogFile': _watchdogPath,
+      'watchdog': _watchdog != null,
+      'inFfi': s == 0
+          ? null
+          : <String, Object?>{
+              'call': _nameOf(_slot[0]),
+              'ms': (Timeline.now - s) ~/ 1000,
+            },
+      'inBackground': <Object?>[
+        for (final p in _pending.values)
+          <String, Object?>{
+            'call': p.name,
+            'ms': (Timeline.now - p.start) ~/ 1000,
+          },
+      ],
+      'frames': <String, Object?>{
+        'n': _framesAll,
+        'over16': _f16All,
+        'over100': _f100All,
+        'over1000': _f1000All,
+      },
+      'ffi': rows.take(30).toList(),
+      'recent': recent,
+    };
+  }
+
+  @visibleForTesting
+  static List<String> get recentLines {
+    final n = math.min(_ringPos, _ringSize);
+    return <String>[
+      for (var k = _ringPos - n; k < _ringPos; k++) _ring[k % _ringSize]!,
+    ];
+  }
+
+  @visibleForTesting
+  static Map<String, int> statsFor(String name) {
+    final id = _ids[name];
+    if (id == null) return const <String, int>{};
+    return <String, int>{'count': _count[id], 'totalUs': _total[id], 'maxUs': _max[id]};
+  }
+
+  @visibleForTesting
+  static Future<void> stop() async {
+    _beat?.cancel();
+    _beat = null;
+    try {
+      SchedulerBinding.instance.removeTimingsCallback(_onFrames);
+    } catch (_) {}
+    _watchdog?.send('stop');
+    _watchdog = null;
+    final s = _sink;
+    _sink = null;
+    _path = null;
+    _watchdogPath = null;
+    try {
+      await s?.flush();
+      await s?.close();
+    } catch (_) {}
+  }
+}
+
+/// Isolate body: samples the native slot every 250 ms and writes the
+/// "still blocked" lines itself, because the blocked UI isolate cannot.
+void _watchdogMain(List<Object?> init) {
+  final toMain = init[0]! as SendPort;
+  final slot = Pointer<Int64>.fromAddress(init[1]! as int);
+  final path = init[2]! as String;
+  final names = <int, String>{};
+  final rp = ReceivePort();
+  Timer? timer;
+  rp.listen((Object? m) {
+    if (m is List && m.length == 2) {
+      names[m[0]! as int] = m[1]! as String;
+    } else if (m == 'stop') {
+      timer?.cancel();
+      rp.close();
+    }
+  });
+  toMain.send(rp.sendPort);
+
+  void write(Map<String, Object?> e) {
+    try {
+      File(path).writeAsStringSync(
+        '${jsonEncode(<String, Object?>{
+          't': DateTime.now().toIso8601String(),
+          'src': 'watchdog',
+          ...e,
+        })}\n',
+        mode: FileMode.writeOnlyAppend,
+      );
+    } catch (_) {}
+  }
+
+  const ladder = <int>[200000, 1000000, 5000000, 15000000, 60000000];
+  int nextAfter(int elapsed) {
+    for (final l in ladder) {
+      if (l > elapsed) return l;
+    }
+    return elapsed + 60000000;
+  }
+
+  var reportedStart = 0;
+  var nextAt = ladder.first;
+  var lastBeat = 0;
+  var beatNextAt = 3000000;
+
+  timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    final now = Timeline.now;
+    final s1 = slot[1];
+    final id = slot[0];
+    final s2 = slot[1];
+    if (s1 != 0 && s1 == s2) {
+      if (s1 != reportedStart) {
+        reportedStart = s1;
+        nextAt = ladder.first;
+      }
+      final el = now - s1;
+      if (el >= nextAt) {
+        write(<String, Object?>{
+          'k': 'ffi_blocked',
+          'call': names[id] ?? '#$id',
+          'ms': el ~/ 1000,
+        });
+        nextAt = nextAfter(el);
+      }
+      return;
+    }
+    reportedStart = 0;
+    final hb = slot[2];
+    if (hb == 0) return;
+    if (hb != lastBeat) {
+      lastBeat = hb;
+      beatNextAt = 3000000;
+      return;
+    }
+    final age = now - hb;
+    if (age >= beatNextAt) {
+      write(<String, Object?>{
+        'k': 'ui_stalled',
+        'ms': age ~/ 1000,
+        'note': 'no heartbeat outside FFI (or the app is napping while hidden)',
+      });
+      beatNextAt = age + 10000000;
+    }
+  });
+}

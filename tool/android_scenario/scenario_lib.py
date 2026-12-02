@@ -19,8 +19,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "generated"))
+from ids_g import SEMANTICS_IDS  # noqa: E402  (generated from the schema)
+
+LOGIN_IDS = SEMANTICS_IDS["login"]
 
 PREFIX = "bc_and_"
 BUSY_RC = 75  # device lock refusal; differs from a scenario FAIL (1) and a usage error (2)
@@ -525,7 +531,17 @@ def login_fields(dev, sleep=time.sleep):
     if dev.keyboard_shown():
         dev.adb("shell", "input", "keyevent", "4")
         sleep(1)
-    edits = of_class(dev.nodes(), "EditText")
+    nodes = dev.nodes()
+    by_id = {}
+    for name, wid in (("server", "homeserver"), ("user", "username"), ("password", "password")):
+        hit = [n for n in nodes if n["rid"].split("/")[-1] == LOGIN_IDS[wid]]
+        if len(hit) == 1:
+            by_id[name] = hit[0]
+    if len(by_id) == 3:
+        return by_id, ""
+    print("login_fields: semantics ids missing (%s); falling back to field text"
+          % ", ".join(sorted({"server", "user", "password"} - set(by_id))), file=sys.stderr)
+    edits = of_class(nodes, "EditText")
     if len(edits) < 3:
         found =", ".join(str(e["bounds"]) for e in edits) or "none"
         return None, "login needs 3 input fields (server, user, password), found %d: %s" % (len(edits), found)
@@ -545,6 +561,8 @@ def login_fields(dev, sleep=time.sleep):
 # purpose: Is this the login screen (homeserver, user and password fields
 #   plus a sign-in button)? Needs no label: three editable fields and a Button.
 def is_login_screen(nodes):
+    if any(n["rid"].split("/")[-1] == LOGIN_IDS["sign-in"] for n in nodes):
+        return True
     return len(of_class(nodes, "EditText")) >= 2 and any(
         n["cls"] == "Button" and visible(n) and n["desc"] in ("Войти", "Sign in", "Log in", "Login")
         for n in nodes)
@@ -856,6 +874,13 @@ def room_preview(nodes, room_name, last_text):
     if row is None:
         return False, "room row not in the list"
     x1, y1, x2, y2 = row["bounds"]
+    # A row cut by the list edge keeps only its title line in the row box: the
+    # preview node below it is outside the box and reads as empty. That is a
+    # frame problem, not an app answer: the caller scrolls and looks again.
+    full = max([r["bounds"][3] - r["bounds"][1] for r in nodes
+                if r["cls"] == "Button" and r["rid"].endswith("room-row") and visible(r)] or [0])
+    if full and (y2 - y1) < full * 0.9:
+        return False, "room row is clipped at the list edge (%d of %d px), preview not in view" % (y2 - y1, full)
     # The preview is its own node laid over the row's box, not part of the row button.
     shown = "\n".join(n["desc"] + "\n" + n["text"] for n in nodes if visible(n)
                       and n["bounds"][0] >= x1 and n["bounds"][1] >= y1 and n["bounds"][2] <= x2 and n["bounds"][3] <= y2)
@@ -1272,3 +1297,17 @@ def delete_verdict(screen_ok, screen_why, peer_ok, delay_ms, limit_ms):
     if bad:
         return False, "; ".join(bad)
     return True, lat_note + "; peer sees the message redacted"
+
+
+OFFLINE_BANNER_KEYS = ["chatViewSendingDisabledOffline"]
+
+
+# purpose: Why `text` is not (yet) shown as an encrypted message: '' when it is;
+#   else what the screen showed (offline banner / text absent / not encrypted).
+def encrypted_message_reason(nodes, text, root=None):
+    if encrypted_message_visible(nodes, text):
+        return ""
+    banner = any(b in n["desc"] for n in nodes if visible(n) for b in arb_strings(OFFLINE_BANNER_KEYS, root))
+    if not message_visible(nodes, text):
+        return "text not visible" + ("; offline banner shown" if banner else "")
+    return "text visible but not encrypted" + ("; offline banner shown" if banner else "")

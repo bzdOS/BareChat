@@ -12,12 +12,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_store.dart';
+import 'package:barechat/barechat/domain/startup_progress.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
 import 'package:barechat/barechat/features/locale_resolution.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
+import 'package:barechat/barechat/perf_trace.dart';
 // ignore: invalid_use_of_visible_for_testing_member
 import 'package:barechat/barechat/ui/utils.dart' show disambiguateMemberNames;
 import 'package:barechat/l10n/l10n.dart';
@@ -178,8 +181,12 @@ class SyncUseCase {
   /// when the backend reports a hard logout.
   bool _checkSessionEnded() {
     final Object b = _backend;
-    if (b is! SessionEndedSource) return false;
-    if (!b.sessionEnded) return false;
+    // The core's sync state is authoritative; the per-handle flag stays as
+    // the fallback for a backend that only has that.
+    final ended = (b is SessionEndedSource && b.sessionEnded) ||
+        (b is StartupProgressSource &&
+            b.readStartupProgress().syncState == 'session_ended');
+    if (!ended) return false;
     if (!_sessionEndedEmitted) {
       _sessionEndedEmitted = true;
       stop();
@@ -225,13 +232,18 @@ class SyncUseCase {
   }) : _resolveMxc = resolveMxc,
        _onNotificationResponse = onNotificationResponse,
        _accountKey = accountKey {
-    _syncController.stream.listen((_) => _hasSynced = true);
+    // Only a server sync response carries a non-empty nextBatch. Local
+    // re-emissions (store seed, optimistic edits) use '' and must not count.
+    _syncController.stream.listen((r) {
+      if (r.nextBatch.isNotEmpty) _hasSynced = true;
+    });
   }
 
   bool _hasSynced = false;
 
-  /// True once this session has delivered at least one sync result. Lets a
-  /// screen opened after the first sync agree with the room list.
+  /// True once this session has received at least one server sync response
+  /// (non-empty nextBatch); local-store seeds and other local re-emissions do
+  /// not count. Lets a screen opened after the first sync agree with the room list.
   bool get hasSynced => _hasSynced;
 
   /// REQ-PLAT-034 regression coverage: exposes the callback
@@ -278,11 +290,24 @@ class SyncUseCase {
     DarwinNotificationCategory(
       _kMessageNotificationCategoryId,
       actions: [
-        DarwinNotificationAction.text('reply', 'Reply', buttonTitle: 'Send'),
+        DarwinNotificationAction.text(
+          'reply',
+          'Reply',
+          buttonTitle: 'Send',
+          // macOS force-unwraps the placeholder when the plugin registers
+          // the category; leaving it null crashes at startup. No BuildContext
+          // or locale exists when this static list is built, so the text is
+          // English like the two neighbouring action titles.
+          placeholder: 'Message',
+        ),
         DarwinNotificationAction.plain('mark_read', 'Mark as read'),
       ],
     ),
   ];
+
+  /// purpose: The Darwin notification categories registered at init, exposed so a test can check the reply action carries a placeholder.
+  @visibleForTesting
+  static List<DarwinNotificationCategory> get darwinCategoriesForTest => _darwinCategories;
 
   /// purpose: Initialize local notifications plugin.
   ///
@@ -316,6 +341,7 @@ class SyncUseCase {
   /// — including ones from later account switches — passes the same real
   /// callback, rather than depending on call order.
   Future<void> initNotifications() async {
+    diagTrace('N1 notif plugin initialize start');
     _notifPlugin = FlutterLocalNotificationsPlugin();
     try {
       await _notifPlugin!.initialize(
@@ -337,7 +363,9 @@ class SyncUseCase {
         ),
         onDidReceiveNotificationResponse: _onNotificationResponse,
       );
-    } catch (_) {
+      diagTrace('N2 notif plugin initialize returned');
+    } catch (e) {
+      diagTrace('N2 notif plugin initialize ERROR $e');
       // Notifications are best-effort on desktop — never crash the app.
       _notifPlugin = null;
     }
@@ -463,25 +491,35 @@ class SyncUseCase {
   /// now fails CI on that shape, because every other FFI checker in this
   /// project passed while this bug was live.
   ///
-  /// Only seeds while [store] is still empty: if a sync result has already
-  /// landed by the time this resolves, that data is strictly fresher (it
-  /// carries this tick's `newEvents`, unread counts and memberships) and must
-  /// win. That also makes this a pure cold-start path which cannot perturb
-  /// live sync behaviour. Best-effort: on failure the caller simply gets the
-  /// old "empty until first sync" behaviour back.
+  /// Only adds rooms [store] does not hold yet ([RoomStore.addMissing]): if a
+  /// sync result has already landed by the time this resolves, that data is
+  /// strictly fresher (it carries this tick's `newEvents`, unread counts and
+  /// memberships) and must win, but it lists only the rooms that changed, so
+  /// the rest still come from here. That keeps this a cold-start path which
+  /// cannot perturb live sync behaviour. Best-effort: on failure the caller
+  /// simply gets the old "empty until first sync" behaviour back.
   Future<void> _seedRoomsFromLocalStore() async {
     try {
+      final sw = Stopwatch()..start();
       final cached = await _backend.getRooms();
-      if (cached.isEmpty || !store.isEmpty) return;
-      store.merge(cached);
+      PerfTrace.event('seed_read', n: cached.length, ms: sw.elapsedMilliseconds);
+      if (cached.isEmpty) return;
+      // The read runs off the UI isolate, so a sync batch may have landed
+      // before it returns. That batch lists only the rooms that changed; the
+      // rest of the list is exactly what this read brings, so add the rooms
+      // the store lacks instead of dropping the read.
+      final added = store.addMissing(cached);
+      PerfTrace.event('seed_added', n: added);
+      if (added == 0) return;
       _logRestartSort('seed', store.rooms);
       // Empty nextBatch: this is not a sync response and carries no token.
       // Nothing persists BCSyncResult.nextBatch (it is read only by this
       // file's own poll loop), so this cannot corrupt a saved sync position.
       _syncController.add(BCSyncResult('', rooms: store.rooms));
       await _hydrateMissingPreviews();
-    } catch (_) {
-      // Best-effort — see doc comment above.
+    } catch (e) {
+      // Best-effort — see doc comment above. The trace keeps the reason.
+      PerfTrace.event('seed_failed', error: e);
     }
   }
 
@@ -511,8 +549,19 @@ class SyncUseCase {
   bool _resolvingNames = false;
   bool _resolveNamesAgain = false;
 
+  /// purpose: Upper bound on per-room member lookups running at once while
+  /// resolving chat-list preview sender names; the list never waits for them.
+  @visibleForTesting
+  static const int kRoomWorkConcurrency = 8;
+
+  /// Test hook: one pass of the preview sender-name resolution.
+  @visibleForTesting
+  Future<void> debugResolveLatestSenderNames() =>
+      _resolveLatestSenderNamesOnce();
+
   Future<void> _resolveLatestSenderNamesOnce() async {
     var changed = false;
+    final pending = <BCRoom>[];
     for (final room in store.rooms.toList()) {
       final ev = room.latestEvent;
       final sid = ev?.senderId;
@@ -523,22 +572,41 @@ class SyncUseCase {
           (ev.senderName ?? '').isNotEmpty) {
         continue;
       }
-      try {
-        var names = _previewMemberNames[room.id];
-        if (names == null || !names.containsKey(sid)) {
-          final raw = <String, String>{};
-          for (final m in await _backend.getMembers(room.id)) {
-            final dn = m.displayName;
-            if (dn != null && dn.isNotEmpty) raw[m.userId] = dn;
-          }
-          // ignore: invalid_use_of_visible_for_testing_member
-          names = disambiguateMemberNames(raw);
-          _previewMemberNames[room.id] = names;
-        }
-        final n = names[sid];
-        if (n != null && store.setLatestSenderName(room.id, n)) changed = true;
-      } catch (_) {}
+      pending.add(room);
     }
+    // Bounded parallelism: kRoomWorkConcurrency workers drain one queue.
+    var next = 0;
+    Future<void> worker() async {
+      while (next < pending.length) {
+        final room = pending[next++];
+        final sid = room.latestEvent?.senderId;
+        if (sid == null) continue;
+        try {
+          var names = _previewMemberNames[room.id];
+          if (names == null || !names.containsKey(sid)) {
+            final raw = <String, String>{};
+            // Display only: read the local store, never the network. A
+            // partial map is safe: a sender missing from it is looked up
+            // again on the next pass (the containsKey check above).
+            for (final m in await roomMembersLocal(_backend, room.id)) {
+              final dn = m.displayName;
+              if (dn != null && dn.isNotEmpty) raw[m.userId] = dn;
+            }
+            // ignore: invalid_use_of_visible_for_testing_member
+            names = disambiguateMemberNames(raw);
+            _previewMemberNames[room.id] = names;
+          }
+          final n = names[sid];
+          if (n != null && store.setLatestSenderName(room.id, n)) {
+            changed = true;
+          }
+        } catch (_) {}
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < kRoomWorkConcurrency; i++) worker(),
+    ]);
     if (changed) _syncController.add(BCSyncResult('', rooms: store.rooms));
   }
 
@@ -561,8 +629,21 @@ class SyncUseCase {
   /// Per room: the latest-event time the preview fetch last saw and what it
   /// found (null when nothing previewable or the fetch failed). A room is
   /// fetched again only when a newer event arrives; the stored result is
-  /// re-applied locally if a later merge dropped the preview.
-  final Map<String, ({int time, BCEvent? event})> _previewFetched = {};
+  /// re-applied locally if a later merge dropped the preview. A fetch that
+  /// saw no visible events is retried a bounded number of times before its
+  /// empty result counts as final: right after a restart the room keys have
+  /// not landed yet, so the first fetches legitimately see nothing.
+  final Map<String, ({int time, BCEvent? event, int fetchedAt, int attempts})>
+      _previewFetched = {};
+
+  /// An empty preview fetch is retried at most this many times, this far
+  /// apart, before it counts as final (see [_previewFetched]).
+  static const int _previewRetryAttempts = 6;
+  static const int _previewRetryMillis = 5000;
+
+  /// Test hook: the retry window for an empty preview fetch.
+  @visibleForTesting
+  int previewRetryMillis = _previewRetryMillis;
 
   Future<void> _hydrateMissingPreviewsOnce() async {
     for (final room in store.rooms.toList()) {
@@ -571,7 +652,15 @@ class SyncUseCase {
         continue;
       }
       final seen = _previewFetched[room.id];
-      if (seen != null && room.latestEventTime <= seen.time) {
+      // A fetch that saw no visible events (room keys not landed yet) is
+      // retried for a bounded window instead of being cached as final.
+      final retryable =
+          seen != null &&
+          seen.event == null &&
+          seen.attempts < _previewRetryAttempts &&
+          DateTime.now().millisecondsSinceEpoch - seen.fetchedAt >=
+              previewRetryMillis;
+      if (seen != null && room.latestEventTime <= seen.time && !retryable) {
         // Already fetched for this latest event: no second fetch, only put
         // the earlier result back if a merge dropped it.
         final ev = seen.event;
@@ -580,8 +669,14 @@ class SyncUseCase {
         }
         continue;
       }
-      // Recorded before the fetch so a failure is not retried per batch.
-      _previewFetched[room.id] = (time: room.latestEventTime, event: null);
+      // Recorded before the fetch so parallel passes do not pile up on one
+      // room; a failed or empty fetch keeps the room retryable.
+      _previewFetched[room.id] = (
+        time: room.latestEventTime,
+        event: null,
+        fetchedAt: DateTime.now().millisecondsSinceEpoch,
+        attempts: retryable ? seen!.attempts + 1 : 1,
+      );
       try {
         final res = await _backend.getMessages(room.id, limit: 20);
         // Newest first, the convention of ChatController.lastEventId. A
@@ -591,6 +686,8 @@ class SyncUseCase {
         _previewFetched[room.id] = (
           time: room.latestEventTime,
           event: visible.first,
+          fetchedAt: DateTime.now().millisecondsSinceEpoch,
+          attempts: 1,
         );
         if (store.hydratePreview(room.id, visible.first)) {
           _syncController.add(BCSyncResult('', rooms: store.rooms));
@@ -721,6 +818,14 @@ class SyncUseCase {
       _consecutiveErrors++;
       _errorController.add(e.toString());
       if (_checkSessionEnded()) return;
+      // The native loop sleeps its own 5 s -> 60 s backoff after a failed
+      // sync and nothing tells it the network came back (no connectivity
+      // listener). Restarting it while errors persist resets that sleep to
+      // 5 s, so after a network return the next attempt is at most one Dart
+      // backoff step (20 s) away instead of up to a minute.
+      if (_consecutiveErrors >= 2) {
+        unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
+      }
       _schedulePoll(_backoff(_consecutiveErrors));
     }
   }

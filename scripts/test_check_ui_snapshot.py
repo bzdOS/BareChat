@@ -62,12 +62,14 @@ CAPTION_DIR = TESTDATA / 'chrome_with_caption'
 CLIP_DIR = TESTDATA / 'clipped_by_edge'
 SNAPSHOTS = REPO / 'ui-snapshots'
 
-# Findings on the committed snapshots (2026-10-15 re-capture from the android
-# device window 853.3x533.3). Non-android variants are the same screen on this
-# device and carry the same findings as their android counterparts.
+# Findings on the committed snapshots. Re-counted after f51740e8 (2026-11)
+# retook the Linux snapshots at 1280x800, dpr 1.0, ru_RU: they now carry 3
+# findings (2 tooltip-only nodes on chat_list, 1 undersized tap target on
+# timeline); the android snapshots carry none. The earlier 18 was the count of
+# the 2026-10-15 android re-capture (853.3x533.3) that those snapshots replaced.
 # Update only together with a re-capture that changes what the ledger counts,
 # and never to make a rule go quiet.
-RECORDED_FINDINGS = 18
+RECORDED_FINDINGS = 3
 
 sys.path.insert(0, str(HERE))
 import check_ui_snapshot as gate  # noqa: E402

@@ -64,6 +64,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -397,14 +398,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(emojiTapped, isFalse, reason: 'opening the menu picks nothing');
       await tester.tap(
-        find.byKey(const ValueKey('chat_composer_sticker_entry')),
+        find.byKey(ChatKeys.chatComposerStickerEntry),
       );
       await tester.pumpAndSettle();
       expect(stickerTapped, isTrue);
       expect(emojiTapped, isFalse);
       semanticTap('Emoji and stickers');
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chat_composer_emoji_entry')));
+      await tester.tap(find.byKey(ChatKeys.chatComposerEmojiEntry));
       await tester.pumpAndSettle();
       expect(emojiTapped, isTrue);
 

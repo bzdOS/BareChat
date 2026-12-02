@@ -97,6 +97,7 @@ MENU_NEW_GROUP_LABEL = "Новая группа"
 MENU_SETTINGS_LABEL = "Настройки"
 MENU_LOGOUT_LABEL = "Выйти"
 MENU_CLOSE_WAIT = 1.5         # grace after an item click before the closed-check
+MENU_STABLE_FRAMES = 4         # frames read until the menu label holds still
 MENU_SAME_SPOT = 40           # px: label still at its menu spot means the menu is open
 LOGOUT_CONFIRM = (710, 393)
 # The sign-in fields are never fixed points: find_login_fields locates each on
@@ -130,6 +131,7 @@ BACK = (36, 67)
 ROOM_MENU_SETTINGS = (1096, 355)
 ENABLE_ENCRYPTION = (640, 189)
 ENABLE_CONFIRM = (886, 393)
+ENCRYPT_ENABLE_TRIES = 3   # enable presses, each judged by the frame read
 COMPOSER = (690, 633)
 # A right click on a peer bubble opens NO PopupMenu: it opens a white pill
 # toolbar above the bubble's top-left, with 5 coloured emoji and then dark
@@ -393,6 +395,47 @@ def contains_ascii_tolerant(text, needle):
     fold = lambda s: re.sub(r"\s+", " ", s.lower().translate(_CONFUSABLES)
                             ).strip()
     return fold(needle) in fold(text)
+
+
+# the empty B composer shows the placeholder «Сообщение»; lang=eng OCR reads
+# it as coo6weune-like noise, so the hint is matched on the rus+eng read
+COMPOSER_HINT = "сообщение"
+
+
+def composer_empty(seen):
+    """Composer-box OCR text -> True when the field provably holds nothing:
+    the read is empty or is only the placeholder (a partial read of typed
+    text is never "empty", so a retype never overwrites real content)."""
+    text = seen.strip().lower()
+    return not text or contains(text, COMPOSER_HINT)
+
+
+# Room settings screen, encryption block. Both states hold the word
+# «зашифрована», so the bare word proves nothing: the OFF line is «Эта комната
+# не зашифрована — …» with the «Включить шифрование» button under it, the ON
+# line is «Эта комната зашифрована.» and the button does not exist (lib
+# barechat ui room_settings.dart, the if (_isEncrypted) / else branches).
+ENCRYPTED_LINE = "комната зашифрована"
+NOT_ENCRYPTED_LINE = "не зашифрована"
+ENCRYPT_ENABLE_BUTTON = "включить шифрование"
+
+
+# CONTRACT: room-settings OCR text -> the frame proves the encryption is ON:
+#   the enabled line is on it, and neither the disabled line nor the button is
+#   («не» is one letter-pair wide for the OCR — run 20261202T021748Z was
+#   judged OK on the OFF frame, so a dropped «не» must not flip the state)
+def encryption_on(seen):
+    return (contains(seen, ENCRYPTED_LINE)
+            and not contains(seen, NOT_ENCRYPTED_LINE)
+            and not contains(seen, ENCRYPT_ENABLE_BUTTON))
+
+
+# CONTRACT: room-settings OCR text -> the frame proves the encryption is still
+#   OFF with the button on screen: only this state justifies pressing the
+#   enable button again, because the button's place is then still true
+def encryption_off_button(seen):
+    return (contains(seen, NOT_ENCRYPTED_LINE)
+            or contains(seen, ENCRYPT_ENABLE_BUTTON))
 
 
 # the app is Russian ("1 реакция"); an English build says "reaction"
@@ -1271,20 +1314,25 @@ def bubble_count(path, box):
 # END_BUBBLE_COUNT
 
 
-# CONTRACT: ([name, ticks] of left-over files, run start ticks|None) -> FAIL
-#   reason or ""; files older than the run start are named as earlier ones
-def password_files_reason(left, start):
+# CONTRACT: ([name, ticks] of left-over files, run start ticks|None) ->
+#   ("", "") when nothing is left; else (fail_reason, warning). Files of this
+#   run fail the gate (the run's typed password must not linger); files older
+#   than the run start are reported as a warning only, so one file a dead
+#   guest process keeps locked (sharing violation, retention exit 2) cannot
+#   redden every later tick forever.
+def password_files_status(left, start):
     if not left:
-        return ""
+        return "", ""
     old = [n for n, t in left if start is not None and int(t) < start]
     now = [n for n, t in left if n not in old]
-    parts = []
-    if now:
-        parts.append("input files of this run: " + ", ".join(now))
-    if old:
-        parts.append("earlier input files, from before this run: "
-                     + ", ".join(old))
-    return "; ".join(parts)
+    fail = ("input files of this run: " + ", ".join(now)) if now else ""
+    warn = ("earlier input files, from before this run: " + ", ".join(old)) if old else ""
+    return fail, warn
+
+
+def password_files_reason(left, start):
+    fail, warn = password_files_status(left, start)
+    return "; ".join(p for p in (fail, warn) if p)
 
 
 # CONTRACT: ocr text of a room row -> the preview shows no last message
@@ -1433,7 +1481,8 @@ def ocr(path, box=None, scale=2, lang="eng"):
         img = img.crop(box)
     img = img.resize((img.width * scale, img.height * scale))
     out = []
-    tmp = path + ".ocr.png"
+    fd, tmp = tempfile.mkstemp(suffix=".ocr.png")
+    os.close(fd)
     try:
         for variant in (img, ImageOps.invert(img)):
             variant.save(tmp)
@@ -1620,13 +1669,22 @@ class Scenario:
         time.sleep(0.4)
         self.xdo("click", "1")
 
-    def type_b(self, text):
-        self.xdo("type", "--delay", "25", "--file", "-", stdin=text)
+    def type_b(self, text, delay=25):
+        self.xdo("type", "--delay", str(delay), "--file", "-", stdin=text)
 
     def send_b(self, text, prefix="07"):
         """Type into B's composer, read the field back and send with the
-        send button. No retry and no retyping: a retry would hide the
-        defect (a real run sent only "he" of the text).
+        send button.
+
+        Keystrokes into the composer under Xvfb are swallowed whole while
+        xdotool still exits 0 (run 20261202T000224Z: only the caret blinked
+        between the before/after frames and the field read just the
+        «Сообщение» hint), so every attempt is verified, and when the field
+        provably holds NOTHING the text is retyped with a slower delay
+        (25 -> 90 -> 150 ms per key). A read that is neither the text nor
+        provably empty — a partial delivery — is never retyped: the step
+        fails as before, so a retry cannot mask a partial send. Every
+        attempt is logged via say().
 
         The Return key is not used: under Xvfb the Linux client swallowed
         it three runs in a row (IME-composing guard or key loss before the
@@ -1634,16 +1692,23 @@ class Scenario:
         while the timeline was still loading). The click is also not proof
         of a send: recv_ba judges B's outgoing event in the room data."""
         self.wait_b_room_ready(prefix)
-        self.click_b(B_COMPOSER)
-        self.type_b(text)
-        time.sleep(FIELD_FOCUS_SETTLE)
-        shot = self.frame_b(f"{prefix}-b-typed")
-        ascii_text = text.isascii()
-        seen = ocr(shot, B_COMPOSER_BOX, 3,
-                   lang="eng" if ascii_text else "rus+eng")
-        ok = (contains_ascii_tolerant(seen, text) if ascii_text
-              else contains(seen, text))
-        if not ok:
+        seen = ""
+        for attempt, delay in enumerate((25, 90, 150), start=1):
+            self.click_b(B_COMPOSER)
+            time.sleep(FIELD_FOCUS_SETTLE)
+            self.type_b(text, delay=delay)
+            time.sleep(FIELD_FOCUS_SETTLE)
+            shot = self.frame_b(f"{prefix}-b-typed")
+            seen = ocr(shot, B_COMPOSER_BOX, 3, lang="rus+eng")
+            if contains_ascii_tolerant(seen, text):
+                break
+            if not composer_empty(seen):
+                raise StepFail(f"B composer holds {seen.strip()!r}, expected "
+                               f"{text!r} before send")
+            self.say(f"B composer empty after attempt {attempt} "
+                     f"(delay {delay} ms): keystrokes not delivered, "
+                     "retyping slower")
+        else:
             raise StepFail(f"B composer holds {seen.strip()!r}, expected "
                            f"{text!r} before send")
         self.click_b(B_SEND)
@@ -1714,11 +1779,28 @@ class Scenario:
             pass   # nothing was running; guest_reset_app refuses if it still is
         self.tool("guest_reset_app.py")
 
+    def fields_a(self, path, names=("server", "user", "password")):
+        """Sign-in field boxes of side A: by UIA AutomationId first; OCR of
+        the frame (find_login_fields) only when an id is missing or the read
+        fails, and that fallback is logged."""
+        try:
+            import uia_reader
+            found, missing = uia_reader.login_boxes(
+                uia_reader.read_tree(self.ps), names)
+        except Exception as e:  # noqa: BLE001 - any read failure -> fallback
+            found, missing = {}, [f"read failed: {type(e).__name__}: {e}"]
+        if not missing:
+            self.say("login fields by UIA id: " + " ".join(names))
+            return found
+        self.say("login fields: UIA ids missing (" + "; ".join(missing)
+                 + "); falling back to OCR of the frame")
+        return find_login_fields(path, names)
+
     def focus_field(self, name, names, frame_name):
         """Click the field of a fresh frame and confirm on another fresh frame
         that it took focus; click again up to FOCUS_TRIES times, then fail."""
         self.verify_focus(f"{LOGIN_FIELD_NAMES[name]} field",
-                          lambda p: find_login_fields(p, names)[name],
+                          lambda p: self.fields_a(p, names)[name],
                           frame_name)
 
     def verify_focus(self, label, locate, frame_name, tail="", focused=None):
@@ -1789,7 +1871,7 @@ class Scenario:
             shot = self.frame_a("01b-out")
             if not login_form_visible(self.body_a(shot)):
                 raise StepFail("could not reach the sign-in form")
-        fields = find_login_fields(shot, ("server",))
+        fields = self.fields_a(shot, ("server",))
         self.click(field_centre(fields["server"]))
         time.sleep(FIELD_FOCUS_SETTLE)   # keys sent at once are lost
         self.gi("key", "Ctrl+A")
@@ -1799,14 +1881,14 @@ class Scenario:
         self.click(PARK_POINT)
         time.sleep(FIELD_FOCUS_SETTLE)
         # the plain-HTTP warning line appears now and moves the form: look again
-        find_login_fields(self.frame_a("01a-server-typed"), ("server", "user"))
+        self.fields_a(self.frame_a("01a-server-typed"), ("server", "user"))
         self.focus_field("user", ("server", "user"), "01b-user-focus")
         self.type_a(self.user(self.ua))
         time.sleep(1)
         # the username field on its own: whole-window OCR missed a login in a
         # focused field (frame of a real run), a crop of it reads it
         shot = self.frame_a("01c-user-typed")
-        fields = find_login_fields(shot)
+        fields = self.fields_a(shot)
         server_box = field_crop("server", fields["server"])
         user_box = field_crop("user", fields["user"])
         pass_box = field_crop("password", fields["password"])
@@ -1934,7 +2016,13 @@ class Scenario:
     def chat_list(self):
         self.click_menu_item(MENU_NEW_GROUP_LABEL)
         time.sleep(2)
-        self.fill_group_dialog()
+        try:
+            self.fill_group_dialog()
+        except StepFail as exc:
+            note = getattr(self, "menu_click_note", "")
+            if note:
+                raise StepFail(f"{exc} ({note})") from exc
+            raise
         self.frame_a("03a-group-dialog")   # for the record only
         self.room_attempted = True
         self.click(GROUP_CREATE)
@@ -2062,14 +2150,40 @@ class Scenario:
         """Tesseract TSV of a frame of side A, scale 2, Russian and English."""
         return tsv_of(path)
 
+    def menu_label_stable(self, label):
+        """Frames of the open menu until two reads put the label at the same
+        spot (an animating menu or a lagging frame moves it). Returns the
+        stable centre and a note of every frame read."""
+        reads, prev_bytes, prev = [], None, None
+        for i in range(MENU_STABLE_FRAMES):
+            shot = self.frame_a("11a-menu" if i == 0 else f"11a{i + 1}-menu")
+            with open(shot, "rb") as fh:
+                data = fh.read()
+            if prev_bytes is not None and data == prev_bytes:
+                centre = prev   # the same frame reads the same
+            else:
+                centre = label_centre_from_tsv(self.tsv_a(shot), label,
+                                               MENU_MIN_X)
+            name = os.path.basename(shot)
+            self.say(f"menu item {label}: label centre {centre} in {name}")
+            reads.append(f"{centre} in {name}")
+            if centre is None:
+                raise StepFail(f"menu item {label} not found")
+            if prev is not None and max(abs(centre[0] - prev[0]),
+                                        abs(centre[1] - prev[1])
+                                        ) <= MENU_SAME_SPOT:
+                return centre, "; ".join(reads)
+            prev_bytes, prev = data, centre
+        raise StepFail(f"menu item {label}: label position never settled "
+                       f"over {MENU_STABLE_FRAMES} frames ({'; '.join(reads)})")
+
     def click_menu_item(self, label):
         """Open the overflow menu, find the item on a frame by its label."""
         self.click(MENU)
         time.sleep(1)
-        centre = label_centre_from_tsv(self.tsv_a(self.frame_a("11a-menu")),
-                                       label, MENU_MIN_X)
-        if centre is None:
-            raise StepFail(f"menu item {label} not found")
+        centre, note = self.menu_label_stable(label)
+        self.menu_click_note = ""
+        self.say(f"menu item {label}: click at {centre}, label centre {note}")
         self.click(centre)
         # The click is only delivered once the menu closed: the item's label
         # gone from where the menu had it. The same word elsewhere (a page
@@ -2077,17 +2191,39 @@ class Scenario:
         # retry, then the step fails under its own cause.
         for attempt in range(2):
             time.sleep(MENU_CLOSE_WAIT)
-            post = label_centre_from_tsv(self.tsv_a(self.frame_a(
-                "11b-menu" if attempt == 0 else "11c-menu")),
-                label, MENU_MIN_X)
+            shot = self.frame_a("11b-menu" if attempt == 0 else "11c-menu")
+            post = label_centre_from_tsv(self.tsv_a(shot), label, MENU_MIN_X)
             if post is None or max(abs(post[0] - centre[0]),
                                    abs(post[1] - centre[1])) > MENU_SAME_SPOT:
                 return
             self.say(f"menu item {label}: click {attempt + 1} left the menu open")
             if attempt == 0:
+                # A click the app handles late closes the menu and opens the
+                # dialog after this frame; a blind second click would then
+                # land on the dialog's barrier and dismiss it. Wait once more
+                # and click again only if the screen has not moved since.
+                with open(shot, "rb") as fh:
+                    before = fh.read()
+                time.sleep(MENU_CLOSE_WAIT)
+                with open(self.frame_a("11b2-menu"), "rb") as fh:
+                    moved = fh.read() != before
+                if moved:
+                    self.menu_click_note = (
+                        f"menu closed without dialog? click at {centre}, "
+                        f"label centre was {note}; the click tool delivered "
+                        f"it where the label was, so the app is the layer "
+                        f"to look at if no dialog followed")
+                    self.say(f"menu item {label}: screen moved, no second "
+                             f"click; {self.menu_click_note}")
+                    return
                 centre = post
+                self.say(f"menu item {label}: second click at {centre}, "
+                         f"label centre {post} in {os.path.basename(shot)}")
                 self.click(centre)
-        raise StepFail("menu item click not delivered")
+        raise StepFail(f"menu item click not delivered: click at {centre}, "
+                       f"label centre was {note}; the menu stayed open, so "
+                       f"the click did not reach the item (click tool or "
+                       f"position layer)")
 
     def open_room(self):
         """Click the row of the scenario room, found in the frame by its name."""
@@ -2112,19 +2248,50 @@ class Scenario:
         self.await_text_a("04-chat", "scen", "the room did not open", "chat")
 
     def encrypt(self):
+        """Enable the room's end-to-end encryption, proven on the frame.
+
+        The clicks are not proof: run 20261202T021748Z judged this step OK
+        on frame 05-encrypted that still read «Эта комната не зашифрована»
+        with the enable button untouched — the app stayed in the room
+        settings and recv_ba failed on it as a consequence. So the settings
+        frame is read back (rus+eng, the body): the step passes only when
+        the frame proves the ON state — the enabled line, and neither the
+        disabled line nor the button. When the frame provably still shows
+        the OFF state, the enable button is pressed again (bounded, every
+        attempt in the log); the button's coordinates hold, because the
+        same settings screen is still under them. A frame that shows
+        neither state fails at once: a re-click there could hit an unknown
+        screen."""
         self.click(MENU)
         time.sleep(1)
         self.click(ROOM_MENU_SETTINGS)
         time.sleep(2.5)
         self.gi("scroll", 640, 400, 25)
         time.sleep(1)
-        self.click(ENABLE_ENCRYPTION)
-        time.sleep(1.5)
-        self.click(ENABLE_CONFIRM)
-        time.sleep(3)
+        seen = ""
+        for attempt in range(1, ENCRYPT_ENABLE_TRIES + 1):
+            self.click(ENABLE_ENCRYPTION)
+            time.sleep(1.5)
+            self.click(ENABLE_CONFIRM)
+            time.sleep(3)
+            seen = self.body_a(self.frame_a("05-encrypted"))
+            if encryption_on(seen):
+                break
+            if not encryption_off_button(seen):
+                raise StepFail(f"the frame after enabling reads "
+                               f"{seen.strip()[:160]!r}: neither the enabled "
+                               "line nor the «Включить шифрование» button is "
+                               "on it")
+            if attempt < ENCRYPT_ENABLE_TRIES:
+                self.say(f"encryption not enabled after attempt {attempt}: "
+                         f"the frame still reads {seen.strip()[:160]!r}; "
+                         "pressing «Включить шифрование» again")
+        else:
+            raise StepFail(f"encryption still not enabled after "
+                           f"{ENCRYPT_ENABLE_TRIES} attempts: the frame "
+                           f"reads {seen.strip()[:160]!r}")
         self.click(BACK)
         time.sleep(2)
-        self.frame_a("05-encrypted")   # judged by recv_ba/send_ab: B decrypts
 
     def b_join(self):
         self.disp = free_display(os.path.exists)
@@ -2905,17 +3072,44 @@ class Scenario:
         return [(n, self.wrapped(i + 1, n)) for i, n in enumerate(STEPS)]
 
     def check_password_absent(self):
-        """Last row, after the cleanup and whatever the outcome -> reason|''."""
+        """Last row, after the cleanup and whatever the outcome.
+
+        purpose: Only the current run's leftovers fail the gate. Pre-existing
+          files fail nothing but travel both into the log line and into the
+          verdict line, so a file locked by a dead guest process cannot hold
+          every later tick red while staying visible.
+        Returns (fail_reason, warning): one of them is "".
+        """
         try:
-            self.guest_password_absent()
+            fail, warn = password_files_status(self.guest_leftover_files(),
+                                               self.guest_t0)
         except Exception as exc:
             reason = " ".join(str(exc).split())[:160]
             self.record(PASSWORD_STEP, "FAIL", "-", f"FAIL {PASSWORD_STEP} {reason}")
             self.write_table()
-            return reason
-        self.record(PASSWORD_STEP, "OK", "-", "OK " + PASSWORD_STEP)
+            return reason, ""
+        if fail:
+            self.record(PASSWORD_STEP, "FAIL", "-", f"FAIL {PASSWORD_STEP} {fail}")
+            self.write_table()
+            return fail, ""
+        note = f"OK {PASSWORD_STEP}" + (f" (warning: {warn})" if warn else "")
+        self.record(PASSWORD_STEP, "OK", "-", note)
         self.write_table()
-        return ""
+        return "", warn
+
+    def guest_leftover_files(self):
+        """The guest input-scratch listing behind the password gate."""
+        import guest_agent
+        tmp = guest_agent.guest_tmp()
+        rc, text = self.ps(
+            f"Get-ChildItem -LiteralPath '{tmp}' -Filter 'input*' "
+            "-ErrorAction SilentlyContinue | ForEach-Object "
+            "{ 'LEFT ' + $_.Name + ' ' + $_.LastWriteTimeUtc.Ticks }\n"
+            "'CHECKED'\n")
+        if "CHECKED" not in text:
+            raise StepFail("could not look at the guest input scratch")
+        return [ln[5:].split() for ln in text.splitlines()
+                if ln.startswith("LEFT ")]
 
     def execute(self):
         """Run all steps, always clean up and write the table -> (line, rc)."""
@@ -2929,7 +3123,7 @@ class Scenario:
             raise KeyboardInterrupt(f"signal {num}")
         old = {n: signal.signal(n, on_signal)
                for n in (signal.SIGINT, signal.SIGTERM)}
-        pw_reason = ""
+        pw_reason, pw_warn = "", ""
         try:
             ok, done, failed, reason = run_steps(self.steps(), RUN_AFTER_FAILURE)
         finally:
@@ -2939,7 +3133,7 @@ class Scenario:
                 self.cleanup()
                 self.end_check()
                 self.room_cleanup()
-                pw_reason = self.check_password_absent()
+                pw_reason, pw_warn = self.check_password_absent()
             finally:
                 self.fetch_app_log()
                 table = self.write_table()
@@ -2952,6 +3146,8 @@ class Scenario:
             ok = False
         else:
             line = summary_line(ok, done, failed, reason, len(self.skipped))
+            if pw_warn and ok:
+                line += f" (warning: {pw_warn})"
         line += f" table={table}"
         self.say(line)
         return line, 0 if ok and not self.cleanup_left else 1

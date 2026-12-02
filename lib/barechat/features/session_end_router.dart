@@ -24,5 +24,8 @@ StreamSubscription<void> routeToSignInOnSessionEnd({
       // Best-effort: even if cleanup fails the user must reach sign-in.
     }
     goToSignIn();
+    // Re-arm: after the user signs in again, a later revoked token must be
+    // handled too (the guard only de-duplicates overlapping signals).
+    handling = false;
   });
 }

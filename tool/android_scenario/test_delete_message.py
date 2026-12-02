@@ -198,6 +198,8 @@ class SwipeToDelete(unittest.TestCase):
             sc.time.sleep = saved[0]
             if saved[1] is None:
                 os.environ.pop("SCENARIO_PHONE", None)
+            else:
+                os.environ["SCENARIO_PHONE"] = saved[1]
         return dev, res
 
     def test_action_below_fold_found_after_swipe_and_for_me_not_picked(self):

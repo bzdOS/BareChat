@@ -24,11 +24,28 @@ only an account-name prefix, never a login or a password.
     </xs:restriction>
   </xs:simpleType>
 
+  <!-- a Dart parameter name; with it the key is a prefix and the generated key is a function -->
+  <xs:simpleType name="ParamType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z][A-Za-z0-9]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- the Dart type of a param key's argument; String? only where the call site is nullable -->
+  <xs:simpleType name="ParamTypeType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="String"/>
+      <xs:enumeration value="int"/>
+      <xs:enumeration value="String?"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="WidgetKindType">
     <xs:restriction base="xs:string">
       <xs:enumeration value="text-field"/>
       <xs:enumeration value="button"/>
       <xs:enumeration value="toggle"/>
+      <xs:enumeration value="slider"/>
       <xs:enumeration value="link"/>
       <xs:enumeration value="text"/>
       <xs:enumeration value="icon"/>
@@ -43,6 +60,18 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="relaunch-app"/>
       <xs:enumeration value="click-left"/>
       <xs:enumeration value="check"/>
+      <xs:enumeration value="enter-text"/>
+      <xs:enumeration value="tap"/>
+      <xs:enumeration value="expect-text"/>
+      <xs:enumeration value="expect-present"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- how a headless step finds its widget: by semantics identifier (default) or by ValueKey -->
+  <xs:simpleType name="StepByType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="semantics"/>
+      <xs:enumeration value="key"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -72,6 +101,8 @@ only an account-name prefix, never a login or a password.
                   <xs:attribute name="kind" type="WidgetKindType" use="required"/>
                   <xs:attribute name="semantics-id" type="SemanticsIdType" use="required"/>
                   <xs:attribute name="key" type="xs:string"/>
+                  <xs:attribute name="param" type="ParamType"/>
+                  <xs:attribute name="param-type" type="ParamTypeType" default="String"/>
                   <xs:attribute name="l10n-key" type="xs:string"/>
                 </xs:complexType>
               </xs:element>
@@ -102,6 +133,8 @@ only an account-name prefix, never a login or a password.
                   <xs:attribute name="assert" type="StepAssertType"/>
                   <xs:attribute name="l10n-key" type="xs:string"/>
                   <xs:attribute name="within-semantics-id" type="SemanticsIdType"/>
+                  <xs:attribute name="value" type="xs:string"/>
+                  <xs:attribute name="by" type="StepByType"/>
                   <xs:attribute name="platforms" type="xs:string" use="required"/>
                 </xs:complexType>
               </xs:element>

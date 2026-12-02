@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show SpacesSidebarKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -152,7 +153,7 @@ void main() {
       expect(find.text('Room One'), findsNothing);
 
       await tester.tap(
-        find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+        find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
       );
       await tester.pump();
 
@@ -172,14 +173,14 @@ void main() {
         await tester.pump();
 
         await tester.tap(
-          find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+          find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
         );
         await tester.pump();
         expect(find.text('Child Space'), findsOneWidget);
         expect(find.text('Grandchild Room'), findsNothing);
 
         await tester.tap(
-          find.byKey(const ValueKey('spaces-sidebar-toggle-!child:s')),
+          find.byKey(SpacesSidebarKeys.toggle('!child:s')),
         );
         await tester.pump();
         expect(find.text('Grandchild Room'), findsOneWidget);
@@ -201,7 +202,7 @@ void main() {
       await tester.pump();
 
       for (final id in ['!l1:s', '!l2:s', '!l3:s', '!l4:s']) {
-        await tester.tap(find.byKey(ValueKey('spaces-sidebar-toggle-$id')));
+        await tester.tap(find.byKey(SpacesSidebarKeys.toggle(id)));
         await tester.pump();
       }
 
@@ -237,7 +238,7 @@ void main() {
       await tester.pump();
 
       final toggle = find.byKey(
-        const ValueKey('spaces-sidebar-toggle-!parent:s'),
+        SpacesSidebarKeys.toggle('!parent:s'),
       );
       await tester.tap(toggle);
       await tester.pump();
@@ -255,7 +256,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.byKey(const ValueKey('spaces-sidebar-toggle-!lonely:s')),
+        find.byKey(SpacesSidebarKeys.toggle('!lonely:s')),
         findsNothing,
       );
     });
@@ -281,7 +282,7 @@ void main() {
       await tester.pump();
 
       await tester.tap(
-        find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+        find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
       );
       await tester.pump();
       await tester.tap(find.text('Room One'));
@@ -328,7 +329,7 @@ void main() {
         );
         await tester.pump();
         await tester.tap(
-          find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+          find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
         );
         await tester.pump();
 
@@ -414,7 +415,7 @@ void main() {
           await tester.pump();
 
           await tester.tap(
-            find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+            find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
           );
           // One pump runs the tap's setState (expand) and starts the fetch;
           // the fetch's own `await` needs a further pump to flush the
@@ -467,7 +468,7 @@ void main() {
           await tester.pump();
 
           await tester.tap(
-            find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+            find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
           );
           await tester.pump();
           expect(fetchStarted.isCompleted, isTrue);
@@ -502,7 +503,7 @@ void main() {
           await tester.pump();
 
           await tester.tap(
-            find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+            find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
           );
           await tester.pump();
           await tester.pump();
@@ -542,7 +543,7 @@ void main() {
           await tester.pump();
 
           await tester.tap(
-            find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')),
+            find.byKey(SpacesSidebarKeys.toggle('!parent:s')),
           );
           await tester.pump();
           await tester.pump();

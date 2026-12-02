@@ -75,6 +75,10 @@ class RoomUseCase {
   /// purpose: List a room's members.
   Future<List<BCUser>> getMembers(String roomId) => _backend.getMembers(roomId);
 
+  /// purpose: List a room's members from the local store only (no request).
+  Future<List<BCUser>> getMembersLocal(String roomId) =>
+      roomMembersLocal(_backend, roomId);
+
   /// REQ-FIND-011 (#1574): search the homeserver's user directory by
   /// display name/user id, to find someone to start a DM with.
   Future<List<BCUser>> searchUserDirectory(String query, {int limit = 10}) =>

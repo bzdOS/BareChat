@@ -10,7 +10,7 @@
 # intent: One command, one summary line, so a hand edit or a stale generated
 #   file stops a build.
 # context: usage is check_schema_gen.py [--xml PATH] [--xsd PATH]
-#   [--committed PATH] [--committed-finders PATH] [--committed-steps-dir DIR]. Checks the
+#   [--committed PATH] [--committed-finders PATH] [--committed-steps-dir DIR] [--committed-headless-dir DIR]. Checks the headless widget tests too, and the
 #   generated Dart files and the scenario step tables (same names, same content). Prints "schema-gen: OK" or "schema-gen: FAIL ...";
 #   exit 0 on OK, 1 otherwise.
 # END_CHECK_SCHEMA_GEN
@@ -49,10 +49,17 @@ def main(argv):
         help="directory of the committed scenario step tables; default tool/scenario/generated "
              "when --xml is the default, otherwise they are not compared",
     )
+    ap.add_argument(
+        "--committed-headless-dir", default=None,
+        help="directory of the committed headless widget tests; default test/barechat/generated "
+             "when --xml is the default, otherwise they are not compared",
+    )
     args = ap.parse_args(argv[1:])
     default_xml = os.path.join(ROOT, "schema", "barechat.xml")
     steps_committed = args.committed_steps_dir or (
         os.path.join(ROOT, "tool", "scenario", "generated") if args.xml == default_xml else None)
+    headless_committed = args.committed_headless_dir or (
+        os.path.join(ROOT, "test", "barechat", "generated") if args.xml == default_xml else None)
     pairs = [
         (args.committed, os.path.join("keys", os.path.basename(args.committed))),
         (
@@ -69,6 +76,7 @@ def main(argv):
                 "--out", os.path.join(tmp, pairs[0][1]),
                 "--finders-out", os.path.join(tmp, pairs[1][1]),
                 "--steps-dir", os.path.join(tmp, "steps"),
+                "--headless-dir", os.path.join(tmp, "headless"),
             ],
             capture_output=True, text=True,
         )
@@ -89,10 +97,25 @@ def main(argv):
             if generated != committed:
                 print("schema-gen: FAIL %s differs" % name)
                 return 1
+        if headless_committed:
+            gen_dir = os.path.join(tmp, "headless")
+            gen_names = set(os.listdir(gen_dir)) if os.path.isdir(gen_dir) else set()
+            have_names = {n for n in os.listdir(headless_committed) if n.endswith("_scenario_g_test.dart")} \
+                if os.path.isdir(headless_committed) else set()
+            if gen_names != have_names:
+                print("schema-gen: FAIL headless tests differ in names: %s"
+                      % ", ".join(sorted(gen_names ^ have_names)))
+                return 1
+            for n in sorted(gen_names):
+                with open(os.path.join(gen_dir, n), encoding="utf-8") as a, \
+                        open(os.path.join(headless_committed, n), encoding="utf-8") as b:
+                    if a.read() != b.read():
+                        print("schema-gen: FAIL %s differs" % n)
+                        return 1
         if steps_committed:
             gen_dir = os.path.join(tmp, "steps")
             gen_names = set(os.listdir(gen_dir)) if os.path.isdir(gen_dir) else set()
-            have_names = {n for n in os.listdir(steps_committed) if n.endswith(".g.tsv")} \
+            have_names = {n for n in os.listdir(steps_committed) if (n.endswith(".g.tsv") or n == "ids_g.py")} \
                 if os.path.isdir(steps_committed) else set()
             if gen_names != have_names:
                 print("schema-gen: FAIL scenario step tables differ in names: %s"

@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 /// WCAG 2.x relative luminance — the sRGB linearization
 /// the contrast formula is defined over.
@@ -143,7 +144,7 @@ void main() {
       text,
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('chat_send_button')));
+    await tester.tap(find.byKey(ChatKeys.chatSendButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     // The offline send failure itself is caught inside

@@ -225,6 +225,15 @@ def seed(server, accounts, prefix, data, console=None):
                     rc.call('PUT', '/rooms/%s/redact/%s/%s' % (rc.q(rid), rc.q(rev), rc.txn()), {})
 
 
+def client_value(data, key):
+    """Neutral value the client shows on every platform: the server address on the
+    login screen, and the Windows display name (a persona name from the data file)."""
+    v = data['client'][key]
+    if key == 'windows_display_name':
+        v = data['personas'][v]
+    return v
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--server', default=os.environ.get('STAND_HOMESERVER'))
@@ -235,7 +244,13 @@ def main(argv=None):
     ap.add_argument('--inspect', action='store_true',
                     help='with --dry-run: log in and read room state (no writes) to print reuse or recreate')
     ap.add_argument('--data', default=os.path.join(HERE, 'showcase.json'))
+    ap.add_argument('--print-client', metavar='KEY',
+                    help='print one value from the data file client section (server_address, '
+                         'windows_display_name) and exit; the one source for every platform')
     a = ap.parse_args(argv)
+    if a.print_client:
+        print(client_value(json.load(open(a.data, encoding='utf-8')), a.print_client))
+        return 0
     with open(a.data, encoding='utf-8') as f:
         data = json.load(f)
     if a.dry_run:

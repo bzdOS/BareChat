@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -83,7 +84,7 @@ void main() {
         // ignore: avoid_print
         print('=== ${cfg.$3} ===\n${dump(root)}\n=== /${cfg.$3} ===');
 
-        final signIn = find.byKey(const ValueKey('login_sign_in_button'));
+        final signIn = find.byKey(LoginKeys.signIn);
         expect(
           signIn,
           findsOneWidget,

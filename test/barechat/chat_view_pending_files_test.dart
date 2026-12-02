@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 class _FakeFilePicker extends FilePicker {
   _FakeFilePicker(this.result);
@@ -96,7 +97,7 @@ void main() {
   }
 
   Future<void> pickFilesViaAttachSheet(WidgetTester tester) async {
-    final attach = find.byKey(const ValueKey('chat_composer_attach_file'));
+    final attach = find.byKey(ChatKeys.chatComposerAttachFile);
     expect(attach, findsOneWidget);
     await tester.tap(attach);
     await tester.pump(const Duration(milliseconds: 300));

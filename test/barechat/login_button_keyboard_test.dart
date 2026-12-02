@@ -11,6 +11,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,7 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       final label = L10n.of(tester.element(find.byType(BCLogin))).signIn;
 
-      final button = find.byKey(const ValueKey('login_sign_in_button'));
+      final button = find.byKey(LoginKeys.signIn);
       expect(button, findsOneWidget);
       expect(find.text(label), findsOneWidget);
       expect(find.bySemanticsLabel(label), findsWidgets);
@@ -82,11 +83,11 @@ void main() {
       );
       // No scrolling happened; the button is just there.
       await tester.enterText(
-        find.byKey(const ValueKey('login_username_field')),
+        find.byKey(LoginKeys.username),
         'u',
       );
       await tester.enterText(
-        find.byKey(const ValueKey('login_password_field')),
+        find.byKey(LoginKeys.password),
         'p',
       );
       await tester.pump();

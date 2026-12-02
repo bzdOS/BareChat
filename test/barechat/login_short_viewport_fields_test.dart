@@ -20,6 +20,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +62,7 @@ void main() {
     tester,
   ) async {
     await pumpLogin(tester);
-    final field = find.byKey(const ValueKey('login_username_field'));
+    final field = find.byKey(LoginKeys.username);
     expect(field, findsOneWidget);
     expect(
       tester.getBottomRight(field).dy,
@@ -74,7 +75,7 @@ void main() {
     tester,
   ) async {
     await pumpLogin(tester);
-    final field = find.byKey(const ValueKey('login_password_field'));
+    final field = find.byKey(LoginKeys.password);
     expect(field, findsOneWidget);
     expect(
       tester.getBottomRight(field).dy,
@@ -87,8 +88,8 @@ void main() {
     tester,
   ) async {
     await pumpLogin(tester, size: const Size(400, 800), pixelRatio: 1.0);
-    final username = find.byKey(const ValueKey('login_username_field'));
-    final password = find.byKey(const ValueKey('login_password_field'));
+    final username = find.byKey(LoginKeys.username);
+    final password = find.byKey(LoginKeys.password);
     for (final field in [username, password]) {
       expect(
         tester.getBottomRight(field).dy,

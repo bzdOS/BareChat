@@ -20,10 +20,16 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, SessionEndedSource, StartupProgressSource'
     import_paths: list = field(default_factory=lambda: [
+        'package:barechat/barechat/domain/core_log_source.dart',
+        'package:barechat/barechat/domain/latest_wins_sender.dart',
         'package:barechat/barechat/domain/matrix_backend.dart',
         'package:barechat/barechat/domain/models.dart',
+        'package:barechat/barechat/domain/startup_progress.dart',
+        # Freeze diagnosis: every synchronous call of the core on the UI
+        # isolate is timed through PerfTrace.wN (see _constructor).
+        'package:barechat/barechat/perf_trace.dart',
         # REQ-E2EE-005: createRoom's override reads the "encrypt new rooms by
         # default" setting directly from SharedPreferences (not AppState —
         # app_state.dart imports barechat_backend.dart, which imports this
@@ -100,11 +106,26 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
         f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise
         f'{p}send_media_start', f'{p}send_state_event_start', f'{p}redact_start',  # likewise
+        f'{p}get_room_start', f'{p}get_members_start', f'{p}get_state_event_start',  # called only by the room-read overrides
+        f'{p}get_ignored_users_start',  # likewise
+        f'{p}startup_progress',  # JSON map; wrapped in the overrides template
+        f'{p}ensure_history_backup',  # #1846: returns the core JSON map; wrapped in the overrides template
+        f'{p}knock',  # only knockRoom (an override on the template) uses it; the generated wrapper had no caller
         f'{p}erase_media', f'{p}erase_room_media',  # returns a count; wrapped in the overrides template, not on MatrixBackend
     }
     # snake_case → camelCase for interface lookup
     out = set(internal)
-    return out | {f for f in _all_spec_names() if to_camel(f, p) in iface}
+    # A spec entry with `result:` is generated here even though the interface
+    # declares the method: the interface name would otherwise mean "hand-written".
+    generated = _result_names()
+    return out | {f for f in _all_spec_names()
+                  if to_camel(f, p) in iface and f not in generated}
+
+
+def _result_names() -> set:
+    with open('ffi_spec.yaml') as f:
+        spec = yaml.safe_load(f)
+    return {fn['name'] for fn in spec['functions'] if fn.get('result')}
 
 
 def _all_spec_names() -> list:
@@ -166,6 +187,40 @@ def _header(lines, cfg):
     for imp in cfg.import_paths:
         lines.append(f"import '{imp}';")
     lines.append('')
+    _core_json_helper(lines)
+
+
+def _core_json_helper(lines):
+    """The ONE place a core answer is decoded and an error answer becomes an exception.
+
+    The core answers a failed call with {"error": "..."} where the success
+    answer is a list or an object (a null native handle among them, since
+    271f). A caller that cast the decoded value to List/Map either got the
+    error object back as data or died on a cast error, far from the cause.
+    """
+    lines.extend([
+        '/// purpose: A core call answered with {"error": ...} (a null native handle,',
+        '///   a failed request); carries the core\'s text. Its toString keeps the',
+        '///   "Exception: <text>" shape the UI error mapping already matches on.',
+        'class CoreError implements Exception {',
+        '  final String message;',
+        '  const CoreError(this.message);',
+        '  @override',
+        "  String toString() => 'Exception: $message';",
+        '}',
+        '',
+        '/// purpose: The single decode point for core JSON: returns the decoded value,',
+        '///   or throws [CoreError] when the core answered {"error": ...}. [what]',
+        '///   prefixes the text as "<what> failed: ...".',
+        'Object? decodeCoreJson(String json, {String? what}) {',
+        '  final data = jsonDecode(json);',
+        "  if (data is Map && data.containsKey('error')) {",
+        "    throw CoreError(what == null ? '${data['error']}' : '$what failed: ${data['error']}');",
+        '  }',
+        '  return data;',
+        '}',
+        '',
+    ])
 
 
 def _typedefs(lines, funcs, cfg):
@@ -181,6 +236,8 @@ def _typedefs(lines, funcs, cfg):
 
 def _class_header(lines, cfg):
     impl = f' implements {cfg.implements}' if cfg.implements else ''
+    lines.append("/// purpose: The real backend over the Rust SDK's C ABI: owns the native")
+    lines.append('/// handle, drives sync jobs, and reports the session end to the router.')
     lines.append(f'class {cfg.class_name}{impl} {{')
     lines.append('  DynamicLibrary? _lib;')
     lines.append('  Pointer<Void> _handle = nullptr;')
@@ -202,7 +259,32 @@ def _lookup_only(fn, cfg):
     (on a background isolate) but which must still be resolved once at init,
     so a core missing the symbol fails there rather than at first use. No
     class field is emitted for them."""
-    return fn['name'] == f'{cfg.prefix}media_upload_limit'
+    return fn['name'] in (f'{cfg.prefix}media_upload_limit',
+                          f'{cfg.prefix}get_receipts',
+                          f'{cfg.prefix}get_room_image_pack',
+                          f'{cfg.prefix}get_user_image_pack',
+                          # Read through _stringCallOffUi, which resolves the
+                          # symbol on its own isolate: on the UI isolate it
+                          # held the app for tens of seconds.
+                          f'{cfg.prefix}get_rooms',
+                          # Sends a receipt to the server inside the core: with
+                          # the server slow or unreachable it held the UI
+                          # isolate for the whole 30 s network timeout. Called
+                          # through _roomStrCallOffUi.
+                          f'{cfg.prefix}mark_read',
+                          # Same shape and the same wait: the typing notice goes
+                          # to the server inside the call. Called through
+                          # _roomStrCallOffUi.
+                          f'{cfg.prefix}set_typing',
+                          # Each of these waits on the server inside block_on;
+                          # the overrides call them through a static helper on
+                          # a background isolate (_xIsolate), so a UI-isolate
+                          # field would only invite calling it there again.
+                          f'{cfg.prefix}get_event',
+                          f'{cfg.prefix}join_room',
+                          f'{cfg.prefix}knock',
+                          f'{cfg.prefix}report_content',
+                          f'{cfg.prefix}set_display_name')
 
 
 def _fields(lines, funcs, cfg):
@@ -210,6 +292,10 @@ def _fields(lines, funcs, cfg):
         if _isolate_only(fn, cfg) or _lookup_only(fn, cfg): continue
         lines.append(f'  late final _{to_pascal(fn["name"], cfg.prefix)}Dart _{to_camel(fn["name"], cfg.prefix)};')
     lines.append('')
+
+
+# PerfTrace has wrappers for 0..13 parameters; a wider function stays untimed.
+_MAX_TRACED_ARITY = 13
 
 
 def _constructor(lines, funcs, cfg):
@@ -226,10 +312,18 @@ def _constructor(lines, funcs, cfg):
         pascal = to_pascal(name, cfg.prefix)
         if _lookup_only(fn, cfg):
             lines.append('    // Resolved here only so a core missing this symbol fails at init; the')
-            lines.append('    // call site (mediaUploadLimit) looks it up again where it is used.')
+            lines.append('    // call site looks it up again on the background isolate that uses it.')
             lines.append(f"    _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")
             continue
-        lines.append(f"    _{to_camel(name, cfg.prefix)} = _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")
+        lookup = f"_lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}')"
+        arity = len(fn['params'])
+        if arity <= _MAX_TRACED_ARITY:
+            # Timed on the UI isolate: the wrapper is a pass-through that
+            # records when the call began, so a watchdog isolate can name a
+            # call that never returns (see lib/barechat/perf_trace.dart).
+            short = name.removeprefix(cfg.prefix)
+            lookup = f"PerfTrace.w{arity}('{short}', {lookup})"
+        lines.append(f"    _{to_camel(name, cfg.prefix)} = {lookup};")
     lines.append('  }')
     lines.append('')
 
@@ -263,8 +357,7 @@ def _helpers(lines, cfg):
     lines.append('    for (var i = 0; i < maxIters; i++) {')
     lines.append(f'      final ptr = _{to_camel(f"{cfg.prefix}job_poll", cfg.prefix)}(_handle, _toUtf8(op));')
     lines.append('      final json = _fromUtf8(ptr);')
-    lines.append('      final data = jsonDecode(json) as Map<String, dynamic>;')
-    lines.append("      if (data.containsKey('error')) throw Exception('$action failed: ${data['error']}');")
+    lines.append("      final data = decodeCoreJson(json, what: action) as Map<String, dynamic>;")
     lines.append('      if (data.isNotEmpty) return data;')
     lines.append('      await Future.delayed(const Duration(milliseconds: 100));')
     lines.append('    }')
@@ -325,8 +418,10 @@ def _helpers(lines, cfg):
     lines.append('      if (lib != null) return lib;')
     lines.append("    } else if (Platform.isIOS) { return DynamicLibrary.process(); }")
     lines.append('    else if (Platform.isMacOS) {')
-    lines.append(f"      final lib = _open('lib{cfg.lib_name}.dylib');")
-    lines.append('      if (lib != null) return lib;')
+    lines.append('      // The core is linked into the app, not shipped as a dylib: macos/')
+    lines.append('      // barechat_core.podspec force_loads the static archive, and no dylib')
+    lines.append('      // is in the bundle. Resolve it the iOS way.')
+    lines.append('      return DynamicLibrary.process();')
     lines.append('    } else if (Platform.isWindows) {')
     lines.append('      // No "lib" prefix on Windows — matches what `cargo build` names a')
     lines.append(f"      // cdylib there. windows/CMakeLists.txt copies {cfg.lib_name}.dll next to")
@@ -412,6 +507,9 @@ def _auto_methods(lines, funcs, cfg):
         ret = fn['ret']
         dart_ret = _dart_ret_type(ret)
         method_name = name.removeprefix(p)
+        if fn.get('result'):
+            _auto_result(lines, fn, cfg)
+            continue
         lines.append(f'  Future<{dart_ret}> {method_name}({_method_params(fn, cfg.prefix)}) async {{')
         if ret == 'i32':
             _auto_i32(lines, fn, cfg)
@@ -434,6 +532,44 @@ def _auto_methods(lines, funcs, cfg):
             lines.append(f"    _handle = _init(dbPath?.toNativeUtf8(allocator: malloc) ?? nullptr);")
         lines.append('  }')
         lines.append('')
+
+
+def _camel_param(n: str) -> str:
+    head, *rest = n.split('_')
+    return head + ''.join(w.capitalize() for w in rest)
+
+
+def _auto_result(lines, fn, cfg):
+    """A `ret: string` call whose core answer is a JSON object, returning one key.
+
+    Spec: `result: <key>` -> `Future<String?>` returning `data[<key>]?.toString()`.
+    The answer goes through decodeCoreJson, so {"error": ...} (a null native
+    handle among them) throws CoreError. Emitted as an `@override` of the
+    interface method; parameters are the spec's, camelCased, in order.
+    """
+    p = cfg.prefix
+    name = fn['name']
+    ps = [q for q in fn['params'] if q['name'] != 'handle']
+    sig = ', '.join(('String ' if q['type'] == 'string' else 'int ') + _camel_param(q['name']) for q in ps)
+    assert all(q['type'] in ('string', 'i32') for q in ps), name
+    lines.append('  @override')
+    lines.append(f'  Future<String?> {_camel_param(name.removeprefix(p))}({sig}) async {{')
+    lines.append('    _check();')
+    strs = [_camel_param(q['name']) for q in ps if q['type'] == 'string']
+    for v in strs:
+        lines.append(f'    final _{v} = _toUtf8({v});')
+    args = ''.join(f', _{_camel_param(q["name"])}' if q['type'] == 'string' else f', {_camel_param(q["name"])}' for q in ps)
+    lines.append('    try {')
+    lines.append(f'      final ptr = _{to_camel(name, p)}({_call_args(fn, args)});')
+    lines.append('      final json = _fromUtf8(ptr);')
+    lines.append('      final data = decodeCoreJson(json) as Map<String, dynamic>;')
+    lines.append(f"      return data['{fn['result']}']?.toString();")
+    lines.append('    } finally {')
+    for v in strs:
+        lines.append(f'      malloc.free(_{v});')
+    lines.append('    }')
+    lines.append('  }')
+    lines.append('')
 
 
 def _takes_handle(fn) -> bool:
@@ -505,8 +641,7 @@ def _auto_string(lines, fn, cfg):
         lines.append('    try {')
         lines.append(f'      final ptr = _{to_camel(name, p)}({_call_args(fn, args)});')
         lines.append('      final json = _fromUtf8(ptr);')
-        lines.append('      final data = jsonDecode(json) as Map<String, dynamic>;')
-        lines.append("      if (data.containsKey('error')) throw Exception(data['error']);")
+        lines.append('      final data = decodeCoreJson(json) as Map<String, dynamic>;')
         lines.append("      return data.toString();")
         lines.append('    } finally {')
         for v in free_vars:

@@ -35,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -140,7 +141,7 @@ void main() {
   // Direct/Groups live in the "More filters" menu (UX242 filter row): open it
   // by pointer, then tap the item.
   Future<void> tapMenuItemByPointer(WidgetTester tester, String label) async {
-    await tester.tap(find.byKey(const ValueKey('chat_list_more_filters')));
+    await tester.tap(find.byKey(ChatlistKeys.moreFilters));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(CheckedPopupMenuItem<Object>, label));
     await tester.pumpAndSettle();
@@ -152,7 +153,7 @@ void main() {
     owner.performAction(
       tester
           .getSemantics(find.descendant(
-            of: find.byKey(const ValueKey('chat_list_more_filters')),
+            of: find.byKey(ChatlistKeys.moreFilters),
             matching: find.byType(IconButton),
           ))
           .id,

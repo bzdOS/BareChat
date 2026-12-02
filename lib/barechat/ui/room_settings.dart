@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show RoomSettingsIds, RoomSettingsKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
@@ -139,27 +140,27 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
+          withSemanticsId(RoomSettingsIds.confirmField, TextField(
             controller: _ctrl,
             autofocus: true,
             decoration: const InputDecoration(border: OutlineInputBorder()),
             onChanged: (v) =>
                 setState(() => _matches = v.trim() == widget.roomLabel),
-          ),
+          )),
         ],
       ),
       actions: [
-        TextButton(
+        withSemanticsId(RoomSettingsIds.confirmCancel, TextButton(
           onPressed: () => Navigator.pop(context, false),
           child: Text(l10n.cancel),
-        ),
-        FilledButton(
+        )),
+        withSemanticsId(RoomSettingsIds.confirmClear, FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
           onPressed: _matches ? () => Navigator.pop(context, true) : null,
           child: Text(l10n.roomSettingsClearAllMessages),
-        ),
+        )),
       ],
     );
   }
@@ -890,6 +891,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
         // the same shape the app-bar controls use, carrying its own action so
         // naming it costs nothing.
         leading: Semantics(
+          identifier: RoomSettingsIds.back,
           button: true,
           label: l10n.back,
           tooltip: l10n.back,
@@ -964,12 +966,12 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 ),
                 const SizedBox(height: 4),
                 Center(
-                  child: TextButton.icon(
+                  child: withSemanticsId(RoomSettingsIds.changeAvatar, TextButton.icon(
                     onPressed: _pickAvatar,
                     style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
                     label: Text(l10n.roomSettingsChangeAvatar),
-                  ),
+                  )),
                 ),
                 const SizedBox(height: 24),
                 if (_isDirect)
@@ -1248,7 +1250,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       ),
                     ),
                   ),
-                  TextField(
+                  withSemanticsId(RoomSettingsIds.memberSearch, TextField(
                     controller: _memberSearchCtrl,
                     decoration: InputDecoration(
                       labelText: l10n.roomSettingsSearchMembers,
@@ -1268,7 +1270,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           : null,
                     ),
                     onChanged: (v) => setState(() => _memberQuery = v),
-                  ),
+                  )),
                   Padding(
                     padding: const EdgeInsets.only(top: 2, bottom: 4),
                     child: Text(
@@ -1480,11 +1482,11 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 const SizedBox(height: 8),
                 Tooltip(
                   message: l10n.roomSettingsInviteByUserId,
-                  child: OutlinedButton.icon(
+                  child: withSemanticsId(RoomSettingsIds.inviteMember, OutlinedButton.icon(
                     onPressed: _inviteMember,
                     icon: const Icon(Icons.person_add),
                     label: Text(l10n.memberListInviteMember),
-                  ),
+                  )),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -1546,7 +1548,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   ),
                 ),
                 const SizedBox(height: 16),
-                SwitchListTile(
+                withSemanticsId(RoomSettingsIds.isDirect, SwitchListTile(
                   title: Text(l10n.chatViewDirectMessage),
                   subtitle: Text(l10n.roomSettingsMarkAsOneToOneChat),
                   value: _isDirect,
@@ -1559,7 +1561,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                         showError(e, label: l10n.roomSettingsFailedToUpdate);
                     }
                   },
-                ),
+                )),
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
@@ -1572,7 +1574,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     ),
                   ),
                 ),
-                SwitchListTile(
+                withSemanticsId(RoomSettingsIds.mentionsOnly, SwitchListTile(
                   title: Text(l10n.chatViewMentionsOnlyItem),
                   subtitle: Text(l10n.roomSettingsNotifyOnlyWhenMentioned),
                   value: AppState().isMentionsOnly(widget.roomId),
@@ -1580,11 +1582,11 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     AppState().setMentionsOnly(widget.roomId, v);
                     setState(() {});
                   },
-                ),
+                )),
                 FutureBuilder<bool>(
                   future: _backend.mediaAutoSave.isEnabled(widget.roomId),
-                  builder: (context, snap) => SwitchListTile(
-                    key: const ValueKey('room_settings_auto_save_media'),
+                  builder: (context, snap) => withSemanticsId(RoomSettingsIds.autoSaveMedia, SwitchListTile(
+                    key: RoomSettingsKeys.autoSaveMedia,
                     title: Text(l10n.roomSettingsAutoSaveMedia),
                     subtitle: Text(l10n.roomSettingsAutoSaveMediaSubtitle),
                     value: snap.data ?? false,
@@ -1605,9 +1607,9 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       }
                       if (mounted) setState(() {});
                     },
-                  ),
+                  )),
                 ),
-                SwitchListTile(
+                withSemanticsId(RoomSettingsIds.muted, SwitchListTile(
                   title: Text(l10n.roomSettingsNotificationsMuted),
                   subtitle: Text(l10n.roomSettingsSilenceNotificationsForRoom),
                   value: AppState().isMuted(widget.roomId),
@@ -1615,7 +1617,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     AppState().setMuted(widget.roomId, v);
                     setState(() {});
                   },
-                ),
+                )),
                 ListTile(
                   title: Text(l10n.notificationSound),
                   subtitle: Text(l10n.roomSettingsOverridesAppWideDefault),
@@ -1781,11 +1783,11 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   ),
                   Tooltip(
                     message: l10n.roomSettingsEncryptionCannotBeTurnedOff,
-                    child: OutlinedButton.icon(
+                    child: withSemanticsId(RoomSettingsIds.enableEncryption, OutlinedButton.icon(
                       onPressed: _enableEncryption,
                       icon: const Icon(Icons.lock_outline),
                       label: Text(l10n.enableEncryption),
-                    ),
+                    )),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 4),
@@ -1800,11 +1802,11 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 ],
                 if (_isEncrypted) ...[
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(
+                  withSemanticsId(RoomSettingsIds.resetEncryptionKeys, OutlinedButton.icon(
                     onPressed: _resetEncryptionKeys,
                     icon: const Icon(Icons.key_off_outlined),
                     label: Text(l10n.roomSettingsResetEncryptionKeys),
-                  ),
+                  )),
                 ],
                 const SizedBox(height: 8),
                 // REQ-MOD-001: "configure server ACL rules to block a
@@ -1821,11 +1823,11 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                             _aclDenyServers.length,
                           ),
                   ),
-                  trailing: IconButton(
+                  trailing: withSemanticsId(RoomSettingsIds.aclAdd, IconButton(
                     icon: const Icon(Icons.add),
                     tooltip: l10n.roomSettingsBlockAServer,
                     onPressed: _aclSaving ? null : _addAclDenyServer,
-                  ),
+                  )),
                 ),
                 for (final server in _aclDenyServers)
                   ListTile(
@@ -1853,13 +1855,13 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     ),
                   ),
                 const SizedBox(height: 8),
-                ListTile(
+                withSemanticsId(RoomSettingsIds.clearLocalCache, ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.cleaning_services_outlined),
                   title: Text(l10n.roomSettingsClearLocalTimelineCache),
                   subtitle: Text(l10n.roomSettingsRemovesCachedMessages),
                   onTap: _clearLocalCache,
-                ),
+                )),
                 const SizedBox(height: 8),
                 // REQ-MOD-003: real, server-side, room-wide redaction —
                 // unlike the local-only cache clear above. Always
@@ -1870,7 +1872,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 // summary after the run says exactly how many and why
                 // for the rest, rather than pre-filtering the option out
                 // for a plain member.
-                ListTile(
+                withSemanticsId(RoomSettingsIds.clearAllMessages, ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     Icons.delete_sweep_outlined,
@@ -1891,18 +1893,18 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : null,
-                ),
+                )),
                 const SizedBox(height: 8),
                 Tooltip(
                   message: l10n.commandHint_leave,
-                  child: OutlinedButton.icon(
+                  child: withSemanticsId(RoomSettingsIds.leaveRoom, OutlinedButton.icon(
                     onPressed: _leaveRoom,
                     icon: const Icon(Icons.exit_to_app),
                     label: Text(l10n.chatViewLeaveRoomTitle),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: theme.colorScheme.error,
                     ),
-                  ),
+                  )),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -1918,14 +1920,14 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
+                withSemanticsId(RoomSettingsIds.forgetRoom, OutlinedButton.icon(
                   onPressed: _forgetRoom,
                   icon: const Icon(Icons.delete_forever_outlined),
                   label: Text(l10n.roomSettingsForgetRoom),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
                   ),
-                ),
+                )),
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -2014,7 +2016,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
       children: [
         Tooltip(
           message: l10n.roomSettingsNameShownInRoomList,
-          child: TextField(
+          child: withSemanticsId(RoomSettingsIds.nameField, TextField(
             controller: _nameCtrl,
             decoration: InputDecoration(
               labelText: l10n.roomSettingsRoomName,
@@ -2030,12 +2032,12 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                 widget.onSave(_nameCtrl.text, _topicCtrl.text);
               }
             },
-          ),
+          )),
         ),
         const SizedBox(height: 8),
         Tooltip(
           message: l10n.roomSettingsWhatThisRoomIsAbout,
-          child: TextField(
+          child: withSemanticsId(RoomSettingsIds.topicField, TextField(
             controller: _topicCtrl,
             decoration: InputDecoration(
               labelText: l10n.roomSettingsTopicLabel,
@@ -2047,7 +2049,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
             maxLines: 3,
             inputFormatters: [LengthLimitingTextInputFormatter(255)],
             onChanged: (_) => setState(() {}),
-          ),
+          )),
         ),
         const SizedBox(height: 4),
         Align(
@@ -2060,6 +2062,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               // (announced but not findable by label), an unlabeled icon
               // leaves it invisible to a screen reader entirely.
               Semantics(
+                identifier: RoomSettingsIds.copyRoomName,
                 button: true,
                 label: l10n.roomSettingsCopyTheRoomName,
                 excludeSemantics: true,
@@ -2076,6 +2079,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               ),
               const SizedBox(width: 4),
               Semantics(
+                identifier: RoomSettingsIds.copyRoomId,
                 button: true,
                 label: l10n.chatViewShortcutCopyRoomId,
                 excludeSemantics: true,
@@ -2092,6 +2096,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               ),
               const SizedBox(width: 4),
               Semantics(
+                identifier: RoomSettingsIds.copyTopic,
                 button: true,
                 label: l10n.chatViewCopyTopic,
                 excludeSemantics: true,
@@ -2109,7 +2114,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               const SizedBox(width: 4),
               Tooltip(
                 message: l10n.save,
-                child: FilledButton.tonal(
+                child: withSemanticsId(RoomSettingsIds.saveNameTopic, FilledButton.tonal(
                   onPressed: widget.saving || !_dirty
                       ? null
                       : () => widget.onSave(_nameCtrl.text, _topicCtrl.text),
@@ -2120,7 +2125,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Text(l10n.save),
-                ),
+                )),
               ),
             ],
           ),

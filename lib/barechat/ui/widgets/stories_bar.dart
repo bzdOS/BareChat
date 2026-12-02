@@ -27,11 +27,13 @@
 /// settings UI is a sibling block's job). Callers can therefore embed
 /// `StoriesBar(...)` unconditionally without checking the flag themselves.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show StoriesBarIds, StoriesBarKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/story_viewer.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/ui/utils.dart';
 
 /// One entry of `storyFeed()`'s `authors` array.
 class StoryAuthor {
@@ -212,7 +214,7 @@ class _StoriesBarState extends State<StoriesBar> {
           final authorIndex = i - (hasAddSlot ? 1 : 0);
           final author = _authors[authorIndex];
           return _StoryAvatarSlot(
-            key: ValueKey('story-avatar-${author.roomId}'),
+            key: StoriesBarKeys.storyAvatar(author.roomId),
             author: author,
             radius: widget.avatarRadius,
             onTap: () => _open(authorIndex),
@@ -267,8 +269,8 @@ class _StoryAvatarSlot extends StatelessWidget {
                   children: [
                     Semantics(
                       label: label,
-                      child: Container(
-                        key: const Key('story-ring'),
+                      child: withSemanticsId(StoriesBarIds.storyRing, Container(
+                        key: StoriesBarKeys.storyRing,
                         padding: const EdgeInsets.all(2.5),
                         decoration: storyRingDecoration(
                           colorScheme,
@@ -287,7 +289,7 @@ class _StoryAvatarSlot extends StatelessWidget {
                             resolveMxc: BareChatBackend().resolveMxc,
                           ),
                         ),
-                      ),
+                      )),
                     ),
                     const SizedBox(height: 4),
                     SizedBox(
@@ -344,8 +346,8 @@ class _AddStorySlot extends StatelessWidget {
                   children: [
                     Semantics(
                       label: 'Add your story',
-                      child: Container(
-                        key: const Key('add-story-slot'),
+                      child: withSemanticsId(StoriesBarIds.addStorySlot, Container(
+                        key: StoriesBarKeys.addStorySlot,
                         width: radius * 2,
                         height: radius * 2,
                         decoration: BoxDecoration(
@@ -354,7 +356,7 @@ class _AddStorySlot extends StatelessWidget {
                           border: Border.all(color: colorScheme.outlineVariant),
                         ),
                         child: Icon(Icons.add, color: colorScheme.primary),
-                      ),
+                      )),
                     ),
                     const SizedBox(height: 4),
                     SizedBox(

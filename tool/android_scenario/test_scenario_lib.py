@@ -278,6 +278,33 @@ class GateTests(unittest.TestCase):
         self.assertFalse(lib.room_preview(rows("04:17&#10;secret 7"), "bc_and enc 1", "peer-enc 7")[0])
         self.assertFalse(lib.room_preview(lib.parse_dump(dump(("Button", "", "other", B))), "bc_and enc 1", "x")[0])
 
+    def test_room_preview_clipped_row_real_frame(self):
+        # Real frame of the failed step (autobuild 331db089): the room row sits at the
+        # bottom edge of the list, cut to its title line, the preview node below is empty.
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "testdata", "preview-row-clipped-real.xml"), encoding="utf-8") as f:
+            ns = lib.parse_dump(f.read())
+        ok, why = lib.room_preview(ns, "bc_and enc 082731", "peer-enc 082730")
+        self.assertFalse(ok)
+        self.assertIn("clipped", why)  # not a verdict on the app: the step scrolls on this
+
+    def test_room_preview_full_row_among_rows(self):
+        def rid_dump(*nodes):
+            return lib.parse_dump(
+                '<hierarchy>%s</hierarchy>' % "".join(
+                    '<node class="android.widget.%s" text="" content-desc="%s" resource-id="chatlist.room-row" bounds="%s"/>'
+                    % n if n[0] == "Button" else
+                    '<node class="android.widget.%s" text="" content-desc="%s" resource-id="" bounds="%s"/>' % n
+                    for n in nodes))
+        full = rid_dump(("Button", "bc_and enc 1", "[0,100][400,166]"),
+                        ("View", "peer-enc 7", "[0,100][400,166]"),
+                        ("Button", "other", "[0,166][400,232]"))
+        self.assertTrue(lib.room_preview(full, "bc_and enc 1", "peer-enc 7")[0])
+        cut = rid_dump(("Button", "other", "[0,100][400,166]"),
+                       ("Button", "bc_and enc 1", "[0,816][400,851]"),
+                       ("View", "", "[0,851][400,898]"))
+        self.assertIn("clipped", lib.room_preview(cut, "bc_and enc 1", "peer-enc 7")[1])
+
     def test_raw_summary_flags_plain_reaction(self):
         enc = {"type": "m.room.encrypted", "sender": "@bc_and_phone1:s"}
         react = {"type": "m.reaction", "sender": "@bc_and_phone1:s"}
@@ -786,3 +813,34 @@ class TestLoginFields(unittest.TestCase):
         self.assertEqual(f["server"]["bounds"][1], 300)
         self.assertEqual(f["user"]["bounds"][1], 500)
         self.assertEqual(f["password"]["bounds"][1], 100)
+
+
+class TestLoginSchemaIds(unittest.TestCase):
+    def _xml(self, ids):
+        nodes = "".join(
+            '<node class="android.widget.EditText" text="" content-desc="" resource-id="%s" bounds="[0,%d][9,%d]"/>'
+            % (rid, 100 + 200 * i, 200 + 200 * i) for i, rid in enumerate(ids))
+        return '<?xml version="1.0"?><hierarchy>%s</hierarchy>' % nodes
+
+    def test_schema_ids_win_over_text_hints(self):
+        # ids are shuffled and one carries a misleading hint word in the description
+        ids = ["login.password", "login.homeserver", "login.username"]
+        f, why = lib.login_fields(FakeDev([self._xml(ids)], []), sleep=lambda s: None)
+        self.assertEqual((why, f["server"]["bounds"][1], f["user"]["bounds"][1], f["password"]["bounds"][1]),
+                         ("", 300, 500, 100))
+
+    def test_missing_id_logs_fallback(self):
+        import io, contextlib
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            f, _ = lib.login_fields(FakeDev([three_fields()], []), sleep=lambda s: None)
+        self.assertIn("semantics ids missing", err.getvalue())
+        self.assertEqual(f["user"]["bounds"][1], 300)
+
+    def test_ids_come_from_generated_schema(self):
+        self.assertEqual(lib.LOGIN_IDS["sign-in"], "login.sign-in")
+
+    def test_login_screen_by_sign_in_id(self):
+        x = ('<?xml version="1.0"?><hierarchy><node class="android.view.View" text="" content-desc="" '
+             'resource-id="login.sign-in" bounds="[0,0][9,9]"/></hierarchy>')
+        self.assertTrue(lib.is_login_screen(lib.parse_dump(x)))

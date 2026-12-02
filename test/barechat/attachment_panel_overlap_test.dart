@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 class _FakeFilePicker extends FilePicker {
   _FakeFilePicker(this.result);
@@ -106,7 +107,7 @@ void main() {
         ),
       ]),
     );
-    final attach = find.byKey(const ValueKey('chat_composer_attach_file'));
+    final attach = find.byKey(ChatKeys.chatComposerAttachFile);
     expect(attach, findsOneWidget);
     await tester.tap(attach);
     await tester.pump(const Duration(milliseconds: 300));
@@ -131,7 +132,7 @@ void main() {
       'draft stays visible with the keyboard up', (tester) async {
     await pumpChatViewWithKeyboard(tester);
 
-    final field = find.byKey(const ValueKey('chat_composer_field'));
+    final field = find.byKey(ChatKeys.chatComposerField);
     expect(field, findsOneWidget);
     await tester.enterText(field, _draft);
     await tester.pump();
@@ -188,13 +189,13 @@ void main() {
       '(the panel pushes the row, it does not replace it)', (tester) async {
     await pumpChatViewWithKeyboard(tester);
 
-    final field = find.byKey(const ValueKey('chat_composer_field'));
+    final field = find.byKey(ChatKeys.chatComposerField);
     await tester.enterText(field, _draft);
     await tester.pump();
     await stageOneFile(tester);
 
     expect(find.byType(BCPendingFilesBar), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat_composer_field')), findsOneWidget);
+    expect(find.byKey(ChatKeys.chatComposerField), findsOneWidget);
     expect(find.text(_draft), findsOneWidget);
   });
 }

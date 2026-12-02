@@ -8,6 +8,40 @@
 // scripts/gen_ffi.py at the __AUTO_METHODS__ marker.
 // EDIT THIS FILE (not gen_ffi.py) when adding a manual override.
 // ---- Higher-level interface methods ----
+  late final int Function(Pointer<Void>) _sessionEndedFn = _lib!
+      .lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
+          'barechat_session_ended');
+
+  /// purpose: True once the core has seen the server end this session
+  ///   (token revoked or device removed); the router signs the user out.
+  @override
+  bool get sessionEnded =>
+      _available && _handle != nullptr && _sessionEndedFn(_handle) != 0;
+
+  /// purpose: Core log lines newer than [afterSeq] from the native ring
+  ///   buffer, oldest first; empty when the library predates the ring or
+  ///   the call fails. Debug log overlay only.
+  List<CoreLogLine> pollCoreLog(int afterSeq) {
+    if (!_available || _lib == null) return const [];
+    try {
+      final fn = _lib!.lookupFunction<Pointer<Utf8> Function(Uint64),
+          Pointer<Utf8> Function(int)>('barechat_log_since');
+      final ptr = fn(afterSeq);
+      if (ptr == nullptr) return const [];
+      try {
+        final j = jsonDecode(ptr.toDartString()) as Map<String, dynamic>;
+        return [
+          for (final l in (j['lines'] as List))
+            CoreLogLine((l['seq'] as num).toInt(), l['text'] as String),
+        ];
+      } finally {
+        _freeString(ptr);
+      }
+    } catch (_) {
+      return const [];
+    }
+  }
+
   // ---- Higher-level interface methods ----
 
   @override
@@ -62,8 +96,7 @@
     final ptr = _sync(_handle, s);
     if (s != nullptr) malloc.free(s);
     final json = _fromUtf8(ptr);
-    final data = jsonDecode(json) as Map<String, dynamic>;
-    if (data.containsKey('error')) throw Exception(data['error']);
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
     final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? [];
     return BCSyncResult(data['next_batch'] as String, rooms: rooms);
   }
@@ -205,6 +238,40 @@
       }
     }
   }
+  /// A core call of the shape `String f(handle)` on a short-lived isolate, under
+  /// the dispose guard, timed as `bg:<name>` (see [PerfTrace.background]).
+  /// Returns the JSON text, '' when the core answered nothing.
+  Future<String> _stringCallOffUi(String symbol) {
+    final address = _handle.address;
+    return PerfTrace.background(
+      symbol.replaceFirst('barechat_', ''),
+      () => _guardedOffIsolate(() => _stringCallIsolate(symbol, address)),
+    );
+  }
+  /// Static on purpose. A closure handed to [Isolate.run] is sent to the new
+  /// isolate together with every scope it was created in; created inside the
+  /// closure of [_stringCallOffUi] (which uses `this`) it would carry this
+  /// whole backend, and with it the [DynamicLibrary], which cannot cross an
+  /// isolate boundary: the call then failed at once with "Illegal argument in
+  /// isolate message", before touching the core. Here only [symbol] and the
+  /// handle's address are in scope.
+  static Future<String> _stringCallIsolate(String symbol, int address) =>
+      Isolate.run(() => _stringCallInIsolate(symbol, address));
+  /// The body of [_stringCallOffUi]. Like [_ownProfileFieldInIsolate] it
+  /// resolves the library on its own isolate and takes the handle as an address.
+  static String _stringCallInIsolate(String symbol, int handleAddress) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final ptr = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+        Pointer<Utf8> Function(Pointer<Void>)>(symbol)(
+            Pointer<Void>.fromAddress(handleAddress));
+    if (ptr == nullptr) return '';
+    final s = ptr.toDartString();
+    freeString(ptr);
+    return s;
+  }
   /// How many background reads are inside the core right now, and whether a
   /// [dispose] arrived while they were.
   ///
@@ -266,11 +333,45 @@
   /// read: same wording, without the FFI call this class no longer makes here.
   String _ownProfileError(String action, String raw) =>
       raw.isEmpty ? '$action failed' : '$action failed: $raw';
+  /// [init] without blocking the UI isolate. `barechat_init` is a synchronous
+  /// native call that opens the store and restores the session; for an
+  /// account whose server is unreachable it can hold the calling isolate for
+  /// tens of seconds, and called on the UI isolate that froze a login in
+  /// progress. Here it runs on a short-lived isolate and only the handle's
+  /// address comes back (same contract as [_guardedOffIsolate]'s readers).
+  /// Same arguments and same resulting state as [init].
+  Future<void> initOffUi({String? dbPath, String? storeKey}) async {
+    _check();
+    final address = await _initIsolate(dbPath, storeKey ?? '');
+    if (_destroyed) {
+      // Disposed while the core was opening: free what it just made.
+      if (address != 0) _destroy(Pointer<Void>.fromAddress(address));
+      return;
+    }
+    _handle = Pointer<Void>.fromAddress(address);
+  }
+  /// Static on purpose, for the reason given at [_stringCallIsolate]: only the
+  /// two strings are in scope, never this backend or its [DynamicLibrary].
+  static Future<int> _initIsolate(String? dbPath, String key) =>
+      Isolate.run(() => _initInIsolate(dbPath, key));
+  static int _initInIsolate(String? dbPath, String key) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final init = lib.lookupFunction<_InitC, _InitDart>('barechat_init');
+    final path = dbPath?.toNativeUtf8(allocator: malloc) ?? nullptr;
+    final k = key.toNativeUtf8(allocator: malloc);
+    try {
+      return init(path, k).address;
+    } finally {
+      if (path != nullptr) malloc.free(path);
+      malloc.free(k);
+    }
+  }
   @override Future<List<BCDevice>> getDevices(String userId) async {
     _check(); final u = _toUtf8(userId);
-    try { final ptr = _getDevices(_handle, u); final json = _fromUtf8(ptr); final data = jsonDecode(json);
+    try { final ptr = _getDevices(_handle, u); final json = _fromUtf8(ptr); final data = decodeCoreJson(json);
       if (data is List) return data.map((d) => BCDevice.fromJson(d as Map<String, dynamic>)).toList();
-      if (data is Map && data.containsKey('error')) throw Exception(data['error']); return [];
+      return [];
     } finally { malloc.free(u); }
   }
   @override Future<void> verifyDevice(String userId, String deviceId) async {
@@ -373,7 +474,7 @@
     } finally { malloc.free(u); malloc.free(s); malloc.free(c); malloc.free(t); }
   }
   @override Future<Map<String, dynamic>> crossSigningStatus() async {
-    _check(); final ptr = _crossSigningStatus(_handle); final json = _fromUtf8(ptr); return jsonDecode(json) as Map<String, dynamic>;
+    _check(); final ptr = _crossSigningStatus(_handle); final json = _fromUtf8(ptr); return decodeCoreJson(json) as Map<String, dynamic>;
   }
   @override Future<String> backupState() async {
     _check(); final ptr = _backupState(_handle); return _fromUtf8(ptr);
@@ -381,21 +482,142 @@
   @override Future<void> enableBackup() async {
     _check(); final result = _enableBackup(_handle); if (result != 0) throw Exception('Backup enable failed');
   }
-  @override Future<void> knockRoom(String roomIdOrAlias, {String? reason}) { _check(); final r = _toUtf8(roomIdOrAlias); final rs = _toUtf8(reason ?? ''); try { final res = _knock(_handle, r, rs); if (res != 0) throw Exception('Knock failed'); } finally { malloc.free(r); malloc.free(rs); } return Future.value(); }
+@override Future<void> knockRoom(String roomIdOrAlias, {String? reason}) async {
+    _check();
+    final address = _handle.address;
+    final res = await _guardedOffIsolate(
+        () => _knockIsolate(address, roomIdOrAlias, reason ?? ''));
+    if (res != 0) throw Exception('Knock failed');
+  }
+
+  /// Sends the knock to the server inside `block_on`; off the UI isolate like
+  /// [_getEventIsolate], through static helpers only.
+  static Future<int> _knockIsolate(int address, String room, String reason) =>
+      Isolate.run(() => _knockInIsolate(address, room, reason));
+
+  static int _knockInIsolate(int handleAddress, String room, String reason) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_KnockC, _KnockDart>('barechat_knock');
+    final r = room.toNativeUtf8(allocator: malloc);
+    final rs = reason.toNativeUtf8(allocator: malloc);
+    try {
+      return call(Pointer<Void>.fromAddress(handleAddress), r, rs);
+    } finally {
+      malloc.free(r);
+      malloc.free(rs);
+    }
+  }
   @override Future<void> forget(String roomId) { _check(); final r = _toUtf8(roomId); try { final res = _forget(_handle, r); if (res != 0) throw Exception(_lastFfiError('Forget')); } finally { malloc.free(r); } return Future.value(); }
-  @override Future<void> reportContent(String roomId, String eventId, {String? reason}) { _check(); final r = _toUtf8(roomId); final e = _toUtf8(eventId); final rs = _toUtf8(reason ?? ''); try { final res = _reportContent(_handle, r, e, rs); if (res != 0) throw Exception('Report failed'); } finally { malloc.free(r); malloc.free(e); malloc.free(rs); } return Future.value(); }
-  @override Future<String?> getEvent(String roomId, String eventId) async { _check(); final r = _toUtf8(roomId); final e = _toUtf8(eventId); try { final ptr = _getEvent(_handle, r, e); return ptr != nullptr ? _fromUtf8(ptr) : null; } finally { malloc.free(r); malloc.free(e); } }
-  @override Future<String?> getStateEvent(String roomId, String eventType) async { _check(); final r = _toUtf8(roomId); final t = _toUtf8(eventType); try { final ptr = _getStateEvent(_handle, r, t); return ptr != nullptr ? _fromUtf8(ptr) : null; } finally { malloc.free(r); malloc.free(t); } }
+@override Future<void> reportContent(String roomId, String eventId, {String? reason}) async {
+    _check();
+    final address = _handle.address;
+    final res = await _guardedOffIsolate(
+        () => _reportContentIsolate(address, roomId, eventId, reason ?? ''));
+    if (res != 0) throw Exception('Report failed');
+  }
+
+  /// The report goes to the server inside `block_on`; off the UI isolate like
+  /// [_getEventIsolate], through static helpers only.
+  static Future<int> _reportContentIsolate(
+          int address, String roomId, String eventId, String reason) =>
+      Isolate.run(() => _reportContentInIsolate(address, roomId, eventId, reason));
+
+  static int _reportContentInIsolate(
+      int handleAddress, String roomId, String eventId, String reason) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_ReportContentC, _ReportContentDart>(
+        'barechat_report_content');
+    final r = roomId.toNativeUtf8(allocator: malloc);
+    final e = eventId.toNativeUtf8(allocator: malloc);
+    final rs = reason.toNativeUtf8(allocator: malloc);
+    try {
+      return call(Pointer<Void>.fromAddress(handleAddress), r, e, rs);
+    } finally {
+      malloc.free(r);
+      malloc.free(e);
+      malloc.free(rs);
+    }
+  }
+  @override Future<String?> getEvent(String roomId, String eventId) async {
+    _check();
+    if (_handle == nullptr) return null;
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _getEventIsolate(address, roomId, eventId));
+  }
+
+  /// A cache miss makes the core fetch the event from the server inside
+  /// `block_on`; called directly that parked the UI isolate for as long as the
+  /// network took, once per pinned message. Static, so the isolate message
+  /// carries no `this` and no DynamicLibrary.
+  static Future<String?> _getEventIsolate(
+          int address, String roomId, String eventId) =>
+      Isolate.run(() => _getEventInIsolate(address, roomId, eventId));
+
+  static String? _getEventInIsolate(
+      int handleAddress, String roomId, String eventId) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_GetEventC, _GetEventDart>('barechat_get_event');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final r = roomId.toNativeUtf8(allocator: malloc);
+    final e = eventId.toNativeUtf8(allocator: malloc);
+    try {
+      final ptr = call(Pointer<Void>.fromAddress(handleAddress), r, e);
+      if (ptr == nullptr) return null;
+      final s = ptr.toDartString();
+      freeString(ptr);
+      return s;
+    } finally {
+      malloc.free(r);
+      malloc.free(e);
+    }
+  }
+  /// purpose: Room state of one event type as the merged JSON content, read as a
+  ///   job so the UI isolate never parks on it (an empty `m.room.encryption`
+  ///   answer asks the server, up to 8 s). Null when the room is unknown.
+  @override
+  Future<String?> getStateEvent(String roomId, String eventType) async {
+    _check();
+    final r = _toUtf8(roomId);
+    final t = _toUtf8(eventType);
+    final op = 'get_state_event:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getStateEventStart(_handle, r, t, o) != 0) return null;
+    } finally { malloc.free(r); malloc.free(t); malloc.free(o); }
+    final data = jsonDecode(await _pollJobText(op, 'GetStateEvent'));
+    return data is Map ? data['content'] as String? : null;
+  }
   // REQ-EMOJI-006/REQ-EMOJI-019: raw-JSON passthrough, same shape as
   // getStateEvent above — not auto-generated (see ffi_spec.yaml's comment)
   // since the generic string wrapper would decode-then-`.toString()` this
   // instead of returning the real JSON.
-  @override Future<String?> getRoomImagePack(String roomId) async { _check(); final r = _toUtf8(roomId); try { final ptr = _getRoomImagePack(_handle, r); return ptr != nullptr ? _fromUtf8(ptr) : null; } finally { malloc.free(r); } }
+  @override Future<String?> getRoomImagePack(String roomId) async {
+    _check();
+    if (_handle == nullptr) return null;
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _getRoomImagePackIsolate(address, roomId));
+  }
+
+  static Future<String?> _getRoomImagePackIsolate(int address, String roomId) =>
+      Isolate.run(() =>
+          _stringCallArgsInIsolate(address, 'barechat_get_room_image_pack', [roomId]));
 
   // REQ-EMOJI-006: account-wide image pack — same raw-JSON-passthrough
   // override reason as getRoomImagePack above, just no room_id param/no
   // string to malloc/free here.
-  @override Future<String?> getUserImagePack() async { _check(); final ptr = _getUserImagePack(_handle); return ptr != nullptr ? _fromUtf8(ptr) : null; }
+  @override Future<String?> getUserImagePack() async {
+    _check();
+    if (_handle == nullptr) return null;
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _getUserImagePackIsolate(address));
+  }
+
+  static Future<String?> _getUserImagePackIsolate(int address) => Isolate.run(
+      () => _stringCallArgsInIsolate(address, 'barechat_get_user_image_pack', []));
 
   // REQ-CHAT-052: send a well-formed custom state event (developer/advanced
   // affordance). [contentJson] must be a JSON object string.
@@ -419,48 +641,6 @@
   // REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): see the Rust
   // doc comments on barechat_start_location_beacon/barechat_send_beacon_
   // update/barechat_stop_location_beacon for the on-wire event shapes.
-  @override
-  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs) async {
-    _check();
-    final r = _toUtf8(roomId);
-    final d = _toUtf8(description);
-    try {
-      final ptr = _startLocationBeacon(_handle, r, d, timeoutMs);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(d); }
-  }
-
-  @override
-  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri) async {
-    _check();
-    final r = _toUtf8(roomId);
-    final b = _toUtf8(beaconInfoEventId);
-    final g = _toUtf8(geoUri);
-    try {
-      final ptr = _sendBeaconUpdate(_handle, r, b, g);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(b); malloc.free(g); }
-  }
-
-  @override
-  Future<String?> stopLocationBeacon(String roomId) async {
-    _check();
-    final r = _toUtf8(roomId);
-    try {
-      final ptr = _stopLocationBeacon(_handle, r);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); }
-  }
-
   // REQ-CALL-001/002/003, REQ-E2EE-006: real Matrix VoIP call-signaling
   // event (m.call.invite/answer/candidates/hangup/...) — see
   // barechat_send_call_event's Rust doc comment for why this is separate
@@ -475,8 +655,7 @@
     try {
       final ptr = _sendCallEvent(_handle, r, t, c);
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
       return data['event_id']?.toString();
     } finally { malloc.free(r); malloc.free(t); malloc.free(c); }
   }
@@ -485,15 +664,60 @@
   @override
   Future<List<Map<String, dynamic>>> getReceipts(String roomId, String eventId) async {
     _check();
-    final r = _toUtf8(roomId);
-    final e = _toUtf8(eventId);
+    if (_handle == nullptr) return const [];
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(
+        () => _getReceiptsIsolate(address, roomId, eventId));
+    if (json == null) return const [];
+    final data = jsonDecode(json);
+    if (data is List) return data.cast<Map<String, dynamic>>();
+    return const [];
+  }
+
+  /// Read on room open, once per message-info sheet; called directly it parked
+  /// the UI isolate inside the core. Static, so the isolate message carries
+  /// no `this` and no DynamicLibrary.
+  static Future<String?> _getReceiptsIsolate(
+          int address, String roomId, String eventId) =>
+      Isolate.run(() => _stringCallArgsInIsolate(
+          address, 'barechat_get_receipts', [roomId, eventId]));
+
+  /// One `String f(handle, args...)` core call on the isolate it runs on:
+  /// strings in and out, freed here. Null when the core returns null.
+  static String? _stringCallArgsInIsolate(
+      int handleAddress, String symbol, List<String> args) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final handle = Pointer<Void>.fromAddress(handleAddress);
+    final ptrs = [for (final a in args) a.toNativeUtf8(allocator: malloc)];
     try {
-      final ptr = _getReceipts(_handle, r, e);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json);
-      if (data is List) return data.cast<Map<String, dynamic>>();
-      return const [];
-    } finally { malloc.free(r); malloc.free(e); }
+      final Pointer<Utf8> out;
+      switch (args.length) {
+        case 0:
+          out = lib
+              .lookupFunction<_GetUserImagePackC, _GetUserImagePackDart>(symbol)(
+                  handle);
+        case 1:
+          out = lib
+              .lookupFunction<_GetRoomImagePackC, _GetRoomImagePackDart>(symbol)(
+                  handle, ptrs[0]);
+        case 2:
+          out = lib.lookupFunction<_GetReceiptsC, _GetReceiptsDart>(symbol)(
+              handle, ptrs[0], ptrs[1]);
+        default:
+          throw ArgumentError('unsupported arity ${args.length}');
+      }
+      if (out == nullptr) return null;
+      final s = out.toDartString();
+      freeString(out);
+      return s;
+    } finally {
+      for (final p in ptrs) {
+        malloc.free(p);
+      }
+    }
   }
 
   // REQ-CHAT-060: a user's last-known presence (local store, no network
@@ -546,20 +770,50 @@
       if (res != 0) throw Exception(_lastFfiError('Rename device'));
     } finally { malloc.free(d); malloc.free(n); }
   }
-  @override Future<String?> getRecoveryKey() async { _check(); final ptr = _getRecoveryKey(_handle); if (ptr == nullptr) return null; final json = _fromUtf8(ptr); final data = jsonDecode(json) as Map<String, dynamic>; if (data.containsKey('error')) throw Exception(data['error']); return data['recovery_key']?.toString(); }
+  /// purpose: Startup progress from the core (stage, rooms probed so far);
+  ///   the none value when the library predates it or the call fails.
+  @override
+  BCStartupProgress readStartupProgress() {
+    if (!_available || _handle == nullptr) return BCStartupProgress.none;
+    try {
+      final ptr = _startupProgress(_handle);
+      if (ptr == nullptr) return BCStartupProgress.none;
+      return BCStartupProgress.fromJson(
+          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+    } catch (_) {
+      return BCStartupProgress.none;
+    }
+  }
+  /// #1846: creates secret storage plus the server-side key backup when the
+  /// account has none. Returns the decoded core JSON: `state` is `created`
+  /// (then `recovery_key` is present, once), `enabled`, `needs_recovery_key`
+  /// (enter the key via [recoverBackup]) or `unknown`; a core failure throws.
+  Future<Map<String, dynamic>> ensureHistoryBackup() async {
+    _check();
+    final ptr = _ensureHistoryBackup(_handle);
+    if (ptr == nullptr) throw Exception('ensure history backup failed');
+    final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
+    return data;
+  }
+  @override Future<String?> getRecoveryKey() async { _check(); final ptr = _getRecoveryKey(_handle); if (ptr == nullptr) return null; final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; return data['recovery_key']?.toString(); }
   @override Future<void> ignoreUser(String userId) { _check(); final u = _toUtf8(userId); try { final r = _ignoreUser(_handle, u); if (r != 0) throw Exception('Ignore failed'); } finally { malloc.free(u); } return Future.value(); }
   @override Future<void> unignoreUser(String userId) { _check(); final u = _toUtf8(userId); try { final r = _unignoreUser(_handle, u); if (r != 0) throw Exception('Unignore failed'); } finally { malloc.free(u); } return Future.value(); }
 
+  /// purpose: The account's ignored user ids, a fresh server fetch run as a job
+  ///   so the UI isolate never parks on it.
   @override
   Future<List<String>> getIgnoredUsers() async {
     if (!_available || _handle == nullptr) return const [];
-    final ptr = _getIgnoredUsers(_handle);
-    final json = _fromUtf8(ptr);
-    final data = jsonDecode(json) as List;
+    final op = 'get_ignored_users:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getIgnoredUsersStart(_handle, o) != 0) return const [];
+    } finally { malloc.free(o); }
+    final data = jsonDecode(await _pollJobText(op, 'GetIgnoredUsers')) as List;
     return data.map((u) => u.toString()).toList();
   }
   @override Future<void> syncStart({String? since}) async { _check(); final s = since != null ? _toUtf8(since) : nullptr; try { final r = _syncStart(_handle, s); if (r != 0) throw Exception(_lastFfiError('Sync start')); } finally { if (s != nullptr) malloc.free(s); } }
-  @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = jsonDecode(json) as Map<String, dynamic>; if (data.containsKey('error')) throw Exception(data['error']); if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
+  @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
   @override Future<String?> getAccessToken() async {
     _check();
     final ptr = _getAccessToken(_handle);
@@ -587,8 +841,7 @@
     try {
       final ptr = _exportSession(_handle, p);
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json);
-      if (data is Map && data.containsKey('error')) throw Exception(data['error']);
+      decodeCoreJson(json);
       return json;
     } finally { malloc.free(p); }
   }
@@ -610,8 +863,7 @@
     try {
       final ptr = _importSession(d, e, p, k);
       final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
       return data['homeserver']?.toString() ?? '';
     } finally { malloc.free(d); malloc.free(e); malloc.free(p); malloc.free(k); }
   }
@@ -727,7 +979,7 @@
   @override Future<Map<String, dynamic>> verificationStatus() async {
     _check();
     final ptr = _verificationStatus(_handle);
-    return jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+    return decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
   }
   @override Future<void> verificationConfirm() async {
     _check();
@@ -948,9 +1200,8 @@
     try {
       for (var i = 0; i < 15000; i++) {
         final ptr = _jobPoll(_handle, po);
-        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
         // Plain error text, as the blocking call gave: chat_controller matches on it.
-        if (data.containsKey('error')) throw Exception(data['error']);
+        final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
         if (data.isNotEmpty) {
           // REQ-CHAT-064/065: barechat_send_message routes through
           // matrix-sdk's own persisted send queue (see its own doc comment in
@@ -1012,8 +1263,7 @@
     try {
       for (var i = 0; i < 15000; i++) {
         final ptr = _jobPoll(_handle, po);
-        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
-        if (data.containsKey('error')) throw Exception(data['error']);
+        final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
         if (data.isNotEmpty) return data;
         await Future.delayed(const Duration(milliseconds: 20));
       }
@@ -1021,50 +1271,142 @@
     throw Exception('$what timed out');
   }
 
+  /// purpose: Tells the room whether the user is typing. The core sends the
+  /// notice to the server inside the call and waits for the answer, so on the
+  /// UI isolate a slow or unreachable server would hold the app for the 30 s
+  /// network timeout while the user types (the same class as [markRead]). It
+  /// runs on a short-lived isolate, one call per room at a time with only the
+  /// newest state kept behind it: a notice that is overtaken by a newer one is
+  /// worth nothing. A notice that fails is logged and dropped, as before (the
+  /// core's return code was never looked at).
   @override
   Future<void> setTyping(String roomId, bool typing) async {
     _check();
-    final r = _toUtf8(roomId);
-    final t = _toUtf8(typing ? '1' : '0');
-    try { _setTyping(_handle, r, t); }
-    finally { malloc.free(r); malloc.free(t); }
+    if (_handle == nullptr) return;
+    try {
+      await _setTypingSender.send(
+        roomId,
+        typing ? '1' : '0',
+        (state) => _handle == nullptr
+            ? Future<void>.value()
+            : _roomStrCallOffUi('barechat_set_typing', roomId, state),
+      );
+    } catch (e) {
+      PerfTrace.event('set_typing_failed', error: e);
+    }
   }
 
+  final LatestWinsSender<String> _setTypingSender = LatestWinsSender<String>();
+
+  /// purpose: Marks a room read up to [eventId]. The core sends the receipt to
+  /// the server inside the call and waits for the answer; run on the UI isolate
+  /// that wait held the whole app, measured at 30 003 ms (the network timeout)
+  /// the first time a room was opened while the server was unreachable, with
+  /// the watchdog naming `mark_read` the whole time. So it runs on a short-lived
+  /// isolate, one call per room at a time with only the newest event kept
+  /// behind it. A receipt that fails is not an error the caller can act on (it
+  /// never was: the core's return code was ignored), so it is logged and
+  /// dropped.
   @override
   Future<void> markRead(String roomId, String eventId) async {
     _check();
-    final r = _toUtf8(roomId);
-    final e = _toUtf8(eventId);
-    try { _markRead(_handle, r, e); }
-    finally { malloc.free(r); malloc.free(e); }
+    if (_handle == nullptr) return;
+    try {
+      await _markReadSender.send(
+        roomId,
+        eventId,
+        (event) => _handle == nullptr
+            ? Future<void>.value()
+            : _roomStrCallOffUi('barechat_mark_read', roomId, event),
+      );
+    } catch (e) {
+      PerfTrace.event('mark_read_failed', error: e);
+    }
   }
 
+  final LatestWinsSender<String> _markReadSender = LatestWinsSender<String>();
+
+  /// A core call of the shape `int f(handle, str, str)` on a short-lived
+  /// isolate, under the dispose guard, timed as `bg:<name>`. Like
+  /// [_stringCallOffUi], the isolate is spawned by a static helper.
+  Future<void> _roomStrCallOffUi(String symbol, String first, String second) {
+    final address = _handle.address;
+    return PerfTrace.background(
+      symbol.replaceFirst('barechat_', ''),
+      () => _guardedOffIsolate(
+        () => _roomStrCallIsolate(symbol, address, first, second),
+      ),
+    );
+  }
+
+  static Future<void> _roomStrCallIsolate(
+          String symbol, int address, String first, String second) =>
+      Isolate.run(() => _roomStrCallInIsolate(symbol, address, first, second));
+
+  static void _roomStrCallInIsolate(
+      String symbol, int handleAddress, String first, String second) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_MarkReadC, _MarkReadDart>(symbol);
+    final a = first.toNativeUtf8(allocator: malloc);
+    final b = second.toNativeUtf8(allocator: malloc);
+    try {
+      call(Pointer<Void>.fromAddress(handleAddress), a, b);
+    } finally {
+      malloc.free(a);
+      malloc.free(b);
+    }
+  }
+
+  /// The room list runs in the core through `block_on` over the client's state
+  /// store (sqlite) and, before the core cached its space-marker probes, the
+  /// network. Measured on a real account of 209 rooms: `getRooms` held the UI
+  /// isolate 71 s and 74 s at CPU 0.5% — waiting, not computing — and one frame
+  /// took 145 s: no input, no scroll, no inspect port. So it runs on another
+  /// isolate, where a slow read costs only the time until its answer.
   @override
   Future<List<BCRoom>> getRooms() async {
     _check();
-    final ptr = _getRooms(_handle);
-    return _parseRooms(_fromUtf8(ptr));
+    if (_handle == nullptr) return const [];
+    return _parseRooms(await _stringCallOffUi('barechat_get_rooms'));
   }
 
+  /// purpose: One room's metadata, read as a job so the UI isolate never parks
+  ///   on it (the lookup asks the server for the space marker). Null for an
+  ///   unknown room.
   @override
   Future<BCRoom?> getRoom(String roomId) async {
     _check();
     final r = _toUtf8(roomId);
-    final ptr = _getRoom(_handle, r);
-    malloc.free(r);
-    final json = _fromUtf8(ptr);
+    final op = 'get_room:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getRoomStart(_handle, r, o) != 0) return null;
+    } finally { malloc.free(r); malloc.free(o); }
+    final json = await _pollJobText(op, 'GetRoom');
     if (json == 'null') return null;
     return BCRoom.fromJson(jsonDecode(json) as Map<String, dynamic>);
   }
 
+  /// purpose: A room's full member list, read as a job so the UI isolate never
+  ///   parks on it (the first read of a room can ask the server for the list).
   @override
-  Future<List<BCUser>> getMembers(String roomId) async {
+  Future<List<BCUser>> getMembers(String roomId) => _members(roomId, false);
+
+  /// purpose: A room's members from the local store only: no request, answers
+  ///   in milliseconds, possibly incomplete until [getMembers] has run.
+  @override
+  Future<List<BCUser>> getMembersLocal(String roomId) => _members(roomId, true);
+
+  Future<List<BCUser>> _members(String roomId, bool localOnly) async {
     _check();
     final r = _toUtf8(roomId);
-    final ptr = _getMembers(_handle, r);
-    malloc.free(r);
-    final json = _fromUtf8(ptr);
-    final data = jsonDecode(json) as List;
+    final op = 'get_members:${_readSeq++}';
+    final o = _toUtf8(op);
+    try {
+      if (_getMembersStart(_handle, r, localOnly ? 1 : 0, o) != 0) return const [];
+    } finally { malloc.free(r); malloc.free(o); }
+    final data = jsonDecode(await _pollJobText(op, 'GetMembers')) as List;
     return data.map((m) => BCUser(
       (m as Map<String, dynamic>)['user_id'] as String,
       displayName: m['display_name']?.toString(),
@@ -1072,6 +1414,29 @@
       membership: m['membership']?.toString(),
       powerLevel: (m['power_level'] as num?)?.toInt(),
     )).toList();
+  }
+
+  int _readSeq = 0;
+
+  /// purpose: Poll a `*_start` job until it has a result, with the isolate free
+  ///   in between, and return the raw result text. A job error is thrown as an
+  ///   Exception carrying the core's text. Capped at 5 minutes; the core bounds
+  ///   its own request at 60 s.
+  Future<String> _pollJobText(String op, String what) async {
+    final po = _toUtf8(op);
+    try {
+      for (var i = 0; i < 15000; i++) {
+        final text = _fromUtf8(_jobPoll(_handle, po));
+        if (text != '{}') {
+          if (text.startsWith('{"error"')) {
+            decodeCoreJson(text, what: what);
+          }
+          return text;
+        }
+        await Future.delayed(const Duration(milliseconds: 20));
+      }
+    } finally { malloc.free(po); }
+    throw Exception('$what timed out');
   }
 
   /// REQ-FIND-011 (#1574): a real homeserver user-directory search — job-
@@ -1513,10 +1878,24 @@
     String roomId,
   ) async {
     _check();
-    final r = _toUtf8(roomId);
+    final address = _handle.address;
+    final result =
+        await _guardedOffIsolate(() => _joinRoomIsolate(address, roomId));
+    if (result != 0) throw Exception('Join room failed');
+  }
+
+  /// The join waits for the server inside `block_on`; off the UI isolate like
+  /// [_getEventIsolate], through static helpers only.
+  static Future<int> _joinRoomIsolate(int address, String roomId) =>
+      Isolate.run(() => _joinRoomInIsolate(address, roomId));
+
+  static int _joinRoomInIsolate(int handleAddress, String roomId) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_JoinRoomC, _JoinRoomDart>('barechat_join_room');
+    final r = roomId.toNativeUtf8(allocator: malloc);
     try {
-      final result = _joinRoom(_handle, r);
-      if (result != 0) throw Exception('Join room failed');
+      return call(Pointer<Void>.fromAddress(handleAddress), r);
     } finally {
       malloc.free(r);
     }
@@ -1583,10 +1962,25 @@
     String name,
   ) async {
     _check();
-    final n = _toUtf8(name);
+    final address = _handle.address;
+    final result =
+        await _guardedOffIsolate(() => _setDisplayNameIsolate(address, name));
+    if (result != 0) throw Exception('Set display name failed');
+  }
+
+  /// The profile update goes to the server inside `block_on`; off the UI
+  /// isolate like [_getEventIsolate], through static helpers only.
+  static Future<int> _setDisplayNameIsolate(int address, String name) =>
+      Isolate.run(() => _setDisplayNameInIsolate(address, name));
+
+  static int _setDisplayNameInIsolate(int handleAddress, String name) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_SetDisplayNameC, _SetDisplayNameDart>(
+        'barechat_set_display_name');
+    final n = name.toNativeUtf8(allocator: malloc);
     try {
-      final result = _setDisplayName(_handle, n);
-      if (result != 0) throw Exception('Set display name failed');
+      return call(Pointer<Void>.fromAddress(handleAddress), n);
     } finally {
       malloc.free(n);
     }

@@ -888,6 +888,9 @@ class ChatController extends ChangeNotifier {
   }
 
   // ── loading ──────────────────────────────────────────────────────
+  /// purpose: Load the room's header facts (name, topic, avatar, encryption,
+  ///   member count), tombstone, power levels, ignored users and custom emoji.
+  ///   Every backend read is awaited without blocking the UI isolate.
   Future<void> loadRoomInfo() async {
     try {
       final room = await _backend.getRoom(roomId);
@@ -914,10 +917,13 @@ class ChatController extends ChangeNotifier {
     } catch (e) {
       debugPrint('Failed to load room info: $e');
     }
+    // The reads that answer from the local store come first, the one that asks
+    // the server (the ignored-user list is a fresh account-data fetch) last, so
+    // a slow network delays only its own result.
     await _loadTombstone();
     await loadPowerLevels();
-    await loadIgnoredUsers();
     await loadCustomEmoji();
+    await loadIgnoredUsers();
   }
 
   /// REQ-ROOM-014: read `m.room.tombstone` (if any) so the view can offer a
@@ -1550,7 +1556,7 @@ class ChatController extends ChangeNotifier {
   /// field entirely rather than sending an empty one.
   Future<Map<String, dynamic>?> _buildMentions(String text) async {
     if (!text.contains('@')) return null;
-    final userIds = mentionedUserIds(text, await _safeMembers());
+    final userIds = mentionedUserIds(text, await _membersForMentions(text));
     final roomMention = text.contains('@room');
     if (userIds.isEmpty && !roomMention) return null;
     return {
@@ -1567,6 +1573,22 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  /// purpose: The members to match the `@tokens` of [text] against. Reads the
+  ///   local store first (no request); the full read happens only when the
+  ///   local list is empty or leaves a token unmatched, so a member the local
+  ///   store has not seen yet is never dropped from `m.mentions`.
+  Future<List<BCUser>> _membersForMentions(String text) async {
+    try {
+      final local = await _backend.getMembersLocal(roomId);
+      if (local.isNotEmpty && unmatchedMentionTokens(text, local).isEmpty) {
+        return local;
+      }
+    } catch (_) {
+      // Fall through to the full read.
+    }
+    return _safeMembers();
+  }
+
   /// REQ-CHAT-045 (#2945, "confirm mentions with invalid syntax are either
   /// fixed or reported"): the `@token`s in [text] that [mentionedUserIds]
   /// (via [_buildMentions]) silently drops from `m.mentions` because they
@@ -1577,7 +1599,7 @@ class ChatController extends ChangeNotifier {
   /// has no `@` to begin with, same short-circuit as [_buildMentions].
   Future<List<String>> unmatchedMentions(String text) async {
     if (!text.contains('@')) return const [];
-    return unmatchedMentionTokens(text, await _safeMembers());
+    return unmatchedMentionTokens(text, await _membersForMentions(text));
   }
 
   /// Sends a sticker (msgtype m.sticker). [mxcUrl] is the sticker's own

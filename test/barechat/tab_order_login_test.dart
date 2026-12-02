@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,17 +35,17 @@ void main() {
 
     // The button is disabled until both fields are filled, and a disabled
     // button is not focusable by design; type them, as a user would.
-    await tester.enterText(find.byKey(const ValueKey('login_username_field')), 'bob');
-    await tester.enterText(find.byKey(const ValueKey('login_password_field')), 'secret');
+    await tester.enterText(find.byKey(LoginKeys.username), 'bob');
+    await tester.enterText(find.byKey(LoginKeys.password), 'secret');
     await tester.pump();
-    final pwField = tester.widget<TextField>(find.byKey(const ValueKey('login_password_field')));
+    final pwField = tester.widget<TextField>(find.byKey(LoginKeys.password));
     expect(pwField.focusNode!.hasFocus, isTrue);
 
     // Tab once.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
 
-    final signInBtn = tester.widget<FilledButton>(find.byKey(const ValueKey('login_sign_in_button')));
+    final signInBtn = tester.widget<FilledButton>(find.byKey(LoginKeys.signIn));
     expect(signInBtn.focusNode!.hasFocus, isTrue, reason: 'Tab from password should land on Sign in');
   });
 
@@ -61,15 +62,15 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('login_username_field')));
+    await tester.tap(find.byKey(LoginKeys.username));
     await tester.pump();
-    final userField = tester.widget<TextField>(find.byKey(const ValueKey('login_username_field')));
+    final userField = tester.widget<TextField>(find.byKey(LoginKeys.username));
     expect(userField.focusNode!.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
 
-    final pwField = tester.widget<TextField>(find.byKey(const ValueKey('login_password_field')));
+    final pwField = tester.widget<TextField>(find.byKey(LoginKeys.password));
     expect(pwField.focusNode!.hasFocus, isTrue, reason: 'Tab from username should land on the password field');
 
     // And Tab keeps moving: focus must not be trapped on the password field.

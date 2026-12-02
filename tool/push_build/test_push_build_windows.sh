@@ -193,8 +193,8 @@ chk "reuse: tool only: android scenario still ran" "$(nb "$T/alog" ascn)" 1
 chk "reuse: tool only: no linux build, run still done" "$(nb "$T/llog" lbuild):$(nb "$T/llog" run)" 0:1
 chk "reuse: tool only: no windows build, scenario still ran" "$(nb "$T/winlog" build):$(nb "$T/winlog" scenario)" 0:1
 chk "reuse: tool only: all three rows name the reused sha" "$(v3 | grep -c "build=reused:${R1:0:12}")" 3
-chk "reuse: tool only: windows.line says prune=not_run, not SKIPPED" "$(grep -c "prune=not_run" "$S/master/windows.line"):$(grep -c "prune=SKIPPED" "$S/master/windows.line")" 1:0
-chk "reuse: tool only: retention stub never called" "$(nb "$T/winlog" retention)" 0
+chk "reuse: tool only: guest retention still runs on the reused build" "$(nb "$T/winlog" retention)" 1
+chk "reuse: tool only: windows.line says prune=ok, not SKIPPED" "$(grep -c "prune=ok" "$S/master/windows.line"):$(grep -c "prune=SKIPPED" "$S/master/windows.line")" 1:0
 chk "reuse: tool only: verdict OK" "$(verdict)" OK
 
 # a second tool-only change still reports the sha of the last REAL build

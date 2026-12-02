@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 const _roomId = '!r:localhost';
 const _longName = 'scn-21-room-name';
@@ -401,7 +402,7 @@ void main() {
           findsOneWidget,
         );
         final time = tester.getRect(
-          find.byKey(const ValueKey('bc-timestamp-text')),
+          find.byKey(ChatKeys.bcTimestampText),
         );
         final icon = tester.getRect(find.byIcon(Icons.check));
         final lock = tester.getRect(find.byIcon(Icons.lock_outline));
@@ -551,7 +552,7 @@ void main() {
         expect(find.text('(redacted)'), findsNothing);
         expect(find.text('Encrypted'), findsNothing);
         expect(find.text('Delivered'), findsNothing);
-        expect(find.byKey(const ValueKey('bc-timestamp-text')), findsNothing);
+        expect(find.byKey(ChatKeys.bcTimestampText), findsNothing);
       },
     );
   });

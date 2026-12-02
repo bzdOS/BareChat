@@ -13,6 +13,7 @@
 # END_TEST_GUEST_INPUT_MODULE
 import base64
 import os
+import re
 import subprocess
 import sys
 
@@ -227,6 +228,9 @@ class _FakeGuest:
         self.removals = 0
 
     def guest_ps(self, script, timeout=0):
+        if "schtasks /End" in script or "Win32_Process" in script \
+                or "Stop-Process" in script:
+            return 0, "CHECKED\n"
         if "Remove-Item" in script:
             self.removals += 1
             if not self.stuck:
@@ -306,8 +310,8 @@ def test_cleanup_ends_the_task_retries_up_to_20s_and_a_left_file_still_fails():
     finally:
         I.G.guest_ps = orig
     # 40 tries 500 ms apart: about 20 s for a file a scanner still holds
-    assert "schtasks /End" in seen[0] and "foreach ($t in 1..40)" in seen[0]
-    assert "Start-Sleep -Milliseconds 500" in seen[0]
+    assert "schtasks /End" in seen[0]
+    assert "foreach ($t in 1..40)" in seen[2] and "Start-Sleep -Milliseconds 500" in seen[2]
     # the script carries the typed text (a password at login): a file still
     # present after every retry stays a FAIL, never a warning
     left, _ = _scrub_with([(0, "LEFT C:\\g\\o.ps1\nCHECKED")])
@@ -338,7 +342,7 @@ def test_start_hang_reports_guest_process_table(monkeypatch):
     def fake_ps(script, timeout=0):
         if script == "start":
             raise I.G.GuestError("guest process 6068 did not finish in 120s")
-        if "Win32_Process" in script:
+        if "DIAG-DONE" in script:
             return 0, "P 4 ppid=1 powershell.exe\nDIAG-DONE\n"
         return 0, "CHECKED\n"
     monkeypatch.setattr(I.G, "guest_ps", fake_ps)
@@ -351,34 +355,46 @@ def test_start_hang_reports_guest_process_table(monkeypatch):
     assert "before any input was sent" in msg
 
 
-def _scrub_with(replies):
+def _scrub_with(replies, secret=True):
+    """Each reply answers one pass's decisive call (the end-task call, the
+    first of a pass); the rest of the pass answers CHECKED, a left file is
+    reported by the Remove-Item call from the reply text."""
     seen = []
     it = iter(replies)
+    state = {}
 
     def fake(s, timeout=0):
         seen.append((s, timeout))
-        r = next(it)
-        if isinstance(r, Exception):
-            raise r
-        return r
+        if "schtasks /End" in s:
+            state["r"] = next(it)
+            if isinstance(state["r"], Exception):
+                raise state["r"]
+            return (0, "CHECKED") if "CHECKED" in state["r"][1] else state["r"]
+        if "Remove-Item" in s:
+            return state["r"]
+        return 0, "CHECKED"
     orig, I.G.guest_ps = I.G.guest_ps, fake
     try:
-        return I.scrub_guest("C:\\g\\o", "C:\\g\\o.ps1"), seen
+        return I.scrub_guest("C:\\g\\o", "C:\\g\\o.ps1", secret=secret), seen
     finally:
         I.G.guest_ps = orig
 
 
+def _passes(seen):
+    return sum("schtasks /End" in x[0] for x in seen)
+
+
 def test_scrub_retries_once_after_a_failed_call():
     got, seen = _scrub_with([I.G.GuestError("boom"), (0, "CHECKED")])
-    assert got == "" and len(seen) == 2
+    assert got == "" and _passes(seen) == 2
 
 
 def test_scrub_retries_once_after_a_timeout_or_missing_checked():
     got, seen = _scrub_with(
         [subprocess.TimeoutExpired("x", 1), (0, "CHECKED")])
-    assert got == "" and len(seen) == 2
+    assert got == "" and _passes(seen) == 2
     got, seen = _scrub_with([(0, "garbage"), (0, "CHECKED")])
-    assert got == "" and len(seen) == 2
+    assert got == "" and _passes(seen) == 2
 
 
 def test_scrub_still_fails_when_the_file_is_left(monkeypatch):
@@ -387,7 +403,7 @@ def test_scrub_still_fails_when_the_file_is_left(monkeypatch):
     assert got == "C:\\g\\o.ps1"
     # both calls fail to confirm: the path comes back
     got, seen = _scrub_with([I.G.GuestError("a"), I.G.GuestError("b")])
-    assert got == "C:\\g\\o.ps1" and len(seen) == 2
+    assert got == "C:\\g\\o.ps1" and _passes(seen) == 2
     # and session_report turns a left file into a hard failure
     calls = []
 
@@ -406,5 +422,144 @@ def test_scrub_still_fails_when_the_file_is_left(monkeypatch):
 def test_scrub_script_retry_window_is_at_least_20_tries():
     import re
     _, seen = _scrub_with([(0, "CHECKED")])
-    n = int(re.search(r"foreach \(\$t in 1\.\.(\d+)\)", seen[0][0]).group(1))
-    assert n >= 20 and seen[0][1] >= n * 0.5 + 30
+    d = [x for x in seen if "foreach ($t in 1.." in x[0]][0]
+    n = int(re.search(r"foreach \(\$t in 1\.\.(\d+)\)", d[0]).group(1))
+    assert n >= 20 and d[1] >= n * 0.5 + 30
+
+
+# --- own-holder stop before delete -------------------------
+OUT, SCR = "C:\\g\\input7", "C:\\g\\input7.ps1"
+
+
+class _HolderSim:
+    """A guest double with processes. `procs` is {pid: (name, cmdline)};
+    `locks` is {path: pid}: Remove-Item fails on a path while its holder pid
+    is alive. Stop-Process ends the pids it is given, nothing else."""
+
+    def __init__(self, procs, locks):
+        self.procs, self.locks = dict(procs), dict(locks)
+        self.present = {OUT, SCR}
+        self.killed = []
+
+    def guest_ps(self, s, timeout=0):
+        if "schtasks /End" in s:
+            return 0, "CHECKED\n"
+        if "Win32_Process" in s:
+            rows = "".join(f"PROC\t{p}\t{n}\t{c}\n"
+                           for p, (n, c) in self.procs.items())
+            return 0, rows + "CHECKED\n"
+        if "Stop-Process" in s:
+            ids = s.split("-Id ")[1].split(" ")[0].split(",")
+            for i in map(int, ids):
+                self.killed.append(i)
+                self.procs.pop(i, None)
+            return 0, "CHECKED\n"
+        if "Remove-Item" in s:
+            for path in list(self.present):
+                if self.locks.get(path) not in self.procs:
+                    self.present.discard(path)
+            return 0, "".join(f"LEFT {p}\n" for p in sorted(self.present)) \
+                + "CHECKED\n"
+        raise AssertionError("unexpected guest call: " + s[:60])
+
+
+def _holder_run(monkeypatch, sim, secret):
+    monkeypatch.setattr(I.G, "guest_ps", sim.guest_ps)
+    return I.scrub_guest(OUT, SCR, secret=secret)
+
+
+def test_own_holders_matches_exact_file_of_powershell_only():
+    procs = [
+        (1, "powershell.exe", f"powershell -File {SCR}"),
+        (2, "powershell.exe", "powershell -File C:\\g\\input77.ps1"),
+        (3, "notepad.exe", f"notepad {SCR}"),
+        (4, "powershell.exe", "powershell -File C:\\g\\other.ps1"),
+        (5, "PWSH.EXE", f'pwsh -File "{SCR.upper()}"'),
+    ]
+    assert I.own_holders(procs, [OUT, SCR]) == [(1, "powershell.exe"),
+                                                (5, "PWSH.EXE")]
+
+
+def test_locked_by_our_powershell_is_stopped_then_deleted(monkeypatch, capsys):
+    sim = _HolderSim({11: ("powershell.exe", f"powershell -File {SCR}"),
+                      12: ("powershell.exe", "powershell -File C:\\u.ps1")},
+                     {SCR: 11})
+    assert _holder_run(monkeypatch, sim, secret=True) == ""
+    assert sim.killed == [11] and 12 in sim.procs and not sim.present
+    assert capsys.readouterr().err == ""
+
+
+def test_locked_by_an_unrelated_process_is_not_killed(monkeypatch, capsys):
+    sim = _HolderSim({21: ("powershell.exe", "powershell -File C:\\u.ps1"),
+                      22: ("powershell.exe", "powershell -File C:\\g\\input77.ps1")},
+                     {SCR: 21})
+    got = _holder_run(monkeypatch, sim, secret=False)
+    assert sim.killed == [] and set(sim.procs) == {21, 22}
+    assert got == ""   # not secret: a warning, see the next test
+
+
+def test_still_locked_non_secret_file_is_a_warning_with_the_pid(
+        monkeypatch, capsys):
+    # the holder's command line does not name the file, so it is not ours
+    # to stop; the pid cannot be named either (nothing names the file)
+    sim = _HolderSim({31: ("powershell.exe", "powershell -File C:\\u.ps1")},
+                     {SCR: 31})
+    assert _holder_run(monkeypatch, sim, secret=False) == ""
+    err = capsys.readouterr().err
+    assert "cleanup-warning" in err and SCR in err
+
+
+
+class _Stubborn(_HolderSim):
+    """Our powershell that Stop-Process cannot end (access denied)."""
+
+    def guest_ps(self, s, timeout=0):
+        if "Stop-Process" in s:
+            return 0, "CHECKED\n"
+        return super().guest_ps(s, timeout)
+
+
+def test_warning_names_the_holder_pid_when_it_survives_the_stop(
+        monkeypatch, capsys):
+    sim = _Stubborn({41: ("powershell.exe", f"powershell -File {SCR}")},
+                    {SCR: 41})
+    assert _holder_run(monkeypatch, sim, secret=False) == ""
+    assert "held-by=powershell.exe:41" in capsys.readouterr().err
+
+
+def test_still_locked_secret_bearing_file_still_fails(monkeypatch, capsys):
+    sim = _Stubborn({51: ("powershell.exe", f"powershell -File {SCR}")},
+                    {SCR: 51})
+    got = _holder_run(monkeypatch, sim, secret=True)
+    assert got == SCR + " held-by=powershell.exe:51"
+    assert "cleanup-warning" not in capsys.readouterr().err
+
+
+def test_scratch_dir_left_is_a_warning_even_for_a_secret_run(
+        monkeypatch, capsys):
+    # the dir holds only the report; the secret is in the script, deleted
+    sim = _Stubborn({61: ("powershell.exe", f"powershell -File {OUT}\\x.ps1")},
+                    {OUT: 61})
+    assert _holder_run(monkeypatch, sim, secret=True) == ""
+    assert "cleanup-warning: " + OUT in capsys.readouterr().err
+
+
+def test_session_report_non_secret_run_does_not_fail_on_a_locked_script(
+        monkeypatch):
+    sim = _Stubborn({71: ("powershell.exe", f"powershell -File {SCR}")},
+                    {SCR: 71})
+    monkeypatch.setattr(I.G, "guest_ps", sim.guest_ps)
+    monkeypatch.setattr(I.G, "guest_read", lambda p: b"x\nEND")
+    monkeypatch.setattr(I.G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+    orig = sim.guest_ps
+
+    def ps(s, timeout=0):
+        if "Win32_Process" not in s and "schtasks" not in s \
+                and "Stop-Process" not in s and "Remove-Item" not in s:
+            return 0, ""
+        return orig(s, timeout)
+    monkeypatch.setattr(I.G, "guest_ps", ps)
+    assert I.session_report("start", OUT, SCR, blob=b"x", secret=False)
+    with pytest.raises(I.G.GuestError, match="cleanup " + re.escape(SCR)):
+        I.session_report("start", OUT, SCR, blob=b"x", secret=True)

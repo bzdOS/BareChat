@@ -71,28 +71,57 @@ class StoreKeyService {
 
   final FlutterSecureStorage _storage;
 
-  /// Secure-storage key under which the store key for [dbPath] is kept.
+  /// purpose: Secure-storage key name for [dbPath] as it was before the iOS
+  /// container prefix was normalised. Kept only to find keys written by older
+  /// builds; new keys never use it.
+  @visibleForTesting
+  static String legacySecureStorageKeyFor(String dbPath) =>
+      'store_key_${base64Url.encode(utf8.encode(dbPath))}';
+
+  static final RegExp _iosContainerPrefix = RegExp(
+    r'^(/private)?/var/mobile/Containers/Data/Application/[0-9A-Fa-f-]{36}',
+  );
+
+  /// purpose: Secure-storage key under which the store key for [dbPath] is kept.
   ///
   /// The store path is base64url-encoded rather than used raw: it is an
   /// absolute filesystem path, so it contains separators (and on Windows a
   /// drive letter and colon) that are not safe to assume are legal in every
-  /// backend's key namespace. Encoding is reversible, which matters only for
-  /// debugging — nothing reads it back.
+  /// backend's key namespace. On iOS the container directory name is a UUID
+  /// that changes on every install-over while the keychain survives, so that
+  /// prefix is replaced by a fixed marker before encoding; other paths are
+  /// encoded unchanged.
   @visibleForTesting
-  static String secureStorageKeyFor(String dbPath) =>
-      'store_key_${base64Url.encode(utf8.encode(dbPath))}';
+  static String secureStorageKeyFor(String dbPath) {
+    final stable = dbPath.replaceFirst(_iosContainerPrefix, '/ios-container');
+    return 'store_key_${base64Url.encode(utf8.encode(stable))}';
+  }
+
+  /// purpose: Read the stored key for [dbPath], falling back to the legacy
+  /// (UUID-bearing) name for the current path and copying it to the new name
+  /// when only the legacy entry exists. The legacy entry is kept.
+  Future<String?> _read(String dbPath) async {
+    final name = secureStorageKeyFor(dbPath);
+    final value = await _storage.read(key: name);
+    if (value != null && value.isNotEmpty) return value;
+    final legacyName = legacySecureStorageKeyFor(dbPath);
+    if (legacyName == name) return null;
+    final old = await _storage.read(key: legacyName);
+    if (old == null || old.isEmpty) return null;
+    await _storage.write(key: name, value: old);
+    return old;
+  }
 
   /// The key for [dbPath], creating and persisting one if there is none.
   ///
   /// Returns base64 of [kStoreKeyBytes] random bytes — the exact form
   /// `barechat_init`'s `store_key` argument expects.
   Future<String> keyFor(String dbPath) async {
-    final name = secureStorageKeyFor(dbPath);
-    final existing = await _storage.read(key: name);
-    if (existing != null && existing.isNotEmpty) return existing;
+    final existing = await _read(dbPath);
+    if (existing != null) return existing;
 
     final key = _generateKey();
-    await _storage.write(key: name, value: key);
+    await _storage.write(key: secureStorageKeyFor(dbPath), value: key);
     return key;
   }
 
@@ -102,16 +131,15 @@ class StoreKeyService {
   /// "this store is encrypted and the key is gone" — the second is
   /// unrecoverable, and generating a fresh key there would produce a store
   /// that cannot be opened rather than an honest error.
-  Future<String?> existingKeyFor(String dbPath) async {
-    final value = await _storage.read(key: secureStorageKeyFor(dbPath));
-    return (value == null || value.isEmpty) ? null : value;
-  }
+  Future<String?> existingKeyFor(String dbPath) => _read(dbPath);
 
   /// Drop the key for [dbPath] — for logout/account removal, where the store
   /// directory itself is being discarded. Deleting the store without deleting
-  /// the key would leave an unusable secret behind forever.
+  /// the key would leave an unusable secret behind forever. Both the current
+  /// and the legacy name are removed.
   Future<void> forget(String dbPath) async {
     await _storage.delete(key: secureStorageKeyFor(dbPath));
+    await _storage.delete(key: legacySecureStorageKeyFor(dbPath));
   }
 
   /// `Random.secure()` is the platform CSPRNG (`/dev/urandom`,

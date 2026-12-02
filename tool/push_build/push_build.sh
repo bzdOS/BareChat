@@ -708,11 +708,24 @@ phase_build() {
 }
 
 # ---- scenario phase (device, not a build) ------------------------------------
+# START_ANDROID_SCENARIO_STEP
+# purpose: Run the Android release scenario of one master sha and print one SCENARIO verdict.
+# input: dir (run directory); PB_SCENARIO_CMD seam; PB_STAND_ACCOUNTS_FILE or the stand's own
+#   STAND_ACCOUNTS_FILE names the read-only credentials file; neither set means a fresh empty
+#   per-run file, which the scenario refuses on (no names).
+# output: SCENARIO line in the run's scenario.log and the STAGE scenario line on stdout.
+# sideEffects: [reads the accounts file, writes the run dir, runs the scenario on the device]
+# tags: [io]
+# END_ANDROID_SCENARIO_STEP
 phase_scenario() {
-  local dir="$1" acc="$dir/accounts" sum port
+  # PB_STAND_ACCOUNTS_FILE wins; STAND_ACCOUNTS_FILE is the configured stand fallback.
+  # Neither set: a fresh empty per-run file, which the scenario refuses on (no names).
+  local dir="$1" acc="${PB_STAND_ACCOUNTS_FILE:-${STAND_ACCOUNTS_FILE:-$1/accounts}}" sum port
   if [ -n "${PB_SCENARIO_CMD:-}" ]; then $PB_SCENARIO_CMD "$dir"; return $?; fi   # test seam
   [ -f "$WT/tool/android_scenario/scenario.py" ] || { echo "STAGE scenario FAIL: tool/android_scenario/scenario.py is not in this tree"; return 95; }
-  : > "$acc"; chmod 600 "$acc"
+  if [ -z "${PB_STAND_ACCOUNTS_FILE:-}" ] && [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
+    : > "$acc"; chmod 600 "$acc"
+  fi
   case "$HOMESERVER" in http://127.0.0.1:*|http://localhost:*)
     port="${HOMESERVER##*:}"; port="${port%%/*}"
     adb -s "$DEVICE" reverse "tcp:$port" "tcp:$port" >/dev/null 2>&1 || true;;
@@ -964,8 +977,10 @@ pb_pin_run() {  # $1 = имя прогона scn-…
 #   ::1: unreachable from the guest), else step=homeserver, before any guest work. Order after that: the guest must answer guest-ping (else step=guest, with the
 #   reason in the line; nothing is retried and the guest is never rebooted, reset or powered off);
 #   the guest's own old build directories are pruned by tool/windows/guest_retention.py --apply
-#   (exact paths, only C:\bc-* and Temp\bc-guest\input*, bc-gb/bc-store and the other permanent dirs
-#   kept), a prune failure is named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED; a reused build runs no retention at all: prune=not_run) and the build still runs; then
+#   (exact paths, only C:\bc-* and Temp\bc-guest\input*, plus old per-source-id cores under
+#   C:\bc-store\core\<target> (newest 3 per target stay); bc-gb/bc-store and the other permanent dirs
+#   kept), also when the app build is reused (only the build itself is skipped); a prune failure is
+#   named in the line (prune=FAIL; exit 2 = only sharing violations, prune=SKIPPED); then
 #   tool/windows/guest_release.py builds, packages and verifies the zip. After an OK build the guest
 #   scenario (tool/windows/stand_scenario.py, seam PB_WIN_SCENARIO_CMD) runs; its SCENARIO line goes into
 #   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). A failure never changes the Android
@@ -999,16 +1014,18 @@ windows_step() { # sha branch dir task
     step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cutc 120)); not rebooted"
   else
     if [ -n "${REUSE_windows:-}" ]; then
-      reused=" build=reused:${REUSE_windows:0:12}"; prune=not_run
+      reused=" build=reused:${REUSE_windows:0:12}"
       echo "build reused from ${REUSE_windows:0:12} (tool/ only changed)" > "$wd/build.log"
-    else
+    fi
+    # A reused app build still needs the guest's input* leftovers from earlier runs removed.
     ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
     case $rc in 0) ;; 2) prune=SKIPPED ;; *) prune=FAIL ;; esac
-    if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
-      printf '%s\n' "$sha" > "$STATE/built.windows"
-    else
-      step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cutc 160)"
-    fi
+    if [ -z "${REUSE_windows:-}" ]; then
+      if ( cd "$WT" && BARECHAT_CORE_STORE="$CORE_STORE_DIR" timeout "${PB_WIN_TIMEOUT:-6000}" ${PB_WIN_BUILD_CMD:-python3 tool/windows/guest_release.py --repo $CANON --rev $sha --core-store $CORE_STORE_DIR --out $wd/release} ) > "$wd/build.log" 2>&1; then
+        printf '%s\n' "$sha" > "$STATE/built.windows"
+      else
+        step=build; reason="$(tail -1 "$wd/build.log" | tr -d '\n\t' | cutc 160)"
+      fi
     fi
     last="$(tail -1 "$wd/build.log" 2>/dev/null | tr -d '\n\t' | cutc 160)"
   fi

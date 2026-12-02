@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show MediaSettingsKeys;
 
 void main() {
   late MockMatrixBackend mock;
@@ -60,7 +61,7 @@ void main() {
 
   testWidgets('delete archive needs a confirmation, then deletes', (tester) async {
     await pump(tester);
-    final btn = find.byKey(const ValueKey('media-archive-delete'));
+    final btn = find.byKey(MediaSettingsKeys.mediaArchiveDelete);
     await tester.ensureVisible(btn);
     await tester.tap(btn);
     await tester.pumpAndSettle();
