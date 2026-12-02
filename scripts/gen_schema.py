@@ -51,6 +51,14 @@ FINDERS_HEADER = (
     "import 'package:flutter_test/flutter_test.dart';\n"
 )
 
+INSPECT_HEADER = (
+    "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
+    "//\n"
+    "// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat\n"
+    "//\n"
+    "// SPDX-License-Identifier: AGPL-3.0-or-later\n"
+)
+
 DEFAULT_FINDERS = os.path.join(ROOT, "test", "barechat", "support", "finders.g.dart")
 
 DART_RESERVED = {
@@ -438,6 +446,63 @@ def generate_ids_py(xml):
     return "\n".join(lines) + "\n"
 
 
+DEFAULT_INSPECT = os.path.join(
+    ROOT, "lib", "barechat", "features", "generated", "inspect_endpoints.g.dart")
+
+
+# START_INSPECT_DATA
+# purpose: Read the port and the endpoint list of the debug inspection server.
+# input: xml: str — path of the validated data file.
+# output: (int, list[(id, path, method)]) in file order, or None when the data file has no inspection section.
+# END_INSPECT_DATA
+def inspect_data(xml):
+    root = ET.parse(xml).getroot()
+    node = root.find("inspect-port")
+    if node is None:
+        return None
+    port = int(node.get("value"))
+    eps = [(e.get("id"), e.get("path"), e.get("method")) for e in root.findall("inspect-endpoint")]
+    return port, eps
+
+
+# START_GENERATE_INSPECT_DART
+# purpose: Dart constants of the inspection server: port, one path per endpoint, the list.
+# input: xml: str — path of the validated data file.
+# output: str — Dart source; paths are compile-time constants, usable as switch cases.
+# END_GENERATE_INSPECT_DART
+def generate_inspect_dart(xml):
+    port, eps = inspect_data(xml)
+    lines = ["abstract final class InspectEndpoints {", "  static const int port = %d;" % port]
+    for ident, path, _ in eps:
+        lines.append("  static const String %s = %s;" % (camel(ident), quote(path)))
+    lines.append("  static const List<String> all = <String>[")
+    for ident, _, _ in eps:
+        lines.append("    %s," % camel(ident))
+    lines.append("  ];")
+    lines.append("}")
+    return INSPECT_HEADER + "\n" + "\n".join(lines) + "\n"
+
+
+# START_GENERATE_INSPECT_PY
+# purpose: Python constants of the inspection server for the clients.
+# input: xml: str — path of the validated data file.
+# output: str — INSPECT_PORT, INSPECT_BASE, one UPPER_SNAKE path constant per endpoint,
+#   INSPECT_ENDPOINTS[id] = (path, method).
+# END_GENERATE_INSPECT_PY
+def generate_inspect_py(xml):
+    port, eps = inspect_data(xml)
+    lines = ["# GENERATED — do not edit, run python3 scripts/gen_schema.py", "",
+             "INSPECT_PORT = %d" % port,
+             "INSPECT_BASE = %r" % ("http://127.0.0.1:%d" % port)]
+    for ident, path, _ in eps:
+        lines.append("INSPECT_%s = %r" % (ident.upper().replace("-", "_"), path))
+    lines.append("INSPECT_ENDPOINTS = {")
+    for ident, path, method in eps:
+        lines.append("    %r: (%r, %r)," % (ident, path, method))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 # START_MAIN
 # purpose: Command-line entry.
 # input: argv: list[str] — optional --xml, --xsd, --out.
@@ -456,7 +521,11 @@ def main(argv):
     ap.add_argument("--steps-dir", default=None,
                     help="directory for the scenario step tables (default tool/scenario/generated "
                          "when --xml and --out are the defaults; otherwise none are written)")
+    ap.add_argument("--inspect-out", default=None,
+                    help="Dart file for the inspection endpoints (default lib/barechat/features/generated/"
+                         "inspect_endpoints.g.dart when --xml and --out are the defaults; otherwise none)")
     args = ap.parse_args(argv[1:])
+    inspect_out = args.inspect_out or (DEFAULT_INSPECT if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     steps_dir = args.steps_dir or (DEFAULT_STEPS_DIR if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     headless_dir = args.headless_dir or (DEFAULT_HEADLESS_DIR if args.xml == DEFAULT_XML and args.out == DEFAULT_OUT else None)
     code, line = check_schema_xsd.validate(args.xml, args.xsd)
@@ -475,10 +544,17 @@ def main(argv):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
+    has_inspect = inspect_data(args.xml) is not None
+    if inspect_out and has_inspect:
+        os.makedirs(os.path.dirname(os.path.abspath(inspect_out)), exist_ok=True)
+        with open(inspect_out, "w", encoding="utf-8") as fh:
+            fh.write(generate_inspect_dart(args.xml))
     if steps_dir:
         os.makedirs(steps_dir, exist_ok=True)
         tables = generate_steps(args.xml)
         tables["ids_g.py"] = generate_ids_py(args.xml)
+        if has_inspect:
+            tables["inspect_g.py"] = generate_inspect_py(args.xml)
         for name, text in tables.items():
             with open(os.path.join(steps_dir, name), "w", encoding="utf-8") as fh:
                 fh.write(text)

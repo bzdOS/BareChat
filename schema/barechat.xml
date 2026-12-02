@@ -141,13 +141,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
        scripts/gen_schema.py. A check step names the semantics id it reads; the generator marks
        a step wired=yes only when a screen widget carries that id, otherwise the runner reports
        the step as unwired and does not fall back to OCR. chat-open-toolbar: after Alt+F4 and a relaunch the
-       E2EE room preview is not the empty placeholder, and after a left click on a message its
-       toolbar lies fully inside the message list's viewport (toolbar icons are never clicked). -->
+       E2EE room preview is not the empty placeholder, and a message can be left-clicked. The
+       former last step (the message toolbar inside the list viewport) was removed: lib has no
+       message toolbar widget (selection actions are flat AppBar actions, chat_view.dart roomHeaderActions). -->
   <scenario id="chat-open-toolbar">
     <step id="relaunch" action="relaunch-app" platforms="linux windows"/>
     <step id="preview-not-placeholder" action="check" semantics-id="chatlist.room-preview" assert="text-not-equals" l10n-key="noMessagesYet" platforms="linux windows"/>
     <step id="click-message" action="click-left" semantics-id="chat.message-bubble" platforms="linux windows"/>
-    <step id="toolbar-inside-viewport" action="check" semantics-id="chat.message-toolbar" assert="rect-inside" within-semantics-id="chat.message-list" platforms="linux windows"/>
   </scenario>
 
   <!-- Headless widget scenario for the login screen, generated into
@@ -257,4 +257,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button"/>
   </screen>
 
+
+  <!-- Debug inspection server (lib/barechat/features/dev_inspect_server.dart). Generated into
+       lib/barechat/features/generated/inspect_endpoints.g.dart and tool/scenario/generated/inspect_g.py;
+       the method is what the handler enforces (a wrong method gets a 405 or similar). -->
+  <inspect-port value="9770"/>
+  <inspect-endpoint id="state" path="/state" method="GET"/>
+  <inspect-endpoint id="semantics" path="/semantics" method="GET"/>
+  <inspect-endpoint id="screenshot" path="/screenshot" method="GET"/>
+  <inspect-endpoint id="activate" path="/activate" method="POST"/>
+  <inspect-endpoint id="scroll" path="/scroll" method="POST"/>
+  <inspect-endpoint id="set-text" path="/setText" method="POST"/>
+  <inspect-endpoint id="login" path="/login" method="POST"/>
+  <inspect-endpoint id="trace" path="/trace" method="GET"/>
 </barechat>
