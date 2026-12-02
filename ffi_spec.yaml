@@ -114,6 +114,7 @@ functions:
       - {name: event_type, type: string}
       - {name: content_json, type: string}
     ret: string
+    result: event_id
   # barechat_send_reaction / _edit / _reply (blocking) are deliberately not
   # bound: each parks the calling thread for the server round trip (up to the
   # 30 s HTTP timeout). Dart uses the _start job twins; result via job_poll.
@@ -142,6 +143,7 @@ functions:
       - {name: handle, type: pointer}
       - {name: name, type: string}
     ret: i32
+    error: "Set display name failed"
   - name: barechat_change_password
     params:
       - {name: handle, type: pointer}
@@ -151,11 +153,16 @@ functions:
   # REQ-AUTH-006: permanently deactivate the account server-side (distinct
   # from Logout, which only ends this device's session). Requires the
   # current password as UIA proof, same shape as barechat_change_password.
+  # REQ-AUTH-006: permanently deactivate the account server-side (Logout,
+  # above, only ends this device's session).
   - name: barechat_deactivate_account
     params:
       - {name: handle, type: pointer}
       - {name: password, type: string}
     ret: i32
+    result: status
+    error: "Delete account"
+    last_error: true
   # REQ-AUTH-006: probe which UIA stage(s) the homeserver actually requires
   # to deactivate this account (password vs. SSO's m.login.sso) before
   # prompting the user for anything.
@@ -176,9 +183,16 @@ functions:
   # homeserver issued a refresh token at login. A no-op (rc 0) when there's
   # nothing to refresh, so this never throws just because a refresh token
   # isn't available.
+  # REQ-AUTH-013: refresh the session's access token. `barechat_refresh_access_token`
+  # itself treats "no refresh token available" as a no-op success (rc 0),
+  # so this only ever throws on a genuine failure, never merely because a
+  # refresh token wasn't issued.
   - name: barechat_refresh_access_token
     params: [{name: handle, type: pointer}]
     ret: i32
+    result: status
+    error: "Refresh access token"
+    last_error: true
   - name: barechat_get_own_display_name
     params: [{name: handle, type: pointer}]
     ret: string
@@ -188,14 +202,20 @@ functions:
   - name: barechat_set_own_avatar
     params:
       - {name: handle, type: pointer}
-      - {name: avatar_url, type: string}
+      - {name: mxc_url, type: string}
     ret: i32
+    result: status
+    error: "Set own avatar failed"
+  # REQ-MISC-016 (MSC4133): custom profile fields.
   - name: barechat_set_profile_field
     params:
       - {name: handle, type: pointer}
       - {name: key, type: string}
       - {name: value, type: string}
     ret: i32
+    result: status
+    error: "Set profile field"
+    last_error: true
   - name: barechat_get_profile_field
     params:
       - {name: handle, type: pointer}
@@ -206,6 +226,9 @@ functions:
       - {name: handle, type: pointer}
       - {name: key, type: string}
     ret: i32
+    result: status
+    error: "Delete profile field"
+    last_error: true
   - name: barechat_list_custom_profile_fields
     params:
       - {name: handle, type: pointer}
@@ -219,6 +242,7 @@ functions:
     params:
       - {name: handle, type: pointer}
     ret: string
+    result: map
   - name: barechat_bootstrap_cross_signing
     params:
       - {name: handle, type: pointer}
@@ -229,67 +253,92 @@ functions:
       - {name: user_id, type: string}
       - {name: device_id, type: string}
     ret: i32
+    result: status
+    error: "Verification failed"
   - name: barechat_leave_room
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    result: status
+    error: "Leave room failed"
   - name: barechat_set_room_name
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: name, type: string}
     ret: i32
+    result: status
+    error: "Set room name failed"
   - name: barechat_set_room_topic
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: topic, type: string}
     ret: i32
+    result: status
+    error: "Set room topic failed"
   - name: barechat_pin_event
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_id, type: string}
     ret: i32
+    result: status
+    error: "PinEvent"
+    last_error: true
   - name: barechat_unpin_event
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_id, type: string}
     ret: i32
+    result: status
+    error: "UnpinEvent"
+    last_error: true
   - name: barechat_set_room_avatar
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-      - {name: avatar_url, type: string}
+      - {name: mxc_url, type: string}
     ret: i32
+    method: setAvatar
+    result: status
+    error: "Set avatar failed"
   - name: barechat_kick_user
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: user_id, type: string}
-      - {name: reason, type: string}
+      - {name: reason, type: string, optional: named}
     ret: i32
+    result: status
+    error: "Kick failed"
   - name: barechat_ban_user
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: user_id, type: string}
-      - {name: reason, type: string}
+      - {name: reason, type: string, optional: named}
     ret: i32
+    result: status
+    error: "Ban failed"
   - name: barechat_unban_user
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: user_id, type: string}
     ret: i32
+    result: status
+    error: "Unban failed"
   - name: barechat_invite_user
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: user_id, type: string}
     ret: i32
+    result: status
+    error: "Invite failed"
   # barechat_get_members (blocking) is deliberately not bound here: members()
   # can ask the server for the whole list. Dart uses the _start job twin
   # (local_only != 0 reads the local store only).
@@ -303,11 +352,14 @@ functions:
   # REQ-CHAT-064/065: list a room's still-pending (durably queued, not yet
   # confirmed sent) messages — see barechat_get_pending_sends's own doc
   # comment in native/barechat_core/src/lib.rs, and MatrixBackend.getPendingSends.
+  # REQ-CHAT-064/065: see MatrixBackend.getPendingSends. `result: list`: an
+  # error answer is the documented empty list.
   - name: barechat_get_pending_sends
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: string
+    result: list
   # REQ-CHAT-064/065's own recorded gap: media/voice sends routed through
   # matrix-sdk's persisted RoomSendQueue::send_attachment instead of the old
   # barechat_upload_media_for_room + barechat_send_message two-step — see
@@ -353,6 +405,9 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    result: status
+    error: "ClearMessageCache"
+    last_error: true
   # barechat_redact (blocking) is deliberately not bound; Dart uses the _start
   # job twin, result via job_poll.
   - name: barechat_redact_start
@@ -368,6 +423,7 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    error: "Join room failed"
   - name: barechat_create_room
     params:
       - {name: handle, type: pointer}
@@ -401,6 +457,9 @@ functions:
       - {name: space_id, type: string}
       - {name: child_room_id, type: string}
     ret: i32
+    result: status
+    error: "RemoveSpaceChild"
+    last_error: true
   - name: barechat_get_space_children
     params:
       - {name: handle, type: pointer}
@@ -443,9 +502,11 @@ functions:
   - name: barechat_prune_media_cache
     params:
       - {name: handle, type: pointer}
-      - {name: max_age_secs, type: i32}
-      - {name: max_total_mb, type: i32}
+      - {name: max_age_secs, type: i32, optional: named, default: 0}
+      - {name: max_total_mb, type: i32, optional: named, default: 0}
     ret: i32
+    result: count
+    guard_handle: true
   - name: barechat_send_edit_start
     params:
       - {name: handle, type: pointer}
@@ -477,6 +538,8 @@ functions:
     params:
       - {name: handle, type: pointer}
     ret: string
+    result: recovery_key
+    nullable_ptr: true
   - name: barechat_startup_progress
     params:
       - {name: handle, type: pointer}
@@ -495,38 +558,58 @@ functions:
       - {name: handle, type: pointer}
       - {name: password, type: string}
     ret: i32
+    result: status
+    error: "Bootstrap cross-signing"
+    last_error: true
   - name: barechat_verification_incoming
     params:
       - {name: handle, type: pointer}
     ret: string
+    result: list
   - name: barechat_verification_start
     params:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
       - {name: device_id, type: string}
     ret: i32
+    result: status
+    error: "Start verification"
+    last_error: true
   - name: barechat_verification_accept
     params:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
       - {name: flow_id, type: string}
     ret: i32
+    result: status
+    error: "Accept verification"
+    last_error: true
   - name: barechat_verification_status
     params:
       - {name: handle, type: pointer}
     ret: string
+    result: map
   - name: barechat_verification_confirm
     params:
       - {name: handle, type: pointer}
     ret: i32
+    result: status
+    error: "Confirm verification"
+    last_error: true
   - name: barechat_verification_mismatch
     params:
       - {name: handle, type: pointer}
     ret: i32
+    result: status
+    error: "Verification"
+    last_error: true
   - name: barechat_verification_cancel
     params:
       - {name: handle, type: pointer}
     ret: i32
+    result: status
+    error: "Cancel verification"
+    last_error: true
   - name: barechat_delete_device
     params:
       - {name: handle, type: pointer}
@@ -541,6 +624,9 @@ functions:
       - {name: device_id, type: string}
       - {name: password, type: string}
     ret: i32
+    result: status
+    error: "Delete device"
+    last_error: true
   # REQ-E2EE-009: rename a device server-side (matrix-sdk's
   # Client::rename_device -> PUT /devices/{deviceId}) so the new display
   # name is visible to every other client, not just this one's local
@@ -551,6 +637,9 @@ functions:
       - {name: device_id, type: string}
       - {name: display_name, type: string}
     ret: i32
+    result: status
+    error: "Rename device"
+    last_error: true
   # barechat_get_state_event (blocking) is deliberately not bound here: an empty
   # m.room.encryption answer asks the server (up to 8 s). Dart uses the _start
   # job twin; the result is {"content": "<json string>"}.
@@ -594,10 +683,10 @@ functions:
       - {name: content_json, type: string}
       - {name: op, type: string}
     ret: i32
-  # REQ-CHAT-046/REQ-MISC-006: MSC3489 live location beacon. Excluded from
-  # auto-gen (declared on MatrixBackend) same as sendStateEvent/
-  # sendCallEvent above — hand-written overrides live in
-  # scripts/ffi_overrides.tpl.dart.
+  # REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): see the Rust
+  # doc comments on barechat_start_location_beacon/barechat_send_beacon_
+  # update/barechat_stop_location_beacon for the on-wire event shapes.
+  # `result:` entries are generated although MatrixBackend declares them.
   - name: barechat_start_location_beacon
     params:
       - {name: handle, type: pointer}
@@ -657,11 +746,17 @@ functions:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
     ret: i32
+    result: status
+    sync: true
+    error: "Ignore failed"
   - name: barechat_unignore_user
     params:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
     ret: i32
+    result: status
+    sync: true
+    error: "Unignore failed"
   # barechat_get_ignored_users (blocking) is deliberately not bound here: it is
   # a fresh server fetch. Dart uses the _start job twin.
   - name: barechat_get_ignored_users_start
@@ -673,6 +768,8 @@ functions:
     params:
       - {name: handle, type: pointer}
     ret: string
+    result: text
+    nullable_ptr: true
   # REQ-ROOM-025: export the currently logged-in session as a
   # passphrase-encrypted JSON blob (see native/barechat_core/src/lib.rs's
   # session export/reimport doc comment for the full scope/security
@@ -683,6 +780,7 @@ functions:
       - {name: handle, type: pointer}
       - {name: passphrase, type: string}
     ret: string
+    result: raw
   # REQ-ROOM-025: the reverse of barechat_export_session. Deliberately takes
   # a bare db_path rather than relying on the handle's own db_path — this
   # runs BEFORE any Client/store exists at the target path (a fresh "add
@@ -705,23 +803,31 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: poll_event_id, type: string}
-      - {name: answer_ids_json, type: string}
+      - {name: answer_ids, type: json, dart: "List<String>"}
     ret: i32
+    result: status
+    error: "Send poll response failed"
   - name: barechat_set_user_power_level
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: user_id, type: string}
-      - {name: power_level, type: i32}
+      - {name: level, type: i32}
     ret: i32
+    method: setPowerLevel
+    result: status
+    error: "Set power level failed"
   - name: barechat_backup_state
     params:
       - {name: handle, type: pointer}
     ret: string
+    result: text
   - name: barechat_enable_backup
     params:
       - {name: handle, type: pointer}
     ret: i32
+    result: status
+    error: "Backup enable failed"
   - name: barechat_get_sso_url
     params:
       - {name: handle, type: pointer}
@@ -769,6 +875,9 @@ functions:
       - {name: client_secret, type: string}
       - {name: new_password, type: string}
     ret: i32
+    result: status
+    error: "Confirm password reset"
+    last_error: true
   - name: barechat_register_with_auth
     params:
       - {name: handle, type: pointer}
@@ -796,6 +905,11 @@ functions:
   # submit_url the two functions above returned — needed before the sid they
   # returned is validated server-side. See native/barechat_core/src/lib.rs's
   # submit_verification_token doc comment for the real bug this closes.
+  # REQ-AUTH-025: submit a received SMS/email verification code to whatever
+  # `submit_url` the two methods above returned (empty string = server
+  # didn't need one — see native/barechat_core/src/lib.rs's
+  # submit_verification_token doc comment). Synchronous (not job-polled):
+  # a single plain HTTP round trip, same shape as [confirmPasswordReset].
   - name: barechat_submit_verification_token
     params:
       - {name: handle, type: pointer}
@@ -804,33 +918,52 @@ functions:
       - {name: client_secret, type: string}
       - {name: token, type: string}
     ret: i32
+    result: status
+    error: "Verify code"
+    last_error: true
   - name: barechat_set_is_direct
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: is_direct, type: i32}
     ret: i32
+    result: status
+    error: "SetIsDirect"
+    last_error: true
   - name: barechat_discard_room_key
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    result: status
+    error: "DiscardRoomKey"
+    last_error: true
   - name: barechat_enable_encryption
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    result: status
+    error: "EnableEncryption"
+    last_error: true
   - name: barechat_forget
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    result: status
+    sync: true
+    error: "Forget"
+    last_error: true
   - name: barechat_set_unread_flag
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: unread, type: i32}
     ret: i32
+    result: status
+    error: "SetUnreadFlag"
+    last_error: true
   - name: barechat_get_room_notification_mode
     params:
       - {name: handle, type: pointer}
@@ -846,27 +979,39 @@ functions:
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-      - {name: is_encrypted, type: i32}
-      - {name: is_one_to_one, type: i32}
+      - {name: is_encrypted, type: bool}
+      - {name: is_one_to_one, type: bool}
     ret: i32
+    result: status
+    error: "UnmuteRoom"
+    last_error: true
   - name: barechat_set_room_favourite
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-      - {name: is_favourite, type: i32}
+      - {name: is_favourite, type: bool}
     ret: i32
+    result: status
+    error: "SetRoomFavourite"
+    last_error: true
   - name: barechat_set_room_low_priority
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-      - {name: is_low_priority, type: i32}
+      - {name: is_low_priority, type: bool}
     ret: i32
+    result: status
+    error: "SetRoomLowPriority"
+    last_error: true
   - name: barechat_set_room_archived
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
-      - {name: is_archived, type: i32}
+      - {name: is_archived, type: bool}
     ret: i32
+    result: status
+    error: "SetRoomArchived"
+    last_error: true
   - name: barechat_search_messages
     params:
       - {name: handle, type: pointer}
@@ -882,12 +1027,14 @@ functions:
   - name: barechat_media_cache_size
     params: [{name: handle, type: pointer}]
     ret: i32
+    result: count
   - name: barechat_media_upload_limit
     params: [{name: handle, type: pointer}]
     ret: i32
   - name: barechat_clear_media_cache
     params: [{name: handle, type: pointer}]
     ret: i32
+    result: count
   # Permanent encrypted media archive (docs/adr-local-history.md D6); hand-
   # written overrides like the cache pair above. Sizes are in KiB.
   - name: barechat_archive_sent_media
@@ -899,21 +1046,31 @@ functions:
   - name: barechat_media_archive_size
     params: [{name: handle, type: pointer}]
     ret: i32
+    result: count
+    guard_handle: true
+    scale: 1024
   - name: barechat_delete_media_archive
     params: [{name: handle, type: pointer}]
     ret: i32
-  # Erase of decrypted media (REQ-MEDIA-059): return a count, so hand-wrapped
-  # in ffi_overrides.tpl.dart (eraseMedia/eraseRoomMedia), not auto-generated.
+    result: count
+    guard_handle: true
+    scale: 1024
+  # Erase of decrypted media (REQ-MEDIA-059): return a count (`result: count`).
   - name: barechat_erase_media
     params:
       - {name: handle, type: pointer}
-      - {name: urls_json, type: string}
+      - {name: mxc_urls, type: json, dart: "List<String>"}
     ret: i32
+    result: count
+    override: false
+    skip_empty: mxc_urls
   - name: barechat_erase_room_media
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
+    result: count
+    override: false
   # ── Stories (REQ-CHAT-016 / REQ-MISC-018): one dedicated encrypted room
   # per poster, custom room type `im.barechat.story`, 24h-windowed ephemeral
   # photo/video posts with an optional text overlay. All job-based (spawn_
@@ -969,12 +1126,18 @@ functions:
       - {name: room_id, type: string}
       - {name: event_id, type: string}
     ret: i32
+    result: status
+    error: "MarkStorySeen"
+    last_error: true
   - name: barechat_delete_story
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_id, type: string}
     ret: i32
+    result: status
+    error: "DeleteStory"
+    last_error: true
   - name: barechat_free_string
     params:
       - {name: s, type: string}
