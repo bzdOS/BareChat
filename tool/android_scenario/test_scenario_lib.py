@@ -19,6 +19,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenario_lib as lib  # noqa: E402
+
+ROOM_ROW = lib.SEMANTICS_IDS["chatlist"]["room-row"]
 import subprocess  # noqa: E402
 
 
@@ -292,7 +294,7 @@ class GateTests(unittest.TestCase):
         def rid_dump(*nodes):
             return lib.parse_dump(
                 '<hierarchy>%s</hierarchy>' % "".join(
-                    '<node class="android.widget.%s" text="" content-desc="%s" resource-id="chatlist.room-row" bounds="%s"/>'
+                    ('<node class="android.widget.%s" text="" content-desc="%s" resource-id="' + ROOM_ROW + '" bounds="%s"/>')
                     % n if n[0] == "Button" else
                     '<node class="android.widget.%s" text="" content-desc="%s" resource-id="" bounds="%s"/>' % n
                     for n in nodes))
@@ -824,7 +826,7 @@ class TestLoginSchemaIds(unittest.TestCase):
 
     def test_schema_ids_win_over_text_hints(self):
         # ids are shuffled and one carries a misleading hint word in the description
-        ids = ["login.password", "login.homeserver", "login.username"]
+        ids = [lib.LOGIN_IDS["password"], lib.LOGIN_IDS["homeserver"], lib.LOGIN_IDS["username"]]
         f, why = lib.login_fields(FakeDev([self._xml(ids)], []), sleep=lambda s: None)
         self.assertEqual((why, f["server"]["bounds"][1], f["user"]["bounds"][1], f["password"]["bounds"][1]),
                          ("", 300, 500, 100))
@@ -838,9 +840,9 @@ class TestLoginSchemaIds(unittest.TestCase):
         self.assertEqual(f["user"]["bounds"][1], 300)
 
     def test_ids_come_from_generated_schema(self):
-        self.assertEqual(lib.LOGIN_IDS["sign-in"], "login.sign-in")
+        self.assertEqual(lib.LOGIN_IDS["sign-in"], lib.SEMANTICS_IDS["login"]["sign-in"])
 
     def test_login_screen_by_sign_in_id(self):
         x = ('<?xml version="1.0"?><hierarchy><node class="android.view.View" text="" content-desc="" '
-             'resource-id="login.sign-in" bounds="[0,0][9,9]"/></hierarchy>')
+             'resource-id="' + lib.LOGIN_IDS["sign-in"] + '" bounds="[0,0][9,9]"/></hierarchy>')
         self.assertTrue(lib.is_login_screen(lib.parse_dump(x)))

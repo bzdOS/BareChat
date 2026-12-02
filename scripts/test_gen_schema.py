@@ -379,10 +379,14 @@ class GenSchemaTest(unittest.TestCase):
         root = ET.parse(XML).getroot()
         screens = {sc.get("id") for sc in root.iter("screen")}
         ids = {w.get("semantics-id") for w in root.iter("widget")}
-        files = glob.glob(os.path.join(ROOT, "tool", "scenario", "**", "*.py"), recursive=True)
+        files = []
+        for sub in ("scenario", "android_scenario", "linux", "windows"):
+            files += glob.glob(os.path.join(ROOT, "tool", sub, "**", "*.py"), recursive=True)
         files += glob.glob(os.path.join(ROOT, "scripts", "ux_*.py"))
         files = [f for f in files if os.sep + "generated" + os.sep not in f]
         self.assertTrue(any(f.endswith("headless_runner.py") for f in files))
+        for must in ("scenario_lib.py", "stand_scenario.py", "test_uia_reader.py"):
+            self.assertTrue(any(f.endswith(os.sep + must) for f in files), must)
         lit = re.compile(r"""(['"])([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)\1""")
         bad = []
         for path in sorted(files):
@@ -525,12 +529,18 @@ class GenSchemaTest(unittest.TestCase):
                 py_files += [os.path.join(dirpath, n) for n in names
                              if n.endswith(".py") and not n.startswith("test_")]
         self.assertTrue(any(f.endswith("ux_add_account_flow.py") for f in py_files))
+        # Only these files talk to the inspection server. Other drivers quote "/login" and "/state"
+        # for the Matrix homeserver API (tool/android_scenario/peer.py, tool/windows/stand_scenario.py),
+        # which are different paths with the same spelling; they are not the inspect endpoints.
+        inspect_clients = [f for f in py_files
+                           if os.path.basename(f).startswith("ux_")
+                           or os.sep + os.path.join("tool", "scenario") + os.sep in f]
         bad = []
         for f in [dart] + py_files:
             with open(f, encoding="utf-8") as fh:
                 for n, line in enumerate(fh, 1):
                     code = line.split("//")[0] if f.endswith(".dart") else line.split("#")[0]
-                    if quoted.search(code) or re.search(r"\b%s\b" % port, code):
+                    if (f == dart or f in inspect_clients) and quoted.search(code) or re.search(r"\b%s\b" % port, code):
                         bad.append("%s:%d" % (os.path.relpath(f, ROOT), n))
         self.assertEqual(bad, [], "literal inspect path or port outside the schema: %s" % bad)
         self.assertIn("InspectEndpoints.", open(dart, encoding="utf-8").read())
