@@ -22,6 +22,9 @@ sys.path.insert(0, HERE)
 import uia_reader as U  # noqa: E402
 import stand_scenario as S  # noqa: E402
 
+sys.path.insert(0, os.path.join(HERE, "..", "scenario", "generated"))
+from ids_g import SEMANTICS_IDS  # noqa: E402
+
 
 def fixture(name):
     with open(os.path.join(HERE, "testdata", name), encoding="utf-8") as fh:
@@ -29,9 +32,10 @@ def fixture(name):
 
 
 def test_ids_come_from_generated_file():
-    assert U.login_ids() == {"server": "login.homeserver",
-                             "user": "login.username",
-                             "password": "login.password"}
+    login = SEMANTICS_IDS["login"]
+    assert U.login_ids() == {"server": login["homeserver"],
+                             "user": login["username"],
+                             "password": login["password"]}
 
 
 def test_boxes_by_id():
