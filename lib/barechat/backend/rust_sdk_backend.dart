@@ -1280,11 +1280,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       return [];
     } finally { malloc.free(u); }
   }
-  @override Future<void> verifyDevice(String userId, String deviceId) async {
-    _check(); final u = _toUtf8(userId); final d = _toUtf8(deviceId);
-    try { final result = _verifyDevice(_handle, u, d); if (result != 0) throw Exception('Verification failed'); }
-    finally { malloc.free(u); malloc.free(d); }
-  }
   @override Future<String> getSsoUrl(String homeserver, String redirectUrl) async {
     _check(); final h = _toUtf8(homeserver); final u = _toUtf8(redirectUrl);
     try { final ptr = _getSsoUrl(_handle, h, u); final s = _fromUtf8(ptr);
@@ -1334,13 +1329,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     final data = await _awaitJob('request_password_reset', action: 'Resend password reset');
     return {'sid': data['sid']?.toString() ?? '', 'client_secret': data['client_secret']?.toString() ?? ''};
   }
-  @override Future<void> confirmPasswordReset(String homeserver, String sid, String clientSecret, String newPassword) async {
-    _check(); final h = _toUtf8(homeserver); final s = _toUtf8(sid); final c = _toUtf8(clientSecret); final p = _toUtf8(newPassword);
-    try {
-      final result = _confirmPasswordReset(_handle, h, s, c, p);
-      if (result != 0) throw Exception(_lastFfiError('Confirm password reset'));
-    } finally { malloc.free(h); malloc.free(s); malloc.free(c); malloc.free(p); }
-  }
   @override Future<Map<String, String>> requestRegistrationTokenEmail(String homeserver, String email, int sendAttempt) async {
     _check(); final h = _toUtf8(homeserver); final e = _toUtf8(email);
     try {
@@ -1366,27 +1354,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       'client_secret': data['client_secret']?.toString() ?? '',
       'submit_url': data['submit_url']?.toString() ?? '',
     };
-  }
-  /// REQ-AUTH-025: submit a received SMS/email verification code to whatever
-  /// `submit_url` the two methods above returned (empty string = server
-  /// didn't need one — see native/barechat_core/src/lib.rs's
-  /// submit_verification_token doc comment). Synchronous (not job-polled):
-  /// a single plain HTTP round trip, same shape as [confirmPasswordReset].
-  @override Future<void> submitVerificationToken(String submitUrl, String sid, String clientSecret, String token) async {
-    _check(); final u = _toUtf8(submitUrl); final s = _toUtf8(sid); final c = _toUtf8(clientSecret); final t = _toUtf8(token);
-    try {
-      final result = _submitVerificationToken(_handle, u, s, c, t);
-      if (result != 0) throw Exception(_lastFfiError('Verify code'));
-    } finally { malloc.free(u); malloc.free(s); malloc.free(c); malloc.free(t); }
-  }
-  @override Future<Map<String, dynamic>> crossSigningStatus() async {
-    _check(); final ptr = _crossSigningStatus(_handle); final json = _fromUtf8(ptr); return decodeCoreJson(json) as Map<String, dynamic>;
-  }
-  @override Future<String> backupState() async {
-    _check(); final ptr = _backupState(_handle); return _fromUtf8(ptr);
-  }
-  @override Future<void> enableBackup() async {
-    _check(); final result = _enableBackup(_handle); if (result != 0) throw Exception('Backup enable failed');
   }
 @override Future<void> knockRoom(String roomIdOrAlias, {String? reason}) async {
     _check();
@@ -1414,7 +1381,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       malloc.free(rs);
     }
   }
-  @override Future<void> forget(String roomId) { _check(); final r = _toUtf8(roomId); try { final res = _forget(_handle, r); if (res != 0) throw Exception(_lastFfiError('Forget')); } finally { malloc.free(r); } return Future.value(); }
 @override Future<void> reportContent(String roomId, String eventId, {String? reason}) async {
     _check();
     final address = _handle.address;
@@ -1544,28 +1510,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     return data['event_id']?.toString();
   }
 
-  // REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): see the Rust
-  // doc comments on barechat_start_location_beacon/barechat_send_beacon_
-  // update/barechat_stop_location_beacon for the on-wire event shapes.
-  // REQ-CALL-001/002/003, REQ-E2EE-006: real Matrix VoIP call-signaling
-  // event (m.call.invite/answer/candidates/hangup/...) — see
-  // barechat_send_call_event's Rust doc comment for why this is separate
-  // from sendMessage/sendStateEvent, and how it gets E2EE for free via
-  // Room::send_raw when the room is encrypted.
-  @override
-  Future<String?> sendCallEvent(String roomId, String eventType, String contentJson) async {
-    _check();
-    final r = _toUtf8(roomId);
-    final t = _toUtf8(eventType);
-    final c = _toUtf8(contentJson);
-    try {
-      final ptr = _sendCallEvent(_handle, r, t, c);
-      final json = _fromUtf8(ptr);
-      final data = decodeCoreJson(json) as Map<String, dynamic>;
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(t); malloc.free(c); }
-  }
-
   // REQ-CHAT-013: per-recipient read receipts for a "Message Info" sheet.
   @override
   Future<List<Map<String, dynamic>>> getReceipts(String roomId, String eventId) async {
@@ -1658,24 +1602,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       }
     } finally { malloc.free(d); }
   }
-  @override Future<void> deleteDeviceWithPassword(String deviceId, String password) async {
-    _check();
-    final d = _toUtf8(deviceId);
-    final p = _toUtf8(password);
-    try {
-      final res = _deleteDeviceWithPassword(_handle, d, p);
-      if (res != 0) throw Exception(_lastFfiError('Delete device'));
-    } finally { malloc.free(d); malloc.free(p); }
-  }
-  @override Future<void> renameDevice(String deviceId, String displayName) async {
-    _check();
-    final d = _toUtf8(deviceId);
-    final n = _toUtf8(displayName);
-    try {
-      final res = _renameDevice(_handle, d, n);
-      if (res != 0) throw Exception(_lastFfiError('Rename device'));
-    } finally { malloc.free(d); malloc.free(n); }
-  }
   /// purpose: Startup progress from the core (stage, rooms probed so far);
   ///   the none value when the library predates it or the call fails.
   @override
@@ -1701,9 +1627,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
     return data;
   }
-  @override Future<String?> getRecoveryKey() async { _check(); final ptr = _getRecoveryKey(_handle); if (ptr == nullptr) return null; final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; return data['recovery_key']?.toString(); }
-  @override Future<void> ignoreUser(String userId) { _check(); final u = _toUtf8(userId); try { final r = _ignoreUser(_handle, u); if (r != 0) throw Exception('Ignore failed'); } finally { malloc.free(u); } return Future.value(); }
-  @override Future<void> unignoreUser(String userId) { _check(); final u = _toUtf8(userId); try { final r = _unignoreUser(_handle, u); if (r != 0) throw Exception('Unignore failed'); } finally { malloc.free(u); } return Future.value(); }
 
   /// purpose: The account's ignored user ids, a fresh server fetch run as a job
   ///   so the UI isolate never parks on it.
@@ -1720,11 +1643,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
   }
   @override Future<void> syncStart({String? since}) async { _check(); final s = since != null ? _toUtf8(since) : nullptr; try { final r = _syncStart(_handle, s); if (r != 0) throw Exception(_lastFfiError('Sync start')); } finally { if (s != nullptr) malloc.free(s); } }
   @override Future<BCSyncResult?> syncPoll() async { _check(); final ptr = _syncPoll(_handle); final json = _fromUtf8(ptr); final data = decodeCoreJson(json) as Map<String, dynamic>; if (data.isEmpty) return null; final rooms = (data['rooms'] as List?)?.map((r) => BCRoom.fromJson(r as Map<String, dynamic>)).toList() ?? []; return BCSyncResult(data['next_batch'] as String, rooms: rooms); }
-  @override Future<String?> getAccessToken() async {
-    _check();
-    final ptr = _getAccessToken(_handle);
-    return ptr != nullptr ? _fromUtf8(ptr) : null;
-  }
   // REQ-MEDIA-039/041: synchronous variant — see matrix_backend.dart's doc
   // comment on getAccessTokenSync for why. Reuses the exact same
   // synchronous FFI call as getAccessToken() above (never a network round
@@ -1740,17 +1658,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
   /// LIVE client's session rather than whatever happens to be on disk.
   /// Returns the export file's JSON text verbatim (not re-encoded) so
   /// what's written to disk is exactly what Rust produced.
-  @override
-  Future<String> exportSession(String passphrase) async {
-    _check();
-    final p = _toUtf8(passphrase);
-    try {
-      final ptr = _exportSession(_handle, p);
-      final json = _fromUtf8(ptr);
-      decodeCoreJson(json);
-      return json;
-    } finally { malloc.free(p); }
-  }
   /// REQ-ROOM-025: see MatrixBackend.importSession's doc comment.
   /// Deliberately does NOT pass `_handle` — barechat_import_session takes a
   /// bare db_path instead, because it has to run BEFORE any Client/store
@@ -1773,14 +1680,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       return data['homeserver']?.toString() ?? '';
     } finally { malloc.free(d); malloc.free(e); malloc.free(p); malloc.free(k); }
   }
-  // REQ-MISC-016 (MSC4133): custom profile fields.
-  @override Future<void> setProfileField(String key, String value) async {
-    _check(); final k = _toUtf8(key); final v = _toUtf8(value);
-    try {
-      final result = _setProfileField(_handle, k, v);
-      if (result != 0) throw Exception(_lastFfiError('Set profile field'));
-    } finally { malloc.free(k); malloc.free(v); }
-  }
   @override Future<String?> getProfileField(String key) async {
     _check(); final k = _toUtf8(key);
     try {
@@ -1792,13 +1691,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       // recorded a real error (same convention as getOwnDisplayName).
       if (err != 'getProfileField failed') throw Exception(err);
       return null;
-    } finally { malloc.free(k); }
-  }
-  @override Future<void> deleteProfileField(String key) async {
-    _check(); final k = _toUtf8(key);
-    try {
-      final result = _deleteProfileField(_handle, k);
-      if (result != 0) throw Exception(_lastFfiError('Delete profile field'));
     } finally { malloc.free(k); }
   }
   @override Future<List<Map<String, String>>> listCustomProfileFields() async {
@@ -1825,16 +1717,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       return {'key': m['key']?.toString() ?? '', 'value': m['value']?.toString() ?? ''};
     }).toList();
   }
-  @override Future<void> sendPollResponse(String roomId, String pollEventId, List<String> answerIds) async {
-    _check(); final r = _toUtf8(roomId); final p = _toUtf8(pollEventId); final a = _toUtf8(jsonEncode(answerIds));
-    try { final result = _sendPollResponse(_handle, r, p, a); if (result != 0) throw Exception('Send poll response failed'); }
-    finally { malloc.free(r); malloc.free(p); malloc.free(a); }
-  }
-  @override Future<void> setPowerLevel(String roomId, String userId, int level) async {
-    _check(); final r = _toUtf8(roomId); final u = _toUtf8(userId);
-    try { final result = _setUserPowerLevel(_handle, r, u, level); if (result != 0) throw Exception('Set power level failed'); }
-    finally { malloc.free(r); malloc.free(u); }
-  }
   @override Future<void> bootstrapCrossSigning() async {
     _check();
     final result = _bootstrapCrossSigning(_handle);
@@ -1846,13 +1728,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       throw Exception(err);
     }
   }
-  @override Future<void> bootstrapCrossSigningWithPassword(String password) async {
-    _check(); final p = _toUtf8(password);
-    try {
-      final result = _bootstrapCrossSigningWithPassword(_handle, p);
-      if (result != 0) throw Exception(_lastFfiError('Bootstrap cross-signing'));
-    } finally { malloc.free(p); }
-  }
   @override Future<void> recoverBackup(String recoveryKey) async {
     _check(); final k = _toUtf8(recoveryKey);
     try {
@@ -1860,82 +1735,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
       if (start != 0) throw Exception(_lastFfiError('RecoverBackup'));
     } finally { malloc.free(k); }
     await _awaitJob('recover_backup', action: 'RecoverBackup');
-  }
-  @override Future<List<Map<String, dynamic>>> verificationIncoming() async {
-    _check();
-    final ptr = _verificationIncoming(_handle);
-    final data = jsonDecode(_fromUtf8(ptr));
-    if (data is List) return data.cast<Map<String, dynamic>>();
-    return [];
-  }
-  @override Future<void> verificationStart(String userId, String deviceId) async {
-    _check(); final u = _toUtf8(userId); final d = _toUtf8(deviceId);
-    try {
-      final result = _verificationStart(_handle, u, d);
-      if (result != 0) throw Exception(_lastFfiError('Start verification'));
-    } finally { malloc.free(u); malloc.free(d); }
-  }
-  @override Future<void> verificationAccept(String userId, String flowId) async {
-    _check(); final u = _toUtf8(userId); final f = _toUtf8(flowId);
-    try {
-      final result = _verificationAccept(_handle, u, f);
-      if (result != 0) throw Exception(_lastFfiError('Accept verification'));
-    } finally { malloc.free(u); malloc.free(f); }
-  }
-  @override Future<Map<String, dynamic>> verificationStatus() async {
-    _check();
-    final ptr = _verificationStatus(_handle);
-    return decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
-  }
-  @override Future<void> verificationConfirm() async {
-    _check();
-    final result = _verificationConfirm(_handle);
-    if (result != 0) throw Exception(_lastFfiError('Confirm verification'));
-  }
-  @override Future<void> verificationMismatch() async {
-    _check();
-    final result = _verificationMismatch(_handle);
-    if (result != 0) throw Exception(_lastFfiError('Verification'));
-  }
-  @override Future<void> verificationCancel() async {
-    _check();
-    final result = _verificationCancel(_handle);
-    if (result != 0) throw Exception(_lastFfiError('Cancel verification'));
-  }
-  @override Future<void> pinEvent(String roomId, String eventId) async {
-    _check(); final r = _toUtf8(roomId); final e = _toUtf8(eventId);
-    try { final result = _pinEvent(_handle, r, e); if (result != 0) throw Exception(_lastFfiError('PinEvent')); }
-    finally { malloc.free(r); malloc.free(e); }
-  }
-  @override Future<void> unpinEvent(String roomId, String eventId) async {
-    _check(); final r = _toUtf8(roomId); final e = _toUtf8(eventId);
-    try { final result = _unpinEvent(_handle, r, e); if (result != 0) throw Exception(_lastFfiError('UnpinEvent')); }
-    finally { malloc.free(r); malloc.free(e); }
-  }
-  @override Future<void> enableEncryption(String roomId) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _enableEncryption(_handle, r); if (result != 0) throw Exception(_lastFfiError('EnableEncryption')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> setUnreadFlag(String roomId, int unread) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _setUnreadFlag(_handle, r, unread); if (result != 0) throw Exception(_lastFfiError('SetUnreadFlag')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> setIsDirect(String roomId, int isDirect) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _setIsDirect(_handle, r, isDirect); if (result != 0) throw Exception(_lastFfiError('SetIsDirect')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> discardRoomKey(String roomId) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _discardRoomKey(_handle, r); if (result != 0) throw Exception(_lastFfiError('DiscardRoomKey')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> clearMessageCache(String roomId) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _clearMessageCache(_handle, r); if (result != 0) throw Exception(_lastFfiError('ClearMessageCache')); }
-    finally { malloc.free(r); }
   }
   @override Future<String?> getRoomNotificationMode(String roomId) async {
     _check(); final r = _toUtf8(roomId);
@@ -1945,26 +1744,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
   @override Future<void> setRoomNotificationMode(String roomId, String mode) async {
     _check(); final r = _toUtf8(roomId); final m = mode == 'mute' ? 2 : (mode == 'mentions' ? 1 : 0);
     try { final result = _setRoomNotificationMode(_handle, r, m); if (result != 0) throw Exception(_lastFfiError('SetRoomNotificationMode')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _unmuteRoom(_handle, r, isEncrypted ? 1 : 0, isOneToOne ? 1 : 0); if (result != 0) throw Exception(_lastFfiError('UnmuteRoom')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> setRoomFavourite(String roomId, bool isFavourite) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _setRoomFavourite(_handle, r, isFavourite ? 1 : 0); if (result != 0) throw Exception(_lastFfiError('SetRoomFavourite')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> setRoomLowPriority(String roomId, bool isLowPriority) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _setRoomLowPriority(_handle, r, isLowPriority ? 1 : 0); if (result != 0) throw Exception(_lastFfiError('SetRoomLowPriority')); }
-    finally { malloc.free(r); }
-  }
-  @override Future<void> setRoomArchived(String roomId, bool isArchived) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final result = _setRoomArchived(_handle, r, isArchived ? 1 : 0); if (result != 0) throw Exception(_lastFfiError('SetRoomArchived')); }
     finally { malloc.free(r); }
   }
   @override Future<List<BCSearchResult>> searchMessages(String query) async {
@@ -2063,23 +1842,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     return list.cast<Map<String, dynamic>>();
   }
 
-  @override Future<void> markStorySeen(String roomId, String eventId) async {
-    _check();
-    final r = _toUtf8(roomId); final e = _toUtf8(eventId);
-    try {
-      final result = _markStorySeen(_handle, r, e);
-      if (result != 0) throw Exception(_lastFfiError('MarkStorySeen'));
-    } finally { malloc.free(r); malloc.free(e); }
-  }
 
-  @override Future<void> deleteStory(String roomId, String eventId) async {
-    _check();
-    final r = _toUtf8(roomId); final e = _toUtf8(eventId);
-    try {
-      final result = _deleteStory(_handle, r, e);
-      if (result != 0) throw Exception(_lastFfiError('DeleteStory'));
-    } finally { malloc.free(r); malloc.free(e); }
-  }
 
 
   Future<void> destroy() async {
@@ -2104,16 +1867,406 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     return _fromUtf8(ptr);
   }
 
-  Future<void> set_room_avatar(String room_id, String avatar_url) async {
+  @override
+  Future<String?> sendCallEvent(String roomId, String eventType, String contentJson) async {
     _check();
-    final _room_id = _toUtf8(room_id);
-    final _avatar_url = _toUtf8(avatar_url);
+    final _roomId = _toUtf8(roomId);
+    final _eventType = _toUtf8(eventType);
+    final _contentJson = _toUtf8(contentJson);
     try {
-      final result = _setRoomAvatar(_handle, _room_id, _avatar_url);
-      if (result != 0) throw Exception(_lastFfiError('SetRoomAvatar'));
+      final ptr = _sendCallEvent(_handle, _roomId, _eventType, _contentJson);
+      final json = _fromUtf8(ptr);
+      final data = decodeCoreJson(json) as Map<String, dynamic>;
+      return data['event_id']?.toString();
     } finally {
-      if (_room_id != nullptr) malloc.free(_room_id);
-      if (_avatar_url != nullptr) malloc.free(_avatar_url);
+      malloc.free(_roomId);
+      malloc.free(_eventType);
+      malloc.free(_contentJson);
+    }
+  }
+
+  @override
+  Future<void> deactivateAccount(String password) async {
+    _check();
+    final _password = _toUtf8(password);
+    try {
+      final result = _deactivateAccount(_handle, _password);
+      if (result != 0) throw Exception(_lastFfiError('Delete account'));
+    } finally {
+      malloc.free(_password);
+    }
+  }
+
+  @override
+  Future<void> refreshAccessToken() async {
+    _check();
+    final result = _refreshAccessToken(_handle);
+    if (result != 0) throw Exception(_lastFfiError('Refresh access token'));
+  }
+
+  @override
+  Future<void> setOwnAvatar(String mxcUrl) async {
+    _check();
+    final _mxcUrl = _toUtf8(mxcUrl);
+    try {
+      final result = _setOwnAvatar(_handle, _mxcUrl);
+      if (result != 0) throw Exception('Set own avatar failed');
+    } finally {
+      malloc.free(_mxcUrl);
+    }
+  }
+
+  @override
+  Future<void> setProfileField(String key, String value) async {
+    _check();
+    final _key = _toUtf8(key);
+    final _value = _toUtf8(value);
+    try {
+      final result = _setProfileField(_handle, _key, _value);
+      if (result != 0) throw Exception(_lastFfiError('Set profile field'));
+    } finally {
+      malloc.free(_key);
+      malloc.free(_value);
+    }
+  }
+
+  @override
+  Future<void> deleteProfileField(String key) async {
+    _check();
+    final _key = _toUtf8(key);
+    try {
+      final result = _deleteProfileField(_handle, _key);
+      if (result != 0) throw Exception(_lastFfiError('Delete profile field'));
+    } finally {
+      malloc.free(_key);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> crossSigningStatus() async {
+    _check();
+    final ptr = _crossSigningStatus(_handle);
+    final json = _fromUtf8(ptr);
+    return decodeCoreJson(json) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<void> verifyDevice(String userId, String deviceId) async {
+    _check();
+    final _userId = _toUtf8(userId);
+    final _deviceId = _toUtf8(deviceId);
+    try {
+      final result = _verifyDevice(_handle, _userId, _deviceId);
+      if (result != 0) throw Exception('Verification failed');
+    } finally {
+      malloc.free(_userId);
+      malloc.free(_deviceId);
+    }
+  }
+
+  @override
+  Future<void> leaveRoom(String roomId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _leaveRoom(_handle, _roomId);
+      if (result != 0) throw Exception('Leave room failed');
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> setRoomName(String roomId, String name) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _name = _toUtf8(name);
+    try {
+      final result = _setRoomName(_handle, _roomId, _name);
+      if (result != 0) throw Exception('Set room name failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_name);
+    }
+  }
+
+  @override
+  Future<void> setRoomTopic(String roomId, String topic) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _topic = _toUtf8(topic);
+    try {
+      final result = _setRoomTopic(_handle, _roomId, _topic);
+      if (result != 0) throw Exception('Set room topic failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_topic);
+    }
+  }
+
+  @override
+  Future<void> pinEvent(String roomId, String eventId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _eventId = _toUtf8(eventId);
+    try {
+      final result = _pinEvent(_handle, _roomId, _eventId);
+      if (result != 0) throw Exception(_lastFfiError('PinEvent'));
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_eventId);
+    }
+  }
+
+  @override
+  Future<void> unpinEvent(String roomId, String eventId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _eventId = _toUtf8(eventId);
+    try {
+      final result = _unpinEvent(_handle, _roomId, _eventId);
+      if (result != 0) throw Exception(_lastFfiError('UnpinEvent'));
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_eventId);
+    }
+  }
+
+  @override
+  Future<void> setAvatar(String roomId, String mxcUrl) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _mxcUrl = _toUtf8(mxcUrl);
+    try {
+      final result = _setRoomAvatar(_handle, _roomId, _mxcUrl);
+      if (result != 0) throw Exception('Set avatar failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_mxcUrl);
+    }
+  }
+
+  @override
+  Future<void> kickUser(String roomId, String userId, {String? reason}) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _userId = _toUtf8(userId);
+    final _reason = reason != null ? _toUtf8(reason) : nullptr;
+    try {
+      final result = _kickUser(_handle, _roomId, _userId, _reason ?? nullptr);
+      if (result != 0) throw Exception('Kick failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_userId);
+      if (_reason != nullptr) malloc.free(_reason);
+    }
+  }
+
+  @override
+  Future<void> banUser(String roomId, String userId, {String? reason}) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _userId = _toUtf8(userId);
+    final _reason = reason != null ? _toUtf8(reason) : nullptr;
+    try {
+      final result = _banUser(_handle, _roomId, _userId, _reason ?? nullptr);
+      if (result != 0) throw Exception('Ban failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_userId);
+      if (_reason != nullptr) malloc.free(_reason);
+    }
+  }
+
+  @override
+  Future<void> unbanUser(String roomId, String userId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _userId = _toUtf8(userId);
+    try {
+      final result = _unbanUser(_handle, _roomId, _userId);
+      if (result != 0) throw Exception('Unban failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_userId);
+    }
+  }
+
+  @override
+  Future<void> inviteUser(String roomId, String userId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _userId = _toUtf8(userId);
+    try {
+      final result = _inviteUser(_handle, _roomId, _userId);
+      if (result != 0) throw Exception('Invite failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_userId);
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final ptr = _getPendingSends(_handle, _roomId);
+      final json = _fromUtf8(ptr);
+      final data = jsonDecode(json);
+      if (data is List) return data.cast<Map<String, dynamic>>();
+      return const [];
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> clearMessageCache(String roomId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _clearMessageCache(_handle, _roomId);
+      if (result != 0) throw Exception(_lastFfiError('ClearMessageCache'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> removeSpaceChild(String spaceId, String childRoomId) async {
+    _check();
+    final _spaceId = _toUtf8(spaceId);
+    final _childRoomId = _toUtf8(childRoomId);
+    try {
+      final result = _removeSpaceChild(_handle, _spaceId, _childRoomId);
+      if (result != 0) throw Exception(_lastFfiError('RemoveSpaceChild'));
+    } finally {
+      malloc.free(_spaceId);
+      malloc.free(_childRoomId);
+    }
+  }
+
+  @override
+  Future<int> pruneMediaCache({int maxAgeSecs = 0, int maxTotalMb = 0}) async {
+    if (!_available || _handle == nullptr) return 0;
+    return _pruneMediaCache(_handle, maxAgeSecs, maxTotalMb);
+  }
+
+  @override
+  Future<String?> getRecoveryKey() async {
+    _check();
+    final ptr = _getRecoveryKey(_handle);
+    if (ptr == nullptr) return null;
+    final json = _fromUtf8(ptr);
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    return data['recovery_key']?.toString();
+  }
+
+  @override
+  Future<void> bootstrapCrossSigningWithPassword(String password) async {
+    _check();
+    final _password = _toUtf8(password);
+    try {
+      final result = _bootstrapCrossSigningWithPassword(_handle, _password);
+      if (result != 0) throw Exception(_lastFfiError('Bootstrap cross-signing'));
+    } finally {
+      malloc.free(_password);
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> verificationIncoming() async {
+    _check();
+    final ptr = _verificationIncoming(_handle);
+    final json = _fromUtf8(ptr);
+    final data = jsonDecode(json);
+    if (data is List) return data.cast<Map<String, dynamic>>();
+    return const [];
+  }
+
+  @override
+  Future<void> verificationStart(String userId, String deviceId) async {
+    _check();
+    final _userId = _toUtf8(userId);
+    final _deviceId = _toUtf8(deviceId);
+    try {
+      final result = _verificationStart(_handle, _userId, _deviceId);
+      if (result != 0) throw Exception(_lastFfiError('Start verification'));
+    } finally {
+      malloc.free(_userId);
+      malloc.free(_deviceId);
+    }
+  }
+
+  @override
+  Future<void> verificationAccept(String userId, String flowId) async {
+    _check();
+    final _userId = _toUtf8(userId);
+    final _flowId = _toUtf8(flowId);
+    try {
+      final result = _verificationAccept(_handle, _userId, _flowId);
+      if (result != 0) throw Exception(_lastFfiError('Accept verification'));
+    } finally {
+      malloc.free(_userId);
+      malloc.free(_flowId);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> verificationStatus() async {
+    _check();
+    final ptr = _verificationStatus(_handle);
+    final json = _fromUtf8(ptr);
+    return decodeCoreJson(json) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<void> verificationConfirm() async {
+    _check();
+    final result = _verificationConfirm(_handle);
+    if (result != 0) throw Exception(_lastFfiError('Confirm verification'));
+  }
+
+  @override
+  Future<void> verificationMismatch() async {
+    _check();
+    final result = _verificationMismatch(_handle);
+    if (result != 0) throw Exception(_lastFfiError('Verification'));
+  }
+
+  @override
+  Future<void> verificationCancel() async {
+    _check();
+    final result = _verificationCancel(_handle);
+    if (result != 0) throw Exception(_lastFfiError('Cancel verification'));
+  }
+
+  @override
+  Future<void> deleteDeviceWithPassword(String deviceId, String password) async {
+    _check();
+    final _deviceId = _toUtf8(deviceId);
+    final _password = _toUtf8(password);
+    try {
+      final result = _deleteDeviceWithPassword(_handle, _deviceId, _password);
+      if (result != 0) throw Exception(_lastFfiError('Delete device'));
+    } finally {
+      malloc.free(_deviceId);
+      malloc.free(_password);
+    }
+  }
+
+  @override
+  Future<void> renameDevice(String deviceId, String displayName) async {
+    _check();
+    final _deviceId = _toUtf8(deviceId);
+    final _displayName = _toUtf8(displayName);
+    try {
+      final result = _renameDevice(_handle, _deviceId, _displayName);
+      if (result != 0) throw Exception(_lastFfiError('Rename device'));
+    } finally {
+      malloc.free(_deviceId);
+      malloc.free(_displayName);
     }
   }
 
@@ -2165,16 +2318,303 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     }
   }
 
-  Future<void> set_user_power_level(String room_id, String user_id, int power_level) async {
+  @override
+  Future<void> ignoreUser(String userId) {
     _check();
-    final _room_id = _toUtf8(room_id);
-    final _user_id = _toUtf8(user_id);
+    final _userId = _toUtf8(userId);
     try {
-      final result = _setUserPowerLevel(_handle, _room_id, _user_id, power_level);
-      if (result != 0) throw Exception(_lastFfiError('SetUserPowerLevel'));
+      final result = _ignoreUser(_handle, _userId);
+      if (result != 0) throw Exception('Ignore failed');
     } finally {
-      if (_room_id != nullptr) malloc.free(_room_id);
-      if (_user_id != nullptr) malloc.free(_user_id);
+      malloc.free(_userId);
+    }
+    return Future.value();
+  }
+
+  @override
+  Future<void> unignoreUser(String userId) {
+    _check();
+    final _userId = _toUtf8(userId);
+    try {
+      final result = _unignoreUser(_handle, _userId);
+      if (result != 0) throw Exception('Unignore failed');
+    } finally {
+      malloc.free(_userId);
+    }
+    return Future.value();
+  }
+
+  @override
+  Future<String?> getAccessToken() async {
+    _check();
+    final ptr = _getAccessToken(_handle);
+    return ptr != nullptr ? _fromUtf8(ptr) : null;
+  }
+
+  @override
+  Future<String> exportSession(String passphrase) async {
+    _check();
+    final _passphrase = _toUtf8(passphrase);
+    try {
+      final ptr = _exportSession(_handle, _passphrase);
+      final json = _fromUtf8(ptr);
+      decodeCoreJson(json);
+      return json;
+    } finally {
+      malloc.free(_passphrase);
+    }
+  }
+
+  @override
+  Future<void> sendPollResponse(String roomId, String pollEventId, List<String> answerIds) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _pollEventId = _toUtf8(pollEventId);
+    final _answerIds = _toUtf8(jsonEncode(answerIds));
+    try {
+      final result = _sendPollResponse(_handle, _roomId, _pollEventId, _answerIds);
+      if (result != 0) throw Exception('Send poll response failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_pollEventId);
+      malloc.free(_answerIds);
+    }
+  }
+
+  @override
+  Future<void> setPowerLevel(String roomId, String userId, int level) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _userId = _toUtf8(userId);
+    try {
+      final result = _setUserPowerLevel(_handle, _roomId, _userId, level);
+      if (result != 0) throw Exception('Set power level failed');
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_userId);
+    }
+  }
+
+  @override
+  Future<String> backupState() async {
+    _check();
+    final ptr = _backupState(_handle);
+    return _fromUtf8(ptr);
+  }
+
+  @override
+  Future<void> enableBackup() async {
+    _check();
+    final result = _enableBackup(_handle);
+    if (result != 0) throw Exception('Backup enable failed');
+  }
+
+  @override
+  Future<void> confirmPasswordReset(String homeserver, String sid, String clientSecret, String newPassword) async {
+    _check();
+    final _homeserver = _toUtf8(homeserver);
+    final _sid = _toUtf8(sid);
+    final _clientSecret = _toUtf8(clientSecret);
+    final _newPassword = _toUtf8(newPassword);
+    try {
+      final result = _confirmPasswordReset(_handle, _homeserver, _sid, _clientSecret, _newPassword);
+      if (result != 0) throw Exception(_lastFfiError('Confirm password reset'));
+    } finally {
+      malloc.free(_homeserver);
+      malloc.free(_sid);
+      malloc.free(_clientSecret);
+      malloc.free(_newPassword);
+    }
+  }
+
+  @override
+  Future<void> submitVerificationToken(String submitUrl, String sid, String clientSecret, String token) async {
+    _check();
+    final _submitUrl = _toUtf8(submitUrl);
+    final _sid = _toUtf8(sid);
+    final _clientSecret = _toUtf8(clientSecret);
+    final _token = _toUtf8(token);
+    try {
+      final result = _submitVerificationToken(_handle, _submitUrl, _sid, _clientSecret, _token);
+      if (result != 0) throw Exception(_lastFfiError('Verify code'));
+    } finally {
+      malloc.free(_submitUrl);
+      malloc.free(_sid);
+      malloc.free(_clientSecret);
+      malloc.free(_token);
+    }
+  }
+
+  @override
+  Future<void> setIsDirect(String roomId, int isDirect) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _setIsDirect(_handle, _roomId, isDirect);
+      if (result != 0) throw Exception(_lastFfiError('SetIsDirect'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> discardRoomKey(String roomId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _discardRoomKey(_handle, _roomId);
+      if (result != 0) throw Exception(_lastFfiError('DiscardRoomKey'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> enableEncryption(String roomId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _enableEncryption(_handle, _roomId);
+      if (result != 0) throw Exception(_lastFfiError('EnableEncryption'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> forget(String roomId) {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _forget(_handle, _roomId);
+      if (result != 0) throw Exception(_lastFfiError('Forget'));
+    } finally {
+      malloc.free(_roomId);
+    }
+    return Future.value();
+  }
+
+  @override
+  Future<void> setUnreadFlag(String roomId, int unread) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _setUnreadFlag(_handle, _roomId, unread);
+      if (result != 0) throw Exception(_lastFfiError('SetUnreadFlag'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _unmuteRoom(_handle, _roomId, isEncrypted ? 1 : 0, isOneToOne ? 1 : 0);
+      if (result != 0) throw Exception(_lastFfiError('UnmuteRoom'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> setRoomFavourite(String roomId, bool isFavourite) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _setRoomFavourite(_handle, _roomId, isFavourite ? 1 : 0);
+      if (result != 0) throw Exception(_lastFfiError('SetRoomFavourite'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> setRoomLowPriority(String roomId, bool isLowPriority) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _setRoomLowPriority(_handle, _roomId, isLowPriority ? 1 : 0);
+      if (result != 0) throw Exception(_lastFfiError('SetRoomLowPriority'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<void> setRoomArchived(String roomId, bool isArchived) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    try {
+      final result = _setRoomArchived(_handle, _roomId, isArchived ? 1 : 0);
+      if (result != 0) throw Exception(_lastFfiError('SetRoomArchived'));
+    } finally {
+      malloc.free(_roomId);
+    }
+  }
+
+  @override
+  Future<int> mediaCacheSize() async {
+    if (!_available) return 0;
+    return _mediaCacheSize(_handle);
+  }
+
+  @override
+  Future<int> clearMediaCache() async {
+    if (!_available) return 0;
+    return _clearMediaCache(_handle);
+  }
+
+  @override
+  Future<int> mediaArchiveSize() async {
+    if (!_available || _handle == nullptr) return 0;
+    return _mediaArchiveSize(_handle) * 1024;
+  }
+
+  @override
+  Future<int> deleteMediaArchive() async {
+    if (!_available || _handle == nullptr) return 0;
+    return _deleteMediaArchive(_handle) * 1024;
+  }
+
+  Future<int> eraseMedia(List<String> mxcUrls) async {
+    if (!_available || mxcUrls.isEmpty) return 0;
+    final _mxcUrls = _toUtf8(jsonEncode(mxcUrls));
+    try { return _eraseMedia(_handle, _mxcUrls); } finally { malloc.free(_mxcUrls); }
+  }
+
+  Future<int> eraseRoomMedia(String roomId) async {
+    if (!_available) return 0;
+    final _roomId = _toUtf8(roomId);
+    try { return _eraseRoomMedia(_handle, _roomId); } finally { malloc.free(_roomId); }
+  }
+
+  @override
+  Future<void> markStorySeen(String roomId, String eventId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _eventId = _toUtf8(eventId);
+    try {
+      final result = _markStorySeen(_handle, _roomId, _eventId);
+      if (result != 0) throw Exception(_lastFfiError('MarkStorySeen'));
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_eventId);
+    }
+  }
+
+  @override
+  Future<void> deleteStory(String roomId, String eventId) async {
+    _check();
+    final _roomId = _toUtf8(roomId);
+    final _eventId = _toUtf8(eventId);
+    try {
+      final result = _deleteStory(_handle, _roomId, _eventId);
+      if (result != 0) throw Exception(_lastFfiError('DeleteStory'));
+    } finally {
+      malloc.free(_roomId);
+      malloc.free(_eventId);
     }
   }
 
@@ -2227,19 +2667,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
 
   int _sendSeq = 0;
 
-  /// REQ-CHAT-064/065: see [MatrixBackend.getPendingSends].
-  @override
-  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async {
-    _check();
-    final r = _toUtf8(roomId);
-    try {
-      final ptr = _getPendingSends(_handle, r);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json);
-      if (data is Map && data.containsKey('error')) return const [];
-      return (data as List).cast<Map<String, dynamic>>();
-    } finally { malloc.free(r); }
-  }
 
   @override
   Future<void> sendReaction(String roomId, String eventId, String reaction) async {
@@ -2562,15 +2989,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     } finally { malloc.free(s); malloc.free(c); if (o != nullptr) malloc.free(o); }
   }
 
-  @override
-  Future<void> removeSpaceChild(String spaceId, String childRoomId) async {
-    _check();
-    final s = _toUtf8(spaceId); final c = _toUtf8(childRoomId);
-    try {
-      final result = _removeSpaceChild(_handle, s, c);
-      if (result != 0) throw Exception(_lastFfiError('RemoveSpaceChild'));
-    } finally { malloc.free(s); malloc.free(c); }
-  }
 
   @override
   Future<List<BCSpaceChild>> getSpaceChildren(String spaceId) async {
@@ -2717,12 +3135,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
   // return a real value (bytes), not a 0/non-zero status code, so these
   // can't use the generic i32 auto-gen (which throws on non-zero and
   // discards the return value) — hand-written like decryptMedia above.
-  @override
-  Future<int> mediaCacheSize() async {
-    if (!_available) return 0;
-    return _mediaCacheSize(_handle);
-  }
-
   /// The homeserver's upload limit (`m.upload.size`) in bytes, clamped to
   /// int32; -1 when unknown (no limit, request failed or timed out). Returns
   /// a value, not a status code, so it is hand-written like mediaCacheSize.
@@ -2753,27 +3165,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     }
   }
 
-  /// Deletes the cached, archived and plaintext-working copies of the given
-  /// mxc urls (a locally erased message). Returns how many had anything.
-  Future<int> eraseMedia(List<String> mxcUrls) async {
-    if (!_available || mxcUrls.isEmpty) return 0;
-    final u = _toUtf8(jsonEncode(mxcUrls));
-    try { return _eraseMedia(_handle, u); } finally { malloc.free(u); }
-  }
-
-  /// Deletes every cached/archived media of a forgotten room.
-  Future<int> eraseRoomMedia(String roomId) async {
-    if (!_available) return 0;
-    final r = _toUtf8(roomId);
-    try { return _eraseRoomMedia(_handle, r); } finally { malloc.free(r); }
-  }
-
-  @override
-  Future<int> clearMediaCache() async {
-    if (!_available) return 0;
-    return _clearMediaCache(_handle);
-  }
-
   // Permanent media archive (docs/adr-local-history.md D6). Sizes cross the
   // FFI in KiB and are returned here in bytes.
   @override
@@ -2785,26 +3176,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     } finally {
       malloc.free(ptr);
     }
-  }
-
-  @override
-  Future<int> mediaArchiveSize() async {
-    if (!_available || _handle == nullptr) return 0;
-    return _mediaArchiveSize(_handle) * 1024;
-  }
-
-  @override
-  Future<int> deleteMediaArchive() async {
-    if (!_available || _handle == nullptr) return 0;
-    return _deleteMediaArchive(_handle) * 1024;
-  }
-
-  @override
-  Future<int> pruneMediaCache({int maxAgeSecs = 0, int maxTotalMb = 0}) async {
-    if (!_available || _handle == nullptr) return 0;
-    // Purely local file I/O on the Rust side (no network) — a direct call,
-    // not the async-job/poll pattern DecryptMedia above uses.
-    return _pruneMediaCache(_handle, maxAgeSecs, maxTotalMb);
   }
 
   @override
@@ -2848,33 +3219,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     return data['event_id']?.toString();
   }
 
-  @override
-  Future<void> setRoomName(
-    String roomId, String name,
-  ) async {
-    _check();
-    final r = _toUtf8(roomId); final n = _toUtf8(name);
-    try {
-      final result = _setRoomName(_handle, r, n);
-      if (result != 0) throw Exception('Set room name failed');
-    } finally {
-      malloc.free(r); malloc.free(n);
-    }
-  }
 
-  @override
-  Future<void> leaveRoom(
-    String roomId,
-  ) async {
-    _check();
-    final r = _toUtf8(roomId);
-    try {
-      final result = _leaveRoom(_handle, r);
-      if (result != 0) throw Exception('Leave room failed');
-    } finally {
-      malloc.free(r);
-    }
-  }
 
   @override
   Future<void> joinRoom(
@@ -2904,61 +3249,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     }
   }
 
-  @override
-  Future<void> inviteUser(
-    String roomId, String userId,
-  ) async {
-    _check();
-    final r = _toUtf8(roomId); final u = _toUtf8(userId);
-    try {
-      final result = _inviteUser(_handle, r, u);
-      if (result != 0) throw Exception('Invite failed');
-    } finally {
-      malloc.free(r); malloc.free(u);
-    }
-  }
 
-  @override
-  Future<void> kickUser(
-    String roomId, String userId, {String? reason}
-  ) async {
-    _check();
-    final r = _toUtf8(roomId); final u = _toUtf8(userId); final re = reason != null ? _toUtf8(reason) : nullptr;
-    try {
-      final result = _kickUser(_handle, r, u, re ?? nullptr);
-      if (result != 0) throw Exception('Kick failed');
-    } finally {
-      malloc.free(r); malloc.free(u); if (re != nullptr) malloc.free(re);
-    }
-  }
-
-  @override
-  Future<void> banUser(
-    String roomId, String userId, {String? reason}
-  ) async {
-    _check();
-    final r = _toUtf8(roomId); final u = _toUtf8(userId); final re = reason != null ? _toUtf8(reason) : nullptr;
-    try {
-      final result = _banUser(_handle, r, u, re ?? nullptr);
-      if (result != 0) throw Exception('Ban failed');
-    } finally {
-      malloc.free(r); malloc.free(u); if (re != nullptr) malloc.free(re);
-    }
-  }
-
-  @override
-  Future<void> unbanUser(
-    String roomId, String userId,
-  ) async {
-    _check();
-    final r = _toUtf8(roomId); final u = _toUtf8(userId);
-    try {
-      final result = _unbanUser(_handle, r, u);
-      if (result != 0) throw Exception('Unban failed');
-    } finally {
-      malloc.free(r); malloc.free(u);
-    }
-  }
 
   @override
   Future<void> setDisplayName(
@@ -3021,19 +3312,6 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     }
   }
 
-  /// REQ-AUTH-006: permanently deactivate the account server-side (Logout,
-  /// above, only ends this device's session).
-  @override
-  Future<void> deactivateAccount(String password) async {
-    _check();
-    final p = _toUtf8(password);
-    try {
-      final result = _deactivateAccount(_handle, p);
-      if (result != 0) throw Exception(_lastFfiError('Delete account'));
-    } finally {
-      malloc.free(p);
-    }
-  }
 
   /// REQ-AUTH-006: probe the homeserver's actual UIA requirement for
   /// deactivation before prompting for anything — see [DeactivateUiaInfo].
@@ -3075,55 +3353,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, SessionEndedS
     }
   }
 
-  /// REQ-AUTH-013: refresh the session's access token. `barechat_refresh_access_token`
-  /// itself treats "no refresh token available" as a no-op success (rc 0),
-  /// so this only ever throws on a genuine failure, never merely because a
-  /// refresh token wasn't issued.
-  @override
-  Future<void> refreshAccessToken() async {
-    _check();
-    final result = _refreshAccessToken(_handle);
-    if (result != 0) throw Exception(_lastFfiError('Refresh access token'));
-  }
 
-  @override
-  Future<void> setRoomTopic(
-    String roomId, String topic,
-  ) async {
-    _check();
-    final r = _toUtf8(roomId); final t = _toUtf8(topic);
-    try {
-      final result = _setRoomTopic(_handle, r, t);
-      if (result != 0) throw Exception('Set room topic failed');
-    } finally {
-      malloc.free(r); malloc.free(t);
-    }
-  }
-
-  @override
-  Future<void> setOwnAvatar(
-    String mxcUrl,
-  ) async {
-    _check();
-    final u = _toUtf8(mxcUrl);
-    try {
-      final result = _setOwnAvatar(_handle, u);
-      if (result != 0) throw Exception('Set own avatar failed');
-    } finally {
-      malloc.free(u);
-    }
-  }
-
-  @override
-  Future<void> setAvatar(String roomId, String mxcUrl) async {
-    _check();
-    final r = _toUtf8(roomId);
-    final u = _toUtf8(mxcUrl);
-    try {
-      final result = _setRoomAvatar(_handle, r, u);
-      if (result != 0) throw Exception('Set avatar failed');
-    } finally { malloc.free(r); malloc.free(u); }
-  }
 
   /// REQ-AUTH-XXX (relogin-after-logout): best-effort delete of every file
   /// matrix-sdk wrote under [dbPath] (plus the at-rest-encryption marker)

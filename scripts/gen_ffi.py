@@ -111,7 +111,6 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}startup_progress',  # JSON map; wrapped in the overrides template
         f'{p}ensure_history_backup',  # #1846: returns the core JSON map; wrapped in the overrides template
         f'{p}knock',  # only knockRoom (an override on the template) uses it; the generated wrapper had no caller
-        f'{p}erase_media', f'{p}erase_room_media',  # returns a count; wrapped in the overrides template, not on MatrixBackend
     }
     # snake_case → camelCase for interface lookup
     out = set(internal)
@@ -542,32 +541,194 @@ def _camel_param(n: str) -> str:
 def _auto_result(lines, fn, cfg):
     """A `ret: string` call whose core answer is a JSON object, returning one key.
 
-    Spec: `result: <key>` -> `Future<String?>` returning `data[<key>]?.toString()`.
+    Spec: `result: <key>` -> `Future<String?>` returning `data[<key>]?.toString()`;
+    `result: map` -> the whole decoded map; `result: raw` -> the JSON text,
+    error-checked; `result: text` -> the plain string as is (`String?` with
+    nullable_ptr, null on a null pointer). `result: status` -> an i32 status, see _auto_status;
+    `result: list` -> a list of maps, empty on an error or non-list answer;
+    `nullable_ptr: true` (key results only) -> a null pointer
+    from the core returns null.
     The answer goes through decodeCoreJson, so {"error": ...} (a null native
     handle among them) throws CoreError. Emitted as an `@override` of the
     interface method; parameters are the spec's, camelCased, in order.
     """
+    if fn['result'] == 'status':
+        _auto_status(lines, fn, cfg)
+        return
+    if fn['result'] == 'count':
+        _auto_count(lines, fn, cfg)
+        return
     p = cfg.prefix
     name = fn['name']
     ps = [q for q in fn['params'] if q['name'] != 'handle']
     sig = ', '.join(('String ' if q['type'] == 'string' else 'int ') + _camel_param(q['name']) for q in ps)
     assert all(q['type'] in ('string', 'i32') for q in ps), name
+    mode = fn['result']
+    nullable = bool(fn.get('nullable_ptr'))
+    assert not (nullable and mode in ('map', 'raw', 'list')), f'{name}: nullable_ptr needs a key result'
+    ret_t = {'map': 'Map<String, dynamic>', 'raw': 'String',
+             'list': 'List<Map<String, dynamic>>'}.get(mode, 'String?')
+    if mode == 'text':
+        ret_t = 'String?' if nullable else 'String'
     lines.append('  @override')
-    lines.append(f'  Future<String?> {_camel_param(name.removeprefix(p))}({sig}) async {{')
+    lines.append(f'  Future<{ret_t}> {fn.get("method") or _camel_param(name.removeprefix(p))}({sig}) async {{')
     lines.append('    _check();')
     strs = [_camel_param(q['name']) for q in ps if q['type'] == 'string']
     for v in strs:
         lines.append(f'    final _{v} = _toUtf8({v});')
     args = ''.join(f', _{_camel_param(q["name"])}' if q['type'] == 'string' else f', {_camel_param(q["name"])}' for q in ps)
-    lines.append('    try {')
-    lines.append(f'      final ptr = _{to_camel(name, p)}({_call_args(fn, args)});')
-    lines.append('      final json = _fromUtf8(ptr);')
-    lines.append('      final data = decodeCoreJson(json) as Map<String, dynamic>;')
-    lines.append(f"      return data['{fn['result']}']?.toString();")
-    lines.append('    } finally {')
-    for v in strs:
-        lines.append(f'      malloc.free(_{v});')
-    lines.append('    }')
+    ind = '      ' if strs else '    '
+    if strs:
+        lines.append('    try {')
+    lines.append(f'{ind}final ptr = _{to_camel(name, p)}({_call_args(fn, args)});')
+    if nullable and mode != 'text':
+        lines.append(f'{ind}if (ptr == nullptr) return null;')
+    if mode == 'text':
+        # The core's plain string, returned as is (no JSON decoding, no error
+        # check); nullable_ptr: a null pointer is null.
+        lines.append(f'{ind}return ptr != nullptr ? _fromUtf8(ptr) : null;' if nullable
+                     else f'{ind}return _fromUtf8(ptr);')
+    else:
+        lines.append(f'{ind}final json = _fromUtf8(ptr);')
+    if mode == 'text':
+        pass
+    elif mode == 'list':
+        # The documented empty value: an {"error": ...} answer (a null native
+        # handle among them) or any non-list answer is an empty list.
+        lines.append(f'{ind}final data = jsonDecode(json);')
+        lines.append(f'{ind}if (data is List) return data.cast<Map<String, dynamic>>();')
+        lines.append(f'{ind}return const [];')
+    elif mode == 'map':
+        lines.append(f'{ind}return decodeCoreJson(json) as Map<String, dynamic>;')
+    elif mode == 'raw':
+        lines.append(f'{ind}decodeCoreJson(json);')
+        lines.append(f'{ind}return json;')
+    else:
+        lines.append(f'{ind}final data = decodeCoreJson(json) as Map<String, dynamic>;')
+        lines.append(f"{ind}return data['{mode}']?.toString();")
+    if strs:
+        lines.append('    } finally {')
+        for v in strs:
+            lines.append(f'      malloc.free(_{v});')
+        lines.append('    }')
+    lines.append('  }')
+    lines.append('')
+
+
+def _auto_count(lines, fn, cfg):
+    """An `ret: i32` call that returns a value (a count or size): `result: count`.
+
+    A direct, on-isolate call whose value is returned as `Future<int>`, with no
+    error handling (a negative value is the caller's to interpret). When the
+    client is unavailable the method returns `unavailable:` (default 0); with
+    `guard_handle: true` a null `_handle` does the same. `scale: N` multiplies
+    the core's value (KiB -> bytes). `skip_empty: <param>` also returns the
+    default for an empty `json` list param. `override: false` omits `@override`
+    (a method not on MatrixBackend). Params: `string` (marshalled, freed),
+    `json` (jsonEncode'd, `dart:` type), `i32` (`optional: named` with a
+    `default:` becomes a named int parameter).
+    """
+    p = cfg.prefix
+    name = fn['name']
+    ps = [q for q in fn['params'] if q['name'] != 'handle']
+    assert all(q['type'] in ('string', 'i32', 'json') for q in ps), name
+    dflt = fn.get('unavailable', 0)
+    opt = [q for q in ps if q.get('optional') == 'named']
+    assert all(q['type'] == 'i32' and 'default' in q for q in opt) and ps[len(ps) - len(opt):] == opt, name
+    pos = [q for q in ps if q not in opt]
+    def dt(q):
+        return q.get('dart', 'Object?') if q['type'] == 'json' else {'string': 'String', 'i32': 'int'}[q['type']]
+    sig = ', '.join(f"{dt(q)} {_camel_param(q['name'])}" for q in pos)
+    if opt:
+        sig += (', ' if sig else '') + '{' + ', '.join(f"int {_camel_param(q['name'])} = {q['default']}" for q in opt) + '}'
+    cond = ['!_available']
+    if fn.get('guard_handle'):
+        cond.append('_handle == nullptr')
+    if fn.get('skip_empty'):
+        cond.append(f"{_camel_param(fn['skip_empty'])}.isEmpty")
+    marsh = [q for q in ps if q['type'] in ('string', 'json')]
+    args = ''.join(f", _{_camel_param(q['name'])}" if q in marsh else f", {_camel_param(q['name'])}" for q in ps)
+    call = f"_{to_camel(name, p)}({_call_args(fn, args)})"
+    if fn.get('scale'):
+        call += f" * {fn['scale']}"
+    if fn.get('override', True):
+        lines.append('  @override')
+    lines.append(f'  Future<int> {fn.get("method") or _camel_param(name.removeprefix(p))}({sig}) async {{')
+    lines.append(f"    if ({' || '.join(cond)}) return {dflt};")
+    for q in marsh:
+        n = _camel_param(q['name'])
+        lines.append(f"    final _{n} = _toUtf8({'jsonEncode(' + n + ')' if q['type'] == 'json' else n});")
+    if marsh:
+        lines.append(f"    try {{ return {call}; }} finally {{ " + ' '.join(f"malloc.free(_{_camel_param(q['name'])});" for q in marsh) + ' }')
+    else:
+        lines.append(f'    return {call};')
+    lines.append('  }')
+    lines.append('')
+
+
+def _auto_status(lines, fn, cfg):
+    """An `ret: i32` call that is 0 on success: `result: status`.
+
+    Any nonzero status throws `Exception(<error>)`. `error:` is the exact text;
+    with `last_error: true` it is `_lastFfiError('<error>')` (the core's own
+    last-error text is appended), otherwise the literal text. Parameters are
+    the spec's, camelCased, in order: `string` is marshalled and freed, `i32`
+    passes through, `bool` is sent as 0/1, `method:` names the Dart method when
+    it differs from the camelCased C name, `sync: true` emits a non-async body
+    (a failure throws at the call, not through the Future) ending in
+    `return Future.value();`, `optional: named` (string params, see the comment at the use), `json` (Dart type from the param's
+    `dart:` key, default Object?) is jsonEncode'd, marshalled and freed.
+    """
+    p = cfg.prefix
+    name = fn['name']
+    ps = [q for q in fn['params'] if q['name'] != 'handle']
+    assert all(q['type'] in ('string', 'i32', 'bool', 'json') for q in ps), name
+    text = fn['error'].replace("'", "\\'")
+    err = f"_lastFfiError('{text}')" if fn.get('last_error') else f"'{text}'"
+    dart = {'string': 'String', 'i32': 'int', 'bool': 'bool'}
+    # `optional: named` (string only, after the positionals): `{String? x}`;
+    # with `default: 'd'` the core gets `x ?? 'd'`, without it a null x is a
+    # null pointer (freed only when set).
+    opt = [q for q in ps if q.get('optional') == 'named']
+    assert all(q['type'] == 'string' for q in opt) and ps[len(ps) - len(opt):] == opt, name
+    pos = [q for q in ps if q not in opt]
+    sig = ', '.join(f"{q.get('dart', 'Object?') if q['type'] == 'json' else dart[q['type']]} {_camel_param(q['name'])}" for q in pos)
+    if opt:
+        sig += (', ' if sig else '') + '{' + ', '.join(f"String? {_camel_param(q['name'])}" for q in opt) + '}'
+    marsh = [q for q in ps if q['type'] in ('string', 'json')]
+    def nullable(q):
+        return q.get('optional') == 'named' and 'default' not in q
+    def arg(q):
+        n = _camel_param(q['name'])
+        if nullable(q):
+            return f', _{n} ?? nullptr'
+        return {'string': f', _{n}', 'json': f', _{n}', 'bool': f', {n} ? 1 : 0', 'i32': f', {n}'}[q['type']]
+    args = ''.join(arg(q) for q in ps)
+    lines.append('  @override')
+    lines.append(f'  Future<void> {fn.get('method') or _camel_param(name.removeprefix(p))}({sig}){'' if fn.get('sync') else ' async'} {{')
+    lines.append('    _check();')
+    for q in marsh:
+        n = _camel_param(q['name'])
+        if nullable(q):
+            lines.append(f'    final _{n} = {n} != null ? _toUtf8({n}) : nullptr;')
+        elif q.get('optional') == 'named':
+            dflt = q['default'].replace("'", "\\'")
+            lines.append(f"    final _{n} = _toUtf8({n} ?? '{dflt}');")
+        else:
+            lines.append(f"    final _{n} = _toUtf8({'jsonEncode(' + n + ')' if q['type'] == 'json' else n});")
+    ind = '      ' if marsh else '    '
+    if marsh:
+        lines.append('    try {')
+    lines.append(f'{ind}final result = _{to_camel(name, p)}({_call_args(fn, args)});')
+    lines.append(f'{ind}if (result != 0) throw Exception({err});')
+    if marsh:
+        lines.append('    } finally {')
+        for q in marsh:
+            n = _camel_param(q['name'])
+            lines.append(f'      if (_{n} != nullptr) malloc.free(_{n});' if nullable(q) else f'      malloc.free(_{n});')
+        lines.append('    }')
+    if fn.get('sync'):
+        lines.append('    return Future.value();')
     lines.append('  }')
     lines.append('')
 
@@ -671,6 +832,13 @@ def _dispose(lines, cfg):
     lines.append('  }')
 
 
+def _wire(t):
+    """Native type of a spec param type: `bool` (a Dart bool sent as 0/1) is an
+    i32 on the wire and `json` (a Dart value jsonEncode'd) is a string; only
+    `result: status` bodies marshal them (see _auto_status)."""
+    return {'bool': 'i32', 'json': 'string'}.get(t, t)
+
+
 def _c_type(p):
     # 'f64' (native Double) exists only for the low-level typedef/field/
     # constructor plumbing below — e.g. postStory's overlay_dx/overlay_dy
@@ -680,7 +848,7 @@ def _c_type(p):
     # function using it must be a hand-written override in
     # ffi_overrides.tpl.dart, same as 'bytes' already requires.
     mapping = {'string': 'Pointer<Utf8>', 'i32': 'Int32', 'pointer': 'Pointer<Void>', 'void': 'Void', 'bytes': 'Pointer<Uint8>', 'f64': 'Double'}
-    t = mapping[p['type']]
+    t = mapping[_wire(p['type'])]
     return f'Pointer<{t}>' if p.get('array') else t
 
 
@@ -694,7 +862,7 @@ def _dart_type(t):
 
 def _dart_param_type(p):
     mapping = {'string': 'Pointer<Utf8>', 'i32': 'int', 'pointer': 'Pointer<Void>', 'void': 'Void', 'bytes': 'Pointer<Uint8>', 'f64': 'double'}
-    t = mapping[p['type']]
+    t = mapping[_wire(p['type'])]
     return f'Pointer<{t}>' if p.get('array') else t
 
 def _dart_params(params):
@@ -711,7 +879,7 @@ def _method_params(fn, prefix):
         if p['name'] == 'handle': continue
         mapping = {'string': f'String {p["name"]}', 'i32': f'int {p["name"]}',
                     'bytes': f'List<int> {p["name"]}', 'pointer': f'Pointer<Void>? {p["name"]}'}
-        ps.append(mapping[p['type']])
+        ps.append(mapping[_wire(p['type'])])
     return ', '.join(ps)
 
 
