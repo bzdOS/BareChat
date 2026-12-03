@@ -199,6 +199,25 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless"/>
   </scenario>
 
+  <!-- Headless receive-message scenario: the room is open; the other side's message is emitted by
+       the scripted backend (backend-emit, value = the body) with its next sync answer, and a bubble
+       with that text appears. Run by the generic widget test. -->
+  <scenario id="receive-message">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-incoming-yet" action="expect-absent" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless"/>
+    <step id="backend-emits-message" action="backend-emit" value="hello from the other side" platforms="headless"/>
+    <step id="expect-incoming-message" action="expect-text" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless restart scenario: the app starts from the real route table with a saved session
+       (the scripted backend reports a signed-in user); no login screen is shown and the chat list
+       has the room row. Run by the generic widget test. -->
+  <scenario id="restart">
+    <step id="expect-no-login-screen" action="expect-absent" semantics-id="login.sign-in" platforms="headless"/>
+    <step id="expect-room-row" action="expect-present" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless"/>
+  </scenario>
+
   <persona id="anna" display-name="Анна Соколова"/>
   <persona id="ilya" display-name="Илья Воронов"/>
   <persona id="marina" display-name="Марина Белова"/>
