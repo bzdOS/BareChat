@@ -27,7 +27,6 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUST_SRC = os.path.join(ROOT, 'native/barechat_core/src/lib.rs')
 
 # ffi_room_*/ffi_client_* macros expand to a fixed-shape extern "C" fn not
 # visible as source text — total param count (handle + room_id, if any,
@@ -55,9 +54,15 @@ def split_top_level(params_src: str) -> list:
     return [p for p in parts if p]
 
 
+def _core_src() -> str:
+    """Text of every Rust source file of the core crate (the library is split into modules; autogen.rs is
+    generated and was never part of the old single lib.rs text)."""
+    d = os.path.join(ROOT, 'native/barechat_core/src')
+    names = sorted(n for n in os.listdir(d) if n.endswith('.rs') and n != 'autogen.rs')
+    return '\n'.join(open(os.path.join(d, n), encoding='utf-8').read() for n in names)
+
 def rust_arities() -> dict:
-    with open(RUST_SRC) as f:
-        src = f.read()
+    src = _core_src()
 
     arities = {}
 

@@ -32,8 +32,10 @@ def _copy_tree():
     shutil.copy(os.path.join(ROOT, 'lib/barechat/backend/rust_sdk_backend.dart'),
                 os.path.join(d, 'lib/barechat/backend'))
     os.makedirs(os.path.join(d, 'native/barechat_core/src'))
-    shutil.copy(os.path.join(ROOT, 'native/barechat_core/src/lib.rs'),
-                os.path.join(d, 'native/barechat_core/src'))
+    for n in os.listdir(os.path.join(ROOT, 'native/barechat_core/src')):
+        if n.endswith('.rs'):
+            shutil.copy(os.path.join(ROOT, 'native/barechat_core/src', n),
+                        os.path.join(d, 'native/barechat_core/src'))
     return d
 
 

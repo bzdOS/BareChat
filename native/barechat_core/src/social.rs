@@ -1,0 +1,201 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+/// REQ-CHAT-060: a user's last-known presence (online/unavailable/offline),
+/// read from the local store the background sync loop already populates —
+/// matrix-sdk applies any `presence` section of a `/sync` response (sent by
+/// the homeserver for users sharing a room with us, when their presence
+/// changes) into the state store automatically as part of `Client::sync_once`,
+/// so this is a local, no-network-round-trip lookup, not a fresh subscription.
+/// Returns `{"presence":"online"|"unavailable"|"offline"|"","last_active_ago":
+/// <millis, 0 if unknown>,"currently_active":bool}` — an empty `presence`
+/// string means nothing has ever been observed for this user (never online
+/// while we were syncing, or the server doesn't share it with us at all).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_presence(
+    handle: *mut BareChatClient,
+    user_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let uid_str = ffi_core::cstr_arg!(bc, user_id);
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return to_c_string("{}") };
+    let uid = match UserId::parse(uid_str) { Ok(u) => u, Err(_) => return to_c_string("{}") };
+    let json = bc.rt.block_on(async {
+        match client.state_store().get_presence_event(&uid).await {
+            Ok(Some(raw)) => {
+                match raw.deserialize_as::<serde_json::Value>() {
+                    Ok(val) => {
+                        let content = val.get("content").cloned().unwrap_or_default();
+                        serde_json::json!({
+                            "presence": content.get("presence").and_then(|p| p.as_str()).unwrap_or(""),
+                            "last_active_ago": content.get("last_active_ago").and_then(|v| v.as_u64()).unwrap_or(0),
+                            "currently_active": content.get("currently_active").and_then(|v| v.as_bool()).unwrap_or(false),
+                        }).to_string()
+                    }
+                    Err(_) => "{}".to_owned(),
+                }
+            }
+            _ => "{}".to_owned(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+// ──────────────── report content ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_report_content(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+    reason: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
+    let eid = match ruma::EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return -1 };
+    let reason_opt = if ffi_core::cstr_arg!(bc, reason).is_empty() { None } else { Some(ffi_core::cstr_arg!(bc, reason).to_owned()) };
+    let res = bc.rt.block_on(async {
+        room.report_content(eid, reason_opt).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── knock (FC #152) ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_knock(
+    handle: *mut BareChatClient,
+    room_id_or_alias: *const c_char,
+    reason: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let target = match ruma::OwnedRoomOrAliasId::try_from(ffi_core::cstr_arg!(bc, room_id_or_alias)) {
+        Ok(t) => t,
+        Err(_) => return -1,
+    };
+    let reason_opt = if ffi_core::cstr_arg!(bc, reason).is_empty() { None } else { Some(ffi_core::cstr_arg!(bc, reason).to_owned()) };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        client.knock(target, reason_opt, vec![]).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── ignore user ────────────────
+
+/// Fresh-fetches the account's current `m.ignored_user_list` content from
+/// the server (see [barechat_get_ignored_users]'s doc comment for why a
+/// server fetch, not a local-store read, is required here). Shared by
+/// [barechat_ignore_user]/[barechat_unignore_user], which each need to
+/// read-modify-write this same content.
+pub(crate) async fn fetch_ignored_user_list(
+    client: &Client,
+) -> ruma::events::ignored_user_list::IgnoredUserListEventContent {
+    use ruma::events::ignored_user_list::IgnoredUserListEventContent;
+    match client.account().fetch_account_data_static::<IgnoredUserListEventContent>().await {
+        Ok(Some(raw)) => raw.deserialize().unwrap_or_default(),
+        _ => IgnoredUserListEventContent::default(),
+    }
+}
+
+/// REQ-MOD-002: adds [user_id] to the account's `m.ignored_user_list`.
+/// Deliberately does NOT use matrix-sdk's own `Account::ignore_user`
+/// convenience method — it reads the *local store's* cached copy of this
+/// list (via `Account::account_data`, not a fresh fetch) before adding the
+/// new entry and writing back, and matrix-sdk never updates that local
+/// store itself when `set_account_data` succeeds (only the next `/sync`
+/// echoing it back does). Calling ignore then unignore in quick succession
+/// — a genuinely plausible real action, "wrong person, undo that" — hits
+/// this directly: unignore's own read-modify-write, using that same stale
+/// local copy, sees a list that (locally) never had the user in it at all,
+/// so it silently no-ops instead of writing the removal to the server —
+/// caught live via tool/e2e_server_check.dart (ignore immediately followed
+/// by unignore left the user still ignored server-side). Using a fresh
+/// server fetch for the read half of this read-modify-write, exactly like
+/// [barechat_get_ignored_users] already does, fixes both directions.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_ignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+    use ruma::events::ignored_user_list::IgnoredUser;
+    let bc = handle_mut!(handle, -1);
+    let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => return -1 };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        let mut content = fetch_ignored_user_list(&client).await;
+        content.ignored_users.insert(uid, IgnoredUser::new());
+        client.account().set_account_data(content).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// REQ-MOD-002: removes [user_id] from the account's `m.ignored_user_list`
+/// — see [barechat_ignore_user]'s doc comment for why this reimplements
+/// matrix-sdk's `Account::unignore_user` with a fresh server-side read
+/// instead of using it directly. Unlike ignore's insert, a remove that
+/// finds nothing to remove is still followed through as a no-op write
+/// (rather than skipped) deliberately: the fresh read already guarantees
+/// correctness, so there's no remaining reason to special-case "already
+/// not ignored" the way the buggy local-cache version needed to.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let uid = match UserId::parse(ffi_core::cstr_arg!(bc, user_id)) { Ok(u) => u, Err(_) => return -1 };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        let mut content = fetch_ignored_user_list(&client).await;
+        content.ignored_users.remove(&uid);
+        client.account().set_account_data(content).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// REQ-MOD-002: the account's current `m.ignored_user_list` content (the
+/// same account data [barechat_ignore_user]/[barechat_unignore_user] write),
+/// as a JSON array of Matrix user id strings — e.g. `["@spammer:example.org"]`.
+/// Lets the client-side timeline filter out an ignored user's messages
+/// (matrix-sdk-ui's own Timeline widget does this natively, but this app's
+/// timeline is built from the raw `/messages` REST response — see
+/// [barechat_get_messages] — which has no such filtering), without needing
+/// a separate FFI round trip per sender to ask "is this user ignored?".
+/// Returns `[]` (not an error) when logged out or the account data doesn't
+/// exist yet (nobody has ever been ignored) — both are "ignore nobody",
+/// not a failure.
+///
+/// Uses [fetch_ignored_user_list] — a fresh server fetch, NOT the local
+/// store's [Account::account_data] — for the same reason
+/// [barechat_ignore_user]/[barechat_unignore_user] do: see that function's
+/// doc comment. Caught live via a real homeserver round trip in
+/// tool/e2e_server_check.dart (this exact call immediately after
+/// `barechat_ignore_user` returning `[]` some of the time), not a
+/// hypothetical.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_ignored_users(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return to_c_string("[]") };
+    let ids: Vec<String> = bc.rt.block_on(ignored_user_ids(&client));
+    to_c_string(&serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned()))
+}
+
+/// purpose: The ids of the accounts' ignored users, from a fresh server fetch.
+pub(crate) async fn ignored_user_ids(client: &Client) -> Vec<String> {
+    fetch_ignored_user_list(client).await.ignored_users.keys().map(|u| u.to_string()).collect()
+}
+
+/// purpose: Non-blocking twin of `barechat_get_ignored_users`. Returns 0 at once
+/// and runs the server fetch as a job under `op`, result via
+/// `barechat_job_poll(handle, op)` (the same JSON array of ids). Returns -1 and
+/// starts no job when logged out (the caller answers `[]`). Bounded by `JOB_NETWORK_TIMEOUT`. `op` must be unique per call.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_ignored_users_start(handle: *mut BareChatClient, op: *const c_char) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let Some(client) = bc.client.clone() else { return -1 };
+    spawn_async_job(bc, &op_name, async move {
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, ignored_user_ids(&client)).await {
+            Ok(ids) => Ok(serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned())),
+            Err(_) => Err("ignored users request timed out".to_owned()),
+        }
+    })
+}

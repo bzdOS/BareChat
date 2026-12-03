@@ -1,0 +1,241 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+pub(crate) const OUTBOX_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);";
+
+/// The one place that opens `<db_path>/outbox.sqlite3`. Turns on
+/// `secure_delete` so freed pages of deleted rows are overwritten with zeros
+/// (the bundled SQLite used on Android leaves it off), and makes sure the
+/// table exists.
+pub(crate) fn outbox_open(db_path: &str) -> Result<rusqlite::Connection, String> {
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA secure_delete=ON;").map_err(|e| e.to_string())?;
+    conn.execute_batch(OUTBOX_SCHEMA).map_err(|e| e.to_string())?;
+    Ok(conn)
+}
+
+/// Format tag of an encrypted outbox row. Distinct from
+/// [SESSION_AT_REST_FORMAT] for the same reason that one is distinct from
+/// the user-facing export tag: a reader of one shape must reject the other
+/// immediately, not decode it confusingly.
+pub(crate) const OUTBOX_AT_REST_FORMAT: &str = "barechat-outbox-at-rest-v1";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct OutboxAtRestFile {
+    pub(crate) format: String,
+    pub(crate) nonce: String,
+    pub(crate) ciphertext: String,
+}
+
+/// The additional data an outbox row's ciphertext is bound to. txn_id is the
+/// row's primary key and room is the other identifying column, so a
+/// ciphertext cannot be moved to another row or room without failing
+/// decryption. `\n` cannot occur in either a transaction id or a room id.
+pub(crate) fn outbox_row_aad(txn_id: &str, room: &str) -> Vec<u8> {
+    format!("{txn_id}\n{room}").into_bytes()
+}
+
+/// Encrypt an outbox row body under the store key. Same scheme as
+/// [encrypt_session_at_rest]: the key is already full-entropy so there is
+/// nothing to stretch, and every write gets a fresh random nonce.
+pub(crate) fn encrypt_outbox_content(content: &str, txn_id: &str, room: &str, key: &[u8; 32]) -> Result<String, String> {
+    use chacha20poly1305::{
+        aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+        ChaCha20Poly1305, Key,
+    };
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let ciphertext = cipher
+        .encrypt(&nonce, Payload { msg: content.as_bytes(), aad: &outbox_row_aad(txn_id, room) })
+        .map_err(|_| "Encryption failed".to_string())?;
+    serde_json::to_string(&OutboxAtRestFile {
+        format: OUTBOX_AT_REST_FORMAT.to_owned(),
+        nonce: BASE64_STANDARD.encode(nonce),
+        ciphertext: BASE64_STANDARD.encode(ciphertext),
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Reverse of [encrypt_outbox_content]. Fails closed on a wrong key — AEAD
+/// authentication rejects a mismatched key outright instead of yielding
+/// garbage that would then be sent to a room.
+pub(crate) fn decrypt_outbox_content(text: &str, txn_id: &str, room: &str, key: &[u8; 32]) -> Option<String> {
+    use chacha20poly1305::{
+        aead::{Aead, KeyInit, Payload},
+        ChaCha20Poly1305, Key, Nonce,
+    };
+    let file: OutboxAtRestFile = serde_json::from_str(text).ok()?;
+    if file.format != OUTBOX_AT_REST_FORMAT {
+        return None;
+    }
+    let nonce_bytes = BASE64_STANDARD.decode(&file.nonce).ok()?;
+    if nonce_bytes.len() != 12 {
+        return None;
+    }
+    let ciphertext = BASE64_STANDARD.decode(&file.ciphertext).ok()?;
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let plaintext = cipher
+        .decrypt(
+            Nonce::from_slice(&nonce_bytes),
+            Payload { msg: ciphertext.as_ref(), aad: &outbox_row_aad(txn_id, room) },
+        )
+        .ok()?;
+    String::from_utf8(plaintext).ok()
+}
+
+/// Synchronous outbox for durable sends (step 1).
+/// Creates the outbox table in `<db_path>/outbox.sqlite3` and inserts a row
+/// before the network send is attempted.
+pub fn outbox_init(db_path: &str) -> Result<(), String> {
+    outbox_open(db_path)?;
+    Ok(())
+}
+
+pub fn outbox_insert(db_path: &str, room: &str, content: &str, txn_id: Option<&str>) -> Result<String, String> {
+    outbox_insert_with_key(db_path, room, content, txn_id, None)
+}
+
+/// [outbox_insert] with the store's at-rest key: with a key the body is
+/// stored encrypted (same scheme as [encrypt_session_at_rest], with
+/// txn_id+room as AAD), with None the row stays plaintext — the store key
+/// and the outbox file belong to the same store, so "no key" means the
+/// store itself is unencrypted.
+pub fn outbox_insert_with_key(
+    db_path: &str,
+    room: &str,
+    content: &str,
+    txn_id: Option<&str>,
+    key: Option<&[u8; 32]>,
+) -> Result<String, String> {
+    let conn = outbox_open(db_path)?;
+    let txn_id = match txn_id {
+        Some(t) => t.to_string(),
+        None => format!(
+            "txn-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ),
+    };
+    let stored = match key {
+        Some(key) => encrypt_outbox_content(content, &txn_id, room, key)?,
+        None => content.to_owned(),
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    conn.execute(
+        "INSERT INTO outbox (room, txn_id, content, created_at) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![room, txn_id, stored, now],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(txn_id)
+}
+
+pub fn outbox_list(db_path: &str) -> Result<Vec<(String, String, String)>, String> {
+    outbox_list_with_key(db_path, None)
+}
+
+/// [outbox_list] with the store's at-rest key. Rows stored encrypted are
+/// decrypted for the caller; rows still carrying an older plaintext body
+/// are re-written encrypted in place — the same one-way migration
+/// [load_session] does for `session.json`. A row the key cannot open stays
+/// in the table untouched and is left out of the returned list: handing its
+/// ciphertext onward would send garbage to a room, and dropping the row
+/// would silently lose the message.
+pub fn outbox_list_with_key(db_path: &str, key: Option<&[u8; 32]>) -> Result<Vec<(String, String, String)>, String> {
+    let conn = outbox_open(db_path)?;
+    let mut all: Vec<(String, String, String)> = Vec::new();
+    {
+        let mut stmt = conn
+            .prepare("SELECT room, txn_id, content FROM outbox ORDER BY created_at")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(|e| e.to_string())?;
+        for r in rows {
+            all.push(r.map_err(|e| e.to_string())?);
+        }
+    }
+    let mut out = Vec::new();
+    for (room, txn_id, content) in all {
+        match key {
+            Some(key) => {
+                if let Some(plain) = decrypt_outbox_content(&content, &txn_id, &room, key) {
+                    out.push((room, txn_id, plain));
+                } else if serde_json::from_str::<OutboxAtRestFile>(&content)
+                    .map(|f| f.format == OUTBOX_AT_REST_FORMAT)
+                    .unwrap_or(false)
+                {
+                    // Encrypted row the key cannot open: leave it in place.
+                } else {
+                    // Plaintext row from an older build: migrate to
+                    // encrypted at rest, then hand the body to the caller.
+                    let enc = encrypt_outbox_content(&content, &txn_id, &room, key)?;
+                    conn.execute(
+                        "UPDATE outbox SET content = ?1 WHERE txn_id = ?2",
+                        rusqlite::params![enc, txn_id],
+                    )
+                    .map_err(|e| e.to_string())?;
+                    out.push((room, txn_id, content));
+                }
+            }
+            None => out.push((room, txn_id, content)),
+        }
+    }
+    Ok(out)
+}
+
+pub fn outbox_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
+    let conn = outbox_open(db_path)?;
+    conn.execute("DELETE FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn outbox_count(db_path: &str) -> Result<i64, String> {
+    let conn = outbox_open(db_path)?;
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+/// Flush pending outbox rows: resend each with its original txn_id.
+pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
+    let db = match &bc.db_path {
+        Some(d) => d.clone(),
+        None => return,
+    };
+    let rows = match outbox_list_with_key(&db, bc.store_key.as_ref()) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for (room_id, txn_id, content) in rows {
+        if let Ok(rid) = RoomId::parse(&room_id) {
+            if let Some(room) = client.get_room(&rid) {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                    // The send queue already holds this transaction and
+                    // delivers it itself once enabled: enqueuing it again
+                    // would put a second copy on the server.
+                    if let Ok((echoes, _)) = room.send_queue().subscribe().await {
+                        if echoes.iter().any(|e| e.transaction_id.to_string() == txn_id) {
+                            continue;
+                        }
+                    }
+                    let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
+                    let res = send_text_message_checked(&room, val, Some(owned)).await;
+                    if matches!(res, Ok(SendOutcome::Sent(_))) {
+                        let _ = outbox_delete(&db, &txn_id);
+                    }
+                }
+            }
+        }
+    }
+}

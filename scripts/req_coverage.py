@@ -43,7 +43,7 @@ COVERS = re.compile(r'covers:\s*(REQ-[A-Z0-9]+-\d+)((?:\s*,?\s*C\d+)*)', re.I)
 CLAUSE = re.compile(r'C(\d+)')
 DECL = re.compile(r'^\s*(?:testWidgets|test)\(', re.M)
 
-TEST_GLOBS = ('test/**/*.dart', 'integration_test/**/*.dart', 'native/barechat_core/src/lib.rs', 'tool/*.dart')
+TEST_GLOBS = ('test/**/*.dart', 'integration_test/**/*.dart', 'native/barechat_core/src/*.rs', 'tool/*.dart')
 
 
 def requirements():

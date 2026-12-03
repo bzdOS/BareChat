@@ -1,0 +1,325 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+/// REQ-MISC-011/FC #912: identifies BareChat's real HTTP traffic to a
+/// homeserver by name/version instead of matrix-rust-sdk's own generic
+/// default user agent. Shared by every `Client::builder()` in this file —
+/// previously only the `barechat_init` (no on-disk session yet) builder set
+/// this; `make_client` (used by both `barechat_login` and
+/// `barechat_register`, whose resulting `Client` becomes `bc.client` for
+/// every subsequent sync/API call on a fresh login) never called
+/// `.user_agent(...)` at all, so a fresh login/registration's actual traffic
+/// carried the SDK's own default header instead.
+// Names this client and points at THIS project. It used to read
+// "BareChat (FluffyChat fork) 1.0.1; +https://github.com/fluffychat/fluffychat"
+// — every request to every homeserver announced us as a fork and sent operators
+// to upstream's repository, which is the wrong place to report a bug in this
+// client and outlived the rest of the identity cleanup by weeks.
+pub(crate) const USER_AGENT: &str = "BareChat/1.0.1 (+https://github.com/bzdOS/BareChat)";
+
+// ──────────────── public types ────────────────
+
+pub struct BareChatClient {
+    pub rt: Runtime,
+    pub client: Option<Client>,
+    /// Sqlite store directory passed to barechat_init, if any. Reused by
+    /// make_client so a successful login/register persists to the SAME store
+    /// (and can save/restore the session — see save_session/load_session).
+    pub db_path: Option<String>,
+    /// At-rest encryption key for [db_path]'s store, if the caller supplied
+    /// one to barechat_init. 32 raw bytes — see [decode_store_key] for why a
+    /// full-entropy key rather than a passphrase, and [attach_store] for how
+    /// it reaches matrix-sdk. Also encrypts `session.json` (save_session /
+    /// load_session), which the sqlite store does not cover.
+    pub store_key: Option<[u8; 32]>,
+    /// Last FFI error message (for Dart to read via barechat_last_error).
+    pub last_error: Mutex<String>,
+    /// Background sync loop state (written by spawned tokio task).
+    pub sync: Arc<Mutex<SyncState>>,
+    pub sync_task: Option<tokio::task::JoinHandle<()>>,
+    /// Events the SDK's redecryptor (R2D2) decrypted after they were first
+    /// delivered undecrypted, as timeline JSON per room; drained into
+    /// `new_events` by the next sync result.
+    pub redecrypted: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+    pub redecrypt_task: Option<tokio::task::JoinHandle<()>>,
+    /// Generic async jobs (upload, pagination, ...) keyed by op name.
+    pub jobs: Mutex<HashMap<String, JobSlot>>,
+    /// In-flight login/register result (async-job style, applied on poll).
+    pub auth: Arc<Mutex<AuthState>>,
+    pub auth_task: Option<tokio::task::JoinHandle<()>>,
+    /// REQ-AUTH-013: background listener that re-persists rotated
+    /// access/refresh tokens as soon as matrix-sdk's `handle_refresh_tokens()`
+    /// machinery rotates them (see spawn_session_listener). One per `Client`
+    /// currently attached to this handle — (re-)spawned by
+    /// spawn_session_listener whenever `client` changes (fresh login/
+    /// register/restore), aborted by barechat_destroy alongside
+    /// sync_task/auth_task/jobs.
+    pub session_listener_task: Option<tokio::task::JoinHandle<()>>,
+    /// REQ-AUTH-013 (hard logout, no requirement of its own): set by the session listener when the server ended the
+    /// session for good (M_UNKNOWN_TOKEN with soft_logout=false, after the
+    /// SDK's own refresh attempt failed or did not apply). Polled by Dart via
+    /// barechat_session_ended; cleared whenever a new Client is attached.
+    pub session_ended: Arc<AtomicBool>,
+    /// Cached notification settings so set/get share local push-rule mutations.
+    pub notification_settings: Mutex<Option<matrix_sdk::notification_settings::NotificationSettings>>,
+    /// Cached homeserver upload limit (see `barechat_media_upload_limit`):
+    /// filled only by a successful fetch, `-1` meaning "server has no limit".
+    pub media_upload_limit: Mutex<Option<i32>>,
+    /// Core-owned merged unread state per room (see [UnreadStore]). Shared with
+    /// the background sync task (hence the Arc). Cleared whenever the account
+    /// on this handle changes (logout, fresh login/register/restore,
+    /// deactivation) so a new session never inherits counts.
+    pub unread: Arc<Mutex<UnreadStore>>,
+    /// REQ-E2EE-001: interactive SAS verification state — incoming requests
+    /// discovered via the to-device event handler (register_verification_handler)
+    /// plus the flow this handle is currently driving, if any.
+    pub verification: Arc<Mutex<VerificationState>>,
+    // REQ-FFI-001: guards `barechat_destroy` against double-free / use-after-free
+    // when Dart calls it twice on the same handle (e.g. dispose() racing ahead
+    // of a deferred destroy). Set true at the top of destroy before any field
+    // teardown; a second call swaps true→true, sees it was already set, and
+    // returns immediately — the Box is dropped exactly once.
+    pub destroyed: AtomicBool,
+}
+
+/// Shared state for an in-flight login/register. Dart applies the ready
+/// Client to the handle by calling barechat_auth_poll — the network call runs
+/// on the tokio pool so the Dart UI isolate never blocks.
+pub struct AuthState {
+    pub client: Option<Client>,
+    pub error: Option<String>,
+}
+
+/// A running async job plus its shared result state.
+pub struct JobSlot {
+    pub state: Arc<Mutex<JobState>>,
+    pub task: tokio::task::JoinHandle<()>,
+}
+
+/// Shared state between the background sync loop and FFI polling.
+pub struct SyncState {
+    pub next_batch: Option<String>,
+    pub result: Option<String>,
+    pub error: Option<String>,
+}
+
+/// One in-flight async job (upload, pagination, ...) — the generic non-blocking
+/// pattern: Rust runs the future on the tokio worker pool, Dart polls the state.
+pub struct JobState {
+    pub result: Option<String>,
+    pub error: Option<String>,
+}
+
+// ──────────────── interactive SAS verification (REQ-E2EE-001) ────────────────
+
+/// The flow this handle is currently driving: either a still-pending
+/// [`VerificationRequest`] (before both sides are `Ready`) or, once the SAS
+/// sub-protocol has actually started, the [`SasVerification`] itself.
+pub enum VerificationFlow {
+    Request { request: VerificationRequest, we_started: bool },
+    Sas(SasVerification),
+}
+
+/// Per-handle verification state. `incoming` is populated by the to-device
+/// event handler (see register_verification_handler) as requests from other
+/// devices arrive during sync; `flow` is the single active flow this handle
+/// is driving (one at a time — matches the one-verification-at-a-time UI).
+#[derive(Default)]
+pub struct VerificationState {
+    pub incoming: Vec<IncomingVerification>,
+    pub flow: Option<VerificationFlow>,
+}
+
+#[derive(Clone)]
+pub struct IncomingVerification {
+    pub user_id: String,
+    pub device_id: String,
+    pub flow_id: String,
+}
+
+/// Register a to-device handler that captures incoming
+/// `m.key.verification.request` events into `state.incoming`, so a later
+/// FFI poll (barechat_verification_incoming) can surface them to the UI.
+/// Without this, there is no way to learn about an incoming request at all —
+/// matrix-sdk's OlmMachine processes the crypto side of these events during
+/// normal sync but exposes no "list pending requests" API of its own.
+pub(crate) fn register_verification_handler(client: &Client, state: Arc<Mutex<VerificationState>>) {
+    client.add_event_handler(move |ev: ruma::events::key::verification::request::ToDeviceKeyVerificationRequestEvent| {
+        let state = state.clone();
+        async move {
+            let user_id = ev.sender.to_string();
+            let device_id = ev.content.from_device.to_string();
+            let flow_id = ev.content.transaction_id.to_string();
+            let mut st = state.lock().unwrap();
+            if !st.incoming.iter().any(|i| i.flow_id == flow_id) {
+                st.incoming.push(IncomingVerification { user_id, device_id, flow_id });
+            }
+        }
+    });
+}
+
+/// Human-readable status for the currently active verification flow (if
+/// any), auto-advancing the "mechanical" transitions that don't need a
+/// human decision: starting SAS once both sides are ready (only on the side
+/// that sent the original request), and accepting the SAS sub-protocol once
+/// the peer's `m.key.verification.start` arrives (the human already decided
+/// by accepting the *request* — accepting the specific SAS method is not a
+/// separate meaningful choice). The genuinely human checkpoints — comparing
+/// emoji, confirm/mismatch, cancel — are left to explicit FFI calls.
+pub(crate) async fn verification_status_json(state: &Arc<Mutex<VerificationState>>) -> serde_json::Value {
+    enum Step { StartSas(VerificationRequest), PromoteToSas(SasVerification), AcceptSas(SasVerification), Stop }
+
+    // Auto-advance mechanical transitions (no human decision needed) until
+    // the flow reaches a state that either needs one, or needs more network
+    // events (i.e. the peer's next message) to progress further. The lock
+    // is only ever held for the synchronous "what should happen next?"
+    // check, never across an `.await`.
+    loop {
+        let step = {
+            let st = state.lock().unwrap();
+            match &st.flow {
+                Some(VerificationFlow::Request { request, we_started }) => match request.state() {
+                    VerificationRequestState::Ready { .. } if *we_started => Step::StartSas(request.clone()),
+                    VerificationRequestState::Transitioned { verification: Verification::SasV1(sas) } =>
+                        Step::PromoteToSas(sas),
+                    _ => Step::Stop,
+                },
+                Some(VerificationFlow::Sas(sas)) if matches!(sas.state(), SasState::Started { .. }) =>
+                    Step::AcceptSas(sas.clone()),
+                _ => Step::Stop,
+            }
+        };
+        match step {
+            Step::StartSas(request) => match request.start_sas().await {
+                Ok(Some(sas)) => { state.lock().unwrap().flow = Some(VerificationFlow::Sas(sas)); continue; }
+                _ => break,
+            },
+            Step::PromoteToSas(sas) => { state.lock().unwrap().flow = Some(VerificationFlow::Sas(sas)); continue; }
+            Step::AcceptSas(sas) => match sas.accept().await {
+                Ok(()) => continue,
+                Err(_) => break,
+            },
+            Step::Stop => break,
+        }
+    }
+
+    let st = state.lock().unwrap();
+    match &st.flow {
+        None => serde_json::json!({"phase": "none"}),
+        Some(VerificationFlow::Request { request, .. }) => match request.state() {
+            VerificationRequestState::Created { .. } | VerificationRequestState::Requested { .. } =>
+                serde_json::json!({"phase": "requested"}),
+            VerificationRequestState::Ready { .. } => serde_json::json!({"phase": "ready"}),
+            // Only reachable if the peer picked a non-SAS method (e.g. QR) —
+            // BareChat only drives SAS, so treat it as an unsupported flow.
+            VerificationRequestState::Transitioned { .. } => serde_json::json!({"phase": "unsupported_method"}),
+            VerificationRequestState::Done => serde_json::json!({"phase": "done"}),
+            VerificationRequestState::Cancelled(info) => cancel_json(&info),
+        },
+        Some(VerificationFlow::Sas(sas)) => sas_state_json(&sas.state()),
+    }
+}
+
+pub(crate) fn cancel_json(info: &matrix_sdk::encryption::verification::CancelInfo) -> serde_json::Value {
+    serde_json::json!({
+        "phase": "cancelled",
+        "reason": info.reason(),
+        "cancelled_by_us": info.cancelled_by_us(),
+    })
+}
+
+pub(crate) fn sas_state_json(state: &SasState) -> serde_json::Value {
+    match state {
+        SasState::Created { .. } | SasState::Started { .. } => serde_json::json!({"phase": "sas_started"}),
+        SasState::Accepted { .. } => serde_json::json!({"phase": "accepted"}),
+        SasState::KeysExchanged { emojis, decimals } => {
+            let emoji_strs: Vec<String> = emojis.as_ref()
+                .map(|e| e.emojis.iter().map(|em| format!("{} {}", em.symbol, em.description)).collect())
+                .unwrap_or_default();
+            serde_json::json!({
+                "phase": "emoji",
+                "emojis": emoji_strs,
+                "decimals": [decimals.0, decimals.1, decimals.2],
+            })
+        }
+        SasState::Confirmed => serde_json::json!({"phase": "confirmed"}),
+        SasState::Done { .. } => serde_json::json!({"phase": "done"}),
+        SasState::Cancelled(info) => cancel_json(info),
+    }
+}
+
+/// Spawn a fallible async operation on the runtime, storing its result in
+/// `bc.jobs[op]`. Only one job per op name runs at a time (supersedes old).
+/// `fut` must be `'static` — capture owned data / a cloned Client.
+pub fn spawn_async_job<F>(bc: &BareChatClient, op: &str, fut: F) -> i32
+where
+    F: Future<Output = Result<String, String>> + Send + 'static,
+{
+    let state = Arc::new(Mutex::new(JobState { result: None, error: None }));
+    let st = state.clone();
+    let op_name = op.to_owned();
+    let task = bc.rt.spawn(async move {
+        match fut.await {
+            Ok(json) => { st.lock().unwrap().result = Some(json); }
+            Err(e) => { st.lock().unwrap().error = Some(e); }
+        }
+    });
+    if let Ok(mut jobs) = bc.jobs.lock() {
+        if let Some(old) = jobs.insert(op_name, JobSlot { state, task }) {
+            old.task.abort();
+        }
+    }
+    0
+}
+
+// ──────────────── Rust helpers ────────────────
+
+/// Record the last FFI error so Dart can surface real failure messages.
+pub(crate) fn set_err(bc: &BareChatClient, e: impl std::fmt::Display) {
+    *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = e.to_string();
+}
+
+pub(crate) fn client_or<'a>(bc: &'a BareChatClient, err: *mut c_char) -> Result<&'a Client, *mut c_char> {
+    bc.client.as_ref().ok_or(err)
+}
+
+pub(crate) fn client_or_int(bc: &BareChatClient) -> Result<&Client, i32> {
+    bc.client.as_ref().ok_or(-1)
+}
+
+pub(crate) fn room_or_int(bc: &BareChatClient, room_id: &str) -> Result<Room, i32> {
+    let rid = RoomId::parse(room_id).map_err(|_| -1)?;
+    client_or_int(bc)?.get_room(&rid).ok_or(-1)
+}
+
+pub(crate) fn room_or_string(bc: &BareChatClient, room_id: &str) -> Result<Room, *mut c_char> {
+    let rid = RoomId::parse(room_id).map_err(|_| err_json("invalid room_id"))?;
+    let c = client_or(bc, err_json("not logged in"))?;
+    c.get_room(&rid).ok_or_else(|| err_json("room not found"))
+}
+
+/// `room_or_string` with the error as plain text (what its `{"error": ...}`
+/// carries), for the job-based sends to report through the job.
+pub(crate) fn room_or_text(bc: &BareChatClient, room_id: &str) -> Result<Room, String> {
+    let rid = RoomId::parse(room_id).map_err(|_| "invalid room_id".to_string())?;
+    let c = bc.client.as_ref().ok_or_else(|| "not logged in".to_string())?;
+    c.get_room(&rid).ok_or_else(|| "room not found".to_string())
+}
+
+impl ffi_core::FfiContext for BareChatClient {
+    type Room = Room;
+    type Client = Client;
+    type UserId = OwnedUserId;
+    fn rt(&self) -> &tokio::runtime::Runtime { &self.rt }
+    fn room_by_id(&self, id: &str) -> Result<Self::Room, i32> { room_or_int(self, id) }
+    fn client(&self) -> Result<&Self::Client, i32> { client_or_int(self) }
+    fn parse_user_id(&self, s: &str) -> Result<Self::UserId, i32> {
+        UserId::parse(s).map_err(|_| -1)
+    }
+    fn record_error(&self, msg: String) {
+        set_err(self, msg);
+    }
+}

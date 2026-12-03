@@ -21,7 +21,7 @@ import gen_room_keys  # noqa: E402
 SPEC = os.path.join(ROOT, 'ffi_spec.yaml')
 KEYS_DART = os.path.join(ROOT, 'lib/barechat/domain/room_json_keys.dart')
 MODELS = os.path.join(ROOT, 'lib/barechat/domain/models.dart')
-LIB_RS = os.path.join(ROOT, 'native/barechat_core/src/lib.rs')
+CORE_SRC = os.path.join(ROOT, 'native/barechat_core/src')
 
 
 def _read(p):
@@ -29,12 +29,19 @@ def _read(p):
         return f.read()
 
 
+def _core_src() -> str:
+    # the library is split into modules; read them all (not the generated
+    # autogen.rs, which the old single lib.rs only included), in file-name order
+    names = sorted(n for n in os.listdir(CORE_SRC) if n.endswith('.rs') and n != 'autogen.rs')
+    return '\n'.join(_read(os.path.join(CORE_SRC, n)) for n in names)
+
+
 def problems() -> list:
     out = []
     keys = yaml.safe_load(_read(SPEC))['room_json_keys']
     if gen_room_keys.render(SPEC) != _read(KEYS_DART):
         out.append('DRIFT: room_json_keys.dart differs from ffi_spec.yaml; run scripts/gen_room_keys.py')
-    rs = _read(LIB_RS)
+    rs = _core_src()
     a = rs.index('fn room_to_json(room: &Room)')
     b = rs.index('\n}\n', a)  # end of room_to_json
     base = rs[a:b]

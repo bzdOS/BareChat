@@ -23,7 +23,6 @@ import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = os.path.join(ROOT, 'ffi_spec.yaml')
-RUST_SRC = os.path.join(ROOT, 'native/barechat_core/src/lib.rs')
 
 # Number of *const c_char params the macro itself consumes beyond room_id —
 # every one of them must be `type: string` in ffi_spec.yaml.
@@ -37,9 +36,15 @@ ROOM_MACRO_EXTRA_STR_PARAMS = {
 INVOCATION_RE = re.compile(r'ffi_core::(ffi_room_\w+)!\(\s*\w+\s*,\s*(\w+)\s*,')
 
 
+def _core_src() -> str:
+    """Text of every Rust source file of the core crate (the library is split into modules; autogen.rs is
+    generated and was never part of the old single lib.rs text)."""
+    d = os.path.join(ROOT, 'native/barechat_core/src')
+    names = sorted(n for n in os.listdir(d) if n.endswith('.rs') and n != 'autogen.rs')
+    return '\n'.join(open(os.path.join(d, n), encoding='utf-8').read() for n in names)
+
 def main() -> int:
-    with open(RUST_SRC) as f:
-        rust_src = f.read()
+    rust_src = _core_src()
     with open(SPEC) as f:
         spec = yaml.safe_load(f)
     spec_by_name = {fn['name']: fn for fn in spec['functions']}
