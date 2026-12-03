@@ -4,7 +4,7 @@
 
 // Matching @mentions on send reads the local member list first and goes to the
 // full (network) read only when a token is left unmatched.
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -18,6 +18,13 @@ class _Backend implements MatrixBackend, LocalMembersSource {
   final List<BCUser> localMembers;
   int full = 0;
   int local = 0;
+  final sent = <String>[];
+
+  @override
+  Future<String?> sendMessage(String roomId, String contentJson) async {
+    sent.add(contentJson);
+    return '\$sent${sent.length}';
+  }
 
   @override
   String? get userId => '@me:s.org';
@@ -96,9 +103,24 @@ void main() {
     expect(b.full, 1);
   });
 
-  test('source guard: both send paths use the local-first helper', () {
-    final src = File('lib/barechat/ui/chat_controller.dart').readAsStringSync();
-    expect(RegExp(r'_membersForMentions\(text\)').allMatches(src).length, 2);
-    expect(src.contains('await _safeMembers()'), isFalse);
+  test('the send path matches locally first too: a locally known mention '
+      'never triggers the full read', () async {
+    final (c, b) = await _make([BCUser('@bob:s.org', displayName: 'bob')]);
+    await c.sendText('hi @bob');
+    expect(b.sent, hasLength(1));
+    expect(jsonDecode(b.sent.single)['m.mentions'],
+        {'user_ids': ['@bob:s.org']});
+    expect(b.local, 1);
+    expect(b.full, 0);
+  });
+
+  test('the send path falls back to the full read once for a member only '
+      'the full list has, and still mentions them', () async {
+    final (c, b) = await _make([BCUser('@bob:s.org', displayName: 'bob')]);
+    await c.sendText('hi @carol');
+    expect(b.sent, hasLength(1));
+    expect(jsonDecode(b.sent.single)['m.mentions'],
+        {'user_ids': ['@carol:s.org']});
+    expect(b.full, 1);
   });
 }

@@ -4,7 +4,8 @@
 // Measurement for the 30 s seen when adding an account while the current
 // account's server is unreachable: each step of that path is traced with its
 // elapsed milliseconds. This checks the helper writes start before done, in
-// order, with a number, and that every step is still wired to it.
+// order, with a number. That every step is still wired to it is a static guard
+// in static_guards_backend_test.dart.
 import 'dart:io';
 
 import 'package:barechat/barechat/diag_trace.dart';
@@ -48,14 +49,5 @@ void main() {
         throwsStateError);
     final lines = file.readAsLinesSync();
     expect(lines[1], matches(RegExp(r' TL login failed ms=\d+$')));
-  });
-
-  test('every measured step is wired to diagTraced', () {
-    final bg = File('lib/barechat/app/background_account_session.dart').readAsStringSync();
-    final tl = File('lib/barechat/features/dev_test_login.dart').readAsStringSync();
-    expect(bg, contains("diagTraced('TL bgInit'"));
-    for (final l in ['TL beginAdd', 'TL login', 'TL addAccount', 'TL startSync']) {
-      expect(tl, contains("diagTraced('$l'"), reason: l);
-    }
   });
 }
