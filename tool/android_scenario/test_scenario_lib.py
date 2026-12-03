@@ -570,7 +570,7 @@ class RedactLatencyStepTest(unittest.TestCase):
         (ok, _, why), latency = self.run_step(1000.0)
         self.assertFalse(ok)
         self.assertEqual(latency, [("reaction_redact_app_alive", None, 10000)])
-        self.assertIn("own reaction not gone within 10000 ms", why)
+        self.assertIn("own reaction loss: not seen within 10000 ms", why)
 
 
 class DeviceLockTest(unittest.TestCase):
@@ -646,11 +646,64 @@ class PeerSummaryTest(unittest.TestCase):
 
     def test_green_line_names_the_undecryptable_event(self):
         self.assertEqual(lib.peer_summary("wait", "ok", "enc", 1, [self.MSG, self.UTD]),
-                         "peer wait ok room=enc got=1 undecryptable=1 utd_events=$RIo6")
+                         "peer wait ok room=enc got=1 undecryptable=1 utd_events=$RIo6 utd_detail=$RIo6:other/?/sess=?/?/age=?")
 
     def test_fail_line_names_the_undecryptable_event(self):
         self.assertEqual(lib.peer_summary("wait3", "FAIL", "new", 0, [self.UTD, self.MSG]),
-                         "peer wait3 FAIL room=new got=0 undecryptable=1 utd_events=$RIo6")
+                         "peer wait3 FAIL room=new got=0 undecryptable=1 utd_events=$RIo6 utd_detail=$RIo6:other/?/sess=?/?/age=?")
+
+    def test_redacted_encrypted_is_not_undecryptable_but_is_counted(self):
+        red = dict(self.UTD, event_id="$red", redacted=True)
+        self.assertEqual(lib.utd_ids([self.MSG, red]), [])
+        self.assertEqual(lib.undecryptable([red, red]), 0)
+        self.assertEqual(lib.redacted_encrypted([self.MSG, red, red]), 2)
+        self.assertEqual(lib.peer_summary("wait", "ok", "enc", 1, [self.MSG, red, red]),
+                         "peer wait ok room=enc got=1 undecryptable=0 redacted_encrypted=2")
+
+    def test_non_redacted_encrypted_stays_undecryptable(self):
+        live = dict(self.UTD, redacted=False)
+        red = dict(self.UTD, event_id="$red", redacted=True)
+        self.assertEqual(lib.utd_ids([live, red]), ["$RIo6"])
+        self.assertEqual(lib.peer_summary("wait", "ok", "enc", 1, [live, red]),
+                         "peer wait ok room=enc got=1 undecryptable=1 utd_events=$RIo6 utd_detail=$RIo6:other/?/sess=?/?/age=? redacted_encrypted=1")
+
+    def test_event_without_redacted_key_counts_as_undecryptable(self):
+        self.assertNotIn("redacted", self.UTD)
+        self.assertEqual(lib.utd_ids([self.UTD]), ["$RIo6"])
+        self.assertEqual(lib.redacted_encrypted([self.UTD]), 0)
+
+    PHONE, PEER = "@bc_phone:srv.example", "@bc_peer:srv.example"
+
+    def _utd(self, eid, sender, ts, dev="DEVICEID", sess="abcd1234ef567890"):
+        return {"type": "m.room.encrypted", "event_id": eid, "sender": sender, "body": "",
+                "origin_server_ts": ts, "redacted": False,
+                "encrypted": {"algorithm": "m.megolm.v1.aes-sha2", "device_id": dev, "session_id": sess}}
+
+    def test_utd_detail_names_role_device_session_algorithm_and_age(self):
+        evs = [self._utd("$6mY", self.PHONE, 688000), self._utd("$91o", self.PEER, 1000000, "PD", "ffff0000aaaa"),
+               dict(self.MSG, origin_server_ts=1000000)]
+        line = lib.peer_summary("wait", "ok", "enc", 1, evs, self.PHONE, self.PEER)
+        self.assertEqual(
+            line, "peer wait ok room=enc got=1 undecryptable=2 utd_events=$6mY,$91o utd_detail="
+            "$6mY:phone/DEVICEID/sess=abcd1234/m.megolm.v1.aes-sha2/age=312s;"
+            "$91o:peer/PD/sess=ffff0000/m.megolm.v1.aes-sha2/age=0s")
+
+    def test_utd_detail_accepts_localparts_and_marks_a_third_sender_other(self):
+        evs = [self._utd("$x", "@third:srv.example", 5000)]
+        self.assertIn("$x:other/", lib.peer_summary("wait3", "FAIL", "new", 0, evs, "bc_phone", "bc_peer"))
+        evs = [self._utd("$y", self.PHONE, 5000)]
+        self.assertIn("$y:phone/", lib.peer_summary("wait", "ok", "enc", 0, evs, "bc_phone", "bc_peer"))
+
+    def test_utd_detail_has_no_user_id_or_login(self):
+        evs = [self._utd("$6mY", self.PHONE, 1000), self._utd("$91o", self.PEER, 2000)]
+        line = lib.peer_summary("wait", "ok", "enc", 1, evs, self.PHONE, self.PEER)
+        for bad in ("bc_phone", "bc_peer", "@", "srv.example"):
+            self.assertNotIn(bad, line)
+
+    def test_utd_detail_absent_without_undecryptable_events(self):
+        self.assertNotIn("utd_detail", lib.peer_summary("wait", "ok", "enc", 1, [self.MSG]))
+        red = dict(self._utd("$r", self.PHONE, 1), redacted=True)
+        self.assertNotIn("utd_detail", lib.peer_summary("wait", "ok", "enc", 1, [red]))
 
     def test_ids_and_count_come_from_the_same_events(self):
         self.assertEqual(lib.undecryptable([self.MSG, self.UTD, self.UTD]), 2)

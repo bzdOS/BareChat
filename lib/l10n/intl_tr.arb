@@ -11,31 +11,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} katılma davetini kabul etti",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Hesap",
     "@account": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} uçtan uca şifrelemeyi etkinleştirdi",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "E-posta ekle",
-    "@addEmail": {
         "type": "String",
         "placeholders": {}
     },
@@ -55,20 +32,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} aramayı yanıtladı",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Herkes katılabilir",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Uygulama kilidi",
     "@appLock": {
         "type": "String",
@@ -76,11 +39,6 @@
     },
     "archive": "Arşiv",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Misafir kullanıcıların katılmasına izin veriliyor mu",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -94,61 +52,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Diğer kişiyi imzalayabilmek için lütfen güvenli depolama parolanızı veya kurtarma anahtarınızı girin.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "{username} kişisinden gelen bu doğrulama isteği kabul edilsin mi?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Canlandırmalı çıkartmaları ve ifadeleri otomatik olarak oynat",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "badServerLoginTypesException": "Ana sunucu aşağıdaki oturum açma türlerini destekliyor:\n{serverVersions}\nAncak bu uygulama yalnızca aşağıdakileri destekliyor:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Sohbetten engelle",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Engellendi",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username}, {targetName} kişisini engelledi",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Aygıtı Engelle",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -162,167 +67,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "cantOpenUri": "{uri} URI'si açılamıyor",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changeDeviceName": "Aygıt adını değiştir",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} sohbet avatarını değiştirdi",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} sohbet izinlerini değiştirdi",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} görünen adını '{displayname}' olarak değiştirdi",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} misafir erişim kurallarını değiştirdi",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} misafir erişim kurallarını değiştirdi: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} geçmiş görünürlüğünü değiştirdi",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} geçmiş görünürlüğünü değiştirdi: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} katılım kurallarını değiştirdi",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} katılım kurallarını değiştirdi: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} avatarını değiştirdi",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} oda takma adlarını değiştirdi",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} davet bağlantısını değiştirdi",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Parolayı değiştir",
     "@changePassword": {
         "type": "String",
         "placeholders": {}
     },
-    "changeTheHomeserver": "Ana sunucuyu değiştir",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Tarzınızı değiştirin",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Grubun adını değiştir",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
     "changeYourAvatar": "Avatarınızı değiştirin",
     "@changeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Şifreleme bozuldu",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -336,159 +87,25 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Sohbet ayrıntıları",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Sohbetler",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Güçlü bir parola seçin",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Arşivi temizle",
     "close": "Kapat",
     "@close": {
         "type": "String",
         "placeholders": {}
-    },
-    "commandHint_ban": "Verilen kullanıcıyı bu odadan yasaklayın",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_html": "HTML biçimli metin gönderin",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Verilen kullanıcıyı bu odaya davet edin",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Verilen odaya katılın",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Verilen kullanıcıyı bu odadan kaldırın",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "commandHint_leave": "Bu odadan ayrılın",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_me": "Kendinizi tanımlayın",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Bu oda için resminizi ayarlayın (mxc-uri ile)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "Bu oda için görünen adınızı ayarlayın",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_op": "Verilen kullanıcının güç seviyesini ayarlayın (öntanımlı: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_plain": "Biçimlendirilmemiş metin gönderin",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "Tepki olarak yanıt gönderin",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Metin gönderin",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "Verilen kullanıcının bu odadaki yasağını kaldırın",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandInvalid": "Komut geçersiz",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandMissing": "{command} bir komut değil.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "compareEmojiMatch": "Lütfen emojileri karşılaştırın",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Lütfen sayıları karşılaştırın",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Sohbeti yapılandır",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kişi gruba davet edildi",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "İçerik, sunucu yöneticilerine bildirildi",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Panoya kopyalandı",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Kopyala",
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "Panoya kopyala",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Mesajın şifresi çözülemedi: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} katılımcı",
     "@countParticipants": {
@@ -504,49 +121,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username} sohbeti oluşturdu",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "createNewSpace": "Yeni alan",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "currentlyActive": "Şu anda etkin",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Koyu",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Bu, kullanıcı hesabınızı devre dışı bırakacak. Bu geri alınamaz! Emin misiniz?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Yeni kullanıcılar içi öntanımlı izin seviyesi",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -570,78 +151,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Doğrudan Sohbetler",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Görünen ad değiştirildi",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Dosyayı indir",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "Düzenle",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "Engellenen sunucuları düzenle",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Görünen adı düzenle",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Oda takma adlarını düzenle",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Oda avatarını düzenle",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "İfade zaten var!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Geçersiz ifade kısa kodu!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "İfade kısa kodu",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Boş sohbet",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "İfade paketini küresel olarak etkinleştir",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "Şifrelemeyi etkinleştir",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Artık şifrelemeyi devre dışı bırakamayacaksınız. Emin misiniz?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -655,34 +171,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Şifreleme etkinleştirilmedi",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} aramayı sonlandırdı",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Bir e-posta adresi girin",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Konum alınırken hata oluştu: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "fontSize": "Yazı tipi boyutu",
     "@fontSize": {
         "type": "String",
@@ -693,23 +181,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Katılmadan",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Davetten",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Grup",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupIsPublic": "Grup herkese açık",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -717,37 +190,6 @@
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupWith": "{displayname} ile grup",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Misafirlere izin verilmiyor",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Misafirler katılabilir",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username}, {targetName} için daveti geri çekti",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Yardım",
     "@help": {
@@ -769,77 +211,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "Bağlantıya tıkladım",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Yanlış parola veya kurtarma anahtarı",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Kişi davet et",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Kişiyi {groupName} grubuna davet et",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Davet edildi",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username}, {targetName} kişisini davet etti",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Sadece davet edilen kullanıcılar",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} sizi BareChat'e davet etti.\n1. barechat.im adresini ziyaret edin ve uygulamayı kurun \n2. Kaydolun veya oturum açın \n3. Davet bağlantısını açın: \n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "yazıyor…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 {username} sohbete katıldı",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Odaya katıl",
     "@joinRoom": {
@@ -858,39 +233,8 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username}, {targetName} kişisini attı ve engelledi",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Sohbetten at",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Son görülen: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Ayrıl",
     "@leave": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "leftTheChat": "Sohbetten ayrıldı",
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -899,32 +243,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "loadCountMoreParticipants": "{count} katılımcı daha yükle",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Yükleniyor… Lütfen bekleyin.",
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "loadMore": "Daha fazla yükle…",
     "@loadMore": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Konum hizmetleri devre dışı. Lütfen konumunuzu paylaşabilmek için etkinleştirin.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "Konum izni reddedildi. Lütfen konumunuzu paylaşabilmek için izin verin.",
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
@@ -932,15 +252,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "{homeserver} üzerinde oturum aç",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Oturumu kapat",
     "@logout": {
@@ -962,26 +273,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Sohbeti sessize al",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Yeni sohbet",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 BareChat'te yeni mesaj",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Yeni doğrulama isteği!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "İleri",
     "@next": {
         "type": "String",
@@ -992,99 +283,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Sunucuyla bağlantı yok",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "İfade bulunamadı. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Şifrelemeyi yalnızca oda artık herkese açık olmadığında etkinleştirebilirsiniz.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Görünüşe göre cihazınızda Firebase Cloud Messaging yok. Buna rağmen bildirim almaya devam etmek için ntfy yüklemenizi öneriyoruz. ntfy veya başka bir Unified Push sağlayıcısı ile anlık bildirimlerinizi güvenli bir şekilde alabilirsiniz. ntfy'ı PlayStore veya F-Droid'den indirebilirsiniz.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} matrix sunucusu değil, onun yerine {server2} kullanılsın mı?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "noPasswordRecoveryDescription": "Henüz parolanızı kurtarmak için bir yol eklemediniz.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "İzin yok",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Oda bulunamadı…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Bildirimler",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} kullanıcı yazıyor…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "obtainingLocation": "Konum alınıyor…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "ok": "Tamam",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Çevrim içi anahtar yedekleme etkinleştirildi",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "Tüh! Maalesef anlık bildirimlerini ayarlarken bir hata oluştu.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Tüh, bir şeyler yanlış gitti…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Mesajları okumak için uygulamayı aç",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Kamerayı aç",
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -1103,63 +308,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "parola veya kurtarma anahtarı",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Parola",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Parola unutuldu",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Parola değiştirildi",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Parola kurtarma",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Sabitle",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Lütfen bir geçiş kodu seçin",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Lütfen e-postadaki bağlantıya tıklayın ve devam edin.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Lütfen parolanızı girin",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Lütfen PIN kodunuzu girin",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Lütfen kullanıcı adınızı girin",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Lütfen web sitesindeki talimatları izleyin ve \"İleri\" düğmesine dokunun.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1178,56 +333,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} bir etkinliği düzenledi",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "Mesajı düzenle",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "Reddet",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} daveti reddetti",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Kaldır",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Diğer tüm aygıtları kaldır",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Sohbet engelini kaldır",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Avatarınızı kaldırın",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Odayı yeni sürümle değiştir",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1238,16 +350,6 @@
     },
     "reportMessage": "Mesajı bildir",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Oda yükseltildi",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Oda sürümü",
-    "@roomVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1271,104 +373,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Bir mesaj gönder",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Metin olarak gönder",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendAudio": "Ses gönder",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Dosya gönder",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Resim gönder",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Mesajları gönder",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Video gönder",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username} bir dosya gönderdi",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} bir ses gönderdi",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username} bir resim gönderdi",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} bir çıkartma gönderdi",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} bir video gönderdi",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} arama bilgilerini gönderdi",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "Ana takma ad olarak ayarla",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setStatus": "Durumu ayarla",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "Ayarlar",
     "@settings": {
         "type": "String",
@@ -1378,15 +382,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username} konumunu paylaştı",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "shareLocation": "Konumu paylaş",
     "@shareLocation": {
@@ -1403,42 +398,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "Alan herkese açık",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Alan adı",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName} bir arama başlattı",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "Durum",
     "@status": {
         "type": "String",
         "placeholders": {}
     },
-    "statusExampleMessage": "Bugün nasılsınız?",
-    "@statusExampleMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "submit": "Gönder",
     "@submit": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWait": "Eşzamanlanıyor… Lütfen bekleyin.",
-    "@synchronizingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -1457,115 +423,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "Çok fazla istek. Lütfen daha sonra tekrar deneyin!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Tekrar göndermeyi deneyin",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username}, {targetName} kişisinin engelini kaldırdı",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Aygıtın Engellemesini Kaldır",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Bilinmeyen aygıt",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Bilinmeyen şifreleme algoritması",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Bilinmeyen etkinlik '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Sohbeti sessizden çıkar",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Sabitlemeyi kaldır",
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} ve {count} diğer kişi yazıyor…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} ve {username2} yazıyor…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} yazıyor…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username} sohbetten ayrıldı",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} bir {type} etkinliği gönderdi",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "verified": "Doğrulandı",
     "@verified": {
@@ -1577,33 +438,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "Başarıyla doğrulandı!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Diğer hesap doğrulanıyor",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "Görüntülü arama",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Sohbet geçmişi görünürlüğü",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Tüm katılımcılar için görünür",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Herkes için görünür",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1612,53 +448,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Ortağın isteği kabul etmesi bekleniyor…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Ortağın emojiyi kabul etmesi bekleniyor…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Ortağın numaraları kabul etmesi bekleniyor…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Uyarı!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Size bir e-posta gönderdik",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Kim hangi eylemi gerçekleştirebilir",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Bu gruba kimler katılabilir",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Bunu neden bildirmek istiyorsunuz?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Bu adresler ile parolanızı kurtarabilirsiniz.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Bir mesaj yaz…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1672,619 +463,50 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Artık bu sohbette katılımcı değilsiniz",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Bu sohbetten engellendiniz",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Ortak anahtarınız",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "scanQrCode": "QR kodunu tarayın",
     "sendOnEnter": "Enter tuşu ile gönder",
-    "bundleName": "Paket adı",
-    "removeFromBundle": "Bu paketten kaldır",
-    "addToBundle": "Pakete ekle",
-    "editBundlesForAccount": "Bu hesap için paketleri düzenle",
     "addAccount": "Hesap ekle",
-    "oneClientLoggedOut": "İstemcilerinizden birinin oturumu kapatıldı",
     "link": "Bağlantı",
     "unverified": "Doğrulanmadı",
-    "repeatPassword": "Parolayı tekrarlayın",
     "messageInfo": "Mesaj bilgileri",
     "time": "Zaman",
     "sender": "Gönderen",
-    "openGallery": "Galeriyi aç",
     "removeFromSpace": "Alandan kaldır",
-    "commandHint_clearcache": "Önbelleği temizleyin",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_dm": "Doğrudan sohbet başlatın\nŞifrelemeyi devre dışı bırakmak için --no-encryption kullanın",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_create": "Boş bir grup sohbeti oluşturun\nŞifrelemeyi devre dışı bırakmak için --no-encryption kullanın",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_discardsession": "Oturumu silin",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
     "markAsRead": "Okundu olarak işaretle",
-    "reportUser": "Kullanıcıyı bildir",
-    "reactedWith": "{sender}, {reaction} ile tepki verdi",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
     "emojis": "Emojiler",
-    "placeCall": "Arama yap",
     "voiceCall": "Sesli arama",
-    "unsupportedAndroidVersion": "Desteklenmeyen Android sürümü",
-    "unsupportedAndroidVersionLong": "Bu özellik daha yeni bir Android sürümü gerektiriyor. Lütfen güncellemelere veya LineageOS desteğine bakın.",
-    "pinMessage": "Odaya sabitle",
-    "confirmEventUnpin": "Etkinliğin sabitlemesini kalıcı olarak kaldırmak istediğinizden emin misiniz?",
-    "videoCallsBetaWarning": "Görüntülü aramaların şu anda beta aşamasında olduğunu lütfen unutmayın. Tüm platformlarda beklendiği gibi veya hiç çalışmayabilirler.",
-    "experimentalVideoCalls": "Deneysel görüntülü aramalar",
-    "youJoinedTheChat": "Sohbete katıldınız",
-    "youAcceptedTheInvitation": "👍 Daveti kabul ettiniz",
-    "youKickedAndBanned": "🙅 {user} kullanıcısını attınız ve yasakladınız",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "{user} kullanıcısının yasağını kaldırdınız",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 {user} kullanıcısını attınız",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youRejectedTheInvitation": "Daveti reddettiniz",
-    "youHaveWithdrawnTheInvitationFor": "{user} için daveti geri çektiniz",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 {user} tarafından davet edildiniz",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 {user} kullanıcısını davet ettiniz",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youBannedUser": "{user} kullanıcısını yasakladınız",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "storeInAppleKeyChain": "Apple KeyChain'de sakla",
     "users": "Kullanıcılar",
-    "storeInAndroidKeystore": "Android KeyStore'da sakla",
-    "storeSecurlyOnThisDevice": "Bu aygıtta güvenli bir şekilde sakla",
-    "countFiles": "{count} dosya",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "dehydrate": "Oturumu dışa aktar ve aygıtı sil",
     "hydrate": "Yedekleme dosyasından geri yükle",
-    "dehydrateWarning": "Bu eylem geri alınamaz. Yedekleme dosyasını güvenli bir şekilde sakladığınızdan emin olun.",
     "user": "Kullanıcı",
     "custom": "Özel",
-    "confirmMatrixId": "Hesabınızı silmek için lütfen Matrix kimliğinizi doğrulayın.",
-    "supposedMxid": "Bu {mxid} olmalıdır",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasgroup": "Grup olarak işaretle",
-    "commandHint_markasdm": "Verilen Matrix kimliği için doğrudan mesaj odası olarak işaretle",
-    "whyIsThisMessageEncrypted": "Bu mesaj neden okunamıyor?",
-    "noKeyForThisMessage": "Bu durum, mesaj siz bu aygıtta hesabınızda oturum açmadan önce gönderildiyse meydana gelebilir.\n\nGönderenin aygıtınızı engellemiş olması veya internet bağlantısında bir sorun olması da mümkündür.\n\nMesajı başka bir oturumda okuyabiliyor musunuz? O zaman mesajı oradan aktarabilirsiniz! Ayarlar > Aygıtlar bölümüne gidin ve aygıtlarınızın birbirini doğruladığından emin olun. Odayı bir sonraki sefer açtığınızda ve her iki oturum da ön planda olduğunda, anahtarlar otomatik olarak iletilecektir.\n\nOturumu kapatırken veya aygıt değiştirirken anahtarları kaybetmek istemiyor musunuz? Ayarlarda sohbet yedeklemesini etkinleştirdiğinizden emin olun.",
-    "screenSharingTitle": "ekran paylaşımı",
-    "foregroundServiceRunning": "Bu bildirim, ön plan hizmeti çalışırken görünür.",
     "newSpace": "Yeni alan",
-    "screenSharingDetail": "Ekranınızı FuffyChat'te paylaşıyorsunuz",
-    "doNotShowAgain": "Tekrar gösterme",
-    "googlyEyesContent": "{senderName} size şaşkın gözler gönderiyor",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_cuddle": "Kucaklama gönder",
-    "commandHint_googly": "Şaşkın gözler gönder",
-    "commandHint_hug": "Sarılma gönder",
-    "cuddleContent": "{senderName} sizi kucaklıyor",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "hugContent": "{senderName} size sarılıyor",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "wasDirectChatDisplayName": "Boş sohbet ({oldDisplayName} idi)",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "newSpaceDescription": "Alanlar, sohbetlerinizi birleştirmenize ve özel veya genel topluluklar oluşturmanıza olanak tanır.",
-    "encryptThisChat": "Bu sohbeti şifrele",
-    "disableEncryptionWarning": "Güvenlik nedeniyle, daha önce etkinleştirildiği bir sohbette şifrelemeyi devre dışı bırakamazsınız.",
-    "sorryThatsNotPossible": "Üzgünüm... bu mümkün değil",
-    "reopenChat": "Sohbeti yeniden aç",
-    "noBackupWarning": "Uyarı! Sohbet yedeklemesini etkinleştirmezseniz, şifrelenen mesajlarınıza erişiminizi kaybedersiniz. Oturumu kapatmadan önce sohbet yedeklemesini etkinleştirmeniz önemle tavsiye edilir.",
-    "noOtherDevicesFound": "Başka aygıt bulunamadı",
-    "fileIsTooBigForServer": "Gönderilemiyor! Sunucu yalnızca {max} değerine kadar olan ekleri destekliyor.",
-    "fileHasBeenSavedAt": "Dosya {path} konumuna kaydedildi",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Son okunan mesaja atla",
     "readUpToHere": "Buraya kadar oku",
     "jump": "Atla",
-    "openLinkInBrowser": "Bağlantıyı tarayıcıda aç",
-    "reportErrorDescription": "😭 Olamaz. Bir şeyler yanlış gitti. İsterseniz bu hatayı geliştiricilere bildirebilirsiniz.",
     "report": "bildir",
-    "notAnImage": "Bir resim dosyası değil.",
-    "importNow": "Şimdi içe aktar",
-    "importEmojis": "İfadeleri İçe Aktar",
-    "importFromZipFile": ".zip dosyasından içe aktar",
-    "exportEmotePack": "İfade paketini .zip olarak dışa aktar",
     "replace": "Değiştir",
     "sendTypingNotifications": "Yazma bildirimleri gönder",
-    "messagesStyle": "Mesajlar:",
-    "createGroup": "Grup oluştur",
-    "shareInviteLink": "Davet bağlantısını paylaş",
-    "setColorTheme": "Renk temasını ayarla:",
-    "tryAgain": "Tekrar deneyin",
-    "redactMessageDescription": "Bu mesaj bu görüşmedeki herkes için düzenlenecek. Bu işlem geri alınamaz.",
-    "optionalRedactReason": "(İsteğe bağlı) Bu mesajı düzenleme nedeni…",
     "invite": "Davet et",
-    "chatPermissions": "Sohbet izinleri",
-    "chatDescription": "Sohbet açıklaması",
-    "noChatDescriptionYet": "Daha sohbet açıklaması oluşturulmadı.",
-    "invalidServerName": "Geçersiz sunucu adı",
-    "redactedBy": "{username} tarafından düzenlendi",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedByBecause": "{username} tarafından \"{reason}\" nedeniyle düzenlendi",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "setChatDescription": "Sohbet açıklamasını ayarla",
-    "chatDescriptionHasBeenChanged": "Sohbet açıklaması değişti",
-    "inviteGroupChat": "📨 Grup sohbetine davet et",
-    "emoteKeyboardNoRecents": "Son kullanılan ifadeler burada görünecek...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invalidInput": "Geçersiz giriş!",
-    "wrongPinEntered": "Yanlış PIN girildi! {seconds} saniye sonra tekrar deneyin...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "banUserDescription": "Kullanıcı sohbetten yasaklanacak ve yasağı kaldırılana kadar sohbete tekrar giremeyecek.",
-    "removeDevicesDescription": "Bu aygıttan çıkış yapacaksınız ve artık mesaj alamayacaksınız.",
-    "unbanUserDescription": "Kullanıcı denerse sohbete tekrar girebilecektir.",
     "pushNotificationsNotAvailable": "Anlık bildirimler kullanılamıyor",
-    "makeAdminDescription": "Bu kullanıcıyı yönetici yaptıktan sonra, sizinle aynı izinlere sahip olacağı için bunu geri alamayabilirsiniz.",
-    "archiveRoomDescription": "Sohbet arşive taşınacak. Diğer kullanıcıları sohbeti terk ettiğinizi görebilecek.",
-    "hasKnocked": "🚪 {user} tıklattı",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "learnMore": "Daha fazla bilgi",
-    "roomUpgradeDescription": "Sohbet daha sonra yeni oda sürümüyle yeniden oluşturulacaktır. Tüm katılımcılara yeni sohbete geçmeleri gerektiği bildirilecektir. Oda sürümleri hakkında daha fazla bilgiyi https://spec.matrix.org/latest/rooms/ adresinde bulabilirsiniz.",
-    "pleaseEnterANumber": "Lütfen 0'dan büyük bir sayı girin",
-    "kickUserDescription": "Kullanıcı sohbetten atılır ancak yasaklanmaz. Herkese açık sohbetlerde kullanıcı istediği zaman yeniden katılabilir.",
-    "createGroupAndInviteUsers": "Bir grup oluşturun ve kullanıcıları davet edin",
-    "groupCanBeFoundViaSearch": "Grup, arama ile bulunabilir",
-    "noUsersFoundWithQuery": "Ne yazık ki \"{query}\" ile kullanıcı bulunamadı. Lütfen bir yazım hatası yapıp yapmadığınızı kontrol edin.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "yourGlobalUserIdIs": "Genel kullanıcı kimliğiniz: ",
-    "groupName": "Grup ismi",
-    "searchChatsRooms": "#sohbetler, @kullanıcılar... için arama yapın",
-    "blockListDescription": "Sizi rahatsız eden kullanıcıları engelleyebilirsiniz. Kişisel engelleme listenizdeki kullanıcılardan herhangi bir mesaj veya oda daveti alamazsınız.",
-    "blockedUsers": "Engellenen kullanıcılar",
     "block": "Engelle",
-    "commandHint_sendraw": "Ham JSON gönder",
-    "wrongRecoveryKey": "Üzgünüm... bu doğru kurtarma anahtarı gibi görünmüyor.",
-    "blockUsername": "Kullanıcı adını görmezden gel",
-    "databaseMigrationTitle": "Veri tabanı iyileştirildi",
-    "databaseMigrationBody": "Lütfen bekleyin. Bu biraz zaman alabilir.",
-    "pleaseEnterYourCurrentPassword": "Lütfen geçerli parolanızı girin",
-    "pleaseChooseAStrongPassword": "Lütfen güçlü bir parola seçin",
-    "addChatOrSubSpace": "Sohbet veya alt alan ekle",
-    "canceledKeyVerification": "{sender} anahtar doğrulamayı iptal etti",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "joinSpace": "Alana katıl",
     "newPassword": "Yeni parola",
-    "sessionLostBody": "Oturumunuz kayboldu. Lütfen bu hatayı {url} adresinde geliştiricilere bildirin. Hata mesajı: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "thisDevice": "Bu aygıt:",
-    "formattedMessagesDescription": "Markdown kullanarak kalın metin gibi zengin mesaj içeriğini görüntüle.",
-    "verifyOtherDevice": "🔐 Diğer aygıtı doğrula",
-    "searchForUsers": "@kullanıcıları ara...",
-    "commandHint_ignore": "Verilen matrix kimliğini görmezden gel",
-    "commandHint_unignore": "Verilen matrix kimliğini görmezden gelmeyi iptal et",
-    "appLockDescription": "Kullanılmadığında PIN kodu ile uygulamayı kilitle",
-    "globalChatId": "Genel sohbet kimliği",
-    "accessAndVisibility": "Erişim ve görünürlük",
-    "accessAndVisibilityDescription": "Bu sohbete kimlerin katılmasına izin verilir ve sohbet nasıl keşfedilebilir.",
     "calls": "Aramalar",
-    "customEmojisAndStickers": "Özel emojiler ve çıkartmalar",
-    "customEmojisAndStickersBody": "Herhangi bir sohbette kullanılabilecek özel emojiler veya çıkartmalar ekleyin veya paylaşın.",
-    "hideRedactedMessages": "Düzenlenen mesajları gizle",
-    "hideRedactedMessagesBody": "Birisi bir mesajı düzenlerse, bu mesaj artık sohbette görünmeyecektir.",
-    "passwordRecoverySettings": "Parola kurtarma ayarları",
     "knock": "Tıklat",
     "knocking": "Tıklat",
-    "usersMustKnock": "Kullanıcılar tıklatmalı",
-    "noOneCanJoin": "Kimse katılamaz",
-    "nothingFound": "Hiçbir şey bulunamadı...",
-    "sendReadReceiptsDescription": "Sohbetteki diğer katılımcılar bir mesajı okuduğunuzu görebilir.",
-    "verifyOtherDeviceDescription": "Başka bir aygıtı doğruladığınızda, bu aygıtlar anahtarları değiş tokuş ederek genel güvenliğinizi artırır. 💪 Bir doğrulama başlattığınızda, her iki aygıttaki uygulamada bir açılır pencere görünecektir. Orada birbirleriyle karşılaştırmanız gereken bir dizi emoji veya sayı göreceksiniz. Doğrulamaya başlamadan önce her iki aygıtın da elinizin altında olması en iyisidir. 🤳",
-    "noDatabaseEncryption": "Veri tabanı şifrelemesi bu platformda desteklenmiyor",
-    "thereAreCountUsersBlocked": "Şu anda {count} engellenen kullanıcı var.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "publicSpaces": "Herkese açık alanlar",
-    "initAppError": "Uygulama başlatılırken bir hata oluştu",
-    "hideInvalidOrUnknownMessageFormats": "Geçersiz veya bilinmeyen mesaj biçimlerini gizle",
-    "chatCanBeDiscoveredViaSearchOnServer": "Sohbet {server} üzerinde aranarak keşfedilebilir",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "leaveEmptyToClearStatus": "Durumunuzu temizlemek için boş bırakın.",
     "select": "Seç",
-    "passwordsDoNotMatch": "Parolalar eşleşmiyor",
-    "passwordIsWrong": "Girdiğiniz parola yanlış",
-    "publicChatAddresses": "Herkese açık sohbet adresleri",
-    "createNewAddress": "Yeni adres oluştur",
-    "acceptedKeyVerification": "{sender} anahtar doğrulamayı kabul etti",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Uygulama şimdi oturumunuzu yedekten geri yüklemeye çalışıyor. Lütfen bu hatayı {url} adresinde geliştiricilere bildirin. Hata mesajı: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Okundu bilgisi gönder",
-    "completedKeyVerification": "{sender} anahtar doğrulamayı tamamladı",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "sendTypingNotificationsDescription": "Sohbetteki diğer katılımcılar yeni bir mesaj yazdığınızı görebilir.",
-    "isReadyForKeyVerification": "{sender} anahtar doğrulama için hazır",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "formattedMessages": "Biçimlendirilen mesajlar",
-    "requestedKeyVerification": "{sender} anahtar doğrulama istedi",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "verifyOtherUser": "🔐 Diğer kullanıcıyı doğrula",
-    "startedKeyVerification": "{sender} anahtar doğrulama başlattı",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "discover": "Keşfet",
-    "incomingMessages": "Gelen mesajlar",
-    "verifyOtherUserDescription": "Başka bir kullanıcıyı doğrularsanız, gerçekten kime yazdığınızı bildiğinizden emin olabilirsiniz. 💪\n\nBir doğrulama başlattığınızda, siz ve diğer kullanıcı uygulamada bir açılır pencere görecektir. Orada birbirinizle karşılaştırmanız gereken bir dizi emoji veya sayı göreceksiniz.\n\nBunu yapmanın en iyi yolu buluşmak veya bir görüntülü arama başlatmaktır. 👭",
     "stickers": "Çıkartmalar",
-    "unreadChatsInApp": "{appname}: {unread} okunmayan sohbet",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "searchIn": "\"{chat}\" sohbeti içinde ara...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "searchMore": "Daha fazla ara...",
     "gallery": "Galeri",
     "files": "Dosyalar",
-    "swipeRightToLeftToReply": "Yanıtlamak için sağdan sola kaydır",
-    "noMoreChatsFound": "Başka sohbet bulunamadı...",
-    "goToSpace": "Alana git: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
     "unread": "Okunmadı",
-    "markAsUnread": "Okunmadı olarak işaretle",
     "space": "Alan",
-    "inviteOtherUsers": "Diğer kullanıcıları bu sohbete davet et",
-    "changeTheChatPermissions": "Sohbet izinlerini değiştir",
-    "changeTheCanonicalRoomAlias": "Ana herkese açık sohbet adresini değiştir",
-    "sendRoomNotifications": "@oda bildirimleri gönder",
-    "changeTheDescriptionOfTheGroup": "Sohbetin açıklamasını değiştir",
-    "userLevel": "{level} - Kullanıcı",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - Moderatör",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Yönetici",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "Genel sohbet ayarlarını değiştir",
-    "changeTheVisibilityOfChatHistory": "Sohbet geçmişinin görünürlüğünü değiştir",
-    "chatPermissionsDescription": "Bu sohbette belirli eylemler için hangi güç düzeyinin gerekli olduğunu tanımlayın. 0, 50 ve 100 güç düzeyleri genellikle kullanıcıları, moderatörleri ve yöneticileri temsil eder, ancak herhangi bir derecelendirme mümkündür.",
-    "changelog": "Değişiklik günlüğü",
-    "updateInstalled": "🎉 Güncelleme {version} kuruldu!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "sendCanceled": "Gönderme iptal edildi",
-    "noChatsFoundHere": "Burada henüz sohbet bulunamadı. Aşağıdaki düğmeyi kullanarak biriyle yeni bir sohbet başlatın. ⤵️",
-    "loginWithMatrixId": "Matrix kimliği ile oturum aç",
-    "doesNotSeemToBeAValidHomeserver": "Uyumlu bir ana sunucu gibi görünmüyor. Yanlış URL mi?",
-    "calculatingFileSize": "Dosya boyutu hesaplanıyor...",
-    "sendingAttachment": "Ek gönderiliyor...",
-    "oneOfYourDevicesIsNotVerified": "Aygıtlarınızdan biri doğrulanmadı",
-    "noticeChatBackupDeviceVerification": "Not: Tüm aygıtlarınızı sohbet yedeklemesine bağladığınızda, otomatik olarak doğrulanırlar.",
     "blur": "Blur:",
     "opacity": "Şeffaflık:",
-    "setWallpaper": "Duvar kağıdı seç",
-    "manageAccount": "Hesabı yönet",
-    "noContactInformationProvided": "Sunucu geçerli bir iletişim bilgisi sunmadı",
-    "contactServerAdmin": "Sunucu yöneticisiyle iletişime geçin",
-    "contactServerSecurity": "Sunucu güvenliğiyle iletişime geçin",
-    "supportPage": "Destek sayfası",
     "name": "İsim",
     "version": "Versiyon",
-    "serverInformation": "Sunucu bilgisi:",
     "website": "Web sitesi",
     "compress": "Sıkıştırma",
-    "boldText": "Kalın metin",
-    "italicText": "İtalik metin",
     "strikeThrough": "Üstü çizili",
-    "pleaseFillOut": "Lütfen doldurun",
-    "aboutHomeserver": "{homeserver} Hakkında",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "invalidUrl": "Geçersiz url",
-    "addLink": "Link ekle",
-    "unableToJoinChat": "Sohbete girilemiyor. Belki başka birileri konuşmayı kapatmış olabilir.",
     "continueText": "Devam et",
-    "sendImages": "{count} görsel gönder",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "commandHint_roomupgrade": "Bu odayı belirtilen oda sürümüne yükseltin",
-    "checkList": "Kontrol listesi",
-    "countInvited": "{count} davet edildi",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "synchronizingPleaseWaitCounter": " Senkronize ediliyor… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
     "@countReplies": {
         "type": "int",
         "placeholders": {
@@ -2301,73 +523,14 @@
             }
         }
     },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
     },
     "@countVotes": {
         "type": "int",
         "placeholders": {
             "count": {
                 "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
             }
         }
     },
@@ -2388,27 +551,17 @@
     "accessibilityLabel": "Erişilebilirlik",
     "addARoom": "Bir oda ekle",
     "addAStickerPackTooltip": "Bir çıkartma paketi ekle",
-    "addAnswerOption": "Cevap seçeneği ekle",
     "addAnyway": "Yine de ekle",
     "addCaptionSpoilerHint": "Bir açıklama ekleyin... Spoiler için metni ||çift çubuklar|| içine alın",
     "addRoomToSpaceTooltip": "Bu alana bir oda ekle",
     "addRoomsToSpaceToSeeThemHere": "Burada görmek için bu alana odalar ekleyin.",
-    "addTag": "Etiket ekle",
     "addViewer": "İzleyici Ekle",
     "addedToSpace": "{name} alana eklendi",
     "addedUser": "{userId} eklendi",
     "adjustMessageTextSizeTooltip": "Mesaj metni boyutunu ayarlayın",
-    "advancedConfigs": "Gelişmiş Yapılandırmalar",
-    "advancedConfigurations": "Gelişmiş yapılandırmalar",
-    "allDevices": "Tüm aygıtlar",
     "allRoomsAlreadyJoined": "Tüm odalara zaten katılındı",
-    "allowMultipleAnswers": "Birden fazla cevaba izin ver",
     "alwaysDarkTheme": "Her zaman koyu tema",
     "alwaysLightTheme": "Her zaman açık tema",
-    "answerOption": "Cevap seçeneği",
-    "answersVisible": "Cevaplar görünür",
-    "answersWillBeVisibleWhenPollHasEnded": "Anket sona erdiğinde cevaplar görünür olacak",
-    "appDescription": "Merkezi olmayan [matrix] ağı üzerinden herkes için kolay ve erişilebilir bir şekilde şifreli iletişim kurun.",
     "appLockAccountPasswordLabel": "Hesap parolası",
     "appLockBiometricReason": "BareChat'in kilidini aç",
     "appLockCheckPinError": "PIN'inizi şu anda kontrol edemedik. Tekrar deneyin veya aşağıdaki \"PIN'i mi unuttunuz?\" seçeneğine dokunun.",
@@ -2431,11 +584,8 @@
     "appLockWrongPin": "Yanlış PIN. Tekrar deneyin.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Uygulama Ayarları",
-    "appSubtitle": "Güvenli [matrix] İletişimi",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Uygulama sürümü",
-    "appWantsToUseForLogin": "Oturum açmak için '{server}' kullanılsın",
-    "appWantsToUseForLoginDescription": "Böylece uygulamanın ve web sitesinin sizin hakkınızda bilgi paylaşmasına izin veriyorsunuz.",
     "appearanceLabel": "Görünüm",
     "applyCropAndSend": "Kırpmayı uygula ve gönder",
     "approve": "Onayla",
@@ -2447,7 +597,6 @@
     "autoplayPlaysMediaWithoutTapping": "Otomatik oynatma, dokunmadan medyayı oynatır.",
     "autoplayStatus": "Otomatik oynatma: {status}",
     "back": "Geri",
-    "backToMainChat": "Ana sohbete dön",
     "backgroundTintSubtitle": "Arka plan tonu",
     "backupActiveTooltip": "Yedekleme etkin",
     "backupAppliesThisAccountNote": "Yedekleme yalnızca bu hesap için geçerlidir — diğer hesaplar kendi yedeklemelerini korur.",
@@ -2587,9 +736,7 @@
     "backupWordCount": "{count, plural, one {{count} kelime} other {{count} kelime}}",
     "backupWordsInKeyTooltip": "Anahtarınızdaki kelimeler",
     "backupYourRecoveryKeyTitle": "Kurtarma anahtarınız",
-    "baseUrl": "Temel URL",
     "basedOnFluffyChat": "FluffyChat temel alınarak",
-    "biometricsDescription": "Biyometrik kimlik doğrulama ile uygulamanın kilidini yüzünüzle veya parmak izinizle açabilirsiniz. Yetenekler aygıtınıza bağlıdır.",
     "bridgeNameBridgedAccount": "{bridge} köprülü hesap",
     "bridgedAccountAddAnywayMessage": "{userId} bir kişi değil, {bridge} köprülü bir hesaba benziyor. Yine de bir hikaye izleyicisi olarak eklensin mi?",
     "bridgedAccountTitle": "Köprülü hesap",
@@ -2613,7 +760,6 @@
     "bugReportTitleFieldHint": "Sorunun kısa özeti",
     "bugReportTitleFieldLabel": "Başlık",
     "bugReportVersionAndPlatform": "Uygulama sürümü {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Bu derleme, Firebase bulut mesajlaşmasını desteklemiyor.",
     "calculatingEllipsis": "Hesaplanıyor…",
     "callScreenAcceptCall": "Aramayı kabul et",
     "callScreenCallDuration": "Arama süresi: {duration}",
@@ -2632,25 +778,19 @@
     "changeMedia": "Medyayı değiştir",
     "changeStickerSizeInSettings": "Çıkartma boyutunu Ayarlar → Sohbet bölümünden değiştirebilirsiniz.",
     "changeWallpaper": "Duvar kağıdını değiştir",
-    "changedTheChatDescription": "{username} sohbet açıklamasını değiştirdi",
-    "changedTheChatName": "{username} sohbet adını değiştirdi",
     "changesApplyImmediately": "Değişiklikler hemen uygulanır.",
     "changesApplyToActiveAccountOnly": "Değişiklikler yalnızca etkin hesap için geçerlidir",
     "chatBackgroundColorSemanticsLabel": "Sohbet arka plan rengi {hex}",
     "chatBackgroundColorTooltip": "Sohbet arka planı: #{hex}",
     "chatBackgroundTintExplanation": "Sohbet arka planı, baloncukların arkasındaki mesaj alanını renklendirir.",
     "chatBackgroundTitle": "Sohbet arka planı",
-    "chatListAddAccountsHint": "Ayarlarda hesap ekleyin",
     "chatListAllCaughtUp": "Her şeye ulaşıldı",
     "chatListAllMarkedAsRead": "Tümü okundu olarak işaretlendi",
     "chatListArchivedBadge": "Arşivlendi",
     "chatListArchivedTooltip": "Sohbet arşivlendi",
     "chatListBrowseRoomsMenuItem": "Odalara Göz At",
-    "chatListClearFiltersTooltip": "Filtreleri temizle",
-    "chatListFavouritesPinnedHint": "Favoriler en üste sabitlenir",
     "chatListFavouriteTooltip": "Favori",
     "chatListHideEmptyLabel": "Boşları gizle",
-    "chatListHideEmptyTooltip": "Sessiz boş alanları gizle",
     "chatListInvitesAttentionHint": "Davetler ilginizi bekliyor",
     "chatListInvitesWaitingTooltip": "Cevabınızı bekleyen odalar",
     "chatListJoinRoomButton": "Bir Odaya Katıl",
@@ -2660,7 +800,6 @@
     "chatListLastSuccessfulSyncTooltip": "Son başarılı senkronizasyon",
     "chatListLowPrioritySubtitle": "\"Düşük öncelikleri gizle\" açıkken bu odayı gizle",
     "chatListManualOrderLabel": "Manuel sıralama",
-    "chatListManualOrderTooltip": "Özel bir sıralama ayarlamak için odaları sürükleyin",
     "chatListMarkedUnreadTooltip": "Okunmadı olarak işaretlendi",
     "chatListMentionedTooltip": "Bahsedildiniz",
     "chatListMentionsHighlightedHint": "Bahsetmeler vurgulanır",
@@ -2701,13 +840,9 @@
     "chatListSyncNowMenuItem": "Şimdi senkronize et",
     "chatListTryDifferentSearchHint": "Farklı bir arama deneyin veya filtrelerinizi kontrol edin.",
     "chatListTypeNameHint": "Aramak için bir ad veya Matrix ID yazın",
-    "chatListUnreadFirstHint": "Önce okunmayanlar",
-    "chatListUnreadMarkedBelowHint": "Okunmayan sohbetler aşağıda işaretlenir.",
     "chatListUnreadMessagesTooltip": "Okunmayan mesajlar",
-    "chatListUnreadRoomsCountTooltip": "Okunmayan oda sayısı",
     "chatListUseMatrixIdDirectly": "Bu Matrix ID'yi doğrudan kullan",
     "chatListYourConversationsTooltip": "Sohbetleriniz",
-    "chatSearchedUntil": "Sohbet {time} tarihine kadar arandı",
     "chatViewAddAnswer": "Cevap ekle",
     "chatViewAddAtLeast2Answers": "En az 2 cevap seçeneği ekleyin",
     "chatViewAddToFavourites": "Favorilere ekle",
@@ -2721,7 +856,6 @@
     "chatViewCannotBeUndone": "Bu geri alınamaz.",
     "chatViewCharacterLimitReached": "Karakter sınırına ulaşıldı",
     "chatViewCharsCount": "{count} karakter",
-    "chatViewClearUnreadMarkTooltip": "Okunmadı işaretini temizle",
     "chatViewCmdAliasDesc": "Bir komut takma adı oluştur",
     "chatViewCmdBanDesc": "Bir kullanıcıyı yasakla",
     "chatViewCmdForgetDesc": "Bu odadan ayrıl ve unut",
@@ -2744,9 +878,6 @@
     "chatViewCompactModeOff": "Kompakt mod kapalı",
     "chatViewCompactModeOn": "Kompakt mod açık",
     "chatViewCompactSpacingItem": "Kompakt mesaj aralığı",
-    "chatViewCompressAndSend": "Sıkıştır ve gönder",
-    "chatViewCompressImagesBody": "{count} görsel seçtiniz. Sıkıştırma, daha hızlı yükleme için dosya boyutlarını azaltır — aygıtınızdaki orijinaller değişmeden kalır.",
-    "chatViewCompressImagesTitle": "Görseller sıkıştırılsın mı?",
     "chatViewConfigureRoomTooltip": "Bu odayı yapılandır",
     "chatViewContentJsonLabel": "İçerik (JSON nesnesi)",
     "chatViewContentMustBeJsonObject": "İçerik bir JSON nesnesi olmalıdır",
@@ -2766,7 +897,6 @@
     "chatViewCouldNotExportContact": "Bu kişi dışa aktarılamadı",
     "chatViewCouldNotOpenJitsi": "Jitsi açılamadı",
     "chatViewCreatePollTitle": "Anket oluştur",
-    "chatViewCryptoNotE2ee": "uçtan uca şifreli değil",
     "chatViewCustomStateEventDesc": "Gelişmiş/geliştirici özelliği. Bu odaya ham bir Matrix durum olayı gönderir — diğer istemciler de bunu alır. Bu odada yeterli yetki düzeyi gerektirir.",
     "chatViewCustomStateEventSent": "Özel durum olayı gönderildi",
     "chatViewCustomStateEventTooltip": "Gelişmiş: bu odaya özel bir Matrix durum olayı gönderin",
@@ -2785,13 +915,11 @@
     "chatViewEditingCaption": "Açıklama düzenleniyor",
     "chatViewEditingLabel": "Düzenleniyor",
     "chatViewEmptyRoomShapeGroup": "Bu odada {count, plural, =1{1 üye} other{{count} üye}} var",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Göndermek için Enter",
     "chatViewEventCopied": "Olay kopyalandı",
     "chatViewEventIdCopied": "Olay ID'si kopyalandı",
     "chatViewEventTypeLabel": "Olay türü",
     "chatViewEventTypeRequired": "Olay türü gereklidir",
-    "chatViewExitSelectionTooltip": "Seçimden çık (Esc)",
     "chatViewExpandHeaderTooltip": "Başlığı genişlet (Ctrl+H)",
     "chatViewExportChatHint": "Sohbeti dışa aktarmak için Ctrl+Shift+E",
     "chatViewExportChatItem": "Sohbeti dışa aktar",
@@ -2814,12 +942,9 @@
     "chatViewInviteSomeoneToJoin": "Katılması için birini davet et",
     "chatViewInvitedUser": "{user} davet edildi",
     "chatViewJoinedRoom": "{roomIdOrAlias} odasına katıldınız",
-    "chatViewJoiningEllipsis": "Katılınıyor…",
     "chatViewJumpFirstMessageOfDayTooltip": "{day} tarihinin ilk mesajına gitmek için dokunun",
     "chatViewJumpFirstMessageTodayTooltip": "Bugünün ilk mesajına gitmek için dokunun · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "İlk okunmayana git · Ctrl+Shift+G sonraki okunmayan · Ctrl+Alt+Shift+G önceki okunmayan",
-    "chatViewJumpFirstUnreadTooltip": "İlk okunmayana git (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "En son etkin odaya git · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "En sona git (Ctrl+End)",
     "chatViewKickUserTitle": "Kullanıcıyı at",
     "chatViewKickedUser": "{user} atıldı",
@@ -2841,23 +966,16 @@
     "chatViewLabelLiveLocation": "Canlı konum",
     "chatViewLabelStopSharing": "Paylaşımı durdur",
     "chatViewLabelUploadFailed": "Yükleme başarısız oldu",
-    "chatViewLastActivityDays": "Son etkinlik · {count, plural, =1{1 gün} other{{count} gün}} önce",
-    "chatViewLastActivityHours": "Son etkinlik · {count, plural, =1{1 sa} other{{count} sa}} önce",
-    "chatViewLastActivityJustNow": "Son etkinlik az önce",
-    "chatViewLastActivityMinutes": "Son etkinlik · {count, plural, =1{1 dk} other{{count} dk}} önce",
     "chatViewLatitudeLabel": "Enlem",
     "chatViewLeaveRoomTitle": "Odadan Ayrıl",
-    "chatViewLeftRoomLabel": "Odadan ayrıldı",
     "chatViewLeftRoomRejoinToSendMessages": "Bu odadan ayrıldınız — mesaj göndermek için yeniden katılın",
     "chatViewLeftRoomRejoinToSendTooltip": "Bu odadan ayrıldınız — göndermek için yeniden katılın",
-    "chatViewLeftRoomTooltip": "Bu odadan ayrıldınız",
     "chatViewLiveLocationDisclosure": "Bu, paylaşımı durdurana veya süre bitene kadar tam koordinatlarınızı bu odada normal mesajlar olarak tekrar tekrar paylaşır — buradaki herkes tarafından görülebilir ve ev sunucusunda saklanır. Paylaşılan bir konumu daha sonra açmak, haritayı göstermek için koordinatları OpenStreetMap'e (bir üçüncü taraf hizmeti) gönderir.",
     "chatViewLoadEarlier": "Daha önceki mesajları yükle",
     "chatViewLoadMoreHistoryTooltip": "Daha fazla geçmiş yükle",
     "chatViewLoadingEarlier": "Daha önceki mesajlar yükleniyor…",
     "chatViewLongitudeLabel": "Boylam",
     "chatViewManage": "Yönet",
-    "chatViewManuallyMarkedUnreadTooltip": "Manuel olarak okunmadı işaretlendi · temizlemek için dokunun",
     "chatViewMarkAllReadTooltip": "Tümünü okundu olarak işaretle",
     "chatViewMarkUnreadCtrlItem": "Okunmadı olarak işaretle (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Okundu olarak işaretlendi",
@@ -2877,8 +995,6 @@
     "chatViewMentionsOnlyItem": "Yalnızca bahsetmeler",
     "chatViewMentionsOnlyOff": "Yalnızca bahsetmeler kapalı",
     "chatViewMentionsOnlyOn": "Yalnızca bahsetmeler açık",
-    "chatViewMentionsSearchLabel": "{count} bahsetme — sizden bahseden mesajları arayın",
-    "chatViewMentionsSearchTooltip": "Sizden bahseden mesajları ara",
     "chatViewMessageBeingSentTooltip": "Mesajınız gönderiliyor",
     "chatViewMessageCopied": "Mesaj kopyalandı",
     "chatViewMessageLengthTooltip": "Mesaj uzunluğu",
@@ -2886,25 +1002,16 @@
     "chatViewMessageSent": "Mesaj gönderildi",
     "chatViewMessageVeryLong": "Mesaj çok uzun",
     "chatViewMessageWillSend": "Mesaj {time} tarihinde gönderilecek",
-    "chatViewMessagesInRoom": "{count, plural, =1{Bu odada 1 mesaj} other{Bu odada {count} mesaj}}",
     "chatViewMessagesLoadAutomatically": "Kaydırdıkça mesajlar otomatik olarak yüklenir",
-    "chatViewMessagesTodayHint": "{count, plural, =1{Bugün 1 mesaj} other{Bugün {count} mesaj}} · Bir mesaj yazın veya komutlar için /",
-    "chatViewMessagesYesterday": "{count, plural, =1{Dün 1 mesaj} other{Dün {count} mesaj}}",
     "chatViewMostActivePrefix": "En etkin: {parts}",
-    "chatViewMostReactionsOn": "· en çok {who} üzerinde ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 msj} other{{count} msj}}",
     "chatViewMuteItem": "Sustur (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Bu odayı sustur",
-    "chatViewMutedLabel": "Susturuldu — sesi açmak için dokunun",
-    "chatViewMutedTooltip": "Susturuldu · sesi açmak için dokunun (Ctrl+Shift+M)",
     "chatViewNewBadge": "Yeni",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 yeni mesaj} other{{count} yeni mesaj}}",
-    "chatViewNewerRoomHint": "{name} adlı odada daha yeni etkinlik var · gitmek için dokunun · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "En yeni (Ctrl+End)",
     "chatViewNewestTooltipBase": "En yeniye dön · En sona git (Ctrl+End) · Oda: {room}",
     "chatViewNewestTooltipSuffix": " · en yeni: {sender}",
     "chatViewNextMatchTooltip": "Sonraki eşleşme",
-    "chatViewNextUnreadTooltip": "Sonraki okunmayan (Ctrl+Shift+G)",
     "chatViewNickSet": "Takma ad {nick} olarak ayarlandı",
     "chatViewNoAliasesDefined": "Tanımlı takma ad yok. Kullanım: /alias ad komut",
     "chatViewNoMatches": "Eşleşme yok",
@@ -2923,8 +1030,6 @@
     "chatViewOpenedNewestRoom": "En yeni oda açıldı: {name}",
     "chatViewOpenedPrivateChat": "Özel sohbet açıldı",
     "chatViewOpeningContactCard": "İçe aktarma için kişi kartı açılıyor…",
-    "chatViewOpeningMarksReadTooltip": "Bu sohbeti açmak onu okundu olarak işaretler ({count} okunmadı)",
-    "chatViewOrTryRoomDirectory": "Veya oda dizinini deneyin",
     "chatViewPeopleInRoomTooltip": "Bu odadaki kişiler",
     "chatViewPermalinkCopied": "Kalıcı bağlantı kopyalandı",
     "chatViewPhotosCount": "{count, plural, =1{1 fotoğraf} other{{count} fotoğraf}}",
@@ -2934,22 +1039,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 sabitlenmiş mesaj} other{{count} sabitlenmiş mesaj}}",
     "chatViewPinnedMessagesTitle": "Sabitlenmiş mesajlar",
     "chatViewPreviousMatchTooltip": "Önceki eşleşme",
-    "chatViewPrivateChatTooltip": "Özel sohbet",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Soru",
     "chatViewQuestionRequired": "Soru gereklidir",
     "chatViewQuoteSelectedTooltip": "Seçileni alıntıla",
     "chatViewQuoteSet": "Alıntı ayarlandı",
     "chatViewReactionsCount": "{count, plural, =1{1 tepki} other{{count} tepki}}",
-    "chatViewReactionsLabel": "{summary} — en çok tepki alan mesaja gitmek için dokunun",
-    "chatViewReactionsTooltip": "Yüklenen zaman çizelgesindeki tepkiler · en çok tepki alan mesaja gitmek için dokunun",
     "chatViewReadReceiptsOff": "Okundu bilgisi kapalı",
     "chatViewReadReceiptsOn": "Okundu bilgisi açık",
     "chatViewReadUpToHereLabel": "Buraya kadar okudunuz — ilk okunmayana git",
     "chatViewReadUpToHereTooltip": "Buraya kadar okudunuz",
     "chatViewRecordingStatus": "Kaydediliyor · {label} · göndermek için mikrofonu bırakın",
     "chatViewRecordingVoiceMessageTooltip": "Sesli mesaj kaydediliyor",
-    "chatViewRefreshMessagesTooltip": "Mesajları yenile (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Odaya yeniden katıl",
     "chatViewRejoinedRoom": "Odaya yeniden katılındı",
     "chatViewRejoiningRoomEllipsis": "Odaya yeniden katılınıyor…",
@@ -2976,7 +1077,6 @@
     "chatViewRoomPrefixed": "Oda: {name}",
     "chatViewRoomRenamed": "Oda yeniden adlandırıldı",
     "chatViewRoomSettingsLabel": "Oda ayarları: {name}",
-    "chatViewRoomSettingsTooltip": "Oda ayarlarına git\nOda ID: {roomId}",
     "chatViewRoomTopicLabel": "Oda konusu: {topic} — tam konuyu görmek için dokunun",
     "chatViewRoomUnmuted": "Odanın sesi açıldı",
     "chatViewSaveToContacts": "Kişilere Kaydet",
@@ -2985,7 +1085,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 mesaj daha sonra gönderilmek üzere zamanlandı} other{{count} mesaj daha sonra gönderilmek üzere zamanlandı}}",
     "chatViewScheduledMessagesTitle": "Zamanlanmış mesajlar",
     "chatViewScrollDownForNewer": "Daha yeni mesajlar için aşağı kaydırın",
-    "chatViewScrollNewLoaded": "● {count} yeni · {total} yüklendi",
     "chatViewScrollNewOnly": "● yeni",
     "chatViewScrollPercent": "▲ %{percent}",
     "chatViewSearchCleared": "Arama temizlendi",
@@ -2995,7 +1094,6 @@
     "chatViewSearchMessagesTooltip2": "Mesajları ara",
     "chatViewSearchResultBadge": "Arama sonucu",
     "chatViewSearchThisChatTooltip": "Bu sohbette ara",
-    "chatViewSearchingLabel": "Aranıyor",
     "chatViewSearchingLoadedCount": "Yüklenen {count} mesajda aranıyor.",
     "chatViewSearchingMatchOf": "{total} eşleşmenin {index}. si aranıyor",
     "chatViewSelectMessagesTooltip": "Mesajları seç",
@@ -3005,7 +1103,6 @@
     "chatViewSendLaterPickTime": "Daha sonra gönder — bir zaman seçin",
     "chatViewSendMessageTooltip": "Mesaj gönder",
     "chatViewSendMessagesTo": "{count, plural, =1{\"{name}\" kişisine 1 mesaj gönderilsin mi?} other{\"{name}\" kişisine {count} mesaj gönderilsin mi?}}",
-    "chatViewSendOriginal": "Orijinali gönder",
     "chatViewSendingDisabledOffline": "Gönderme devre dışı · çevrimdışı",
     "chatViewSendingEllipsis": "Gönderiliyor…",
     "chatViewSendsAt": "{time} tarihinde gönderilir",
@@ -3041,7 +1138,6 @@
     "chatViewShortcutPreviousMention": "Sizden bahseden önceki mesaj",
     "chatViewShortcutPreviousUnread": "Önceki okunmayan",
     "chatViewShortcutRejoinLeftRoom": "Ayrılınan bir odaya yeniden katıl",
-    "chatViewShortcutReloadMessages": "Mesajları yeniden yükle",
     "chatViewShortcutReplyNewest": "En yeni mesajı yanıtla",
     "chatViewShortcutSearchChat": "Bu sohbette ara",
     "chatViewShortcutSelectAll": "Tüm mesajları seç",
@@ -3057,8 +1153,6 @@
     "chatViewShowUnencryptedWarningItem": "Şifresiz uyarısını göster",
     "chatViewSlashCommandsHint": "Slash komutları: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Slash Komutları",
-    "chatViewSomeone": "birisi",
-    "chatViewSpaceChatTooltip": "Bu, bir üye odası değil, bir alanın kendi sohbetidir",
     "chatViewSpacesTooltip": "Alanlar",
     "chatViewStartGroupVideoCallTitle": "Grup görüntülü araması başlatılsın mı?",
     "chatViewStartVideoCallMessage": "Oda üyeleriyle görüntülü arama başlatılsın mı?",
@@ -3070,18 +1164,14 @@
     "chatViewSyncedJustNow": "Az önce senkronize edildi",
     "chatViewTapToSelectHint": "Seçmek için mesajlara dokunun. Eylem için araç çubuğunu kullanın.",
     "chatViewTapToViewFullTopic": "Tam konuyu görüntülemek için dokunun",
-    "chatViewTimeSinceNewestTooltip": "En yeni mesajdan bu yana geçen süre",
     "chatViewTimestampsAlwaysShown": "Zaman damgaları her zaman gösterilir",
     "chatViewTimestampsHiddenUntilTapped": "Dokunulana kadar zaman damgaları gizlenir",
     "chatViewTombstoneFallback": "Bu oda yeni bir odayla değiştirildi.",
     "chatViewTombstoneTooltip": "Bu oda yeni bir sürüme yükseltildi",
-    "chatViewTopSendersLabel": "{summary} — en çok gönderen kişinin en yeni mesajına gitmek için dokunun",
-    "chatViewTopSendersTooltip": "Yüklenen mesajlar arasındaki en çok gönderenler · en etkin gönderenin en yeni mesajına gitmek için dokunun (veya Ctrl+Shift+Y)",
     "chatViewTopicCopied": "Konu kopyalandı",
     "chatViewTopicUpdated": "Konu güncellendi",
     "chatViewTryFewerWords": "Daha az veya farklı kelimeler deneyin.",
     "chatViewTypeMessageBelowHint": "Aşağıya bir mesaj yazın · aramak için Ctrl+F",
-    "chatViewTypeMessageOrCommandHint": "Bir mesaj yazın veya komutlar için /",
     "chatViewTypeMessageTooltip": "Bir mesaj yazın",
     "chatViewTypingEllipsis": "Yazıyor…",
     "chatViewTypingIndicator": "{names} yazıyor",
@@ -3097,8 +1187,6 @@
     "chatViewUnmuteItem": "Sesi Aç",
     "chatViewUnpinned": "Sabitleme kaldırıldı",
     "chatViewUnreadCountSuffix": " · {count} okunmadı",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 okunmayan mesaj} other{{count} okunmayan mesaj}} --",
-    "chatViewUnreadFlagCleared": "Okunmadı işareti temizlendi",
     "chatViewUnreadMatchesHint": "{total} eşleşmenin {unread} tanesi okunmadı · ilk okunmayan: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Aşağıda okunmayan mesajlar var",
     "chatViewUnsupportedMessageType": "Desteklenmeyen mesaj türü",
@@ -3112,7 +1200,6 @@
     "chatViewViewPinnedMessagesTooltip": "Sabitlenmiş mesajları görüntüle (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Kaynağı görüntüle",
     "chatViewVoiceNotSupported": "Bu platformda ses kaydı desteklenmiyor",
-    "cameraNotSupportedOnThisPlatform": "Bu platformda kamera desteklenmiyor",
     "cameraCaptureFailed": "Kamera açılamadı",
     "chatViewVoicesCount": "{count, plural, =1{1 ses} other{{count} ses}}",
     "chatWallpaperTitle": "Sohbet duvar kağıdı",
@@ -3135,7 +1222,6 @@
     "clearSavedStickersTooltip": "Kaydedilen çıkartmaları temizle",
     "clearSearch": "Aramayı temizle",
     "clearedMediaCache": "{size} önbelleğe alınmış medya temizlendi.",
-    "clientWellKnownInformation": "İstemci Well-Known Bilgisi:",
     "colorAmber": "Kehribar",
     "colorBlue": "Mavi",
     "colorCyan": "Camgöbeği",
@@ -3146,41 +1232,25 @@
     "colorPurple": "Mor",
     "colorRed": "Kırmızı",
     "colorTeal": "Deniz mavisi",
-    "commandHint_logout": "Mevcut aygıtınızın oturumunu kapatın",
-    "commandHint_logoutall": "Tüm etkin aygıtların oturumunu kapatın",
     "compactModeLabel": "Kompakt mod",
-    "contentNotificationSettings": "İçerik bildirim ayarları",
-    "couldNotBeSent": "Gönderilemedi",
     "couldNotPrepareStoryRoom": "Hikaye odanız hazırlanamadı",
     "couldNotReadSelectedFile": "Seçilen dosya okunamadı",
-    "countChats": "{chats} sohbet",
     "countReplies": "{count, plural, =1{Bir yanıt} other{{count} yanıt}}",
-    "countUnverifiedDevices": "Sohbette {count} doğrulanmamış aygıt.",
     "countVotes": "{count, plural, =1{Bir oy} other{{count} oy}}",
-    "createNewAccount": "Yeni hesap oluştur",
-    "createNewChat": "Yeni sohbet oluştur",
     "createNewRoomInSpaceTooltip": "Bu alanda yeni bir oda oluştur",
-    "createNewTag": "Yeni etiket oluştur",
-    "createSticker": "Çıkartma veya emoji oluştur",
     "createSubSpaceTooltip": "Bir alt alan oluştur",
     "crop": "Kırp",
-    "crossVerifiedDevices": "Çapraz doğrulanmış aygıtlar",
-    "crossVerifiedDevicesIfEnabled": "Etkinleştirilirse çapraz doğrulanmış aygıtlar",
     "customImageSet": "Özel görsel ayarlandı",
-    "customReaction": "Özel tepki",
     "darkModeUsesLessLightExplanation": "Koyu mod daha az ışık kullanır ve pili korur.",
     "decline": "Reddet",
-    "declineInvitation": "Daveti reddet",
     "decryptedAttachmentsOnThisDevice": "Bu aygıtta şifresi çözülmüş {size} ek",
     "deleteFromPack": "Paketten sil",
     "deletePackMessage": "Bu, \"{name}\" paketini ve çıkartmalarını bu aygıttan kaldırır.",
     "deletePackTitle": "Paket silinsin mi?",
     "deletePackTooltip": "Paketi sil",
-    "deletePushRuleCanNotBeUndone": "Bu bildirim ayarını silerseniz, bu geri alınamaz.",
     "deleteThisEmojiMessage": "Bu, onu odadaki herkes için paketten kaldırır. Gelecekteki senkronizasyonlarda tekrar görünmeyecek.",
     "deleteThisEmojiTitle": "Bu emoji silinsin mi?",
     "desktopSettings": "Masaüstü Ayarları",
-    "deviceIdentityKey": "Aygıt kimlik anahtarı",
     "devicesAcceptVerificationLabel": "Doğrulamayı kabul et",
     "devicesAccessTokenCopiedMessage": "Erişim jetonu kopyalandı",
     "devicesAccessTokenUnavailable": "Erişim jetonu mevcut değil",
@@ -3325,11 +1395,7 @@
     "devicesWhyVerifyTitle": "Neden doğrulanmalı?",
     "devicesYourAccessTokenTitle": "Erişim jetonunuz",
     "disableAppLock": "Uygulama kilidini devre dışı bırak",
-    "disableAppLockAreYouSure": "Uygulama kilidini devre dışı bırakmak istediğinizden emin misiniz?",
-    "disableBiometrics": "Biyometrik kimlik doğrulamayı devre dışı bırak",
-    "discardEdits": "Kaydedilmemiş değişiklikleriniz var. Düzenlemeleriniz atılsın mı?",
     "discardEditsAndSendOriginal": "Düzenlemeleri at ve orijinali gönder",
-    "displayNavigationRail": "Mobilde gezinme rayını göster",
     "done": "Bitti",
     "downloadHistoryEmptyExplanation": "Sohbetlerden kaydettiğiniz dosyalar (görseller, videolar, belgeler), daha sonra bulup yeniden açabilmeniz için burada görünür.",
     "downloadingUsesYourDataConnection": "İndirme, veri bağlantınızı kullanır.",
@@ -3338,13 +1404,9 @@
     "editImage": "Görseli düzenle",
     "edited": "(düzenlendi)",
     "emojiDeletedFromPack": "Emoji paketten silindi",
-    "enableBiometrics": "Biyometrik kimlik doğrulamayı etkinleştir",
     "enableStoriesInSettingsToPost": "Bir tane paylaşmak için Ayarlar'da Hikayeleri etkinleştirin.",
     "encryptedMessage": "Şifreli mesaj",
     "encrypting": "Şifreleniyor",
-    "endPoll": "Anketi sonlandır",
-    "enterNewChat": "Yeni sohbete gir",
-    "eraser": "Silgi",
     "errorWithMessage": "Hata: {error}",
     "excludeAll": "Tümünü hariç tut",
     "excludeBridgedAccountTooltip": "Köprülü hesabı hariç tut",
@@ -3361,7 +1423,6 @@
     "failedToPostStory": "Hikaye paylaşılamadı",
     "failedToRemoveViewer": "İzleyici kaldırılamadı",
     "failedToSetWallpaper": "Duvar kağıdı ayarlanamadı: {error}",
-    "federationBaseUrl": "Federasyon Temel URL'si",
     "fileNoLongerExistsAtSavedLocation": "Dosya artık kaydedilen konumunda mevcut değil",
     "filterBlackAndWhite": "S&B",
     "filterBright": "Parlak",
@@ -3375,12 +1436,7 @@
     "fontSizeAffectsReadability": "Yazı tipi boyutu, daha küçük ekranlarda okunabilirliği etkiler.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Yazı tipi boyutu önizlemesi mesajları gösterir.",
-    "forwardCountMessages": "{count, plural, =1{bir mesaj} other{{count} mesaj}} iletilsin mi?",
-    "generalNotificationSettings": "Genel bildirim ayarları",
-    "generatingThumbnail": "Küçük resim oluşturuluyor",
-    "hideRoomsInSpaces": "Bir alanda olan odaları gizle",
     "highlightColorTooltip": "Vurgu rengi",
-    "identityServer": "Kimlik Sunucusu:",
     "imagePreviewCopyUrl": "URL'yi kopyala",
     "imagePreviewFailedToLoad": "Görsel yüklenemedi",
     "imagePreviewFailedToSave": "Görsel kaydedilemedi: {error}",
@@ -3403,8 +1459,6 @@
     "importedPackCount": "İçe aktarılan paket ({count})",
     "importedStickersIntoPack": "\"{packName}\" paketine {count} çıkartma içe aktarıldı",
     "importingStickerPackEllipsis": "Çıkartma paketi içe aktarılıyor...",
-    "interactiveVerification": "Etkileşimli doğrulama",
-    "interactiveVerificationDescription": "Yan yanaysanız veya güvenli bir kanal üzerinden iletişim kuruyorsanız, bir güvenlik numarasını veya emojileri karşılaştırarak tüm aygıtları bir kerede doğrulayabilirsiniz.",
     "join": "Katıl",
     "joinAllTooltip": "Tümüne katıl",
     "joinFailedMessage": "Katılma başarısız oldu: {error} — bu oda alan üyeleriyle kısıtlanmış olabilir.",
@@ -3412,7 +1466,6 @@
     "joined": "Katıldı",
     "joinedSomeRoomsFailedMessage": "{total} odanın {joined} tanesine katılındı — bazıları başarısız oldu",
     "joiningRoomsProgress": "{count} odaya katılınıyor...",
-    "knownSince": "Bilinme tarihi: {date}",
     "lessMotionInUI": "Arayüzde daha az hareket",
     "loadImagesAutomaticallyTooltip": "Görselleri otomatik yükle",
     "loadThemeFromJsonTooltip": "Bir .json dosyasından tema yükle",
@@ -3424,10 +1477,7 @@
     "loginAlreadyHaveAccount": "Zaten bir hesabınız mı var? Giriş yapın",
     "loginAppBarTitle": "BareChat Girişi",
     "loginAppTooltip": "BareChat — bir Matrix sohbet uygulaması",
-    "loginAskServerAdmin": "Parolanızı mı unuttunuz? Sunucu yöneticinize sorun.",
-    "loginCapsLockWarning": "Oturum açmadan önce Caps Lock'un kapalı olduğunu kontrol edin.",
     "loginCheckEmailForResetLink": "Bir sıfırlama bağlantısı için e-postanızı kontrol edin, sonra buraya geri dönün.",
-    "loginCheckInboxResetLink": "E-posta ile kaydolduysanız, bir sıfırlama bağlantısı için gelen kutunuzu kontrol edin.",
     "loginCheckInboxVerifyLink": "Gelen kutunuzu kontrol edin ve doğrulama bağlantısına tıklayın, ardından Kayıt Ol'a dokunun.",
     "loginChooseASessionFile": "Bir oturum dosyası seçin",
     "loginChooseSessionFile": "Oturum dosyası seçin",
@@ -3435,7 +1485,6 @@
     "loginCountryExampleHint": "TR",
     "loginCountryLabel": "Ülke",
     "loginCreateAccountButton": "Hesap oluştur",
-    "loginDataStaysOnHomeserver": "Verileriniz ev sunucunuzda kalır.",
     "loginDeviceIdOptionalLabel": "Aygıt ID (isteğe bağlı)",
     "loginDismissErrorTooltip": "Hatayı kapat",
     "loginDisplayNameHint": "ör. Ahmet Yılmaz",
@@ -3458,13 +1507,9 @@
     "loginForgotPasswordTitle": "Parolanızı mı unuttunuz?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Ev sunucusu",
-    "loginHomeserverHostsAccount": "Ev sunucunuz hesabınızı barındırır — o sizin Matrix sunucunuzdur.",
     "loginImportButton": "İçe Aktar",
     "loginImportSessionFile": "Oturum dosyasını içe aktar",
-    "loginKeepSessionTooltip": "Oturumunuzu bu aygıtta tutun",
     "loginMatrixIdHint": "@kullanıcı:sunucu",
-    "loginMatrixIdTooltip": "Matrix ID'niz, @alice:sunucu gibi",
-    "loginNewToMatrix": "Matrix'te yeni misiniz? Önce ev sunucunuzda kaydolun.",
     "loginNoAccountRegister": "Hesabınız yok mu? Kaydolun",
     "loginNoLocalStoragePath": "Yerel depolama yolu mevcut değil",
     "loginOpenInBrowser": "Tarayıcıda aç",
@@ -3474,16 +1519,12 @@
     "loginPasswordResetHelpTooltip": "Parola sıfırlama yardımı",
     "loginPasswordResetSuccess": "Parola sıfırlandı. Yeni parolanızla giriş yapın.",
     "loginPasswordSentTooltip": "Parolanız yalnızca ev sunucunuza gönderilir",
-    "loginPasswordStaysDevice": "Parolanız bu aygıtta kalır — kolaylık için bir parola yöneticisi kullanın.",
     "loginPasswordsDontMatch": "Parolalar eşleşmiyor",
     "loginPhoneNumberLabel": "Telefon numarası",
     "loginPhoneSignupLabel": "Kullanıcı adı yerine telefon numarasıyla kaydolun",
-    "loginPressEnterToSignIn": "Giriş yapmak için Enter'a basın.",
     "loginRegisterUnsupportedStage": "Bu ev sunucusu, kayıt olmak için BareChat'in henüz desteklemediği daha fazla bilgiye ihtiyaç duyuyor.",
-    "loginRegistrationMayBeDisabled": "Bazı ev sunucularında kayıt devre dışı bırakılmış olabilir.",
     "loginRegistrationTokenLabel": "Kayıt jetonu (sunucunuz gerektiriyorsa)",
     "loginRegistrationTokenRequired": "Bu ev sunucusu bir kayıt jetonu gerektiriyor — yukarıya bir tane girin ve tekrar deneyin.",
-    "loginRememberLastServer": "Kullandığınız son sunucuyu hatırlıyoruz",
     "loginRequestSmsCodeAboveRetry": "Yukarıdaki SMS doğrulama kodunu isteyin ve tekrar deneyin.",
     "loginRequestSmsCodeFirst": "Önce SMS doğrulama kodunu isteyin ve girin",
     "loginResendCode": "Kodu yeniden gönder",
@@ -3491,13 +1532,10 @@
     "loginRestoreSessionTooltip": "Başka bir aygıttan dışa aktarılan bir oturumu geri yükle",
     "loginSendResetEmail": "Sıfırlama e-postası gönder",
     "loginSendVerificationCode": "Doğrulama kodu gönder",
-    "loginServerAddressHint": "Sunucu adresi genellikle matrix.org gibi bir alan adıdır.",
     "loginServerAddressTooltip": "Matrix sunucu adresiniz",
     "loginServerErrorHint": "Sunucu adresini ve parolanızı tekrar kontrol edin. Bağlantı sorunları genellikle geçicidir.",
-    "loginServerLabel": "Sunucu",
     "loginServerNeedsScheme": "Bu, bir sunucu adı değil, ham bir adrese benziyor. Hangisini kastettiğinizi belirtmek için http:// veya https:// ekleyin — BareChat tahmin etmeyecek, çünkü yanlış tahmin etmek sessizce güvensiz bağlanmak anlamına gelebilir.",
     "loginSessionTokenAvailableHint": "Ev sunucunuz destekliyorsa, bir oturum jetonuyla da giriş yapabilirsiniz.",
-    "loginSessionTokenStored": "Giriş yapmak, bu aygıtta bir oturum jetonu saklar.",
     "loginSetNewPassword": "Yeni parola belirle",
     "loginSignInAccountTooltip": "Hesabınıza giriş yapın",
     "loginSignInToBareChat": "BareChat'e giriş yapın",
@@ -3505,13 +1543,8 @@
     "loginSignInWithSsoHost": "SSO ile giriş yapın ({host})",
     "loginSignInWithSsoTooltip": "SSO ile giriş yap",
     "loginSsoOpensInBrowser": "Kimlik doğrulamak için SSO tarayıcınızda açılır.",
-    "loginStaySignedIn": "Oturum açık kalsın",
-    "loginStaySignedInKeepsSession": "Oturum açık kalsın, tekrar giriş yapmamanız için oturumunuzu korur.",
-    "loginTagline": "Herhangi bir Matrix hesabıyla çalışır, güvenli bir şekilde giriş yapılmıştır.",
-    "loginTapServerToFill": "Doldurmak için bir sunucuya dokunun.",
     "loginUserIdLabel": "Kullanıcı ID",
     "loginUsernameFieldLabel": "Kullanıcı adı",
-    "loginUsernameIsMatrixId": "Kullanıcı adınız, Matrix ID'nizdir.",
     "loginUsernameNoSpaces": "Kullanıcı adı boşluk içeremez",
     "loginVerificationCodeLabel": "Doğrulama kodu",
     "loginVerificationNotCompleted": "Doğrulama tamamlanmadı.",
@@ -3519,16 +1552,13 @@
     "loginVerifyEmailAboveRetry": "Yukarıda e-postanızı girin ve doğrulayın, ardından tekrar deneyin.",
     "loginVerifyEmailButton": "E-postayı doğrula",
     "loginVerifyingServer": "Sunucu doğrulanıyor…",
-    "loginWelcomeTooltip": "BareChat'e Hoş Geldiniz",
     "logs": "Günlükler",
     "longPressSavedToRemove": "Kaldırmak için kaydedilen bir çıkartmaya uzun basın",
-    "longPressToRecordVoiceMessage": "Sesli mesaj kaydetmek için uzun basın.",
     "makeAdmin": "Yönetici yap",
     "makeModerator": "Moderatör yap",
     "manageImportedPacksTooltip": "İçe aktarılan paketleri yönet",
     "manageStickerPacksTitle": "Çıkartma paketlerini yönet",
     "markAsSuggestedTooltip": "Önerilen olarak işaretle",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "Medya ve Görüntü",
     "mediaCache": "Medya önbelleği",
     "mediaCacheKeptUnder400MB": "Otomatik olarak 400 MB'ın altında tutulur — en az yakın zamanda açılan ekler önce kaldırılır.",
@@ -3590,29 +1620,18 @@
     "memberListUnignore": "Yoksaymayı Kaldır",
     "memberListUserIdCopied": "Kullanıcı ID'si kopyalandı",
     "memberListVerifyDevices": "Aygıtları doğrula",
-    "messageCanOnlyBeReadByUser": "Mesajınız uçtan uca şifrelidir ve yalnızca şu kullanıcı tarafından okunabilir:",
-    "messageCanOnlyBeReadByUsers": "Mesajınız uçtan uca şifrelidir ve yalnızca şu kullanıcılar tarafından okunabilir:",
     "messageFontSize": "Mesaj yazı tipi boyutu",
     "messageFontSizeInPixelsTooltip": "Piksel cinsinden mesaj yazı tipi boyutu",
-    "messageNotDecryptable": "Mesajın şifresi çözülemiyor",
     "messagePreviewLines": "Mesaj önizleme satırları",
     "mirror": "Aynala",
     "more": "Daha Fazla",
-    "moreEvents": "Daha fazla olay",
     "mute": "Sustur",
     "nameThisStickerPack": "Bu çıkartma paketini adlandırın",
-    "newChatRequest": "📩 Yeni sohbet isteği",
-    "newPassphrase": "Yeni parola",
-    "newPassphraseDescription": "BareChat, uçtan uca şifreleme kullanır. Mesajlarınızı kaybetmemek için, kripto kimliğinizi ve şifreli mesaj yedeğinizi güvence altına almak için güçlü bir parola seçin.",
-    "newStickerPack": "Yeni çıkartma paketi",
     "newStory": "Yeni hikaye",
     "noAppAvailableToOpenFile": "Bu dosyayı açacak uygulama yok",
-    "noCurve25519KeyFound": "curve25519 anahtarı bulunamadı",
     "noImportableFilesFound": "İçe aktarılabilir dosya bulunamadı",
     "noImportedPacksYet": "Henüz içe aktarılan paket yok.",
-    "noKeysTransmitted": "Anahtar iletilmedi. Lütfen tekrar deneyin.",
     "noMessagesYet": "Henüz mesaj yok",
-    "noMoreResultsFound": "Başka sonuç bulunamadı",
     "noOneCanSeeYourStoryYet": "Henüz kimse hikayenizi göremiyor. Aşağıya bir izleyici ekleyin.",
     "noOtherRoomsAvailableToAdd": "Eklenecek başka oda yok",
     "noProviderSelectedAutoPicked": "Seçilmedi — sonraki girişte otomatik seçilecek",
@@ -3621,50 +1640,10 @@
     "noStickersFound": "Çıkartma bulunamadı",
     "noStickersYetHint": "Henüz çıkartma yok — bir çıkartma paketi içe aktarın veya emoji seçiciyi kullanın.",
     "noUnifiedPushProviderFound": "Bu aygıtta UnifiedPush sağlayıcısı bulunamadı (ör. ntfy, Gotify).",
-    "noUserKeyFound": "Kullanıcı anahtarı bulunamadı",
     "noWallpaperUsingBackgroundTint": "Duvar kağıdı yok — yukarıdaki arka plan tonu kullanılıyor",
     "notAValidThemeFile": "Geçerli bir BareChat tema dosyası değil: {message}",
     "notJoined": "Katılınmadı",
-    "notSupportedOnThisDevice": "Bu aygıtta desteklenmiyor",
     "notificationRuleCall": "Arama",
-    "notificationRuleCallDescription": "Kullanıcıyı aramalar hakkında bilgilendirir.",
-    "notificationRuleContainsDisplayName": "Görünen Ad İçerir",
-    "notificationRuleContainsDisplayNameDescription": "Bir mesaj görünen adlarını içerdiğinde kullanıcıyı bilgilendirir.",
-    "notificationRuleContainsUserName": "Kullanıcı Adı İçerir",
-    "notificationRuleContainsUserNameDescription": "Bir mesaj kullanıcı adlarını içerdiğinde kullanıcıyı bilgilendirir.",
-    "notificationRuleEncryptedDescription": "Kullanıcıyı şifreli odalardaki mesajlar hakkında bilgilendirir.",
-    "notificationRuleEncryptedRoomOneToOne": "Şifreli Birebir Oda",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Kullanıcıyı şifreli birebir odalardaki mesajlar hakkında bilgilendirir.",
-    "notificationRuleInviteForMe": "Benim İçin Davet",
-    "notificationRuleInviteForMeDescription": "Bir odaya davet edildiklerinde kullanıcıyı bilgilendirir.",
-    "notificationRuleIsRoomMention": "Oda Bahsi",
-    "notificationRuleIsRoomMentionDescription": "Bir oda bahsi olduğunda kullanıcıyı bilgilendirir.",
-    "notificationRuleIsUserMention": "Kullanıcı Bahsi",
-    "notificationRuleIsUserMentionDescription": "Bir mesajda doğrudan bahsedildiklerinde kullanıcıyı bilgilendirir.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Kullanıcıyı Jitsi widget olayları hakkında bilgilendirir.",
-    "notificationRuleMaster": "Tüm bildirimleri sustur",
-    "notificationRuleMasterDescription": "Diğer tüm kuralları geçersiz kılar ve tüm bildirimleri devre dışı bırakır.",
-    "notificationRuleMemberEvent": "Üyelik Olayı",
-    "notificationRuleMemberEventDescription": "Üyelik olayları için bildirimleri bastırır.",
-    "notificationRuleMessage": "Mesaj",
-    "notificationRuleMessageDescription": "Kullanıcıyı genel mesajlar hakkında bilgilendirir.",
-    "notificationRuleReaction": "Tepki",
-    "notificationRuleReactionDescription": "Tepkiler için bildirimleri bastırır.",
-    "notificationRuleRoomOneToOne": "Birebir Oda",
-    "notificationRuleRoomOneToOneDescription": "Kullanıcıyı birebir odalardaki mesajlar hakkında bilgilendirir.",
-    "notificationRuleRoomServerAcl": "Oda Sunucu ACL",
-    "notificationRuleRoomServerAclDescription": "Oda sunucusu erişim kontrol listeleri (ACL) için bildirimleri bastırır.",
-    "notificationRuleRoomnotif": "Oda Bildirimi",
-    "notificationRuleRoomnotifDescription": "Bir mesaj '@room' içerdiğinde kullanıcıyı bilgilendirir.",
-    "notificationRuleServerAcl": "Sunucu ACL Olaylarını Bastır",
-    "notificationRuleServerAclDescription": "Sunucu ACL olayları için bildirimleri bastırır.",
-    "notificationRuleSuppressEdits": "Düzenlemeleri Bastır",
-    "notificationRuleSuppressEditsDescription": "Düzenlenen mesajlar için bildirimleri bastırır.",
-    "notificationRuleSuppressNotices": "Otomatik Mesajları Bastır",
-    "notificationRuleSuppressNoticesDescription": "Botlar gibi otomatik istemcilerden gelen bildirimleri bastırır.",
-    "notificationRuleTombstone": "Mezar Taşı",
-    "notificationRuleTombstoneDescription": "Kullanıcıyı oda devre dışı bırakma mesajları hakkında bilgilendirir.",
     "notificationSound": "Bildirim sesi",
     "notificationSoundChime": "Zil",
     "notificationSoundDefault": "Varsayılan",
@@ -3679,9 +1658,6 @@
     "openFile": "Dosyayı aç",
     "openThisRoom": "Bu odayı aç",
     "openThisSubSpace": "Bu alt alanı aç",
-    "optionalMessage": "(İsteğe bağlı) mesaj...",
-    "otherNotificationSettings": "Diğer bildirim ayarları",
-    "otherPartyNotLoggedIn": "Diğer taraf şu anda oturum açmamış ve bu nedenle mesaj alamıyor!",
     "owner": "Sahip",
     "packColonName": "Paket: {name}",
     "packImportedSuccessfully": "Paket başarıyla içe aktarıldı.",
@@ -3690,11 +1666,6 @@
     "packNameLabel": "Paket adı",
     "packsHave1To20Stickers": "Paketlerde 1-20 çıkartma bulunur.",
     "packsHaveUpTo20Stickers": "Paketlerde en fazla 20 çıkartma bulunur.",
-    "passphraseLengthRequirement": "En az 12 karakter uzunluğunda.",
-    "passphraseNumberRequirement": "En az bir rakam içerir.",
-    "passphraseSpecialCharactersRequirement": "Özel karakterler içerir.",
-    "passphraseUpperAndLowerCaseRequirement": "Büyük ve küçük harf içerir.",
-    "passphrasesMatch": "Parolalar eşleşiyor",
     "pause": "Duraklat",
     "personalizeHowBareChatLooks": "BareChat'in görünümünü kişiselleştirin.",
     "personalizeYourLook": "Görünümünüzü kişiselleştirin",
@@ -3702,20 +1673,13 @@
     "platformSettingsTooltip": "Platform ayarları",
     "play": "Oynat",
     "playMediaAutomaticallyTooltip": "Medyayı otomatik olarak oynat",
-    "playSoundOnNotification": "Bildirimde ses çal",
     "pleaseChooseImageForWallpaper": "Duvar kağıdı için lütfen bir görsel dosyası seçin",
-    "pleaseEnter6Digits": "Uygulama kilidini etkinleştirmek için lütfen 6 rakam girin.",
-    "pleaseWaitUntilInvited": "Odadan biri sizi davet edene kadar lütfen bekleyin.",
-    "pollHasBeenEnded": "Anket sona erdi",
-    "pollQuestion": "Anket sorusu",
-    "possibleByYou": "Bu sürüm yalnızca sizin desteğiniz sayesinde mümkün oldu. BareChat ücretsiz, açık kaynaklı ve tamamen topluluk odaklı olmaya devam ediyor.",
     "postAction": "Paylaş",
     "powerLevel": "Yetki düzeyi",
     "previewImagesLoadFaster": "Önizleme görselleri daha hızlı yüklenir.",
     "previewLabel": "Önizleme",
     "previewMessagesLookLike": "Önizleme: mesajlarınız böyle görünecek.",
     "previous": "Önceki",
-    "publicKey": "Genel anahtar: {key}",
     "pushProvider": "Anlık bildirim sağlayıcısı",
     "pushProviderExplanation": "Burada bir sağlayıcı seçmek, BareChat'in daha sonra sessizce başka birine geçmesini engeller.",
     "recentEmojiCleared": "Son kullanılan emojiler temizlendi",
@@ -3723,48 +1687,34 @@
     "recentStickersPersist": "Son kullanılan çıkartmalar yeniden başlatmalar arasında kalıcıdır.",
     "recentlyUsedCount": "Son kullanılanlar ({count})",
     "recentlyUsedStickersTooltip": "Son kullanılan çıkartmalar",
-    "recordAVideo": "Video kaydet",
     "reduceAnimationsLabel": "Animasyonları azalt",
     "reducedMotionHelpsSomeUsers": "Azaltılmış hareket bazı kullanıcılara yardımcı olur.",
     "reducedMotionTurnsOffAnimations": "Azaltılmış hareket, animasyonları kapatır.",
     "reloadSpaceRoomsTooltip": "Alan odalarını yeniden yükle",
-    "removeAdminRights": "Yönetici haklarını kaldır",
     "removeBackgroundsAction": "Arka planları kaldır",
     "removeBackgroundsAutomaticallyTitle": "Arka planlar otomatik olarak kaldırılsın mı?",
     "removeBackgroundsExplanation": "Bu paketteki görsellerde düz veya düze yakın arka planları şeffaf yapın. Bu, düz bir arka plan üzerindeki çıkartmalar için en iyi şekilde çalışır — karmaşık/fotoğraf arka planları ve zaten şeffaf olan görseller tahmin edilmek yerine dokunulmadan bırakılır.",
     "removeFromHistory": "Geçmişten kaldır",
     "removeFromSpaceConfirmMessage": "\"{name}\" artık bu alanın parçası olmayacak, ancak Tüm Odalar'da hâlâ mevcut olacak.",
-    "removeFromSpaceDescription": "Sohbet, alandan kaldırılacak ancak sohbet listenizde görünmeye devam edecek.",
     "removeFromSpaceQuestion": "Alandan kaldırılsın mı?",
-    "removeModeratorRights": "Moderatör haklarını kaldır",
     "removeSavedStickerMessage": "Bu, onu bu aygıttaki kaydedilen çıkartmalarınızdan kaldırır.",
     "removeSavedStickerTitle": "Kaydedilen çıkartma kaldırılsın mı?",
-    "removeTag": "Etiketi kaldır",
     "removeViewer": "İzleyiciyi kaldır",
     "removeWallpaperLabel": "Duvar kağıdını kaldır",
     "removedFromSpace": "Alandan kaldırıldı",
-    "repeatPassphrase": "Parolayı tekrarlayın",
-    "replyInThread": "Konu başlığında yanıtla",
     "replyToStory": "Hikayeye yanıt ver",
     "reportDesktopIssue": "Bir masaüstü sorunu bildir",
     "reportIssueDescription": "Bir sorunu açıklayın — uzunluk sınırı yok",
     "requiresSpaceMembershipTooltip": "Katılmak için bir alana üyelik gerektirir",
     "reset": "Sıfırla",
     "resetAccentColorToDefaultSemantics": "Vurgu rengini varsayılana sıfırla",
-    "resetAccount": "Hesabı sıfırla",
-    "resetAccountWarning": "Hesabınızı sıfırladığınızda eski mesajlarınıza erişimi sonsuza dek kaybedersiniz. Mevcut tüm aygıtlarınızın tekrar doğrulanması gerekir. Lütfen bu işlemi yalnızca oturumunuzu doğrulamak için başka aygıtınız kalmadığında ve kurtarma anahtarınızı ve parolanızı kaybettiğinizde gerçekleştirin!",
     "resetChatBackgroundToDefault": "Sohbet arka planını varsayılana sıfırla",
-    "resetCryptoIdentity": "Kripto Kimliğini Sıfırla",
-    "resetPin": "PIN'i sıfırla",
     "resetRecoveryKey": "Kurtarma anahtarını sıfırla",
     "resetThemeConfirmMessage": "Tüm tema ayarları varsayılanlarına sıfırlansın mı?",
     "resetThemeTitle": "Temayı sıfırla",
     "resetToDefaultAccentColorTooltip": "Varsayılan vurgu rengine sıfırla",
     "resetToDefaultButton": "Varsayılana sıfırla",
     "restartToApplyChanges": "Değişiklikleri uygulamak için BareChat'i yeniden başlat",
-    "restoreBootstrapDevicesDescription": "Bu oturumu doğrulamak için lütfen diğer aygıtlarınızdan birini seçin:",
-    "restoreBootstrapEmptyDevicesDescription": "Bu aygıtı doğrulamak ve şifreli mesaj yedeğinize erişmek için lütfen parolanızı veya kurtarma anahtarınızı girin.",
-    "restoreCryptoIdentity": "Kripto Kimliğini Geri Yükle",
     "resume": "Devam Et",
     "retry": "Yeniden Dene",
     "roomCreatedInSpace": "\"{name}\" odası bu alanda oluşturuldu",
@@ -3819,7 +1769,6 @@
     "roomDirectoryTitleTooltip": "Genel odalar bulundu",
     "roomDirectoryUpdatedAt": "{hour}:{minute} güncellendi",
     "roomEmojiFallback": "Oda emojisi",
-    "roomNotificationSettings": "Oda bildirim ayarları",
     "roomSettingsAddATopic": "Bir konu ekle",
     "roomSettingsAddedToSpace": "\"{name}\" alanına eklendi",
     "roomSettingsAliasCopied": "Takma ad kopyalandı",
@@ -3835,8 +1784,6 @@
     "roomSettingsCanonicalAddress": "Kanonik adres",
     "roomSettingsChangeAvatar": "Avatarı Değiştir",
     "roomSettingsChangeRoomAvatar": "Oda avatarını değiştir",
-    "roomSettingsChangesApplyOnSave": "Ad ve konu değişiklikleri Kaydet'e dokunduğunuzda uygulanır.",
-    "roomSettingsCharactersLeft": "Kalan karakter",
     "roomSettingsClearAllMessages": "Tüm mesajları temizle",
     "roomSettingsClearEntireRoomMessages": "Tüm oda mesajlarını temizle",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Kaldırabileceğiniz her mesajı, bu odanın tüm geçmişi boyunca, her üye için kalıcı olarak düzenler. Geri alınamaz.",
@@ -3847,7 +1794,6 @@
     "roomSettingsClearRoomMessages": "Oda mesajlarını temizle",
     "roomSettingsClearingRoomMessages": "Oda mesajları temizleniyor",
     "roomSettingsCopyInviteLink": "Davet bağlantısını kopyala",
-    "roomSettingsCopyTheRoomAlias": "Oda takma adını kopyala",
     "roomSettingsCopyTheRoomName": "Oda adını kopyala",
     "roomSettingsDefaultSound": "Varsayılan ses",
     "roomSettingsDetails": "Ayrıntılar",
@@ -3867,8 +1813,6 @@
     "roomSettingsFailedToForget": "Unutulamadı",
     "roomSettingsFailedToResetKeys": "Anahtarlar sıfırlanamadı",
     "roomSettingsFailedToSetAvatar": "Avatar ayarlanamadı",
-    "roomSettingsFailedToSetName": "Ad ayarlanamadı",
-    "roomSettingsFailedToSetTopic": "Konu ayarlanamadı",
     "roomSettingsFailedToUpdate": "Güncellenemedi",
     "roomSettingsFailedToUpdateServerAcl": "Sunucu ACL'si güncellenemedi",
     "roomSettingsFilteredOfTotalMembers": "{total} üyenin {filtered} tanesi",
@@ -3877,7 +1821,6 @@
     "roomSettingsForgetRoomConfirm": "Bu odadan ayrılıp listenizden kaldırılsın mı? Daha sonra bir davet veya bağlantı ile tekrar katılabilirsiniz.",
     "roomSettingsForgetRoomConfirmEncrypted": "Bu odadan ayrılıp listenizden kaldırılsın mı? Daha sonra bir davet veya bağlantı ile tekrar katılabilirsiniz. Bu oda şifrelidir — unutulan mesajlar kurtarılamayabilir.",
     "roomSettingsForgetRoomRemovesFromList": "Odayı unutmak, onu listenizden kaldırır; daha sonra tekrar katılabilirsiniz.",
-    "roomSettingsGoodNameHelpsFind": "İyi bir ad, insanların bu odayı bulmasına yardımcı olur.",
     "roomSettingsInviteByUserId": "Kullanıcı ID ile davet et",
     "roomSettingsInviteLinkCopied": "Davet bağlantısı kopyalandı",
     "roomSettingsInviteUsingMatrixId": "@alice:example.org gibi bir Matrix kullanıcı ID'si kullanarak davet edin.",
@@ -3889,7 +1832,6 @@
     "roomSettingsMembersAreThePeople": "Üyeler, bu odadaki kişilerdir.",
     "roomSettingsMembersUnavailableMessage": "Üye listesi yüklenemedi. Bu odanın hâlâ üyeleri olabilir — tekrar deneyin.",
     "roomSettingsMembersOpenList": "Üyeler ({count}) — üye listesini aç",
-    "roomSettingsMembersSeeThisName": "Üyeler bu adı oda listelerinde görür.",
     "roomSettingsMembershipKnocked": "kapı çaldı",
     "roomSettingsMembershipLabel": "Üyelik: {status}",
     "roomSettingsMembershipLeft": "ayrıldı",
@@ -3898,10 +1840,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Mesajlar şifreli — {count} üye için oturumları doğrulayın.",
     "roomSettingsModerationToolsInMembersList": "Denetim araçları üye listesindedir.",
     "roomSettingsNameShownInRoomList": "Oda listenizde gösterilen ad",
-    "roomSettingsNamesShownInRoomList": "Adlar oda listesinde gösterilir",
     "roomSettingsNoAvailableSpaces": "Kullanılabilir alan yok — önce bir tane oluşturun veya bu oda zaten tüm alanlarınızda.",
     "roomSettingsNoServersBlocked": "Engellenen sunucu yok",
-    "roomSettingsNoTopicSetYet": "Henüz konu ayarlanmadı — odayı açıklamak için bir tane ekleyin.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Bu oda şifreli değil — herkes mesajları okuyabilir.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Bildirim ayarları bu aygıtta saklanır.",
     "roomSettingsNotificationsMuted": "Bildirimler susturuldu",
@@ -3914,25 +1854,18 @@
     "roomSettingsPermissionsInThisRoom": "Bu odadaki izinler",
     "roomSettingsPhotosAndVideosShared": "Bu odada paylaşılan fotoğraflar ve videolar",
     "roomSettingsRemovesCachedMessages": "Bu odanın bu aygıttaki önbelleğe alınmış mesajlarını kaldırır",
-    "roomSettingsRenameToFindEasily": "Odaları kolayca bulmak için yeniden adlandırın.",
     "roomSettingsResetEncryptionKeys": "Şifreleme anahtarlarını sıfırla",
     "roomSettingsResetEncryptionKeysConfirm": "Bu odanın şifreleme anahtarları döndürülsün mü? Eski mesajlar okunabilir kalır ancak yenileri yeni anahtarlar kullanır.",
     "roomSettingsRolesControlWhatMembersCanDo": "Roller, üyelerin neler yapabileceğini kontrol eder.",
-    "roomSettingsRoomAddressOthersCanUse": "Başkalarının kullanabileceği oda adresi",
     "roomSettingsRoomIdLabel": "Oda ID: {roomId}",
     "roomSettingsRoomLabel": "Oda",
     "roomSettingsRoomName": "Oda Adı",
     "roomSettingsRoomNameLabel": "Oda Adı: {name}",
-    "roomSettingsRoomNameSaved": "Oda adı kaydedildi",
-    "roomSettingsRoomNameTooLong": "255 karakterden uzun oda adları sunucu tarafından reddedilebilir.",
-    "roomSettingsSaveName": "Adı Kaydet",
-    "roomSettingsSaveTopic": "Konuyu Kaydet",
     "roomSettingsSearchFindsByNameOrId": "Arama, üyeleri ada veya kullanıcı ID'sine göre bulur.",
     "roomSettingsSearchMembers": "Üyeleri ara",
     "roomSettingsSearchMembersHint": "Üyeleri ara…",
     "roomSettingsServerAcl": "Sunucu ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 sunucu engellendi} other{{count} sunucu engellendi}}",
-    "roomSettingsSetATopicToDescribe": "Odayı açıklamak için bir konu ayarla",
     "roomSettingsShareLinkToInvite": "İnsanları bu odaya davet etmek için bu bağlantıyı paylaşın.",
     "roomSettingsSilenceNotificationsForRoom": "Bu oda için bildirimleri sessize al",
     "roomSettingsTapAvatarToChange": "Değiştirmek için avatara dokunun",
@@ -3941,9 +1874,6 @@
     "roomSettingsTipLongPressAvatar": "İpucu: kullanıcı ID'lerini kopyalamak için bir avatara uzun basın.",
     "roomSettingsTitle": "Oda Ayarları",
     "roomSettingsTopicLabel": "Konu",
-    "roomSettingsTopicSaved": "Konu kaydedildi",
-    "roomSettingsTopicTooLong": "255 karakterden uzun konular reddedilebilir.",
-    "roomSettingsTopicsHelpFind": "Konular, diğerlerinin odayı bulmasına yardımcı olur.",
     "roomSettingsTypeToConfirmPrefix": "Onaylamak için ",
     "roomSettingsTypeToConfirmSuffix": " yazın:",
     "roomSettingsUnblock": "Engeli Kaldır",
@@ -3958,18 +1888,13 @@
     "roomsInThisSpace": "Bu alandaki odalar",
     "rotate": "Döndür",
     "rotate90Degrees": "90° döndür",
-    "rotateLeft": "Sola döndür",
-    "rotateRight": "Sağa döndür",
     "sampleMessage": "Örnek mesaj",
     "save": "Kaydet",
-    "saveAsFile": "Dosya olarak kaydet",
-    "saveChanges": "Değişiklikleri kaydet",
     "saveCurrentThemeToFileTooltip": "Mevcut temanızı bir dosyaya kaydedin",
     "saveCurrentThemeToJsonTooltip": "Mevcut temayı bir .json dosyasına kaydet",
     "savedCount": "Kaydedildi ({count})",
     "savedStickersTooltip": "Hızlı yeniden kullanım için kaydettiğiniz çıkartmalar",
     "searchByEmojiOrName": "Emoji veya ada göre ara.",
-    "searchOrEnterHomeserverAddress": "Ev sunucusu adresini ara veya girin",
     "searchStickersHint": "Çıkartmaları ara...",
     "sendAsIs": "Olduğu gibi gönder",
     "sendEdited": "Düzenlenmiş gönder",
@@ -3977,16 +1902,11 @@
     "sendSticker": "Çıkartma gönder",
     "sendStickerNamed": "Çıkartma gönder: {name}",
     "sending": "Gönderiliyor",
-    "sentVoiceMessage": "🎙️ {duration} - {sender} kişisinden sesli mesaj",
     "setLowPriority": "Düşük öncelik ayarla",
     "setPowerLevel": "Yetki düzeyi ayarla",
-    "setPowerLevelDescription": "Yetki düzeyleri, bir üyenin bu odada ne yapmasına izin verildiğini tanımlar ve genellikle 0 ile 100 arasında değişir.",
-    "setUpCryptoIdentity": "Kripto Kimliğini Ayarla",
     "settingNotSet": "(ayarlanmadı)",
     "settingsSpecificToThisDevice": "Bu aygıta özgü ayarlar.",
     "settingsStoredPerAccount": "Ayarlar hesap başına saklanır",
-    "shareKeysWith": "Anahtarları şununla paylaş...",
-    "shareKeysWithDescription": "Şifreli sohbetlerde mesajlarınızı okuyabilmeleri için hangi aygıtlara güvenilmeli?",
     "sharePackTooltip": "Paketi paylaş",
     "sharePhotoOrVideoToStory": "Hikayenize bir fotoğraf veya video paylaşın.",
     "shareTargetFailedToShare": "Paylaşılamadı: {error}",
@@ -4004,15 +1924,9 @@
     "showLinkPreviewsDescription": "Mesajlardaki bağlantılar için zengin önizlemeler göster",
     "showMore": "Daha fazla göster",
     "showOrHideVideoPlaybackControls": "Video oynatma kontrollerini göster veya gizle",
-    "showThumbnailsInTimeline": "Görsel ve videoların küçük resimlerini göster",
     "showingMostRecent24": "En son 24 tanesi gösteriliyor",
     "signIn": "Giriş yap",
-    "signInGreeting": "Matrix'te zaten bir hesabınız mı var? Tekrar hoş geldiniz! Ev sunucunuzu seçin ve giriş yapın.",
-    "signUpGreeting": "BareChat merkezi değildir! Hesabınızı oluşturmak istediğiniz bir sunucu seçin ve başlayalım!",
-    "signedDevice": "İmzalanmış aygıt",
     "skipAll": "Tümünü Atla",
-    "skipChatBackup": "Sohbet yedeklemesini atla",
-    "skipChatBackupWarning": "Emin misiniz? Sohbet yedeklemesini etkinleştirmeden aygıtınızı değiştirirseniz mesajlarınıza erişimi kaybedebilirsiniz.",
     "smallerLargerLabel": "Daha Küçük — Daha Büyük",
     "someChangesRequireRestart": "Bazı değişiklikler uygulama yeniden başlatmayı gerektirir",
     "sound": "Ses",
@@ -4020,16 +1934,11 @@
     "spaceContents": "Alan içeriği",
     "spaceContentsCount": "Alan içeriği ({joined}/{total} oda)",
     "spaceIsEmpty": "Bu alan boş",
-    "spaceMemberOf": "{spaces} alanının üyesi",
-    "spaceMemberOfCanKnock": "{spaces} alanının üyesi kapı çalabilir",
-    "startPoll": "Anket başlat",
     "stateOff": "kapalı",
     "stateOn": "açık",
     "stickerCountLabel": "{count} çıkartma",
     "stickerLabel": "Çıkartma",
     "stickerLabelNamed": "Çıkartma: {name}",
-    "stickerPackName": "Çıkartma paketi adı",
-    "stickerPackNameAlreadyExists": "Çıkartma paketi adı zaten mevcut",
     "stickerPacksLabel": "Çıkartma paketleri",
     "stickerPacksStoredLocally": "Çıkartma paketleri yerel olarak saklanır.",
     "stickerSent": "Çıkartma gönderildi",
@@ -4041,20 +1950,15 @@
     "stickersTitleCount": "Çıkartmalar ({count})",
     "stopViewerFromSeeingStory": "{name} kişisinin hikayenizi görmesi durdurulsun mu? Bu, erişimini hemen iptal eder.",
     "storage": "Depolama",
-    "storeRecoveryKeyDescription": "Şifreli mesajlarınızı ve kripto kimliğinizi geri yükleyebilmek için lütfen kurtarma anahtarınızı not edin.",
     "storiesAreTurnedOff": "Hikayeler kapalı",
     "storyPosted": "Hikaye paylaşıldı",
     "storyVisibilityExplanation": "Yalnızca buraya açıkça eklediğiniz kişiler hikayenizi görebilir. Kimse otomatik olarak önerilmez.",
     "subSpaceCreated": "\"{name}\" alt alanı oluşturuldu",
     "suggestedByAdminTooltip": "Bir alan yöneticisi tarafından önerildi",
     "support": "Destek",
-    "supportFluffyChat": "BareChat'i Destekle",
     "swipeUpToSend": "Göndermek için yukarı kaydırın",
     "systemFollowsOSExplanation": "Sistem, işletim sisteminizi takip eder; değişiklikler her sayfada anında uygulanır.",
-    "tagName": "Etiket adı",
-    "takeAPhoto": "Fotoğraf çek",
     "takePhoto": "Fotoğraf Çek",
-    "theProcessWasCanceled": "İşlem iptal edildi.",
     "themeExportedTo": "Tema {path} konumuna aktarıldı",
     "themeFileLabel": "Tema dosyası",
     "themeImported": "Tema içe aktarıldı",
@@ -4075,26 +1979,15 @@
     "tighterSpacingTooltip": "Sohbet ve oda listesinde daha sıkı aralık",
     "today": "Bugün",
     "turnOffMotionEffectsTooltip": "Hareket efektlerini kapat",
-    "unableToRegisterDeviceForFirebase": "Aygıt, firebase bulut mesajlaşması için kaydedilemedi.",
     "undo": "Geri al",
-    "unencryptedMessage": "Şifresiz mesaj",
-    "unifiedPushDistributors": "Unified Push dağıtıcıları:",
     "unifiedPushProvider": "UnifiedPush sağlayıcısı",
-    "unknownPushRule": "Bilinmeyen anlık bildirim kuralı '{rule}'",
     "unlock": "Kilidi aç",
-    "unlockWithBiometrics": "Biyometrik kimlik doğrulama ile kilidi aç",
     "unreadCountLabel": "{count} okunmadı",
     "unreadMessagesInSpaceTooltip": "Bu alandaki okunmayan mesajlar (alt odalar dahil)",
-    "unsetLowPriority": "Düşük önceliği kaldır",
-    "unsignedDevice": "İmzalanmamış aygıt",
     "unsuggestTooltip": "Öneriyi kaldır",
     "uploading": "Yükleniyor",
-    "useAppLock": "Uygulama kilidini kullan",
-    "useAsEmoji": "Emoji olarak kullan",
-    "useAsSticker": "Çıkartma olarak kullan",
     "useDarkThemeTooltip": "Koyu temayı kullan",
     "useLightColorsTooltip": "Açık renkleri kullan",
-    "userSettingsAccountIdTooltip": "Hesap ID'niz",
     "userSettingsAddCustomField": "Özel alan ekle",
     "userSettingsAddOrSwitchAccounts": "Hesap ekle veya değiştir",
     "userSettingsAppLockDisabledButPinError": "Uygulama kilidi devre dışı bırakıldı, ancak eski PIN temizlenemedi: {error}",
@@ -4116,9 +2009,7 @@
     "userSettingsDeletingAccountPermanent": "Hesabınızı silmek kalıcıdır — oturum kapatmanın aksine, sizi ev sunucusundan tamamen kaldırır.",
     "userSettingsDisable": "Devre Dışı Bırak",
     "userSettingsDisableAppLockConfirm": "PIN'iniz kaldırılacak. Uygulama kilidini istediğiniz zaman tekrar ayarlayabilirsiniz.",
-    "userSettingsDisplayNameIsPublic": "Görünen ad geneldir.",
     "userSettingsDisplayNameLabel": "Görünen Ad",
-    "userSettingsDisplayNamePublicInRooms": "Görünen adınız odalarda geneldir.",
     "userSettingsDisplayNameShownToMembers": "Görünen adınız, mesajlarınızın yanında oda üyelerine gösterilir.",
     "userSettingsDisplayNameTooLong": "30 karakterden uzun görünen adlar sunucular tarafından kısaltılabilir.",
     "userSettingsDisplayNameUpdated": "Görünen ad güncellendi",
@@ -4142,7 +2033,6 @@
     "userSettingsLogoutConfirm": "{account} hesabından çıkış yapılsın mı?\nParolanızla tekrar giriş yapabilirsiniz.",
     "userSettingsManageAccountsSessions": "Hesaplarınızı ve oturumlarınızı yönetin.",
     "userSettingsNewPasswordsDontMatch": "Yeni parolalar eşleşmiyor",
-    "userSettingsOthersSeeThisName": "Diğerleri bu adı odalarda görür.",
     "userSettingsPassphrasesDoNotMatch": "Parolalar eşleşmiyor",
     "userSettingsPasswordAndAppLockTooltip": "Parola ve uygulama kilidi",
     "userSettingsPasswordChanged": "Parola değiştirildi",
@@ -4176,7 +2066,6 @@
     "userSettingsSyncStatusConnecting": "bağlanıyor",
     "userSettingsSyncStatusLabel": "Senkronizasyon durumu: {status}",
     "userSettingsSyncStatusNoBackend": "kullanılamıyor — uygulamanın yerel çekirdeği eksik",
-    "userSettingsSyncStatusOffline": "çevrimdışı",
     "userSettingsSyncStatusReady": "hazır",
     "userSettingsSyncStatusTooltip": "Senkronizasyon bağlantı durumunuz",
     "userSettingsTapAvatarToChange": "Değiştirmek için avatara dokunun — mesajlarınızın yanında ve oda üye listelerinde gösterilir, en fazla 96×96 px.",
@@ -4190,13 +2079,9 @@
     "userSettingsYourDisplayNameHint": "Görünen adınız",
     "userSettingsYourProfilePicture": "Profil resminiz",
     "userSettingsYourPublicProfile": "Genel profiliniz",
-    "userSpecificNotificationSettings": "Kullanıcıya özel bildirim ayarları",
     "usingProviderForPush": "Anlık bildirimler için {provider} kullanılıyor",
-    "verifiedDevicesOnly": "Yalnızca doğrulanmış aygıtlar",
     "versionWithNumber": "Sürüm: {version}",
     "videoReadyToPost": "Video paylaşılmaya hazır",
-    "waitingForKeys": "Anahtarlar bekleniyor... Lütfen diğer aygıtı etkin tutun.",
-    "waitingForServer": "Sunucu bekleniyor...",
     "wallpaperAppliesImmediately": "Duvar kağıdı hemen uygulanır ve yeniden başlatmalar arasında ayarlı kalır.",
     "whatsNewDismissTooltip": "Yenilikleri kapat",
     "whatsNewFeatureCount": "{count, plural, =1{1 yeni özellik} other{{count} yeni özellik}}",
@@ -4205,11 +2090,8 @@
     "windowTheme": "Pencere teması",
     "windowThemeDescription": "Sistem başlık çubuğu renklerini takip et",
     "yesterday": "Dün",
-    "youAreReadyToStart": "Başlamaya hazırsınız!",
-    "youHaveKnocked": "Kapı çaldınız",
     "chatViewWaitingToSend": "Gönderilmeyi bekliyor…",
     "chatViewWaitingToSendTooltip": "Bağlantı bekleniyor — otomatik olarak gönderilecek",
-    "chatViewYourMessageTooltip": "Bu sizin mesajınız.",
     "chatViewSenderIdCopiedMessage": "Gönderen ID'si kopyalandı",
     "chatViewRedactedTag": "(içeriği düzenlendi)",
     "chatViewForwardedTooltip": "Bu mesaj iletildi",
@@ -4225,8 +2107,6 @@
     "chatViewLiveLocationBadge": "CANLI KONUM",
     "chatViewSearchMatchTooltip": "Arama eşleşmesi",
     "chatViewCopyPlainTextTooltip": "Düz metni kopyala",
-    "chatViewReactionsChipsHintTooltip": "Aç/kapat için bir çipe dokunun · tepki vermek için baloncuğa iki kez dokunun",
-    "chatViewReactionsListLabel": "Tepkiler",
     "chatViewTapReactionToToggleHint": "Aç/kapat için bir tepkiye dokunun",
     "chatViewDoubleTapToReactHint": "Tepki vermek için iki kez dokunun",
     "chatViewEncryptedTooltip": "Bu mesaj uçtan uca şifrelidir",
@@ -4236,13 +2116,10 @@
     "chatViewSelectedLabel": "Seçildi",
     "chatViewCopyMessageIdAction": "Mesaj ID'sini kopyala",
     "chatViewMessageIdCopiedMessage": "Mesaj ID'si kopyalandı",
-    "chatViewCopyPermalinkTooltip": "Kalıcı bağlantıyı kopyala",
     "chatViewEditedTag": "düzenlendi",
     "chatViewSendStatusTooltip": "Gönderme durumu",
     "chatViewSendingMessageTooltip": "Bu mesaj gönderiliyor...",
     "chatViewSendingLabel": "Gönderiliyor...",
-    "chatViewSentDeliveredTooltip": "Gönderildi ve iletildi",
-    "chatViewDeliveredLabel": "İletildi",
     "chatViewSwipeToHideHint": "Gizlemek için kaydırın",
     "chatViewTapToRetrySendingTooltip": "Yeniden göndermeyi denemek için dokunun",
     "chatViewTapToSelectTextTooltip": "Metni seçmek için dokunun",
@@ -4348,7 +2225,6 @@
     "chatViewOpenImageTooltip": "Görseli aç",
     "chatViewQuotedMediaTooltip": "Alıntılanan medya",
     "chatViewOriginalMessageTooltip": "Orijinal mesaj",
-    "chatViewQuotedTextCopiedMessage": "Alıntılanan metin kopyalandı",
     "chatViewReadByLabel": "Okuyanlar",
     "chatViewNoReadReceiptsLabel": "Bu mesajı henüz kimse okumadı.",
     "chatViewDeliveredExplanationNote": "Matrix'te, ev sunucusunun mesajı kabul etmesinin (yukarıda, Gönderildi) ötesinde ayrı bir \"iletildi\" durumu yoktur — burada yalnızca genel okundu bilgileri gösterilir.",
@@ -4379,7 +2255,6 @@
     "chatViewHidePreviewLabel": "Önizlemeyi gizle",
     "chatViewReactPickerTooltip": "Tepki seçiciyi açar — bir tepki eklemek veya kaldırmak için bir emoji seçin",
     "chatViewCopyReplyTooltip": "Bu mesajı alıntılanmış bir yanıt olarak kopyalar — yanıtlamak için besleyiciye yapıştırın",
-    "chatListRefreshTooltip": "Yenile",
     "chatListMarkAllReadTooltip": "Tümünü okundu işaretle",
     "chatListSwitchAccountTooltip": "Hesap değiştir",
     "chatListInvitesTooltip": "Davetler",
@@ -4387,13 +2262,9 @@
     "chatInputEmojiStickersTooltip": "Emoji ve çıkartmalar",
     "chatInputStickersTooltip": "Çıkartmalar",
     "chatInputAttachFileTooltip": "Bir dosya ekle",
-    "chatInputRecordingReleaseTooltip": "Kaydediliyor — göndermek için bırakın",
-    "chatInputHoldRecordTooltip": "Sesli mesaj kaydetmek için basılı tutun",
     "chatInputRecordVoiceTooltip": "Sesli mesaj kaydet",
     "chatInputPasteImageTooltip": "Panodan görsel yapıştır",
     "chatViewCopyFilenameTooltip": "Dosya adını kopyala",
-    "chatViewCopyMessageLinkTooltip2": "Bu mesaja bağlantıyı kopyala",
-    "chatViewCopyQuotedTextTooltip": "Alıntılanan metni kopyala",
     "settingLabelAllowErase": "Silmeye izin ver / geçmiş yok",
     "chatViewTickSentLabel": "Gönderildi",
     "chatViewTickDeliveredLabel": "Karşı tarafa iletildi",
@@ -4401,7 +2272,6 @@
     "chatViewDeletedBySenderLabel": "Gönderen bunu kendi tarafında sildi",
     "chatViewEditHistoryTitle": "Düzenleme geçmişi",
     "chatViewEditHistoryOriginal": "Orijinal",
-    "chatViewEditHistoryTooltip": "Mesajın önceki sürümlerini göster",
     "removeMetadata": "Meta verileri kaldır",
     "mediaArchive": "Medya arşivi",
     "mediaArchiveSize": "Gönderilen ve alınan medyanın {size} kadarı bu cihazda kalıcı olarak saklanıyor",

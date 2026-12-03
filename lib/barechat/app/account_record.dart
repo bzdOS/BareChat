@@ -15,6 +15,8 @@
 ///   import each other, so the format lives here instead.
 /// END_ACCOUNT_RECORD
 
+import 'dart:io';
+
 /// SharedPreferences key holding the list of account records.
 const String kAccountRecordsPrefKey = 'accounts';
 
@@ -69,4 +71,26 @@ String? persistedHomeserverFor(
     }
   }
   return byUserId;
+}
+
+// START_REBASE_DB_PATH
+// purpose: map a recorded absolute store path onto the current data directory.
+// intent: the account list stores absolute paths; after the home directory was
+//   moved or renamed the recorded path points into a directory that no longer
+//   exists while the store itself sits under the current data directory.
+// input: recorded (path as stored), docsDir (current data directory).
+// output: [recorded] when it exists or no moved copy exists, else `<docsDir>/<last segment of recorded>`.
+// sideEffects: reads the file system.
+// END_REBASE_DB_PATH
+String rebaseDbPath(String recorded, String docsDir) {
+  if (FileSystemEntity.typeSync(recorded) != FileSystemEntityType.notFound) {
+    return recorded;
+  }
+  final name = recorded.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).lastOrNull;
+  if (name == null) return recorded;
+  final moved = '$docsDir/$name';
+  if (FileSystemEntity.typeSync(moved) != FileSystemEntityType.notFound) {
+    return moved;
+  }
+  return recorded;
 }

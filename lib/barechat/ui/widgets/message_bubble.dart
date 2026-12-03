@@ -19,6 +19,7 @@ import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/image_download.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart'
     show kMediaEditMsgTypes;
 import 'package:barechat/barechat/ui/utils.dart';
@@ -174,6 +175,18 @@ class BCMessageBubble extends StatelessWidget {
   /// Number of already-loaded replies whose `m.relates_to` points at this
   /// event as an `m.thread` root. 0 means "no thread here (yet)".
   final int threadReplyCount;
+
+  /// Most recent loaded reply of this root's thread, for the summary row's
+  /// time and one-line snippet. Null keeps the plain "N replies" summary.
+  final BCEvent? threadLastReply;
+
+  /// REQ-CHAT-058: replies of this thread the user has not seen yet; shown as
+  /// a badge on the summary row when above zero.
+  final int threadUnreadCount;
+
+  /// Display name for [threadLastReply]'s sender when the event itself carries
+  /// none (a bundled `latest_event` has only the user id).
+  final String? threadLastReplySenderName;
   final String? senderAvatarUrl;
 
   /// The sender's room-member display name, when known; the header shows it
@@ -267,6 +280,9 @@ class BCMessageBubble extends StatelessWidget {
     this.onOpenThread,
     this.onStartSelection,
     this.threadReplyCount = 0,
+    this.threadLastReply,
+    this.threadUnreadCount = 0,
+    this.threadLastReplySenderName,
     required this.resolveMxc,
     this.isNew = false,
     this.encrypted = false,
@@ -310,7 +326,7 @@ class BCMessageBubble extends StatelessWidget {
     // preferred format setting.
     final timeStr = time == null
         ? ''
-        : AppState().boolOf('discordTimestamps')
+        : AppState().boolOf(SettingKeys.discordTimestamps)
         ? discordStyleTimestamp(time, l10n, locale)
         : _relativeTime(time, locale, l10n);
     final fullTs = DateTime.fromMillisecondsSinceEpoch(
@@ -324,7 +340,7 @@ class BCMessageBubble extends StatelessWidget {
     // the very same Tooltip's hover/long-press, matching "not just on
     // hover" read the other way around: OFF really does mean "only on
     // hover" now, instead of doing nothing at all like before this fix.
-    final alwaysShowTimestamp = AppState().boolOf('showTimestamps');
+    final alwaysShowTimestamp = AppState().boolOf(SettingKeys.showTimestamps);
     final editedSuffix = event.isEdited ? ' (edited)' : '';
     final editTimeTooltip = _editTimeTooltip(locale);
     // REQ-E2EE-010: null unless this message carries a (client-side-only)
@@ -342,7 +358,7 @@ class BCMessageBubble extends StatelessWidget {
         ? _countOccurrences(displayBody, searchHighlight!)
         : 0;
     final onlyEmoji = _isOnlyEmoji(displayBody);
-    final linkPreviewsOn = AppState().boolOf('linkPreviews');
+    final linkPreviewsOn = AppState().boolOf(SettingKeys.linkPreviews);
     // REQ-CHAT-056: every http(s) link in the body, paired with its fetched
     // OGData when available (null while still loading/failed — same
     // "don't show a card until we actually have something" behavior the
@@ -358,9 +374,9 @@ class BCMessageBubble extends StatelessWidget {
     final previewUrl = previewUrls.firstOrNull;
     final ogData = ogDataList.firstOrNull;
     final hasSpoilers = displayBody.contains('||');
-    final radius = AppState().doubleOf('bubbleRadius') == 0
+    final radius = AppState().doubleOf(SettingKeys.bubbleRadius) == 0
         ? 12.0
-        : AppState().doubleOf('bubbleRadius');
+        : AppState().doubleOf(SettingKeys.bubbleRadius);
     final color = outgoing
         ? theme.colorScheme.onSurfaceVariant
         : _senderColor(event.senderId);
@@ -635,12 +651,19 @@ class BCMessageBubble extends StatelessWidget {
                             // change too risky to make without deeper
                             // testing. See requirements/audit/ui_theme.xml's
                             // REQ-THEME-019 entry.
+                            excludeFromSemantics: true,
                             message:
                                 l10n?.messageBubbleCopySenderIdTooltip(
                                   event.senderId ?? '',
                                 ) ??
                                 '${event.senderId ?? ''} — long-press to copy sender ID',
                             child: GestureDetector(
+                              // Long-press-only shortcut, not an accessibility
+                              // tap target (it is ~17 dp tall and the visual is
+                              // kept as is). The same "Copy sender ID" action
+                              // is in the message menu, which is reachable by
+                              // screen reader and keyboard.
+                              excludeFromSemantics: true,
                               onLongPress: () {
                                 bcHapticFeedback(); // REQ-PLAT-020
                                 final id = event.senderId;
@@ -776,7 +799,7 @@ class BCMessageBubble extends StatelessWidget {
               // offered in the menu either; double-tapping an incoming message
               // still just reacts even with the setting on.
               onDoubleTap: () {
-                if (AppState().boolOf('doubleTapToEdit') &&
+                if (AppState().boolOf(SettingKeys.doubleTapToEdit) &&
                     outgoing &&
                     onEdit != null) {
                   onEdit!.call();
@@ -816,21 +839,21 @@ class BCMessageBubble extends StatelessWidget {
                         padding: EdgeInsets.only(
                           left: isImage
                               ? 2
-                              : (AppState().boolOf('compactMode') ? 6 : 12),
+                              : (AppState().boolOf(SettingKeys.compactMode) ? 6 : 12),
                           right: isImage
                               ? 2
-                              : (AppState().boolOf('compactMode') ? 6 : 12),
+                              : (AppState().boolOf(SettingKeys.compactMode) ? 6 : 12),
                           top:
                               (isImage
                                   ? 2
-                                  : (AppState().boolOf('compactMode')
+                                  : (AppState().boolOf(SettingKeys.compactMode)
                                         ? 6
                                         : 12)) +
                               (onlyEmoji ? 4 : 0),
                           bottom:
                               (isImage
                                   ? 2
-                                  : (AppState().boolOf('compactMode')
+                                  : (AppState().boolOf(SettingKeys.compactMode)
                                         ? 6
                                         : 12)) +
                               (onlyEmoji ? 4 : 0),
@@ -1525,65 +1548,51 @@ class BCMessageBubble extends StatelessWidget {
                                     message:
                                         l10n?.chatViewNoticeMessageTooltip ??
                                         'Automated notice message',
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            (outgoing
-                                                    ? theme
-                                                          .colorScheme
-                                                          .onPrimary
-                                                    : theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant)
-                                                .withValues(alpha: 0.08),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border(
-                                          left: BorderSide(
-                                            color: theme.colorScheme.tertiary,
-                                            width: 3,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Icon(
-                                            Icons.smart_toy_outlined,
-                                            size: 14,
-                                            color: theme.colorScheme.tertiary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: RichText(
-                                              text: TextSpan(
-                                                children: hasFormatted
-                                                    ? parseHtmlToStyled(
-                                                        event.formattedBody!,
-                                                        _bodyStyle(
-                                                          theme,
-                                                          displayBody,
-                                                        ),
-                                                      )
-                                                    : _linkifyWithEmoji(
-                                                        displayBody,
-                                                        _bodyStyle(
-                                                          theme,
-                                                          displayBody,
-                                                        ),
-                                                        context,
-                                                      ),
+                                    child: hasFormatted
+                                        ? RichText(
+                                            text: TextSpan(
+                                              children: parseHtmlToStyled(
+                                                event.formattedBody!,
+                                                _bodyStyle(
+                                                  theme,
+                                                  displayBody,
+                                                ).copyWith(
+                                                  color: outgoing
+                                                      ? null
+                                                      : theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                ),
+                                                imageSpan: _htmlImageSpan,
                                               ),
                                             ),
+                                          )
+                                        : _ExpandableText(
+                                            text: displayBody,
+                                            maxLines:
+                                                AppState().doubleOf(
+                                                      'previewLines',
+                                                    ) ==
+                                                    0
+                                                ? 8
+                                                : AppState()
+                                                      .doubleOf('previewLines')
+                                                      .round(),
+                                            textDirection:
+                                                isRtlText(displayBody)
+                                                ? TextDirection.rtl
+                                                : null,
+                                            style: _bodyStyle(
+                                              theme,
+                                              displayBody,
+                                            ).copyWith(
+                                              color: outgoing
+                                                  ? null
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
                                   )
                                 else if (event.body != null &&
                                     event.body!.isNotEmpty &&
@@ -1612,6 +1621,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   ? theme.colorScheme.onPrimary
                                                   : theme.colorScheme.onSurface,
                                             ),
+                                            imageSpan: _htmlImageSpan,
                                           ),
                                         ),
                                       ),
@@ -1922,13 +1932,13 @@ class BCMessageBubble extends StatelessWidget {
                                                   text: displayBody,
                                                   maxLines:
                                                       AppState().doubleOf(
-                                                            'previewLines',
+                                                            SettingKeys.previewLines,
                                                           ) ==
                                                           0
                                                       ? 8
                                                       : AppState()
                                                             .doubleOf(
-                                                              'previewLines',
+                                                              SettingKeys.previewLines,
                                                             )
                                                             .round(),
                                                   textDirection:
@@ -1972,9 +1982,14 @@ class BCMessageBubble extends StatelessWidget {
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Semantics(
                                       button: true,
-                                      label: threadReplyCount == 1
-                                          ? '1 reply'
-                                          : '$threadReplyCount replies',
+                                      label:
+                                          (l10n?.countReplies(
+                                                threadReplyCount,
+                                              ) ??
+                                              '$threadReplyCount replies') +
+                                          (threadUnreadCount > 0 && l10n != null
+                                              ? ', ${l10n.threadSummaryUnread(threadUnreadCount)}'
+                                              : ''),
                                       child: InkWell(
                                         onTap: onOpenThread,
                                         borderRadius: BorderRadius.circular(8),
@@ -1990,10 +2005,26 @@ class BCMessageBubble extends StatelessWidget {
                                                   : theme.colorScheme.primary,
                                             ),
                                             const SizedBox(width: 4),
-                                            Text(
-                                              threadReplyCount == 1
-                                                  ? '1 reply'
-                                                  : '$threadReplyCount replies',
+                                            Flexible(
+                                              child: Text(
+                                              (l10n?.countReplies(
+                                                        threadReplyCount,
+                                                      ) ??
+                                                      (threadReplyCount == 1
+                                                          ? '1 reply'
+                                                          : '$threadReplyCount replies')) +
+                                                  (threadLastReply == null
+                                                      ? ''
+                                                      : ' \u00b7 ${_fullTimestamp(DateTime.fromMillisecondsSinceEpoch(threadLastReply!.originServerTs).toLocal(), locale)}') +
+                                                  (threadLastReply == null ||
+                                                          (threadLastReply!
+                                                                      .body ??
+                                                                  '')
+                                                              .isEmpty
+                                                      ? ''
+                                                      : ' \u00b7 ${threadLastReplySenderName ?? threadLastReply!.senderName ?? threadLastReply!.senderId ?? ''}: ${threadLastReply!.body!.split('\n').first}'),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
@@ -2007,6 +2038,36 @@ class BCMessageBubble extends StatelessWidget {
                                                     : theme.colorScheme.primary,
                                               ),
                                             ),
+                                            ),
+                                            if (threadUnreadCount > 0 && l10n != null)
+                                              Container(
+                                                margin: const EdgeInsets.only(
+                                                  left: 6,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .primary,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  l10n.threadSummaryUnread(
+                                                    threadUnreadCount,
+                                                  ),
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onPrimary,
+                                                  ),
+                                                ),
+                                              ),
                                           ],
                                         ),
                                       ),
@@ -2792,11 +2853,10 @@ class BCMessageBubble extends StatelessWidget {
   }
 
   /// True when this message should render as removed (redacted event).
-  bool get _isRedacted =>
-      event.redacted ||
-      event.isRedaction ||
-      event.eventType == 'm.room.redacted' ||
-      (event.body?.contains('~redacted~') ?? false);
+  /// The core's `redacted` flag is the only source of truth for message
+  /// content; the one extra clause is the `m.room.redaction` marker event
+  /// itself. A body that merely reads "~redacted~" is ordinary text.
+  bool get _isRedacted => event.redacted || event.isRedaction;
 
   /// Formatted edit time for the 'edited' chip tooltip, or null when the
   /// edit carries no timestamp. Matrix stores the replacement body under
@@ -3180,12 +3240,12 @@ class BCMessageBubble extends StatelessWidget {
   /// new size — a real, user-visible inconsistency. Now reads live, exactly
   /// like [_fontSizeLabel] and every other per-build AppState().doubleOf/
   /// boolOf read in this file (e.g. `bubbleRadius` above).
-  static double get _fontSize => AppState().doubleOf('fontSize');
+  static double get _fontSize => AppState().doubleOf(SettingKeys.fontSize);
 
   /// '14' or '14.5' — the current message font size for the 'Font: N px'
   /// label in the context menu, read live from AppState (default 14).
   static String _fontSizeLabel() {
-    final v = AppState().doubleOf('fontSize');
+    final v = AppState().doubleOf(SettingKeys.fontSize);
     final size = v > 0 ? v : 14.0;
     return size == size.roundToDouble()
         ? size.round().toString()
@@ -3494,6 +3554,35 @@ class BCMessageBubble extends StatelessWidget {
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => Text(':$shortcode:', style: base),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Inline `<img src="mxc://...">` from a formatted_body, loaded through the
+  /// same [resolveMxc] as custom emoji. Size comes from the tag's width/height
+  /// (already clamped by parseHtmlToStyled) or a bounded default; a failed
+  /// load falls back to the alt text.
+  WidgetSpan _htmlImageSpan(
+    String mxcUrl,
+    String alt,
+    double? width,
+    double? height,
+  ) {
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: kHtmlImageMaxExtent,
+          maxHeight: kHtmlImageMaxExtent,
+        ),
+        child: Image.network(
+          resolveMxc(mxcUrl),
+          width: width,
+          height: height,
+          fit: BoxFit.contain,
+          semanticLabel: alt.isEmpty ? null : alt,
+          errorBuilder: (_, _, _) => Text(alt),
         ),
       ),
     );
@@ -9273,7 +9362,7 @@ class _StatusIcon extends StatelessWidget {
         final read = delivery == BCDeliveryState.read;
         return withSemanticsId(read ? ChatIds.xTickRead : ChatIds.xTickDelivered, Icon(
           Icons.done_all,
-          key: ValueKey(read ? ChatKeys.xTickRead : ChatKeys.xTickDelivered),
+          key: read ? ChatKeys.xTickRead : ChatKeys.xTickDelivered,
           size: 12,
           semanticLabel: read
               ? (l10n?.chatViewTickReadLabel ?? 'Read')

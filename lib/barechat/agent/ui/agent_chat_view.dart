@@ -270,12 +270,12 @@ class _AgentChatViewState extends State<AgentChatView> {
                         withSemanticsId(AgentChatIds.agentConfirmDecline, TextButton(
                           key: AgentChatKeys.agentConfirmDecline,
                           onPressed: () => _decide(false),
-                          child: Text(l10n.agentConfirmDecline),
+                          child: Text(l10n.decline),
                         )),
                         withSemanticsId(AgentChatIds.agentConfirmSend, FilledButton(
                           key: AgentChatKeys.agentConfirmSend,
                           onPressed: () => _decide(true),
-                          child: Text(l10n.agentConfirmSend),
+                          child: Text(l10n.send),
                         )),
                       ],
                     ),
@@ -304,7 +304,7 @@ class _AgentChatViewState extends State<AgentChatView> {
                   ),
                   withSemanticsId(AgentChatIds.agentSend, IconButton(
                     key: AgentChatKeys.agentSend,
-                    tooltip: l10n.agentSend,
+                    tooltip: l10n.send,
                     icon: const Icon(Icons.send),
                     onPressed: _busy ? null : _send,
                   )),

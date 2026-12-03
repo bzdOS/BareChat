@@ -75,8 +75,8 @@
 #     note carry the pulled copy's own path (the pull's "pulled: <id> -> <dest>" line), so the
 #     analysis starts from a path this side keeps, not from the node's wl-runs path of the GATE line.
 #   Optional, after an OK verdict (each off until set; see after_ok): PB_DELETE_MERGED=1
-#     (delete the branch when its tip is in the canon master), PB_TREES_ROOT + PB_TREES_ROLES
-#     + PB_TREES_PROTECT (remove the branch's merged, clean, idle worktree), PB_BUNDLES_ROOT
+#     (delete the merged task/* branches of the canon that no worktree has checked out),
+#     PB_BUNDLES_ROOT
 #     + PB_BUNDLES_JOURNAL + PB_BUNDLES_PROTECT (keep one build per platform),
 #     PB_CLEANUP_TOOL (tests only: replaces keep_one.py)
 #   Optional: PB_PUBLISH_ROOT (a tick ends with the publish step: the tip M of the canon master
@@ -99,6 +99,8 @@ need PB_CANON PB_STATE PB_BUILD_TREE PB_DEFAULT_TASK PB_HUB_CMD
 fi
 
 CANON="$PB_CANON"; STATE="$PB_STATE"; WT="${PB_BUILD_TREE:-}"
+# --git-dir wants a git dir, not a work tree: PB_CANON may be a bare repo or a checkout/worktree (.git a file).
+CANON_GIT="$(git -C "$CANON" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || CANON_GIT="$CANON"
 CEILING_KB="${PB_CEILING_KB:-31457280}"          # 30 GiB
 MIN_MEM_KB="${PB_MIN_MEM_KB:-8388608}"           # 8 GiB MemAvailable
 MIN_SWAP_KB="${PB_MIN_SWAP_KB:-31457280}"        # 30 GiB SwapFree
@@ -432,51 +434,34 @@ keep_one_step() {
 }
 
 # After an OK verdict of (sha, branch). Everything is off until its variable is set.
-#   PB_DELETE_MERGED=1: when the tip is an ancestor of the canon master, `git push --delete`
-#     the branch (a plain push; a rejection is logged and the tick goes on, no retry);
-#     otherwise only "would delete branch" is logged. A branch NOT in master goes too only
-#     when its name ends in -p<digits>, another task/* branch with the same suffix is in
-#     master, and the hub says the task (PB_TASK_PREFIX + digits) is closed: PB_TASK_STATUS_CMD
-#     is run with the task id, its first line must read `#<id> [<repo>] <status> ...`,
-#     PB_TASK_CLOSED_STATES (default "done") lists the closed statuses. Hub unavailable
-#     or output not parsed: the branch is kept and the reason is logged. The decision for
-#     all branches is taken first, on one snapshot of the refs (branch_snapshot, branch_plan),
-#     deletions come after; each is logged as "BRANCH delete <name> <full sha>" before it
-#     happens and the deletion is a push --delete guarded by that sha. At most
+#   PB_DELETE_MERGED=1: a task/* branch of the canon is deleted only when ALL hold: its tip is
+#     an ancestor of the canon master (merge-base --is-ancestor, so it holds no commit master
+#     lacks) and no worktree of the canon has it checked out (the canon's own checkout, the
+#     build tree and every other worktree are never touched, only the ref goes; no worktree
+#     directory is ever removed). Anything else is kept, with the reason in the dry run.
+#     The decision for all branches is taken first on one snapshot of the refs (branch_snapshot,
+#     branch_plan), deletions come after; each is logged as "BRANCH delete <name> <full sha>"
+#     before it happens and the deletion is `git update-ref -d` guarded by that sha, so a branch
+#     that moved meanwhile is not deleted; a failure is logged once and not retried. At most
 #     PB_DELETE_LIMIT (default 50) per tick, the rest waits for the next one. Once per tick.
-#   PB_TREES_ROOT + PB_TREES_ROLES: the worktree of this branch (found in the canon's
-#     worktree list) goes through keep_one.py trees mode, which holds the tree unless
-#     it is merged, clean, idle and not protected (PB_TREES_PROTECT, colon separated).
+#     Without the flag only "would delete" is logged.
 #   PB_BUNDLES_ROOT: keep_one.py bundles mode --apply with PB_BUNDLES_JOURNAL (default the
 #     journal of this state directory) and PB_BUNDLES_PROTECT.
 branch_rule() { # branch sha ; prints the reason; rc 0 = the branch may be deleted, 1 = keep
-  local br="$1" sha="$2" d other ref s out status
+  local br="$1" sha="$2"
+  if grep -qxF -- "refs/heads/$br" <<< "$BR_CHECKED"; then
+    echo "checked out in a worktree"; return 1
+  fi
   if git -C "$CANON" merge-base --is-ancestor "$sha" "$BR_MASTER" 2>/dev/null; then
     echo "tip ${sha:0:12} is in master"; return 0
   fi
-  d="$(printf '%s' "$br" | sed -nE 's/.*-p([0-9]+)$/\1/p')"
-  [ -n "$d" ] || { echo "not in master, no -p<number> suffix"; return 1; }
-  { [ -n "$TASK_PREFIX" ] && [ -n "${PB_TASK_STATUS_CMD:-}" ]; } || { echo "not in master, task prefix or status command not set"; return 1; }
-  other=""
-  while read -r s ref; do
-    ref="${ref#refs/heads/}"
-    [ "$ref" != "$br" ] || continue
-    [ "$(printf '%s' "$ref" | sed -nE 's/.*-p([0-9]+)$/\1/p')" = "$d" ] || continue
-    if git -C "$CANON" merge-base --is-ancestor "$s" "$BR_MASTER" 2>/dev/null; then other="$ref"; break; fi
-  done <<< "$BR_SNAP"
-  [ -n "$other" ] || { echo "not in master, no branch of task p$d is in master"; return 1; }
-  out="$($PB_TASK_STATUS_CMD "$TASK_PREFIX$d" 2>&1)" || { echo "not in master, hub unavailable for $TASK_PREFIX$d"; return 1; }
-  status="$(printf '%s\n' "$out" | head -1 | sed -nE 's/^#[^ ]+ \[[^]]*\] ([^ ]+).*/\1/p')"
-  [ -n "$status" ] || { echo "not in master, status of $TASK_PREFIX$d not parsed"; return 1; }
-  case " ${PB_TASK_CLOSED_STATES:-done} " in
-    *" $status "*) echo "task $TASK_PREFIX$d is $status, branch $other is in master"; return 0;;
-  esac
-  echo "not in master, task $TASK_PREFIX$d is $status"; return 1
+  echo "not in master"; return 1
 }
 
-branch_snapshot() { # one snapshot of master and the task/* refs for a whole decision
+branch_snapshot() { # one snapshot of master, the task/* refs and the checked-out branches for a whole decision
   BR_MASTER="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || return 1
   BR_SNAP="$(git -C "$CANON" for-each-ref --format='%(objectname) %(refname)' 'refs/heads/task/*')"
+  BR_CHECKED="$(git -C "$CANON" worktree list --porcelain 2>/dev/null | awk '$1=="branch" {print $2}')"
 }
 
 branch_plan() { # prints "<sha> <branch> <reason>" for every branch the rule would delete
@@ -500,20 +485,15 @@ branches_step() { # decide on the snapshot first, delete afterwards, within the 
     if [ "$n" -ge "$lim" ]; then say "BRANCH limit $lim reached, the rest waits for the next tick"; break; fi
     n=$((n+1))
     say "BRANCH delete $br $s ($why)"
-    out="$(git -C "$CANON" push --force-with-lease="refs/heads/$br:$s" "$CANON" --delete "$br" 2>&1)" || {
+    out="$(git -C "$CANON" update-ref -d "refs/heads/$br" "$s" 2>&1)" || {
       printf '%s %s\n' "$br" "$s" >> "$STATE/branch-rejected"
       say "BRANCH delete of $br rejected: $(printf '%s' "$out" | tr '\n' ' ' | cutc 300)"; }
   done <<< "$plan"
 }
 
 after_ok() { # sha branch
-  local sha="$1" br="$2" tool out tree
+  local sha="$1" br="$2" tool out
   tool="${PB_CLEANUP_TOOL:-${PB_SRC_DIR:-}/../workdir_cleanup/keep_one.py}"
-  tree="$(git -C "$CANON" worktree list --porcelain 2>/dev/null | awk -v b="refs/heads/$br" '/^worktree /{p=substr($0,10)} $1=="branch" && $2==b {print p; exit}')"
-  if [ -n "${PB_TREES_ROOT:-}" ] && [ -n "${PB_TREES_ROLES:-}" ] && [ -n "$tree" ]; then
-    out="$(KEEP_ONE_PROTECT="${PB_TREES_PROTECT:-}" python3 "$tool" --trees-root "$PB_TREES_ROOT" --roles "$PB_TREES_ROLES" --tree "$tree" --apply 2>&1)"
-    say "TREES $br: $(printf '%s' "$out" | tr '\n' ';' | cutc 400)"
-  fi
   if [ "${BRANCHES_DONE:-0}" != 1 ]; then BRANCHES_DONE=1; branches_step; fi
   if [ -n "${PB_BUNDLES_ROOT:-}" ]; then
     out="$(KEEP_ONE_PROTECT="${PB_BUNDLES_PROTECT:-}" python3 "$tool" --bundles-root "$PB_BUNDLES_ROOT" --journal "${PB_BUNDLES_JOURNAL:-$JOURNAL}" --master-repo "${PB_BUNDLES_REPO:-$CANON}" --apply 2>&1)"
@@ -810,8 +790,8 @@ reuse_sha() { # platform sha lastdir
   local p="$1" sha="$2" b files
   [ "${PB_REUSE_BUILD:-1}" = 1 ] || return 1
   b="$(cat "$STATE/built.$p" 2>/dev/null)"; [ -n "$b" ] || return 1
-  git --git-dir="$CANON" merge-base --is-ancestor "$b" "$sha" 2>/dev/null || return 1
-  files="$( { git --git-dir="$CANON" diff --name-only "$b" "$sha"; git --git-dir="$CANON" log -m --name-only --format= "$b..$sha"; } 2>/dev/null)" || return 1
+  git --git-dir="$CANON_GIT" merge-base --is-ancestor "$b" "$sha" 2>/dev/null || return 1
+  files="$( { git --git-dir="$CANON_GIT" diff --name-only "$b" "$sha"; git --git-dir="$CANON_GIT" log -m --name-only --format= "$b..$sha"; } 2>/dev/null)" || return 1
   [ -n "$files" ] || return 1
   ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
   case "$p" in
@@ -1104,7 +1084,7 @@ verdict3() { # sha dir task android_verdict rc failed_step
 process() { # sha branch
   local sha="$1" br="$2" dir run t0 rc why used task msg
   dir="$(bdir_of "$br")"; run="$dir.run"
-  msg="$(git --git-dir="$CANON" log -1 --format=%B "$sha" 2>/dev/null)"
+  msg="$(git --git-dir="$CANON_GIT" log -1 --format=%B "$sha" 2>/dev/null)"
   task="$(task_of "$msg" "$br")"
   why="$(mem_ok)" || { say "DEFER $br ${sha:0:12}: $why"; return 0; }
   why="$(disk_ok)" || { disk_stop_note "$br" "$why (no build started, retried when there is room)"; say "DEFER $br ${sha:0:12}: $why"; return 0; }
@@ -1224,7 +1204,8 @@ tick() {
   # Only the tip of the canon master is built; task/* branches never are. The tip is read
   # once per tick, so when master moved during a build the next tick takes the newest tip
   # and the ones in between are skipped.
-  sha="$(git ls-remote "$CANON" refs/heads/master 2>/dev/null | awk '$2=="refs/heads/master" {print $1; exit}')"
+  # not ls-remote: upload-pack refuses a linked worktree whose admin directory has another owner
+  sha="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || sha=""
   # First tick ever: the tip that exists now is baseline, nothing is built.
   if [ ! -f "$JOURNAL" ]; then
     [ -z "$sha" ] || record "$sha" master BASELINE 0 - "first tick"

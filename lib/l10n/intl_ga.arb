@@ -34,11 +34,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "statusExampleMessage": "Conas atá tú inniu?",
-    "@statusExampleMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "status": "Staid",
     "@status": {
         "type": "String",
@@ -111,11 +106,6 @@
     },
     "participant": "Rannpháirtí",
     "@participant": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "directChats": "Comhráite Díreacha",
-    "@directChats": {
         "type": "String",
         "placeholders": {}
     },
@@ -258,70 +248,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "configureChat": "Cumraigh comhrá",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandInvalid": "Ordú neamhbhailí",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandHint_send": "Seol téacs",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_me": "Déan cur síos ort féin",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "clearArchive": "Glan an cartlann",
-    "chatDetails": "Sonraí comhrá",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chatBackup": "Cúltaca comhrá",
     "@chatBackup": {
         "type": "String",
         "placeholders": {}
-    },
-    "changedTheChatAvatar": "D'athraigh {username} abhatár an chomhrá",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeDeviceName": "Athraigh ainm an ghléis",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "cantOpenUri": "Ní féidir an URI {uri} a oscailt",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
     },
     "cancel": "Cealaigh",
     "@cancel": {
@@ -333,30 +263,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "blockDevice": "Bac Gléas",
-    "@blockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "Chuir {username} cosc ar {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
     "banned": "Coiscthe",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "banFromChat": "Toirmisc ón gcomhrá",
-    "@banFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -370,20 +278,6 @@
     "@appLock": {
         "type": "String",
         "placeholders": {}
-    },
-    "anyoneCanJoin": "Is féidir le aon duine dul isteach",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "answeredTheCall": "D'fhreagair {senderName} an glao",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
     },
     "all": "Gach",
     "@all": {
@@ -401,33 +295,10 @@
         "placeholders": {}
     },
     "addToSpace": "Cuir go spás",
-    "addEmail": "Cuir ríomhphoist",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} criptithe deireadh go deireadh gníomhachtaithe",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Cuntas",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "acceptedTheInvitation": "👍 Ghlac {username} leis an gcuireadh",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "accept": "Glac",
     "@accept": {
@@ -439,15 +310,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "askVerificationRequest": "Glac leis an iarratas fíoraithe seo ó {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "areYouSureYouWantToLogout": "An bhfuil tú cinnte gur mhaith leat logáil amach?",
     "@areYouSureYouWantToLogout": {
         "type": "String",
@@ -458,308 +320,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "areGuestsAllowedToJoin": "An bhfuil cead ag úsáideoirí aoi páirt a ghlacadh?",
-    "@areGuestsAllowedToJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invitedUser": "📩 thug {username} cuireadh do {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsCanJoin": "Is féidir le haíonna páirt a ghlacadh",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsAreForbidden": "Tá cosc ar aíonna",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "Grúpa le {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "groupIsPublic": "Tá an grúpa poiblí",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Ón gcuireadh",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Gearrchód emote neamhbhailí!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Tá iomaite ann cheana féin!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Cuir in eagar abhatár an tseomra",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Cuir ailiasanna an tseomra in eagar",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBlockedServers": "Cuir freastalaí blocáilte in eagar",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Leibhéal ceada réamhshocraithe d'úsáideoirí nua",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unblockDevice": "Díbhlocáil Gléas",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Tugadh cuireadh don theagmháil a thar isteach sa grúpa",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Cuir na huimhreacha i gcomparáid le do thoil",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Cuir na emojis i gcomparáid le do thoil",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandMissing": "Ní ordú é {command}.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "commandHint_react": "Seol freagra mar fhreagairt",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_op": "Socraigh leibhéal cumhachta an úsáideora áirithe (réamhshocrú: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_myroomnick": "Socraigh d'ainm taispeána don seomra seo",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_myroomavatar": "Cuir do phictiúr don seomra seo (le mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_kick": "Bain an t-úsáideoir áirithe den seomra seo",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_join": "Téigh isteach sa seomra áirithe",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_ban": "Cuir cosc ar an úsáideoir áirithe ón seomra seo",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_invite": "Cuir cosc ar an úsáideoir áirithe ón seomra seo",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "chooseAStrongPassword": "Roghnaigh pasfhocal láidir",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Truaillíodh an criptiú",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Athraigh ainm an ghrúpa",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheRoomInvitationLink": "D'athraigh {username} nasc an chuiridh",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "D'athraigh {username} ailiasanna an tseomra",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "D'athraigh {username} a n-abhatár",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "D'athraigh {username} na rialacha ceangail go: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "D'athraigh {username} na rialacha ceangail",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "D'athraigh {username} infheictheacht na staire go: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "D'athraigh {username} infheictheacht na staire",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "D'athraigh {username} a n-ainm taispeána go: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "D'athraigh {username} na ceadanna comhrá",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Seinn greamáin agus straoiseog beoite go huathoibríoch",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "createdTheChat": "💬 chruthaigh {username} an comhrá",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "copyToClipboard": "Cóipeáil ar an ghearrthaisce",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Cóipeáilte ar an ghearrthaisce",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_plain": "Seol téacs neamhfhoirmithe",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
     "commandHint_leave": "Fág an seomra seo",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_html": "Seol téacs HTML-formáidithe",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
     "changeYourAvatar": "Athraigh do abhatár",
     "@changeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Athraigh do stíl",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Athraigh an freastalaí baile",
-    "@changeTheHomeserver": {
         "type": "String",
         "placeholders": {}
     },
@@ -778,28 +345,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "unmuteChat": "Neamhciúnaigh comhrá",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "hideUnknownEvents": "Folaigh imeachtaí anaithnide",
     "@hideUnknownEvents": {
         "type": "String",
         "placeholders": {}
     },
-    "unknownDevice": "Gléas anaithnid",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "theyMatch": "Tá siad céanna",
     "@theyMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Ainm an spáis",
-    "@spaceName": {
         "type": "String",
         "placeholders": {}
     },
@@ -813,43 +365,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "setStatus": "Cuir stádas",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Seol físeán",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Seol teachtaireachtaí",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Seol íomhá",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Seol comhad",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Seol fuaim",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
     "saveFile": "Sábháil comhad",
     "@saveFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Leagan seomra",
-    "@roomVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -858,48 +375,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactMessage": "Bain teachtaireacht amach",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "publicRooms": "Seomraí Poiblí",
     "@publicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Aisfháil pasfhocail",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordForgotten": "Pasfhocal dearmadta",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Oscail ceamara",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "obtainingLocation": "ag Aimsiú an suíomh…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Gan cead",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Comhrá nua",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "muteChat": "Ciúnaigh comhrá",
-    "@muteChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -913,23 +390,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "isTyping": "ag clóscríobh…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Tabhair cuireadh do theagmháil",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
     "ignoredUsers": "Úsáideoirí a dtugann tú neamhaird orthu",
     "@ignoredUsers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "Ó tar isteach",
-    "@fromJoining": {
         "type": "String",
         "placeholders": {}
     },
@@ -940,31 +402,6 @@
     },
     "enableEncryption": "Tosaigh criptiú",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Cuir ainm taispeána in eagar",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "currentlyActive": "Gníomhach faoi láthair",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Comhrá folamh",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Gearrchód straoiseoige",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Íoslódáil comhad",
-    "@downloadFile": {
         "type": "String",
         "placeholders": {}
     },
@@ -1003,113 +440,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "scanQrCode": "Scan cód QR",
-    "inviteText": "Thug {username} cuireadh duit chuig BareChat.\n1. Tabhair cuairt ar barechat.im agus a shuiteáil an app\n2. Cláraigh nó sínigh isteach\n3. Oscail an nasc cuirí:\n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "noMatrixServer": "Níl {server1} freastalaí Matrix. Úsáid {server2} ina áit sin?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "noGoogleServicesWarning": "Is cosúil nach bhfuil Firebase Cloud Messaging ar fáil ar do ghléas. Chun fógraí brú a fháil fós, molaimid ntfy a shuiteáil. Le ntfy nó soláthraí Unified Push eile is féidir leat fógraí brú a fháil ar bhealach atá slán ó thaobh sonraí. Is féidir leat ntfy a íoslódáil ón PlayStore nó ó F-Droid.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Ní féidir leat criptiú a ghníomhachtú ach a luaithe nach bhfuil an seomra inrochtana go poiblí a thuilleadh.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Níor aimsíodh aon straoiseoga. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noConnectionToTheServer": "Gan aon nasc leis an bhfreastalaí",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Iarratas fíoraithe nua!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Teachtaireacht nua in BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "logInTo": "Logáil isteach chuig {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "locationPermissionDeniedNotice": "Diúltaíodh cead suímh. Deonaigh dóibh le do thoil go mbeidh tú in ann do shuíomh a roinnt.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Tá seirbhísí suímh díchumasaithe. Cuir ar a gcumas le do thoil a bheith in ann do shuíomh a roinnt.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadingPleaseWait": "Ag lódáil… Fan, le do thoil.",
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Lódáil {count} níos mó rannpháirtithe",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "leftTheChat": "Fágadh an comhrá",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Gníomhach deireanach: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Caith é amach as an comhrá",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "kicked": "👞 chiceáil {username} {targetName}",
     "@kicked": {
         "type": "String",
@@ -1122,403 +452,8 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 chiceáil {username} agus chuir sé cosc ar {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "joinedTheChat": "Tháinig 👋 {username} isteach sa chomhrá",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Úsáideoirí le cuireadh amháin",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Tabhair cuireadh do theagmháil chuig {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
-    "incorrectPassphraseOrKey": "Pasfhrása nó eochair téarnaimh mícheart",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "Chliceáil mé ar an nasc",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "Tharraing {username} an cuireadh do {targetName} siar",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "errorObtainingLocation": "Earráid maidir le suíomh a fháil: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Cuir isteach seoladh ríomhphoist",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "Chuir {senderName} deireadh leis an nglao",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "encryptionNotEnabled": "Ní chumasaítear criptiú",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Ní bheidh in ann an criptiú a dhíchumasú níos mó. An bhfuil tú cinnte?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Cumasaigh pacáiste straoiseoige go huilíoch",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Athraíodh an t-ainm taispeána",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "deactivateAccountWarning": "Díghníomhachtaeoidh sé seo do chuntas úsáideora. Ní féidir é seo a chealú! An bhfuil tú cinnte?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Níorbh fhéidir teachtaireacht a dhíchriptiú: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "contentHasBeenReported": "Tuairiscíodh an t-ábhar do lucht riaracháin an fhreastalaí",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_unban": "Cuir deireadh an cosc den úsáideoir áirithe ón seomra seo",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "changedTheGuestAccessRulesTo": "D'athraigh {username} na rialacha maidir le rochtain aoi chuig: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "D'athraigh {username} na rialacha rochtana aoi",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "badServerLoginTypesException": "Tá na cineálacha logála isteach seo ar fáil faoin freastalaí baile:\n{serverVersions}\nAch níl ach na ceann seo ar fáil faoin aip seo:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "askSSSSSign": "Chun a bheith in ann an duine eile a shíniú, cuir isteach do phasfhrása stóir sábháilte nó d'eochair téarnaimh.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "D'eochair phoiblí",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Cuireadh cosc ort ón gcomhrá seo",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youAreNoLongerParticipatingInThisChat": "Níl tú ag glacadh páirte sa chomhrá seo a thuilleadh",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Scríobh teachtaireacht…",
-    "@writeAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Leis na seoltaí seo is féidir leat do phasfhocal a athshlánú.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Cén fáth ar mhaith leat é seo a thuairisciú?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Cé a bhfuil cead aige/aici dul isteach sa ghrúpa seo",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Cé atá in ann an gníomh a dhéanamh",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "D'fhíoraigh tú go rathúil!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "userLeftTheChat": "🚪 D'fhág {username} an comhrá",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userAndUserAreTyping": "Tá {username} agus {username2} ag clóscríobh…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userAndOthersAreTyping": "tá {username} agus {count} daoine eile ag clóscríobh…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "unknownEncryptionAlgorithm": "Algartam criptithe anaithnid",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "Chuir {username} deireadh an cosc {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "tryToSendAgain": "Déan iarracht a sheoladh arís",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tooManyRequestsWarning": "An iomarca iarratas. Bain triail eile as níos déanaí!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "theyDontMatch": "Níl siad céanna",
     "@theyDontMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sharedTheLocation": "Roinn {username} a suíomh",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "Socraigh mar phríomh-ailias",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentCallInformations": "Sheol {senderName} faisnéis maidir le glaonna",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 sheol {username} físeán",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 sheol {username} greamán",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ sheol {username} pictiúr",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "replaceRoomWithNewerVersion": "Cuir leagan seomra níos nuaí in ionad an tseomra",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Bain d'abhatár",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Cuir deireadh an cosc ón gcomhrá",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Bain gach gléas eile",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "rejectedTheInvitation": "Dhiúltaigh {username} don chuireadh",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedAnEvent": "Rinne {username} cinsire imeacht",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseFollowInstructionsOnWeb": "Lean na treoracha ar an suíomh gréasáin agus tapáil \"ar aghaidh\".",
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Cuir isteach d'ainm úsáideora le do thoil",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Cuir isteach do uap le do thoil",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Iontráil do phasfhocal le do thoil",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Cliceáil ar an nasc sa ríomhphost agus ansin lean ar aghaidh.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Roghnaigh paschód le do thoil",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Athraíodh an pasfhocal",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "pasfhrása nó eochair téarnaimh",
-    "@passphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -1527,913 +462,58 @@
         "type": "String",
         "placeholders": {}
     },
-    "openAppToReadMessages": "Oscail an aip chun teachtaireachtaí a léamh",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Úps, chuaigh rud éigin mícheart …",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "Hoips! Ar an drochuair, tharla earráid nuair a bhí na fógraí brú á mbunú.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Tá Cúltaca Eochair Ar Líne cumasaithe",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "numUsersTyping": "Tá {count} úsáideoirí ag clóscríobh…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "noRoomsFound": "Níor aimsíodh aon seomraí…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Níor chuir tú bealach leis do phasfhocal a aisghabháil fós.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Sheolamar ríomhphost chugat",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Ag fanacht le comhpháirtí glacadh leis na huimhreacha …",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Ag fanacht le comhpháirtí glacadh leis na straoiseoga…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerAcceptRequest": "Ag fanacht le comhpháirtí glacadh leis an iarratas…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Infheicthe do gach duine",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Infheicthe do na rannpháirtithe go léir",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Infheictheacht stair na comhrá",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Ag fíorú cuntas eile",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "userSentUnknownEvent": "Sheol {username} imeacht {type}",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "Tá {username} ag clóscríobh…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "unknownEvent": "Imeacht anaithnid '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "synchronizingPleaseWait": "Ag sioncrónú... Fan, le do thoil.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "Thosaigh {senderName} glao",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceIsPublic": "Tá an spás poiblí",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAnAudio": "🎤 sheol {username} fuaim",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAFile": "📁 sheol {username} comhad",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sendAsText": "Seol mar théacs",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendAMessage": "Seol teachtaireacht",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Uasghrádaíodh an seomra",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
     "addAccount": "Breisigh cuntas",
-    "commandHint_create": "Cruthaigh comhrá grúpa folamh\nÚsáid --no-encryption chun criptiúchán a dhíchumasú",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
     "link": "Nasc",
-    "commandHint_clearcache": "Glan an taisce",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "videoCallsBetaWarning": "Tabhair faoi deara go bhfuil físglaonna i béite. B'fhéidir nach bhfeidhmíonn siad ar gach ardán chomh atá súil aige ná ar bith.",
-    "repeatPassword": "Scríobh an pasfhocal arís",
-    "fileHasBeenSavedAt": "Sábháladh an comhad ag {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "editBundlesForAccount": "Cuir cuachta in eagar don chuntas seo",
-    "globalChatId": "Aitheantas comhrá domhanda",
     "sender": "Seoltóir",
-    "noOneCanJoin": "Ní féidir le duine ar bith páirt a ghlacadh",
-    "noOtherDevicesFound": "Níor aimsíodh aon ghléas eile",
-    "inviteGroupChat": "📨 Cuireadh chuig comhrá grúpa",
     "knocking": "Cnagadh",
-    "addChatOrSubSpace": "Cuir comhrá nó fo-spás leis",
-    "thisDevice": "An gléas seo:",
-    "formattedMessages": "Teachtaireachtaí formáidithe",
-    "verifyOtherDevice": "🔐 Fíoraigh gléas eile",
-    "commandHint_ignore": "Déan neamhaird d'aitheantas na maitríse sonraithe",
-    "completedKeyVerification": "{sender} fíorú eochair críochnaithe",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheCanonicalRoomAlias": "Athraigh an príomhsheoladh comhrá poiblí",
-    "importEmojis": "Iompórtáil Emoji",
-    "commandHint_dm": "Cuir tús le comhrá díreach\nÚsáid --no-cription chun criptiúchán a dhíchumasú",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "invalidServerName": "Ainm freastalaí neamhbhailí",
-    "addToBundle": "Cuir le bundle",
-    "redactedBy": "Arna chur in eagar ag {username}",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "markAsRead": "Marcáil mar léite",
-    "searchForUsers": "Cuardaigh @users...",
-    "removeFromBundle": "Bain as an mbeart seo",
-    "reactedWith": "D'fhreagair {sender} le {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 Thug {user} cuireadh duit",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "doNotShowAgain": "Ná taispeáin arís",
-    "pleaseEnterANumber": "Iontráil uimhir níos mó ná 0",
-    "unbanUserDescription": "Beidh an t-úsáideoir in ann dul isteach sa chomhrá arís má dhéanann siad iarracht.",
-    "pleaseEnterYourCurrentPassword": "Iontráil do phasfhocal reatha le do thoil",
     "newPassword": "Pasfhocal nua",
     "sendReadReceipts": "Seol admhálacha léite",
-    "formattedMessagesDescription": "Taispeáin ábhar saibhir teachtaireachta cosúil le téacs trom ag baint úsáide as marcáil síos.",
-    "verifyOtherUser": "🔐 Fíoraigh úsáideoir eile",
     "jump": "Léim",
-    "reportErrorDescription": "😭 Ó, a mhac go deo. Chuaigh rud éigin mícheart. Más mian leat, is féidir leat an fabht seo a thuairisciú do na forbróirí.",
-    "invalidInput": "Ionchur neamhbhailí!",
-    "kickUserDescription": "Ciceáiltear an t-úsáideoir as an gcomhrá ach níl cosc air. I gcomhráite poiblí, is féidir leis an úsáideoir teacht ar ais ag am ar bith.",
-    "commandHint_sendraw": "Seol json amh",
-    "leaveEmptyToClearStatus": "Fág folamh chun do stádas a ghlanadh.",
-    "pleaseChooseAStrongPassword": "Roghnaigh pasfhocal láidir",
-    "joinSpace": "Glac páirt sa spás",
-    "initAppError": "Tharla earráid agus an feidhmchlár á thosú",
-    "requestedKeyVerification": "D'iarr {sender} fíorú eochrach",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "Teachtaireachtaí isteach",
     "voiceCall": "Glao gutha",
     "emojis": "Emojis",
-    "reportUser": "Déan tuairisc ar úsáideoir",
     "custom": "Saincheaptha",
-    "supposedMxid": "Ba cheart go mbeadh sé seo {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasgroup": "Marcáil mar ghrúpa",
     "newSpace": "Spás nua",
-    "confirmMatrixId": "Deimhnigh d’ID Maitrís chun do chuntas a scriosadh.",
-    "confirmEventUnpin": "An bhfuil tú cinnte an t-imeacht a dhíphionnáil go buan?",
-    "hugContent": "Tugann {senderName} barróg duit",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "unread": "Neamhléite",
-    "noChatsFoundHere": "Níor aimsíodh aon chomhrá anseo fós. Cuir tús le comhrá nua le duine éigin tríd an gcnaipe thíos a úsáid. ⤵️",
     "messageInfo": "Eolas teachtaireachta",
-    "unsupportedAndroidVersionLong": "Éilíonn an ghné seo leagan Android níos nuaí. Seiceáil le haghaidh nuashonruithe nó tacaíocht Lineage OS.",
-    "experimentalVideoCalls": "Glaonna físe turgnamhacha",
-    "youKicked": "👞 Chiceáil tú {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "Unbanned tú {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "knock": "Cnoc Mhuire",
-    "countFiles": "Comhaid {count}",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "foregroundServiceRunning": "Tá an fógra seo le feiceáil nuair atá an tseirbhís tulra ag rith.",
-    "screenSharingDetail": "Tá do scáileán á roinnt agat i FuffyChat",
-    "disableEncryptionWarning": "Ar chúiseanna slándála ní féidir leat criptiú a dhíchumasú i gcomhrá, áit ar cumasaíodh é roimhe seo.",
-    "sorryThatsNotPossible": "Tá brón orm... nach féidir a dhéanamh",
-    "reopenChat": "Comhrá a athoscailt",
-    "noBackupWarning": "Rabhadh! Gan cúltaca comhrá a chumasú, caillfidh tú rochtain ar do theachtaireachtaí criptithe. Moltar go mór an cúltaca comhrá a chumasú ar dtús sula logálann tú amach.",
-    "fileIsTooBigForServer": "Ní féidir seol! Ní thacaíonn an freastalaí ach le ceangaltáin suas le {max}.",
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Léim go dtí an teachtaireacht léite is déanaí",
     "readUpToHere": "Léigh suas go dtí seo",
-    "openLinkInBrowser": "Oscail nasc sa bhrabhsálaí",
-    "wrongPinEntered": "Tháinig biorán mícheart isteach! Bain triail eile as i {seconds} soicind...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "archiveRoomDescription": "Bogfar an comhrá go dtí an chartlann. Beidh úsáideoirí eile in ann a fheiceáil gur fhág tú an comhrá.",
-    "removeDevicesDescription": "Beidh tú logáilte amach as an ngléas seo agus ní bheidh tú in ann teachtaireachtaí a fháil a thuilleadh.",
-    "roomUpgradeDescription": "Déanfar an comhrá a athchruthú ansin leis an leagan seomra nua. Cuirfear in iúl do gach rannpháirtí go gcaithfidh siad aistriú chuig an gcomhrá nua. Is féidir leat tuilleadh eolais a fháil faoi leaganacha seomra ag https://spec.matrix.org/latest/rooms/",
-    "banUserDescription": "Beidh cosc ar an úsáideoir ón gcomhrá agus ní bheidh sé in ann dul isteach sa chomhrá arís go dtí go mbeidh siad gan chosc.",
-    "makeAdminDescription": "Nuair a dhéanann tú an riarachán úsáideora seo, b'fhéidir nach mbeidh tú in ann é seo a chealú mar go mbeidh na ceadanna céanna acu agus atá agat.",
-    "learnMore": "Faigh tuilleadh eolais",
-    "yourGlobalUserIdIs": "Is é d'aitheantas úsáideora domhanda: ",
-    "noUsersFoundWithQuery": "Ar an drochuair ní fhéadfaí aon úsáideoir a aimsiú le \"{query}\". Seiceáil le do thoil an ndearna tú typo.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "searchChatsRooms": "Cuardaigh #chats, @users...",
-    "createGroupAndInviteUsers": "Cruthaigh grúpa agus tabhair cuireadh d'úsáideoirí",
-    "groupCanBeFoundViaSearch": "Is féidir teacht ar ghrúpa trí chuardach",
-    "wrongRecoveryKey": "Tá brón orm... Ní cosúil gurb é seo an eochair aisghabhála ceart.",
-    "databaseMigrationBody": "Fan, le do thoil. B'fhéidir go dtógfaidh sé seo nóiméad.",
     "select": "Roghnaigh",
-    "passwordsDoNotMatch": "Ní mheaitseálann pasfhocail",
-    "searchIn": "Cuardaigh i gcomhrá \"{chat}\"...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "passwordIsWrong": "Tá do phasfhocal iontrála mícheart",
     "files": "Comhaid",
-    "sessionLostBody": "Cailltear do sheisiún. Tuairiscigh an earráid seo do na forbróirí ag {url}. Is í an teachtaireacht earráide: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Déanann an aip iarracht anois do sheisiún a chur ar ais ón gcúltaca. Tuairiscigh an earráid seo do na forbróirí ag {url}. Is í an teachtaireacht earráide: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "verifyOtherUserDescription": "Má fhíoraíonn tú úsáideoir eile, is féidir leat a bheith cinnte go bhfuil a fhios agat cé leis a bhfuil tú ag scríobh i ndáiríre. 💪\n\nNuair a thosaíonn tú fíorú, feicfidh tú féin agus an t-úsáideoir eile aníos san aip. Ansin feicfidh tú sraith emojis nó uimhreacha a chaithfidh tú a chur i gcomparáid lena chéile.\n\nIs é an bealach is fearr chun é seo a dhéanamh ná bualadh le chéile nó glao físe a thosú. 👭",
-    "sendTypingNotificationsDescription": "Is féidir le rannpháirtithe eile i gcomhrá a fheiceáil nuair atá teachtaireacht nua á clóscríobh agat.",
-    "verifyOtherDeviceDescription": "Nuair a fhíoraíonn tú gléas eile, is féidir leis na gléasanna sin eochracha a mhalartú, do shlándáil fhoriomlán a mhéadú. 💪 Nuair a thosaíonn tú fíorú, beidh preabfhuinneog le feiceáil san aip ar an dá ghléas. Ansin feicfidh tú sraith emojis nó uimhreacha a chaithfidh tú a chur i gcomparáid lena chéile. Is fearr an dá ghléas a bheith áisiúil sula dtosaíonn tú ar an bhfíorú. 🤳",
-    "acceptedKeyVerification": "{sender} glacadh le fíorú eochair",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "canceledKeyVerification": "{sender} cealaithe fíorú eochrach",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_unignore": "Unignore an ID maitrís tugtha",
-    "goToSpace": "Téigh go dtí an spás: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "markAsUnread": "Marcáil mar gan léamh",
-    "moderatorLevel": "{level} - Modhnóir",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Riarachán",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "inviteOtherUsers": "Tabhair cuireadh d'úsáideoirí eile chuig an gcomhrá seo",
-    "changeTheChatPermissions": "Athraigh na ceadanna comhrá",
-    "changeTheVisibilityOfChatHistory": "Athraigh infheictheacht stair an chomhrá",
-    "chatPermissionsDescription": "Sainmhínigh cén leibhéal cumhachta is gá le haghaidh gníomhartha áirithe sa chomhrá seo. De ghnáth bíonn na leibhéil chumhachta 0, 50 agus 100 ag déanamh ionadaíochta d'úsáideoirí, do mhodhnóirí agus do riarthóirí, ach is féidir aon ghrádú a dhéanamh.",
-    "changelog": "ChangelogName",
-    "sendCanceled": "Cealaíodh seoladh",
-    "loginWithMatrixId": "Logáil isteach le Matrix-ID",
-    "calculatingFileSize": "Méid an chomhaid á ríomh...",
-    "sendingAttachment": "Iatán á sheoladh...",
-    "oneOfYourDevicesIsNotVerified": "Ní fhíoraítear ceann de do ghléasanna",
-    "noticeChatBackupDeviceVerification": "Nóta: Nuair a nascann tú do ghléasanna go léir leis an gcúltaca comhrá, déantar iad a fhíorú go huathoibríoch.",
     "continueText": "Lean ar aghaidh",
     "blur": "Doiléirigh:",
     "opacity": "Teimhneacht:",
-    "setWallpaper": "Socraigh cúlbhrat",
-    "manageAccount": "Bainistigh cuntas",
-    "noContactInformationProvided": "Ní sholáthraíonn an freastalaí aon fhaisnéis teagmhála bhailí",
-    "contactServerAdmin": "Déan teagmháil le admin an fhreastalaí",
-    "contactServerSecurity": "Déan teagmháil le slándáil an fhreastalaí",
-    "supportPage": "Leathanach tacaíochta",
     "name": "Ainm",
     "version": "Leagan",
     "website": "Suíomh Gréasáin",
-    "messagesStyle": "Teachtaireachtaí:",
-    "setColorTheme": "Socraigh téama datha:",
-    "openGallery": "Oscail gailearaí",
     "users": "Úsáideoirí",
-    "youBannedUser": "Chuir tú cosc ar {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "user": "Úsáideoir",
-    "databaseMigrationTitle": "Tá an bunachar sonraí optamaithe",
-    "hasKnocked": "🚪 Tá {user} tar éis cnagadh",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "report": "tuairisc",
     "invite": "Tabhair cuireadh",
-    "publicSpaces": "Spásanna poiblí",
-    "whyIsThisMessageEncrypted": "Cén fáth nach féidir an teachtaireacht seo a léamh?",
-    "pinMessage": "Bioráin chuig an seomra",
-    "dehydrate": "Easpórtáil seisiún agus gléas wipe",
-    "commandHint_markasdm": "Marcáil mar sheomra teachtaireachta dírí don ID Maitrís tugtha",
-    "googlyEyesContent": "Seolann {senderName} súile googly chugat",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_cuddle": "Seol cuddle",
-    "commandHint_hug": "Seol barróg",
-    "encryptThisChat": "Criptigh an comhrá seo",
-    "importNow": "Iompórtáil anois",
     "sendTypingNotifications": "Seol fógraí clóscríofa",
-    "chatPermissions": "Ceadanna comhrá",
-    "emoteKeyboardNoRecents": "Beidh mothúcháin a úsáideadh le déanaí le feiceáil anseo ...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDescriptionHasBeenChanged": "Athraíodh cur síos ar an gcomhrá",
     "pushNotificationsNotAvailable": "Níl fógraí brú ar fáil",
-    "changeGeneralChatSettings": "Athraigh socruithe ginearálta comhrá",
-    "sendRoomNotifications": "Seol fógraí @room",
-    "changeTheDescriptionOfTheGroup": "Athraigh an cur síos ar an gcomhrá",
-    "aboutHomeserver": "Maidir le {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "Cuireann {senderName} do chudacht",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "noMoreChatsFound": "Níor aimsíodh a thuilleadh comhráite...",
     "space": "Spás",
-    "redactedByBecause": "Athbhreithnithe ag {username} mar: \"{reason}\"",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "setChatDescription": "Socraigh cur síos ar an gcomhrá",
     "time": "Am",
     "removeFromSpace": "Bain as spás",
-    "placeCall": "Cuir glaoch",
-    "unsupportedAndroidVersion": "Leagan Android gan tacaíocht",
-    "usersMustKnock": "Ní mór d'úsáideoirí cnag a chur ar",
-    "storeSecurlyOnThisDevice": "Stóráil go daingean ar an ngléas seo",
-    "userLevel": "{level} - Úsáideoir",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "updateInstalled": "🎉 Nuashonraigh {version} suiteáilte!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "serverInformation": "Eolas freastalaí:",
-    "createGroup": "Cruthaigh grúpa",
-    "noChatDescriptionYet": "Níl aon chur síos ar an gcomhrá cruthaithe fós.",
-    "shareInviteLink": "Roinn an nasc cuireadh",
-    "passwordRecoverySettings": "Socruithe athshlánaithe pasfhocal",
-    "youKickedAndBanned": "🙅 Chiceáil tú agus chuir tú cosc ar {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "publicChatAddresses": "Seoltaí comhrá poiblí",
-    "createNewAddress": "Cruthaigh seoladh nua",
-    "groupName": "Ainm an ghrúpa",
-    "bundleName": "Ainm an bheartáin",
-    "wasDirectChatDisplayName": "Comhrá folamh (bhí {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "oneClientLoggedOut": "Tá duine de do chliaint logáilte amach",
     "unverified": "Neamhfhíoraithe",
-    "youRejectedTheInvitation": "Dhiúltaigh tú don chuireadh",
-    "youHaveWithdrawnTheInvitationFor": "Tharraing tú siar an cuireadh do {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Thug tú cuireadh do {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "storeInAndroidKeystore": "Stóráil i Android KeyStore",
-    "storeInAppleKeyChain": "Stóráil i Apple KeyChain",
-    "newSpaceDescription": "Ligeann spásanna duit do chomhráite a chomhdhlúthú agus pobail phríobháideacha nó phoiblí a thógáil.",
-    "chatCanBeDiscoveredViaSearchOnServer": "Is féidir comhrá a aimsiú tríd an gcuardach ar {server}",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "nothingFound": "Níor aimsíodh aon rud...",
-    "searchMore": "Cuardaigh tuilleadh...",
     "gallery": "Gailearaí",
-    "importFromZipFile": "Iompórtáil ó chomhad .zip",
-    "exportEmotePack": "Easpórtáil Emote pacáiste mar .zip",
     "replace": "Ionadaigh",
-    "appLockDescription": "Cuir glas ar an aip nuair nach bhfuil sé in úsáid le cód bioráin",
-    "swipeRightToLeftToReply": "Svaidhpeáil ar dheis ar chlé chun freagra a thabhairt",
-    "commandHint_discardsession": "Scrios an seisiún",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
     "block": "Bloc",
-    "blockListDescription": "Is féidir leat bac a chur ar úsáideoirí atá ag cur isteach ort. Ní bheidh tú in ann teachtaireachtaí nó cuireadh seomra ar bith a fháil ó na húsáideoirí ar do liosta bloc pearsanta.",
-    "blockUsername": "Déan neamhaird de ainm úsáideora",
-    "tryAgain": "Bain triail eile as",
-    "optionalRedactReason": "(Roghnach) An chúis leis an teachtaireacht seo a chur in eagar...",
-    "dehydrateWarning": "Ní féidir an gníomh seo a chealú. Cinntigh go stórálann tú an comhad cúltaca go sábháilte.",
     "hydrate": "Athchóirigh ó chomhad cúltaca",
-    "commandHint_googly": "Seol roinnt súile googly",
-    "notAnImage": "Ní comhad íomhá é.",
-    "isReadyForKeyVerification": "Tá {sender} réidh le haghaidh fíorú eochair",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "Thosaigh {sender} fíorú eochrach",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "stickers": "Greamáin",
     "discover": "Faigh amach",
-    "unreadChatsInApp": "{appname}: {unread} comhráite gan léamh",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "noDatabaseEncryption": "Ní thacaítear le criptiú bunachar sonraí ar an ardán seo",
-    "thereAreCountUsersBlocked": "Faoi láthair tá bac curtha ar úsáideoirí {count}.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "sendReadReceiptsDescription": "Is féidir le rannpháirtithe eile i gcomhrá a fheiceáil nuair a bhíonn teachtaireacht léite agat.",
-    "doesNotSeemToBeAValidHomeserver": "Ní cosúil gur freastalaí baile comhoiriúnach é. URL mícheart?",
-    "youJoinedTheChat": "Chuaigh tú isteach sa chomhrá",
-    "youAcceptedTheInvitation": "👍 Ghlac tú leis an gcuireadh",
-    "screenSharingTitle": "comhroinnt scáileáin",
-    "accessAndVisibility": "Rochtain agus infheictheacht",
-    "accessAndVisibilityDescription": "Cé a bhfuil cead aige páirt a ghlacadh sa chomhrá seo agus conas is féidir an comhrá a aimsiú.",
     "calls": "Glaonna",
-    "customEmojisAndStickers": "Emojis agus greamáin saincheaptha",
-    "customEmojisAndStickersBody": "Cuir leis nó roinn emojis nó greamáin saincheaptha is féidir a úsáid in aon chomhrá.",
-    "chatDescription": "Cur síos ar an gcomhrá",
-    "hideRedactedMessages": "Folaigh teachtaireachtaí curtha in eagar",
-    "hideRedactedMessagesBody": "Má athghníomhaíonn duine éigin teachtaireacht, ní bheidh an teachtaireacht seo le feiceáil sa chomhrá a thuilleadh.",
-    "hideInvalidOrUnknownMessageFormats": "Folaigh formáidí teachtaireachta neamhbhailí nó anaithnid",
-    "blockedUsers": "Úsáideoirí bactha",
-    "redactMessageDescription": "Athrófar an teachtaireacht do gach rannpháirtí sa chomhrá seo. Ní féidir é seo a chealú.",
-    "noKeyForThisMessage": "Féadfaidh sé seo tarlú má seoladh an teachtaireacht sular shínigh tú isteach ar do chuntas ag an ngléas seo.\n\nIs féidir freisin gur chuir an seoltóir bac ar do ghléas nó go ndeachaigh rud éigin mícheart leis an nasc idirlín.\n\nAn bhfuil tú in ann an teachtaireacht a léamh ar sheisiún eile? Ansin is féidir leat an teachtaireacht a aistriú uaidh! Téigh go Socruithe > Gléasanna agus cinntigh go bhfuil do ghléasanna fíoraithe a chéile. Nuair a osclaíonn tú an seomra an chéad uair eile agus an dá sheisiún sa tulra, déanfar na heochracha a tharchur go huathoibríoch.\n\nNár mhaith leat na heochracha a chailleadh agus tú ag logáil amach nó ag aistriú gléasanna? Déan cinnte go bhfuil an cúltaca comhrá cumasaithe agat sna socruithe.",
-    "boldText": "Téacs trom",
-    "italicText": "Téacs iodálach",
     "strikeThrough": "Stailc tríd",
-    "addLink": "Cuir nasc leis",
-    "pleaseFillOut": "Líon amach le do thoil",
-    "invalidUrl": "URL neamhbhailí",
-    "unableToJoinChat": "Ní féidir páirt a ghlacadh sa chomhrá. B’fhéidir go bhfuil an comhrá dúnta cheana féin ag an bpáirtí eile.",
     "compress": "Comhbhrúigh",
-    "sendImages": "Seol {count} íomhá",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Ligeann tú leis seo don aip agus don suíomh Gréasáin faisnéis a roinnt fút.",
-    "synchronizingPleaseWaitCounter": " Ag sioncronú… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLogin": "Úsáid '{server}' chun logáil isteach",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
     "open": "Oscail",
-    "waitingForServer": "Ag fanacht leis an bhfreastalaí...",
     "previous": "Roimhe Seo",
-    "otherPartyNotLoggedIn": "Níl an páirtí eile logáilte isteach faoi láthair agus mar sin ní féidir leo teachtaireachtaí a fháil!",
-    "contentNotificationSettings": "Socruithe fógra inneachair",
-    "generalNotificationSettings": "Socruithe ginearálta fógra",
-    "roomNotificationSettings": "Socruithe fógra seomra",
-    "userSpecificNotificationSettings": "Socruithe fógra sainiúla don úsáideoir",
-    "otherNotificationSettings": "Socruithe fógra eile",
-    "notificationRuleContainsUserName": "Tá Ainm Úsáideora ann",
-    "notificationRuleMaster": "Balbhaigh gach fógra",
-    "notificationRuleMasterDescription": "Sáraíonn sé gach riail eile agus díchumasaítear gach fógra.",
-    "notificationRuleSuppressNotices": "Bain Teachtaireachtaí Uathoibrithe",
-    "notificationRuleSuppressNoticesDescription": "Sochtann sé fógraí ó chliaint uathoibrithe amhail róbónna.",
-    "notificationRuleInviteForMe": "Tabhair cuireadh Do Mhise",
-    "notificationRuleMemberEvent": "Imeacht Ball",
-    "notificationRuleMemberEventDescription": "Sochtann fógraí le haghaidh imeachtaí ballraíochta.",
-    "notificationRuleIsUserMention": "Luaigh Úsáideoir",
-    "notificationRuleIsUserMentionDescription": "Cuireann sé sin in iúl don úsáideoir nuair a luaitear go díreach iad i dteachtaireacht.",
-    "notificationRuleContainsDisplayName": "Tá Ainm Taispeána ann",
-    "notificationRuleIsRoomMention": "Luaigh Seomra",
-    "notificationRuleIsRoomMentionDescription": "Cuireann sé sin in iúl don úsáideoir nuair a luaitear seomra.",
-    "notificationRuleRoomnotif": "Fógra Seomra",
-    "notificationRuleRoomnotifDescription": "Cuireann sé seo in iúl don úsáideoir nuair a bhíonn '@room' i dteachtaireacht.",
-    "notificationRuleTombstone": "Leac uaighe",
-    "notificationRuleTombstoneDescription": "Cuireann sé seo in iúl don úsáideoir faoi theachtaireachtaí díghníomhaithe seomra.",
-    "notificationRuleReactionDescription": "Sochtann fógraí le haghaidh frithghníomhartha.",
-    "notificationRuleRoomServerAcl": "Freastalaí Seomra ACL",
-    "notificationRuleRoomServerAclDescription": "Sochtann sé fógraí do liostaí rialaithe rochtana freastalaí seomra (ACL).",
-    "notificationRuleSuppressEdits": "Cuir na hEagarthóirí ar ceal",
-    "notificationRuleSuppressEditsDescription": "Sochtann fógraí le haghaidh teachtaireachtaí curtha in eagar.",
     "notificationRuleCall": "Glaoigh",
-    "notificationRuleCallDescription": "Cuireann sé an t-úsáideoir ar an eolas faoi ghlaonna.",
-    "notificationRuleEncryptedRoomOneToOne": "Seomra Duine le Duine Criptithe",
-    "notificationRuleRoomOneToOne": "Seomra duine le duine",
-    "notificationRuleRoomOneToOneDescription": "Cuireann sé seo in iúl don úsáideoir faoi theachtaireachtaí i seomraí duine le duine.",
-    "notificationRuleMessage": "Teachtaireacht",
-    "notificationRuleMessageDescription": "Cuireann sé seo in iúl don úsáideoir faoi theachtaireachtaí ginearálta.",
     "notificationRuleEncrypted": "Criptithe",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Cuireann sé seo in iúl don úsáideoir faoi imeachtaí giuirléidí Jitsi.",
-    "notificationRuleServerAcl": "Seachtaigh Freastalaí ACL Imeachtaí",
     "more": "Tuilleadh",
-    "newChatRequest": "📩 Iarratas comhrá nua",
-    "shareKeysWith": "Roinn na heochracha le...",
-    "allDevices": "Gach gléasanna",
-    "crossVerifiedDevicesIfEnabled": "Gléasanna trasfhíoraithe má tá siad cumasaithe",
-    "crossVerifiedDevices": "Feistí trasfhíoraithe",
-    "unknownPushRule": "Riail bhrú anaithnid '{rule}'",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "notificationRuleReaction": "Imoibriú",
-    "notificationRuleEncryptedDescription": "Cuireann sé seo in iúl don úsáideoir faoi theachtaireachtaí i seomraí criptithe.",
-    "notificationRuleContainsUserNameDescription": "Cuireann sé sin in iúl don úsáideoir nuair a bhíonn a ainm úsáideora i dteachtaireacht.",
-    "notificationRuleInviteForMeDescription": "Cuireann sé seo ar an eolas don úsáideoir nuair a thugtar cuireadh dó/di go seomra.",
-    "deletePushRuleCanNotBeUndone": "Má scriosann tú an socrú fógra seo, ní féidir é seo a chealú.",
-    "notificationRuleContainsDisplayNameDescription": "Cuireann sé sin in iúl don úsáideoir nuair a bhíonn a ainm taispeána i dteachtaireacht.",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Cuireann sé seo in iúl don úsáideoir faoi theachtaireachtaí i seomraí duine le duine criptithe.",
-    "notificationRuleServerAclDescription": "Sochtann fógraí le haghaidh imeachtaí Freastalaí ACL.",
-    "shareKeysWithDescription": "Cad iad na gléasanna ar cheart muinín a chur iontu ionas gur féidir leo do chuid teachtaireachtaí a léamh i gcomhráite criptithe?",
-    "verifiedDevicesOnly": "Gléasanna fíoraithe amháin",
-    "takeAPhoto": "Glac grianghraf",
-    "recordAVideo": "Taifead físeán",
-    "notSupportedOnThisDevice": "Ní thacaítear leis ar an ngléas seo",
-    "optionalMessage": "Teachtaireacht (Roghnach)…",
-    "enterNewChat": "Cuir isteach comhrá nua",
-    "commandHint_roomupgrade": "Uasghrádaigh an seomra seo go dtí an leagan seomra a thugtar",
     "approve": "Ceadaigh",
-    "youHaveKnocked": "Bhuail tú",
-    "pleaseWaitUntilInvited": "Fan anois, le do thoil, go dtí go dtabharfaidh duine éigin ón seomra cuireadh duit.",
-    "checkList": "Liosta seiceála",
-    "countInvited": "cuireadh chuig {count}",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sentVoiceMessage": "🎙️ {duration} - Teachtaireacht ghutha ó {sender}",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "displayNavigationRail": "Taispeáin ráille nascleanúna ar fhóin phóca",
-    "commandHint_logout": "Logáil amach as do ghléas reatha",
-    "commandHint_logoutall": "Logáil amach gach gléas gníomhach",
-    "customReaction": "Imoibriú saincheaptha",
-    "moreEvents": "Tuilleadh imeachtaí",
-    "declineInvitation": "Diúltaigh don chuireadh",
     "noMessagesYet": "Gan aon teachtaireachtaí fós",
-    "longPressToRecordVoiceMessage": "Brúigh go fada chun teachtaireacht gutha a thaifeadadh.",
     "pause": "Sos",
     "resume": "Atosú",
-    "removeFromSpaceDescription": "Bainfear an comhrá as an spás ach beidh sé fós le feiceáil i do liosta comhrá.",
-    "countChats": "comhráite {chats}",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "spaceMemberOf": "Ball spáis de {spaces}",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceMemberOfCanKnock": "Is féidir le ball spáis de {spaces} cnagadh",
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "startPoll": "Tosaigh pobalbhreith",
-    "endPoll": "Deireadh leis an pobalbhreith",
-    "answersVisible": "Freagraí le feiceáil",
-    "pollQuestion": "Ceist pobalbhreithe",
-    "answerOption": "Rogha freagartha",
-    "addAnswerOption": "Cuir rogha freagra leis",
-    "allowMultipleAnswers": "Ceadaigh freagraí iolracha",
-    "pollHasBeenEnded": "Tá deireadh leis an pobalbhreith",
     "countVotes": "{count, plural, =1{Vóta amháin} other{{count} vótaí}}",
     "@countVotes": {
         "type": "int",
@@ -2443,8 +523,6 @@
             }
         }
     },
-    "answersWillBeVisibleWhenPollHasEnded": "Beidh freagraí le feiceáil nuair a bheidh an pobalbhreith thart",
-    "replyInThread": "Freagra sa snáithe",
     "countReplies": "{count, plural, =1{Freagra amháin} other{{count} freagraí}}",
     "@countReplies": {
         "type": "int",
@@ -2455,33 +533,7 @@
         }
     },
     "thread": "Snáithe",
-    "backToMainChat": "Ar ais chuig an bpríomhchomhrá",
-    "saveChanges": "Sábháil athruithe",
-    "createSticker": "Cruthaigh greamán nó emoji",
-    "useAsSticker": "Úsáid mar ghreamán",
-    "useAsEmoji": "Úsáid mar emoji",
-    "stickerPackNameAlreadyExists": "Tá ainm an phacáiste greamán ann cheana féin",
-    "newStickerPack": "Pacáiste greamán nua",
-    "stickerPackName": "Ainm an phacáiste greamán",
     "attribution": "Atribution",
-    "skipChatBackup": "Seachain cúltaca comhrá",
-    "skipChatBackupWarning": "An bhfuil tú cinnte? Mura gcumasaíonn tú an cúltaca comhrá, d’fhéadfá rochtain ar do theachtaireachtaí a chailleadh má athraíonn tú do ghléas.",
-    "changedTheChatDescription": "D'athraigh {username} cur síos an chomhrá",
-    "changedTheChatName": "D'athraigh {username} ainm an chomhrá",
-    "noMoreResultsFound": "Ní bhfuarthas aon torthaí eile",
-    "chatSearchedUntil": "Comhrá a cuardaíodh go dtí {time}",
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "federationBaseUrl": "URL Bonn Cónaidhme",
-    "clientWellKnownInformation": "Faisnéis atá ar eolas ag an gcliant:",
-    "baseUrl": "Bun-URL",
-    "identityServer": "Freastalaí Aitheantais:",
     "versionWithNumber": "Leagan: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2492,116 +544,23 @@
         }
     },
     "logs": "Logaí",
-    "advancedConfigs": "Cumraíochtaí Ardleibhéil",
-    "advancedConfigurations": "Cumraíochtaí ardleibhéil",
     "signIn": "Sínigh isteach",
-    "createNewAccount": "Cruthaigh cuntas nua",
-    "signUpGreeting": "Tá BareChat díláraithe! Roghnaigh freastalaí inar mian leat do chuntas a chruthú agus déanaimis é!",
-    "signInGreeting": "An bhfuil cuntas agat i Matrix cheana féin? Fáilte ar ais! Roghnaigh do fhreastalaí baile agus sínigh isteach.",
-    "theProcessWasCanceled": "Cuireadh an próiseas ar ceal.",
     "join": "Téigh i",
-    "searchOrEnterHomeserverAddress": "Cuardaigh nó cuir isteach seoladh an fhreastalaí baile",
-    "matrixId": "Aitheantas Maitrís",
     "setPowerLevel": "Socraigh leibhéal cumhachta",
     "makeModerator": "Déan modhnóir",
     "makeAdmin": "Déan riarthóir",
-    "removeModeratorRights": "Bain cearta an mhodhnóra",
-    "removeAdminRights": "Bain cearta riarthóra",
     "powerLevel": "Leibhéal cumhachta",
-    "setPowerLevelDescription": "Sainmhíníonn leibhéil chumhachta cad a cheadaítear do bhall a dhéanamh sa seomra seo agus is gnách go mbíonn siad idir 0 agus 100.",
     "owner": "Úinéir",
     "mute": "Balbhaigh",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "createNewChat": "Cruthaigh comhrá nua",
     "reset": "Athshocraigh",
-    "supportFluffyChat": "Tacaigh le BareChat",
     "support": "Tacaíocht",
     "setLowPriority": "Socraigh tosaíocht íseal",
-    "unsetLowPriority": "Díshuiteáil tosaíocht íseal",
-    "playSoundOnNotification": "Seinn fuaim ar fhógra",
-    "addTag": "Cuir clib leis",
-    "removeTag": "Bain an chlib",
-    "tagName": "Ainm an chlib",
-    "createNewTag": "Cruthaigh clib nua",
-    "discardEdits": "Tá athruithe neamhshábháilte agat. Ar mhaith leat do chuid eagarthóireachtaí a chaitheamh amach?",
-    "@discardEdits": {
-        "type": "String",
-        "placeholders": {}
-    },
     "showMore": "Taispeáin níos mó",
     "showLess": "Taispeáin níos lú",
-    "hideRoomsInSpaces": "Folaigh seomraí atá i spás",
-    "possibleByYou": "Níorbh fhéidir an scaoileadh seo a dhéanamh ach amháin a bhuíochas le do thacaíocht. Tá BareChat fós saor in aisce, foinse oscailte, agus dírithe go hiomlán ar an bpobal.",
-    "showThumbnailsInTimeline": "Taispeáin mionsamhlacha d'íomhánna agus físeáin",
-    "appSubtitle": "Cumarsáid [maitrís] Shlán",
-    "appDescription": "Cumarsáid chriptithe thar an líonra díláraithe [maitrís] ar bhealach éasca agus inrochtana do gach duine.",
-    "interactiveVerification": "Fíorú idirghníomhach",
-    "interactiveVerificationDescription": "Má tá sibh in aice le chéile nó má bhíonn sibh ag cumarsáid trí chainéal slán, is féidir libh gach gléas a fhíorú ag an am céanna trí uimhir slándála nó emoji a chur i gcomparáid.",
-    "countUnverifiedDevices": "{count} gléasanna neamhfhíoraithe sa chomhrá.",
-    "@countUnverifiedDevices": {
-        "type": "int",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "encryptedMessage": "Teachtaireacht chriptithe",
-    "unencryptedMessage": "Teachtaireacht neamhchriptithe",
-    "publicKey": "Eochair phoiblí: {key}",
-    "@publicKey": {
-        "type": "String",
-        "placeholders": {
-            "key": {
-                "type": "String"
-            }
-        }
-    },
-    "deviceIdentityKey": "Eochair aitheantais gléis",
-    "messageCanOnlyBeReadByUser": "Tá do theachtaireacht criptithe ó cheann ceann agus ní féidir ach leis an úsáideoir seo í a léamh:",
-    "messageCanOnlyBeReadByUsers": "Tá do theachtaireacht criptithe ó cheann ceann agus ní féidir ach leis na húsáideoirí seo í a léamh:",
-    "restoreBootstrapEmptyDevicesDescription": "Cuir isteach do phasfhocal nó d’eochair aisghabhála le do thoil chun an gléas seo a fhíorú agus rochtain a fháil ar chúltaca do theachtaireachta criptithe.",
-    "@restoreBootstrapEmptyDevicesDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "restoreBootstrapDevicesDescription": "Roghnaigh ceann de do ghléasanna eile le do thoil, chun an seisiún seo a fhíorú:",
-    "@restoreBootstrapDevicesDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "resetAccount": "Athshocraigh cuntas",
-    "@resetAccount": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "restoreCryptoIdentity": "Athchóirigh Céannacht Cripte",
-    "@restoreCryptoIdentity": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "resetCryptoIdentity": "Athshocraigh Céannacht Chripte",
-    "@resetCryptoIdentity": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setUpCryptoIdentity": "Socraigh Céannacht Chripte",
-    "@setUpCryptoIdentity": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingForKeys": "Ag fanacht le heochracha... Coinnigh an gléas eile gníomhach le do thoil.",
-    "@waitingForKeys": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noKeysTransmitted": "Níor tarchuireadh aon eochracha. Déan iarracht arís.",
-    "@noKeysTransmitted": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unlock": "Díghlasáil",
     "@unlock": {
         "type": "String",
@@ -2612,118 +571,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "resetAccountWarning": "Nuair a athshocraíonn tú do chuntas caillfidh tú rochtain ar do sheantheachtaireachtaí go deo. Ní mór do ghléasanna reatha go léir a fhíorú arís. Ná déan an gníomh seo ach amháin nuair nach bhfuil aon ghléasanna eile fágtha agat chun do sheisiún a fhíorú agus nuair a bheidh d’eochair aisghabhála agus d’fhrása faire caillte agat!",
-    "@resetAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newPassphraseDescription": "Úsáideann BareChat criptiú ó cheann ceann go ceann. Chun nach gcaillfidh tú do theachtaireachtaí, roghnaigh frása faire láidir le do chéannacht chripte agus cúltaca do theachtaireachta criptithe a dhaingniú.",
-    "@newPassphraseDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newPassphrase": "Pasfrása nua",
-    "@newPassphrase": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassphrase": "Athdhéan an frása faire",
-    "@repeatPassphrase": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphrasesMatch": "Tá frásaí faire ag teacht le chéile",
-    "@passphrasesMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseLengthRequirement": "12 charachtar ar a laghad ar fhad.",
-    "@passphraseLengthRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseUpperAndLowerCaseRequirement": "Tá carachtair mhóra agus bheaga ann.",
-    "@passphraseUpperAndLowerCaseRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseSpecialCharactersRequirement": "Tá carachtair speisialta ann.",
-    "@passphraseSpecialCharactersRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseNumberRequirement": "Tá uimhir amháin ann.",
-    "@passphraseNumberRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "storeRecoveryKeyDescription": "Scríobh síos d’eochair aisghabhála le go mbeidh tú in ann do theachtaireachtaí criptithe agus d’aitheantas cripte a athchóiriú.",
-    "@storeRecoveryKeyDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "saveAsFile": "Sábháil mar chomhad",
-    "@saveAsFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youAreReadyToStart": "Tá tú réidh le tosú!",
-    "noUserKeyFound": "Níor aimsíodh aon eochair úsáideora",
-    "@noUserKeyFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "knownSince": "Ar a dtugtar ó: {date}",
-    "@knownSince": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            }
-        }
-    },
-    "unsignedDevice": "Gléas neamhshínithe",
-    "@unsignedDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "signedDevice": "Gléas sínithe",
-    "@signedDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noCurve25519KeyFound": "Níor aimsíodh eochair curve25519",
-    "@noCurve25519KeyFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "messageNotDecryptable": "Ní féidir an teachtaireacht a dhíchriptiú",
     "today": "Inniu",
     "sending": "Ag seoladh",
-    "generatingThumbnail": "Ag giniúint mionsamhail",
     "encrypting": "Criptiú",
     "uploading": "Ag uaslódáil",
     "edited": "(eagarthóireacht déanta)",
-    "couldNotBeSent": "Níorbh fhéidir a sheoladh",
     "yesterday": "Inné",
     "resetRecoveryKey": "Athshocraigh eochair aisghabhála",
-    "pleaseEnter6Digits": "Cuir isteach 6 dhigit le do thoil chun an glas aip a chumasú.",
     "disableAppLock": "Díchumasaigh glasáil aipeanna",
-    "disableAppLockAreYouSure": "An bhfuil tú cinnte gur mian leat glas na haipe a dhíchumasú?",
-    "enableBiometrics": "Cumasaigh fíordheimhniú bithmhéadrach",
-    "disableBiometrics": "Díchumasaigh fíordheimhniú bithmhéadrach",
-    "biometricsDescription": "Le fíordheimhniú bithmhéadrach is féidir leat an aip a dhíghlasáil le d’aghaidh nó le do mhéarlorg. Braitheann na cumais ar do ghléas.",
-    "useAppLock": "Úsáid glas aip",
-    "unlockWithBiometrics": "Díghlasáil le fíordheimhniú bithmhéadrach",
-    "resetPin": "Athshocraigh biorán",
-    "forwardCountMessages": "Ar aghaidh {count, plural, =1{teachtaireacht amháin} other{{count} teachtaireachtaí}}?",
-    "@forwardCountMessages": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "justNow": "díreach anois",
     "minutesAgo": "{count, plural, =1{{count} nóim ó shin} other{{count} nóim ó shin}}",
     "hoursAgo": "{count, plural, =1{{count} uair ó shin} other{{count} uair ó shin}}",
@@ -2948,7 +803,6 @@
     "bugReportTitleFieldHint": "Achoimre ghairid ar an bhfadhb",
     "bugReportTitleFieldLabel": "Teideal",
     "bugReportVersionAndPlatform": "Leagan an aip {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Ní thacaíonn an tógáil seo le firebase cloud messaging.",
     "calculatingEllipsis": "Ag ríomh…",
     "callScreenAcceptCall": "Glac leis an nglao",
     "callScreenCallDuration": "Fad an ghlao: {duration}",
@@ -2973,17 +827,13 @@
     "chatBackgroundColorTooltip": "Cúlra comhrá: #{hex}",
     "chatBackgroundTintExplanation": "Cuireann cúlra an chomhrá dath ar limistéar na teachtaireachta taobh thiar de na boilgeoga.",
     "chatBackgroundTitle": "Cúlra comhrá",
-    "chatListAddAccountsHint": "Cuir cuntais leis i Socruithe",
     "chatListAllCaughtUp": "Tá gach rud suas chun dáta",
     "chatListAllMarkedAsRead": "Marcáladh gach rud mar léite",
     "chatListArchivedBadge": "Cartlannaithe",
     "chatListArchivedTooltip": "Tá an comhrá cartlannaithe",
     "chatListBrowseRoomsMenuItem": "Brabhsáil Seomraí",
-    "chatListClearFiltersTooltip": "Glan scagairí",
-    "chatListFavouritesPinnedHint": "Tá ceanáin bioráilte ag an mbarr",
     "chatListFavouriteTooltip": "Ceanán",
     "chatListHideEmptyLabel": "Folaigh folamh",
-    "chatListHideEmptyTooltip": "Folaigh spásanna ciúine folmha",
     "chatListInvitesAttentionHint": "Teastaíonn d'aird ó chuirí",
     "chatListInvitesWaitingTooltip": "Seomraí ag fanacht ar do fhreagra",
     "chatListJoinRoomButton": "Téigh isteach i Seomra",
@@ -2993,7 +843,6 @@
     "chatListLastSuccessfulSyncTooltip": "An sioncrónú rathúil deireanach",
     "chatListLowPrioritySubtitle": "Folaigh an seomra seo nuair atá \"Folaigh tosaíocht íseal\" ar siúl",
     "chatListManualOrderLabel": "Ord de láimh",
-    "chatListManualOrderTooltip": "Tarraing seomraí chun ord saincheaptha a shocrú",
     "chatListMarkedUnreadTooltip": "Marcáilte mar neamhléite",
     "chatListMentionedTooltip": "Luadh thú",
     "chatListMentionsHighlightedHint": "Cuirtear béim ar lua",
@@ -3034,10 +883,7 @@
     "chatListSyncNowMenuItem": "Sioncrónaigh anois",
     "chatListTryDifferentSearchHint": "Bain triail as cuardach eile, nó seiceáil do scagairí.",
     "chatListTypeNameHint": "Clóscríobh ainm nó ID Matrix chun cuardach a dhéanamh",
-    "chatListUnreadFirstHint": "Neamhléite ar dtús",
-    "chatListUnreadMarkedBelowHint": "Tá comhráite neamhléite marcáilte thíos.",
     "chatListUnreadMessagesTooltip": "Teachtaireachtaí neamhléite",
-    "chatListUnreadRoomsCountTooltip": "Líon na seomraí neamhléite",
     "chatListUseMatrixIdDirectly": "Úsáid an ID Matrix seo go díreach",
     "chatListYourConversationsTooltip": "Do chomhráite",
     "chatViewAddAnswer": "Cuir freagra leis",
@@ -3053,7 +899,6 @@
     "chatViewCannotBeUndone": "Ní féidir é seo a chur ar ceal.",
     "chatViewCharacterLimitReached": "Sroicheadh teorainn na gcarachtar",
     "chatViewCharsCount": "{count} carachtar",
-    "chatViewClearUnreadMarkTooltip": "Glan an marc neamhléite",
     "chatViewCmdAliasDesc": "Cruthaigh ailias ordaithe",
     "chatViewCmdBanDesc": "Cuir cosc ar úsáideoir",
     "chatViewCmdForgetDesc": "Fág agus déan dearmad ar an seomra seo",
@@ -3076,9 +921,6 @@
     "chatViewCompactModeOff": "Modh dlúth as",
     "chatViewCompactModeOn": "Modh dlúth ar siúl",
     "chatViewCompactSpacingItem": "Spásáil dlúth teachtaireachta",
-    "chatViewCompressAndSend": "Comhbhrúigh agus seol",
-    "chatViewCompressImagesBody": "Roghnaigh tú {count} íomhá. Laghdaíonn comhbhrú a méid comhaid le haghaidh uaslódála níos tapúla — fanann na bunleaganacha ar do ghléas gan athrú.",
-    "chatViewCompressImagesTitle": "Comhbhrúigh na híomhánna?",
     "chatViewConfigureRoomTooltip": "Cumraigh an seomra seo",
     "chatViewContentJsonLabel": "Ábhar (réad JSON)",
     "chatViewContentMustBeJsonObject": "Ní mór don ábhar a bheith ina réad JSON",
@@ -3098,7 +940,6 @@
     "chatViewCouldNotExportContact": "Níorbh fhéidir an teagmháil seo a onnmhairiú",
     "chatViewCouldNotOpenJitsi": "Níorbh fhéidir Jitsi a oscailt",
     "chatViewCreatePollTitle": "Cruthaigh pobalbhreith",
-    "chatViewCryptoNotE2ee": "gan chriptiú ceann-go-ceann",
     "chatViewCustomStateEventDesc": "Gné casta/forbróra. Seolann sé imeacht staide amh Matrix chuig an seomra seo — gheobhaidh cliaint eile é freisin. Éilíonn sé leibhéal cumhachta leordhóthanach sa seomra seo.",
     "chatViewCustomStateEventSent": "Seoladh imeacht staide saincheaptha",
     "chatViewCustomStateEventTooltip": "Casta: seol imeacht staide Matrix saincheaptha chuig an seomra seo",
@@ -3117,13 +958,11 @@
     "chatViewEditingCaption": "Ag cur eagair ar an bhfoscríbhinn",
     "chatViewEditingLabel": "Ag cur eagair",
     "chatViewEmptyRoomShapeGroup": "Tá {count, plural, =1{1 chomhalta} other{{count} comhalta}} sa seomra seo",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter chun seoladh",
     "chatViewEventCopied": "Cóipeáladh an t-imeacht",
     "chatViewEventIdCopied": "Cóipeáladh ID an imeachta",
     "chatViewEventTypeLabel": "Cineál imeachta",
     "chatViewEventTypeRequired": "Tá cineál imeachta ag teastáil",
-    "chatViewExitSelectionTooltip": "Scoir den roghnú (Esc)",
     "chatViewExpandHeaderTooltip": "Leathnaigh an ceanntásc (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E chun an comhrá a onnmhairiú",
     "chatViewExportChatItem": "Onnmhairigh comhrá",
@@ -3146,12 +985,9 @@
     "chatViewInviteSomeoneToJoin": "Tabhair cuireadh do dhuine éigin dul isteach",
     "chatViewInvitedUser": "Tugadh cuireadh do {user}",
     "chatViewJoinedRoom": "Chuaigh tú isteach in {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Ag dul isteach…",
     "chatViewJumpFirstMessageOfDayTooltip": "Tapáil chun léim go dtí an chéad teachtaireacht de {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Tapáil chun léim go dtí an chéad teachtaireacht inniu · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Léim go dtí an chéad cheann neamhléite · Ctrl+Shift+G an chéad cheann eile neamhléite · Ctrl+Alt+Shift+G an ceann roimhe neamhléite",
-    "chatViewJumpFirstUnreadTooltip": "Léim go dtí an chéad cheann neamhléite (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Léim go dtí an seomra is gníomhaí le déanaí · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Léim go dtí an ceann is déanaí (Ctrl+End)",
     "chatViewKickUserTitle": "Ciceáil úsáideoir amach",
     "chatViewKickedUser": "Ciceáladh {user} amach",
@@ -3173,23 +1009,16 @@
     "chatViewLabelLiveLocation": "Suíomh beo",
     "chatViewLabelStopSharing": "Stop den roinnt",
     "chatViewLabelUploadFailed": "Theip ar an uaslódáil",
-    "chatViewLastActivityDays": "Gníomhaíocht dheireanach · {count, plural, =1{1 lá} other{{count} lá}} ó shin",
-    "chatViewLastActivityHours": "Gníomhaíocht dheireanach · {count, plural, =1{1 uair} other{{count} uair}} ó shin",
-    "chatViewLastActivityJustNow": "Gníomhaíocht dheireanach anois beag",
-    "chatViewLastActivityMinutes": "Gníomhaíocht dheireanach · {count, plural, =1{1 nóiméad} other{{count} nóiméad}} ó shin",
     "chatViewLatitudeLabel": "Domhanleithead",
     "chatViewLeaveRoomTitle": "Fág an Seomra",
-    "chatViewLeftRoomLabel": "D'fhág mé an seomra",
     "chatViewLeftRoomRejoinToSendMessages": "D'fhág tú an seomra seo — téigh isteach arís chun teachtaireachtaí a sheoladh",
     "chatViewLeftRoomRejoinToSendTooltip": "D'fhág tú an seomra seo — téigh isteach arís chun seoladh",
-    "chatViewLeftRoomTooltip": "D'fhág tú an seomra seo",
     "chatViewLiveLocationDisclosure": "Roinneann sé seo do chomhordanáidí beachta arís agus arís eile mar theachtaireachtaí gnácha sa seomra seo — infheicthe do gach duine anseo agus stóráilte ar an bhfrithchóras dúchais — go dtí go stopann tú den roinnt nó go dtí go dtéann an tréimhse in éag. Sceideal a chomhroinneadh a oscailt níos déanaí seolann sé na comhordanáidí chuig OpenStreetMap (seirbhís tríú páirtí) chun an léarscáil a thaispeáint.",
     "chatViewLoadEarlier": "Luchtaigh níos luaithe",
     "chatViewLoadMoreHistoryTooltip": "Luchtaigh níos mó staire",
     "chatViewLoadingEarlier": "Ag luchtú níos luaithe…",
     "chatViewLongitudeLabel": "Domhanfhad",
     "chatViewManage": "Bainistigh",
-    "chatViewManuallyMarkedUnreadTooltip": "Marcáilte de láimh mar neamhléite · tapáil chun glanadh",
     "chatViewMarkAllReadTooltip": "Marcáil gach rud mar léite",
     "chatViewMarkUnreadCtrlItem": "Marcáil mar neamhléite (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Marcáilte mar léite",
@@ -3209,8 +1038,6 @@
     "chatViewMentionsOnlyItem": "Luaite amháin",
     "chatViewMentionsOnlyOff": "Luaite amháin as",
     "chatViewMentionsOnlyOn": "Luaite amháin ar siúl",
-    "chatViewMentionsSearchLabel": "{count} lua — cuardaigh teachtaireachtaí a luann thú",
-    "chatViewMentionsSearchTooltip": "Cuardaigh teachtaireachtaí a luann thú",
     "chatViewMessageBeingSentTooltip": "Tá do theachtaireacht á seoladh",
     "chatViewMessageCopied": "Cóipeáladh an teachtaireacht",
     "chatViewMessageLengthTooltip": "Fad na teachtaireachta",
@@ -3218,25 +1045,16 @@
     "chatViewMessageSent": "Seoladh an teachtaireacht",
     "chatViewMessageVeryLong": "Tá an teachtaireacht an-fhada",
     "chatViewMessageWillSend": "Seolfar an teachtaireacht {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 teachtaireacht sa seomra seo} other{{count} teachtaireacht sa seomra seo}}",
     "chatViewMessagesLoadAutomatically": "Luchtaítear teachtaireachtaí go huathoibríoch agus tú ag scrollú",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 teachtaireacht inniu} other{{count} teachtaireacht inniu}} · Clóscríobh teachtaireacht, nó / le haghaidh orduithe",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 teachtaireacht inné} other{{count} teachtaireacht inné}}",
     "chatViewMostActivePrefix": "Is gníomhaí: {parts}",
-    "chatViewMostReactionsOn": "· is mó ar {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 theachtaireacht} other{{count} teachtaireacht}}",
     "chatViewMuteItem": "Balbhaigh (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Balbhaigh an seomra seo",
-    "chatViewMutedLabel": "Balbhaithe — tapáil chun díbhalbhú",
-    "chatViewMutedTooltip": "Balbhaithe · tapáil chun díbhalbhú (Ctrl+Shift+M)",
     "chatViewNewBadge": "Nua",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 theachtaireacht nua} other{{count} teachtaireacht nua}}",
-    "chatViewNewerRoomHint": "Tá gníomhaíocht níos nuaí ag {name} · tapáil chun léim · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Is nuaí (Ctrl+End)",
     "chatViewNewestTooltipBase": "Ar ais go dtí an ceann is nuaí · Léim go dtí an ceann is déanaí (Ctrl+End) · Seomra: {room}",
     "chatViewNewestTooltipSuffix": " · is nuaí: {sender}",
     "chatViewNextMatchTooltip": "An chéad toradh eile",
-    "chatViewNextUnreadTooltip": "An chéad cheann eile neamhléite (Ctrl+Shift+G)",
     "chatViewNickSet": "Socraíodh an leasainm mar {nick}",
     "chatViewNoAliasesDefined": "Níl aon ailiasanna sainmhínithe. Úsáid: /alias ainm ordú",
     "chatViewNoMatches": "Níl aon toradh ann",
@@ -3255,8 +1073,6 @@
     "chatViewOpenedNewestRoom": "Osclaíodh an seomra is nuaí: {name}",
     "chatViewOpenedPrivateChat": "Osclaíodh comhrá príobháideach",
     "chatViewOpeningContactCard": "Ag oscailt an chárta teagmhála le haghaidh iompórtála…",
-    "chatViewOpeningMarksReadTooltip": "Marcálann oscailt an chomhrá seo mar léite é ({count} neamhléite)",
-    "chatViewOrTryRoomDirectory": "Nó bain triail as eolaire na seomraí",
     "chatViewPeopleInRoomTooltip": "Daoine sa seomra seo",
     "chatViewPermalinkCopied": "Cóipeáladh an buanlasc",
     "chatViewPhotosCount": "{count, plural, =1{1 ghrianghraf} other{{count} grianghraf}}",
@@ -3266,22 +1082,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 theachtaireacht bhioráilte} other{{count} teachtaireacht bhioráilte}}",
     "chatViewPinnedMessagesTitle": "Teachtaireachtaí bioráilte",
     "chatViewPreviousMatchTooltip": "An toradh roimhe seo",
-    "chatViewPrivateChatTooltip": "Comhrá príobháideach",
     "chatViewProfileItem": "Próifíl",
     "chatViewQuestionLabel": "Ceist",
     "chatViewQuestionRequired": "Tá ceist ag teastáil",
     "chatViewQuoteSelectedTooltip": "Luaigh an roghnú",
     "chatViewQuoteSet": "Socraíodh an sliocht",
     "chatViewReactionsCount": "{count, plural, =1{1 fhreagairt} other{{count} freagairt}}",
-    "chatViewReactionsLabel": "{summary} — tapáil chun léim go dtí an teachtaireacht is mó freagairt",
-    "chatViewReactionsTooltip": "Freagairtí ar fud na hamlíne luchtaithe · tapáil chun léim go dtí an teachtaireacht is mó freagairt",
     "chatViewReadReceiptsOff": "Admhálacha léite as",
     "chatViewReadReceiptsOn": "Admhálacha léite ar siúl",
     "chatViewReadUpToHereLabel": "Léigh tú go dtí seo — léim go dtí an chéad cheann neamhléite",
     "chatViewReadUpToHereTooltip": "Léigh tú go dtí seo",
     "chatViewRecordingStatus": "Ag taifeadadh · {label} · scaoil an micreafón chun seoladh",
     "chatViewRecordingVoiceMessageTooltip": "Ag taifeadadh teachtaireacht ghutha",
-    "chatViewRefreshMessagesTooltip": "Athnuaigh teachtaireachtaí (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Téigh isteach sa seomra arís",
     "chatViewRejoinedRoom": "Chuaigh tú isteach sa seomra arís",
     "chatViewRejoiningRoomEllipsis": "Ag dul isteach sa seomra arís…",
@@ -3308,7 +1120,6 @@
     "chatViewRoomPrefixed": "Seomra: {name}",
     "chatViewRoomRenamed": "Athainmníodh an seomra",
     "chatViewRoomSettingsLabel": "Socruithe an tseomra: {name}",
-    "chatViewRoomSettingsTooltip": "Téigh go socruithe an tseomra\nID an tseomra: {roomId}",
     "chatViewRoomTopicLabel": "Ábhar an tseomra: {topic} — tapáil chun an t-ábhar iomlán a fheiceáil",
     "chatViewRoomUnmuted": "Díbhalbhaíodh an seomra",
     "chatViewSaveToContacts": "Sábháil i dTeagmhálaithe",
@@ -3317,7 +1128,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 theachtaireacht sceidealta le seoladh níos déanaí} other{{count} teachtaireacht sceidealta le seoladh níos déanaí}}",
     "chatViewScheduledMessagesTitle": "Teachtaireachtaí sceidealta",
     "chatViewScrollDownForNewer": "Scrollaigh síos le haghaidh teachtaireachtaí níos nuaí",
-    "chatViewScrollNewLoaded": "● {count} nua · {total} luchtaithe",
     "chatViewScrollNewOnly": "● nua",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Glanadh an cuardach",
@@ -3327,7 +1137,6 @@
     "chatViewSearchMessagesTooltip2": "Cuardaigh teachtaireachtaí",
     "chatViewSearchResultBadge": "Toradh cuardaigh",
     "chatViewSearchThisChatTooltip": "Cuardaigh an comhrá seo",
-    "chatViewSearchingLabel": "Ag cuardach",
     "chatViewSearchingLoadedCount": "Ag cuardach {count} teachtaireacht luchtaithe.",
     "chatViewSearchingMatchOf": "Ag cuardach {index} as {total} toradh",
     "chatViewSelectMessagesTooltip": "Roghnaigh teachtaireachtaí",
@@ -3337,7 +1146,6 @@
     "chatViewSendLaterPickTime": "Seol níos déanaí — roghnaigh am",
     "chatViewSendMessageTooltip": "Seol teachtaireacht",
     "chatViewSendMessagesTo": "{count, plural, =1{Seol 1 theachtaireacht chuig \"{name}\"?} other{Seol {count} teachtaireacht chuig \"{name}\"?}}",
-    "chatViewSendOriginal": "Seol an bunleagan",
     "chatViewSendingDisabledOffline": "Seoladh díchumasaithe · as líne",
     "chatViewSendingEllipsis": "Ag seoladh…",
     "chatViewSendsAt": "Seolfar {time}",
@@ -3373,7 +1181,6 @@
     "chatViewShortcutPreviousMention": "An teachtaireacht roimhe seo a luann thú",
     "chatViewShortcutPreviousUnread": "An ceann roimhe neamhléite",
     "chatViewShortcutRejoinLeftRoom": "Téigh isteach arís i seomra a d'fhág tú",
-    "chatViewShortcutReloadMessages": "Athluchtaigh teachtaireachtaí",
     "chatViewShortcutReplyNewest": "Freagair don teachtaireacht is nuaí",
     "chatViewShortcutSearchChat": "Cuardaigh sa chomhrá seo",
     "chatViewShortcutSelectAll": "Roghnaigh gach teachtaireacht",
@@ -3389,8 +1196,6 @@
     "chatViewShowUnencryptedWarningItem": "Taispeáin rabhadh neamhchriptithe",
     "chatViewSlashCommandsHint": "Orduithe slaise: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Orduithe Slaise",
-    "chatViewSomeone": "duine éigin",
-    "chatViewSpaceChatTooltip": "Is comhrá dá chuid féin de chuid an spáis é seo, ní seomra comhalta",
     "chatViewSpacesTooltip": "Spásanna",
     "chatViewStartGroupVideoCallTitle": "Tosaigh físghlao grúpa?",
     "chatViewStartVideoCallMessage": "Tosaigh físghlao le comhaltaí an tseomra?",
@@ -3402,18 +1207,14 @@
     "chatViewSyncedJustNow": "Sioncrónaithe anois beag",
     "chatViewTapToSelectHint": "Tapáil teachtaireachtaí chun roghnú. Úsáid an barra uirlisí chun gníomhú.",
     "chatViewTapToViewFullTopic": "Tapáil chun an t-ábhar iomlán a fheiceáil",
-    "chatViewTimeSinceNewestTooltip": "Am ó shin ón teachtaireacht is nuaí",
     "chatViewTimestampsAlwaysShown": "Taispeántar stampaí ama i gcónaí",
     "chatViewTimestampsHiddenUntilTapped": "Folaítear stampaí ama go dtí go dtapáiltear",
     "chatViewTombstoneFallback": "Cuireadh seomra nua in ionad an tseomra seo.",
     "chatViewTombstoneTooltip": "Uasghrádaíodh an seomra seo go leagan nua",
-    "chatViewTopSendersLabel": "{summary} — tapáil chun léim go dtí an teachtaireacht is nuaí ón seoltóir is airde",
-    "chatViewTopSendersTooltip": "Na seoltóirí is airde i measc na dteachtaireachtaí luchtaithe · tapáil (nó Ctrl+Shift+Y) chun léim go dtí an teachtaireacht is nuaí ón seoltóir is gníomhaí",
     "chatViewTopicCopied": "Cóipeáladh an t-ábhar",
     "chatViewTopicUpdated": "Nuashonraíodh an t-ábhar",
     "chatViewTryFewerWords": "Bain triail as níos lú focal nó focail eile.",
     "chatViewTypeMessageBelowHint": "Clóscríobh teachtaireacht thíos · Ctrl+F chun cuardach",
-    "chatViewTypeMessageOrCommandHint": "Clóscríobh teachtaireacht, nó / le haghaidh orduithe",
     "chatViewTypeMessageTooltip": "Clóscríobh teachtaireacht",
     "chatViewTypingEllipsis": "Ag clóscríobh…",
     "chatViewTypingIndicator": "{names} ag clóscríobh",
@@ -3429,8 +1230,6 @@
     "chatViewUnmuteItem": "Díbhalbhaigh",
     "chatViewUnpinned": "Díbhioráilte",
     "chatViewUnreadCountSuffix": " · {count} neamhléite",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 theachtaireacht neamhléite} other{{count} teachtaireacht neamhléite}} --",
-    "chatViewUnreadFlagCleared": "Glanadh an bhratach neamhléite",
     "chatViewUnreadMatchesHint": "Tá {unread} as {total} toradh neamhléite · an chéad cheann neamhléite: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Teachtaireachtaí neamhléite thíos",
     "chatViewUnsupportedMessageType": "Cineál teachtaireachta gan tacaíocht",
@@ -3444,7 +1243,6 @@
     "chatViewViewPinnedMessagesTooltip": "Féach ar theachtaireachtaí bioráilte (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Féach ar an bhfoinse",
     "chatViewVoiceNotSupported": "Níl tacaíocht do thaifeadadh gutha ar an ardán seo",
-    "cameraNotSupportedOnThisPlatform": "Níl tacaíocht don cheamara ar an ardán seo",
     "cameraCaptureFailed": "Níorbh fhéidir an ceamara a oscailt",
     "chatViewVoicesCount": "{count, plural, =1{1 ghlór} other{{count} glór}}",
     "chatWallpaperTitle": "Páipéar balla comhrá",
@@ -3646,7 +1444,6 @@
     "editImage": "Cuir eagair ar íomhá",
     "emojiDeletedFromPack": "Scriosadh emoji ón bpacáiste",
     "enableStoriesInSettingsToPost": "Cumasaigh Scéalta i Socruithe chun ceann a phostáil.",
-    "eraser": "Scriosán",
     "errorWithMessage": "Earráid: {error}",
     "excludeAll": "Eisiaigh gach ceann",
     "excludeBridgedAccountTooltip": "Eisiaigh cuntas droichidithe",
@@ -3716,10 +1513,7 @@
     "loginAlreadyHaveAccount": "Cuntas agat cheana? Logáil isteach",
     "loginAppBarTitle": "Logáil isteach BareChat",
     "loginAppTooltip": "BareChat — aip comhrá Matrix",
-    "loginAskServerAdmin": "Dearmad do phasfhocal? Fiafraigh de riarthóir do fhreastalaí.",
-    "loginCapsLockWarning": "Seiceáil go bhfuil Caps Lock as sula síníonn tú isteach.",
     "loginCheckEmailForResetLink": "Seiceáil do ríomhphost le haghaidh naisc athshocraithe, agus tar ar ais anseo.",
-    "loginCheckInboxResetLink": "Má chláraigh tú le ríomhphost, seiceáil do bhosca isteach le haghaidh naisc athshocraithe.",
     "loginCheckInboxVerifyLink": "Seiceáil do bhosca isteach agus cliceáil ar an nasc fíoraithe, ansin tapáil Cláraigh.",
     "loginChooseASessionFile": "Roghnaigh comhad seisiúin",
     "loginChooseSessionFile": "Roghnaigh comhad seisiúin",
@@ -3727,7 +1521,6 @@
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Tír",
     "loginCreateAccountButton": "Cruthaigh cuntas",
-    "loginDataStaysOnHomeserver": "Fanann do chuid sonraí ar do fhrithchóras dúchais.",
     "loginDeviceIdOptionalLabel": "ID an ghléis (roghnach)",
     "loginDismissErrorTooltip": "Diúltaigh don earráid",
     "loginDisplayNameHint": "m.sh. Seán Ó Briain",
@@ -3750,13 +1543,9 @@
     "loginForgotPasswordTitle": "Dearmad pasfhocal?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Frithchóras dúchais",
-    "loginHomeserverHostsAccount": "Óstálann do fhrithchóras dúchais do chuntas — is é d'fhreastalaí Matrix é.",
     "loginImportButton": "Iompórtáil",
     "loginImportSessionFile": "Iompórtáil comhad seisiúin",
-    "loginKeepSessionTooltip": "Coinnigh do sheisiún ar an ngléas seo",
     "loginMatrixIdHint": "@úsáideoir:freastalaí",
-    "loginMatrixIdTooltip": "D'ID Matrix, mar shampla @alice:freastalaí",
-    "loginNewToMatrix": "Nua do Matrix? Cláraigh ar do fhrithchóras dúchais ar dtús.",
     "loginNoAccountRegister": "Gan cuntas? Cláraigh",
     "loginNoLocalStoragePath": "Níl aon chosán stórála áitiúil ar fáil",
     "loginOpenInBrowser": "Oscail sa bhrabhsálaí",
@@ -3766,16 +1555,12 @@
     "loginPasswordResetHelpTooltip": "Cabhair athshocraithe pasfhocail",
     "loginPasswordResetSuccess": "Athshocraíodh an pasfhocal. Sínigh isteach le do phasfhocal nua.",
     "loginPasswordSentTooltip": "Ní sheoltar do phasfhocal ach chuig do fhrithchóras dúchais",
-    "loginPasswordStaysDevice": "Fanann do phasfhocal ar an ngléas seo — úsáid bainisteoir pasfhocal ar mhaithe le áisiúlacht.",
     "loginPasswordsDontMatch": "Ní ionann na pasfhocail",
     "loginPhoneNumberLabel": "Uimhir theileafóin",
     "loginPhoneSignupLabel": "Cláraigh le huimhir theileafóin in ionad ainm úsáideora",
-    "loginPressEnterToSignIn": "Brúigh Enter chun sínithe isteach.",
     "loginRegisterUnsupportedStage": "Teastaíonn níos mó eolais ón bhfrithchóras dúchais seo le clárú ná mar a thacaíonn BareChat fós.",
-    "loginRegistrationMayBeDisabled": "B'fhéidir go bhfuil clárú díchumasaithe ar roinnt frithchóras dúchais.",
     "loginRegistrationTokenLabel": "Éarlais chlárúcháin (má éilíonn d'fhreastalaí ceann)",
     "loginRegistrationTokenRequired": "Éilíonn an frithchóras dúchais seo éarlais chlárúcháin — cuir isteach ceann thuas agus bain triail eile as.",
-    "loginRememberLastServer": "Cuimhnímid ar an bhfreastalaí deireanach a d'úsáid tú",
     "loginRequestSmsCodeAboveRetry": "Iarr an cód fíoraithe SMS thuas agus bain triail eile as.",
     "loginRequestSmsCodeFirst": "Iarr agus cuir isteach an cód fíoraithe SMS ar dtús",
     "loginResendCode": "Seol an cód arís",
@@ -3783,13 +1568,10 @@
     "loginRestoreSessionTooltip": "Athchóirigh seisiún a onnmhairíodh ó ghléas eile",
     "loginSendResetEmail": "Seol ríomhphost athshocraithe",
     "loginSendVerificationCode": "Seol cód fíoraithe",
-    "loginServerAddressHint": "Is é an fearann de ghnáth an seoladh freastalaí, mar shampla matrix.org.",
     "loginServerAddressTooltip": "Seoladh d'fhreastalaí Matrix",
     "loginServerErrorHint": "Seiceáil an seoladh freastalaí agus do phasfhocal arís. Bíonn fadhbanna naisc sealadach de ghnáth.",
-    "loginServerLabel": "Freastalaí",
     "loginServerNeedsScheme": "Tá cuma seoladh amh air seo, ní ainm freastalaí. Cuir http:// nó https:// leis chun a rá cé acu atá i gceist agat — ní thomhaisfidh BareChat, mar d'fhéadfadh tomhas mícheart ciallú nasc neamhshlán go ciúin.",
     "loginSessionTokenAvailableHint": "Is féidir leat sínithe isteach freisin le héarlais seisiúin má thacaíonn d'fhrithchóras dúchais léi.",
-    "loginSessionTokenStored": "Stóráiltear éarlais seisiúin ar an ngléas seo nuair a shíníonn tú isteach.",
     "loginSetNewPassword": "Socraigh pasfhocal nua",
     "loginSignInAccountTooltip": "Sínigh isteach i do chuntas",
     "loginSignInToBareChat": "Sínigh isteach i BareChat",
@@ -3797,13 +1579,8 @@
     "loginSignInWithSsoHost": "Sínigh isteach le SSO ({host})",
     "loginSignInWithSsoTooltip": "Sínigh isteach le SSO",
     "loginSsoOpensInBrowser": "Osclaíonn SSO i do bhrabhsálaí chun fíordheimhniú.",
-    "loginStaySignedIn": "Fan sínithe isteach",
-    "loginStaySignedInKeepsSession": "Coinníonn Fan sínithe isteach do sheisiún ionas nach gá duit sínithe isteach arís.",
-    "loginTagline": "Oibríonn le cuntas Matrix ar bith, sínithe isteach go slán.",
-    "loginTapServerToFill": "Tapáil freastalaí chun é a líonadh.",
     "loginUserIdLabel": "ID úsáideora",
     "loginUsernameFieldLabel": "Ainm úsáideora",
-    "loginUsernameIsMatrixId": "Is é d'ainm úsáideora d'ID Matrix.",
     "loginUsernameNoSpaces": "Ní féidir spásanna a bheith in ainm úsáideora",
     "loginVerificationCodeLabel": "Cód fíoraithe",
     "loginVerificationNotCompleted": "Níor críochnaíodh an fíorú.",
@@ -3811,7 +1588,6 @@
     "loginVerifyEmailAboveRetry": "Cuir isteach agus fíoraigh do ríomhphost thuas, agus bain triail eile as.",
     "loginVerifyEmailButton": "Fíoraigh ríomhphost",
     "loginVerifyingServer": "Ag fíorú an fhreastalaí…",
-    "loginWelcomeTooltip": "Fáilte go BareChat",
     "longPressSavedToRemove": "Brúigh go fada ar ghreamán sábháilte chun é a bhaint",
     "manageImportedPacksTooltip": "Bainistigh pacáistí iompórtáilte",
     "manageStickerPacksTitle": "Bainistigh pacáistí greamán",
@@ -4028,8 +1804,6 @@
     "roomSettingsCanonicalAddress": "Seoladh canónach",
     "roomSettingsChangeAvatar": "Athraigh Abhatár",
     "roomSettingsChangeRoomAvatar": "Athraigh abhatár an tseomra",
-    "roomSettingsChangesApplyOnSave": "Cuirtear athruithe ainm agus ábhair i bhfeidhm nuair a thapáileann tú Sábháil.",
-    "roomSettingsCharactersLeft": "Carachtair fágtha",
     "roomSettingsClearAllMessages": "Glan gach teachtaireacht",
     "roomSettingsClearEntireRoomMessages": "Glan teachtaireachtaí an tseomra ar fad",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Athscríobhann sé seo go buan gach teachtaireacht is féidir leat a bhaint, ar fud stair iomlán an tseomra seo, do gach comhalta. Ní féidir é a chur ar ceal.",
@@ -4040,7 +1814,6 @@
     "roomSettingsClearRoomMessages": "Glan teachtaireachtaí an tseomra",
     "roomSettingsClearingRoomMessages": "Ag glanadh teachtaireachtaí an tseomra",
     "roomSettingsCopyInviteLink": "Cóipeáil nasc cuiridh",
-    "roomSettingsCopyTheRoomAlias": "Cóipeáil ailias an tseomra",
     "roomSettingsCopyTheRoomName": "Cóipeáil ainm an tseomra",
     "roomSettingsDefaultSound": "Fuaim réamhshocraithe",
     "roomSettingsDetails": "Sonraí",
@@ -4060,8 +1833,6 @@
     "roomSettingsFailedToForget": "Theip ar dhéanamh dearmad",
     "roomSettingsFailedToResetKeys": "Theip ar athshocrú eochracha",
     "roomSettingsFailedToSetAvatar": "Theip ar shocrú an abhatáir",
-    "roomSettingsFailedToSetName": "Theip ar shocrú an ainm",
-    "roomSettingsFailedToSetTopic": "Theip ar shocrú an ábhair",
     "roomSettingsFailedToUpdate": "Theip ar nuashonrú",
     "roomSettingsFailedToUpdateServerAcl": "Theip ar nuashonrú ACL an fhreastalaí",
     "roomSettingsFilteredOfTotalMembers": "{filtered} as {total} comhalta",
@@ -4070,7 +1841,6 @@
     "roomSettingsForgetRoomConfirm": "Fág an seomra seo agus bain é ó do liosta? Is féidir leat dul isteach arís níos déanaí trí chuireadh nó nasc.",
     "roomSettingsForgetRoomConfirmEncrypted": "Fág an seomra seo agus bain é ó do liosta? Is féidir leat dul isteach arís níos déanaí trí chuireadh nó nasc. Tá an seomra seo criptithe — b'fhéidir nach mbeidh teachtaireachtaí dearmadta in-aisghabhálach.",
     "roomSettingsForgetRoomRemovesFromList": "Baineann dearmad an tseomra é ó do liosta; is féidir leat dul isteach arís níos déanaí.",
-    "roomSettingsGoodNameHelpsFind": "Cuidíonn ainm maith le daoine an seomra seo a aimsiú.",
     "roomSettingsInviteByUserId": "Tabhair cuireadh le hID úsáideora",
     "roomSettingsInviteLinkCopied": "Cóipeáladh an nasc cuiridh",
     "roomSettingsInviteUsingMatrixId": "Tabhair cuireadh le hID úsáideora Matrix, mar @alice:example.org.",
@@ -4082,7 +1852,6 @@
     "roomSettingsMembersAreThePeople": "Is iad comhaltaí na daoine sa seomra seo.",
     "roomSettingsMembersUnavailableMessage": "Níorbh fhéidir liosta na gcomhaltaí a luchtú. B'fhéidir go bhfuil comhaltaí fós ag an seomra seo — bain triail eile as.",
     "roomSettingsMembersOpenList": "Comhaltaí ({count}) — oscail liosta na gcomhaltaí",
-    "roomSettingsMembersSeeThisName": "Feiceann comhaltaí an t-ainm seo ina liosta seomraí.",
     "roomSettingsMembershipKnocked": "chnag",
     "roomSettingsMembershipLabel": "Ballraíocht: {status}",
     "roomSettingsMembershipLeft": "d'fhág",
@@ -4091,10 +1860,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Tá teachtaireachtaí criptithe — fíoraigh seisiúin do {count} comhalta.",
     "roomSettingsModerationToolsInMembersList": "Tá uirlisí modhnóireachta i liosta na gcomhaltaí.",
     "roomSettingsNameShownInRoomList": "An t-ainm a thaispeántar i do liosta seomraí",
-    "roomSettingsNamesShownInRoomList": "Taispeántar ainmneacha i liosta na seomraí",
     "roomSettingsNoAvailableSpaces": "Níl aon spás ar fáil — cruthaigh ceann ar dtús, nó tá an seomra seo i ngach ceann de do spásanna cheana.",
     "roomSettingsNoServersBlocked": "Níl aon fhreastalaí faoi chosc",
-    "roomSettingsNoTopicSetYet": "Níl aon ábhar socraithe fós — cuir ceann leis chun an seomra a chur síos.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Níl an seomra seo criptithe — is féidir le duine ar bith teachtaireachtaí a léamh.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Stóráiltear socruithe fógra ar an ngléas seo.",
     "roomSettingsNotificationsMuted": "Fógraí balbhaithe",
@@ -4107,25 +1874,18 @@
     "roomSettingsPermissionsInThisRoom": "Ceadanna sa seomra seo",
     "roomSettingsPhotosAndVideosShared": "Grianghraif agus físeáin roinnte sa seomra seo",
     "roomSettingsRemovesCachedMessages": "Baineann sé teachtaireachtaí taisce don seomra seo ar an ngléas seo",
-    "roomSettingsRenameToFindEasily": "Athainmnigh chun seomraí a aimsiú go héasca.",
     "roomSettingsResetEncryptionKeys": "Athshocraigh eochracha criptithe",
     "roomSettingsResetEncryptionKeysConfirm": "Rothlaigh eochracha criptithe an tseomra seo? Fanann teachtaireachtaí sean inléite ach úsáideann na cinn nua eochracha úra.",
     "roomSettingsRolesControlWhatMembersCanDo": "Rialaíonn róil a bhféadfaidh comhaltaí a dhéanamh.",
-    "roomSettingsRoomAddressOthersCanUse": "Seoladh seomra ar féidir le daoine eile é a úsáid",
     "roomSettingsRoomIdLabel": "ID an tseomra: {roomId}",
     "roomSettingsRoomLabel": "Seomra",
     "roomSettingsRoomName": "Ainm an Tseomra",
     "roomSettingsRoomNameLabel": "Ainm an tseomra: {name}",
-    "roomSettingsRoomNameSaved": "Sábháladh ainm an tseomra",
-    "roomSettingsRoomNameTooLong": "B'fhéidir go ndiúltóidh an freastalaí d'ainmneacha seomra atá níos faide ná 255 carachtar.",
-    "roomSettingsSaveName": "Sábháil Ainm",
-    "roomSettingsSaveTopic": "Sábháil Ábhar",
     "roomSettingsSearchFindsByNameOrId": "Aimsíonn cuardach comhaltaí de réir ainm nó ID úsáideora.",
     "roomSettingsSearchMembers": "Cuardaigh comhaltaí",
     "roomSettingsSearchMembersHint": "Cuardaigh comhaltaí…",
     "roomSettingsServerAcl": "ACL an Fhreastalaí",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 fhreastalaí faoi chosc} other{{count} freastalaí faoi chosc}}",
-    "roomSettingsSetATopicToDescribe": "Socraigh ábhar chun an seomra a chur síos",
     "roomSettingsShareLinkToInvite": "Roinn an nasc seo chun cuireadh a thabhairt do dhaoine chuig an seomra seo.",
     "roomSettingsSilenceNotificationsForRoom": "Ciúnaigh fógraí don seomra seo",
     "roomSettingsTapAvatarToChange": "Tapáil an t-abhatár chun é a athrú",
@@ -4134,9 +1894,6 @@
     "roomSettingsTipLongPressAvatar": "Leid: brúigh go fada ar abhatár chun a ID úsáideora a chóipeáil.",
     "roomSettingsTitle": "Socruithe an Tseomra",
     "roomSettingsTopicLabel": "Ábhar",
-    "roomSettingsTopicSaved": "Sábháladh an t-ábhar",
-    "roomSettingsTopicTooLong": "B'fhéidir go ndiúltófar ábhair atá níos faide ná 255 carachtar.",
-    "roomSettingsTopicsHelpFind": "Cuidíonn ábhair le daoine eile an seomra a aimsiú.",
     "roomSettingsTypeToConfirmPrefix": "Clóscríobh ",
     "roomSettingsTypeToConfirmSuffix": " chun deimhniú:",
     "roomSettingsUnblock": "Bain cosc",
@@ -4151,8 +1908,6 @@
     "roomsInThisSpace": "Seomraí sa spás seo",
     "rotate": "Rothlaigh",
     "rotate90Degrees": "Rothlaigh 90°",
-    "rotateLeft": "Rothlaigh ar chlé",
-    "rotateRight": "Rothlaigh ar dheis",
     "sampleMessage": "Sampla teachtaireachta",
     "save": "Sábháil",
     "saveCurrentThemeToFileTooltip": "Sábháil do théama reatha go comhad",
@@ -4235,16 +1990,13 @@
     "threadViewSheetTitle": "Snáitheanna",
     "tighterSpacingTooltip": "Spásáil níos dlúithe sa chomhrá agus liosta na seomraí",
     "turnOffMotionEffectsTooltip": "Múch éifeachtaí gluaiseachta",
-    "unableToRegisterDeviceForFirebase": "Ní féidir an gléas a chlárú do firebase cloud messaging.",
     "undo": "Cuir ar ceal",
-    "unifiedPushDistributors": "Dáileoirí Unified Push:",
     "unifiedPushProvider": "Soláthraí UnifiedPush",
     "unreadCountLabel": "{count} neamhléite",
     "unreadMessagesInSpaceTooltip": "Teachtaireachtaí neamhléite sa spás seo (lena n-áirítear fo-sheomraí)",
     "unsuggestTooltip": "Bain moladh",
     "useDarkThemeTooltip": "Úsáid téama dorcha",
     "useLightColorsTooltip": "Úsáid dathanna geala",
-    "userSettingsAccountIdTooltip": "ID do chuntais",
     "userSettingsAddCustomField": "Cuir réimse saincheaptha leis",
     "userSettingsAddOrSwitchAccounts": "Cuir cuntais leis nó athraigh iad",
     "userSettingsAppLockDisabledButPinError": "Díchumasaíodh glasáil an aip, ach níorbh fhéidir an sean-PIN a ghlanadh: {error}",
@@ -4266,9 +2018,7 @@
     "userSettingsDeletingAccountPermanent": "Tá scriosadh do chuntais buan — baineann sé thú go hiomlán ón bhfrithchóras dúchais, murab ionann agus logáil amach.",
     "userSettingsDisable": "Díchumasaigh",
     "userSettingsDisableAppLockConfirm": "Bainfear do PIN. Is féidir leat glasáil an aip a shocrú arís am ar bith.",
-    "userSettingsDisplayNameIsPublic": "Tá an t-ainm taispeána poiblí.",
     "userSettingsDisplayNameLabel": "Ainm Taispeána",
-    "userSettingsDisplayNamePublicInRooms": "Tá d'ainm taispeána poiblí i seomraí.",
     "userSettingsDisplayNameShownToMembers": "Taispeántar d'ainm taispeána do chomhaltaí an tseomra taobh le do theachtaireachtaí.",
     "userSettingsDisplayNameTooLong": "B'fhéidir go ngiorródh freastalaithe ainmneacha taispeána atá níos faide ná 30 carachtar.",
     "userSettingsDisplayNameUpdated": "Nuashonraíodh an t-ainm taispeána",
@@ -4292,7 +2042,6 @@
     "userSettingsLogoutConfirm": "Sínigh amach {account}?\nIs féidir leat sínithe isteach arís le do phasfhocal.",
     "userSettingsManageAccountsSessions": "Bainistigh do chuid cuntas agus seisiúin.",
     "userSettingsNewPasswordsDontMatch": "Ní ionann na pasfhocail nua",
-    "userSettingsOthersSeeThisName": "Feiceann daoine eile an t-ainm seo i seomraí.",
     "userSettingsPassphrasesDoNotMatch": "Ní ionann na frásaí faire",
     "userSettingsPasswordAndAppLockTooltip": "Pasfhocal agus glasáil an aip",
     "userSettingsPasswordChanged": "Athraíodh an pasfhocal",
@@ -4326,7 +2075,6 @@
     "userSettingsSyncStatusConnecting": "ag nascadh",
     "userSettingsSyncStatusLabel": "Stádas sioncrónaithe: {status}",
     "userSettingsSyncStatusNoBackend": "níl ar fáil — tá croílár dúchais an aip in easnamh",
-    "userSettingsSyncStatusOffline": "as líne",
     "userSettingsSyncStatusReady": "réidh",
     "userSettingsSyncStatusTooltip": "Stádas do nasc sioncrónaithe",
     "userSettingsTapAvatarToChange": "Tapáil an t-abhatár chun é a athrú — taispeántar é taobh le do theachtaireachtaí agus i liostaí comhaltaí seomra, uasmhéid 96×96 pcs.",
@@ -4351,7 +2099,6 @@
     "windowThemeDescription": "Lean dathanna bharra teidil an chórais",
     "chatViewWaitingToSend": "Ag fanacht le seoladh…",
     "chatViewWaitingToSendTooltip": "Ag fanacht le nasc — seolfar go huathoibríoch",
-    "chatViewYourMessageTooltip": "Is é seo do theachtaireacht.",
     "chatViewSenderIdCopiedMessage": "Cóipeáladh ID an tseoltóra",
     "chatViewRedactedTag": "(athscríofa)",
     "chatViewForwardedTooltip": "Cuireadh an teachtaireacht seo ar aghaidh",
@@ -4367,8 +2114,6 @@
     "chatViewLiveLocationBadge": "SUÍOMH BEO",
     "chatViewSearchMatchTooltip": "Toradh cuardaigh",
     "chatViewCopyPlainTextTooltip": "Cóipeáil gnáth-théacs",
-    "chatViewReactionsChipsHintTooltip": "Tapáil sliseog chun athrú · déan tapáil dhúbailte ar an mbolgán chun freagairt",
-    "chatViewReactionsListLabel": "Freagairtí",
     "chatViewTapReactionToToggleHint": "Tapáil freagairt chun athrú",
     "chatViewDoubleTapToReactHint": "Tapáil faoi dhó chun freagairt",
     "chatViewEncryptedTooltip": "Tá an teachtaireacht seo criptithe ceann-go-ceann",
@@ -4378,13 +2123,10 @@
     "chatViewSelectedLabel": "Roghnaithe",
     "chatViewCopyMessageIdAction": "Cóipeáil ID na teachtaireachta",
     "chatViewMessageIdCopiedMessage": "Cóipeáladh ID na teachtaireachta",
-    "chatViewCopyPermalinkTooltip": "Cóipeáil buanlasc",
     "chatViewEditedTag": "curtha in eagar",
     "chatViewSendStatusTooltip": "Stádas seolta",
     "chatViewSendingMessageTooltip": "Tá an teachtaireacht seo á seoladh...",
     "chatViewSendingLabel": "Ag seoladh...",
-    "chatViewSentDeliveredTooltip": "Seolta agus seachadta",
-    "chatViewDeliveredLabel": "Seachadta",
     "chatViewSwipeToHideHint": "Sciorr chun folaigh",
     "chatViewTapToRetrySendingTooltip": "Tapáil chun triail eile a bhaint as seoladh",
     "chatViewTapToSelectTextTooltip": "Tapáil chun téacs a roghnú",
@@ -4490,7 +2232,6 @@
     "chatViewOpenImageTooltip": "Oscail íomhá",
     "chatViewQuotedMediaTooltip": "Meáin luaite",
     "chatViewOriginalMessageTooltip": "An bhunteachtaireacht",
-    "chatViewQuotedTextCopiedMessage": "Cóipeáladh an téacs luaite",
     "chatViewReadByLabel": "Léite ag",
     "chatViewNoReadReceiptsLabel": "Níor léigh duine ar bith an teachtaireacht seo fós.",
     "chatViewDeliveredExplanationNote": "Níl aon staid \"seachadta\" ar leithligh ag Matrix seachas an frithchóras dúchais ag glacadh leis an teachtaireacht (Seolta, thuas) — ní thaispeántar anseo ach admhálacha léite poiblí.",
@@ -4521,7 +2262,6 @@
     "chatViewHidePreviewLabel": "Folaigh réamhamharc",
     "chatViewReactPickerTooltip": "Osclaíonn sé roghnóir na bhfreagairtí — roghnaigh emoji chun freagairt a chur leis nó a bhaint",
     "chatViewCopyReplyTooltip": "Cóipeálann sé an teachtaireacht seo mar fhreagra luaite — greamaigh isteach sa chumadóir é chun freagra a thabhairt",
-    "chatListRefreshTooltip": "Athnuaigh",
     "chatListMarkAllReadTooltip": "Marcáil gach rud léite",
     "chatListSwitchAccountTooltip": "Athraigh cuntas",
     "chatListInvitesTooltip": "Cuirí",
@@ -4529,13 +2269,9 @@
     "chatInputEmojiStickersTooltip": "Emoji agus greamáin",
     "chatInputStickersTooltip": "Greamáin",
     "chatInputAttachFileTooltip": "Ceangail comhad",
-    "chatInputRecordingReleaseTooltip": "Ag taifeadadh — scaoil chun seoladh",
-    "chatInputHoldRecordTooltip": "Coinnigh síos chun teachtaireacht ghutha a thaifeadadh",
     "chatInputRecordVoiceTooltip": "Taifead teachtaireacht ghutha",
     "chatInputPasteImageTooltip": "Greamaigh íomhá ón ngearrthaisce",
     "chatViewCopyFilenameTooltip": "Cóipeáil ainm an chomhaid",
-    "chatViewCopyMessageLinkTooltip2": "Cóipeáil nasc chuig an teachtaireacht seo",
-    "chatViewCopyQuotedTextTooltip": "Cóipeáil an téacs luaite",
     "settingLabelAllowErase": "Lig scriosadh / gan stair",
     "chatViewTickSentLabel": "Seolta",
     "chatViewTickDeliveredLabel": "Seachadta don taobh eile",
@@ -4543,7 +2279,6 @@
     "chatViewDeletedBySenderLabel": "Scrios an seoltóir é seo ar a thaobh féin",
     "chatViewEditHistoryTitle": "Stair eagarthóireachta",
     "chatViewEditHistoryOriginal": "Bunleagan",
-    "chatViewEditHistoryTooltip": "Taispeáin leaganacha níos luaithe den teachtaireacht seo",
     "removeMetadata": "Bain meiteashonraí",
     "mediaArchive": "Cartlann meán",
     "mediaArchiveSize": "Tá {size} de mheáin seolta agus faighte coinnithe go buan ar an ngléas seo",

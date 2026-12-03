@@ -8,6 +8,7 @@
 // PlatformInfos.getVersion() — see test/barechat/app_settings_page_test.dart
 // for the identical pattern applied to the sibling settings page.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/platform_settings_page.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
@@ -98,14 +99,14 @@ void main() {
           await tester.pumpAndSettle();
 
           // Default is "System" until changed.
-          expect(AppState().stringOf('windowTheme'), 'system');
+          expect(AppState().stringOf(SettingKeys.windowTheme), 'system');
 
           await tester.tap(find.byType(DropdownButton<String>));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Dark').last);
           await tester.pumpAndSettle();
 
-          expect(AppState().stringOf('windowTheme'), 'dark');
+          expect(AppState().stringOf(SettingKeys.windowTheme), 'dark');
           expect(calls, hasLength(1));
           expect(calls.single.method, 'setPreferDark');
           expect(calls.single.arguments, true);
@@ -154,14 +155,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Default is off until changed.
-        expect(AppState().boolOf('autoHideTitlebar'), false);
+        expect(AppState().boolOf(SettingKeys.autoHideTitlebar), false);
 
         await tester.tap(
           find.widgetWithText(SwitchListTile, 'Auto-hide title bar'),
         );
         await tester.pumpAndSettle();
 
-        expect(AppState().boolOf('autoHideTitlebar'), true);
+        expect(AppState().boolOf(SettingKeys.autoHideTitlebar), true);
         expect(calls, hasLength(1));
         expect(calls.single.method, 'setEnabled');
         expect(calls.single.arguments, true);

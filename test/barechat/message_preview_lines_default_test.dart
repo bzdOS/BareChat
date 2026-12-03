@@ -58,7 +58,7 @@ void main() {
     final row = kSettings.firstWhere((s) => s.key == 'previewLines');
     expect(row.defaultValue, 8);
     expect(row.max, 15);
-    expect(AppState().doubleOf('previewLines'), 8);
+    expect(AppState().doubleOf(SettingKeys.previewLines), 8);
   });
 
   testWidgets('default threshold 8: a message of exactly 8 lines is not '
@@ -82,16 +82,16 @@ void main() {
   testWidgets('explicit previewLines 2: a message of 3 lines collapses', (
     t,
   ) async {
-    await AppState().setDouble('previewLines', 2);
-    addTearDown(() => AppState().setDouble('previewLines', 8));
+    await AppState().setDouble(SettingKeys.previewLines, 2);
+    addTearDown(() => AppState().setDouble(SettingKeys.previewLines, 8));
     await pumpBody(t, 3);
     expect(find.text('Show more'), findsOneWidget);
   });
 
   testWidgets('explicit previewLines 2: a message of 2 lines is not '
       'collapsed', (t) async {
-    await AppState().setDouble('previewLines', 2);
-    addTearDown(() => AppState().setDouble('previewLines', 8));
+    await AppState().setDouble(SettingKeys.previewLines, 2);
+    addTearDown(() => AppState().setDouble(SettingKeys.previewLines, 8));
     await pumpBody(t, 2);
     expect(find.text('Show more'), findsNothing);
   });

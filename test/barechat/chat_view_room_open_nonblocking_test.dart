@@ -84,6 +84,7 @@ class _SlowNetworkBackend implements MatrixBackend, LocalMembersSource {
       BCUser(
         '@bob:localhost',
         displayName: 'Bobby Full',
+        disambiguatedName: 'Bobby Full',
         membership: 'join',
       ),
     ];
@@ -94,6 +95,7 @@ class _SlowNetworkBackend implements MatrixBackend, LocalMembersSource {
     BCUser(
       '@bob:localhost',
       displayName: 'Bobby Local',
+      disambiguatedName: 'Bobby Local',
       membership: 'join',
     ),
   ];

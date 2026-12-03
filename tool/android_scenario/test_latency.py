@@ -58,7 +58,7 @@ class LatencyTest(unittest.TestCase):
         self.assertIsNone(d)
         ok, note = lib.latency_verdict(d, 10000, "own reaction", "gone")
         self.assertFalse(ok)
-        self.assertIn("not gone within 10000 ms", note)
+        self.assertIn("loss: not seen within 10000 ms", note)
         self.assertEqual(lib.latency_line("reaction_redact_app_alive", d, 10000, "0.50"),
                          "DELAY reaction_redact_app_alive - 10000 load=0.50")
 

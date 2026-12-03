@@ -8,7 +8,7 @@
 // produces, in both brightnesses, and that it's off by default.
 //
 // This is new coverage, not a fix: reading the code confirmed
-// `AppState().boolOf('transparentNavBar')` (themes.dart:60) already gates
+// `AppState().boolOf(SettingKeys.transparentNavBar)` (themes.dart:60) already gates
 // `systemNavigationBarColor`/`systemNavigationBarContrastEnforced` inside the
 // AppBarTheme's `systemOverlayStyle` (themes.dart:128-139) correctly, but no
 // test exercised it before this pass — this closes that gap using the same
@@ -16,6 +16,7 @@
 // .dart already established (a plain static method, no Dart-privacy
 // obstacle).
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:flutter/material.dart';
@@ -67,8 +68,8 @@ void main() {
       'theme\'s nav bar transparent and disables contrast enforcement', (
     tester,
   ) async {
-    await AppState().setBool('transparentNavBar', true);
-    addTearDown(() => AppState().setBool('transparentNavBar', false));
+    await AppState().setBool(SettingKeys.transparentNavBar, true);
+    addTearDown(() => AppState().setBool(SettingKeys.transparentNavBar, false));
 
     final theme = await buildThemeIn(tester, Brightness.light);
     final style = overlayStyleOf(theme);
@@ -79,8 +80,8 @@ void main() {
   // covers: REQ-THEME-028
   testWidgets('REQ-THEME-028: the dark theme respects the same setting, '
       'independently of brightness', (tester) async {
-    await AppState().setBool('transparentNavBar', true);
-    addTearDown(() => AppState().setBool('transparentNavBar', false));
+    await AppState().setBool(SettingKeys.transparentNavBar, true);
+    addTearDown(() => AppState().setBool(SettingKeys.transparentNavBar, false));
 
     final theme = await buildThemeIn(tester, Brightness.dark);
     final style = overlayStyleOf(theme);
@@ -91,8 +92,8 @@ void main() {
   // covers: REQ-THEME-028
   testWidgets('REQ-THEME-028: turning the setting back off restores the '
       'opaque nav bar (round-trips, not a one-way switch)', (tester) async {
-    await AppState().setBool('transparentNavBar', true);
-    await AppState().setBool('transparentNavBar', false);
+    await AppState().setBool(SettingKeys.transparentNavBar, true);
+    await AppState().setBool(SettingKeys.transparentNavBar, false);
 
     final theme = await buildThemeIn(tester, Brightness.light);
     final style = overlayStyleOf(theme);

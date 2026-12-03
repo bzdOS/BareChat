@@ -17,6 +17,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -92,9 +93,9 @@ void main() {
   group('iceServersConfig (REQ-CALL-003)', () {
     test('always includes a public STUN server, no TURN by default', () async {
       final state = AppState();
-      await state.setString('turnServerUrl', '');
-      await state.setString('turnServerUsername', '');
-      await state.setString('turnServerCredential', '');
+      await state.setString(SettingKeys.turnServerUrl, '');
+      await state.setString(SettingKeys.turnServerUsername, '');
+      await state.setString(SettingKeys.turnServerCredential, '');
 
       final call = CallUseCase(_FakeCallBackend());
       final servers = (call.iceServersConfig['iceServers'] as List)
@@ -106,9 +107,9 @@ void main() {
 
     test('adds the user-configured TURN server with credentials', () async {
       final state = AppState();
-      await state.setString('turnServerUrl', 'turn:turn.example.org:3478');
-      await state.setString('turnServerUsername', 'alice');
-      await state.setString('turnServerCredential', 'secret');
+      await state.setString(SettingKeys.turnServerUrl, 'turn:turn.example.org:3478');
+      await state.setString(SettingKeys.turnServerUsername, 'alice');
+      await state.setString(SettingKeys.turnServerCredential, 'secret');
 
       final call = CallUseCase(_FakeCallBackend());
       final servers = (call.iceServersConfig['iceServers'] as List)
@@ -124,9 +125,9 @@ void main() {
 
     test('omits username/credential fields when not configured', () async {
       final state = AppState();
-      await state.setString('turnServerUrl', 'turn:open.example.org:3478');
-      await state.setString('turnServerUsername', '');
-      await state.setString('turnServerCredential', '');
+      await state.setString(SettingKeys.turnServerUrl, 'turn:open.example.org:3478');
+      await state.setString(SettingKeys.turnServerUsername, '');
+      await state.setString(SettingKeys.turnServerCredential, '');
 
       final call = CallUseCase(_FakeCallBackend());
       final servers = (call.iceServersConfig['iceServers'] as List)

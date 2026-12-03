@@ -6,6 +6,7 @@
 /// purpose: Shared dialog widgets — input prompt, create room form.
 // END_DIALOGS
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:flutter/material.dart';
 
@@ -168,7 +169,10 @@ class _BCCreateSpaceDialogState extends State<BCCreateSpaceDialog> {
 }
 
 class BCCreateRoomDialog extends StatefulWidget {
-  const BCCreateRoomDialog({super.key});
+  /// Initial position of the Encrypt switch: the caller passes the user's
+  /// "encrypt new rooms by default" setting, so dialog and setting agree.
+  final bool initialEncrypt;
+  const BCCreateRoomDialog({super.key, this.initialEncrypt = true});
 
   @override
   State<BCCreateRoomDialog> createState() => _BCCreateRoomDialogState();
@@ -178,6 +182,10 @@ class _BCCreateRoomDialogState extends State<BCCreateRoomDialog> {
   final _nameCtrl = TextEditingController();
   final _topicCtrl = TextEditingController();
   final _invitesCtrl = TextEditingController();
+
+  /// Starts from the caller's default; the choice is sent as the room's
+  /// initial m.room.encryption state.
+  late bool _encrypt = widget.initialEncrypt;
 
   @override
   void dispose() {
@@ -189,25 +197,35 @@ class _BCCreateRoomDialogState extends State<BCCreateRoomDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
     return AlertDialog(
-      title: const Text('New Group'),
+      title: Text(l10n.chatListNewGroupMenuItem),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: 'Room name'),
+            decoration: InputDecoration(labelText: l10n.roomSettingsRoomName),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _topicCtrl,
-            decoration: const InputDecoration(labelText: 'Topic (optional)'),
+            decoration: InputDecoration(labelText: l10n.newGroupTopicLabel),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _invitesCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Invite users (comma-separated)',
+            decoration: InputDecoration(labelText: l10n.newGroupInvitesLabel),
+          ),
+          withSemanticsId(
+            DialogIds.newGroupEncryptSwitch,
+            SwitchListTile(
+              key: DialogKeys.newGroupEncryptSwitch,
+              contentPadding: EdgeInsets.zero,
+              value: _encrypt,
+              onChanged: (v) => setState(() => _encrypt = v),
+              title: Text(l10n.newGroupEncryptLabel),
+              subtitle: Text(l10n.newGroupEncryptHint),
             ),
           ),
         ],
@@ -228,9 +246,10 @@ class _BCCreateRoomDialogState extends State<BCCreateRoomDialog> {
               name: _nameCtrl.text,
               topic: _topicCtrl.text,
               invites: invites,
+              encrypt: _encrypt,
             ));
           },
-          child: const Text('Create'),
+          child: Text(l10n.create),
         ),
       ],
     );

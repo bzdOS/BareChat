@@ -21,6 +21,7 @@
 /// in-app "Reduce animations" toggle affect all of them at once for free.
 /// END_MOTION_PREFS
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/material.dart';
 
 /// True when the system has asked for reduced/no motion, OR the user has
@@ -30,7 +31,7 @@ import 'package:flutter/material.dart';
 /// screen) may run before the main [MaterialApp] is mounted.
 bool reduceMotionOf(BuildContext context) =>
     (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
-    AppState().boolOf('reduceAnimations');
+    AppState().boolOf(SettingKeys.reduceAnimations);
 
 /// A [PageTransitionsBuilder] that shows/hides routes instantly, with no
 /// slide/fade — used for every platform's [PageTransitionsTheme] when

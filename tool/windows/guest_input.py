@@ -71,12 +71,7 @@ $ErrorActionPreference = 'Continue'
 $kind = @KIND@
 $out = @OUT@
 $rf = Join-Path $out 'report.txt'
-function Rep($s) {
-  foreach ($try in 1..30) {
-    try { [IO.File]::AppendAllText($rf, ([string]$s) + "`r`n", [Text.Encoding]::UTF8); return }
-    catch { Start-Sleep -Milliseconds 100 }
-  }
-}
+@REP@
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -358,7 +353,8 @@ def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
         fin = FINALLY_FILE.replace("@PATH@", G.ps_quote(path))
     else:
         raise G.GuestError(f"unknown command {kind}")
-    return (SCRIPT.replace("@KIND@", G.ps_quote(kind))
+    return (SCRIPT.replace("@REP@", G.REP_PS)
+            .replace("@KIND@", G.ps_quote(kind))
             .replace("@BODY@", body).replace("@FINALLY@", fin))
 
 
@@ -409,6 +405,9 @@ def parse(report):
 
 # CONTRACT: (kind, report kv, host-known length) -> (ok, text); never the text
 def judge(kind, kv, length):
+    dropped = G.report_drops("\n".join(f"{k}={v}" for k, v in kv.items()))
+    if dropped:
+        return False, f"session-1 report lost {dropped} line(s) (REP-DROPPED)"
     if "EXCEPTION" in kv or any(k.startswith("EXCEPTION") for k in kv):
         return False, "session-1 script raised: " + str(kv)[:200]
     if kv.get("session") != "1":

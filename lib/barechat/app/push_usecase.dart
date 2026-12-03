@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:barechat/barechat/app/account_record.dart' show rebaseDbPath;
 import 'package:barechat/barechat/app/http_pusher.dart';
 //
 // Пуш без Google:
@@ -38,10 +39,12 @@ import 'package:barechat/barechat/app/http_pusher.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/domain/notification_strings.dart';
 import 'package:flutter/foundation.dart';
 // REQ-PUSH-030: MissingPluginException — one of the two shapes "this
 // platform has no implementation of that call" arrives in.
 import 'package:flutter/services.dart' show MissingPluginException;
+import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,32 +91,6 @@ class PushUseCase {
   /// observation behind the ask-once gate in [init].
   int _permissionAskCount = 0;
 
-  /// Registered once for iOS/macOS so the "Reply"/"Mark as read" actions
-  /// show up under notifications tagged with [kMessageNotificationCategoryId].
-  /// Not `const` — [DarwinNotificationAction.text]/`.plain` are factories.
-  static final List<DarwinNotificationCategory> _notificationCategories = [
-    DarwinNotificationCategory(
-      kMessageNotificationCategoryId,
-      actions: <DarwinNotificationAction>[
-        DarwinNotificationAction.text(
-          'reply',
-          'Reply',
-          buttonTitle: 'Send',
-          // macOS force-unwraps the placeholder when the plugin registers
-          // the category; leaving it null crashes at startup. No BuildContext
-          // or locale exists when this static list is built, so the text is
-          // English like the two neighbouring action titles.
-          placeholder: 'Message',
-        ),
-        DarwinNotificationAction.plain('mark_read', 'Mark as read'),
-      ],
-    ),
-  ];
-
-  /// purpose: The Darwin notification categories registered at init, exposed so a test can check the reply action carries a placeholder.
-  @visibleForTesting
-  static List<DarwinNotificationCategory> get notificationCategoriesForTest => _notificationCategories;
-
   PushUseCase(this._backend);
 
   /// purpose: Initialize notifications + register UnifiedPush endpoint.
@@ -136,20 +113,24 @@ class PushUseCase {
     // reachable bug (a silently-dropped notification reply after switching
     // accounts) this closes.
     _backend.notificationResponseHandler = handleNotificationResponse;
+    final initStrings = await loadNotificationInitStrings();
+    final notificationCategories = initStrings.categories;
     try {
       await _notifPlugin.initialize(
         settings: InitializationSettings(
-          linux: LinuxInitializationSettings(defaultActionName: 'Open'),
+          linux: LinuxInitializationSettings(
+            defaultActionName: initStrings.openApp,
+          ),
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
           iOS: DarwinInitializationSettings(
-            notificationCategories: _notificationCategories,
+            notificationCategories: notificationCategories,
           ),
           // #2590: omitting macOS settings makes the plugin's initialize()
           // throw ("macOS settings must be set when targeting macOS
           // platform"), which the try/catch below swallowed silently — no
           // local notification of any kind could ever show on macOS.
           macOS: DarwinInitializationSettings(
-            notificationCategories: _notificationCategories,
+            notificationCategories: notificationCategories,
           ),
         ),
         onDidReceiveNotificationResponse: handleNotificationResponse,
@@ -752,6 +733,7 @@ class PushUseCase {
     String? payload,
   }) async {
     try {
+      final l10n = await loadNotificationL10n();
       await _notifPlugin.show(
         id: id,
         title: title,
@@ -759,7 +741,7 @@ class PushUseCase {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'messages',
-            'Messages',
+            l10n.messages,
             importance: Importance.high,
             priority: Priority.high,
           ),
@@ -988,14 +970,20 @@ Future<String> resolveBackgroundDbPath(String docsDirPath) async {
     prefs = await SharedPreferences.getInstance();
   } catch (e) {
     debugPrint('PushUseCase: background SharedPreferences unavailable: $e');
+    restoreLog(restorePrefsUnavailableLine(e));
     return primaryDbPath;
   }
   final raw = prefs.getStringList('accounts') ?? [];
   if (raw.isEmpty) return primaryDbPath;
   final activeIndex = prefs.getInt('active_account') ?? 0;
-  if (activeIndex < 0 || activeIndex >= raw.length) return primaryDbPath;
+  if (activeIndex < 0 || activeIndex >= raw.length) {
+    restoreLog(restoreActiveIndexOutOfRangeLine(activeIndex, raw.length));
+    return primaryDbPath;
+  }
   final parts = raw[activeIndex].split('\u0001');
-  if (parts.length > 2 && parts[2].isNotEmpty) return parts[2];
+  if (parts.length > 2 && parts[2].isNotEmpty) {
+    return rebaseDbPath(parts[2], docsDirPath);
+  }
   return '$docsDirPath/barechat_${parts[0].hashCode.abs()}.db';
 }
 

@@ -25,6 +25,7 @@
 // chip's own node must both reach onSelected. A chip whose label sits on a
 // different node than its tap action passes the first and fails the second.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -180,7 +181,7 @@ void main() {
         // NOT overwritten: it still says 'spaces', so the moment a space
         // exists the spaces view is what the user gets.
         expect(
-          (await SharedPreferences.getInstance()).getString('room_list_filter'),
+          (await SharedPreferences.getInstance()).getString(PrefKeys.roomListFilter),
           'spaces',
         );
         handle.dispose();
@@ -211,20 +212,20 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         // The preference is still 'spaces' — the fallback is view-only — but
         // the view is on All, so the room is listed.
-        expect(prefs.getString('room_list_filter'), 'spaces');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'spaces');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
         await tapMenuItemByPointer(tester, 'Direct (1)');
-        expect(prefs.getString('room_list_filter'), 'direct');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'direct');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
         await tapMenuItemByPointer(tester, 'Groups');
-        expect(prefs.getString('room_list_filter'), 'groups');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'groups');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
 
         await tester.tap(find.widgetWithText(FilterChip, 'All'));
         await tester.pumpAndSettle();
-        expect(prefs.getString('room_list_filter'), 'all');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'all');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
       },
     );
@@ -235,7 +236,7 @@ void main() {
         final handle = tester.ensureSemantics();
         await pumpStuckList(tester);
         final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('room_list_filter'), 'spaces');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'spaces');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
         expect(
@@ -243,7 +244,7 @@ void main() {
           isTrue,
           reason: 'the Direct menu item must be addressable by its label',
         );
-        expect(prefs.getString('room_list_filter'), 'direct');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'direct');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
         expect(
@@ -251,7 +252,7 @@ void main() {
           isTrue,
           reason: 'the Groups menu item must be addressable by its label',
         );
-        expect(prefs.getString('room_list_filter'), 'groups');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'groups');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
 
         expect(
@@ -259,7 +260,7 @@ void main() {
           isTrue,
           reason: 'the All chip must be addressable by its label',
         );
-        expect(prefs.getString('room_list_filter'), 'all');
+        expect(prefs.getString(PrefKeys.roomListFilter), 'all');
         expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
         handle.dispose();
       },

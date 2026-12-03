@@ -60,17 +60,10 @@ class SpaceUseCase {
   Future<void> removeChild(String spaceId, String childRoomId) =>
       _backend.removeSpaceChild(spaceId, childRoomId);
 
-  /// Whether a user with these [members] entries may manage a space's
-  /// hierarchy (add/remove/suggest children) or create rooms within it
-  /// (REQ-ROOM-009). Mirrors the Admin/Moderator power-level convention
-  /// already used for display in member_list.dart/room_settings.dart
-  /// (power level >= 50, Matrix's default `state_default` for state events
-  /// like `m.space.child`) rather than inventing a new permission model.
-  static bool canManage(List<BCUser> members, String? myUserId) {
-    if (myUserId == null) return false;
-    for (final m in members) {
-      if (m.userId == myUserId) return (m.powerLevel ?? 0) >= 50;
-    }
-    return false;
-  }
+  /// Whether the own user may manage [space]'s hierarchy (add/remove/suggest
+  /// children) or create rooms within it (REQ-ROOM-009). The core decides it
+  /// from the room's power levels (the level for `m.space.child`, else
+  /// `state_default`); unknown means no.
+  static bool canManage(BCRoom? space) =>
+      space?.ownPermissions?.canManageSpaceChildren ?? false;
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -124,7 +125,7 @@ void main() {
 
   // covers: REQ-CHAT-056 C3
   group('shouldPrefetchLinkPreviews', () {
-    tearDown(() => AppState().setBool('linkPreviews', false));
+    tearDown(() => AppState().setBool(SettingKeys.linkPreviews, false));
 
     test(
       'off by default — no link in a received message is fetched unasked',
@@ -137,10 +138,10 @@ void main() {
     );
 
     test('follows the linkPreviews setting in both directions', () async {
-      await AppState().setBool('linkPreviews', true);
+      await AppState().setBool(SettingKeys.linkPreviews, true);
       expect(shouldPrefetchLinkPreviews(), isTrue);
 
-      await AppState().setBool('linkPreviews', false);
+      await AppState().setBool(SettingKeys.linkPreviews, false);
       expect(shouldPrefetchLinkPreviews(), isFalse);
     });
   });

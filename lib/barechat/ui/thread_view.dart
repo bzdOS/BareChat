@@ -10,14 +10,19 @@
 /// see the gap note in requirements/audit/chat_timeline.xml for what's
 /// still missing): replies here are real `m.thread`-related events sent via
 /// [ChatController.sendThreadReply], so any other Matrix client renders
-/// them as proper thread replies too. This screen only ever shows replies
-/// that are already present in the *main* timeline's currently-loaded
-/// [ChatController.events] — it does not independently paginate the room
-/// for older thread replies that aren't loaded yet in the main view.
+/// them as proper thread replies too. The screen asks the server for the
+/// thread's own replies (`getThreadRelations`, paged with the `from` token,
+/// decrypted by the core) and merges them with the replies already in the
+/// main timeline's [ChatController.events], so replies older than the main
+/// view's loaded window are reachable. Opening it sends a threaded read
+/// receipt and records the thread's reply count as seen.
 import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/thread_unread.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
@@ -41,6 +46,15 @@ class BCThreadView extends StatefulWidget {
   /// Room-member display names by user id (nickname > this > localpart).
   final Map<String, String> memberNames;
 
+  /// Loads one page of the thread's replies from the server; `from` is the
+  /// previous page's `next_batch` (null for the first page). Defaults to
+  /// [BareChatBackend.getThreadRelations] for this room and root.
+  final Future<BCThreadPage> Function(String? from)? loadPage;
+
+  /// Sends the threaded read receipt up to the given event. Defaults to
+  /// [BareChatBackend.markThreadRead] for this room and root.
+  final Future<void> Function(String eventId)? sendThreadRead;
+
   const BCThreadView({
     super.key,
     required this.roomId,
@@ -50,13 +64,16 @@ class BCThreadView extends StatefulWidget {
     required this.currentUserId,
     this.isDirectRoom = false,
     this.memberNames = const {},
+    this.loadPage,
+    this.sendThreadRead,
   });
 
   @override
   State<BCThreadView> createState() => _BCThreadViewState();
 }
 
-class _BCThreadViewState extends State<BCThreadView> {
+class _BCThreadViewState extends State<BCThreadView>
+    with ErrorHandler<BCThreadView> {
   // REQ-CHAT-058 verify: "Navigate away and back; verify scroll position in
   // the thread is restored." A module-level, in-memory cache gives instant,
   // synchronous restoration within the same app session (ScrollController's
@@ -72,6 +89,13 @@ class _BCThreadViewState extends State<BCThreadView> {
   late final ScrollController _scrollController;
   final _textController = TextEditingController();
   bool _sending = false;
+
+  /// Replies the server returned for this thread, by event id.
+  final Map<String, BCEvent> _fetched = {};
+  String? _nextBatch;
+  bool _loading = false;
+  String? _loadError;
+  String? _lastReceiptEventId;
 
   @override
   void initState() {
@@ -93,6 +117,72 @@ class _BCThreadViewState extends State<BCThreadView> {
     // as fresh, since it's written on every scroll change including
     // whatever led to this same persisted value.
     if (inMemory == null) _restorePersistedOffset();
+    _loadPage(null);
+  }
+
+  /// Fetches one page of the thread's replies from the server and merges it
+  /// into [_fetched]. A failure is shown in the screen with a retry, never
+  /// swallowed: the replies already in the main timeline stay visible.
+  Future<void> _loadPage(String? from) async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final page =
+          await (widget.loadPage?.call(from) ??
+              BareChatBackend().getThreadRelations(
+                widget.roomId,
+                widget.rootEvent.id,
+                from: from,
+              ));
+      if (!mounted) return;
+      setState(() {
+        for (final json in page.events) {
+          final e = BCEvent.fromJson(json);
+          if (e.id.isEmpty || e.isInvisibleForPreview) continue;
+          _fetched[e.id] = e;
+        }
+        _nextBatch = page.nextBatch?.isNotEmpty == true ? page.nextBatch : null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = '$e';
+      });
+    }
+    _recordRead();
+  }
+
+  /// Opening the thread reads it: record the reply count as seen (the thread's
+  /// own unread count restarts from it) and tell the server with a receipt
+  /// that names the thread. Skipped for the receipt when the user turned
+  /// "Send read receipts" off.
+  void _recordRead() {
+    if (!mounted) return;
+    final replies = _replies;
+    final count = threadReplyCountOf(widget.rootEvent, replies);
+    unawaited(ThreadSeen.markSeen(widget.rootEvent.id, count));
+    if (!AppState().boolOf(SettingKeys.sendReadReceipts)) return;
+    final target = replies.isNotEmpty ? replies.last.id : widget.rootEvent.id;
+    if (target == _lastReceiptEventId || target.startsWith('~')) return;
+    _lastReceiptEventId = target;
+    final send =
+        widget.sendThreadRead ??
+        (String id) => BareChatBackend().markThreadRead(
+          widget.roomId,
+          widget.rootEvent.id,
+          id,
+        );
+    unawaited(
+      Future<void>.sync(() => send(target)).catchError((Object e) {
+        // A receipt nobody can act on: allow the next change to retry it.
+        _lastReceiptEventId = null;
+      }),
+    );
   }
 
   void _onScroll() {
@@ -116,7 +206,9 @@ class _BCThreadViewState extends State<BCThreadView> {
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _recordRead();
   }
 
   @override
@@ -143,8 +235,26 @@ class _BCThreadViewState extends State<BCThreadView> {
     super.dispose();
   }
 
-  List<BCEvent> get _replies =>
-      widget.controller.groupedThreadReplies()[widget.rootEvent.id] ?? const [];
+  /// The thread's replies, oldest first: the main timeline's loaded replies
+  /// (they carry local edits and send state) plus whatever the server
+  /// returned for the thread, one entry per event id.
+  List<BCEvent> get _replies {
+    final local =
+        widget.controller.groupedThreadReplies()[widget.rootEvent.id] ??
+        const <BCEvent>[];
+    final byId = <String, BCEvent>{..._fetched};
+    for (final e in local) {
+      byId[e.id] = e;
+    }
+    if (_fetched.isEmpty) return local;
+    final indexed = byId.values.toList();
+    final order = {for (var i = 0; i < indexed.length; i++) indexed[i].id: i};
+    indexed.sort((a, b) {
+      final c = a.originServerTs.compareTo(b.originServerTs);
+      return c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
+    });
+    return indexed;
+  }
 
   bool _isOutgoing(BCEvent e) => e.senderId == widget.currentUserId;
 
@@ -185,7 +295,8 @@ class _BCThreadViewState extends State<BCThreadView> {
       senderDisplayName: widget.memberNames[event.senderId],
       reactions: const [],
       resolveMxc: widget.resolveMxc,
-      onReact: (r) => widget.controller.sendReaction(event.id, r),
+      onReact: (r) =>
+          widget.controller.sendReaction(event.id, r, onError: showError),
       onDelete: () => widget.controller.deleteMessage(event),
     );
   }
@@ -209,6 +320,14 @@ class _BCThreadViewState extends State<BCThreadView> {
               controller: _scrollController,
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
+                if (_nextBatch != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: TextButton(
+                      onPressed: _loading ? null : () => _loadPage(_nextBatch),
+                      child: Text(l10n.threadViewLoadEarlier),
+                    ),
+                  ),
                 _bubbleFor(widget.rootEvent),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -237,6 +356,38 @@ class _BCThreadViewState extends State<BCThreadView> {
                   ),
                 ),
                 for (final reply in replies) _bubbleFor(reply),
+                if (_loading)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Center(
+                      child: Text(
+                        l10n.threadViewLoading,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_loadError != null)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            l10n.threadViewLoadFailed(_loadError!),
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _loadPage(null),
+                          child: Text(l10n.retry),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -305,11 +456,15 @@ void showThreadListSheet(
     builder: (ctx) {
       final l10n = L10n.of(ctx);
       final grouped = controller.groupedThreadReplies();
-      final roots = <BCEvent>[];
-      for (final rootId in grouped.keys) {
-        final root = controller.events.where((e) => e.id == rootId).firstOrNull;
-        if (root != null) roots.add(root);
-      }
+      // A root is a thread when replies of it are loaded or the server's
+      // bundled summary says it has some (replies older than the loaded
+      // window).
+      final roots = <BCEvent>[
+        for (final e in controller.events)
+          if ((grouped[e.id]?.isNotEmpty ?? false) ||
+              (e.threadSummaryCount ?? 0) > 0)
+            e,
+      ];
       roots.sort((a, b) => b.originServerTs.compareTo(a.originServerTs));
       return SafeArea(
         child: Padding(
@@ -356,8 +511,26 @@ void showThreadListSheet(
                                 AppState().nicknames,
                                 memberNames,
                               ),
-                              grouped[root.id]!.length,
+                              threadReplyCountOf(
+                                root,
+                                grouped[root.id] ?? const [],
+                              ),
                             ),
+                          ),
+                          trailing: Builder(
+                            builder: (_) {
+                              final unread = threadUnreadCountOf(
+                                total: threadReplyCountOf(
+                                  root,
+                                  grouped[root.id] ?? const [],
+                                ),
+                                seen: ThreadSeen.seenCount(root.id),
+                                participated: root.threadSummaryParticipated,
+                              );
+                              return unread > 0
+                                  ? Text(l10n.threadSummaryUnread(unread))
+                                  : const SizedBox.shrink();
+                            },
                           ),
                           onTap: () {
                             Navigator.pop(ctx);

@@ -21,6 +21,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart'
+    show pollUntilSettled;
+import 'package:barechat/barechat/domain/core_error_kind.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n_en.dart';
 import 'package:barechat/l10n/l10n_ru.dart';
@@ -36,6 +40,148 @@ const nativeTimeoutText = 'Timed out contacting the homeserver';
 void main() {
   final en = L10nEn();
   final ru = L10nRu();
+
+  group('the core classifies, Dart reads the kind (ffi_spec.yaml error_kinds)', () {
+    final expected = {
+      CoreErrorKind.wrongPassword: en.loginErrorWrongPassword,
+      CoreErrorKind.badCredentials: en.loginErrorBadCredentials,
+      CoreErrorKind.forbidden: en.loginErrorUnknown,
+      CoreErrorKind.sessionExpired: en.loginErrorSessionExpired,
+      CoreErrorKind.unreachable: en.loginErrorUnreachable,
+      CoreErrorKind.timeout: en.loginErrorTimeout,
+      // Kinds that are not about signing in fall through to the text, which
+      // says nothing here, so the generic sentence.
+      CoreErrorKind.unrecognized: en.loginErrorUnknown,
+      CoreErrorKind.notFound: en.loginErrorUnknown,
+      CoreErrorKind.limitExceeded: en.loginErrorUnknown,
+      CoreErrorKind.userInUse: en.loginErrorUnknown,
+    };
+
+    test('every kind maps to its sentence, whatever the text says', () {
+      // The text is deliberately unrelated to the kind: if the mapping still
+      // read the text, none of these could pass.
+      for (final e in expected.entries) {
+        expect(
+          loginErrorText(en, CoreError('nothing useful here', kind: e.key)),
+          e.value,
+          reason: '${e.key}',
+        );
+      }
+      // The two kinds whose sentence carries a value read out of the text
+      // (the address, the status code) are covered by
+      // login_error_pointed_to_test.dart.
+      const withValue = {
+        CoreErrorKind.discoveredHomeserverFailed,
+        CoreErrorKind.serverError,
+      };
+      expect(expected.length + withValue.length, CoreErrorKind.values.length);
+    });
+
+    test('the kind wins over a conflicting text', () {
+      final err = CoreError('M_FORBIDDEN: Wrong password', kind: CoreErrorKind.timeout);
+      expect(loginErrorText(en, err), en.loginErrorTimeout);
+    });
+
+    test('a CoreError without a kind falls back to the text match', () {
+      expect(
+        loginErrorText(en, const CoreError('Login failed: M_FORBIDDEN: Wrong password')),
+        en.loginErrorWrongPassword,
+      );
+      expect(
+        loginErrorText(en, const CoreError('Login failed: M_UNKNOWN_TOKEN')),
+        en.loginErrorSessionExpired,
+      );
+    });
+
+    test('a plain Exception still goes through the text match', () {
+      expect(
+        loginErrorText(en, Exception('Login failed: M_FORBIDDEN: Wrong password')),
+        en.loginErrorWrongPassword,
+      );
+    });
+
+    test('CoreError prints like the Exception it replaces', () {
+      expect(
+        const CoreError('Login failed: x').toString(),
+        Exception('Login failed: x').toString(),
+      );
+    });
+
+    test('fromWire reads the names the core sends and nothing else', () {
+      for (final k in CoreErrorKind.values) {
+        expect(CoreErrorKind.fromWire(k.wire), k);
+      }
+      expect(CoreErrorKind.fromWire(null), isNull);
+      expect(CoreErrorKind.fromWire('no_such_kind'), isNull);
+    });
+
+    test('the auth poll error JSON reaches loginErrorText with its kind', () async {
+      final poll = () async => {'error': 'M_FORBIDDEN: Wrong password', 'kind': 'timeout'};
+      await expectLater(
+        pollUntilSettled(poll, 'Login'),
+        throwsA(
+          isA<CoreError>().having((c) => c.kind, 'kind', CoreErrorKind.timeout),
+        ),
+      );
+      final noKind = () async => {'error': 'x'};
+      await expectLater(
+        pollUntilSettled(noKind, 'Login'),
+        throwsA(isA<CoreError>().having((c) => c.kind, 'kind', isNull)),
+      );
+    });
+  });
+
+  group('the server hint follows the core kind (login.dart _isServerRelated)', () {
+    test('only unreachable and timeout are server related', () {
+      for (final k in CoreErrorKind.values) {
+        final want =
+            k == CoreErrorKind.unreachable || k == CoreErrorKind.timeout;
+        // The text is chosen to say the opposite of the kind: the kind decides.
+        expect(
+          isServerRelatedLoginError(want ? 'Wrong password' : 'server network connect', k),
+          want,
+          reason: '$k',
+        );
+      }
+    });
+
+    test('with no kind the old text match applies', () {
+      expect(isServerRelatedLoginError(en.loginErrorUnreachable, null), isTrue);
+      expect(isServerRelatedLoginError(en.loginErrorTimeout, null), isTrue);
+      expect(isServerRelatedLoginError(en.loginErrorWrongPassword, null), isFalse);
+      expect(isServerRelatedLoginError(en.loginErrorUnknown, null), isFalse);
+    });
+
+    test('a localized sentence is recognised by its kind, not its words', () {
+      // The Russian sentences contain none of the English words the text match
+      // looks for, so before the kind the hint never showed in this locale.
+      expect(isServerRelatedLoginError(ru.loginErrorUnreachable, null), isFalse);
+      expect(
+        isServerRelatedLoginError(ru.loginErrorUnreachable, CoreErrorKind.unreachable),
+        isTrue,
+      );
+    });
+
+    test('coreErrorKindOf reads the kind of a CoreError and nothing else', () {
+      expect(coreErrorKindOf(const CoreError('x', kind: CoreErrorKind.timeout)),
+          CoreErrorKind.timeout);
+      expect(coreErrorKindOf(const CoreError('x')), isNull);
+      expect(coreErrorKindOf(Exception('x')), isNull);
+    });
+
+    test('every _error assignment on the login screen also sets _errorKind', () {
+      final lines = File('lib/barechat/ui/login.dart').readAsLinesSync();
+      var assignments = 0;
+      for (var i = 0; i < lines.length; i++) {
+        if (RegExp(r'\b_error = ').hasMatch(lines[i])) {
+          assignments++;
+          final near = lines.sublist(i, (i + 2).clamp(0, lines.length)).join('\n');
+          expect(near, contains('_errorKind'), reason: 'line ${i + 1}');
+        }
+      }
+      expect(assignments, greaterThan(20));
+    });
+  });
 
   group('the banner never shows the raw backend text', () {
     test(

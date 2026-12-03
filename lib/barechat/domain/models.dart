@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/domain/room_json_keys.dart';
+
 enum BCMembership { join, invite, leave, knock, ban, unknown }
 
 /// Parse a Matrix membership string into [BCMembership].
@@ -86,6 +88,106 @@ class BCSpaceChild {
   );
 }
 
+/// A room of a space hierarchy as the server lists it
+/// (`GET /_matrix/client/v1/rooms/{roomId}/hierarchy`), joined or not.
+class BCHierarchyRoom {
+  final String roomId;
+  final String? name;
+  final String? topic;
+  final String? avatarUrl;
+  final String? roomType;
+  final int numJoinedMembers;
+  final String joinRule;
+  final bool worldReadable;
+  final bool guestCanJoin;
+  final bool joined;
+  final List<String> children;
+
+  /// Server names from the parent's `m.space.child` event for this room;
+  /// the hints a join of an unjoined child must carry.
+  final List<String> via;
+  const BCHierarchyRoom({
+    required this.roomId,
+    this.name,
+    this.topic,
+    this.avatarUrl,
+    this.roomType,
+    this.numJoinedMembers = 0,
+    this.joinRule = 'public',
+    this.worldReadable = false,
+    this.guestCanJoin = false,
+    this.joined = false,
+    this.children = const [],
+    this.via = const [],
+  });
+
+  factory BCHierarchyRoom.fromJson(Map<String, dynamic> json) => BCHierarchyRoom(
+    roomId: json['room_id']?.toString() ?? '',
+    name: json['name']?.toString(),
+    topic: json['topic']?.toString(),
+    avatarUrl: json['avatar_url']?.toString(),
+    roomType: json['room_type']?.toString(),
+    numJoinedMembers: (json['num_joined_members'] as num?)?.toInt() ?? 0,
+    joinRule: json['join_rule']?.toString() ?? 'public',
+    worldReadable: json['world_readable'] == true,
+    guestCanJoin: json['guest_can_join'] == true,
+    joined: json['joined'] == true,
+    children:
+        (json['children'] as List?)?.map((e) => e.toString()).toList() ??
+        const [],
+    via: (json['via'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+  );
+}
+
+/// One page of a space hierarchy.
+class BCHierarchyPage {
+  final List<BCHierarchyRoom> rooms;
+  final String? nextBatch;
+  const BCHierarchyPage({this.rooms = const [], this.nextBatch});
+
+  factory BCHierarchyPage.fromJson(Map<String, dynamic> json) => BCHierarchyPage(
+    rooms:
+        (json['rooms'] as List?)
+            ?.map((r) => BCHierarchyRoom.fromJson(r as Map<String, dynamic>))
+            .toList() ??
+        const [],
+    nextBatch: json['next_batch']?.toString(),
+  );
+}
+
+/// One page of thread replies: events in the core's event JSON shape.
+class BCThreadPage {
+  final List<Map<String, dynamic>> events;
+  final String? nextBatch;
+  final String? prevBatch;
+  const BCThreadPage({this.events = const [], this.nextBatch, this.prevBatch});
+
+  factory BCThreadPage.fromJson(Map<String, dynamic> json) => BCThreadPage(
+    events:
+        (json['events'] as List?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList() ??
+        const [],
+    nextBatch: json['next_batch']?.toString(),
+    prevBatch: json['prev_batch']?.toString(),
+  );
+}
+
+/// A read receipt with the thread it applies to (`threadId` is `main`, a
+/// thread root event id, or null for an unthreaded receipt).
+class BCThreadReceipt {
+  final String userId;
+  final int ts;
+  final String? threadId;
+  const BCThreadReceipt({required this.userId, this.ts = 0, this.threadId});
+
+  factory BCThreadReceipt.fromJson(Map<String, dynamic> json) => BCThreadReceipt(
+    userId: json['user_id']?.toString() ?? '',
+    ts: (json['ts'] as num?)?.toInt() ?? 0,
+    threadId: json['thread_id']?.toString(),
+  );
+}
+
 /// purpose: Device info for E2EE verification.
 class BCDevice {
   final String deviceId;
@@ -111,13 +213,43 @@ class BCUser {
   final String? avatarUrl;
   final String? membership;
   final int? powerLevel;
+
+  /// Display name as the Matrix spec says to show it, computed by the core
+  /// over the room's members (a name two members share, or one that looks like
+  /// a user id, comes as `name (@id)`). Null when the member has no display
+  /// name or the source is not a member list.
+  final String? disambiguatedName;
   BCUser(
     this.userId, {
     this.displayName,
     this.avatarUrl,
     this.membership,
     this.powerLevel,
+    this.disambiguatedName,
   });
+}
+
+/// What the own user may do in a room, as the core decided it from the room's
+/// power levels (`own_permissions` in the room row).
+class BCRoomPermissions {
+  final bool canRedactOther;
+  final bool canRedactOwn;
+  final bool canManageSpaceChildren;
+  const BCRoomPermissions({
+    this.canRedactOther = false,
+    this.canRedactOwn = false,
+    this.canManageSpaceChildren = false,
+  });
+
+  /// Null when the row carries no permissions (power levels not known yet).
+  static BCRoomPermissions? fromJson(Object? json) {
+    if (json is! Map) return null;
+    return BCRoomPermissions(
+      canRedactOther: json['can_redact_other'] == true,
+      canRedactOwn: json['can_redact_own'] == true,
+      canManageSpaceChildren: json['can_manage_space_children'] == true,
+    );
+  }
 }
 
 class BCRoom {
@@ -142,6 +274,9 @@ class BCRoom {
   /// the UI show whether a room requires space membership to join.
   final String? joinRule;
 
+  /// The own user's permissions here per the core; null while unknown.
+  final BCRoomPermissions? ownPermissions;
+
   /// When [joinRule] is 'restricted'/'knock_restricted': the space room ids
   /// whose membership grants access to this room.
   final List<String> restrictedAllowRoomIds;
@@ -150,6 +285,12 @@ class BCRoom {
   final int highlightCount;
   final int unreadCount;
   final bool hasNewMessages;
+
+  /// True when the core already merged the unread state (the row carried
+  /// merged_notification_count / merged_unread_count / merged_has_new_messages);
+  /// then the three fields above hold the merged values and RoomStore.merge
+  /// takes them verbatim. False for rows from fake backends / older cores.
+  final bool unreadMerged;
   bool isFavourite = false;
   // REQ-ROOM-029: mutable (like isFavourite/isMuted above) so AppState can
   // apply an optimistic local update the instant the user marks/unmarks a
@@ -176,6 +317,10 @@ class BCRoom {
   /// user became a member (a room just created or joined has no message yet).
   int get sortTime => latestEventTime > 0 ? latestEventTime : joinedAtTime;
   final int memberCount;
+
+  /// Members still in the `invite` state (asked in, not yet answered); 0
+  /// when the core reported none or has not reported the field.
+  final int invitedMemberCount;
   final List<String> typingUserIds;
   bool isMuted = false;
 
@@ -243,12 +388,14 @@ class BCRoom {
     this.encryptionReported = true,
     this.spaceChildren = const [],
     this.joinRule,
+    this.ownPermissions,
     this.restrictedAllowRoomIds = const [],
     this.membership = BCMembership.join,
     this.notificationCount = 0,
     this.highlightCount = 0,
     this.unreadCount = 0,
     this.hasNewMessages = false,
+    this.unreadMerged = false,
     this.isFavourite = false,
     this.isLowPriority = false,
     this.isArchived = false,
@@ -260,6 +407,7 @@ class BCRoom {
     this.latestEventTime = 0,
     this.joinedAtTime = 0,
     this.memberCount = 0,
+    this.invitedMemberCount = 0,
     this.typingUserIds = const [],
     this.newEvents = const [],
     this.limited = false,
@@ -268,51 +416,83 @@ class BCRoom {
 
   factory BCRoom.fromJson(Map<String, dynamic> json) {
     return BCRoom(
-      json['id']?.toString() ?? '',
-      name: json['name']?.toString(),
-      topic: json['topic']?.toString(),
-      avatarUrl: json['avatar_url']?.toString(),
-      canonicalAlias: json['canonical_alias']?.toString(),
-      isDirectChat: json['is_direct_chat'] == true,
-      isSpace: json['is_space'] == true,
-      isEncrypted: json['is_encrypted'] == true,
-      encryptionReported: json['is_encrypted'] is bool,
-      spaceChildren: (json['space_children'] as List?)?.cast<String>() ?? [],
-      joinRule: json['join_rule']?.toString(),
+      json[RoomJsonKeys.id]?.toString() ?? '',
+      name: json[RoomJsonKeys.name]?.toString(),
+      topic: json[RoomJsonKeys.topic]?.toString(),
+      avatarUrl: json[RoomJsonKeys.avatarUrl]?.toString(),
+      canonicalAlias: json[RoomJsonKeys.canonicalAlias]?.toString(),
+      isDirectChat: json[RoomJsonKeys.isDirectChat] == true,
+      isSpace: json[RoomJsonKeys.isSpace] == true,
+      isEncrypted: json[RoomJsonKeys.isEncrypted] == true,
+      encryptionReported: json[RoomJsonKeys.isEncrypted] is bool,
+      spaceChildren:
+          (json[RoomJsonKeys.spaceChildren] as List?)?.cast<String>() ?? [],
+      joinRule: json[RoomJsonKeys.joinRule]?.toString(),
+      ownPermissions: BCRoomPermissions.fromJson(
+        json[RoomJsonKeys.ownPermissions],
+      ),
       restrictedAllowRoomIds:
-          (json['restricted_allow_room_ids'] as List?)?.cast<String>() ?? [],
-      membership: parseMembership(json['membership']?.toString()),
-      notificationCount: (json['notification_count'] as num?)?.toInt() ?? 0,
-      highlightCount: (json['highlight_count'] as num?)?.toInt() ?? 0,
-      unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
-      hasNewMessages: json['has_new_messages'] == true,
-      isFavourite: json['is_favourite'] == true,
-      isLowPriority: json['is_low_priority'] == true,
-      isArchived: json['is_archived'] == true,
-      isMarkedUnread: json['is_marked_unread'] == true,
+          (json[RoomJsonKeys.restrictedAllowRoomIds] as List?)
+              ?.cast<String>() ??
+          [],
+      membership: parseMembership(json[RoomJsonKeys.membership]?.toString()),
+      unreadMerged:
+          json[RoomJsonKeys.mergedNotificationCount] != null ||
+          json[RoomJsonKeys.mergedUnreadCount] != null ||
+          json[RoomJsonKeys.mergedHasNewMessages] != null,
+      notificationCount:
+          ((json[RoomJsonKeys.mergedNotificationCount] ??
+                      json[RoomJsonKeys.notificationCount])
+                  as num?)
+              ?.toInt() ??
+          0,
+      highlightCount: (json[RoomJsonKeys.highlightCount] as num?)?.toInt() ?? 0,
+      unreadCount:
+          ((json[RoomJsonKeys.mergedUnreadCount] ??
+                      json[RoomJsonKeys.unreadCount])
+                  as num?)
+              ?.toInt() ??
+          0,
+      hasNewMessages:
+          (json[RoomJsonKeys.mergedHasNewMessages] ??
+              json[RoomJsonKeys.hasNewMessages]) ==
+          true,
+      isFavourite: json[RoomJsonKeys.isFavourite] == true,
+      isLowPriority: json[RoomJsonKeys.isLowPriority] == true,
+      isArchived: json[RoomJsonKeys.isArchived] == true,
+      isMarkedUnread: json[RoomJsonKeys.isMarkedUnread] == true,
       tags:
-          (json['tags'] as Map<String, dynamic>?)?.map(
+          (json[RoomJsonKeys.tags] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, (v as num).toInt()),
           ) ??
           {},
-      pinnedEventIds: (json['pinned_event_ids'] as List?)?.cast<String>() ?? [],
-      fullyRead: json['fully_read']?.toString(),
-      latestEvent: json['latest_event'] != null && json['latest_event'] is Map
-          ? BCEvent.fromJson(json['latest_event'] as Map<String, dynamic>)
+      pinnedEventIds:
+          (json[RoomJsonKeys.pinnedEventIds] as List?)?.cast<String>() ?? [],
+      fullyRead: json[RoomJsonKeys.fullyRead]?.toString(),
+      latestEvent:
+          json[RoomJsonKeys.latestEvent] != null &&
+              json[RoomJsonKeys.latestEvent] is Map
+          ? BCEvent.fromJson(
+              json[RoomJsonKeys.latestEvent] as Map<String, dynamic>,
+            )
           : null,
-      latestEventTime: (json['latest_event_time'] as num?)?.toInt() ?? 0,
-      joinedAtTime: (json['joined_at'] as num?)?.toInt() ?? 0,
-      memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
+      latestEventTime:
+          (json[RoomJsonKeys.latestEventTime] as num?)?.toInt() ?? 0,
+      joinedAtTime: (json[RoomJsonKeys.joinedAt] as num?)?.toInt() ?? 0,
+      memberCount: (json[RoomJsonKeys.memberCount] as num?)?.toInt() ?? 0,
+      invitedMemberCount:
+          (json[RoomJsonKeys.invitedMemberCount] as num?)?.toInt() ?? 0,
       typingUserIds:
-          (json['typing_user_ids'] as List?)?.cast<String>() ?? const [],
+          (json[RoomJsonKeys.typingUserIds] as List?)?.cast<String>() ??
+          const [],
       newEvents:
-          (json['new_events'] as List?)
+          (json[RoomJsonKeys.newEvents] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(BCEvent.fromJson)
               .toList() ??
           const [],
-      limited: json['limited'] == true,
-      prevBatch: json['prev_batch']?.toString(),
+      limited: json[RoomJsonKeys.limited] == true,
+      prevBatch: json[RoomJsonKeys.prevBatch]?.toString(),
     );
   }
 
@@ -344,9 +524,11 @@ class BCRoom {
     int? latestEventTime,
     int? joinedAtTime,
     int? memberCount,
+    int? invitedMemberCount,
     List<String>? typingUserIds,
     List<String>? spaceChildren,
     String? joinRule,
+    BCRoomPermissions? ownPermissions,
     List<String>? restrictedAllowRoomIds,
     List<BCEvent>? newEvents,
     bool? limited,
@@ -364,6 +546,7 @@ class BCRoom {
       encryptionReported: isEncrypted != null || encryptionReported,
       spaceChildren: spaceChildren ?? this.spaceChildren,
       joinRule: joinRule ?? this.joinRule,
+      ownPermissions: ownPermissions ?? this.ownPermissions,
       restrictedAllowRoomIds:
           restrictedAllowRoomIds ?? this.restrictedAllowRoomIds,
       membership: membership ?? this.membership,
@@ -382,6 +565,7 @@ class BCRoom {
       latestEventTime: latestEventTime ?? this.latestEventTime,
       joinedAtTime: joinedAtTime ?? this.joinedAtTime,
       memberCount: memberCount ?? this.memberCount,
+      invitedMemberCount: invitedMemberCount ?? this.invitedMemberCount,
       typingUserIds: typingUserIds ?? this.typingUserIds,
       newEvents: newEvents ?? const [],
       limited: limited ?? false,
@@ -415,6 +599,16 @@ class BCEvent {
   /// `utd_reason` only on undecryptable events.
   final String? utdReason;
 
+  /// The transaction id the sending device gave this event, as the core
+  /// reports it (`transaction_id`) on the own account's events. It names the
+  /// local echo (`queued-<txn>`) of the same send; null when not reported.
+  final String? transactionId;
+
+  /// True when the core's push rules marked this event as a highlight (an
+  /// @mention of the own user or a keyword rule). Set as `highlight` on events
+  /// of a sync delta; false when the core did not report it.
+  final bool highlight;
+
   BCEvent(
     this.id, {
     this.senderId,
@@ -428,6 +622,8 @@ class BCEvent {
     this.status = BCEventStatus.sent,
     this.content,
     this.utdReason,
+    this.highlight = false,
+    this.transactionId,
   });
 
   /// True for an event that is never a visible message in a preview: a
@@ -448,6 +644,8 @@ class BCEvent {
     status: status,
     content: content,
     utdReason: utdReason,
+    highlight: highlight,
+    transactionId: transactionId,
   );
 
   /// Image caption extracted from content (#2438, #2305)
@@ -485,6 +683,39 @@ class BCEvent {
     if (relatesTo['rel_type'] != 'm.thread') return null;
     return relatesTo['event_id']?.toString();
   }
+
+  /// Content key under which [BCEvent.fromJson] keeps the thread summary the
+  /// server bundled with a thread root (`thread_summary` in the core's event
+  /// JSON). Kept inside `content`, like the other `x_` markers, so every
+  /// BCEvent copy carries it.
+  static const threadSummaryContentKey = 'x_thread_summary';
+
+  /// The bundled thread summary of a thread root, or null for an event that
+  /// carries none. `count` is the number of replies the server counts, which
+  /// includes replies not loaded into the timeline.
+  Map<String, dynamic>? get _threadSummary {
+    final t = content?[threadSummaryContentKey];
+    return t is Map ? Map<String, dynamic>.from(t) : null;
+  }
+
+  /// Number of thread replies the server reports for this root, or null when
+  /// the event carries no bundled summary.
+  int? get threadSummaryCount {
+    final c = _threadSummary?['count'];
+    return c is num ? c.toInt() : null;
+  }
+
+  /// The newest reply of this root's thread as the server bundled it (already
+  /// decrypted by the core), or null when none was bundled.
+  BCEvent? get threadSummaryLatest {
+    final l = _threadSummary?['latest_event'];
+    if (l is! Map) return null;
+    return BCEvent.fromJson(Map<String, dynamic>.from(l));
+  }
+
+  /// True when the server says the own user already took part in the thread.
+  bool get threadSummaryParticipated =>
+      _threadSummary?['current_user_participated'] == true;
 
   /// True if the message is a redaction of another event (#2004)
   bool get isRedaction => eventType == 'm.room.redaction';
@@ -616,11 +847,24 @@ class BCEvent {
       utdReason: json['utd_reason'] is String
           ? json['utd_reason'] as String
           : null,
+      highlight: json['highlight'] == true,
+      transactionId: json['transaction_id'] is String
+          ? json['transaction_id'] as String
+          : null,
       content: () {
         final c = json['content'] is Map
             ? json['content'] as Map<String, dynamic>
             : null;
         final top = json['redacts'];
+        final summary = json['thread_summary'];
+        if (summary is Map) {
+          return <String, dynamic>{
+            ...?c,
+            if (top is String && (c == null || c['redacts'] == null))
+              'redacts': top,
+            threadSummaryContentKey: Map<String, dynamic>.from(summary),
+          };
+        }
         if (top is String && (c == null || c['redacts'] == null)) {
           return <String, dynamic>{...?c, 'redacts': top};
         }

@@ -37,7 +37,12 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ARB_DIR = os.path.join(ROOT, 'lib', 'l10n')
+# L10N_DIR / L10N_RU_ALLOW exist so the tests can point the check at a scratch tree.
+ARB_DIR = os.environ.get('L10N_DIR') or os.path.join(ROOT, 'lib', 'l10n')
+# ru is not ratcheted by a number: every template key must exist in intl_ru.arb
+# unless it is listed (one key per line, '#' comments) in this file. Adding a
+# string to en and ru needs no edit here, so patches no longer collide on a count.
+RU_ALLOW = os.environ.get('L10N_RU_ALLOW') or os.path.join(ROOT, 'scripts', 'l10n_ru_allow.txt')
 TEMPLATE = 'intl_en.arb'
 GENERATED = os.path.join(ARB_DIR, 'l10n.dart')
 
@@ -61,19 +66,36 @@ GENERATED = os.path.join(ARB_DIR, 'l10n.dart')
 # every locale lost exactly that one key and nothing else; the orphan copies
 # in the locale files were removed. ru, be and uk stay at their floors (their
 # counts are well above them).
+# Lowered again, per locale, by the number of translated template keys that were
+# deleted (688-691 each, see patch cg5d): 697 template keys that nothing in lib/,
+# test/ or tool/ referenced were removed from every arb (list and method in
+# ***REMOVED***/cg5c-unused.md). The 697 were verified one by one, not
+# assumed. The 'ru' floor was deliberately NOT lowered with the rest and now
+# sits above ru's count, so the ratchet reports ru until the ru number is
+# decided separately. Patch cg5e then removed 6 more test-only keys
+# (chatListRoomsCount*, chatListRoomsUnreadSummary, three userSettings
+# display-name sentences) and lowered every floor, ru included, by its own
+# drop (the number of those keys that locale had translated).
 BASELINE = {
-    'ar': 2555, 'az': 2555, 'be': 2555, 'bn': 2555, 'bo': 2555, 'ca': 2555, 'cs': 2555,
-    'da': 2555, 'de': 2555, 'el': 2555, 'eo': 2555, 'es': 2555, 'et': 2555, 'eu': 2555,
-    'fa': 2555, 'fi': 2555, 'fil': 2555, 'fr': 2555, 'ga': 2555, 'gl': 2555, 'he': 2555,
-    'hi': 2555, 'hr': 2555, 'hu': 2555, 'ia': 2555, 'id': 2555, 'ie': 2555, 'it': 2555,
-    'ja': 2555, 'ka': 2555, 'kab': 2555, 'ko': 2555, 'lt': 2555, 'lv': 2555, 'nb': 2555,
-    'nl': 2555, 'pl': 2555, 'pt': 2555, 'pt_BR': 2555, 'pt_PT': 2555, 'ro': 2555,
-    'ru': 2614,
-    'sk': 2555, 'sl': 2555, 'sq': 2555, 'sr': 2555, 'sv': 2555, 'ta': 2555, 'te': 2555,
-    'th': 2555, 'tr': 2555, 'uk': 2555, 'uz': 2555, 'vi': 2555, 'yue_Hant': 2555,
-    'zh': 2555,
-    'zh_Hant': 2555,
+    'ar': 1864, 'az': 1864, 'be': 1864, 'bn': 1864, 'bo': 1864, 'ca': 1864, 'cs': 1864,
+    'da': 1864, 'de': 1864, 'el': 1864, 'eo': 1864, 'es': 1864, 'et': 1864, 'eu': 1864,
+    'fa': 1864, 'fi': 1864, 'fil': 1864, 'fr': 1864, 'ga': 1864, 'gl': 1864, 'he': 1864,
+    'hi': 1864, 'hr': 1864, 'hu': 1864, 'ia': 1864, 'id': 1864, 'ie': 1864, 'it': 1864,
+    'ja': 1864, 'ka': 1864, 'kab': 1864, 'ko': 1864, 'lt': 1864, 'lv': 1864, 'nb': 1864,
+    'nl': 1864, 'pl': 1864, 'pt': 1864, 'pt_BR': 1864, 'pt_PT': 1864, 'ro': 1864,
+    'sk': 1864, 'sl': 1864, 'sq': 1864, 'sr': 1864, 'sv': 1864, 'ta': 1864, 'te': 1864,
+    'th': 1864, 'tr': 1864, 'uk': 1864, 'uz': 1864, 'vi': 1864, 'yue_Hant': 1864,
+    'zh': 1864,
+    'zh_Hant': 1864,
 }
+
+
+def ru_allowlist():
+    if not os.path.exists(RU_ALLOW):
+        return set()
+    with open(RU_ALLOW, encoding='utf-8') as fh:
+        lines = (ln.split('#', 1)[0].strip() for ln in fh)
+        return {ln for ln in lines if ln}
 
 
 def load_arb(path):
@@ -165,7 +187,14 @@ def main():
                    and not (keys_by_locale[loc] & template))
     # --- 2. ratchet ----------------------------------------------------------
     regressed = []
+    if 'ru' in keys_by_locale:
+        gone = sorted(template - keys_by_locale['ru'] - ru_allowlist())
+        for k in gone:
+            regressed.append(f'ru: key {k} is in intl_en.arb but not in intl_ru.arb '
+                             f'(translate it, or list it in scripts/l10n_ru_allow.txt)')
     for loc, n in sorted(counts.items()):
+        if loc == 'ru':
+            continue
         floor = BASELINE.get(loc)
         if floor is None:
             regressed.append(f'{loc}: {n} translated and absent from BASELINE — '

@@ -15,6 +15,7 @@
 // instead, since AdaptiveChatShell's own job is purely the layout decision.
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,7 @@ void main() {
     // (e.g. simulating a previously-persisted value) can still set one
     // afterward, before pumping the widget.
     await AppState().setDouble(
-      'sidebarWidth',
+      SettingKeys.sidebarWidth,
       AdaptiveChatShell.defaultSidebarWidth,
     );
     // FoldState.current is a process-wide static too (REQ-PLAT-039) — reset
@@ -47,7 +48,7 @@ void main() {
     required bool enabled,
     required Size size,
   }) async {
-    await AppState().setBool('roomListSidebar', enabled);
+    await AppState().setBool(SettingKeys.roomListSidebar, enabled);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -163,7 +164,7 @@ void main() {
       // Persisted (not just a live drag value that would snap back if the
       // widget got rebuilt from scratch) — verified via the real
       // AppState().doubleOf, the same getter AdaptiveChatShell itself reads.
-      expect(AppState().doubleOf('sidebarWidth'), 420);
+      expect(AppState().doubleOf(SettingKeys.sidebarWidth), 420);
     });
 
     testWidgets('dragging left narrows the sidebar', (tester) async {
@@ -179,7 +180,7 @@ void main() {
         tester.getSize(find.byKey(const Key('sidebar-content'))).width,
         280,
       );
-      expect(AppState().doubleOf('sidebarWidth'), 280);
+      expect(AppState().doubleOf(SettingKeys.sidebarWidth), 280);
     });
 
     testWidgets('cannot be dragged narrower than minSidebarWidth', (
@@ -241,7 +242,7 @@ void main() {
         'sidebarWidth on the very first frame (survives "restart")', (
       tester,
     ) async {
-      await AppState().setDouble('sidebarWidth', 500);
+      await AppState().setDouble(SettingKeys.sidebarWidth, 500);
       await pump(tester, enabled: true, size: const Size(1400, 900));
 
       expect(
@@ -370,7 +371,7 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const Key('sidebar-content')), findsNothing);
-      expect(AppState().boolOf('roomListSidebar'), isFalse);
+      expect(AppState().boolOf(SettingKeys.roomListSidebar), isFalse);
     });
 
     testWidgets('a merely wide screen with no fold data at all (a tablet or '
@@ -397,7 +398,7 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const Key('sidebar-content')), findsNothing);
-      expect(AppState().boolOf('roomListSidebar'), isFalse);
+      expect(AppState().boolOf(SettingKeys.roomListSidebar), isFalse);
     });
 
     testWidgets('tapping it hides a fold-triggered split for the rest of '
@@ -415,7 +416,7 @@ void main() {
 
       expect(find.byKey(const Key('sidebar-content')), findsNothing);
       expect(
-        AppState().boolOf('roomListSidebar'),
+        AppState().boolOf(SettingKeys.roomListSidebar),
         isFalse,
         reason:
             'was already off — collapsing a fold-only split must not need to flip it',

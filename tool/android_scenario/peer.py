@@ -15,14 +15,15 @@
 #   already registered through the stand account script);
 #   argv: setup | newroom | member ROOM_KEY | wait ROOM_KEY SENDER_SHORT TEXT [SECONDS]
 #   | wait3 ROOM_KEY SENDER_SHORT TEXT [SECONDS] | reply ROOM_KEY TEXT
-#   | raw ROOM_KEY SENDER_SHORT | rawevent ROOM_KEY EVENT_ID | react ROOM_KEY SENDER_SHORT [SECONDS]
+#   | raw ROOM_KEY SENDER_SHORT | rawlist ROOM_KEY | rawevent ROOM_KEY EVENT_ID | react ROOM_KEY SENDER_SHORT [SECONDS]
 #   (raw reads the room's /messages as the server returns it, through its own
 #   short-lived login; react waits for a decrypted reaction from the sender)
 #   (wait3 reads the room as the third user). One command from the driver:
 #   scenario.py starts this file itself; run it by hand only to debug.
 # output: one summary line per call, e.g. `peer wait ok room=enc got=1`, and
 #   when the reader could not decrypt an event its id too,
-#   `... undecryptable=1 utd_events=$id`;
+#   `... undecryptable=1 utd_events=$id`; redacted encrypted events are not
+#   undecryptable and show as ` redacted_encrypted=<n>` instead;
 #   rc 0 ok, 1 not ok, 2 usage.
 # sideEffects: runs the console client (HTTP to the homeserver, per-user
 #   store under SCENARIO_DIR/peer-store); setup prunes the bc_and rooms of
@@ -44,6 +45,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenario_lib as lib  # noqa: E402
 
 
+# Bounded budget for confirming a queued reply (same as the react wait).
+REPLY_FLUSH_SECS = 60
+
+
 def env(name):
     v = os.environ.get(name, "")
     if not v:
@@ -60,9 +65,14 @@ def console(user, pw, args, store_name):
     e = dict(os.environ, BARECHAT_DB_PATH=d, BARECHAT_STORE_KEY=key, BARECHAT_HS=env("STAND_HOMESERVER"))
     for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"):
         e.pop(k, None)
-    # Password goes on argv of a short-lived child (console tool's own contract).
-    r = subprocess.run([env("BC_CONSOLE_BIN"), args[0], user, pw] + args[1:], env=e,
-                       capture_output=True, text=True, timeout=180)
+    # The password slot is "-": the console tool reads one line from stdin, so
+    # the password never appears in the child's argv (visible in the process
+    # list). recover-backup reads a second secret from the same stdin, so it
+    # cannot be used through this helper.
+    if args[0] == "recover-backup":
+        raise ValueError("console(): recover-backup also reads stdin; not supported here")
+    r = subprocess.run([env("BC_CONSOLE_BIN"), args[0], user, "-"] + args[1:], env=e,
+                       input=pw + "\n", capture_output=True, text=True, timeout=180)
     return lib.parse_console(r.stdout)
 
 
@@ -344,10 +354,10 @@ def main(argv):
             uid = [e["sender"] for e in events if e.get("sender", "").startswith("@" + sender + ":")]
             full = uid[0] if uid else ""
             if full and lib.message_received(events, full, text):
-                print(lib.peer_summary(cmd, "ok", key, 1, events))
+                print(lib.peer_summary(cmd, "ok", key, 1, events, phone_u, peer_u))
                 return 0
             if time.time() > deadline:
-                print(lib.peer_summary(cmd, "FAIL", key, 0, events))
+                print(lib.peer_summary(cmd, "FAIL", key, 0, events, phone_u, peer_u))
                 return 1
     if cmd == "member" and len(argv) >= 2:
         try:
@@ -365,6 +375,16 @@ def main(argv):
         plain, enc, other = lib.raw_summary(chunk, lib.full_name(argv[2]))
         print("peer raw ok room=%s plain_reactions=%d encrypted_from_sender=%d plain_messages_from_sender=%d"
               % (argv[1], plain, enc, other))
+        return 0
+    if cmd == "rawlist" and len(argv) >= 2:
+        # Evidence only: type, sender and event_id of the last 200 room events; no bodies.
+        try:
+            chunk = raw_messages(peer_u, a[peer_u], rooms[argv[1]])
+        except RuntimeError as ex:
+            print("peer rawlist FAIL room=%s %s" % (argv[1], ex))
+            return 1
+        print("peer rawlist ok room=%s events=%d" % (argv[1], len(chunk)))
+        print(lib.raw_list_text(chunk), end="")
         return 0
     if cmd == "rawevent" and len(argv) >= 3:
         try:
@@ -398,18 +418,34 @@ def main(argv):
         print("peer react %s room=%s decrypted_reactions=%d" % ("ok" if n else "FAIL", argv[1], n))
         return 0 if n else 1
     if cmd == "reply" and len(argv) >= 3:
+        t_send = time.time()
         r = console(peer_u, a[peer_u], ["send", rooms[argv[1]], argv[2]], peer_u)
         if r.get("ok") and r.get("queued"):
-            # Queued sends are only flushed by the next console call (timeline respawns the
-            # send tasks); flush now and report ok only with the real event id.
-            tl = console(peer_u, a[peer_u], ["timeline", rooms[argv[1]], "30"], peer_u)
-            hit = [e for e in tl.get("events", [])
-                   if e.get("sender", "").startswith("@" + peer_u + ":") and e.get("body") == argv[2]
-                   and e.get("event_id", "").startswith("$")]
+            # Queued sends are only flushed by a later console call (timeline respawns the
+            # send tasks, waits a few seconds, syncs and reads). One call is not enough in a
+            # fresh encrypted room: the first send also shares the room key and claims
+            # one-time keys, which can outlast that call's fixed wait. Keep calling timeline
+            # until the real event id (a "$" id of our own message) appears or the bounded
+            # budget runs out; report ok only with the real event id.
+            # The timing is printed so a slow first send stays visible, never hidden by the wait.
+            deadline = time.time() + REPLY_FLUSH_SECS
+            flushes = 0
+            while True:
+                flushes += 1
+                tl = console(peer_u, a[peer_u], ["timeline", rooms[argv[1]], "30"], peer_u)
+                hit = [e for e in tl.get("events", [])
+                       if e.get("sender", "").startswith("@" + peer_u + ":") and e.get("body") == argv[2]
+                       and e.get("event_id", "").startswith("$")]
+                if hit or time.time() > deadline:
+                    break
+            elapsed = time.time() - t_send
             if not hit:
-                print("peer reply FAIL room=%s event_id=- reason=queued, not confirmed" % argv[1])
+                print("peer reply FAIL room=%s event_id=- reason=queued, not confirmed queued=1 waited=%.1fs flushes=%d"
+                      % (argv[1], elapsed, flushes))
                 return 1
-            r = {"ok": True, "event_id": hit[0]["event_id"]}
+            print("peer reply ok room=%s event_id=%s queued=1 confirmed_after=%.1fs flushes=%d"
+                  % (argv[1], hit[0]["event_id"], elapsed, flushes))
+            return 0
         print("peer reply %s room=%s event_id=%s" % ("ok" if r.get("ok") else "FAIL", argv[1], r.get("event_id", "-")))
         return 0 if r.get("ok") else 1
     print("peer: bad arguments", file=sys.stderr)

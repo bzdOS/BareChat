@@ -6,9 +6,11 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'notification_l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,6 +20,7 @@ class _FakeBackend implements MatrixBackend {
 }
 
 void main() {
+  setUpAll(loadEnL10n);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
@@ -26,7 +29,7 @@ void main() {
     // isn't reset by SharedPreferences.setMockInitialValues alone — pin
     // showContent back to its default explicitly so tests aren't sensitive
     // to run order relative to the "Show message content off" test below.
-    await AppState().setBool('showContent', true);
+    await AppState().setBool(SettingKeys.showContent, true);
   });
 
   // covers: REQ-PLAT-031
@@ -38,6 +41,7 @@ void main() {
           '!nothing:server.org',
           conversationTitle: 'X',
           isGroup: false,
+          l10n: enL10n,
         ),
         isNull,
       );
@@ -62,6 +66,7 @@ void main() {
         room.id,
         conversationTitle: 'Alice',
         isGroup: false,
+        l10n: enL10n,
       );
       expect(style, isNotNull);
       expect(style!.messages, hasLength(1));
@@ -101,6 +106,7 @@ void main() {
         room.id,
         conversationTitle: 'Team Chat',
         isGroup: true,
+        l10n: enL10n,
       );
       expect(style, isNotNull);
       expect(style!.groupConversation, isTrue);
@@ -127,6 +133,7 @@ void main() {
           room.id,
           conversationTitle: room.id,
           isGroup: false,
+          l10n: enL10n,
         );
         expect(style!.messages!.single.person!.name, 'carol');
       },
@@ -137,7 +144,7 @@ void main() {
       'leak message text when that setting is disabled (#49/#1588)',
       () async {
         final state = AppState();
-        await state.setBool('showContent', false);
+        await state.setBool(SettingKeys.showContent, false);
         final useCase = SyncUseCase(_FakeBackend());
         final room = BCRoom('!dm:server.org', isDirectChat: true);
         final ev = BCEvent(
@@ -153,6 +160,7 @@ void main() {
           room.id,
           conversationTitle: room.id,
           isGroup: false,
+          l10n: enL10n,
         );
         expect(style!.messages!.single.text, 'New message');
       },
@@ -178,6 +186,7 @@ void main() {
         room.id,
         conversationTitle: room.id,
         isGroup: false,
+        l10n: enL10n,
       );
       expect(style!.messages, hasLength(8)); // _kMaxInboxLines
       expect(style.messages!.first.text, 'msg 4');
@@ -203,6 +212,7 @@ void main() {
             room.id,
             conversationTitle: room.id,
             isGroup: false,
+            l10n: enL10n,
           ),
           isNotNull,
         );
@@ -214,6 +224,7 @@ void main() {
             room.id,
             conversationTitle: room.id,
             isGroup: false,
+            l10n: enL10n,
           ),
           isNull,
         );
@@ -354,24 +365,24 @@ void main() {
     // notification looked fine while Android Auto had no documented way to
     // recognize either action as its hands-free interface.
     test('the reply action carries a RemoteInput and SemanticAction.reply', () {
-      final reply = SyncUseCase.messageNotificationActions.firstWhere(
-        (a) => a.id == 'reply',
-      );
+      final reply = SyncUseCase.messageNotificationActions(
+        enL10n,
+      ).firstWhere((a) => a.id == 'reply');
       expect(reply.semanticAction, SemanticAction.reply);
       expect(reply.inputs, isNotEmpty);
     });
 
     test('the mark-as-read action carries SemanticAction.markAsRead', () {
-      final markRead = SyncUseCase.messageNotificationActions.firstWhere(
-        (a) => a.id == 'mark_read',
-      );
+      final markRead = SyncUseCase.messageNotificationActions(
+        enL10n,
+      ).firstWhere((a) => a.id == 'mark_read');
       expect(markRead.semanticAction, SemanticAction.markAsRead);
     });
 
     test('exactly these two actions are offered — no unexpected extra/'
         'missing action that would confuse Auto\'s fixed reply/mark-read '
         'slots', () {
-      expect(SyncUseCase.messageNotificationActions.map((a) => a.id), [
+      expect(SyncUseCase.messageNotificationActions(enL10n).map((a) => a.id), [
         'reply',
         'mark_read',
       ]);

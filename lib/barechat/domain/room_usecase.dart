@@ -98,8 +98,10 @@ class RoomUseCase {
 
   /// purpose: Room management operations.
   Future<void> leaveRoom(String roomId) => _backend.leaveRoom(roomId);
-  Future<void> joinRoom(String roomIdOrAlias) =>
-      _backend.joinRoom(roomIdOrAlias);
+  Future<void> joinRoom(String roomIdOrAlias, {List<String> via = const []}) =>
+      via.isEmpty
+          ? _backend.joinRoom(roomIdOrAlias)
+          : _backend.joinRoom(roomIdOrAlias, via: via);
   Future<void> inviteUser(String roomId, String userId) =>
       _backend.inviteUser(roomId, userId);
   Future<void> kickUser(String roomId, String userId, {String? reason}) =>

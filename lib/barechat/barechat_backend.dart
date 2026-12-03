@@ -79,9 +79,18 @@ class BareChatBackend extends ChangeNotifier {
   MatrixBackend? _backend;
   String? _dbPath;
   late SyncUseCase _sync;
-  late AuthUseCase _auth;
+  /// Null until [init] assigns it. It was `late`, so every read before the
+  /// first init() threw `LateInitializationError`: the root redirect reads
+  /// `isLoggedIn` to pick the rooms or the login route and the throw left
+  /// `main()` before the first frame. Nullable so "no backend yet" reads as a
+  /// plain false/null; the calls below keep `!` because nothing can log in
+  /// before init() has run.
+  AuthUseCase? _auth;
   late RoomUseCase _room;
   late SpaceUseCase _space;
+
+  /// Whether [init] has assigned [_sync] yet. See [_syncOrNull].
+  bool _hasSynced = false;
   static bool _testMode = false;
   static MatrixBackend? _testBackend;
 
@@ -101,6 +110,7 @@ class BareChatBackend extends ChangeNotifier {
     );
     _instance._forwardSessionEnded();
     _instance._auth = AuthUseCase(mock);
+    _instance._hasSynced = true;
     _instance._room = RoomUseCase(mock);
     _instance._space = SpaceUseCase(mock);
   }
@@ -117,10 +127,18 @@ class BareChatBackend extends ChangeNotifier {
   /// `stopSync()` itself. Safe to call even when no sync was ever started.
   @visibleForTesting
   static void resetBackend() {
-    _instance._sync.stop();
+    // [_sync] and [_auth] are assigned by [init]; stopping a sync that never
+    // started is a no-op, so a reset on a fresh singleton must not throw.
+    _instance._syncOrNull?.stop();
     _instance._backend = null;
+    _instance._auth = null;
+    _instance._hasSynced = false;
     _testBackend = null;
   }
+
+  /// [_sync], or null when [init] has not run yet (`_sync` is `late` and would
+  /// throw on an early read).
+  SyncUseCase? get _syncOrNull => _hasSynced ? _sync : null;
 
   /// REQ-PLAT-034: the app's one real local-notification response handler
   /// (Reply/Mark-as-read quick actions + taps) — set once by
@@ -148,9 +166,9 @@ class BareChatBackend extends ChangeNotifier {
   bool get isAvailable =>
       _backend is RustSdkBackend && (_backend as RustSdkBackend).isAvailable;
   bool get isInitialized => _backend != null;
-  bool get isLoggedIn => _auth.isLoggedIn;
-  String? get userId => _auth.userId;
-  String? get homeserver => _auth.homeserver;
+  bool get isLoggedIn => _auth?.isLoggedIn ?? false;
+  String? get userId => _auth?.userId;
+  String? get homeserver => _auth?.homeserver;
 
   /// Path to the SQLite store backing the current session (for account switch).
   String? get dbPath => _dbPath;
@@ -230,7 +248,18 @@ class BareChatBackend extends ChangeNotifier {
       // "open it unencrypted" would not work either (matrix-sdk needs the
       // cipher) — so an error the caller can show beats a confusing failure
       // deeper in the SDK.
-      final existing = await _storeKeys.existingKeyFor(dbPath);
+      final String? existing;
+      try {
+        // Same budget as the fresh-store path: a credential store that never
+        // answers must end in a named reason, not in the generic 90 s ceiling.
+        existing = await _storeKeys.existingKeyFor(dbPath).timeout(storeKeyTimeout);
+      } on TimeoutException catch (e) {
+        restoreLog(restoreStoreKeyUnavailableLine(dbPath, e));
+        throw StoreKeyUnavailableException(e, timedOut: true);
+      } catch (e) {
+        restoreLog(restoreStoreKeyUnavailableLine(dbPath, e));
+        throw StoreKeyUnavailableException(e, timedOut: false);
+      }
       if (existing == null) {
         restoreLog(restoreStoreKeyAbsentLine(dbPath));
         throw StateError(
@@ -370,14 +399,21 @@ class BareChatBackend extends ChangeNotifier {
       resolveMxc: resolveMxc,
       onNotificationResponse: notificationResponseHandler,
     );
+    _hasSynced = true;
     diagTrace('B4 SyncUseCase built');
     _forwardSessionEnded();
     _auth = AuthUseCase(_backend!);
     if (restoring) {
-      if (_auth.isLoggedIn) {
+      if (_auth!.isLoggedIn) {
         restoreLog(restoreOkLine);
-      } else if (sessionFileFailure == null) {
-        restoreLog(restoreClientBuildFailedLine(dbPath));
+        _logFirstSyncFailureOnce();
+      } else {
+        if (sessionFileFailure == null) {
+          restoreLog(restoreClientBuildFailedLine(dbPath));
+        }
+        // The core's own reason (store locked, client restore refused, ...)
+        // is only in its stderr/ring, which nobody reads on Windows.
+        _mirrorCoreRestoreLines();
       }
     }
     if (!_testMode) {
@@ -390,6 +426,33 @@ class BareChatBackend extends ChangeNotifier {
     await _sync.initNotifications();
     diagTrace('B7 initNotifications done');
     _sync.onSync.listen((_) => notifyListeners());
+  }
+
+  /// Test-only: stands in for the core's in-memory log ring.
+  @visibleForTesting
+  List<CoreLogLine> Function(int afterSeq)? coreLogReader;
+
+  void _mirrorCoreRestoreLines() {
+    try {
+      final lines = (coreLogReader ?? pollCoreLog)(0);
+      for (final l in lines) {
+        final line = restoreCoreLine(l.text);
+        if (line != null) restoreLog(line);
+      }
+    } catch (_) {
+      // Mirroring is best effort; the Dart-side reason is already logged.
+    }
+  }
+
+  /// A restored session whose first sync cannot reach the server stays signed
+  /// in (a network failure is not a refusal); say so once.
+  void _logFirstSyncFailureOnce() {
+    final sync = _sync;
+    late final StreamSubscription<String> sub;
+    sub = sync.onSyncError.listen((e) {
+      sub.cancel();
+      restoreLog(restoreKeptOfflineLine(e));
+    });
   }
 
   /// Fill in [AuthUseCase.homeserver] for a session that was RESTORED from
@@ -415,8 +478,8 @@ class BareChatBackend extends ChangeNotifier {
   /// i.e. exactly the previous behaviour, so this can never make a session
   /// worse than it was.
   Future<void> _restoreHomeserverForRestoredSession(String? dbPath) async {
-    if (!_auth.isLoggedIn) return;
-    if (_auth.homeserver != null && _auth.homeserver!.isNotEmpty) return;
+    if (!_auth!.isLoggedIn) return;
+    if (_auth!.homeserver != null && _auth!.homeserver!.isNotEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       final records =
@@ -424,9 +487,9 @@ class BareChatBackend extends ChangeNotifier {
       final restored = persistedHomeserverFor(
         records,
         dbPath: dbPath,
-        userId: _auth.userId,
+        userId: _auth!.userId,
       );
-      if (restored != null && restored.isNotEmpty) _auth.homeserver = restored;
+      if (restored != null && restored.isNotEmpty) _auth!.homeserver = restored;
     } catch (_) {
       // No prefs (e.g. a platform channel with no handler in a test) — the
       // userId-derived fallback in resolveMxcUrl still applies.
@@ -435,13 +498,13 @@ class BareChatBackend extends ChangeNotifier {
 
   // ───── Auth ─────
   Future<void> login(String hs, String user, String password) =>
-      _auth.login(hs, user, password);
+      _auth!.login(hs, user, password);
   Future<void> register(
     String hs,
     String user,
     String password, {
     String? displayName,
-  }) => _auth.register(hs, user, password, displayName: displayName);
+  }) => _auth!.register(hs, user, password, displayName: displayName);
 
   /// REQ-AUTH-XXX (relogin-after-logout): erase this device's matrix-sdk
   /// on-disk store (state, crypto identity, event cache, media cache) and
@@ -501,37 +564,37 @@ class BareChatBackend extends ChangeNotifier {
     // The next account may be on another server with another limit.
     _serverUploadLimit = null;
     _limitFetchAttempts = 0;
-    await _auth.logout();
+    await _auth!.logout();
   }
 
   Future<void> changePassword(String oldPassword, String newPassword) =>
-      _auth.changePassword(oldPassword, newPassword);
+      _auth!.changePassword(oldPassword, newPassword);
 
   /// REQ-AUTH-006: permanently deactivate (delete) the account server-side.
   Future<void> deactivateAccount(String password) =>
-      _auth.deactivateAccount(password);
+      _auth!.deactivateAccount(password);
 
   /// REQ-AUTH-006: probe which UIA stage(s) the homeserver actually
   /// requires to deactivate this account, before prompting for anything —
   /// see [MatrixBackend.deactivateAccountUiaInfo].
   Future<DeactivateUiaInfo> deactivateAccountUiaInfo() =>
-      _auth.deactivateAccountUiaInfo();
+      _auth!.deactivateAccountUiaInfo();
 
   /// REQ-AUTH-006: complete deactivation with a specific UIA stage (e.g. an
   /// SSO-only account's `m.login.sso` fallback acknowledgement) — see
   /// [MatrixBackend.deactivateAccountWithAuth].
   Future<void> deactivateAccountWithAuth(Map<String, dynamic> authData) =>
-      _auth.deactivateAccountWithAuth(authData);
+      _auth!.deactivateAccountWithAuth(authData);
 
   /// REQ-AUTH-013: refresh the session's access token (no-op if the current
   /// session has no refresh token to use).
-  Future<void> refreshAccessToken() => _auth.refreshAccessToken();
+  Future<void> refreshAccessToken() => _auth!.refreshAccessToken();
 
   /// REQ-ROOM-025: export the currently logged-in session as a
   /// passphrase-encrypted blob the UI can save to a file — see
   /// [MatrixBackend.exportSession].
   Future<String> exportSession(String passphrase) =>
-      _auth.exportSession(passphrase);
+      _auth!.exportSession(passphrase);
 
   /// REQ-ROOM-025: decrypt a previously-exported session file into
   /// [dbPath] (a fresh, not-yet-initialized local storage path) — see
@@ -542,7 +605,7 @@ class BareChatBackend extends ChangeNotifier {
     String dbPath,
     String exportJson,
     String passphrase,
-  ) => _auth.importSession(dbPath, exportJson, passphrase);
+  ) => _auth!.importSession(dbPath, exportJson, passphrase);
 
   /// REQ-AUTH-025/027/009: retry registration after completing one UIA
   /// stage — see [MatrixBackend.registerWithAuth].
@@ -551,12 +614,12 @@ class BareChatBackend extends ChangeNotifier {
     String user,
     String password,
     Map<String, dynamic> authData,
-  ) => _auth.registerWithAuth(hs, user, password, authData);
+  ) => _auth!.registerWithAuth(hs, user, password, authData);
 
   /// REQ-AUTH-001/009/017/020: finish an SSO/CAS login after the browser
   /// redirected back with a `loginToken`.
   Future<void> loginWithToken(String hs, String loginToken) =>
-      _auth.loginWithToken(hs, loginToken);
+      _auth!.loginWithToken(hs, loginToken);
 
   /// REQ-AUTH-020: log in directly with an already-issued access token.
   Future<void> loginWithAccessToken(
@@ -564,7 +627,7 @@ class BareChatBackend extends ChangeNotifier {
     String userId,
     String deviceId,
     String accessToken,
-  ) => _auth.loginWithAccessToken(hs, userId, deviceId, accessToken);
+  ) => _auth!.loginWithAccessToken(hs, userId, deviceId, accessToken);
 
   /// REQ-AUTH-011/018: resolve a homeserver via real discovery before login.
   Future<String> discoverHomeserver(String input) =>
@@ -628,7 +691,6 @@ class BareChatBackend extends ChangeNotifier {
   bool get isSyncRunning => _sync.isRunning;
 
   /// True once the current account's sync has delivered a first batch.
-  bool get hasSynced => _sync.hasSynced;
 
   void stopSync() {
     _sync.stop();
@@ -710,11 +772,13 @@ class BareChatBackend extends ChangeNotifier {
     String? topic,
     bool isDm = false,
     List<String>? inviteUserIds,
+    bool? encrypt,
   }) => _backend!.createRoom(
     name: name,
     topic: topic,
     isDm: isDm,
     inviteUserIds: inviteUserIds,
+    encrypt: encrypt,
   );
   Future<String?> uploadMedia(
     List<int> data,
@@ -833,6 +897,17 @@ class BareChatBackend extends ChangeNotifier {
   );
   Future<List<BCSpaceChild>> getSpaceChildren(String spaceId) =>
       _space.getChildren(spaceId);
+  Future<BCHierarchyPage> getSpaceHierarchy(String spaceId, {String? from}) =>
+      _backend!.getSpaceHierarchy(spaceId, from: from);
+  Future<BCThreadPage> getThreadRelations(String roomId, String threadRootId,
+          {String? from}) =>
+      _backend!.getThreadRelations(roomId, threadRootId, from: from);
+  Future<void> markThreadRead(
+          String roomId, String threadRootId, String eventId) =>
+      _backend!.markThreadRead(roomId, threadRootId, eventId);
+  Future<List<BCThreadReceipt>> getThreadReceipts(
+          String roomId, String threadId, String eventId) =>
+      _backend!.getThreadReceipts(roomId, threadId, eventId);
   Future<void> addSpaceChild(
     String spaceId,
     String childRoomId, {
@@ -858,8 +933,8 @@ class BareChatBackend extends ChangeNotifier {
     unawaited(ConversationShortcuts.remove(roomId));
   }
 
-  Future<void> joinRoom(String roomId) async {
-    await _room.joinRoom(roomId);
+  Future<void> joinRoom(String roomId, {List<String> via = const []}) async {
+    await _room.joinRoom(roomId, via: via);
     _sync.markJoined(roomId);
   }
   Future<void> knockRoom(String roomIdOrAlias, {String? reason}) =>
@@ -984,6 +1059,10 @@ class BareChatBackend extends ChangeNotifier {
     String eventId,
   ) => _backend!.getReceipts(roomId, eventId);
 
+  /// local-history: see [MatrixBackend.getReadUpTo].
+  Future<Map<String, dynamic>> getReadUpTo(String roomId) =>
+      _backend!.getReadUpTo(roomId);
+
   /// REQ-CHAT-060: a user's last-known presence (local store, no network).
   Future<Map<String, dynamic>?> getPresence(String userId) =>
       _backend!.getPresence(userId);
@@ -992,6 +1071,11 @@ class BareChatBackend extends ChangeNotifier {
   /// REQ-MOD-002: the caller's current ignore list, so the timeline can
   /// filter an ignored user's messages out of the rendered view.
   Future<List<String>> getIgnoredUsers() => _backend!.getIgnoredUsers();
+
+  /// REQ-CHAT-045: see [MatrixBackend.resolveMentions].
+  Future<Map<String, dynamic>> resolveMentions(
+          String text, List<BCUser> members) =>
+      _backend!.resolveMentions(text, members);
   Future<void> setAvatar(String roomId, String mxcUrl) =>
       _backend!.setAvatar(roomId, mxcUrl);
 
@@ -1097,7 +1181,7 @@ class BareChatBackend extends ChangeNotifier {
 
   // ───── MXC ─────
   String resolveMxc(String mxcUrl) =>
-      resolveMxcUrl(mxcUrl, homeserver: _auth.homeserver, userId: userId);
+      resolveMxcUrl(mxcUrl, homeserver: _auth?.homeserver, userId: userId);
 
   /// REQ-MEDIA-039/041: the `Authorization` header every `resolveMxc`-built
   /// URL now needs (see [resolveMxcUrl]'s doc comment) — `null` whenever

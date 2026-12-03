@@ -9,7 +9,7 @@
 // it at all, so a member's display name always rendered at ListTile's
 // fixed default title size no matter what the user picked. Fixed by giving
 // that Text an explicit `style: TextStyle(fontSize: AppState()
-// .doubleOf('fontSize'))`, exactly mirroring the pattern already used for
+// .doubleOf(SettingKeys.fontSize))`, exactly mirroring the pattern already used for
 // this same setting elsewhere in the app.
 //
 // Scope note (honesty over overclaiming, matching the same constraint
@@ -18,7 +18,7 @@
 // BareChatBackend().getMembers(roomId), which needs a live Matrix session —
 // there is no in-memory fake/demo-login seam, so the full BCMemberList
 // widget can't be reached hermetically in a widget-test sandbox. This test
-// instead drives the real AppState().doubleOf('fontSize') read (not a
+// instead drives the real AppState().doubleOf(SettingKeys.fontSize) read (not a
 // fake) through a minimal harness reproducing member_list.dart's exact
 // title Text construction (displayName wrapped in the same Flexible +
 // TextStyle(fontSize: ...) shape, at the time of writing member_list.dart's
@@ -26,6 +26,7 @@
 // changing the persisted setting changes what size that Text actually
 // renders at.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,7 +53,7 @@ class _MemberTitleHarness extends StatelessWidget {
               child: Text(
                 displayName,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: AppState().doubleOf('fontSize')),
+                style: TextStyle(fontSize: AppState().doubleOf(SettingKeys.fontSize)),
               ),
             ),
             if (role != null) ...[
@@ -100,7 +101,7 @@ void main() {
         'size — proves this is a live read, not a frozen default', (
       tester,
     ) async {
-      await AppState().setDouble('fontSize', 22);
+      await AppState().setDouble(SettingKeys.fontSize, 22);
 
       await tester.pumpWidget(const _MemberTitleHarness(displayName: 'Bob'));
       await tester.pumpAndSettle();
@@ -113,7 +114,7 @@ void main() {
         'size too — not just clamped/ignored below the old default', (
       tester,
     ) async {
-      await AppState().setDouble('fontSize', 11);
+      await AppState().setDouble(SettingKeys.fontSize, 11);
 
       await tester.pumpWidget(const _MemberTitleHarness(displayName: 'Cara'));
       await tester.pumpAndSettle();
@@ -142,7 +143,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await AppState().setDouble('fontSize', 22);
+        await AppState().setDouble(SettingKeys.fontSize, 22);
         await tester.pumpWidget(
           const _MemberTitleHarness(
             displayName:

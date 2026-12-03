@@ -20,12 +20,16 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, SessionEndedSource, StartupProgressSource'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, SessionEndedSource, StartupProgressSource, HistoryBackupCapable, EventNotifyActionsSource'
     import_paths: list = field(default_factory=lambda: [
+        'package:barechat/barechat/domain/core_error_kind.dart',
         'package:barechat/barechat/domain/core_log_source.dart',
+        'package:barechat/barechat/domain/history_backup_capable.dart',
         'package:barechat/barechat/domain/latest_wins_sender.dart',
+        'package:barechat/barechat/backend/single_slot_gate.dart',
         'package:barechat/barechat/domain/matrix_backend.dart',
         'package:barechat/barechat/domain/models.dart',
+        'package:barechat/barechat/domain/notification_decision.dart',
         'package:barechat/barechat/domain/startup_progress.dart',
         # Freeze diagnosis: every synchronous call of the core on the UI
         # isolate is timed through PerfTrace.wN (see _constructor).
@@ -110,6 +114,53 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}get_ignored_users_start',  # likewise
         f'{p}startup_progress',  # JSON map; wrapped in the overrides template
         f'{p}ensure_history_backup',  # #1846: returns the core JSON map; wrapped in the overrides template
+        f'{p}reset_history_backup',  # same JSON shape; wrapped in the overrides template
+        # The seven room actions that wait on the server: hand-written overrides
+        # in the template that run the call off the UI isolate.
+        f'{p}set_room_name', f'{p}set_room_topic', f'{p}pin_event', f'{p}unpin_event',
+        f'{p}invite_user', f'{p}unban_user', f'{p}delete_story',
+        # Account calls that wait on the server: hand-written overrides in the
+        # template that run the call off the UI isolate.
+        f'{p}backup_state', f'{p}enable_backup',
+        f'{p}get_recovery_key', f'{p}ignore_user', f'{p}unignore_user',
+        f'{p}delete_device_with_password', f'{p}rename_device',
+        # More account/space/profile calls that wait on the server: overrides on
+        # the template that run the call off the UI isolate.
+        f'{p}set_profile_field', f'{p}delete_profile_field',
+        f'{p}cross_signing_status', f'{p}confirm_password_reset',
+        f'{p}submit_verification_token', f'{p}remove_space_child',
+        f'{p}mark_story_seen',
+        # Room-open / chat-list reads that wait inside block_on: overrides on
+        # the template that run the call off the UI isolate.
+        f'{p}get_pending_sends',
+        # The join with server-name hints: called only by joinRoom's override.
+        f'{p}join_room_via',
+        # Writes that wait on the server (room tags, mute, power level, avatars,
+        # cross-signing, verification, account deactivation): overrides on the
+        # template that run the call off the UI isolate.
+        f'{p}set_room_notification_mode',
+        f'{p}unmute_room',
+        f'{p}set_room_favourite',
+        f'{p}set_room_low_priority',
+        f'{p}set_user_power_level',
+        f'{p}set_room_avatar',
+        f'{p}set_own_avatar',
+        f'{p}bootstrap_cross_signing',
+        f'{p}bootstrap_cross_signing_with_password',
+        f'{p}verify_device',
+        f'{p}verification_start',
+        f'{p}verification_accept',
+        f'{p}verification_status',
+        f'{p}verification_confirm',
+        f'{p}verification_mismatch',
+        f'{p}verification_cancel',
+        f'{p}deactivate_account',
+        f'{p}deactivate_account_uia_info',
+        f'{p}deactivate_account_with_auth',
+        f'{p}event_notify_actions',  # hand-written override in the template (off the UI isolate)
+        f'{p}mark_thread_read',  # hand-written override in the template (off the UI isolate)
+        f'{p}get_thread_relations', f'{p}get_thread_receipts',  # hand-written overrides in the template (off the UI isolate)
+        f'{p}get_space_hierarchy',
         f'{p}knock',  # only knockRoom (an override on the template) uses it; the generated wrapper had no caller
     }
     # snake_case → camelCase for interface lookup
@@ -138,7 +189,8 @@ def to_camel(s: str, prefix: str) -> str:
     return pascal[0].lower() + pascal[1:]
 
 
-def gen(spec_path: str, out_path: str, cfg: GenConfig | None = None):
+def gen(spec_path: str, out_path: str, cfg: GenConfig | None = None,
+        kinds_out: str | None = None):
     if cfg is None:
         cfg = GenConfig()
 
@@ -171,6 +223,54 @@ def gen(spec_path: str, out_path: str, cfg: GenConfig | None = None):
     with open(out_path, 'w') as f:
         f.write(out)
     print(f'Generated {out_path} ({len(lines)} lines)')
+    if kinds_out is not None:
+        with open(kinds_out, 'w') as f:
+            f.write(gen_error_kinds(spec.get('error_kinds') or []))
+        print(f'Generated {kinds_out}')
+
+
+def _to_lower_camel(s: str) -> str:
+    head, *rest = s.split('_')
+    return head + ''.join(p.capitalize() for p in rest)
+
+
+def gen_error_kinds(kinds: list) -> str:
+    """The Dart enum for the `error_kinds:` section of ffi_spec.yaml.
+
+    The core sets `"kind": "<name>"` on the error JSON where it classifies the
+    failure (native/barechat_core/src/lib.rs, `auth_error_kind`); the wire name
+    is the spec name, the Dart name is its lowerCamelCase. [fromWire] maps an
+    absent or unknown wire value to null so the caller can fall back."""
+    names = [k['name'] for k in kinds]
+    if len(set(names)) != len(names):
+        raise ValueError(f'duplicate error_kinds names: {names}')
+    out = [
+        '// Auto-generated by scripts/gen_ffi.py from ffi_spec.yaml error_kinds — DO NOT EDIT',
+        '',
+        '/// How the core classified a failure (the `"kind"` field of its error JSON).',
+        'enum CoreErrorKind {',
+    ]
+    for i, k in enumerate(kinds):
+        out.append(f"  /// {k['doc']}")
+        out.append(f"  {_to_lower_camel(k['name'])}('{k['name']}')" + (',' if i < len(kinds) - 1 else ';'))
+    out += [
+        '',
+        '  const CoreErrorKind(this.wire);',
+        '',
+        '  /// The name the core sends.',
+        '  final String wire;',
+        '',
+        '  /// Null for an absent or unrecognised wire value.',
+        '  static CoreErrorKind? fromWire(Object? wire) {',
+        '    for (final k in values) {',
+        '      if (k.wire == wire) return k;',
+        '    }',
+        '    return null;',
+        '  }',
+        '}',
+        '',
+    ]
+    return '\n'.join(out)
 
 
 def _header(lines, cfg):
@@ -185,6 +285,9 @@ def _header(lines, cfg):
     lines.append("import 'package:flutter/foundation.dart' show debugPrint;")
     for imp in cfg.import_paths:
         lines.append(f"import '{imp}';")
+    # CoreError lives in the domain (UI code must not import the backend);
+    # callers of decodeCoreJson that import this file keep seeing it.
+    lines.append("export 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;")
     lines.append('')
     _core_json_helper(lines)
 
@@ -198,23 +301,14 @@ def _core_json_helper(lines):
     error object back as data or died on a cast error, far from the cause.
     """
     lines.extend([
-        '/// purpose: A core call answered with {"error": ...} (a null native handle,',
-        '///   a failed request); carries the core\'s text. Its toString keeps the',
-        '///   "Exception: <text>" shape the UI error mapping already matches on.',
-        'class CoreError implements Exception {',
-        '  final String message;',
-        '  const CoreError(this.message);',
-        '  @override',
-        "  String toString() => 'Exception: $message';",
-        '}',
-        '',
         '/// purpose: The single decode point for core JSON: returns the decoded value,',
-        '///   or throws [CoreError] when the core answered {"error": ...}. [what]',
-        '///   prefixes the text as "<what> failed: ...".',
+        '///   or throws [CoreError] (domain/matrix_backend.dart, re-exported above)',
+        '///   when the core answered {"error": ...}, carrying the core\'s `kind` when',
+        '///   it classified the failure. [what] prefixes the text as "<what> failed: ...".',
         'Object? decodeCoreJson(String json, {String? what}) {',
         '  final data = jsonDecode(json);',
         "  if (data is Map && data.containsKey('error')) {",
-        "    throw CoreError(what == null ? '${data['error']}' : '$what failed: ${data['error']}');",
+        "    throw CoreError.fromPoll(Map<String, dynamic>.from(data), action: what);",
         '  }',
         '  return data;',
         '}',
@@ -280,10 +374,86 @@ def _lookup_only(fn, cfg):
                           # a background isolate (_xIsolate), so a UI-isolate
                           # field would only invite calling it there again.
                           f'{cfg.prefix}get_event',
+                          # Evaluates the push rules and may fetch the event:
+                          # called through _stringArgsIsolate.
+                          f'{cfg.prefix}event_notify_actions',
                           f'{cfg.prefix}join_room',
+                          f'{cfg.prefix}join_room_via',
                           f'{cfg.prefix}knock',
                           f'{cfg.prefix}report_content',
-                          f'{cfg.prefix}set_display_name')
+                          f'{cfg.prefix}set_display_name',
+                          # Room actions that change something on the server
+                          # (the core waits for the answer inside the call):
+                          # called through _roomStrCheckedOffUi, never on the
+                          # UI isolate.
+                          f'{cfg.prefix}set_room_name',
+                          f'{cfg.prefix}set_room_topic',
+                          f'{cfg.prefix}pin_event',
+                          f'{cfg.prefix}unpin_event',
+                          f'{cfg.prefix}invite_user',
+                          f'{cfg.prefix}unban_user',
+                          f'{cfg.prefix}delete_story',
+                          # Account calls that wait on the server (devices, key
+                          # backup): called through _stringArgsIsolate /
+                          # _i32ArgsIsolate on a background isolate.
+                          f'{cfg.prefix}get_devices',
+                          f'{cfg.prefix}delete_device',
+                          f'{cfg.prefix}delete_device_with_password',
+                          f'{cfg.prefix}rename_device',
+                          f'{cfg.prefix}backup_state',
+                          f'{cfg.prefix}enable_backup',
+                          f'{cfg.prefix}ensure_history_backup',
+                          f'{cfg.prefix}reset_history_backup',
+                          f'{cfg.prefix}get_recovery_key',
+                          f'{cfg.prefix}ignore_user',
+                          f'{cfg.prefix}unignore_user',
+                          # Profile fields, SSO / password-reset / verification
+                          # token, space hierarchy, message search, story
+                          # seen-marker and cross-signing status: same helpers.
+                          f'{cfg.prefix}set_profile_field',
+                          f'{cfg.prefix}get_profile_field',
+                          f'{cfg.prefix}delete_profile_field',
+                          f'{cfg.prefix}get_sso_url',
+                          f'{cfg.prefix}confirm_password_reset',
+                          f'{cfg.prefix}submit_verification_token',
+                          f'{cfg.prefix}add_space_child',
+                          f'{cfg.prefix}remove_space_child',
+                          f'{cfg.prefix}get_space_children',
+                          f'{cfg.prefix}search_messages',
+                          f'{cfg.prefix}mark_story_seen',
+                          f'{cfg.prefix}cross_signing_status',
+                          # Threads and the space hierarchy: server round trips
+                          # (and a local receipt read) called through
+                          # _stringArgsIsolate.
+                          f'{cfg.prefix}mark_thread_read',
+                          f'{cfg.prefix}get_thread_relations',
+                          f'{cfg.prefix}get_thread_receipts',
+                          f'{cfg.prefix}get_space_hierarchy',
+                          # Room-open and chat-list reads, same helper.
+                          f'{cfg.prefix}get_read_up_to',
+                          f'{cfg.prefix}get_presence',
+                          f'{cfg.prefix}get_room_notification_mode',
+                          f'{cfg.prefix}get_pending_sends',
+                          # Writes that wait on the server, same helpers.
+                          f'{cfg.prefix}set_room_notification_mode',
+                          f'{cfg.prefix}unmute_room',
+                          f'{cfg.prefix}set_room_favourite',
+                          f'{cfg.prefix}set_room_low_priority',
+                          f'{cfg.prefix}set_user_power_level',
+                          f'{cfg.prefix}set_room_avatar',
+                          f'{cfg.prefix}set_own_avatar',
+                          f'{cfg.prefix}bootstrap_cross_signing',
+                          f'{cfg.prefix}bootstrap_cross_signing_with_password',
+                          f'{cfg.prefix}verify_device',
+                          f'{cfg.prefix}verification_start',
+                          f'{cfg.prefix}verification_accept',
+                          f'{cfg.prefix}verification_status',
+                          f'{cfg.prefix}verification_confirm',
+                          f'{cfg.prefix}verification_mismatch',
+                          f'{cfg.prefix}verification_cancel',
+                          f'{cfg.prefix}deactivate_account',
+                          f'{cfg.prefix}deactivate_account_uia_info',
+                          f'{cfg.prefix}deactivate_account_with_auth')
 
 
 def _fields(lines, funcs, cfg):
@@ -890,4 +1060,5 @@ def _to_method(name, prefix):
 if __name__ == '__main__':
     spec_path = sys.argv[1] if len(sys.argv) > 1 else 'ffi_spec.yaml'
     out_path = sys.argv[2] if len(sys.argv) > 2 else 'lib/barechat/backend/rust_sdk_backend.dart'
-    gen(spec_path, out_path)
+    kinds_out = sys.argv[3] if len(sys.argv) > 3 else 'lib/barechat/domain/core_error_kind.dart'
+    gen(spec_path, out_path, kinds_out=kinds_out)

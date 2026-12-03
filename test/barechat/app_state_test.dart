@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,19 +19,19 @@ void main() {
 
   test('sendReadReceipts defaults to true and persists a toggle', () async {
     final state = AppState();
-    expect(state.boolOf('sendReadReceipts'), isTrue);
+    expect(state.boolOf(SettingKeys.sendReadReceipts), isTrue);
 
-    await state.setBool('sendReadReceipts', false);
-    expect(state.boolOf('sendReadReceipts'), isFalse);
+    await state.setBool(SettingKeys.sendReadReceipts, false);
+    expect(state.boolOf(SettingKeys.sendReadReceipts), isFalse);
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('sendReadReceipts'), isFalse);
+    expect(prefs.getBool(SettingKeys.sendReadReceipts), isFalse);
   });
 
   test('badgeCount setting toggles', () async {
     final state = AppState();
-    await state.setBool('badgeCount', false);
-    expect(state.boolOf('badgeCount'), isFalse);
+    await state.setBool(SettingKeys.badgeCount, false);
+    expect(state.boolOf(SettingKeys.badgeCount), isFalse);
   });
 
   test(
@@ -51,19 +52,19 @@ void main() {
     'oledMode is persisted through AppState (migrated from OledSettings)',
     () async {
       final state = AppState();
-      expect(state.boolOf('oledMode'), isFalse);
-      await state.setBool('oledMode', true);
-      expect(state.boolOf('oledMode'), isTrue);
+      expect(state.boolOf(SettingKeys.oledMode), isFalse);
+      await state.setBool(SettingKeys.oledMode, true);
+      expect(state.boolOf(SettingKeys.oledMode), isTrue);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('oledMode'), isTrue);
+      expect(prefs.getBool(SettingKeys.oledMode), isTrue);
     },
   );
 
   test('sendOnEnter defaults to true (desktop) and toggles', () async {
     final state = AppState();
-    expect(state.boolOf('sendOnEnter'), isTrue);
-    await state.setBool('sendOnEnter', false);
-    expect(state.boolOf('sendOnEnter'), isFalse);
+    expect(state.boolOf(SettingKeys.sendOnEnter), isTrue);
+    await state.setBool(SettingKeys.sendOnEnter, false);
+    expect(state.boolOf(SettingKeys.sendOnEnter), isFalse);
   });
 
   test('recent emoji are tracked dedup and most-recent-first', () async {
@@ -383,9 +384,9 @@ void main() {
 
   test('sendTyping defaults to true and toggles', () async {
     final state = AppState();
-    expect(state.boolOf('sendTyping'), isTrue);
-    await state.setBool('sendTyping', false);
-    expect(state.boolOf('sendTyping'), isFalse);
+    expect(state.boolOf(SettingKeys.sendTyping), isTrue);
+    await state.setBool(SettingKeys.sendTyping, false);
+    expect(state.boolOf(SettingKeys.sendTyping), isFalse);
   });
 
   // REQ-ROOM-003: whether "Manual order" mode is the active view must
@@ -400,11 +401,11 @@ void main() {
       await state.setManualOrder(true);
       expect(state.manualOrder, isTrue);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('manual_order'), isTrue);
+      expect(prefs.getBool(PrefKeys.manualOrder), isTrue);
 
       await state.setManualOrder(false);
       expect(state.manualOrder, isFalse);
-      expect(prefs.getBool('manual_order'), isFalse);
+      expect(prefs.getBool(PrefKeys.manualOrder), isFalse);
     },
   );
 
@@ -420,11 +421,11 @@ void main() {
       await state.setRoomListFilter('direct');
       expect(state.roomListFilter, 'direct');
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('room_list_filter'), 'direct');
+      expect(prefs.getString(PrefKeys.roomListFilter), 'direct');
 
       await state.setRoomListFilter('groups');
       expect(state.roomListFilter, 'groups');
-      expect(prefs.getString('room_list_filter'), 'groups');
+      expect(prefs.getString(PrefKeys.roomListFilter), 'groups');
     },
   );
 
@@ -489,11 +490,11 @@ void main() {
   test('hideStateEvents retains value after restart (REQ-THEME-011)', () async {
     final state = AppState();
     // verify: "close and relaunch -> retains value" = SharedPreferences round-trip
-    expect(state.boolOf('hideStateEvents'), isFalse);
-    await state.setBool('hideStateEvents', true);
-    expect(state.boolOf('hideStateEvents'), isTrue);
+    expect(state.boolOf(SettingKeys.hideStateEvents), isFalse);
+    await state.setBool(SettingKeys.hideStateEvents, true);
+    expect(state.boolOf(SettingKeys.hideStateEvents), isTrue);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('hideStateEvents'), isTrue);
+    expect(prefs.getBool(SettingKeys.hideStateEvents), isTrue);
   });
 
   // covers: REQ-PLAT-018
@@ -533,11 +534,11 @@ void main() {
     'notifyDirectMessages/notifyGroupRooms default on, notifyFirstUnreadOnly defaults off',
     () async {
       final state = AppState();
-      expect(state.boolOf('notifyDirectMessages'), isTrue);
-      expect(state.boolOf('notifyGroupRooms'), isTrue);
-      expect(state.boolOf('notifyFirstUnreadOnly'), isFalse);
-      await state.setBool('notifyFirstUnreadOnly', true);
-      expect(state.boolOf('notifyFirstUnreadOnly'), isTrue);
+      expect(state.boolOf(SettingKeys.notifyDirectMessages), isTrue);
+      expect(state.boolOf(SettingKeys.notifyGroupRooms), isTrue);
+      expect(state.boolOf(SettingKeys.notifyFirstUnreadOnly), isFalse);
+      await state.setBool(SettingKeys.notifyFirstUnreadOnly, true);
+      expect(state.boolOf(SettingKeys.notifyFirstUnreadOnly), isTrue);
     },
   );
 
@@ -545,11 +546,11 @@ void main() {
     'pollIntervalSeconds defaults to 1s and persists a change (#2919)',
     () async {
       final state = AppState();
-      expect(state.doubleOf('pollIntervalSeconds'), 1);
-      await state.setDouble('pollIntervalSeconds', 5);
-      expect(state.doubleOf('pollIntervalSeconds'), 5);
+      expect(state.doubleOf(SettingKeys.pollIntervalSeconds), 1);
+      await state.setDouble(SettingKeys.pollIntervalSeconds, 5);
+      expect(state.doubleOf(SettingKeys.pollIntervalSeconds), 5);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getDouble('pollIntervalSeconds'), 5);
+      expect(prefs.getDouble(SettingKeys.pollIntervalSeconds), 5);
     },
   );
 
@@ -601,11 +602,11 @@ void main() {
     'showUnverifiedDevicesWarning defaults to true and can be turned off',
     () async {
       final state = AppState();
-      expect(state.boolOf('showUnverifiedDevicesWarning'), isTrue);
-      await state.setBool('showUnverifiedDevicesWarning', false);
-      expect(state.boolOf('showUnverifiedDevicesWarning'), isFalse);
+      expect(state.boolOf(SettingKeys.showUnverifiedDevicesWarning), isTrue);
+      await state.setBool(SettingKeys.showUnverifiedDevicesWarning, false);
+      expect(state.boolOf(SettingKeys.showUnverifiedDevicesWarning), isFalse);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('showUnverifiedDevicesWarning'), isFalse);
+      expect(prefs.getBool(SettingKeys.showUnverifiedDevicesWarning), isFalse);
     },
   );
 
@@ -627,7 +628,7 @@ void main() {
       await state.setWallpaperPath('/tmp/chat_wallpaper.jpg');
       expect(state.wallpaperPath, '/tmp/chat_wallpaper.jpg');
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('wallpaper_path'), '/tmp/chat_wallpaper.jpg');
+      expect(prefs.getString(PrefKeys.wallpaperPath), '/tmp/chat_wallpaper.jpg');
     });
 
     test(
@@ -638,7 +639,7 @@ void main() {
         await state.setWallpaperPath(null);
         expect(state.wallpaperPath, isNull);
         final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('wallpaper_path'), isNull);
+        expect(prefs.getString(PrefKeys.wallpaperPath), isNull);
       },
     );
 
@@ -681,13 +682,13 @@ void main() {
       'jitsiDomain defaults to meet.element.io and persists a change',
       () async {
         final state = AppState();
-        expect(state.stringOf('jitsiDomain'), 'meet.element.io');
+        expect(state.stringOf(SettingKeys.jitsiDomain), 'meet.element.io');
 
-        await state.setString('jitsiDomain', 'meet.example.org');
-        expect(state.stringOf('jitsiDomain'), 'meet.example.org');
+        await state.setString(SettingKeys.jitsiDomain, 'meet.example.org');
+        expect(state.stringOf(SettingKeys.jitsiDomain), 'meet.example.org');
 
         final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('jitsiDomain'), 'meet.example.org');
+        expect(prefs.getString(SettingKeys.jitsiDomain), 'meet.example.org');
       },
     );
 
@@ -695,17 +696,17 @@ void main() {
       'turnServerUrl/turnServerUsername/turnServerCredential default to empty and round-trip',
       () async {
         final state = AppState();
-        expect(state.stringOf('turnServerUrl'), isEmpty);
-        expect(state.stringOf('turnServerUsername'), isEmpty);
-        expect(state.stringOf('turnServerCredential'), isEmpty);
+        expect(state.stringOf(SettingKeys.turnServerUrl), isEmpty);
+        expect(state.stringOf(SettingKeys.turnServerUsername), isEmpty);
+        expect(state.stringOf(SettingKeys.turnServerCredential), isEmpty);
 
-        await state.setString('turnServerUrl', 'turn:turn.example.org:3478');
-        await state.setString('turnServerUsername', 'alice');
-        await state.setString('turnServerCredential', 'secret');
+        await state.setString(SettingKeys.turnServerUrl, 'turn:turn.example.org:3478');
+        await state.setString(SettingKeys.turnServerUsername, 'alice');
+        await state.setString(SettingKeys.turnServerCredential, 'secret');
 
-        expect(state.stringOf('turnServerUrl'), 'turn:turn.example.org:3478');
-        expect(state.stringOf('turnServerUsername'), 'alice');
-        expect(state.stringOf('turnServerCredential'), 'secret');
+        expect(state.stringOf(SettingKeys.turnServerUrl), 'turn:turn.example.org:3478');
+        expect(state.stringOf(SettingKeys.turnServerUsername), 'alice');
+        expect(state.stringOf(SettingKeys.turnServerCredential), 'secret');
       },
     );
 
@@ -722,9 +723,9 @@ void main() {
           'jitsiDomain': 'preloaded.example.org',
         });
         final prefs = await SharedPreferences.getInstance();
-        expect(bcReadString(prefs, 'jitsiDomain'), 'preloaded.example.org');
+        expect(bcReadString(prefs, SettingKeys.jitsiDomain), 'preloaded.example.org');
         expect(
-          bcReadString(prefs, 'turnServerUrl'),
+          bcReadString(prefs, SettingKeys.turnServerUrl),
           '',
         ); // falls back to stringDefault
       },
@@ -879,7 +880,7 @@ void main() {
         'path used by AppState.init()\'s restore loop', () async {
       SharedPreferences.setMockInitialValues({'reduceAnimations': true});
       final prefs = await SharedPreferences.getInstance();
-      expect(bcReadBool(prefs, 'reduceAnimations'), isTrue);
+      expect(bcReadBool(prefs, SettingKeys.reduceAnimations), isTrue);
     });
 
     test(
@@ -887,7 +888,7 @@ void main() {
       () async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
-        expect(bcReadBool(prefs, 'reduceAnimations'), isFalse);
+        expect(bcReadBool(prefs, SettingKeys.reduceAnimations), isFalse);
       },
     );
 
@@ -897,7 +898,7 @@ void main() {
       () async {
         SharedPreferences.setMockInitialValues({'chatBackground': 3.0});
         final prefs = await SharedPreferences.getInstance();
-        expect(bcReadDouble(prefs, 'chatBackground'), 3.0);
+        expect(bcReadDouble(prefs, SettingKeys.chatBackground), 3.0);
       },
     );
 
@@ -906,7 +907,7 @@ void main() {
       () async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
-        expect(bcReadDouble(prefs, 'chatBackground'), 0);
+        expect(bcReadDouble(prefs, SettingKeys.chatBackground), 0);
       },
     );
 
@@ -933,16 +934,16 @@ void main() {
     test('emojiAutocomplete defaults to true', () async {
       SharedPreferences.setMockInitialValues({});
       final state = AppState();
-      expect(state.boolOf('emojiAutocomplete'), isTrue);
+      expect(state.boolOf(SettingKeys.emojiAutocomplete), isTrue);
     });
 
     test('emojiAutocomplete persists a toggle to false', () async {
       SharedPreferences.setMockInitialValues({});
       final state = AppState();
-      await state.setBool('emojiAutocomplete', false);
-      expect(state.boolOf('emojiAutocomplete'), isFalse);
+      await state.setBool(SettingKeys.emojiAutocomplete, false);
+      expect(state.boolOf(SettingKeys.emojiAutocomplete), isFalse);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('emojiAutocomplete'), isFalse);
+      expect(prefs.getBool(SettingKeys.emojiAutocomplete), isFalse);
     });
   });
 }

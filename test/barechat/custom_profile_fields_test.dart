@@ -153,6 +153,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // The profile-field call runs on a short-lived isolate (it must not
+        // park the UI isolate), so its answer arrives in real time, not in the
+        // fake clock: give it real time, bounded, pumping between waits.
+        for (var i = 0;
+            i < 50 && find.textContaining('Failed').evaluate().isEmpty;
+            i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+          await tester.pump();
+        }
+
         // Not logged in => the FFI call fails; the page must show a "Failed"
         // snackbar rather than throwing an uncaught exception. flutter_test
         // fails the test itself on any uncaught FlutterError, so reaching this

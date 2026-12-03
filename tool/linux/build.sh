@@ -7,12 +7,30 @@
 #
 #   tool/linux/build.sh build [bundle-dir]   build + stage + verify
 #   tool/linux/build.sh verify <bundle-dir>  verify an existing bundle
+#   tool/linux/build.sh preflight            only check the environment (below)
+#
+# Preflight. `build` starts by checking everything it needs from the
+# environment and stops BEFORE any long work when something is missing: one
+# error block per missing item (name, what it is for, an example), all of them
+# in one run, then exit code 3 (PREFLIGHT_RC; 1 stays "a step failed", 2 is the
+# guards' usage error). Optional things are reported as WARN and do not fail
+# the run. `preflight` runs only this check; BARECHAT_LINUX_PREFLIGHT_ONLY=1
+# does the same for `build`. Required: flutter, cmake, ninja, git, patchelf,
+# readelf, strings, ldd, sha256sum, tar on PATH; PUB_CACHE; the ONNX and WebRTC
+# archives with their sha256; a prebuilt core store (or, with
+# BARECHAT_CORE_BUILD_FROM_SOURCE=1, cargo on PATH instead). Needed only when
+# used: rsync (BARECHAT_BUNDLE_STORE), ssh (BARECHAT_BUNDLE_REMOTE), dpkg-deb
+# (BARECHAT_DEB_OUT). Delivery is optional by design (see `deliver`): without
+# BARECHAT_BUNDLE_STORE the build is verified but not archived, no BASE.txt and
+# MANIFEST.sha256 are written, and preflight says so as a WARN.
 #
 # What has to be on PATH, and how each missing one announces itself:
 #
 #   * flutter. This script calls `flutter build linux` by name, so a missing
 #     SDK stops the run before any compiling: "flutter: command not found".
-#   * cargo. Nothing in this file calls cargo — CMake's barechat_core_rust
+#   * cargo, ONLY with BARECHAT_CORE_BUILD_FROM_SOURCE=1 (the default build
+#     consumes a prebuilt core from the core store and runs no cargo).
+#     Nothing in this file calls cargo — CMake's barechat_core_rust
 #     target does, from a plain /bin/sh, long after cmake has configured
 #     successfully. A missing rustup therefore surfaces as a ninja failure
 #     whose cause is one line further down:
@@ -513,7 +531,79 @@ write_provenance() {
     | sort | xargs sha256sum > MANIFEST.sha256)
 }
 
+PREFLIGHT_RC=3
+
+# Preflight: every environment requirement of a full `build`, checked before any
+# long work. Collects all findings, prints one block per missing item, returns
+# $PREFLIGHT_RC when any is missing. Warnings (optional steps that will be
+# skipped) never fail it. Only shell builtins and sha256sum run here.
+preflight() {
+  local -a errs=()
+  local item
+  pf_err() { errs+=("$(printf 'MISSING %s\n    what: %s\n    e.g.:  %s' "$1" "$2" "$3")"); }
+  pf_tool() { command -v "$1" >/dev/null 2>&1 || pf_err "$1 (not on PATH)" "$2" "$3"; }
+  pf_archive() { # <archive-var> <sha-var> <what> <example-archive>
+    local av="$1" sv="$2" what="$3" ex="$4" a s got
+    a="${!av:-}"; s="${!sv:-}"
+    if [ -z "$a" ]; then
+      pf_err "$av" "path of $what; the build verifies it by sha256 and never downloads" "$av=/srv/pins/$ex"
+    elif [ ! -f "$a" ]; then
+      pf_err "$av" "$what; the path $a is not a file" "$av=/srv/pins/$ex"
+    fi
+    if ! [[ "$s" =~ ^[0-9a-f]{64}$ ]]; then
+      pf_err "$sv" "sha256 of $what (64 lowercase hex digits)" "$sv=\$(sha256sum /srv/pins/$ex | cut -d' ' -f1)"
+    elif [ -f "$a" ]; then
+      got="$(sha256sum "$a" | cut -d' ' -f1)"
+      [ "$got" = "$s" ] || pf_err "$sv" "sha256 of $what; $a has $got, not the value given" "$sv=$got"
+    fi
+  }
+
+  pf_tool flutter "the Flutter SDK: 'flutter build linux'" 'export PATH="$FLUTTER_ROOT/bin:$PATH"'
+  pf_tool cmake "configures the Linux runner and extracts the pinned archives" "apt install cmake"
+  pf_tool ninja "the build tool 'flutter build linux' drives" "apt install ninja-build"
+  pf_tool git "build id and provenance come from the commit" "apt install git"
+  pf_tool patchelf "rewrites bundle library RUNPATHs to \$ORIGIN (normalize_rpaths); without it the run fails after the whole compile" "apt install patchelf"
+  pf_tool readelf "reads RUNPATH/NEEDED in normalize_rpaths and verify_self_contained.sh" "apt install binutils"
+  pf_tool strings "reads the build stamp back out of libapp.so (check_build_id)" "apt install binutils"
+  pf_tool ldd "verify resolves every bundle library with it" "part of libc-bin"
+  pf_tool sha256sum "archive checks, BUNDLE-SO receipts" "part of coreutils"
+  pf_tool tar "onnx_seed.sh extracts the ONNX Runtime archive" "part of tar"
+
+  if [ -z "${PUB_CACHE:-}" ]; then
+    pf_err PUB_CACHE "the ONE pub cache to build with (see docs/LINUX-BUILD-QUIRKS.md)" "PUB_CACHE=\$HOME/.pub-cache"
+  fi
+  pf_archive BARECHAT_ONNX_ARCHIVE BARECHAT_ONNX_SHA256 "the pinned ONNX Runtime .tgz (onnx_seed.sh)" onnxruntime-linux-x64-1.22.0.tgz
+  pf_archive BARECHAT_WEBRTC_ARCHIVE BARECHAT_WEBRTC_SHA256 "the pinned libwebrtc zip (archive_seed.sh)" libwebrtc-linux-x64-release.zip
+
+  if [ "${BARECHAT_CORE_BUILD_FROM_SOURCE:-}" = 1 ]; then
+    pf_tool cargo "BARECHAT_CORE_BUILD_FROM_SOURCE=1: CMake runs 'cargo build' for the Rust core" 'export PATH="$HOME/.cargo/bin:$PATH"'
+  else
+    local cs="${BARECHAT_CORE_STORE:-$(pwd)/../barechat-core/store}"
+    [ -d "$cs" ] || pf_err BARECHAT_CORE_STORE "directory of the prebuilt Rust core (scripts/build-core.sh fills it); $cs does not exist. Or set BARECHAT_CORE_BUILD_FROM_SOURCE=1 and have cargo" "BARECHAT_CORE_STORE=/srv/barechat-core/store"
+  fi
+
+  [ -z "${BARECHAT_BUNDLE_REMOTE:-}" ] || [ -n "${BARECHAT_BUNDLE_STORE:-}" ] \
+    || printf 'WARN BARECHAT_BUNDLE_REMOTE is set but BARECHAT_BUNDLE_STORE is not: no remote delivery happens either\n' >&2
+  if [ -z "${BARECHAT_BUNDLE_STORE:-}" ]; then
+    printf 'WARN BARECHAT_BUNDLE_STORE not set: the build will be verified but NOT delivered (no store/latest, no BASE.txt, no MANIFEST.sha256). e.g. BARECHAT_BUNDLE_STORE=/srv/barechat-bundles\n' >&2
+  else
+    pf_tool rsync "delivery copies the bundle into BARECHAT_BUNDLE_STORE" "apt install rsync"
+  fi
+  [ -z "${BARECHAT_BUNDLE_REMOTE:-}" ] || pf_tool "${BARECHAT_SSH:-ssh}" "BARECHAT_BUNDLE_REMOTE delivery" "apt install openssh-client"
+  [ -z "${BARECHAT_DEB_OUT:-}" ] || pf_tool dpkg-deb "BARECHAT_DEB_OUT: packs the .deb" "apt install dpkg"
+
+  if [ "${#errs[@]}" -gt 0 ]; then
+    printf 'preflight: %d requirement(s) missing, nothing was built:\n' "${#errs[@]}" >&2
+    for item in "${errs[@]}"; do printf '  %s\n' "$item" >&2; done
+    return "$PREFLIGHT_RC"
+  fi
+  printf 'preflight: ok\n'
+}
+
 case "${1:-build}" in
+  preflight)
+    preflight || exit $?
+    ;;
   verify)
     [ "$#" -ge 2 ] || die "usage: $0 verify <bundle-dir>"
     verify "$2"
@@ -525,6 +615,10 @@ case "${1:-build}" in
     # a directory by that name. It is the build tree, which is why the flag is
     # not trusted with a plain rm.
     shift || true
+    # Before --clean and before any other work: a missing requirement must not
+    # cost a deleted bundle or a long compile.
+    preflight || exit $?
+    [ "${BARECHAT_LINUX_PREFLIGHT_ONLY:-}" != 1 ] || exit 0
     clean=
     rest=()
     for arg in "$@"; do
@@ -601,6 +695,6 @@ case "${1:-build}" in
   *)
     # bundle-dir is the build's OWN bundle directory (default
     # build/linux/x64/release/bundle), not a copy destination — see the header.
-    die "usage: $0 {build [--clean] [bundle-dir] [flutter args…] | verify <bundle-dir>}"
+    die "usage: $0 {build [--clean] [bundle-dir] [flutter args…] | verify <bundle-dir> | preflight}"
     ;;
 esac

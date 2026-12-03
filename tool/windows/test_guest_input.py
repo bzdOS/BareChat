@@ -427,7 +427,7 @@ def test_scrub_script_retry_window_is_at_least_20_tries():
     assert n >= 20 and d[1] >= n * 0.5 + 30
 
 
-# --- own-holder stop before delete (***REMOVED***) -------------------------
+# --- own-holder stop before delete -------------------------------------
 OUT, SCR = "C:\\g\\input7", "C:\\g\\input7.ps1"
 
 

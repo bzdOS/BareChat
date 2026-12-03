@@ -1021,15 +1021,8 @@
       path with no `login()` call at all, and confirms `is_logged_in == 1`, the restored `user_id`
       matches, and — the strongest check — the restored session still successfully `sync`s against
       the real homeserver (not merely that a file happens to exist on disk). T0.4 reachability re-audit: re-verified reachable, citations stale. make_client now at native/barechat_core/src/lib.rs:537 (not 360-372), save_session/load_session at lib.rs:885/907 (not 434-444), barechat_init at lib.rs:1316 (not 707-728). Session-restore-then-sync behavior confirmed unchanged in the current barechat_init body.
+      The former decorative "Stay signed in" checkbox (nothing read it; save_session runs after every login) is removed from login.dart, so the UI no longer offers a control that does nothing; test/barechat/login_a11y_debt_test.dart guards that no Checkbox returns.
     </evidence>
-    <gap>The "Stay signed in" checkbox (login.dart, `_rememberMe`) is decorative: it's persisted to
-      `AppState` but nothing anywhere reads it back to gate whether a session is saved — a session
-      now always persists regardless of the checkbox's value. This is a real but narrower,
-      cosmetic-UX gap (unchecking it currently does nothing, rather than the reverse of what one
-      would expect) that doesn't affect the "implemented" verdict: the requirement's own
-      &lt;verify&gt; text ("Log in, upgrade the app (or kill and restart it), and verify the user
-      is still logged in") never exercises or depends on that checkbox at all, and the always-persist
-      default is the safer failure mode for the requirement being tested here.</gap>
   </login_session_lifecycle_req_audit>
   <phone_number_signup_req_audit ID="REQ-AUTH-025" VERDICT="implemented">
     <evidence>Fixed this session: a real, previously-undiscovered correctness bug in this flow is

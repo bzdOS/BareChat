@@ -46,7 +46,7 @@
 ///
 /// ── Gating ──────────────────────────────────────────────────────────
 /// REQ-MISC-018/FC #287: the whole entry point is gated on
-/// `AppState().boolOf('storiesEnabled')`, not just this screen — see
+/// `AppState().boolOf(SettingKeys.storiesEnabled)`, not just this screen — see
 /// wherever this page is pushed from (chat_list.dart's app bar, at the time
 /// this was written — stories_bar.dart's own `onAddStory` slot once it's
 /// embedded, per that file's sibling-agent doc comment). This screen also
@@ -56,6 +56,7 @@ import 'dart:typed_data';
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -301,7 +302,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = AppState().boolOf('storiesEnabled');
+    final enabled = AppState().boolOf(SettingKeys.storiesEnabled);
     return Scaffold(
       appBar: AppBar(
         title: Semantics(header: true, child: Text(L10n.of(context).newStory)),

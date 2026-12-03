@@ -34,6 +34,32 @@ class _Backend implements MatrixBackend, LocalMembersSource {
     return localMembers;
   }
 
+  /// Stand-in for the core's pure `resolve_mentions` (REQ-CHAT-045; its rules
+  /// are tested in Rust): a member is mentioned by `@<local part>`, a token is
+  /// unmatched when no member's local part equals it.
+  @override
+  Future<Map<String, dynamic>> resolveMentions(
+    String text,
+    List<BCUser> members,
+  ) async {
+    String localPart(BCUser u) => u.userId.substring(1).split(':').first;
+    final tokens = [
+      for (final m in RegExp(r'(?:^|\s)@([A-Za-z0-9_][A-Za-z0-9_.-]*)')
+          .allMatches(text))
+        m.group(1)!,
+    ];
+    return {
+      'user_ids': [
+        for (final u in members)
+          if (text.contains('@${localPart(u)}')) u.userId,
+      ],
+      'unmatched': [
+        for (final t in tokens)
+          if (!members.any((u) => localPart(u) == t)) t,
+      ],
+    };
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

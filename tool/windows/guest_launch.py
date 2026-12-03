@@ -70,6 +70,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
+from guest_decode import decode_guest_bytes  # noqa: E402,F401 (re-export)
 
 NAME = "guest_launch"
 TASK = "bc-guest-launch"
@@ -100,14 +101,9 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $rf = Join-Path $out 'report.txt'
 Remove-Item $rf, (Join-Path $out 'frame.png') -Force -ErrorAction SilentlyContinue
 # One line per fact, written immediately: nothing is lost if the script dies.
-# The host reads this file while it grows and can hold it open for a moment;
-# a plain Add-Content then fails silently and drops the line, so retry.
-function Rep($s) {
-  foreach ($try in 1..30) {
-    try { [IO.File]::AppendAllText($rf, ([string]$s) + "`r`n", [Text.Encoding]::UTF8); return }
-    catch { Start-Sleep -Milliseconds 100 }
-  }
-}
+# Rep (shared text, guest_agent.REP_PS) retries a busy file and reports any
+# line it still had to drop as a REP-DROPPED marker the host turns into a failure.
+@REP@
 try {
   Add-Type -AssemblyName System.Drawing
   $wSrc = @'
@@ -252,6 +248,11 @@ public class W {
           "frame_black=$black"
           'frame_sha256=' + (Get-FileHash $png -Algorithm SHA256).Hash.ToLower()
         } @CAPTURE_SEC@ @($wSrc, $r.L, $r.T, $w, $ht, $png)
+        # lock state at the moment of capture, so a black frame can be told
+        # from an app fault: LogonUI in session 1 (credential screen) and
+        # LockApp in session 1 (the clock lock screen, which has no LogonUI)
+        Rep ('locked=' + @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq 1).Count)
+        Rep ('lockapp=' + @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object SessionId -eq 1).Count)
         if ($o -eq 'timeout') { Rep 'frame_error=timeout' }
         else { foreach ($l in ($o -split "`n")) { if ($l -match '^frame_(size|black|sha256)=') { Rep $l } } }
       }
@@ -370,26 +371,6 @@ Write-Output ('script_exists=' + (Test-Path -LiteralPath @SCRIPTQ@))
 Write-Output ('out_dir_exists=' + (Test-Path -LiteralPath @OUTQ@))
 Write-Output ('report_exists=' + (Test-Path -LiteralPath (@OUTQ@ + '\report.txt')))
 """
-
-
-# CONTRACT: bytes -> text; utf-8, else cp866 (Russian OEM), else the console's
-#   oem codepage, else latin-1; never raises, never drops a byte
-def decode_guest_bytes(raw):
-    encs = ["utf-8", "cp866"]
-    try:
-        import locale
-        enc = locale.getpreferredencoding(False)
-        if enc and enc.lower() not in ("utf-8", "utf8"):
-            encs.append(enc)
-    except Exception:
-        pass
-    encs.append("latin-1")
-    for enc in encs:
-        try:
-            return raw.decode(enc)
-        except (UnicodeDecodeError, LookupError):
-            continue
-    return raw.decode("latin-1")
 
 
 # CONTRACT: guest output of the never-ran branch -> (one ASCII line, full text)
@@ -536,7 +517,8 @@ def main():
         out = G.guest_tmp() + f"\\launch{os.getpid()}"
         script = out + ".ps1"
         G.guest_mkdirs(G.guest_tmp())
-        launch = (LAUNCH.replace("@EXE@", G.ps_quote(args.exe))
+        launch = (LAUNCH.replace("@REP@", G.REP_PS)
+                  .replace("@EXE@", G.ps_quote(args.exe))
                   .replace("@WAIT@", str(args.wait))
                   .replace("@CLOSE@", "$true" if args.close else "$false")
                   .replace("@OUT@", G.ps_quote(out))
@@ -603,6 +585,7 @@ def main():
             raise G.GuestError("session-1 script did not finish; report so "
                                "far: " + report.replace("\n", " | ")[-300:]
                                + "; task: " + diag)
+        G.check_no_drops(report)
         print(scrub_report(report).strip())
         if "EXCEPTION" in report:
             raise G.GuestError("session-1 script raised: " +
@@ -650,6 +633,13 @@ def main():
                 f"{args.wait}s, frame {kv.get('frame_size')} sha256 {sha[:16]}"
                 f"{' (ALL BLACK)' if kv.get('frame_black') == '1' else ''}")
         ok = kv.get("frame_black") != "1"
+        if not ok and any(kv.get(k, "0").isdigit() and int(kv.get(k, "0")) > 0
+                          for k in ("locked", "lockapp")):
+            # A locked session paints the lock screen over the app; the
+            # frame says nothing about the app. Not an app failure.
+            raise G.GuestError(
+                "ENVIRONMENT: guest session locked at capture (LogonUI in "
+                "session 1); the app was not judged")
         if args.close:
             if kv.get("closed") == "1":
                 text += (f"; closed by WM_CLOSE in {kv.get('close_seconds')}s, "

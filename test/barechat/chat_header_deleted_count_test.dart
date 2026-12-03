@@ -92,9 +92,30 @@ void main() {
         .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
         .where((s) => s.contains('сообщ') && RegExp(r'\d').hasMatch(s))
         .toList();
-    // Events 0,1,2 are live; 3 (redacted flag), 4 (~redacted~ body) and
+    // Events 0,1,2 are live and so is 4: its body merely reads "~redacted~",
+    // which is ordinary text (only the core's `redacted` flag and the
+    // m.room.redaction event itself mark a deletion). 3 (redacted flag) and
     // 5 (redaction event) are deleted placeholders.
-    expect(counts.any((s) => s.contains('3 сообщ')), isTrue,
+    expect(counts.any((s) => s.contains('4 сообщ')), isTrue,
         reason: 'header texts: $counts');
+    expect(counts.any((s) => s.contains('3 сообщ')), isFalse,
+        reason: 'a "~redacted~" body must still count: $counts');
+  });
+
+  testWidgets('a "~redacted~" body renders as text', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ru'),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCChatView(roomId: '!r:localhost'),
+    ));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.text('~redacted~'), findsWidgets);
   });
 }

@@ -13,7 +13,10 @@ BIN="${BC_CONSOLE_BIN:-native/barechat_core/target/debug/bc_console}"
 STAMP="$(date +%H%M%S)"
 SENDER="dur_${STAMP}_s"
 RECV="dur_${STAMP}_r"
-PASS="TmpPass-${STAMP}-x"
+PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
+printf '%s\n' "TmpPass-${STAMP}-x" > "$PWFILE"
+PASS="@$PWFILE"   # console reads the password from this file; never on argv
+trap 'rm -f "$PWFILE"' EXIT
 DEVICE="DUR1"
 BASE_DB="/tmp/bc_dur_${STAMP}"
 rm -rf "$BASE_DB"; mkdir -p "$BASE_DB"

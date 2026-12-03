@@ -10,6 +10,26 @@
 #   scripts/ffi_overrides.tpl.dart — the generic auto-gen method bodies only
 #   know how to marshal string/i32/pointer.
 
+# Error kinds: how the core classifies a failure. The core sets
+# `"kind": "<name>"` on its error JSON where it classifies (today: the
+# login/register auth poll, `auth_error_kind`, and the job and sync polls,
+# `errcode_kind`, both in native/barechat_core/src/lib.rs);
+# gen_ffi.py emits the Dart enum CoreErrorKind (lib/barechat/domain/core_error_kind.dart).
+# Add a kind here, in lib.rs, and in the Rust and Dart tests together.
+error_kinds:
+  - {name: wrong_password, doc: "The homeserver refused the login and said the password is wrong."}
+  - {name: bad_credentials, doc: "The homeserver refused the credentials without saying which of user and password is wrong."}
+  - {name: forbidden, doc: "M_FORBIDDEN for any other reason."}
+  - {name: session_expired, doc: "M_UNKNOWN_TOKEN: the access token is no longer valid."}
+  - {name: unreachable, doc: "The homeserver address never answered (connect refused, DNS, connect-phase timeout)."}
+  - {name: timeout, doc: "The homeserver was reached but did not answer in time."}
+  - {name: unrecognized, doc: "M_UNRECOGNIZED: the server does not support the request."}
+  - {name: not_found, doc: "M_NOT_FOUND."}
+  - {name: limit_exceeded, doc: "M_LIMIT_EXCEEDED: rate limited."}
+  - {name: user_in_use, doc: "M_USER_IN_USE: the username is taken."}
+  - {name: discovered_homeserver_failed, doc: "The server's .well-known pointed to an address that does not answer, and the typed address did not either; the error text names the address and the reason."}
+  - {name: server_error, doc: "The homeserver answered with an HTTP 5xx status."}
+
 functions:
   - name: barechat_job_poll
     params:
@@ -136,6 +156,16 @@ functions:
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: i32
+  # Threads: threaded read receipt (m.read with thread_id = the thread root).
+  # Sent over the network inside the call; Dart calls it on a background
+  # isolate (_i32OffUi).
+  - name: barechat_mark_thread_read
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: thread_id, type: string}
       - {name: event_id, type: string}
     ret: i32
   - name: barechat_set_display_name
@@ -424,6 +454,15 @@ functions:
       - {name: room_id, type: string}
     ret: i32
     error: "Join room failed"
+  # Same join, with the server names (JSON array) of the join request's
+  # `server_name` query; hand-written in the override template (off-isolate).
+  - name: barechat_join_room_via
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: via_json, type: string}
+    ret: i32
+    error: "Join room failed"
   - name: barechat_create_room
     params:
       - {name: handle, type: pointer}
@@ -545,6 +584,10 @@ functions:
       - {name: handle, type: pointer}
     ret: string
   - name: barechat_ensure_history_backup
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_reset_history_backup
     params:
       - {name: handle, type: pointer}
     ret: string
@@ -716,6 +759,35 @@ functions:
       - {name: room_id, type: string}
       - {name: event_id, type: string}
     ret: string
+  # Threads: the replies of a thread root, from the server (relations
+  # endpoint, rel_type m.thread). Blocks on the network; Dart calls it on a
+  # background isolate (_stringArgsIsolate). Returns {"events", "next_batch",
+  # "prev_batch"} or {"error"}.
+  - name: barechat_get_thread_relations
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+      - {name: from, type: string}
+    ret: string
+  # Threads: read receipts of one event within one thread ("main" or a thread
+  # root event id), from the local store. Data only.
+  - name: barechat_get_thread_receipts
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: thread_id, type: string}
+      - {name: event_id, type: string}
+    ret: string
+  # Spaces: the hierarchy of a space from the server, children the user has
+  # not joined included. Blocks on the network; Dart calls it on a background
+  # isolate (_stringArgsIsolate).
+  - name: barechat_get_space_hierarchy
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: from, type: string}
+    ret: string
   # REQ-CHAT-060: a user's last-known presence, read from the local store.
   - name: barechat_get_presence
     params:
@@ -757,8 +829,24 @@ functions:
     result: status
     sync: true
     error: "Unignore failed"
+  # REQ-CHAT-045: pure (no handle, no IO): which of the given members a text
+  # mentions and which @tokens match nobody. Returns the JSON
+  # {"user_ids": [...], "unmatched": [...]} (or {"error"}).
+  - name: barechat_resolve_mentions
+    params:
+      - {name: text, type: string}
+      - {name: members_json, type: string}
+    ret: string
   # barechat_get_ignored_users (blocking) is deliberately not bound here: it is
   # a fresh server fetch. Dart uses the _start job twin.
+  # local-history: newest own event another member has read, from the local
+  # receipt store and event cache. Returns
+  # {"read_up_to_event_id": str|null, "read_up_to_ts": int|null}.
+  - name: barechat_get_read_up_to
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
   - name: barechat_get_ignored_users_start
     params:
       - {name: handle, type: pointer}
@@ -969,6 +1057,12 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: string
+  - name: barechat_event_notify_actions
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: string
   - name: barechat_set_room_notification_mode
     params:
       - {name: handle, type: pointer}
@@ -1142,3 +1236,47 @@ functions:
     params:
       - {name: s, type: string}
     ret: void
+
+# Keys of the room JSON object the core sends and BCRoom.fromJson reads
+# (room_to_json / room_to_json_async / the sync loops in lib.rs). One list,
+# three users: scripts/gen_room_keys.py turns it into the Dart constants in
+# lib/barechat/domain/room_json_keys.dart, scripts/check_room_keys.py checks
+# that lib.rs really emits each key and emits no other, and that models.dart
+# reads room keys only through those constants.
+room_json_keys:
+  - id
+  - name
+  - topic
+  - avatar_url
+  - canonical_alias
+  - is_direct_chat
+  - is_space
+  - is_encrypted
+  - space_children
+  - join_rule
+  - own_permissions
+  - restricted_allow_room_ids
+  - membership
+  - notification_count
+  - merged_notification_count
+  - merged_unread_count
+  - merged_has_new_messages
+  - highlight_count
+  - unread_count
+  - has_new_messages
+  - is_favourite
+  - is_low_priority
+  - is_archived
+  - is_marked_unread
+  - tags
+  - pinned_event_ids
+  - fully_read
+  - latest_event
+  - latest_event_time
+  - joined_at
+  - member_count
+  - invited_member_count
+  - typing_user_ids
+  - new_events
+  - limited
+  - prev_batch

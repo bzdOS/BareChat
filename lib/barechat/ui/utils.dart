@@ -9,6 +9,8 @@
 import 'dart:io' show Platform;
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/core_error_kind.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -219,7 +221,35 @@ TapGestureRecognizer _htmlLinkRecognizer(Uri uri) {
   return r;
 }
 
-List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
+/// Upper bound (logical pixels) for an `<img>` width/height taken from the
+/// HTML attributes of a message; larger values are clamped to it.
+const double kHtmlImageMaxExtent = 320;
+
+/// Parses a positive pixel size from an `<img>` width/height attribute value
+/// ("48", "48px", "48.5"); null when absent or unusable, otherwise clamped to
+/// [1, [kHtmlImageMaxExtent]].
+double? parseHtmlImageExtent(String? v) {
+  if (v == null) return null;
+  final m = RegExp(r'^\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?\s*$').firstMatch(v);
+  if (m == null) return null;
+  final d = double.tryParse(m.group(1)!);
+  if (d == null || d <= 0) return null;
+  return d.clamp(1.0, kHtmlImageMaxExtent);
+}
+
+/// Renders [html] (Matrix `formatted_body`) as inline spans.
+///
+/// [imageSpan], when given, builds the inline picture for an `<img>` whose
+/// `src` is an `mxc://` URI (width/height already clamped, null when the tag
+/// has none). Per the Matrix spec any other `src` (http, https, data, ...) is
+/// never loaded: only its alt text is shown. Without [imageSpan] an mxc image
+/// also degrades to its alt text.
+List<InlineSpan> parseHtmlToStyled(
+  String html,
+  TextStyle baseStyle, {
+  InlineSpan Function(String mxcUrl, String alt, double? width, double? height)?
+  imageSpan,
+}) {
   final result = <InlineSpan>[];
   var bold = false, italic = false, link = false, strike = false, code = false;
   // Nesting stack of 'ul'/'ol' currently open; a parallel counter (only
@@ -266,6 +296,11 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
     return Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
   }
 
+  // Font scale of the heading currently open (h1-h6); every level is larger
+  // than body text, h1 the largest.
+  double? headingScale;
+  const headingScales = {1: 1.6, 2: 1.45, 3: 1.3, 4: 1.2, 5: 1.1, 6: 1.05};
+
   Uri? linkUri;
   final colorStack = <Color?>[];
   Color? currentColor() {
@@ -311,6 +346,9 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
           style: baseStyle.copyWith(
             fontWeight: bold ? FontWeight.w700 : baseStyle.fontWeight,
             fontStyle: italic ? FontStyle.italic : baseStyle.fontStyle,
+            fontSize: headingScale == null
+                ? baseStyle.fontSize
+                : (baseStyle.fontSize ?? 14) * headingScale!,
             decoration: TextDecoration.combine([
               if (link && linkUri != null) TextDecoration.underline,
               if (strike) TextDecoration.lineThrough,
@@ -369,10 +407,12 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
     if (RegExp(r'^<h[1-6][\s>]').hasMatch(tag)) {
       addBreak();
       bold = true;
+      headingScale = headingScales[int.parse(tag[2])];
       continue;
     }
     if (RegExp(r'^</h[1-6]>').hasMatch(tag)) {
       bold = false;
+      headingScale = null;
       addBreak();
       continue;
     }
@@ -380,6 +420,28 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
       addBreak();
       addMarker('────────');
       addBreak();
+      continue;
+    }
+    if (tag == '<img' || tag.startsWith('<img ') || tag.startsWith('<img/')) {
+      if (inTable) continue;
+      String? attr(String name) => RegExp(
+        '(?:^|\\s)$name\\s*=\\s*["\']([^"\']*)["\']',
+        caseSensitive: false,
+      ).firstMatch(token)?.group(1);
+      final alt = decodeEntities(attr('alt') ?? '').trim();
+      final src = decodeEntities(attr('src') ?? '').trim();
+      if (imageSpan != null && src.toLowerCase().startsWith('mxc://')) {
+        result.add(
+          imageSpan(
+            src,
+            alt,
+            parseHtmlImageExtent(attr('width')),
+            parseHtmlImageExtent(attr('height')),
+          ),
+        );
+      } else if (alt.isNotEmpty) {
+        result.add(TextSpan(text: alt, style: baseStyle));
+      }
       continue;
     }
     if (tag.startsWith('<span') || tag.startsWith('<font')) {
@@ -595,29 +657,6 @@ String resolveNickname(
   if (userId == null) return fallback;
   final nickname = nicknames[userId];
   return (nickname != null && nickname.isNotEmpty) ? nickname : fallback;
-}
-
-/// Matrix spec "Calculating the display name for a user": a member display
-/// name that another member of the same room also uses, or that looks like a
-/// Matrix user id (starts with '@' and contains ':'), is shown as
-/// `<displayname> (<full user id>)`. [raw] maps user id to the self-asserted
-/// display name of each room member; members without one are absent. The
-/// result is meant to be stored where the room's member names are built, so
-/// every caller of [displayNameFor] gets it. Local nicknames are applied
-/// later by [displayNameFor] and are never disambiguated.
-@visibleForTesting
-Map<String, String> disambiguateMemberNames(Map<String, String> raw) {
-  final counts = <String, int>{};
-  for (final n in raw.values) {
-    counts[n] = (counts[n] ?? 0) + 1;
-  }
-  return {
-    for (final e in raw.entries)
-      e.key: ((counts[e.value] ?? 0) > 1 ||
-              (e.value.startsWith('@') && e.value.contains(':')))
-          ? '${e.value} (${e.key})'
-          : e.value,
-  };
 }
 
 /// Name shown for [userId] wherever a sender is named: local nickname, then
@@ -1013,6 +1052,38 @@ Widget hideValueFromSemantics({
 /// real Android).
 String friendlyError(Object e, [L10n? l10n]) {
   final s = e.toString();
+  // The core's own classification first (ffi_spec.yaml error_kinds, `errcode_kind`
+  // in lib.rs); an unclassified or non-core error takes the text matching below.
+  if (e is CoreError) {
+    switch (e.kind) {
+      case CoreErrorKind.wrongPassword:
+        return l10n?.loginErrorWrongPassword ?? 'Wrong password — please try again';
+      case CoreErrorKind.forbidden:
+      case CoreErrorKind.badCredentials:
+        return l10n?.loginErrorPermissionDenied ??
+            'You don\'t have permission to do that';
+      case CoreErrorKind.sessionExpired:
+        return 'Session expired — please sign in again';
+      case CoreErrorKind.unrecognized:
+        return 'This server doesn\'t support that yet';
+      case CoreErrorKind.notFound:
+        return 'Not found';
+      case CoreErrorKind.limitExceeded:
+        return 'Rate limited — slow down';
+      case CoreErrorKind.userInUse:
+        return 'This username is taken';
+      case CoreErrorKind.timeout:
+        return 'Request timed out';
+      case CoreErrorKind.serverError:
+        final code = serverErrorStatus(s);
+        if (code != null) return 'The server answers $code';
+        break;
+      case CoreErrorKind.unreachable:
+      case CoreErrorKind.discoveredHomeserverFailed:
+      case null:
+        break;
+    }
+  }
   if (s.contains('M_FORBIDDEN')) {
     // M_FORBIDDEN is the homeserver's generic "you may not do that"
     // answer and is by far the most common error in a login flow —
@@ -1095,6 +1166,48 @@ String loginErrorText(L10n l10n, Object e) {
   // backend's own wording survives, and a maintainer reading a bug report is
   // the one who needs it.
   debugPrint('barechat: login failed: $s');
+  // The core's own classification wins (ffi_spec.yaml error_kinds,
+  // `auth_error_kind` in lib.rs). Only an error the core did not classify, or
+  // one that never came from the core (a SocketException from Dart itself),
+  // reaches the text matching below, which is kept for exactly that case.
+  if (e is CoreError) {
+    switch (e.kind) {
+      case CoreErrorKind.wrongPassword:
+        return l10n.loginErrorWrongPassword;
+      case CoreErrorKind.badCredentials:
+        return l10n.loginErrorBadCredentials;
+      case CoreErrorKind.forbidden:
+        return l10n.loginErrorUnknown;
+      case CoreErrorKind.sessionExpired:
+        return l10n.loginErrorSessionExpired;
+      case CoreErrorKind.unreachable:
+        return l10n.loginErrorUnreachable;
+      case CoreErrorKind.timeout:
+        return l10n.loginErrorTimeout;
+      case CoreErrorKind.discoveredHomeserverFailed:
+        final p = pointedToFailure(s);
+        if (p != null) return l10n.loginErrorPointedToFailed(p.url, p.reason);
+        break;
+      case CoreErrorKind.serverError:
+        final code = serverErrorStatus(s);
+        if (code != null) return l10n.loginErrorServerStatus(code);
+        break;
+      case CoreErrorKind.unrecognized:
+      case CoreErrorKind.notFound:
+      case CoreErrorKind.limitExceeded:
+      case CoreErrorKind.userInUse:
+      case null:
+        break;
+    }
+  }
+  // Text fallbacks for an error the core did not classify (or that never came
+  // from the core), same wording the core's classifier reads.
+  final pointed = pointedToFailure(s);
+  if (pointed != null) {
+    return l10n.loginErrorPointedToFailed(pointed.url, pointed.reason);
+  }
+  final status = serverErrorStatus(s);
+  if (status != null) return l10n.loginErrorServerStatus(status);
   if (lower.contains('m_forbidden')) {
     // Only claim "wrong password" when the message actually says so; a
     // generic M_FORBIDDEN (including the homeserver's "Invalid username or
@@ -1140,6 +1253,44 @@ String loginErrorText(L10n l10n, Object e) {
     return l10n.loginErrorUnreachable;
   }
   return l10n.loginErrorUnknown;
+}
+
+/// The address and reason out of the core's "The server pointed to `<url>`,
+/// which does not answer (`<reason>`)" error (`POINTED_TO_PREFIX` in lib.rs), or
+/// null when [message] is not that error.
+({String url, String reason})? pointedToFailure(String message) {
+  final m = RegExp(r'The server pointed to (\S+), which does not answer \((.*)\)')
+      .firstMatch(message);
+  return m == null ? null : (url: m.group(1)!, reason: m.group(2)!);
+}
+
+/// The HTTP 5xx status in a homeserver error ("the server returned an error:
+/// [502] ..."), or null when [message] carries none.
+int? serverErrorStatus(String message) {
+  final m = RegExp(r'the server returned an error: \[(5\d\d)\]').firstMatch(message);
+  return m == null ? null : int.parse(m.group(1)!);
+}
+
+/// The core's classification of [e], or null when [e] did not come from the
+/// core or the core did not classify it.
+CoreErrorKind? coreErrorKindOf(Object e) => e is CoreError ? e.kind : null;
+
+/// Whether the login banner [error] (already localized text) should be followed
+/// by the "check the server address" hint.
+///
+/// A [kind] decides when there is one: only [CoreErrorKind.unreachable] and
+/// [CoreErrorKind.timeout] are about the server or the connection; every other
+/// kind (credentials, forbidden, expired session, ...) is not, whatever words
+/// its sentence happens to contain. With no kind the old text match applies.
+bool isServerRelatedLoginError(String error, CoreErrorKind? kind) {
+  if (kind != null) {
+    return kind == CoreErrorKind.unreachable || kind == CoreErrorKind.timeout;
+  }
+  final lower = error.toLowerCase();
+  return lower.contains('connect') ||
+      lower.contains('timeout') ||
+      lower.contains('server') ||
+      lower.contains('network');
 }
 
 /// REQ-CHAT-050: maps a cancelled interactive-verification flow's `reason`

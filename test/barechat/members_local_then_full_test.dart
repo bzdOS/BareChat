@@ -58,7 +58,7 @@ void main() {
 
   test('source guard: mentions and profile sheet use the helper', () {
     final src = File('lib/barechat/ui/chat_view.dart').readAsStringSync();
-    final calls = RegExp(r'readMembersLocalThenFull\(').allMatches(src).length;
+    final calls = RegExp(r'await readMembersLocalThenFull\(').allMatches(src).length;
     expect(calls, 2, reason: '_loadMentions + _ProfileSheet');
     final start = src.indexOf('Future<void> _loadMentions(');
     final body = src.substring(start, src.indexOf('REQ-ROOM-012: leading icon', start));

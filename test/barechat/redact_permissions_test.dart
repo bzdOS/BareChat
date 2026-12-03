@@ -36,99 +36,44 @@ BCEvent fakeEvent(
 
 void main() {
   // covers: REQ-MOD-003
-  group('REQ-MOD-003: parseOwnPowerLevel', () {
-    test('returns the explicit per-user level when present', () {
-      final raw = levels({
-        'users': {'@mod:example.org': 50},
-        'users_default': 0,
+  // The power-level rules (creator infinite level, explicit redact level,
+  // default 50) are decided by the core (own_permissions_tests in lib.rs);
+  // Dart only reads the decided result from the room row.
+  group('REQ-MOD-003: own_permissions in the room row', () {
+    BCRoom row(Object? perms) => BCRoom.fromJson({
+      'id': '!r:example.org',
+      if (perms != null) 'own_permissions': perms,
+    });
+
+    test('can_redact_other true is read as true', () {
+      final r = row({
+        'can_redact_other': true,
+        'can_redact_own': true,
+        'can_manage_space_children': false,
       });
-      expect(parseOwnPowerLevel(raw, '@mod:example.org'), 50);
+      expect(r.ownPermissions?.canRedactOther, true);
+      expect(r.ownPermissions?.canRedactOwn, true);
+      expect(r.ownPermissions?.canManageSpaceChildren, false);
     });
 
-    test('falls back to users_default when the user has no explicit entry', () {
-      final raw = levels({
-        'users': {'@mod:example.org': 50},
-        'users_default': 0,
-      });
-      expect(parseOwnPowerLevel(raw, '@random:example.org'), 0);
+    test('can_redact_other false is read as false', () {
+      final r = row({'can_redact_other': false});
+      expect(r.ownPermissions?.canRedactOther, false);
     });
 
-    test('falls back to 0 when users_default itself is absent', () {
-      final raw = levels({'users': {}});
-      expect(parseOwnPowerLevel(raw, '@random:example.org'), 0);
+    test('a row without own_permissions has unknown permissions (null)', () {
+      expect(row(null).ownPermissions, isNull);
+      expect(row('junk').ownPermissions, isNull);
     });
 
-    test(
-      'null raw content, null/missing userId, or malformed JSON never throws',
-      () {
-        expect(parseOwnPowerLevel(null, '@a:example.org'), 0);
-        expect(parseOwnPowerLevel(levels({'users': {}}), null), 0);
-        expect(parseOwnPowerLevel('not json', '@a:example.org'), 0);
-      },
-    );
-  });
-
-  // covers: REQ-MOD-003
-  group('REQ-MOD-003: parseRedactPowerLevel', () {
-    test('returns the explicit redact threshold when present', () {
-      expect(parseRedactPowerLevel(levels({'redact': 50})), 50);
-    });
-
-    test('defaults to 50 (the Matrix spec default) when absent', () {
-      expect(parseRedactPowerLevel(levels({'users_default': 0})), 50);
-    });
-
-    test(
-      'a room that lowered redact to 0 (anyone can redact anyone) is honored',
-      () {
-        expect(parseRedactPowerLevel(levels({'redact': 0})), 0);
-      },
-    );
-
-    test('null or malformed raw content never throws, defaults to 50', () {
-      expect(parseRedactPowerLevel(null), 50);
-      expect(parseRedactPowerLevel('not json'), 50);
+    test('copyWith and merge keep known permissions over a row without them', () {
+      final known = row({'can_redact_other': true});
+      expect(
+        known.copyWith(name: 'x').ownPermissions?.canRedactOther,
+        true,
+      );
     });
   });
-
-  // covers: REQ-MOD-003
-  group(
-    'REQ-MOD-003: canRedactOthers derivation (own level >= redact threshold)',
-    () {
-      test(
-        'a moderator (level 50) can redact others in a default-config room',
-        () {
-          final raw = levels({
-            'users': {'@mod:example.org': 50},
-            'redact': 50,
-          });
-          final mine = parseOwnPowerLevel(raw, '@mod:example.org');
-          final threshold = parseRedactPowerLevel(raw);
-          expect(mine >= threshold, true);
-        },
-      );
-
-      test(
-        'a plain member (level 0) cannot redact others in a default-config room',
-        () {
-          final raw = levels({'users': {}, 'users_default': 0, 'redact': 50});
-          final mine = parseOwnPowerLevel(raw, '@member:example.org');
-          final threshold = parseRedactPowerLevel(raw);
-          expect(mine >= threshold, false);
-        },
-      );
-
-      test('an admin (level 100) can redact others', () {
-        final raw = levels({
-          'users': {'@admin:example.org': 100},
-          'redact': 50,
-        });
-        final mine = parseOwnPowerLevel(raw, '@admin:example.org');
-        final threshold = parseRedactPowerLevel(raw);
-        expect(mine >= threshold, true);
-      });
-    },
-  );
 
   // covers: REQ-MOD-003
   group('REQ-MOD-003: isBulkRedactCandidate', () {

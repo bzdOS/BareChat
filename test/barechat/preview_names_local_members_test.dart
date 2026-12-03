@@ -17,13 +17,13 @@ class _CountingBackend implements MatrixBackend, LocalMembersSource {
   @override
   Future<List<BCUser>> getMembers(String roomId) async {
     full++;
-    return [BCUser('@bob:s.org', displayName: 'Bob')];
+    return [BCUser('@bob:s.org', displayName: 'Bob', disambiguatedName: 'Bob')];
   }
 
   @override
   Future<List<BCUser>> getMembersLocal(String roomId) async {
     local++;
-    return [BCUser('@bob:s.org', displayName: 'Bob')];
+    return [BCUser('@bob:s.org', displayName: 'Bob', disambiguatedName: 'Bob')];
   }
 
   @override

@@ -10,31 +10,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "{username} прихвата позивницу",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Налог",
     "@account": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "{username} укључи шифровање с краја на крај",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Додај е-адресу",
-    "@addEmail": {
         "type": "String",
         "placeholders": {}
     },
@@ -53,20 +30,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} одговори на позив",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "свако може да се придружи",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Закључавање апликације",
     "@appLock": {
         "type": "String",
@@ -74,11 +37,6 @@
     },
     "archive": "Архива",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Да ли је гостима дозвољен приступ",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -92,56 +50,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Да бисте могли да пријавите другу особу, унесите своју безбедносну фразу или кључ опоравка.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Прихватате ли захтев за верификацију од корисника {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "badServerLoginTypesException": "Домаћи сервер подржава начине пријаве:\n{serverVersions}\nали ова апликација подржава само:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Забрани у ћаскању",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Забрањен",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} забрани корисника {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Блокирај уређај",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -155,158 +65,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "Промени назив уређаја",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} промени аватар ћаскања",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} измени дозволе ћаскања",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} промени приказно име на: „{displayname}“",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} измени правила за приступ гостију",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} измени правила за приступ гостију на: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} измени видљивост историје",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} измени видљивост историје на: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} измени правила приступања",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} измени правила приступања на: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} измени свој аватар",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} измени алијас собе",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} измени везу позивнице",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Измени лозинку",
     "@changePassword": {
         "type": "String",
         "placeholders": {}
     },
-    "changeTheHomeserver": "Промени домаћи сервер",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Измените изглед",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Измени назив групе",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
     "changeYourAvatar": "Измените свој аватар",
     "@changeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Шифровање је покварено",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -320,140 +85,25 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Детаљи ћаскања",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Ћаскања",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Изаберите јаку лозинку",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Очисти архиву",
     "close": "Затвори",
     "@close": {
         "type": "String",
         "placeholders": {}
-    },
-    "commandHint_ban": "Блокирај задатог корисника за ову собу",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_html": "Шаљи ХТМЛ обликован текст",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Позови задатог корисника у собу",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Придружи се наведеној соби",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Уклони задатог корисника из собе",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "commandHint_leave": "Напусти ову собу",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_me": "Опишите себе",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomnick": "Поставља ваш надимак за ову собу",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_op": "Подеси ниво задатог корисника (подразумевано: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_plain": "Шаљи неформатиран текст",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "Шаљи одговор као реакцију",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Пошаљи текст",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "Скини забрану задатом кориснику за ову собу",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "compareEmojiMatch": "Упоредите и проверите да су емоџији идентични као на другом уређају:",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Упоредите и проверите да су следећи бројеви идентични као на другом уређају:",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Подешавање ћаскања",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Особа је позвана у групу",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Садржај је пријављен администраторима сервера",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Копирано у клипборд",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Копирај",
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "Копирај у клипборд",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Не могу да дешифрујем поруку: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "учесника: {count}",
     "@countParticipants": {
@@ -469,44 +119,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "{username} направи ћаскање",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Тренутно активно",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "тамни",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Ово ће деактивирати ваш кориснички налог. Не може се повратити! Сигурни сте?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Подразумевани ниво приступа",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -530,78 +144,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Директна ћаскања",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Име за приказ је измењено",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Преузми фајл",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "Уреди",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "Уреди блокиране сервере",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Уреди име за приказ",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Уреди алијасе собе",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Уређује аватар собе",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Емоти већ постоји!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Неисправна скраћеница за емоти!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "скраћеница",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "празно ћаскање",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Глобално укључи пакет емотија",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "Укључује шифровање",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Шифровање више нећете моћи да искључите. Сигурни сте?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -615,25 +164,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Шифровање није укључено",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} заврши позив",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Унесите адресу е-поште",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "fontSize": "Величина фонта",
     "@fontSize": {
         "type": "String",
@@ -644,23 +174,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "од приступања",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "од позивања",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Група",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupIsPublic": "Група је јавна",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -668,37 +183,6 @@
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupWith": "Група са корисником {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "гости су забрањени",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "гости могу приступити",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} поништи позивницу за корисника {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Помоћ",
     "@help": {
@@ -720,77 +204,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "Кликнуо сам на везу",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Неисправна фраза или кључ опоравка",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Позивање особа",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Позови особу у групу {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Позван",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "{username} позва корисника {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "само позвани корисници",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} вас позива у BareChat. \n1. Инсталирајте BareChat: https://barechat.im \n2. Региструјте се или пријавите \n3. Отворите везу позивнице: {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "куца…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "{username} се придружи ћаскању",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Придружи се соби",
     "@joinRoom": {
@@ -809,58 +226,13 @@
             }
         }
     },
-    "kickedAndBanned": "{username} избаци и забрани корисника {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Избаци из ћаскања",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Последња активност: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Напусти",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Напусти ћаскање",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "светли",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Учитај још {count} учесника",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Учитавам… Сачекајте.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -873,15 +245,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "Пријава на {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Одјава",
     "@logout": {
@@ -903,26 +266,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Ућуткај ћаскање",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Ново ћаскање",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "Нова порука — BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Нови захтев за верификацију!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "Следеће",
     "@next": {
         "type": "String",
@@ -933,82 +276,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Нема везе са сервером",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Нема емотија. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Шифровање се може активирати након што соба престане да буде јавно доступна.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Чини се да немате Гугл услуге на телефону. То је добра одлука за вашу приватност! Да би се протурале нотификације у BareChat, препоручујемо коришћење https://microg.org/ или https://unifiedpush.org/",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Још нисте одредили начин за опоравак лозинке.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Нема дозвола",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Нисам нашао собе…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Обавештења",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} корисника куца…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "ok": "у реду",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Резерва кључева на мрежи је укључена",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "Нажалост, дошло је до грешке при подешавању дотурања обавештења.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Нешто је пошло наопако…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Отворите апликацију да прочитате поруке",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Отвори камеру",
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -1022,63 +296,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "фраза или кључ опоравка",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Лозинка",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Заборављена лозинка",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Лозинка је промењена",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Опоравак лозинке",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Закачи",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Изаберите код за пролаз",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Кликните на везу у примљеној е-пошти па наставите.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Унесите своју лозинку",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Унесите свој пин",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Унесите своје корисничко име",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Испратите упутства на веб сајту и тапните на „Следеће“.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1097,56 +321,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} редигова догађај",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "Редигуј поруку",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "Одбиј",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} одби позивницу",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Уклони",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Уклони све остале уређаје",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Уклони изгнанство",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Уклоните свој аватар",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Замени собу новијом верзијом",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1157,16 +338,6 @@
     },
     "reportMessage": "Пријави поруку",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Соба је надограђена",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Верзија собе",
-    "@roomVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1185,100 +356,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Пошаљи поруку",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Пошаљи аудио",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Пошаљи фајл",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Пошаљи слику",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Слање порука",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Пошаљи видео",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "{username} посла фајл",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "{username} посла аудио",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "{username} посла слику",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "{username} посла налепницу",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "{username} посла видео",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} посла податке о позиву",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "Постави као главни алијас",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setStatus": "Постави статус",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "Поставке",
     "@settings": {
         "type": "String",
@@ -1288,15 +365,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username} подели локацију",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "skip": "Прескочи",
     "@skip": {
@@ -1308,22 +376,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "startedACall": "{senderName} започе позив",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "Стање",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "Како сте данас?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1347,115 +401,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "Превише упита. Покушајте касније!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Покушај слање поново",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} одблокира корисника {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Одблокирај уређај",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Непознат уређај",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Непознат алгоритам шифровања",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Непознат догађај „{type}“",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Врати обавештења",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Откачи",
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} и {count} корисника куцају…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} и {username2} куцају…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} куца…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "{username} напусти ћаскање",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} посла {type} догађај",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "verified": "Оверен",
     "@verified": {
@@ -1467,33 +416,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "Успешно сте верификовали!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Верификујем други налог",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "Видео позив",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Одреди видљивост историје",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "видљиво свим учесницима",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "видљиво свима",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1502,53 +426,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Чекам да саговорник прихвати захтев…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Чекам да саговорник прихвати емоџије…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Чекам да саговорник прихвати бројеве…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Упозорење!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Послали смо вам е-пошту",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "ко може шта да ради",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Ко може да се придружи групи",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Зашто желите ово да пријавите?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Са овим адресама можете опоравити своју лозинку.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "напишите поруку…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1561,100 +440,6 @@
     "@you": {
         "type": "String",
         "placeholders": {}
-    },
-    "youAreNoLongerParticipatingInThisChat": "Више не учествујете у овом ћаскању",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Забрањено вам је ово ћаскање",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Ваш јавни кључ",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassword": "Ponovite lozinku",
-    "commandHint_cuddle": "Pošalji zagrljaj",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
     },
     "@saveFile": {
         "type": "String",
@@ -1676,436 +461,26 @@
             }
         }
     },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@shareLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "@sendAsText": {
-        "type": "String"
-    },
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
     },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
     },
     "@countVotes": {
         "type": "int",
         "placeholders": {
             "count": {
                 "type": "int"
-            }
-        }
-    },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
             }
         }
     },
@@ -2116,7 +491,6 @@
     "todayAt": "Данас у {time}",
     "yesterdayAt": "Јуче у {time}",
     "aboutBareChatTooltip": "О апликацији BareChat",
-    "aboutHomeserver": "О {homeserver}",
     "accentAppliesToAllScreens": "Акцентна боја се примењује на свим екранима.",
     "accentColorSemanticsLabel": "Акцентна боја {name}",
     "accentColorTitle": "Акцентна боја",
@@ -2124,46 +498,28 @@
     "accentLabel": "Акцент",
     "accentTintsBubblesAndHighlights": "Акцент боји ваше облачиће и истицања.",
     "accentTintsWholeUI": "Акцент боји цео кориснички интерфејс.",
-    "acceptedKeyVerification": "{sender} је прихватио/ла верификацију кључа",
-    "accessAndVisibility": "Приступ и видљивост",
-    "accessAndVisibilityDescription": "Ко може да се придружи овом ћаскању и како се ћаскање може открити.",
     "accessibilityLabel": "Приступачност",
     "addARoom": "Додај собу",
     "addAStickerPackTooltip": "Додај пакет налепница",
     "addAccount": "Додај налог",
-    "addAnswerOption": "Додај опцију одговора",
     "addAnyway": "Ипак додај",
     "addCaptionSpoilerHint": "Додај опис... уокви текст са ||двоструким тракама|| за спојлер",
-    "addChatOrSubSpace": "Додај ћаскање или подпростор",
-    "addLink": "Додај везу",
     "addRoomToSpaceTooltip": "Додај собу у овај простор",
     "addRoomsToSpaceToSeeThemHere": "Додај собе у овај простор да их видиш овде.",
-    "addTag": "Додај ознаку",
-    "addToBundle": "Додај у пакет",
     "addToSpace": "Додај у простор",
     "addViewer": "Додај гледаоца",
     "addedToSpace": "{name} додат/а у простор",
     "addedUser": "Додат/а {userId}",
     "adjustMessageTextSizeTooltip": "Прилагоди величину текста поруке",
-    "adminLevel": "{level} - Администратор",
-    "advancedConfigs": "Напредна подешавања",
-    "advancedConfigurations": "Напредна подешавања",
-    "allDevices": "Сви уређаји",
     "allRoomsAlreadyJoined": "Већ си се придружио/ла свим собама",
-    "allowMultipleAnswers": "Дозволи више одговора",
     "alwaysDarkTheme": "Увек тамна тема",
     "alwaysLightTheme": "Увек светла тема",
-    "answerOption": "Опција одговора",
-    "answersVisible": "Одговори видљиви",
-    "answersWillBeVisibleWhenPollHasEnded": "Одговори ће бити видљиви када анкета заврши",
-    "appDescription": "Комуницирај шифровано преко децентрализоване [matrix] мреже, на лак и приступачан начин за све.",
     "appLockAccountPasswordLabel": "Лозинка налога",
     "appLockBiometricReason": "Откључај BareChat",
     "appLockCheckPinError": "Тренутно није могуће проверити твој ПИН. Покушај поново или додирни „Заборавио/ла си ПИН?“ испод.",
     "appLockChoosePinPrompt": "Изабери ПИН од 4 до 8 цифара",
     "appLockConfirmButton": "Потврди",
     "appLockConfirmPinTitle": "Потврди ПИН",
-    "appLockDescription": "Закључај апликацију кад је не користиш, помоћу ПИН кода",
     "appLockEnterAccountPassword": "Унеси лозинку свог налога",
     "appLockEnterPinPrompt": "Унеси свој ПИН да наставиш",
     "appLockForgotPin": "Заборавио/ла си ПИН?",
@@ -2180,25 +536,19 @@
     "appLockWrongPin": "Погрешан ПИН. Покушај поново.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Подешавања апликације",
-    "appSubtitle": "Безбедна [matrix] комуникација",
     "appVersionLabel": "BareChat в{version}",
     "appVersionTooltip": "Верзија апликације",
-    "appWantsToUseForLogin": "Користи „{server}“ за пријаву",
-    "appWantsToUseForLoginDescription": "Овим дозвољаваш апликацији и веб-сајту да деле информације о теби.",
     "appearanceLabel": "Изглед",
     "applyCropAndSend": "Примени исецање и пошаљи",
     "approve": "Одобри",
-    "archiveRoomDescription": "Ћаскање ће бити премештено у архиву. Остали корисници ће моћи да виде да си напустио/ла ћаскање.",
     "attachmentsReDownloadedExplanation": "Прилози се аутоматски поново преузимају и дешифрују следећи пут када их отвориш — ништа се не губи.",
     "attribution": "Заслуге",
     "autoHideTitleBar": "Аутоматско скривање траке наслова",
     "autoHideTitleBarDescription": "Режим за конвергентни/мобилни Linux — више простора на малим екранима",
     "autoLoadImages": "Аутоматско учитавање слика",
-    "autoplayImages": "Аутоматски пуштај анимиране налепнице и емотиконе",
     "autoplayPlaysMediaWithoutTapping": "Аутоматско пуштање пушта медије без додира.",
     "autoplayStatus": "Аутоматско пуштање: {status}",
     "back": "Назад",
-    "backToMainChat": "Назад на главно ћаскање",
     "backgroundTintSubtitle": "Нијанса позадине",
     "backupActiveTooltip": "Резервна копија је активна",
     "backupAppliesThisAccountNote": "Резервна копија важи само за овај налог — остали налози имају своју сопствену резервну копију.",
@@ -2338,16 +688,9 @@
     "backupWordCount": "{count, plural, one {{count} речи} few {{count} речи} other {{count} речи}}",
     "backupWordsInKeyTooltip": "Речи у твом кључу",
     "backupYourRecoveryKeyTitle": "Твој кључ за опоравак",
-    "banUserDescription": "Корисник ће бити избачен из ћаскања и неће моћи поново да уђе у ћаскање док не буде одбанован.",
-    "baseUrl": "Основна URL адреса",
     "basedOnFluffyChat": "Заснован на FluffyChat",
-    "biometricsDescription": "Са биометријском аутентификацијом можеш откључати апликацију лицем или отиском прста. Могућности зависе од твог уређаја.",
     "block": "Блокирај",
-    "blockListDescription": "Можеш блокирати кориснике који те узнемиравају. Нећеш моћи да примаш поруке или позивнице за собе од корисника на твојој личној листи блокираних.",
-    "blockUsername": "Игнориши корисничко име",
-    "blockedUsers": "Блокирани корисници",
     "blur": "Замућење:",
-    "boldText": "Подебљан текст",
     "bridgeNameBridgedAccount": "{bridge}-премошћен налог",
     "bridgedAccountAddAnywayMessage": "{userId} изгледа као {bridge}-премошћен налог, а не особа. Ипак га додати као гледаоца прича?",
     "bridgedAccountTitle": "Премошћен налог",
@@ -2371,10 +714,7 @@
     "bugReportTitleFieldHint": "Кратак сажетак проблема",
     "bugReportTitleFieldLabel": "Наслов",
     "bugReportVersionAndPlatform": "Верзија апликације {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Ово издање не подржава Firebase cloud messaging.",
-    "bundleName": "Назив пакета",
     "calculatingEllipsis": "Рачунање…",
-    "calculatingFileSize": "Рачунање величине фајла...",
     "callScreenAcceptCall": "Прихвати позив",
     "callScreenCallDuration": "Трајање позива: {duration}",
     "callScreenCallEnded": "Позив завршен",
@@ -2389,40 +729,23 @@
     "callScreenToggleCamera": "Укључи/искључи камеру",
     "calls": "Позиви",
     "cancelCrop": "Откажи исецање",
-    "canceledKeyVerification": "{sender} је отказао/ла верификацију кључа",
-    "cantOpenUri": "Није могуће отворити URI {uri}",
     "change": "Промени",
-    "changeGeneralChatSettings": "Промени општа подешавања ћаскања",
     "changeMedia": "Промени медиј",
     "changeStickerSizeInSettings": "Величину налепница можеш променити у Подешавања → Ћаскање.",
-    "changeTheCanonicalRoomAlias": "Промени главну јавну адресу ћаскања",
-    "changeTheChatPermissions": "Промени дозволе ћаскања",
-    "changeTheDescriptionOfTheGroup": "Промени опис ћаскања",
-    "changeTheVisibilityOfChatHistory": "Промени видљивост историје ћаскања",
     "changeWallpaper": "Промени позадину",
-    "changedTheChatDescription": "{username} је променио/ла опис ћаскања",
-    "changedTheChatName": "{username} је променио/ла назив ћаскања",
-    "changelog": "Дневник измена",
     "changesApplyImmediately": "Измене се примењују одмах.",
     "changesApplyToActiveAccountOnly": "Измене се примењују само на активни налог",
     "chatBackgroundColorSemanticsLabel": "Боја позадине ћаскања {hex}",
     "chatBackgroundColorTooltip": "Позадина ћаскања: #{hex}",
     "chatBackgroundTintExplanation": "Позадина ћаскања боји простор порука иза облачића.",
     "chatBackgroundTitle": "Позадина ћаскања",
-    "chatCanBeDiscoveredViaSearchOnServer": "Ћаскање се може открити преко претраге на {server}",
-    "chatDescription": "Опис ћаскања",
-    "chatDescriptionHasBeenChanged": "Опис ћаскања промењен",
-    "chatListAddAccountsHint": "Додај налоге у Подешавањима",
     "chatListAllCaughtUp": "Све прочитано",
     "chatListAllMarkedAsRead": "Све означено као прочитано",
     "chatListArchivedBadge": "Архивирано",
     "chatListArchivedTooltip": "Ћаскање је архивирано",
     "chatListBrowseRoomsMenuItem": "Прегледај собе",
-    "chatListClearFiltersTooltip": "Обриши филтере",
-    "chatListFavouritesPinnedHint": "Омиљени су закачени на врху",
     "chatListFavouriteTooltip": "Омиљено",
     "chatListHideEmptyLabel": "Сакриј празне",
-    "chatListHideEmptyTooltip": "Сакриј тихе празне просторе",
     "chatListInvitesAttentionHint": "Позивнице захтевају твоју пажњу",
     "chatListInvitesWaitingTooltip": "Собе које чекају твој одговор",
     "chatListJoinRoomButton": "Придружи се соби",
@@ -2432,7 +755,6 @@
     "chatListLastSuccessfulSyncTooltip": "Последња успешна синхронизација",
     "chatListLowPrioritySubtitle": "Сакриј ову собу када је укључено „Сакриј низак приоритет“",
     "chatListManualOrderLabel": "Ручни редослед",
-    "chatListManualOrderTooltip": "Превуци собе да поставиш прилагођени редослед",
     "chatListMarkedUnreadTooltip": "Означено као непрочитано",
     "chatListMentionedTooltip": "Поменут/а си",
     "chatListMentionsHighlightedHint": "Помени су истакнути",
@@ -2473,15 +795,9 @@
     "chatListSyncNowMenuItem": "Синхронизуј сада",
     "chatListTryDifferentSearchHint": "Покушај другачију претрагу или провери своје филтере.",
     "chatListTypeNameHint": "Унеси име или Matrix ИД за претрагу",
-    "chatListUnreadFirstHint": "Прво непрочитано",
-    "chatListUnreadMarkedBelowHint": "Непрочитана ћаскања су означена испод.",
     "chatListUnreadMessagesTooltip": "Непрочитане поруке",
-    "chatListUnreadRoomsCountTooltip": "Број непрочитаних соба",
     "chatListUseMatrixIdDirectly": "Користи овај Matrix ИД директно",
     "chatListYourConversationsTooltip": "Твоји разговори",
-    "chatPermissions": "Дозволе ћаскања",
-    "chatPermissionsDescription": "Одреди који је ниво овлашћења потребан за одређене радње у овом ћаскању. Нивои овлашћења 0, 50 и 100 обично представљају кориснике, модераторе и администраторе, али је могућа било која градација.",
-    "chatSearchedUntil": "Ћаскање претражено до {time}",
     "chatViewAddAnswer": "Додај одговор",
     "chatViewAddAtLeast2Answers": "Додај најмање 2 опције одговора",
     "chatViewAddToFavourites": "Додај у омиљене",
@@ -2495,7 +811,6 @@
     "chatViewCannotBeUndone": "Ово се не може поништити.",
     "chatViewCharacterLimitReached": "Достигнуто је ограничење знакова",
     "chatViewCharsCount": "{count} знакова",
-    "chatViewClearUnreadMarkTooltip": "Уклони ознаку непрочитаног",
     "chatViewCmdAliasDesc": "Направи алијас команде",
     "chatViewCmdBanDesc": "Избаци корисника",
     "chatViewCmdForgetDesc": "Напусти и заборави ову собу",
@@ -2518,9 +833,6 @@
     "chatViewCompactModeOff": "Компактан режим искључен",
     "chatViewCompactModeOn": "Компактан режим укључен",
     "chatViewCompactSpacingItem": "Компактан размак порука",
-    "chatViewCompressAndSend": "Компресуј и пошаљи",
-    "chatViewCompressImagesBody": "Изабрао/ла си {count} слика. Компресија смањује величину фајла ради бржег отпремања — оригинали на твом уређају остају нетакнути.",
-    "chatViewCompressImagesTitle": "Компресовати слике?",
     "chatViewConfigureRoomTooltip": "Подеси ову собу",
     "chatViewContentJsonLabel": "Садржај (JSON објекат)",
     "chatViewContentMustBeJsonObject": "Садржај мора бити JSON објекат",
@@ -2540,7 +852,6 @@
     "chatViewCouldNotExportContact": "Није могуће извести овај контакт",
     "chatViewCouldNotOpenJitsi": "Није могуће отворити Jitsi",
     "chatViewCreatePollTitle": "Направи анкету",
-    "chatViewCryptoNotE2ee": "није шифровано с краја на крај",
     "chatViewCustomStateEventDesc": "Напредна/развојна функција. Шаље сирови Matrix state догађај овој соби — остали клијенти ће га такође примити. Захтева довољан ниво овлашћења у овој соби.",
     "chatViewCustomStateEventSent": "Прилагођени state догађај послат",
     "chatViewCustomStateEventTooltip": "Напредно: пошаљи прилагођени Matrix state догађај овој соби",
@@ -2559,13 +870,11 @@
     "chatViewEditingCaption": "Уређивање описа",
     "chatViewEditingLabel": "Уређивање",
     "chatViewEmptyRoomShapeGroup": "Ова соба има {count, plural, =1{1 члана} other{{count} чланова}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter за слање",
     "chatViewEventCopied": "Догађај копиран",
     "chatViewEventIdCopied": "ИД догађаја копиран",
     "chatViewEventTypeLabel": "Тип догађаја",
     "chatViewEventTypeRequired": "Тип догађаја је обавезан",
-    "chatViewExitSelectionTooltip": "Изађи из избора (Esc)",
     "chatViewExpandHeaderTooltip": "Прошири заглавље (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E за извоз ћаскања",
     "chatViewExportChatItem": "Извези ћаскање",
@@ -2588,12 +897,9 @@
     "chatViewInviteSomeoneToJoin": "Позови некога да се придружи",
     "chatViewInvitedUser": "Позван/а {user}",
     "chatViewJoinedRoom": "Придружен/а {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Придруживање…",
     "chatViewJumpFirstMessageOfDayTooltip": "Додирни да скочиш на прву поруку дана {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Додирни да скочиш на прву данашњу поруку · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Скочи на прво непрочитано · Ctrl+Shift+G следеће непрочитано · Ctrl+Alt+Shift+G претходно непрочитано",
-    "chatViewJumpFirstUnreadTooltip": "Скочи на прво непрочитано (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Скочи на најскорије активну собу · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Скочи на најновије (Ctrl+End)",
     "chatViewKickUserTitle": "Избаци корисника",
     "chatViewKickedUser": "Избачен/а {user}",
@@ -2615,23 +921,16 @@
     "chatViewLabelLiveLocation": "Локација уживо",
     "chatViewLabelStopSharing": "Заустави дељење",
     "chatViewLabelUploadFailed": "Отпремање није успело",
-    "chatViewLastActivityDays": "Последња активност · пре {count, plural, =1{1 дан} other{{count} дана}}",
-    "chatViewLastActivityHours": "Последња активност · пре {count, plural, =1{1 сат} other{{count} сата}}",
-    "chatViewLastActivityJustNow": "Последња активност управо сада",
-    "chatViewLastActivityMinutes": "Последња активност · пре {count, plural, =1{1 мин} other{{count} мин}}",
     "chatViewLatitudeLabel": "Географска ширина",
     "chatViewLeaveRoomTitle": "Напусти собу",
-    "chatViewLeftRoomLabel": "Соба напуштена",
     "chatViewLeftRoomRejoinToSendMessages": "Напустио/ла си ову собу — придружи се поново да шаљеш поруке",
     "chatViewLeftRoomRejoinToSendTooltip": "Напустио/ла си ову собу — придружи се поново да пошаљеш",
-    "chatViewLeftRoomTooltip": "Напустио/ла си ову собу",
     "chatViewLiveLocationDisclosure": "Ово понављано дели твоје тачне координате као обичне поруке у овој соби — видљиво свима овде и сачувано на серверу — док не зауставиш дељење или време не истекне. Отварање подељене позиције касније шаље координате на OpenStreetMap (услугу треће стране) да прикаже мапу.",
     "chatViewLoadEarlier": "Учитај раније",
     "chatViewLoadMoreHistoryTooltip": "Учитај више историје",
     "chatViewLoadingEarlier": "Учитавање ранијег…",
     "chatViewLongitudeLabel": "Географска дужина",
     "chatViewManage": "Управљај",
-    "chatViewManuallyMarkedUnreadTooltip": "Ручно означено као непрочитано · додирни да уклониш",
     "chatViewMarkAllReadTooltip": "Означи све као прочитано",
     "chatViewMarkUnreadCtrlItem": "Означи као непрочитано (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Означено као прочитано",
@@ -2651,8 +950,6 @@
     "chatViewMentionsOnlyItem": "Само помени",
     "chatViewMentionsOnlyOff": "Само помени искључено",
     "chatViewMentionsOnlyOn": "Само помени укључено",
-    "chatViewMentionsSearchLabel": "{count} помена — претражи поруке у којима си поменут/а",
-    "chatViewMentionsSearchTooltip": "Претражи поруке у којима си поменут/а",
     "chatViewMessageBeingSentTooltip": "Твоја порука се шаље",
     "chatViewMessageCopied": "Порука копирана",
     "chatViewMessageLengthTooltip": "Дужина поруке",
@@ -2660,25 +957,16 @@
     "chatViewMessageSent": "Порука послата",
     "chatViewMessageVeryLong": "Порука је веома дугачка",
     "chatViewMessageWillSend": "Порука ће бити послата {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 порука у овој соби} other{{count} порука у овој соби}}",
     "chatViewMessagesLoadAutomatically": "Поруке се аутоматски учитавају док скролујеш",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 порука данас} other{{count} порука данас}} · Упиши поруку, или / за команде",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 порука јуче} other{{count} порука јуче}}",
     "chatViewMostActivePrefix": "Најактивнији: {parts}",
-    "chatViewMostReactionsOn": "· највише на {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 порука} other{{count} порука}}",
     "chatViewMuteItem": "Утишај (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Утишај ову собу",
-    "chatViewMutedLabel": "Утишано — додирни да поништиш",
-    "chatViewMutedTooltip": "Утишано · додирни да поништиш (Ctrl+Shift+M)",
     "chatViewNewBadge": "Ново",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 нова порука} other{{count} нових порука}}",
-    "chatViewNewerRoomHint": "{name} има новију активност · додирни да скочиш · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Најновије (Ctrl+End)",
     "chatViewNewestTooltipBase": "Назад на најновије · Скочи на најновије (Ctrl+End) · Соба: {room}",
     "chatViewNewestTooltipSuffix": " · најновије: {sender}",
     "chatViewNextMatchTooltip": "Следеће подударање",
-    "chatViewNextUnreadTooltip": "Следеће непрочитано (Ctrl+Shift+G)",
     "chatViewNickSet": "Надимак постављен на {nick}",
     "chatViewNoAliasesDefined": "Нема дефинисаних алијаса. Употреба: /alias назив команда",
     "chatViewNoMatches": "Нема подударања",
@@ -2697,8 +985,6 @@
     "chatViewOpenedNewestRoom": "Отворена најновија соба: {name}",
     "chatViewOpenedPrivateChat": "Отворено приватно ћаскање",
     "chatViewOpeningContactCard": "Отварање визиткарте за увоз…",
-    "chatViewOpeningMarksReadTooltip": "Отварање овог ћаскања означава га као прочитано ({count} непрочитано)",
-    "chatViewOrTryRoomDirectory": "Или пробај именик соба",
     "chatViewPeopleInRoomTooltip": "Људи у овој соби",
     "chatViewPermalinkCopied": "Трајна веза копирана",
     "chatViewPhotosCount": "{count, plural, =1{1 фотографија} other{{count} фотографија}}",
@@ -2708,22 +994,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 закачена порука} other{{count} закачених порука}}",
     "chatViewPinnedMessagesTitle": "Закачене поруке",
     "chatViewPreviousMatchTooltip": "Претходно подударање",
-    "chatViewPrivateChatTooltip": "Приватно ћаскање",
     "chatViewProfileItem": "Профил",
     "chatViewQuestionLabel": "Питање",
     "chatViewQuestionRequired": "Питање је обавезно",
     "chatViewQuoteSelectedTooltip": "Цитирај изабрано",
     "chatViewQuoteSet": "Цитат постављен",
     "chatViewReactionsCount": "{count, plural, =1{1 реакција} other{{count} реакција}}",
-    "chatViewReactionsLabel": "{summary} — додирни да скочиш на поруку с највише реакција",
-    "chatViewReactionsTooltip": "Реакције кроз учитану временску линију · додирни да скочиш на поруку с највише реакција",
     "chatViewReadReceiptsOff": "Потврде читања искључене",
     "chatViewReadReceiptsOn": "Потврде читања укључене",
     "chatViewReadUpToHereLabel": "Прочитао/ла си до овде — скочи на прво непрочитано",
     "chatViewReadUpToHereTooltip": "Прочитао/ла си до овде",
     "chatViewRecordingStatus": "Снимање · {label} · отпусти микрофон да пошаљеш",
     "chatViewRecordingVoiceMessageTooltip": "Снимање гласовне поруке",
-    "chatViewRefreshMessagesTooltip": "Освежи поруке (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Придружи се поново соби",
     "chatViewRejoinedRoom": "Поново придружен/а соби",
     "chatViewRejoiningRoomEllipsis": "Поновно придруживање соби…",
@@ -2750,7 +1032,6 @@
     "chatViewRoomPrefixed": "Соба: {name}",
     "chatViewRoomRenamed": "Соба преименована",
     "chatViewRoomSettingsLabel": "Подешавања собе: {name}",
-    "chatViewRoomSettingsTooltip": "Иди на подешавања собе\nИД собе: {roomId}",
     "chatViewRoomTopicLabel": "Тема собе: {topic} — додирни да видиш целу тему",
     "chatViewRoomUnmuted": "Соба поништено утишана",
     "chatViewSaveToContacts": "Сачувај у контакте",
@@ -2759,7 +1040,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 порука заказана за касније слање} other{{count} порука заказано за касније слање}}",
     "chatViewScheduledMessagesTitle": "Заказане поруке",
     "chatViewScrollDownForNewer": "Скролуј надоле за новије поруке",
-    "chatViewScrollNewLoaded": "● {count} нових · {total} учитано",
     "chatViewScrollNewOnly": "● ново",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Претрага обрисана",
@@ -2769,7 +1049,6 @@
     "chatViewSearchMessagesTooltip2": "Тражи поруке",
     "chatViewSearchResultBadge": "Резултат претраге",
     "chatViewSearchThisChatTooltip": "Тражи у овом ћаскању",
-    "chatViewSearchingLabel": "Претраживање",
     "chatViewSearchingLoadedCount": "Претраживање {count} учитаних порука.",
     "chatViewSearchingMatchOf": "Претраживање {index} од {total} подударања",
     "chatViewSelectMessagesTooltip": "Изабери поруке",
@@ -2779,7 +1058,6 @@
     "chatViewSendLaterPickTime": "Пошаљи касније — изабери време",
     "chatViewSendMessageTooltip": "Пошаљи поруку",
     "chatViewSendMessagesTo": "{count, plural, =1{Послати 1 поруку „{name}“?} other{Послати {count} порука „{name}“?}}",
-    "chatViewSendOriginal": "Пошаљи оригинал",
     "chatViewSendingDisabledOffline": "Слање онемогућено · ван мреже",
     "chatViewSendingEllipsis": "Слање…",
     "chatViewSendsAt": "Шаље се {time}",
@@ -2815,7 +1093,6 @@
     "chatViewShortcutPreviousMention": "Претходна порука која те помиње",
     "chatViewShortcutPreviousUnread": "Претходно непрочитано",
     "chatViewShortcutRejoinLeftRoom": "Придружи се поново напуштеној соби",
-    "chatViewShortcutReloadMessages": "Поново учитај поруке",
     "chatViewShortcutReplyNewest": "Одговори на најновију поруку",
     "chatViewShortcutSearchChat": "Тражи у овом ћаскању",
     "chatViewShortcutSelectAll": "Изабери све поруке",
@@ -2831,8 +1108,6 @@
     "chatViewShowUnencryptedWarningItem": "Прикажи упозорење о нешифрованом",
     "chatViewSlashCommandsHint": "Команде са косом цртом: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Команде са косом цртом",
-    "chatViewSomeone": "неко",
-    "chatViewSpaceChatTooltip": "Ово је сопствено ћаскање простора, а не соба члана",
     "chatViewSpacesTooltip": "Простори",
     "chatViewStartGroupVideoCallTitle": "Започети групни видео позив?",
     "chatViewStartVideoCallMessage": "Започети видео позив са члановима собе?",
@@ -2844,18 +1119,14 @@
     "chatViewSyncedJustNow": "Синхронизовано управо сада",
     "chatViewTapToSelectHint": "Додирни поруке да их изабереш. Користи траку алата за радње.",
     "chatViewTapToViewFullTopic": "Додирни да видиш целу тему",
-    "chatViewTimeSinceNewestTooltip": "Време од најновије поруке",
     "chatViewTimestampsAlwaysShown": "Временске ознаке увек приказане",
     "chatViewTimestampsHiddenUntilTapped": "Временске ознаке скривене док се не додирну",
     "chatViewTombstoneFallback": "Ова соба је замењена новом собом.",
     "chatViewTombstoneTooltip": "Ова соба је надограђена на нову верзију",
-    "chatViewTopSendersLabel": "{summary} — додирни да скочиш на најновију поруку од водећег пошиљаоца",
-    "chatViewTopSendersTooltip": "Водећи пошиљаоци међу учитаним порукама · додирни (или Ctrl+Shift+Y) да скочиш на најновију поруку од најактивнијег пошиљаоца",
     "chatViewTopicCopied": "Тема копирана",
     "chatViewTopicUpdated": "Тема ажурирана",
     "chatViewTryFewerWords": "Пробај мање или другачије речи.",
     "chatViewTypeMessageBelowHint": "Упиши поруку испод · Ctrl+F за претрагу",
-    "chatViewTypeMessageOrCommandHint": "Упиши поруку, или / за команде",
     "chatViewTypeMessageTooltip": "Упиши поруку",
     "chatViewTypingEllipsis": "Куцање…",
     "chatViewTypingIndicator": "{names} куца",
@@ -2871,8 +1142,6 @@
     "chatViewUnmuteItem": "Поништи утишавање",
     "chatViewUnpinned": "Откачено",
     "chatViewUnreadCountSuffix": " · {count} непрочитано",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 непрочитана порука} other{{count} непрочитаних порука}} --",
-    "chatViewUnreadFlagCleared": "Ознака непрочитаног уклоњена",
     "chatViewUnreadMatchesHint": "{unread} од {total} подударања су непрочитана · прво непрочитано: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Непрочитане поруке испод",
     "chatViewUnsupportedMessageType": "Неподржан тип поруке",
@@ -2886,13 +1155,11 @@
     "chatViewViewPinnedMessagesTooltip": "Прегледај закачене поруке (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Прегледај изворни код",
     "chatViewVoiceNotSupported": "Гласовно снимање није подржано на овој платформи",
-    "cameraNotSupportedOnThisPlatform": "Камера није подржана на овој платформи",
     "cameraCaptureFailed": "Није могуће отворити камеру",
     "chatViewVoicesCount": "{count, plural, =1{1 гласовна порука} other{{count} гласовних порука}}",
     "chatWallpaperTitle": "Позадина ћаскања",
     "chatViewTranslateFailedMessage": "Није могуће превести ову поруку",
     "chatListMarkAllReadPartialFailure": "Означено као прочитано локално, али {count} соба(е) није могуће ажурирати на серверу — можда ће поново бити приказане као непрочитане",
-    "checkList": "Листа провере",
     "checkingEllipsis": "Провера…",
     "choosePhoto": "Изабери фотографију",
     "chooseVideo": "Изабери видео",
@@ -2910,7 +1177,6 @@
     "clearSavedStickersTooltip": "Обриши сачуване налепнице",
     "clearSearch": "Обриши претрагу",
     "clearedMediaCache": "Обрисано {size} кешираног медија.",
-    "clientWellKnownInformation": "Client-Well-Known информације:",
     "colorAmber": "Ћилибар",
     "colorBlue": "Плава",
     "colorCyan": "Цијан",
@@ -2921,77 +1187,29 @@
     "colorPurple": "Љубичаста",
     "colorRed": "Црвена",
     "colorTeal": "Тил",
-    "commandHint_clearcache": "Обриши кеш",
-    "commandHint_create": "Направи празно групно ћаскање\nКористи --no-encryption да онемогућиш шифровање",
-    "commandHint_discardsession": "Одбаци сесију",
-    "commandHint_dm": "Започни директно ћаскање\nКористи --no-encryption да онемогућиш шифровање",
-    "commandHint_googly": "Пошаљи разрогачене очи",
-    "commandHint_hug": "Пошаљи загрљај",
-    "commandHint_ignore": "Игнориши дати matrix ИД",
-    "commandHint_logout": "Одјави свој тренутни уређај",
-    "commandHint_logoutall": "Одјави све активне уређаје",
-    "commandHint_markasdm": "Означи као собу директне поруке за дати Matrix ИД",
-    "commandHint_markasgroup": "Означи као групу",
-    "commandHint_myroomavatar": "Постави своју слику за ову собу (по mxc-uri)",
-    "commandHint_roomupgrade": "Надогради ову собу на дату верзију собе",
-    "commandHint_sendraw": "Пошаљи сирови json",
-    "commandHint_unignore": "Уклони игнорисање датог matrix ИД-а",
-    "commandInvalid": "Неважећа команда",
-    "commandMissing": "{command} није команда.",
     "compactModeLabel": "Компактан режим",
-    "completedKeyVerification": "{sender} је завршио/ла верификацију кључа",
     "compress": "Компресуј",
-    "confirmEventUnpin": "Да ли си сигуран/на да желиш трајно да откачиш овај догађај?",
-    "confirmMatrixId": "Молимо потврди свој Matrix ИД да би обрисао/ла свој налог.",
-    "contactServerAdmin": "Контактирај администратора сервера",
-    "contactServerSecurity": "Контактирај безбедносни тим сервера",
-    "contentNotificationSettings": "Подешавања обавештења о садржају",
     "continueText": "Настави",
-    "couldNotBeSent": "Није могло бити послато",
     "couldNotPrepareStoryRoom": "Није било могуће припремити твоју собу за приче",
     "couldNotReadSelectedFile": "Није могуће прочитати изабрани фајл",
-    "countChats": "{chats} ћаскања",
-    "countFiles": "{count} фајлова",
-    "countInvited": "{count} позвано",
     "countReplies": "{count, plural, =1{Један одговор} other{{count} одговора}}",
-    "countUnverifiedDevices": "{count} неверификованих уређаја у ћаскању.",
     "countVotes": "{count, plural, =1{Један глас} other{{count} гласова}}",
-    "createGroup": "Направи групу",
-    "createGroupAndInviteUsers": "Направи групу и позови кориснике",
-    "createNewAccount": "Направи нови налог",
-    "createNewAddress": "Направи нову адресу",
-    "createNewChat": "Направи ново ћаскање",
     "createNewRoomInSpaceTooltip": "Направи нову собу у овом простору",
     "createNewSpace": "Нови простор",
-    "createNewTag": "Направи нову ознаку",
-    "createSticker": "Направи налепницу или емотикон",
     "createSubSpaceTooltip": "Направи подпростор",
     "crop": "Исеци",
-    "crossVerifiedDevices": "Унакрсно верификовани уређаји",
-    "crossVerifiedDevicesIfEnabled": "Унакрсно верификовани уређаји, ако је омогућено",
-    "cuddleContent": "{senderName} те грли",
     "custom": "Прилагођено",
-    "customEmojisAndStickers": "Прилагођени емотикони и налепнице",
-    "customEmojisAndStickersBody": "Додај или подели прилагођене емотиконе или налепнице који се могу користити у било ком ћаскању.",
     "customImageSet": "Прилагођени скуп слика",
-    "customReaction": "Прилагођена реакција",
     "darkModeUsesLessLightExplanation": "Тамни режим користи мање светла и штеди батерију.",
-    "databaseMigrationBody": "Молимо сачекај. Ово може потрајати тренутак.",
-    "databaseMigrationTitle": "База података се оптимизује",
     "decline": "Одбиј",
-    "declineInvitation": "Одбиј позивницу",
     "decryptedAttachmentsOnThisDevice": "{size} дешифрованих прилога на овом уређају",
-    "dehydrate": "Извези сесију и обриши уређај",
-    "dehydrateWarning": "Ова радња се не може поништити. Обавезно безбедно сачувај резервни фајл.",
     "deleteFromPack": "Обриши из пакета",
     "deletePackMessage": "Ово уклања „{name}“ и његове налепнице са овог уређаја.",
     "deletePackTitle": "Обрисати пакет?",
     "deletePackTooltip": "Обриши пакет",
-    "deletePushRuleCanNotBeUndone": "Ако обришеш ово подешавање обавештења, ово се не може поништити.",
     "deleteThisEmojiMessage": "Ово га уклања из пакета за све у соби. Неће се поново појавити при будућим синхронизацијама.",
     "deleteThisEmojiTitle": "Обрисати овај емотикон?",
     "desktopSettings": "Подешавања за десктоп",
-    "deviceIdentityKey": "Идентификациони кључ уређаја",
     "devicesAcceptVerificationLabel": "Прихвати верификацију",
     "devicesAccessTokenCopiedMessage": "Приступни токен копиран",
     "devicesAccessTokenUnavailable": "Приступни токен није доступан",
@@ -3136,42 +1354,25 @@
     "devicesWhyVerifyTitle": "Зашто верификовати?",
     "devicesYourAccessTokenTitle": "Твој приступни токен",
     "disableAppLock": "Онемогући закључавање апликације",
-    "disableAppLockAreYouSure": "Да ли си сигуран/на да желиш да онемогућиш закључавање апликације?",
-    "disableBiometrics": "Онемогући биометријску аутентификацију",
-    "disableEncryptionWarning": "Из безбедносних разлога не можеш онемогућити шифровање у ћаскању у коме је оно већ било омогућено.",
-    "discardEdits": "Имаш несачуване измене. Одбацити своје измене?",
     "discardEditsAndSendOriginal": "Одбаци измене и пошаљи оригинал",
     "discover": "Откриј",
-    "displayNavigationRail": "Прикажи навигациону траку на мобилном",
-    "doNotShowAgain": "Не приказуј поново",
-    "doesNotSeemToBeAValidHomeserver": "Не изгледа као компатибилан сервер. Погрешна адреса?",
     "done": "Готово",
     "downloadHistoryEmptyExplanation": "Фајлови које сачуваш из ћаскања (слике, видео снимци, документи) појављују се овде да их касније можеш пронаћи и поново отворити.",
     "downloadingUsesYourDataConnection": "Преузимање користи твоју мрежну везу.",
     "downloads": "Преузимања",
     "draw": "Цртај",
-    "editBundlesForAccount": "Уреди пакете за овај налог",
     "editImage": "Уреди слику",
     "edited": "(уређено)",
     "emojiDeletedFromPack": "Емотикон обрисан из пакета",
     "emojis": "Емотикони",
-    "emoteKeyboardNoRecents": "Недавно коришћени емотикони ће се појавити овде...",
-    "enableBiometrics": "Омогући биометријску аутентификацију",
     "enableStoriesInSettingsToPost": "Омогући приче у Подешавањима да их објављујеш.",
-    "encryptThisChat": "Шифруј ово ћаскање",
     "encryptedMessage": "Шифрована порука",
     "encrypting": "Шифровање",
-    "endPoll": "Заврши анкету",
-    "enterNewChat": "Уђи у ново ћаскање",
-    "eraser": "Гумица",
-    "errorObtainingLocation": "Грешка при добијању локације: {error}",
     "errorWithMessage": "Грешка: {error}",
     "excludeAll": "Искључи све",
     "excludeBridgedAccountTooltip": "Искључи премошћени налог",
     "excludeBridgedAccountsMessage": "{count, plural, =1{Уклонити 1 премошћени/бот налог са листе гледалаца твоје приче? Ово одмах опозива његов приступ.} other{Уклонити {count} премошћена/бот налога са листе гледалаца твоје приче? Ово одмах опозива њихов приступ.}}",
     "excludeBridgedAccountsTitle": "Искључи премошћене налоге",
-    "experimentalVideoCalls": "Експериментални видео позиви",
-    "exportEmotePack": "Извези пакет емотикона као .zip",
     "exportFailedMessage": "Извоз није успео: {error}",
     "exportThemeToFile": "Извези тему у фајл",
     "failedToAddViewer": "Није успело додавање гледаоца",
@@ -3183,9 +1384,6 @@
     "failedToPostStory": "Није успело објављивање приче",
     "failedToRemoveViewer": "Није успело уклањање гледаоца",
     "failedToSetWallpaper": "Није успело постављање позадине: {error}",
-    "federationBaseUrl": "Основна URL адреса федерације",
-    "fileHasBeenSavedAt": "Фајл је сачуван на {path}",
-    "fileIsTooBigForServer": "Није могуће послати! Сервер подржава прилоге само до {max}.",
     "fileNoLongerExistsAtSavedLocation": "Фајл више не постоји на сачуваној локацији",
     "files": "Фајлови",
     "filterBlackAndWhite": "Црно-бело",
@@ -3200,27 +1398,9 @@
     "fontSizeAffectsReadability": "Величина фонта утиче на читљивост на мањим екранима.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Преглед величине фонта приказује поруке.",
-    "foregroundServiceRunning": "Ово обавештење се појављује када услуга у првом плану ради.",
-    "formattedMessages": "Форматиране поруке",
-    "formattedMessagesDescription": "Прикажи богат садржај порука, попут подебљаног текста, помоћу markdown-а.",
-    "forwardCountMessages": "Проследити {count, plural, =1{једну поруку} other{{count} порука}}?",
     "gallery": "Галерија",
-    "generalNotificationSettings": "Општа подешавања обавештења",
-    "generatingThumbnail": "Прављење сличице",
-    "globalChatId": "Глобални ИД ћаскања",
-    "goToSpace": "Иди на простор: {space}",
-    "googlyEyesContent": "{senderName} ти шаље разрогачене очи",
-    "groupCanBeFoundViaSearch": "Група се може пронаћи путем претраге",
-    "groupName": "Назив групе",
-    "hasKnocked": "🚪 {user} је закуцао/ла",
-    "hideInvalidOrUnknownMessageFormats": "Сакриј неважеће или непознате формате порука",
-    "hideRedactedMessages": "Сакриј избрисане поруке",
-    "hideRedactedMessagesBody": "Ако неко избрише поруку, ова порука неће више бити видљива у ћаскању.",
-    "hideRoomsInSpaces": "Сакриј собе које су у простору",
     "highlightColorTooltip": "Боја истицања",
-    "hugContent": "{senderName} те грли",
     "hydrate": "Обнови из резервног фајла",
-    "identityServer": "Сервер идентитета:",
     "imagePreviewCopyUrl": "Копирај URL",
     "imagePreviewFailedToLoad": "Није успело учитавање слике",
     "imagePreviewFailedToSave": "Није успело чување слике: {error}",
@@ -3233,12 +1413,9 @@
     "imagesLoadAsThumbnails": "Слике се учитавају као сличице.",
     "imagesLoadAsThumbnailsForSpeed": "Слике се учитавају као сличице ради брзине.",
     "imagesLoadInFullWhenMessagesArrive": "Слике се учитавају у пуној величини када поруке стигну.",
-    "importEmojis": "Увези емотиконе",
     "importFailedLabel": "Увоз није успео",
     "importFailedMessage": "Увоз није успео: {error}",
     "importFromZip": "Увези из zip-а",
-    "importFromZipFile": "Увези из .zip фајла",
-    "importNow": "Увези сада",
     "importStickerPackTooltip": "Увези пакет налепница (.zip)",
     "importThemeFromFile": "Увези тему из фајла",
     "importZipHint": "Увези .zip PNG/WebP фајлова као пакет налепница.",
@@ -3246,41 +1423,22 @@
     "importedPackCount": "Увезен пакет ({count})",
     "importedStickersIntoPack": "Увезено {count} налепница у „{packName}“",
     "importingStickerPackEllipsis": "Увожење пакета налепница...",
-    "incomingMessages": "Долазне поруке",
-    "initAppError": "Дошло је до грешке при покретању апликације",
-    "interactiveVerification": "Интерактивна верификација",
-    "interactiveVerificationDescription": "Ако сте једно поред другог или комуницирате преко безбедног канала, можете одмах верификовати све уређаје упоређивањем безбедносног броја или емотикона.",
-    "invalidInput": "Неважећи унос!",
-    "invalidServerName": "Неважећи назив сервера",
-    "invalidUrl": "Неважећа URL адреса",
     "invite": "Позови",
-    "inviteGroupChat": "📨 Позивница за групно ћаскање",
-    "inviteOtherUsers": "Позови друге кориснике у ово ћаскање",
-    "isReadyForKeyVerification": "{sender} је спреман/на за верификацију кључа",
-    "italicText": "Курзивни текст",
     "join": "Придружи се",
     "joinAllTooltip": "Придружи се свима",
     "joinFailedMessage": "Придруживање није успело: {error} — ова соба можда је ограничена само на чланове простора.",
-    "joinSpace": "Придружи се простору",
     "joinToChat": "Придружи се ћаскању",
     "joined": "Придружен/а",
     "joinedSomeRoomsFailedMessage": "Придружено {joined} од {total} соба — неке нису успеле",
     "joiningRoomsProgress": "Придруживање {count} соба...",
     "jump": "Скочи",
-    "jumpToLastReadMessage": "Скочи на последњу прочитану поруку",
-    "kickUserDescription": "Корисник је избачен из ћаскања, али није избанован. У јавним ћаскањима, корисник може поново да се придружи у било ком тренутку.",
     "knock": "Закуцај",
     "knocking": "Куцање",
-    "knownSince": "Познат/а од: {date}",
-    "learnMore": "Сазнај више",
-    "leaveEmptyToClearStatus": "Остави празно да обришеш свој статус.",
     "lessMotionInUI": "Мање анимације у интерфејсу",
     "link": "Веза",
     "loadImagesAutomaticallyTooltip": "Аутоматски учитавај слике",
     "loadThemeFromJsonTooltip": "Учитај тему из .json фајла",
     "loadingMessages": "Учитавање порука...",
-    "locationDisabledNotice": "Услуге локације су онемогућене. Молимо омогући их да би могао/ла да делиш своју локацију.",
-    "locationPermissionDeniedNotice": "Дозвола за локацију одбијена. Молимо дозволи је да би могао/ла да делиш своју локацију.",
     "loginAccessTokenLabel": "Приступни токен",
     "loginAdditionalVerificationDescription": "Овај сервер захтева додатни корак ({stage}) за који BareChat нема уграђену форму. Заврши га у свом прегледачу, затим се врати и додирни Настави.",
     "loginAdditionalVerificationTitle": "Потребна је додатна верификација",
@@ -3288,10 +1446,7 @@
     "loginAlreadyHaveAccount": "Већ имаш налог? Пријави се",
     "loginAppBarTitle": "BareChat пријава",
     "loginAppTooltip": "BareChat — апликација за Matrix ћаскање",
-    "loginAskServerAdmin": "Заборавио/ла си лозинку? Питај администратора свог сервера.",
-    "loginCapsLockWarning": "Провери да ли је Caps Lock искључен пре пријаве.",
     "loginCheckEmailForResetLink": "Провери свој имејл за везу за ресетовање, затим се врати овде.",
-    "loginCheckInboxResetLink": "Ако си се регистровао/ла преко имејла, провери свој инбокс за везу за ресетовање.",
     "loginCheckInboxVerifyLink": "Провери свој инбокс и кликни на верификациону везу, затим додирни Региструј се.",
     "loginChooseASessionFile": "Изабери фајл сесије",
     "loginChooseSessionFile": "Изабери фајл сесије",
@@ -3299,7 +1454,6 @@
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Држава",
     "loginCreateAccountButton": "Направи налог",
-    "loginDataStaysOnHomeserver": "Твоји подаци остају на твом серверу.",
     "loginDeviceIdOptionalLabel": "ИД уређаја (опционо)",
     "loginDismissErrorTooltip": "Одбаци грешку",
     "loginDisplayNameHint": "нпр. Марко Марковић",
@@ -3322,13 +1476,9 @@
     "loginForgotPasswordTitle": "Заборављена лозинка?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Сервер",
-    "loginHomeserverHostsAccount": "Твој сервер хостује твој налог — то је твој Matrix сервер.",
     "loginImportButton": "Увези",
     "loginImportSessionFile": "Увези фајл сесије",
-    "loginKeepSessionTooltip": "Задржи своју сесију на овом уређају",
     "loginMatrixIdHint": "@корисник:сервер",
-    "loginMatrixIdTooltip": "Твој Matrix ИД, попут @ана:сервер",
-    "loginNewToMatrix": "Нов/а у Matrix-у? Прво се региструј на свом серверу.",
     "loginNoAccountRegister": "Немаш налог? Региструј се",
     "loginNoLocalStoragePath": "Локална путања складишта није доступна",
     "loginOpenInBrowser": "Отвори у прегледачу",
@@ -3338,16 +1488,12 @@
     "loginPasswordResetHelpTooltip": "Помоћ за ресетовање лозинке",
     "loginPasswordResetSuccess": "Лозинка ресетована. Пријави се новом лозинком.",
     "loginPasswordSentTooltip": "Твоја лозинка се шаље само твом серверу",
-    "loginPasswordStaysDevice": "Твоја лозинка остаје на овом уређају — користи менаџер лозинки ради лакшег коришћења.",
     "loginPasswordsDontMatch": "Лозинке се не подударају",
     "loginPhoneNumberLabel": "Број телефона",
     "loginPhoneSignupLabel": "Региструј се бројем телефона уместо корисничким именом",
-    "loginPressEnterToSignIn": "Притисни Enter да се пријавиш.",
     "loginRegisterUnsupportedStage": "Овом серверу је потребно више информација за регистрацију него што BareChat тренутно подржава.",
-    "loginRegistrationMayBeDisabled": "Регистрација може бити онемогућена на неким серверима.",
     "loginRegistrationTokenLabel": "Регистрациони токен (ако твој сервер захтева)",
     "loginRegistrationTokenRequired": "Овај сервер захтева регистрациони токен — унеси га изнад и покушај поново.",
-    "loginRememberLastServer": "Памтимо последњи сервер који си користио/ла",
     "loginRequestSmsCodeAboveRetry": "Затражи горе SMS верификациони код и покушај поново.",
     "loginRequestSmsCodeFirst": "Прво затражи и унеси SMS верификациони код",
     "loginResendCode": "Пошаљи код поново",
@@ -3355,13 +1501,10 @@
     "loginRestoreSessionTooltip": "Обнови сесију извезену са другог уређаја",
     "loginSendResetEmail": "Пошаљи имејл за ресетовање",
     "loginSendVerificationCode": "Пошаљи верификациони код",
-    "loginServerAddressHint": "Адреса сервера је обично домен, попут matrix.org.",
     "loginServerAddressTooltip": "Адреса твог Matrix сервера",
     "loginServerErrorHint": "Провери адресу сервера и своју лозинку. Проблеми с везом су обично привремени.",
-    "loginServerLabel": "Сервер",
     "loginServerNeedsScheme": "Ово изгледа као сирова адреса, а не назив сервера. Додај http:// или https:// да означиш које мислиш — BareChat неће погађати, јер погрешно погађање може значити тихо небезбедно повезивање.",
     "loginSessionTokenAvailableHint": "Такође се можеш пријавити токеном сесије ако то твој сервер подржава.",
-    "loginSessionTokenStored": "Пријава чува токен сесије на овом уређају.",
     "loginSetNewPassword": "Постави нову лозинку",
     "loginSignInAccountTooltip": "Пријави се на свој налог",
     "loginSignInToBareChat": "Пријави се на BareChat",
@@ -3369,13 +1512,8 @@
     "loginSignInWithSsoHost": "Пријави се путем SSO ({host})",
     "loginSignInWithSsoTooltip": "Пријави се путем SSO",
     "loginSsoOpensInBrowser": "SSO се отвара у твом прегледачу ради аутентификације.",
-    "loginStaySignedIn": "Остани пријављен/а",
-    "loginStaySignedInKeepsSession": "Остани пријављен/а чува твоју сесију да се не би поново пријављивао/ла.",
-    "loginTagline": "Ради са било којим Matrix налогом, безбедно пријављен.",
-    "loginTapServerToFill": "Додирни сервер да га попуниш.",
     "loginUserIdLabel": "Кориснички ИД",
     "loginUsernameFieldLabel": "Корисничко име",
-    "loginUsernameIsMatrixId": "Твоје корисничко име је твој Matrix ИД.",
     "loginUsernameNoSpaces": "Корисничко име не може садржати размаке",
     "loginVerificationCodeLabel": "Верификациони код",
     "loginVerificationNotCompleted": "Верификација није завршена.",
@@ -3383,21 +1521,14 @@
     "loginVerifyEmailAboveRetry": "Унеси и верификуј свој имејл изнад, затим покушај поново.",
     "loginVerifyEmailButton": "Верификуј имејл",
     "loginVerifyingServer": "Верификовање сервера…",
-    "loginWelcomeTooltip": "Добродошао/ла у BareChat",
-    "loginWithMatrixId": "Пријави се Matrix ИД-ом",
     "logs": "Дневници",
     "longPressSavedToRemove": "Дуго притисни сачувану налепницу да је уклониш",
-    "longPressToRecordVoiceMessage": "Дуго притисни да снимиш гласовну поруку.",
     "makeAdmin": "Постави за администратора",
-    "makeAdminDescription": "Када овог корисника поставиш за администратора, можда нећеш моћи да поништиш ово, јер ће он тада имати иста овлашћења као ти.",
     "makeModerator": "Постави за модератора",
-    "manageAccount": "Управљај налогом",
     "manageImportedPacksTooltip": "Управљај увезеним пакетима",
     "manageStickerPacksTitle": "Управљај пакетима налепница",
     "markAsRead": "Означи као прочитано",
     "markAsSuggestedTooltip": "Означи као препоручено",
-    "markAsUnread": "Означи као непрочитано",
-    "matrixId": "Matrix ИД",
     "mediaAndDisplay": "Медиј и приказ",
     "mediaCache": "Кеш медија",
     "mediaCacheKeptUnder400MB": "Аутоматски се одржава испод 400 MB — прилози који су најдавнije отворени бришу се први.",
@@ -3459,46 +1590,22 @@
     "memberListUnignore": "Уклони игнорисање",
     "memberListUserIdCopied": "Кориснички ИД копиран",
     "memberListVerifyDevices": "Верификуј уређаје",
-    "messageCanOnlyBeReadByUser": "Твоја порука је шифрована с краја на крај и може је прочитати само овај корисник:",
-    "messageCanOnlyBeReadByUsers": "Твоја порука је шифрована с краја на крај и могу је прочитати само ови корисници:",
     "messageFontSize": "Величина фонта поруке",
     "messageFontSizeInPixelsTooltip": "Величина фонта поруке у пикселима",
     "messageInfo": "Информације о поруци",
-    "messageNotDecryptable": "Порука се не може дешифровати",
     "messagePreviewLines": "Редови прегледа поруке",
-    "messagesStyle": "Поруке:",
     "mirror": "Огледало",
-    "moderatorLevel": "{level} - Модератор",
     "more": "Више",
-    "moreEvents": "Више догађаја",
     "mute": "Утишај",
     "name": "Име",
     "nameThisStickerPack": "Именуј овај пакет налепница",
-    "newChatRequest": "📩 Захтев за ново ћаскање",
-    "newPassphrase": "Нова фраза",
-    "newPassphraseDescription": "BareChat користи шифровање с краја на крај. Да не би изгубио/ла своје поруке, молимо изабери јаку фразу да заштитиш свој криптографски идентитет и резервну копију шифрованих порука.",
     "newPassword": "Нова лозинка",
-    "newSpaceDescription": "Простори ти омогућавају да консолидујеш своја ћаскања и градиш приватне или јавне заједнице.",
-    "newStickerPack": "Нови пакет налепница",
     "newStory": "Нова прича",
     "noAppAvailableToOpenFile": "Нема доступне апликације за отварање овог фајла",
-    "noBackupWarning": "Упозорење! Без омогућавања резервне копије ћаскања, изгубићеш приступ својим шифрованим порукама. Веома се препоручује да прво омогућиш резервну копију ћаскања пре одјаве.",
-    "noChatDescriptionYet": "Опис ћаскања још није направљен.",
-    "noChatsFoundHere": "Овде још нема пронађених ћаскања. Започни ново ћаскање са неким помоћу дугмета испод. ⤵️",
-    "noContactInformationProvided": "Сервер не пружа никакве важеће контакт информације",
-    "noCurve25519KeyFound": "curve25519 кључ није пронађен",
-    "noDatabaseEncryption": "Шифровање базе података није подржано на овој платформи",
     "noImportableFilesFound": "Фајлови за увоз нису пронађени",
     "noImportedPacksYet": "Још нема увезених пакета.",
-    "noKeyForThisMessage": "Ово се може десити ако је порука послата пре него што си се пријавио/ла на свој налог на овом уређају.\n\nТакође је могуће да је пошиљалац блокирао твој уређај или да је нешто пошло по злу са интернет везом.\n\nМожеш ли да прочиташ поруку на другој сесији? Онда можеш пренети поруку одатле! Иди на Подешавања > Уређаји и провери да су твоји уређаји узајамно верификовани. Када следећи пут отвориш собу, а обе сесије буду у првом плану, кључеви ће се аутоматски пренети.\n\nНе желиш да изгубиш кључеве приликом одјаве или промене уређаја? Провери да ли си омогућио/ла резервну копију ћаскања у подешавањима.",
-    "noKeysTransmitted": "Кључеви нису пренети. Молимо покушај поново.",
-    "noMatrixServer": "{server1} није matrix сервер, користити {server2} уместо тога?",
     "noMessagesYet": "Још нема порука",
-    "noMoreChatsFound": "Нема више пронађених ћаскања...",
-    "noMoreResultsFound": "Нема више пронађених резултата",
-    "noOneCanJoin": "Нико не може да се придружи",
     "noOneCanSeeYourStoryYet": "Нико још не може да види твоју причу. Додај гледаоца испод.",
-    "noOtherDevicesFound": "Други уређаји нису пронађени",
     "noOtherRoomsAvailableToAdd": "Нема других соба доступних за додавање",
     "noProviderSelectedAutoPicked": "Ниједан није изабран — аутоматски изабрано при следећој пријави",
     "noRoomsMatch": "Ниједна соба се не подудара",
@@ -3506,79 +1613,26 @@
     "noStickersFound": "Налепнице нису пронађене",
     "noStickersYetHint": "Још нема налепница — увези пакет налепница или користи бирач емотикона.",
     "noUnifiedPushProviderFound": "UnifiedPush провајдер није пронађен на овом уређају (нпр. ntfy, Gotify).",
-    "noUserKeyFound": "Кориснички кључ није пронађен",
-    "noUsersFoundWithQuery": "Нажалост, ниједан корисник није пронађен са „{query}“. Молимо провери да ли си погрешно нешто откуцао/ла.",
     "noWallpaperUsingBackgroundTint": "Нема позадине — користи се нијанса позадине изнад",
     "notAValidThemeFile": "Није важећи BareChat фајл теме: {message}",
-    "notAnImage": "Није фајл слике.",
     "notJoined": "Није придружено",
-    "notSupportedOnThisDevice": "Није подржано на овом уређају",
-    "nothingFound": "Ништа пронађено...",
-    "noticeChatBackupDeviceVerification": "Напомена: Када повежеш све своје уређаје са резервном копијом ћаскања, они се аутоматски верификују.",
     "notificationRuleCall": "Позив",
-    "notificationRuleCallDescription": "Обавештава корисника о позивима.",
-    "notificationRuleContainsDisplayName": "Садржи приказано име",
-    "notificationRuleContainsDisplayNameDescription": "Обавештава корисника када порука садржи његово приказано име.",
-    "notificationRuleContainsUserName": "Садржи корисничко име",
-    "notificationRuleContainsUserNameDescription": "Обавештава корисника када порука садржи његово корисничко име.",
-    "notificationRuleEncryptedDescription": "Обавештава корисника о порукама у шифрованим собама.",
-    "notificationRuleEncryptedRoomOneToOne": "Шифрована соба један-на-један",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Обавештава корисника о порукама у шифрованим собама један-на-један.",
-    "notificationRuleInviteForMe": "Позивница за мене",
-    "notificationRuleInviteForMeDescription": "Обавештава корисника када буде позван у собу.",
-    "notificationRuleIsRoomMention": "Помен собе",
-    "notificationRuleIsRoomMentionDescription": "Обавештава корисника када постоји помен собе.",
-    "notificationRuleIsUserMention": "Помен корисника",
-    "notificationRuleIsUserMentionDescription": "Обавештава корисника када је директно поменут у поруци.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Обавештава корисника о догађајима Jitsi виџета.",
-    "notificationRuleMaster": "Утишај сва обавештења",
-    "notificationRuleMasterDescription": "Поништава сва остала правила и онемогућава сва обавештења.",
-    "notificationRuleMemberEvent": "Догађај члана",
-    "notificationRuleMemberEventDescription": "Потискује обавештења за догађаје чланства.",
-    "notificationRuleMessage": "Порука",
-    "notificationRuleMessageDescription": "Обавештава корисника о општим порукама.",
-    "notificationRuleReaction": "Реакција",
-    "notificationRuleReactionDescription": "Потискује обавештења за реакције.",
-    "notificationRuleRoomOneToOne": "Соба један-на-један",
-    "notificationRuleRoomOneToOneDescription": "Обавештава корисника о порукама у собама један-на-један.",
-    "notificationRuleRoomServerAcl": "ACL сервера собе",
-    "notificationRuleRoomServerAclDescription": "Потискује обавештења за листе контроле приступа (ACL) сервера собе.",
-    "notificationRuleRoomnotif": "Обавештење собе",
-    "notificationRuleRoomnotifDescription": "Обавештава корисника када порука садржи „@room“.",
-    "notificationRuleServerAcl": "Потисни ACL догађаје сервера",
-    "notificationRuleServerAclDescription": "Потискује обавештења за ACL догађаје сервера.",
-    "notificationRuleSuppressEdits": "Потисни измене",
-    "notificationRuleSuppressEditsDescription": "Потискује обавештења за уређене поруке.",
-    "notificationRuleSuppressNotices": "Потисни аутоматске поруке",
-    "notificationRuleSuppressNoticesDescription": "Потискује обавештења од аутоматизованих клијената попут ботова.",
-    "notificationRuleTombstone": "Надгробни камен",
-    "notificationRuleTombstoneDescription": "Обавештава корисника о порукама о деактивацији собе.",
     "notificationSound": "Звук обавештења",
     "notificationSoundChime": "Звонце",
     "notificationSoundDefault": "Подразумевано",
     "notificationSoundDescription": "Подразумевани звук за целу апликацију — собе могу да га поништe",
     "notificationSoundSilent": "Тихо",
-    "obtainingLocation": "Добијање локације…",
     "oledDarkMode": "OLED тамни режим",
     "oledDarkModeDescription": "Права црна позадина",
     "oledDarkPureBlack": "OLED тамно (чиста црна)",
     "oledUsesPureBlackExplanation": "Користи чисту црну да штеди батерију на OLED екранима.",
-    "oneClientLoggedOut": "Један од твојих клијената је одјављен",
-    "oneOfYourDevicesIsNotVerified": "Један од твојих уређаја није верификован",
     "onlyModsCanManageSpaceRooms": "Само модератори/администратори простора могу овде додавати, уклањати или препоручивати собе.",
     "opacity": "Непрозирност:",
     "open": "Отвори",
     "openFile": "Отвори фајл",
-    "openGallery": "Отвори галерију",
     "openInMaps": "Отвори у Мапама",
-    "openLinkInBrowser": "Отвори везу у прегледачу",
     "openThisRoom": "Отвори ову собу",
     "openThisSubSpace": "Отвори овај подпростор",
-    "optionalMessage": "(Опционо) порука...",
-    "optionalRedactReason": "(Опционо) Разлог за брисање ове поруке...",
-    "otherNotificationSettings": "Остала подешавања обавештења",
-    "otherPartyNotLoggedIn": "Друга страна тренутно није пријављена и стога не може примати поруке!",
     "owner": "Власник",
     "packColonName": "Пакет: {name}",
     "packImportedSuccessfully": "Пакет успешно увезен.",
@@ -3587,108 +1641,60 @@
     "packNameLabel": "Назив пакета",
     "packsHave1To20Stickers": "Пакети имају 1-20 налепница.",
     "packsHaveUpTo20Stickers": "Пакети имају до 20 налепница.",
-    "passphraseLengthRequirement": "Најмање 12 знакова дужине.",
-    "passphraseNumberRequirement": "Садржи један број.",
-    "passphraseSpecialCharactersRequirement": "Садржи специјалне знакове.",
-    "passphraseUpperAndLowerCaseRequirement": "Садржи велика и мала слова.",
-    "passphrasesMatch": "Фразе се подударају",
-    "passwordIsWrong": "Унета лозинка је погрешна",
-    "passwordRecoverySettings": "Подешавања опоравка лозинке",
-    "passwordsDoNotMatch": "Лозинке се не подударају",
     "pause": "Паузирај",
     "personalizeHowBareChatLooks": "Прилагоди изглед BareChat-а.",
     "personalizeYourLook": "Прилагоди свој изглед",
     "pickAccentColorExplanation": "Изабери акцентну боју за облачиће ћаскања и истицања.",
-    "pinMessage": "Закачи у собу",
-    "placeCall": "Позови",
     "platformSettingsTooltip": "Подешавања платформе",
     "play": "Пусти",
     "playMediaAutomaticallyTooltip": "Аутоматски пусти медиј",
-    "playSoundOnNotification": "Пусти звук при обавештењу",
-    "pleaseChooseAStrongPassword": "Молимо изабери јаку лозинку",
     "pleaseChooseImageForWallpaper": "Молимо изабери фајл слике за позадину",
-    "pleaseEnter6Digits": "Молимо унеси 6 цифара да омогућиш закључавање апликације.",
-    "pleaseEnterANumber": "Молимо унеси број већи од 0",
-    "pleaseEnterYourCurrentPassword": "Молимо унеси своју тренутну лозинку",
-    "pleaseFillOut": "Молимо попуни",
-    "pleaseWaitUntilInvited": "Молимо сачекај сада, док те неко из собе не позове.",
-    "pollHasBeenEnded": "Анкета је завршена",
-    "pollQuestion": "Питање анкете",
-    "possibleByYou": "Ово издање је било могуће само захваљујући твојој подршци. BareChat остаје бесплатан, отвореног кода и потпуно вођен заједницом.",
     "postAction": "Објави",
     "powerLevel": "Ниво овлашћења",
     "previewImagesLoadFaster": "Слике прегледа се брже учитавају.",
     "previewLabel": "Преглед",
     "previewMessagesLookLike": "Преглед: овако ће изгледати твоје поруке.",
     "previous": "Претходно",
-    "publicChatAddresses": "Адресе јавног ћаскања",
-    "publicKey": "Јавни кључ: {key}",
-    "publicSpaces": "Јавни простори",
     "pushNotificationsNotAvailable": "Push обавештења нису доступна",
     "pushProvider": "Push провајдер",
     "pushProviderExplanation": "Избор провајдера овде спречава BareChat да касније тихо пређе на другог.",
-    "reactedWith": "{sender} је реаговао/ла са {reaction}",
     "readUpToHere": "прочитано до овде",
     "recentEmojiCleared": "Недавни емотикони обрисани",
     "recentStickersCleared": "Недавне налепнице обрисане",
     "recentStickersPersist": "Недавне налепнице остају сачуване и после поновног покретања.",
     "recentlyUsedCount": "Недавно коришћено ({count})",
     "recentlyUsedStickersTooltip": "Недавно коришћене налепнице",
-    "recordAVideo": "Сними видео",
-    "redactMessageDescription": "Порука ће бити избрисана за све учеснике у овом разговору. Ово се не може поништити.",
-    "redactedBy": "Избрисао/ла {username}",
-    "redactedByBecause": "Избрисао/ла {username} јер: „{reason}“",
     "reduceAnimationsLabel": "Смањи анимације",
     "reducedMotionHelpsSomeUsers": "Смањено кретање помаже неким корисницима.",
     "reducedMotionTurnsOffAnimations": "Смањено кретање искључује анимације.",
     "reloadSpaceRoomsTooltip": "Поново учитај собе простора",
-    "removeAdminRights": "Уклони администраторска права",
     "removeBackgroundsAction": "Уклони позадине",
     "removeBackgroundsAutomaticallyTitle": "Аутоматски уклонити позадине?",
     "removeBackgroundsExplanation": "Учини једнобојне или скоро једнобојне позадине провидним на сликама у овом пакету. Ово најбоље ради за налепнице на једноставној позадини — сложене/фото позадине и слике које су већ провидне остају нетакнуте уместо погађања.",
-    "removeDevicesDescription": "Бићеш одјављен/а са овог уређаја и нећеш више моћи да примаш поруке.",
-    "removeFromBundle": "Уклони из овог пакета",
     "removeFromHistory": "Уклони из историје",
     "removeFromSpace": "Уклони из простора",
     "removeFromSpaceConfirmMessage": "„{name}“ више неће бити део овог простора, али и даље постоји у Свим собама.",
-    "removeFromSpaceDescription": "Ћаскање ће бити уклоњено из простора, али ће и даље бити приказано у твојој листи ћаскања.",
     "removeFromSpaceQuestion": "Уклонити из простора?",
-    "removeModeratorRights": "Уклони модераторска права",
     "removeSavedStickerMessage": "Ово га уклања из твојих сачуваних налепница на овом уређају.",
     "removeSavedStickerTitle": "Уклонити сачувану налепницу?",
-    "removeTag": "Уклони ознаку",
     "removeViewer": "Уклони гледаоца",
     "removeWallpaperLabel": "Уклони позадину",
     "removedFromSpace": "Уклоњено из простора",
-    "reopenChat": "Поново отвори ћаскање",
-    "repeatPassphrase": "Понови фразу",
     "replace": "Замени",
-    "replyInThread": "Одговори у нити",
     "replyToStory": "Одговори на причу",
     "report": "пријави",
     "reportDesktopIssue": "Пријави проблем на десктопу",
-    "reportErrorDescription": "😭 Ох не. Нешто је пошло по злу. Ако желиш, можеш пријавити ову грешку програмерима.",
     "reportIssueDescription": "Опиши проблем — без ограничења дужине",
-    "reportUser": "Пријави корисника",
-    "requestedKeyVerification": "{sender} је затражио/ла верификацију кључа",
     "requiresSpaceMembershipTooltip": "Захтева чланство у простору за придруживање",
     "reset": "Ресетуј",
     "resetAccentColorToDefaultSemantics": "Ресетуј акцентну боју на подразумевану",
-    "resetAccount": "Ресетуј налог",
-    "resetAccountWarning": "Када ресетујеш свој налог, заувек ћеш изгубити приступ својим старим порукама. Сви твоји тренутни уређаји морају бити поново верификовани. Молимо изврши ову радњу само ако немаш друге уређаје за верификацију своје сесије и изгубио/ла си свој кључ за опоравак и фразу!",
     "resetChatBackgroundToDefault": "Ресетуј позадину ћаскања на подразумевану",
-    "resetCryptoIdentity": "Ресетуј криптографски идентитет",
-    "resetPin": "Ресетуј ПИН",
     "resetRecoveryKey": "Ресетуј кључ за опоравак",
     "resetThemeConfirmMessage": "Ресетовати сва подешавања теме на подразумевана?",
     "resetThemeTitle": "Ресетуј тему",
     "resetToDefaultAccentColorTooltip": "Ресетуј на подразумевану акцентну боју",
     "resetToDefaultButton": "Ресетуј на подразумевано",
     "restartToApplyChanges": "Поново покрени BareChat да примениш измене",
-    "restoreBootstrapDevicesDescription": "Молимо изабери један од својих других уређаја, да верификујеш ову сесију:",
-    "restoreBootstrapEmptyDevicesDescription": "Молимо унеси своју фразу или кључ за опоравак да верификујеш овај уређај и добијеш приступ својој резервној копији шифрованих порука.",
-    "restoreCryptoIdentity": "Обнови криптографски идентитет",
-    "restoreSessionBody": "Апликација сада покушава да обнови твоју сесију из резервне копије. Молимо пријави ову грешку програмерима на {url}. Порука грешке је: {error}",
     "resume": "Настави",
     "retry": "Покушај поново",
     "roomCreatedInSpace": "Соба „{name}“ направљена у овом простору",
@@ -3743,7 +1749,6 @@
     "roomDirectoryTitleTooltip": "Пронађене јавне собе",
     "roomDirectoryUpdatedAt": "Ажурирано {hour}:{minute}",
     "roomEmojiFallback": "Емотикон собе",
-    "roomNotificationSettings": "Подешавања обавештења собе",
     "roomSettingsAddATopic": "Додај тему",
     "roomSettingsAddedToSpace": "Додато у „{name}“",
     "roomSettingsAliasCopied": "Алијас копиран",
@@ -3759,8 +1764,6 @@
     "roomSettingsCanonicalAddress": "Канонска адреса",
     "roomSettingsChangeAvatar": "Промени аватар",
     "roomSettingsChangeRoomAvatar": "Промени аватар собе",
-    "roomSettingsChangesApplyOnSave": "Измене имена и теме се примењују када додирнеш Сачувај.",
-    "roomSettingsCharactersLeft": "Преостало знакова",
     "roomSettingsClearAllMessages": "Обриши све поруке",
     "roomSettingsClearEntireRoomMessages": "Обриши поруке целе собе",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Трајно брише сваку поруку коју можеш уклонити, кроз целу историју ове собе, за сваког члана. Не може се поништити.",
@@ -3771,7 +1774,6 @@
     "roomSettingsClearRoomMessages": "Обриши поруке собе",
     "roomSettingsClearingRoomMessages": "Брисање порука собе",
     "roomSettingsCopyInviteLink": "Копирај везу позивнице",
-    "roomSettingsCopyTheRoomAlias": "Копирај алијас собе",
     "roomSettingsCopyTheRoomName": "Копирај назив собе",
     "roomSettingsDefaultSound": "Подразумевани звук",
     "roomSettingsDetails": "Детаљи",
@@ -3791,8 +1793,6 @@
     "roomSettingsFailedToForget": "Није успело заборављање",
     "roomSettingsFailedToResetKeys": "Није успело ресетовање кључева",
     "roomSettingsFailedToSetAvatar": "Није успело постављање аватара",
-    "roomSettingsFailedToSetName": "Није успело постављање назива",
-    "roomSettingsFailedToSetTopic": "Није успело постављање теме",
     "roomSettingsFailedToUpdate": "Ажурирање није успело",
     "roomSettingsFailedToUpdateServerAcl": "Није успело ажурирање ACL сервера",
     "roomSettingsFilteredOfTotalMembers": "{filtered} од {total} чланова",
@@ -3801,7 +1801,6 @@
     "roomSettingsForgetRoomConfirm": "Напустити ову собу и уклонити је са листе? Можеш се поново придружити касније преко позивнице или везе.",
     "roomSettingsForgetRoomConfirmEncrypted": "Напустити ову собу и уклонити је са листе? Можеш се поново придружити касније преко позивнице или везе. Ова соба је шифрована — заборављене поруке можда неће моћи да се обнове.",
     "roomSettingsForgetRoomRemovesFromList": "Заборави собу је уклања са твоје листе; можеш се поново придружити касније.",
-    "roomSettingsGoodNameHelpsFind": "Добар назив помаже људима да пронађу ову собу.",
     "roomSettingsInviteByUserId": "Позови путем корисничког ИД-а",
     "roomSettingsInviteLinkCopied": "Веза позивнице копирана",
     "roomSettingsInviteUsingMatrixId": "Позови користећи Matrix кориснички ИД, попут @ана:example.org.",
@@ -3813,7 +1812,6 @@
     "roomSettingsMembersAreThePeople": "Чланови су људи у овој соби.",
     "roomSettingsMembersUnavailableMessage": "Није могуће учитати листу чланова. Ова соба можда још увек има чланове — покушај поново.",
     "roomSettingsMembersOpenList": "Чланови ({count}) — отвори листу чланова",
-    "roomSettingsMembersSeeThisName": "Чланови виде овај назив у својој листи соба.",
     "roomSettingsMembershipKnocked": "закуцао/ла",
     "roomSettingsMembershipLabel": "Чланство: {status}",
     "roomSettingsMembershipLeft": "напустио/ла",
@@ -3822,10 +1820,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Поруке су шифроване — верификуј сесије за {count} чланова.",
     "roomSettingsModerationToolsInMembersList": "Алати за модерацију се налазе у листи чланова.",
     "roomSettingsNameShownInRoomList": "Назив приказан у твојој листи соба",
-    "roomSettingsNamesShownInRoomList": "Називи су приказани у листи соба",
     "roomSettingsNoAvailableSpaces": "Нема доступних простора — прво направи један, или је ова соба већ у свим твојим просторима.",
     "roomSettingsNoServersBlocked": "Ниједан сервер није блокиран",
-    "roomSettingsNoTopicSetYet": "Тема још није постављена — додај је да опишеш собу.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Ова соба није шифрована — свако може читати поруке.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Подешавања обавештења се чувају на овом уређају.",
     "roomSettingsNotificationsMuted": "Обавештења утишана",
@@ -3838,25 +1834,18 @@
     "roomSettingsPermissionsInThisRoom": "Дозволе у овој соби",
     "roomSettingsPhotosAndVideosShared": "Фотографије и видео снимци подељени у овој соби",
     "roomSettingsRemovesCachedMessages": "Уклања кеширане поруке за ову собу на овом уређају",
-    "roomSettingsRenameToFindEasily": "Преименуј да лакше пронађеш собе.",
     "roomSettingsResetEncryptionKeys": "Ресетуј кључеве за шифровање",
     "roomSettingsResetEncryptionKeysConfirm": "Ротирати кључеве за шифровање ове собе? Старе поруке остају читљиве, али нове користе нове кључеве.",
     "roomSettingsRolesControlWhatMembersCanDo": "Улоге контролишу шта чланови могу да раде.",
-    "roomSettingsRoomAddressOthersCanUse": "Адреса собе коју остали могу користити",
     "roomSettingsRoomIdLabel": "ИД собе: {roomId}",
     "roomSettingsRoomLabel": "Соба",
     "roomSettingsRoomName": "Назив собе",
     "roomSettingsRoomNameLabel": "Назив собе: {name}",
-    "roomSettingsRoomNameSaved": "Назив собе сачуван",
-    "roomSettingsRoomNameTooLong": "Називе соба дуже од 255 знакова сервер може одбити.",
-    "roomSettingsSaveName": "Сачувај назив",
-    "roomSettingsSaveTopic": "Сачувај тему",
     "roomSettingsSearchFindsByNameOrId": "Претрага налази чланове по имену или корисничком ИД-у.",
     "roomSettingsSearchMembers": "Тражи чланове",
     "roomSettingsSearchMembersHint": "Тражи чланове…",
     "roomSettingsServerAcl": "ACL сервера",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 сервер блокиран} other{{count} сервера блокирано}}",
-    "roomSettingsSetATopicToDescribe": "Постави тему да опишеш собу",
     "roomSettingsShareLinkToInvite": "Подели ову везу да позовеш људе у ову собу.",
     "roomSettingsSilenceNotificationsForRoom": "Утишај обавештења за ову собу",
     "roomSettingsTapAvatarToChange": "Додирни аватар да га промениш",
@@ -3865,9 +1854,6 @@
     "roomSettingsTipLongPressAvatar": "Савет: дуго притисни аватар да копираш њихов кориснички ИД.",
     "roomSettingsTitle": "Подешавања собе",
     "roomSettingsTopicLabel": "Тема",
-    "roomSettingsTopicSaved": "Тема сачувана",
-    "roomSettingsTopicTooLong": "Теме дуже од 255 знакова могу бити одбијене.",
-    "roomSettingsTopicsHelpFind": "Теме помажу другима да пронађу собу.",
     "roomSettingsTypeToConfirmPrefix": "Упиши ",
     "roomSettingsTypeToConfirmSuffix": " да потврдиш:",
     "roomSettingsUnblock": "Одблокирај",
@@ -3879,65 +1865,34 @@
     "roomSettingsYourRoleAdmin": "Твоја улога: Администратор\nМожеш модерирати: администраторске контроле",
     "roomSettingsYourRoleMember": "Твоја улога: Члан\nМожеш модерирати: основни приступ",
     "roomSettingsYourRoleModerator": "Твоја улога: Модератор\nМожеш модерирати: модерацију порука",
-    "roomUpgradeDescription": "Ћаскање ће затим бити поново направљено са новом верзијом собе. Сви учесници ће бити обавештени да морају пребацити на ново ћаскање. Више о верзијама соба можеш сазнати на https://spec.matrix.org/latest/rooms/",
     "roomsInThisSpace": "Собе у овом простору",
     "rotate": "Ротирај",
     "rotate90Degrees": "Ротирај 90°",
-    "rotateLeft": "Ротирај лево",
-    "rotateRight": "Ротирај десно",
     "sampleMessage": "Пример поруке",
     "save": "Сачувај",
-    "saveAsFile": "Сачувај као фајл",
-    "saveChanges": "Сачувај измене",
     "saveCurrentThemeToFileTooltip": "Сачувај своју тренутну тему у фајл",
     "saveCurrentThemeToJsonTooltip": "Сачувај тренутну тему у .json фајл",
     "saveFile": "Сачувај фајл",
     "savedCount": "Сачувано ({count})",
     "savedStickersTooltip": "Налепнице које си сачувао/ла за брзу поновну употребу",
-    "scanQrCode": "Скенирај QR код",
-    "screenSharingDetail": "Делиш свој екран у BareChat-у",
-    "screenSharingTitle": "дељење екрана",
     "searchByEmojiOrName": "Тражи по емотикону или имену.",
-    "searchChatsRooms": "Тражи #ћаскања, @кориснике...",
-    "searchForUsers": "Тражи @кориснике...",
-    "searchIn": "Тражи у ћаскању „{chat}“...",
-    "searchMore": "Тражи више...",
-    "searchOrEnterHomeserverAddress": "Тражи или унеси адресу сервера",
     "searchStickersHint": "Тражи налепнице...",
     "select": "Изабери",
     "sendAsIs": "Пошаљи такав какав је",
-    "sendAsText": "Пошаљи као текст",
-    "sendCanceled": "Слање отказано",
     "sendEdited": "Пошаљи уређено",
-    "sendImages": "Пошаљи {count} слику",
     "sendOnEnter": "Пошаљи на Enter",
     "sendReadReceipts": "Шаљи потврде читања",
-    "sendReadReceiptsDescription": "Остали учесници у ћаскању могу видети када прочиташ поруку.",
-    "sendRoomNotifications": "Пошаљи @room обавештења",
     "sendSavedSticker": "Пошаљи сачувану налепницу",
     "sendSticker": "Пошаљи налепницу",
     "sendStickerNamed": "Пошаљи налепницу: {name}",
     "sendTypingNotifications": "Шаљи обавештења о куцању",
-    "sendTypingNotificationsDescription": "Остали учесници у ћаскању могу видети када куцаш нову поруку.",
     "sender": "Пошиљалац",
     "sending": "Слање",
-    "sendingAttachment": "Слање прилога...",
-    "sentVoiceMessage": "🎙️ {duration} - Гласовна порука од {sender}",
-    "serverInformation": "Информације о серверу:",
-    "sessionLostBody": "Твоја сесија је изгубљена. Молимо пријави ову грешку програмерима на {url}. Порука грешке је: {error}",
-    "setChatDescription": "Постави опис ћаскања",
-    "setColorTheme": "Постави тему боја:",
     "setLowPriority": "Постави низак приоритет",
     "setPowerLevel": "Постави ниво овлашћења",
-    "setPowerLevelDescription": "Нивои овлашћења одређују шта члан сме да ради у овој соби и обично се крећу између 0 и 100.",
-    "setUpCryptoIdentity": "Подеси криптографски идентитет",
-    "setWallpaper": "Постави позадину",
     "settingNotSet": "(није постављено)",
     "settingsSpecificToThisDevice": "Подешавања специфична за овај уређај.",
     "settingsStoredPerAccount": "Подешавања се чувају по налогу",
-    "shareInviteLink": "Подели везу позивнице",
-    "shareKeysWith": "Дели кључеве са...",
-    "shareKeysWithDescription": "Којим уређајима треба веровати да могу читати твоје поруке у шифрованим ћаскањима?",
     "shareLocation": "Подели локацију",
     "sharePackTooltip": "Подели пакет",
     "sharePhotoOrVideoToStory": "Подели фотографију или видео у своју причу.",
@@ -3956,37 +1911,22 @@
     "showLinkPreviewsDescription": "Прикажи богате прегледе за везе у порукама",
     "showMore": "Прикажи више",
     "showOrHideVideoPlaybackControls": "Прикажи или сакриј контроле репродукције видеа",
-    "showThumbnailsInTimeline": "Прикажи сличице слика и видео снимака",
     "showingMostRecent24": "Приказано последњих 24",
     "signIn": "Пријави се",
-    "signInGreeting": "Већ имаш налог на Matrix-у? Добродошао/ла назад! Изабери свој сервер и пријави се.",
-    "signUpGreeting": "BareChat је децентрализован! Изабери сервер на коме желиш да направиш свој налог и кренимо!",
-    "signedDevice": "Потписан уређај",
     "skipAll": "Прескочи све",
-    "skipChatBackup": "Прескочи резервну копију ћаскања",
-    "skipChatBackupWarning": "Да ли си сигуран/на? Без омогућавања резервне копије ћаскања, можеш изгубити приступ својим порукама ако промениш уређај.",
     "smallerLargerLabel": "Мање — Више",
     "someChangesRequireRestart": "Неке измене захтевају поновно покретање апликације",
-    "sorryThatsNotPossible": "Жао ми је... то није могуће",
     "sound": "Звук",
     "space": "Простор",
     "spaceAvatarTooltip": "Аватар простора",
     "spaceContents": "Садржај простора",
     "spaceContentsCount": "Садржај простора ({joined}/{total} соба)",
     "spaceIsEmpty": "Овај простор је празан",
-    "spaceIsPublic": "Простор је јаван",
-    "spaceMemberOf": "Члан простора {spaces}",
-    "spaceMemberOfCanKnock": "Члан простора {spaces} може закуцати",
-    "spaceName": "Назив простора",
-    "startPoll": "Покрени анкету",
-    "startedKeyVerification": "{sender} је покренуо/ла верификацију кључа",
     "stateOff": "искључено",
     "stateOn": "укључено",
     "stickerCountLabel": "{count} налепница",
     "stickerLabel": "Налепница",
     "stickerLabelNamed": "Налепница: {name}",
-    "stickerPackName": "Назив пакета налепница",
-    "stickerPackNameAlreadyExists": "Назив пакета налепница већ постоји",
     "stickerPacksLabel": "Пакети налепница",
     "stickerPacksStoredLocally": "Пакети налепница се чувају локално.",
     "stickerSent": "Налепница послата",
@@ -3999,10 +1939,6 @@
     "stickersTitleCount": "Налепнице ({count})",
     "stopViewerFromSeeingStory": "Спречити {name} да види твоју причу? Ово одмах опозива њихов приступ.",
     "storage": "Складиште",
-    "storeInAndroidKeystore": "Сачувај у Android KeyStore",
-    "storeInAppleKeyChain": "Сачувај у Apple KeyChain",
-    "storeRecoveryKeyDescription": "Молимо запиши свој кључ за опоравак да би могао/ла да обновиш своје шифроване поруке и свој криптографски идентитет.",
-    "storeSecurlyOnThisDevice": "Сачувај безбедно на овом уређају",
     "storiesAreTurnedOff": "Приче су искључене",
     "storyPosted": "Прича објављена",
     "storyVisibilityExplanation": "Само људи које изричито додаш овде могу видети твоју причу. Нико се не препоручује аутоматски.",
@@ -4010,18 +1946,9 @@
     "subSpaceCreated": "Подпростор „{name}“ направљен",
     "suggestedByAdminTooltip": "Препоручио администратор простора",
     "support": "Подршка",
-    "supportFluffyChat": "Подржи BareChat",
-    "supportPage": "Страница подршке",
-    "supposedMxid": "Ово би требало да буде {mxid}",
-    "swipeRightToLeftToReply": "Превуци с десна на лево да одговориш",
     "swipeUpToSend": "Превуци нагоре да пошаљеш",
-    "synchronizingPleaseWait": "Синхронизација… Молимо сачекај.",
-    "synchronizingPleaseWaitCounter": " Синхронизација… ({percentage}%)",
     "systemFollowsOSExplanation": "Систем прати твој оперативни систем; измене се примењују тренутно на свим страницама.",
-    "tagName": "Назив ознаке",
-    "takeAPhoto": "Сликај",
     "takePhoto": "Сликај",
-    "theProcessWasCanceled": "Процес је отказан.",
     "themeExportedTo": "Тема извезена у {path}",
     "themeFileLabel": "Фајл теме",
     "themeImported": "Тема увезена",
@@ -4030,8 +1957,6 @@
     "themeSavedAutomatically": "Тема се аутоматски чува.",
     "themeSavedLocally": "Твоја тема је сачувана локално.",
     "themeTitle": "Тема",
-    "thereAreCountUsersBlocked": "Тренутно је {count} корисника блокирано.",
-    "thisDevice": "Овај уређај:",
     "thread": "Нит",
     "threadViewAppBarTitle": "{count, plural, =0{Нит} =1{Нит · 1 одговор} other{Нит · {count} одговора}}",
     "threadViewFailedToSend": "Слање није успело: {error}",
@@ -4044,38 +1969,19 @@
     "tighterSpacingTooltip": "Ужи размак у ћаскању и листи соба",
     "time": "Време",
     "today": "Данас",
-    "tryAgain": "Покушај поново",
     "turnOffMotionEffectsTooltip": "Искључи ефекте покрета",
-    "unableToJoinChat": "Није могуће придружити се ћаскању. Можда је друга страна већ затворила разговор.",
-    "unableToRegisterDeviceForFirebase": "Није могуће регистровати уређај за firebase cloud messaging.",
-    "unbanUserDescription": "Корисник ће поново моћи да уђе у ћаскање ако покуша.",
     "undo": "Поништи",
-    "unencryptedMessage": "Нешифрована порука",
-    "unifiedPushDistributors": "UnifiedPush дистрибутери:",
     "unifiedPushProvider": "UnifiedPush провајдер",
-    "unknownPushRule": "Непознато push правило „{rule}“",
     "unlock": "Откључај",
-    "unlockWithBiometrics": "Откључај биометријском аутентификацијом",
     "unread": "Непрочитано",
-    "unreadChatsInApp": "{appname}: {unread} непрочитаних ћаскања",
     "unreadCountLabel": "{count} непрочитано",
     "unreadMessagesInSpaceTooltip": "Непрочитане поруке у овом простору (укључујући подсобе)",
-    "unsetLowPriority": "Уклони низак приоритет",
-    "unsignedDevice": "Непотписан уређај",
     "unsuggestTooltip": "Уклони препоруку",
-    "unsupportedAndroidVersion": "Неподржана верзија Android-а",
-    "unsupportedAndroidVersionLong": "Ова функција захтева новију верзију Android-а. Молимо провери да ли има ажурирања или подршку за Lineage OS.",
     "unverified": "Неверификовано",
-    "updateInstalled": "🎉 Ажурирање {version} инсталирано!",
     "uploading": "Отпремање",
-    "useAppLock": "Користи закључавање апликације",
-    "useAsEmoji": "Користи као емотикон",
-    "useAsSticker": "Користи као налепницу",
     "useDarkThemeTooltip": "Користи тамну тему",
     "useLightColorsTooltip": "Користи светле боје",
     "user": "Корисник",
-    "userLevel": "{level} - Корисник",
-    "userSettingsAccountIdTooltip": "ИД твог налога",
     "userSettingsAddCustomField": "Додај прилагођено поље",
     "userSettingsAddOrSwitchAccounts": "Додај или промени налоге",
     "userSettingsAppLockDisabledButPinError": "Закључавање апликације онемогућено, али није успело брисање старог ПИН-а: {error}",
@@ -4097,9 +2003,7 @@
     "userSettingsDeletingAccountPermanent": "Брисање твог налога је трајно — потпуно те уклања са сервера, за разлику од одјаве.",
     "userSettingsDisable": "Онемогући",
     "userSettingsDisableAppLockConfirm": "Твој ПИН ће бити уклоњен. Можеш поново подесити закључавање апликације било када.",
-    "userSettingsDisplayNameIsPublic": "Приказано име је јавно.",
     "userSettingsDisplayNameLabel": "Приказано име",
-    "userSettingsDisplayNamePublicInRooms": "Твоје приказано име је јавно у собама.",
     "userSettingsDisplayNameShownToMembers": "Твоје приказано име се приказује члановима собе поред твojих порука.",
     "userSettingsDisplayNameTooLong": "Приказана имена дужа од 30 знакова сервери могу скратити.",
     "userSettingsDisplayNameUpdated": "Приказано име ажурирано",
@@ -4123,7 +2027,6 @@
     "userSettingsLogoutConfirm": "Одјавити се са {account}?\nМожеш се поново пријавити својом лозинком.",
     "userSettingsManageAccountsSessions": "Управљај својим налозима и сесијама.",
     "userSettingsNewPasswordsDontMatch": "Нове лозинке се не подударају",
-    "userSettingsOthersSeeThisName": "Остали виде ово име у собама.",
     "userSettingsPassphrasesDoNotMatch": "Фразе се не подударају",
     "userSettingsPasswordAndAppLockTooltip": "Лозинка и закључавање апликације",
     "userSettingsPasswordChanged": "Лозинка промењена",
@@ -4157,7 +2060,6 @@
     "userSettingsSyncStatusConnecting": "повезивање",
     "userSettingsSyncStatusLabel": "Статус синхронизације: {status}",
     "userSettingsSyncStatusNoBackend": "недоступно — апликацији недостаје изворно језгро",
-    "userSettingsSyncStatusOffline": "ван мреже",
     "userSettingsSyncStatusReady": "спремно",
     "userSettingsSyncStatusTooltip": "Статус твоје везе за синхронизацију",
     "userSettingsTapAvatarToChange": "Додирни аватар да га промениш — приказује се поред твojих порука и у листама чланова собе, макс. 96×96 px.",
@@ -4171,51 +2073,23 @@
     "userSettingsYourDisplayNameHint": "Твоје приказано име",
     "userSettingsYourProfilePicture": "Твоја слика профила",
     "userSettingsYourPublicProfile": "Твој јавни профил",
-    "userSpecificNotificationSettings": "Подешавања обавештења специфична за корисника",
     "users": "Корисници",
-    "usersMustKnock": "Корисници морају закуцати",
     "usingProviderForPush": "Коришћење {provider} за push обавештења",
-    "verifiedDevicesOnly": "Само верификовани уређаји",
-    "verifyOtherDevice": "🔐 Верификуј други уређај",
-    "verifyOtherDeviceDescription": "Када верификујеш други уређај, ти уређаји могу разменити кључеве, повећавајући твоју укупну безбедност. 💪 Када започнеш верификацију, искачући прозор ће се појавити у апликацији на оба уређаја. Тамо ћеш видети низ емотикона или бројева које морате упоредити једни са другима. Најбоље је да имаш оба уређаја при руци пре него што започнеш верификацију. 🤳",
-    "verifyOtherUser": "🔐 Верификуј другог корисника",
-    "verifyOtherUserDescription": "Ако верификујеш другог корисника, можеш бити сигуран/на да заиста знаш коме пишеш. 💪\n\nКада започнеш верификацију, ти и други корисник ћете видети искачући прозор у апликацији. Тамо ћете видети низ емотикона или бројева које морате упоредити једни са другима.\n\nНајбоље је да се сретнете уживо или започнете видео позив. 👭",
     "version": "Верзија",
     "versionWithNumber": "Верзија: {version}",
-    "videoCallsBetaWarning": "Молимо имај у виду да су видео позиви тренутно у бета верзији. Можда неће радити како се очекује или уопште неће радити на свим платформама.",
     "videoReadyToPost": "Видео спреман за објаву",
     "voiceCall": "Гласовни позив",
-    "waitingForKeys": "Чекање кључева... Молимо држи други уређај активним.",
-    "waitingForServer": "Чекање сервера...",
     "wallpaperAppliesImmediately": "Позадина се примењује одмах и остаје постављена после поновног покретања.",
-    "wasDirectChatDisplayName": "Празно ћаскање (било {oldDisplayName})",
     "website": "Веб-сајт",
     "whatsNewDismissTooltip": "Одбаци Шта је ново",
     "whatsNewFeatureCount": "{count, plural, =1{1 нова функција} other{{count} нових функција}}",
     "whatsNewInThisVersion": "Ново у овој верзији",
     "whoCanViewMyStory": "Ко може видети моју причу",
-    "whyIsThisMessageEncrypted": "Зашто је ова порука нечитљива?",
     "windowTheme": "Тема прозора",
     "windowThemeDescription": "Прати боје траке наслова система",
-    "wrongPinEntered": "Унет погрешан ПИН! Покушај поново за {seconds} секунди...",
-    "wrongRecoveryKey": "Жао ми је... ово не изгледа као исправан кључ за опоравак.",
     "yesterday": "Јуче",
-    "youAcceptedTheInvitation": "👍 Прихватио/ла си позивницу",
-    "youAreReadyToStart": "Спреман/на си да почнеш!",
-    "youBannedUser": "Забранио/ла си {user}",
-    "youHaveKnocked": "Закуцао/ла си",
-    "youHaveWithdrawnTheInvitationFor": "Повукао/ла си позивницу за {user}",
-    "youInvitedBy": "📩 Позвао те је {user}",
-    "youInvitedUser": "📩 Позвао/ла си {user}",
-    "youJoinedTheChat": "Придружио/ла си се ћаскању",
-    "youKicked": "👞 Избацио/ла си {user}",
-    "youKickedAndBanned": "🙅 Избацио/ла си и забранио/ла {user}",
-    "youRejectedTheInvitation": "Одбио/ла си позивницу",
-    "youUnbannedUser": "Уклонио/ла си забрану за {user}",
-    "yourGlobalUserIdIs": "Твој глобални кориснички ИД је: ",
     "chatViewWaitingToSend": "Чека се слање…",
     "chatViewWaitingToSendTooltip": "Чекање везе — послаће се аутоматски",
-    "chatViewYourMessageTooltip": "Ово је твоја порука.",
     "chatViewSenderIdCopiedMessage": "ИД пошиљаоца копиран",
     "chatViewRedactedTag": "(избрисано)",
     "chatViewForwardedTooltip": "Ова порука је прослеђена",
@@ -4231,8 +2105,6 @@
     "chatViewLiveLocationBadge": "ЛОКАЦИЈА УЖИВО",
     "chatViewSearchMatchTooltip": "Подударање претраге",
     "chatViewCopyPlainTextTooltip": "Копирај обичан текст",
-    "chatViewReactionsChipsHintTooltip": "Додирни чип да укључиш/искључиш · двоструко додирни облачић да реагујеш",
-    "chatViewReactionsListLabel": "Реакције",
     "chatViewTapReactionToToggleHint": "Додирни реакцију да је укључиш/искључиш",
     "chatViewDoubleTapToReactHint": "Двоструко додирни да реагујеш",
     "chatViewEncryptedTooltip": "Ова порука је шифрована с краја на крај",
@@ -4242,13 +2114,10 @@
     "chatViewSelectedLabel": "Изабрано",
     "chatViewCopyMessageIdAction": "Копирај ИД поруке",
     "chatViewMessageIdCopiedMessage": "ИД поруке копиран",
-    "chatViewCopyPermalinkTooltip": "Копирај трајну везу",
     "chatViewEditedTag": "уређено",
     "chatViewSendStatusTooltip": "Статус слања",
     "chatViewSendingMessageTooltip": "Слање ове поруке...",
     "chatViewSendingLabel": "Слање...",
-    "chatViewSentDeliveredTooltip": "Послато и достављено",
-    "chatViewDeliveredLabel": "Достављено",
     "chatViewSwipeToHideHint": "Превуци да сакријеш",
     "chatViewTapToRetrySendingTooltip": "Додирни да покушаш слање поново",
     "chatViewTapToSelectTextTooltip": "Додирни да изабереш текст",
@@ -4354,7 +2223,6 @@
     "chatViewOpenImageTooltip": "Отвори слику",
     "chatViewQuotedMediaTooltip": "Цитирани медиј",
     "chatViewOriginalMessageTooltip": "Оригинална порука",
-    "chatViewQuotedTextCopiedMessage": "Цитирани текст копиран",
     "chatViewReadByLabel": "Прочитао/ла",
     "chatViewNoReadReceiptsLabel": "Нико још није прочитао ову поруку.",
     "chatViewDeliveredExplanationNote": "Matrix нема посебно стање „достављено“ осим што сервер прихвата поруку (Послато, изнад) — овде се приказују само јавне потврде читања.",
@@ -4385,7 +2253,6 @@
     "chatViewHidePreviewLabel": "Сакриј преглед",
     "chatViewReactPickerTooltip": "Отвара бирач реакција — изабери емотикон да додаш или уклониш реакцију",
     "chatViewCopyReplyTooltip": "Копира ову поруку као цитирани одговор — налепи је у поље за писање да одговориш",
-    "chatListRefreshTooltip": "Освежи",
     "chatListMarkAllReadTooltip": "Означи све као прочитано",
     "chatListSwitchAccountTooltip": "Промени налог",
     "chatListInvitesTooltip": "Позивнице",
@@ -4393,13 +2260,9 @@
     "chatInputEmojiStickersTooltip": "Емотикони и налепнице",
     "chatInputStickersTooltip": "Налепнице",
     "chatInputAttachFileTooltip": "Приложи фајл",
-    "chatInputRecordingReleaseTooltip": "Снимање — отпусти да пошаљеш",
-    "chatInputHoldRecordTooltip": "Држи да снимиш гласовну поруку",
     "chatInputRecordVoiceTooltip": "Сними гласовну поруку",
     "chatInputPasteImageTooltip": "Налепи слику из клипборда",
     "chatViewCopyFilenameTooltip": "Копирај назив фајла",
-    "chatViewCopyMessageLinkTooltip2": "Копирај везу до ове поруке",
-    "chatViewCopyQuotedTextTooltip": "Копирај цитирани текст",
     "settingLabelAllowErase": "Дозволи брисање / без историје",
     "chatViewTickSentLabel": "Послато",
     "chatViewTickDeliveredLabel": "Испоручено другој страни",
@@ -4407,7 +2270,6 @@
     "chatViewDeletedBySenderLabel": "Пошиљалац је ово обрисао код себе",
     "chatViewEditHistoryTitle": "Историја измена",
     "chatViewEditHistoryOriginal": "Оригинал",
-    "chatViewEditHistoryTooltip": "Прикажи раније верзије ове поруке",
     "removeMetadata": "Уклони метаподатке",
     "mediaArchive": "Архива медија",
     "mediaArchiveSize": "{size} послатих и примљених медија трајно је сачувано на овом уређају",

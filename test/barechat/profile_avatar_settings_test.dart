@@ -15,6 +15,7 @@
 // are present, reachable, and their changes persist through AppState.
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/app_settings_page.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -57,17 +58,17 @@ void main() {
       expect(toggle, findsOneWidget);
 
       // Default is false.
-      expect(AppState().boolOf('hideMyAvatar'), isFalse);
+      expect(AppState().boolOf(SettingKeys.hideMyAvatar), isFalse);
 
       // Tap to enable.
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(AppState().boolOf('hideMyAvatar'), isTrue);
+      expect(AppState().boolOf(SettingKeys.hideMyAvatar), isTrue);
 
       // Tap again to disable.
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(AppState().boolOf('hideMyAvatar'), isFalse);
+      expect(AppState().boolOf(SettingKeys.hideMyAvatar), isFalse);
     },
   );
 
@@ -81,15 +82,15 @@ void main() {
       expect(find.text('Chat avatar size'), findsOneWidget);
 
       // Default is 16 (from kSettings definition).
-      expect(AppState().doubleOf('chatAvatarSize'), 16.0);
+      expect(AppState().doubleOf(SettingKeys.chatAvatarSize), 16.0);
 
       // The slider is present.
       final sliderFinder = find.byType(Slider);
       expect(sliderFinder, findsWidgets);
 
       // Change via AppState directly (slider thumb-tap is unreliable in tests).
-      await AppState().setDouble('chatAvatarSize', 24.0);
-      expect(AppState().doubleOf('chatAvatarSize'), 24.0);
+      await AppState().setDouble(SettingKeys.chatAvatarSize, 24.0);
+      expect(AppState().doubleOf(SettingKeys.chatAvatarSize), 24.0);
     },
   );
 }

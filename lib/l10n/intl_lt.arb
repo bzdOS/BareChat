@@ -14,11 +14,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "downloadFile": "Atsisiųsti failą",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "about": "Apie",
     "@about": {
         "type": "String",
@@ -81,7 +76,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "scanQrCode": "Nuskanuokite QR kodą",
     "ok": "OK",
     "@ok": {
         "type": "String",
@@ -98,38 +92,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passwordHasBeenChanged": "Slaptažodis pakeistas",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Įveskite savo slaptažodį",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Įveskite savo vartotojo vardą",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reply": "Atsakyti",
     "@reply": {
         "type": "String",
         "placeholders": {}
     },
-    "blockDevice": "Blokuoti įrenginį",
-    "@blockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "blocked": "Užblokuotas",
     "@blocked": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Pasirinkite saugų slaptažodį",
-    "@chooseAStrongPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -148,7 +117,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "clearArchive": "Išvalyti archyvą",
     "create": "Sukurti",
     "@create": {
         "type": "String",
@@ -159,48 +127,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Nutildyti pokalbį",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Naujas pokalbis",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Nėra leidimo",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Nerasta kambarių…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Pranešimai",
     "@notifications": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "obtainingLocation": "Gaunama vieta…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "Oi! Deja, nustatant tiesioginius pranešimus įvyko klaida.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Oi, kažkas nutiko ne taip…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Atidarykite programėlę, kad perskaityti žinutes",
-    "@openAppToReadMessages": {
         "type": "String",
         "placeholders": {}
     },
@@ -210,43 +138,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "Slapta frazė arba atkūrimo raktas",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordForgotten": "Slaptažodis užmirštas",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Slaptažodžio atkūrimas",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Prisegti",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Pasirinkite slaptą kodą",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Paspauskite nuorodą el. pašte ir tęskite toliau.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Įveskite savo PIN kodą",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Vadovaukitės svetainėje pateiktais nurodymais ir bakstelėkite Toliau.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -265,11 +158,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactMessage": "Pašalinti žinutę",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "Atmesti",
     "@reject": {
         "type": "String",
@@ -277,31 +165,6 @@
     },
     "remove": "Šalinti",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Pašalinti visus kitus įrenginius",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Pašalinti savo avatarą",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Pakeisti kambarį naujesne versija",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Kambarys buvo atnaujintas",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Kambario versija",
-    "@roomVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -315,12 +178,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "repeatPassword": "Pakartokite slaptažodį",
-    "addEmail": "Įtraukti el. paštą",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
     "admin": "Administratorius",
     "@admin": {
         "type": "String",
@@ -328,11 +185,6 @@
     },
     "alias": "pseudonimas",
     "@alias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "anyoneCanJoin": "Bet kas gali prisijungti",
-    "@anyoneCanJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -346,21 +198,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeTheHomeserver": "Pakeisti namų serverį",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Keisti savo stilių",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Keisti grupės pavadinimą",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
     "changeYourAvatar": "Keisti savo avatarą",
     "@changeYourAvatar": {
         "type": "String",
@@ -371,97 +208,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Pokalbio detalės",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Pokalbiai",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_ban": "Užblokuoti vartotoją šiame kambaryje",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Išvalyti laikiną talpyklą",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_discardsession": "Atmesti sesiją",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_html": "Siųsti tekstą HTML formatu",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Pakviesti vartotoją į šitą kambarį",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Prisijungti prie nurodyto kambario",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Pašalinti vartotoja iš šito kambario",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_myroomnick": "Nustatyti savo rodomą vardą šiame kambaryje",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_plain": "Siųsti neformatuotą tekstą",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_send": "Siųsti tekstą",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "Atblokuoti vartotoją šiame kambaryje",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandInvalid": "Neteisinga komanda",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "configureChat": "Konfigūruoti pokalbį",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Nukopijuota į iškarpinę",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Kopijuoti",
     "@copy": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copyToClipboard": "Koipjuoti į iškarpinę",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "currentlyActive": "Šiuo metu aktyvus",
-    "@currentlyActive": {
         "type": "String",
         "placeholders": {}
     },
@@ -480,23 +233,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Tiesioginiai pokalbiai",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encrypted": "Užšifruotas",
     "@encrypted": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptionNotEnabled": "Šifravimas aktyvuotas",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enterAnEmailAddress": "Įveskite el. pašto adresą",
-    "@enterAnEmailAddress": {
         "type": "String",
         "placeholders": {}
     },
@@ -505,38 +243,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Nuo prisijungimo",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Nuo pakvietimo",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Grupė",
     "@group": {
         "type": "String",
         "placeholders": {}
     },
-    "groupIsPublic": "Grupė yra vieša",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "groups": "Grupės",
     "@groups": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsAreForbidden": "Svečiams draudžiama",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Svečiai gali prisijungti",
-    "@guestsCanJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -580,29 +293,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "Redaguoti blokuotus serverius",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "login": "Prisijungti",
     "@login": {
         "type": "String",
         "placeholders": {}
     },
     "sendOnEnter": "Išsiųsti paspaudus Enter",
-    "banFromChat": "Užblokuoti iš pokalbio",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Užblokuotas",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeDeviceName": "Pakeisti įrenginio vardą",
-    "@changeDeviceName": {
         "type": "String",
         "placeholders": {}
     },
@@ -611,58 +309,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_me": "Apibūdinkite save",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "displaynameHasBeenChanged": "Rodomas vardas buvo pakeistas",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Redaguoti rodomą vardą",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Redaguoti kambario pseudonimus",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Redaguoti kambario avatarą",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "Aš paspaudžiau nuorodą",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Neteisinga slaptafrazė arba atkūrimo raktas",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Pakviesti kontaktą",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
     "invited": "Pakviestas",
     "@invited": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invitedUsersOnly": "Tik pakviesti vartotojai",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "isTyping": "rašo…",
-    "@isTyping": {
         "type": "String",
         "placeholders": {}
     },
@@ -671,38 +319,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "kickFromChat": "Išmesti iš pokalbio",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "leftTheChat": "Paliko pokalbį",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Šviesi",
     "@lightTheme": {
         "type": "String",
         "placeholders": {}
     },
-    "loadingPleaseWait": "Kraunama… Prašome palaukti.",
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "loadMore": "Rodyti daugiau…",
     "@loadMore": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Nauja žinutė BareChat'e",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Nauja patvirtinimo užklausa!",
-    "@newVerificationRequest": {
         "type": "String",
         "placeholders": {}
     },
@@ -716,23 +339,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Nėra ryšio su serveriu",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
     "sourceCode": "Programinis kodas",
     "@sourceCode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceIsPublic": "Erdvė yra vieša",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Erdvės pavadinimas",
-    "@spaceName": {
         "type": "String",
         "placeholders": {}
     },
@@ -741,63 +349,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "statusExampleMessage": "Kaip sekasi šiandien?",
-    "@statusExampleMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "submit": "Pateikti",
     "@submit": {
         "type": "String",
         "placeholders": {}
     },
-    "synchronizingPleaseWait": "Sinchronizuojama… Prašome palaukti.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "verifyStart": "Pradėti patvirtinimą",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Jūs sėkmingai patvirtinote!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Patvirtinama kita paskyra",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Pokalbių istorijos matomumas",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Matoma visiems dalyviams",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerAcceptRequest": "Laukiama, kol dalyvis priims užklausą…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Rašyti žinutę…",
-    "@writeAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youAreNoLongerParticipatingInThisChat": "Jūs nebedalyvaujate šiame pokalbyje",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Jums buvo uždrausta dalyvauti šiame pokalbyje",
-    "@youHaveBeenBannedFromThisChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -808,45 +366,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAsText": "Siųsti kaip tekstą",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendAudio": "Siųsti garso įrašą",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Siųsti paveiksliuką",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Sųsti bylą",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Siųsti žinutes",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Siųsti video",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setAsCanonicalAlias": "Nustatyti kaip pagrindinį slapyvardį",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setStatus": "Nustatyti būseną",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "shareLocation": "Bendrinti vietą",
     "@shareLocation": {
         "type": "String",
@@ -854,21 +373,6 @@
     },
     "systemTheme": "Sistema",
     "@systemTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unblockDevice": "Atblokuoti įrenginį",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Nežinomas šifravimo algoritmas",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unmuteChat": "Įjungti pokalbio garsą",
-    "@unmuteChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -888,11 +392,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "yourPublicKey": "Jūsų viešasis raktas",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "account": "Paskyra",
     "@account": {
         "type": "String",
@@ -904,53 +403,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "areGuestsAllowedToJoin": "Ar svečiams leidžiama prisijungti",
-    "@areGuestsAllowedToJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Šifravimas buvo sugadintas",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Palyginkite jaustukus",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Palyginkite skaičius",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontaktas buvo pakviestas į grupę",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Apie turinį pranešta serverio administratoriams",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
     "createNewSpace": "Nauja erdvė",
     "@createNewSpace": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "deactivateAccountWarning": "Tai deaktyvuos jūsų vartotojo paskyrą. Tai negali būti atšaukta! Ar jūs tuo tikri?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Numatytasis teisių lygis",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Šifravimo nebegalėsite išjungti. Ar jūs tuo tikri?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -959,137 +413,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Siųsti žinutę",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tooManyRequestsWarning": "Per daug užklausų. Pabandykite dar kartą vėliau!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Laukiama, kol dalyvis priims jaustukus…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Laukiama, kol dalyvis priims skaičius…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Įspėjimas!",
     "@warning": {
         "type": "String",
         "placeholders": {}
     },
-    "weSentYouAnEmail": "Išsiuntėme jums el. laišką",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Kas gali atlikti kokį veiksmą",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Kam leidžiama prisijungti prie šios grupės",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Kodėl norite apie tai pranešti?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Naudodami šiuos adresus galite atkurti savo slaptažodį.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openGallery": "Atverti galeriją",
-    "unknownDevice": "Nežinomas įrenginys",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "Balso žinutė",
     "@voiceMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Matoma visiems",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Pabandykite išsiųsti dar kartą",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "Vietos leidimas atmestas. Suteikite leidimą kad galėtumėte bendrinti savo vietą.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Šifravimą galite suaktyvinti tik tada, kai kambarys nebebus viešai pasiekiamas.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Nerasta jaustukų. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Atrodo, kad jūsų telefone nėra Google Services. Tai geras sprendimas jūsų privatumui! Norėdami gauti tiesioginius pranešimus BareChat, rekomenduojame naudoti https://microg.org/ arba https://unifiedpush.org/.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Dar nepridėjote slaptažodžio atkūrimo būdo.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oneClientLoggedOut": "Vienas iš jūsų klientų atsijungė",
-    "onlineKeyBackupEnabled": "Internetinė atsarginė raktų kopija įjungta",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Atidarykite kamerą",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBundlesForAccount": "Redaguoti šios paskyros paketus",
-    "addToBundle": "Pridėti prie paketų",
-    "removeFromBundle": "Pašalinkite iš šio paketo",
-    "bundleName": "Paketo vardas",
-    "redactedAnEvent": "{username} pašalino įvykį",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "rejectedTheInvitation": "{username} atmetė kvietimą",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "unbanFromChat": "Atblokuoti pokalbyje",
-    "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -1103,51 +433,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sentAFile": "📁 {username} atsiuntė failą",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} atsiuntė garso įrašą",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} atsiuntė lipduką",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sharedTheLocation": "{username} bendrino savo vietą",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "startedACall": "{senderName} pradėjo skambutį",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "theyDontMatch": "Jie nesutampa",
     "@theyDontMatch": {
         "type": "String",
@@ -1158,332 +443,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "unbannedUser": "{username} atblokavo {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unknownEvent": "Nežinomas įvykis '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "userAndOthersAreTyping": "{username} ir dar {count} kiti rašo…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} ir {username2} rašo…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} rašo…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} išsiuntė {type} įvykį",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "reportUser": "Pranešti apie vartotoją",
-    "reactedWith": "{sender} sureagavo su {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "unsupportedAndroidVersion": "Nepalaikoma Android versija",
-    "acceptedTheInvitation": "👍 {username} priėmė kvietimą",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "activatedEndToEndEncryption": "🔐 {username} aktyvavo visapusį šifravimą",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "answeredTheCall": "{senderName} atsiliepė į skambutį",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "askVerificationRequest": "Priimti šią patvirtinimo užklausą iš {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "badServerLoginTypesException": "Namų serveris palaiko šiuos prisijungimo tipus:\n{serverVersions}\nTačiau ši programa palaiko tik:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "bannedUser": "{username} užblokavo {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} pakeitė istorijos matomumą",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} pakeitė istorijos matomumą į: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_create": "Sukurti tuščią grupinį pokalbį\nNaudokite --no-encryption kad išjungti šifravimą",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_dm": "Pradėti tiesioginį pokalbį\nNaudokite --no-encryption kad išjungti šifravimą",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_myroomavatar": "Nustatyti savo nuotrauką šiame kambaryje (su mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_op": "Nustatyti naudotojo galios lygį (numatytasis: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_react": "Siųsti atsakymą kaip reakciją",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandMissing": "{command} nėra komanda.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "couldNotDecryptMessage": "Nepavyko iššifruoti pranešimo: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "countParticipants": "{count} dalyviai",
     "@countParticipants": {
         "type": "String",
         "placeholders": {
             "count": {
                 "type": "int"
-            }
-        }
-    },
-    "createdTheChat": "💬 {username} sukūrė pokalbį",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "emptyChat": "Tuščias pokalbis",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Jaustukas jau egzistuoja!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Neteisingas jaustuko trumpasis kodas!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Jaustuko trumpasis kodas",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Įgalinti jaustukų paketą visur",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} baigė skambutį",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "errorObtainingLocation": "Klaida nustatant vietą: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "groupWith": "Grupė su {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "hasWithdrawnTheInvitationFor": "{username} atšaukė {targetName} kvietimą",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "inviteContactToGroup": "Pakviesti kontaktą į {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUser": "📩 {username} pakvietė {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "inviteText": "{username} pakvietė jus prisijungti prie BareChat. \n1. Įdiekite BareChat: https://barechat.im \n2. Prisiregistruokite arba prisijunkite \n3. Atidarykite pakvietimo nuorodą: {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "joinedTheChat": "👋 {username} prisijungė prie pokalbio",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
             }
         }
     },
@@ -1499,384 +464,19 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} išmetė ir užblokavo {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "lastActiveAgo": "Paskutinis aktyvumas: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "loadCountMoreParticipants": "Įkelti dar {count} dalyvius",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "logInTo": "Prisijungti prie {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "cantOpenUri": "Nepavyksta atidaryti URI {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatAvatar": "{username} pakeitė pokalbio avatarą",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} pakeitė pokalbių leidimus",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} pakeitė rodomą vardą į: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} pakeitė svečio prieigos taisykles",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} pakeitė svečio prieigos taisykles į: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} pakeitė prisijungimo taisykles",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} pakeitė prisijungimo taisykles į: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} pakeitė savo avatarą",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} pakeitė kambario pseudonimus",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} pakeitė pakvietimo nuorodą",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "Prisegti prie kambario",
-    "confirmEventUnpin": "Ar tikrai norite visam laikui atsegti įvykį?",
     "emojis": "Jaustukai",
-    "placeCall": "Skambinti",
     "voiceCall": "Balso skambutis",
-    "unsupportedAndroidVersionLong": "Šiai funkcijai reikalinga naujesnė Android versija. Patikrinkite, ar nėra naujinimų arba Lineage OS palaikymo.",
-    "videoCallsBetaWarning": "Atminkite, kad vaizdo skambučiai šiuo metu yra beta versijos. Jie gali neveikti taip kaip tikėtasi, arba iš viso neveikti visose platformose.",
-    "experimentalVideoCalls": "Eksperimentiniai vaizdo skambučiai",
-    "youRejectedTheInvitation": "Jūs atmetėte kvietimą",
-    "youJoinedTheChat": "Jūs prisijungėte prie pokalbio",
-    "youAcceptedTheInvitation": "👍 Jūs priėmėte kvietimą",
-    "youBannedUser": "Jūs užblokavote {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "Jūs atšaukėte kvietimą {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 Jus pakvietė {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 Jūs išmetėte {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Pakvietėte {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 Jūs išmetėte ir užblokavote {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "Jūs atblokavote {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "locationDisabledNotice": "Vietos nustatymo paslaugos yra išjungtos. Kad galėtumėte bendrinti savo buvimo vietą, įjunkite jas.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} nėra Matrix serveris, ar vietoj jo naudoti {server2}?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "numUsersTyping": "{count} vartotojai rašo…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "openInMaps": "Atidaryti žemėlapiuose",
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
     },
-    "sentAPicture": "🖼️ {username} atsiuntė nuotrauką",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} atsiuntė vaizdo įrašą",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} išsiuntė skambučio informaciją",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username} paliko pokalbį",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "markAsRead": "Žymėti kaip skaitytą",
-    "askSSSSSign": "Kad galėtumėte prijungti kitą asmenį, įveskite savo saugyklos slaptafrazę arba atkūrimo raktą.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "autoplayImages": "Automatiškai leisti animuotus lipdukus ir jaustukus",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "commandHint_markasdm": "Pažymėti kaip tiesioginio pokalbio kambarį",
-    "dehydrateWarning": "Šio veiksmo negalima atšaukti. Įsitikinkite, kad saugiai saugote atsarginę kopiją.",
-    "commandHint_markasgroup": "Pažymėti kaip grupę",
-    "storeInAppleKeyChain": "Saugoti Apple raktų grandinėje",
     "newSpace": "Nauja erdvė",
     "user": "Vartotojas",
     "custom": "Pasirinktinis",
-    "confirmMatrixId": "Norėdami ištrinti savo paskyrą, patvirtinkite savo Matrix ID.",
-    "supposedMxid": "Tai turėtų būti {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "dehydrate": "Eksportuoti sesiją ir išvalyti įrenginį",
     "hydrate": "Atkurti iš atsarginės kopijos failo",
-    "countFiles": "{count} failai",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "users": "Vartotojai",
-    "storeSecurlyOnThisDevice": "Saugiai laikyti šiame prietaise",
-    "storeInAndroidKeystore": "Saugoti Android raktų saugykloje",
-    "noKeyForThisMessage": "Taip gali atsitikti, jei žinutė buvo išsiųsta prieš prisijungiant prie paskyros šiame prietaise.\n\nTaip pat gali būti, kad siuntėjas užblokavo jūsų prietaisą arba kažkas sutriko su interneto ryšiu.\n\nAr galite perskaityti žinutę kitoje sesijoje? Tada galite perkelti žinutę iš jos! Eikite į Nustatymai > Prietaisai ir įsitikinkite, kad jūsų prietaisai patvirtino vienas kitą. Kai kitą kartą atidarysite kambarį ir abi sesijos bus pirmame plane, raktai bus perduoti automatiškai.\n\nNenorite prarasti raktų atsijungdami arba keisdami įrenginius? Įsitikinkite, kad nustatymuose įjungėte pokalbių atsarginę kopiją.",
-    "foregroundServiceRunning": "Šis pranešimas rodomas, kai veikia pirmojo plano paslauga.",
-    "screenSharingTitle": "ekrano bendrinimas",
-    "whyIsThisMessageEncrypted": "Kodėl ši žinutė neperskaitoma?",
-    "screenSharingDetail": "Bendrinate savo ekraną per FuffyChat",
-    "hugContent": "{senderName} jus apkabina",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_cuddle": "Siųskite glebimą",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "appLockDescription": "Užrakinti programą, kai jos naudojama, nustatant PIN kodą",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "@countReplies": {
         "type": "int",
         "placeholders": {
@@ -1893,257 +493,10 @@
             }
         }
     },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "importFromZipFile": "Importuoti iš .zip failo",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "aboutHomeserver": "Apie {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "exportEmotePack": "Eksportuoti jaustukų paketą kaip .zip",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "googlyEyesContent": "{senderName} siunčia jums išsipūtusias akutes",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "importEmojis": "Importuoti jaustukus",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "notAnImage": "Nėra vaizdo failas.",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "{senderName} jus glėbia",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_roomupgrade": "Atnaujinkite šį kambarį iki nurodytos kambario versijos",
-    "commandHint_hug": "Siųskite apkabinimą",
     "replace": "Pakeisti",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
     "@countVotes": {
         "type": "int",
         "placeholders": {
@@ -2152,69 +505,12 @@
             }
         }
     },
-    "commandHint_googly": "Siųskite išsipūtusias akutes",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "importNow": "Importuoti dabar",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
     "yesterday": "vakar",
     "edited": "(redaguota)",
     "uploading": "Įkeliamas",
     "encrypting": "Šifruojamas",
-    "generatingThumbnail": "Generuojama miniatiūra",
     "sending": "Siunčiama",
     "today": "šiandien",
-    "youAreReadyToStart": "Esate pasirengę pradėti!",
-    "saveAsFile": "Išsaugoti kaip failą",
-    "@saveAsFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unlock": "Atrakinti",
     "@unlock": {
         "type": "String",
@@ -2222,31 +518,6 @@
     },
     "openFile": "Atverti failą",
     "@openFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "resetAccountWarning": "Atkūrus paskyrą, prarasite prieigą prie senų pranešimų visam laikui. Visus šiuo metu naudojamus įrenginius reikės patvirtinti iš naujo. Šį veiksmą atlikite tik tuo atveju, jei nebeliko jokių kitų įrenginių, kuriais būtų galima patvirtinti sesaną, ir praradote atkūrimo raktą bei slaptafrazę!",
-    "@resetAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newPassphraseDescription": "„BareChat“ naudoja visapusišką šifravimą. Kad neprarastumėte savo žinučių, pasirinkite saugią slaptafrazę, kuri apsaugos jūsų kriptografinę tapatybę ir užšifruotą žinučių atsarginę kopiją.",
-    "@newPassphraseDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newPassphrase": "Nauja slaptafrazė",
-    "@newPassphrase": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassphrase": "Pakartokite slaptafrazę",
-    "@repeatPassphrase": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphrasesMatch": "Slaptafrazės sutampa",
-    "@passphrasesMatch": {
         "type": "String",
         "placeholders": {}
     },
@@ -2264,36 +535,20 @@
     "accentLabel": "Akcentas",
     "accentTintsBubblesAndHighlights": "Akcentas nuspalvina jūsų burbulus ir paryškinimus.",
     "accentTintsWholeUI": "Akcentas nuspalvina visą sąsają.",
-    "acceptedKeyVerification": "{sender} priėmė rakto patvirtinimą",
-    "accessAndVisibility": "Prieiga ir matomumas",
-    "accessAndVisibilityDescription": "Kas gali prisijungti prie šio pokalbio ir kaip pokalbį galima rasti.",
     "accessibilityLabel": "Prieinamumas",
     "addARoom": "Pridėti kambarį",
     "addAStickerPackTooltip": "Pridėti lipdukų rinkinį",
-    "addAnswerOption": "Pridėti atsakymo variantą",
     "addAnyway": "Vis tiek pridėti",
     "addCaptionSpoilerHint": "Pridėkite parašą... apjuoskite tekstą ||dviguba juosta|| spoileriui",
-    "addChatOrSubSpace": "Pridėti pokalbį ar pospatį",
-    "addLink": "Pridėti nuorodą",
     "addRoomToSpaceTooltip": "Pridėti kambarį į šią erdvę",
     "addRoomsToSpaceToSeeThemHere": "Pridėkite kambarius į šią erdvę, kad juos čia matytumėte.",
-    "addTag": "Pridėti žymą",
     "addViewer": "Pridėti žiūrovą",
     "addedToSpace": "{name} pridėtas į erdvę",
     "addedUser": "Pridėta {userId}",
     "adjustMessageTextSizeTooltip": "Koreguoti žinutės teksto dydį",
-    "adminLevel": "{level} - Administratorius",
-    "advancedConfigs": "Išplėstiniai nustatymai",
-    "advancedConfigurations": "Išplėstinės konfigūracijos",
-    "allDevices": "Visi įrenginiai",
     "allRoomsAlreadyJoined": "Prie visų kambarių jau prisijungta",
-    "allowMultipleAnswers": "Leisti kelis atsakymus",
     "alwaysDarkTheme": "Visada tamsi tema",
     "alwaysLightTheme": "Visada šviesi tema",
-    "answerOption": "Atsakymo variantas",
-    "answersVisible": "Atsakymai matomi",
-    "answersWillBeVisibleWhenPollHasEnded": "Atsakymai bus matomi, kai apklausa pasibaigs",
-    "appDescription": "Bendraukite šifruotai per decentralizuotą [matrix] tinklą lengvai ir prieinamai visiems.",
     "appLockAccountPasswordLabel": "Paskyros slaptažodis",
     "appLockBiometricReason": "Atrakinti BareChat",
     "appLockCheckPinError": "Šiuo metu nepavyko patikrinti jūsų PIN kodo. Bandykite dar kartą arba paspauskite „Pamiršote PIN?“ žemiau.",
@@ -2316,15 +571,11 @@
     "appLockWrongPin": "Neteisingas PIN kodas. Bandykite dar kartą.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Programos nustatymai",
-    "appSubtitle": "Saugus [matrix] bendravimas",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Programos versija",
-    "appWantsToUseForLogin": "Naudoti „{server}“ prisijungimui",
-    "appWantsToUseForLoginDescription": "Šiuo leidžiate programai ir svetainei dalytis informacija apie jus.",
     "appearanceLabel": "Išvaizda",
     "applyCropAndSend": "Pritaikyti apkirpimą ir siųsti",
     "approve": "Patvirtinti",
-    "archiveRoomDescription": "Pokalbis bus perkeltas į archyvą. Kiti naudotojai matys, kad palikote pokalbį.",
     "attachmentsReDownloadedExplanation": "Priedai kitą kartą juos atidarant automatiškai iš naujo atsiunčiami ir iššifruojami — niekas neprarandama.",
     "attribution": "Atributai",
     "autoHideTitleBar": "Automatiškai slėpti pavadinimo juostą",
@@ -2333,7 +584,6 @@
     "autoplayPlaysMediaWithoutTapping": "Automatinis grojimas paleidžia mediją be palietimo.",
     "autoplayStatus": "Automatinis grojimas: {status}",
     "back": "Atgal",
-    "backToMainChat": "Grįžti į pagrindinį pokalbį",
     "backgroundTintSubtitle": "Fono atspalvis",
     "backupActiveTooltip": "Atsarginė kopija aktyvi",
     "backupAppliesThisAccountNote": "Atsarginė kopija taikoma tik šiai paskyrai — kitos paskyros turi savo atsarginę kopiją.",
@@ -2473,16 +723,9 @@
     "backupWordCount": "{count, plural, one {{count} žodžiai} few {{count} žodžiai} other {{count} žodžiai}}",
     "backupWordsInKeyTooltip": "Žodžiai jūsų rakte",
     "backupYourRecoveryKeyTitle": "Jūsų atkūrimo raktas",
-    "banUserDescription": "Naudotojas bus užblokuotas pokalbyje ir negalės vėl prie jo prisijungti, kol nebus atblokuotas.",
-    "baseUrl": "Bazinis URL",
     "basedOnFluffyChat": "Sukurta remiantis FluffyChat",
-    "biometricsDescription": "Naudodami biometrinį tapatybės nustatymą galite atrakinti programą veidu ar pirštų antspaudu. Galimybės priklauso nuo jūsų įrenginio.",
     "block": "Blokuoti",
-    "blockListDescription": "Galite blokuoti naudotojus, kurie jus trukdo. Negausite jokių žinučių ar kambario kvietimų iš naudotojų, esančių jūsų asmeniniame blokavimo sąraše.",
-    "blockUsername": "Ignoruoti naudotojo vardą",
-    "blockedUsers": "Užblokuoti naudotojai",
     "blur": "Suliejimas:",
-    "boldText": "Paryškintas tekstas",
     "bridgeNameBridgedAccount": "{bridge} sujungta paskyra",
     "bridgedAccountAddAnywayMessage": "{userId} atrodo kaip {bridge} sujungta paskyra, o ne asmuo. Vis tiek pridėti kaip istorijos žiūrovą?",
     "bridgedAccountTitle": "Sujungta paskyra",
@@ -2506,9 +749,7 @@
     "bugReportTitleFieldHint": "Trumpa problemos santrauka",
     "bugReportTitleFieldLabel": "Pavadinimas",
     "bugReportVersionAndPlatform": "Programos versija {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Ši versija nepalaiko „Firebase“ debesijos pranešimų.",
     "calculatingEllipsis": "Skaičiuojama…",
-    "calculatingFileSize": "Skaičiuojamas failo dydis...",
     "callScreenAcceptCall": "Priimti skambutį",
     "callScreenCallDuration": "Skambučio trukmė: {duration}",
     "callScreenCallEnded": "Skambutis baigtas",
@@ -2523,39 +764,23 @@
     "callScreenToggleCamera": "Perjungti kamerą",
     "calls": "Skambučiai",
     "cancelCrop": "Atšaukti apkirpimą",
-    "canceledKeyVerification": "{sender} atšaukė rakto patvirtinimą",
     "change": "Keisti",
-    "changeGeneralChatSettings": "Keisti bendruosius pokalbio nustatymus",
     "changeMedia": "Keisti mediją",
     "changeStickerSizeInSettings": "Lipdukų dydį galite pakeisti Nustatymuose → Pokalbis.",
-    "changeTheCanonicalRoomAlias": "Keisti pagrindinį viešo pokalbio adresą",
-    "changeTheChatPermissions": "Keisti pokalbio teises",
-    "changeTheDescriptionOfTheGroup": "Keisti pokalbio aprašymą",
-    "changeTheVisibilityOfChatHistory": "Keisti pokalbio istorijos matomumą",
     "changeWallpaper": "Keisti foną",
-    "changedTheChatDescription": "{username} pakeitė pokalbio aprašymą",
-    "changedTheChatName": "{username} pakeitė pokalbio pavadinimą",
-    "changelog": "Pakeitimų sąrašas",
     "changesApplyImmediately": "Pakeitimai taikomi iš karto.",
     "changesApplyToActiveAccountOnly": "Pakeitimai taikomi tik aktyviai paskyrai",
     "chatBackgroundColorSemanticsLabel": "Pokalbio fono spalva {hex}",
     "chatBackgroundColorTooltip": "Pokalbio fonas: #{hex}",
     "chatBackgroundTintExplanation": "Pokalbio fonas nuspalvina žinučių sritį už burbulų.",
     "chatBackgroundTitle": "Pokalbio fonas",
-    "chatCanBeDiscoveredViaSearchOnServer": "Pokalbį galima rasti per paiešką {server}",
-    "chatDescription": "Pokalbio aprašymas",
-    "chatDescriptionHasBeenChanged": "Pokalbio aprašymas pakeistas",
-    "chatListAddAccountsHint": "Pridėkite paskyras Nustatymuose",
     "chatListAllCaughtUp": "Viskas peržiūrėta",
     "chatListAllMarkedAsRead": "Viskas pažymėta kaip perskaityta",
     "chatListArchivedBadge": "Archyvuota",
     "chatListArchivedTooltip": "Pokalbis archyvuotas",
     "chatListBrowseRoomsMenuItem": "Naršyti kambarius",
-    "chatListClearFiltersTooltip": "Išvalyti filtrus",
-    "chatListFavouritesPinnedHint": "Mėgstamiausi prisegti viršuje",
     "chatListFavouriteTooltip": "Mėgstamiausias",
     "chatListHideEmptyLabel": "Slėpti tuščius",
-    "chatListHideEmptyTooltip": "Slėpti tylias tuščias erdves",
     "chatListInvitesAttentionHint": "Kvietimams reikia jūsų dėmesio",
     "chatListInvitesWaitingTooltip": "Kambariai, laukiantys jūsų atsakymo",
     "chatListJoinRoomButton": "Prisijungti prie kambario",
@@ -2565,7 +790,6 @@
     "chatListLastSuccessfulSyncTooltip": "Paskutinė sėkminga sinchronizacija",
     "chatListLowPrioritySubtitle": "Slėpti šį kambarį, kai įjungta „Slėpti žemą prioritetą“",
     "chatListManualOrderLabel": "Rankinė tvarka",
-    "chatListManualOrderTooltip": "Vilkite kambarius, kad nustatytumėte savo tvarką",
     "chatListMarkedUnreadTooltip": "Pažymėta kaip neperskaityta",
     "chatListMentionedTooltip": "Jūs buvote paminėti",
     "chatListMentionsHighlightedHint": "Paminėjimai paryškinami",
@@ -2606,15 +830,9 @@
     "chatListSyncNowMenuItem": "Sinchronizuoti dabar",
     "chatListTryDifferentSearchHint": "Pabandykite kitą paiešką arba patikrinkite filtrus.",
     "chatListTypeNameHint": "Įveskite vardą arba Matrix ID, kad ieškotumėte",
-    "chatListUnreadFirstHint": "Pirma neperskaitytos",
-    "chatListUnreadMarkedBelowHint": "Neperskaityti pokalbiai pažymėti žemiau.",
     "chatListUnreadMessagesTooltip": "Neperskaitytos žinutės",
-    "chatListUnreadRoomsCountTooltip": "Neperskaitytų kambarių skaičius",
     "chatListUseMatrixIdDirectly": "Naudoti šį Matrix ID tiesiogiai",
     "chatListYourConversationsTooltip": "Jūsų pokalbiai",
-    "chatPermissions": "Pokalbio teisės",
-    "chatPermissionsDescription": "Nustatykite, koks teisių lygis reikalingas tam tikriems veiksmams šiame pokalbyje. Teisių lygiai 0, 50 ir 100 paprastai atstovauja naudotojams, moderatoriams ir administratoriams, tačiau galima bet kokia gradacija.",
-    "chatSearchedUntil": "Pokalbis ieškotas iki {time}",
     "chatViewAddAnswer": "Pridėti atsakymą",
     "chatViewAddAtLeast2Answers": "Pridėkite bent 2 atsakymo variantus",
     "chatViewAddToFavourites": "Pridėti prie mėgstamiausių",
@@ -2628,7 +846,6 @@
     "chatViewCannotBeUndone": "Šio veiksmo atšaukti negalima.",
     "chatViewCharacterLimitReached": "Pasiektas simbolių limitas",
     "chatViewCharsCount": "{count} simb.",
-    "chatViewClearUnreadMarkTooltip": "Išvalyti neperskaitytos žymą",
     "chatViewCmdAliasDesc": "Sukurti komandos slapyvardį",
     "chatViewCmdBanDesc": "Užblokuoti naudotoją",
     "chatViewCmdForgetDesc": "Palikti ir pamiršti šį kambarį",
@@ -2651,9 +868,6 @@
     "chatViewCompactModeOff": "Kompaktiškas režimas išjungtas",
     "chatViewCompactModeOn": "Kompaktiškas režimas įjungtas",
     "chatViewCompactSpacingItem": "Kompaktiškas žinučių tarpas",
-    "chatViewCompressAndSend": "Suspausti ir siųsti",
-    "chatViewCompressImagesBody": "Pasirinkote {count} paveikslėlius. Suspaudimas sumažina jų failo dydį greitesniam įkėlimui — jūsų įrenginyje esantys originalai lieka nepakeisti.",
-    "chatViewCompressImagesTitle": "Suspausti paveikslėlius?",
     "chatViewConfigureRoomTooltip": "Konfigūruoti šį kambarį",
     "chatViewContentJsonLabel": "Turinys (JSON objektas)",
     "chatViewContentMustBeJsonObject": "Turinys turi būti JSON objektas",
@@ -2673,7 +887,6 @@
     "chatViewCouldNotExportContact": "Nepavyko eksportuoti šio kontakto",
     "chatViewCouldNotOpenJitsi": "Nepavyko atverti Jitsi",
     "chatViewCreatePollTitle": "Kurti apklausą",
-    "chatViewCryptoNotE2ee": "nešifruota ištisiniu būdu",
     "chatViewCustomStateEventDesc": "Išplėstinė / kūrėjo funkcija. Siunčia neapdorotą Matrix būsenos įvykį į šį kambarį — jį gaus ir kiti klientai. Reikalauja pakankamo teisių lygio šiame kambaryje.",
     "chatViewCustomStateEventSent": "Pasirinktinis būsenos įvykis išsiųstas",
     "chatViewCustomStateEventTooltip": "Išplėstinė: siųsti pasirinktinį Matrix būsenos įvykį į šį kambarį",
@@ -2692,13 +905,11 @@
     "chatViewEditingCaption": "Redaguojamas parašas",
     "chatViewEditingLabel": "Redaguojama",
     "chatViewEmptyRoomShapeGroup": "Šiame kambaryje yra {count, plural, =1{1 narys} other{{count} nariai}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter, kad siųstumėte",
     "chatViewEventCopied": "Įvykis nukopijuotas",
     "chatViewEventIdCopied": "Įvykio ID nukopijuotas",
     "chatViewEventTypeLabel": "Įvykio tipas",
     "chatViewEventTypeRequired": "Įvykio tipas privalomas",
-    "chatViewExitSelectionTooltip": "Baigti pasirinkimą (Esc)",
     "chatViewExpandHeaderTooltip": "Išskleisti antraštę (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E, kad eksportuotumėte pokalbį",
     "chatViewExportChatItem": "Eksportuoti pokalbį",
@@ -2721,12 +932,9 @@
     "chatViewInviteSomeoneToJoin": "Pakviesti ką nors prisijungti",
     "chatViewInvitedUser": "Pakviesta {user}",
     "chatViewJoinedRoom": "Prisijungta {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Jungiamasi…",
     "chatViewJumpFirstMessageOfDayTooltip": "Palieskite, kad peršoktumėte prie pirmos {day} žinutės",
     "chatViewJumpFirstMessageTodayTooltip": "Palieskite, kad peršoktumėte prie pirmos šiandienos žinutės · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Šokti prie pirmos neperskaitytos · Ctrl+Shift+G kita neperskaityta · Ctrl+Alt+Shift+G ankstesnė neperskaityta",
-    "chatViewJumpFirstUnreadTooltip": "Šokti prie pirmos neperskaitytos (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Šokti į naujausią aktyvų kambarį · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Šokti prie naujausios (Ctrl+End)",
     "chatViewKickUserTitle": "Pašalinti naudotoją",
     "chatViewKickedUser": "Pašalinta {user}",
@@ -2748,23 +956,16 @@
     "chatViewLabelLiveLocation": "Tiesioginė vietovė",
     "chatViewLabelStopSharing": "Sustabdyti dalijimąsi",
     "chatViewLabelUploadFailed": "Įkelti nepavyko",
-    "chatViewLastActivityDays": "Paskutinis veiksmas · prieš {count, plural, =1{1 dieną} other{{count} dienų}}",
-    "chatViewLastActivityHours": "Paskutinis veiksmas · prieš {count, plural, =1{1 val.} other{{count} val.}}",
-    "chatViewLastActivityJustNow": "Paskutinis veiksmas ką tik",
-    "chatViewLastActivityMinutes": "Paskutinis veiksmas · prieš {count, plural, =1{1 min.} other{{count} min.}}",
     "chatViewLatitudeLabel": "Platuma",
     "chatViewLeaveRoomTitle": "Palikti kambarį",
-    "chatViewLeftRoomLabel": "Paliktas kambarys",
     "chatViewLeftRoomRejoinToSendMessages": "Palikote šį kambarį — prisijunkite iš naujo, kad galėtumėte siųsti žinutes",
     "chatViewLeftRoomRejoinToSendTooltip": "Palikote šį kambarį — prisijunkite iš naujo, kad siųstumėte",
-    "chatViewLeftRoomTooltip": "Palikote šį kambarį",
     "chatViewLiveLocationDisclosure": "Tai kartotinai dalijasi jūsų tiksliomis koordinatėmis kaip įprastomis žinutėmis šiame kambaryje — matomomis visiems čia ir saugomomis pagrindiniame serveryje — kol sustabdysite dalijimąsi arba baigsis trukmė. Vėliau atvėrus bendrintą vietą, koordinatės siunčiamos į OpenStreetMap (trečiosios šalies paslaugą), kad būtų parodytas žemėlapis.",
     "chatViewLoadEarlier": "Įkelti ankstesnes",
     "chatViewLoadMoreHistoryTooltip": "Įkelti daugiau istorijos",
     "chatViewLoadingEarlier": "Įkeliamos ankstesnės…",
     "chatViewLongitudeLabel": "Ilguma",
     "chatViewManage": "Tvarkyti",
-    "chatViewManuallyMarkedUnreadTooltip": "Rankiniu būdu pažymėta neperskaityta · palieskite, kad išvalytumėte",
     "chatViewMarkAllReadTooltip": "Pažymėti visas kaip perskaitytas",
     "chatViewMarkUnreadCtrlItem": "Pažymėti neperskaityta (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Pažymėta kaip perskaityta",
@@ -2784,8 +985,6 @@
     "chatViewMentionsOnlyItem": "Tik paminėjimai",
     "chatViewMentionsOnlyOff": "Tik paminėjimai išjungti",
     "chatViewMentionsOnlyOn": "Tik paminėjimai įjungti",
-    "chatViewMentionsSearchLabel": "{count} paminėjimai — ieškoti žinučių, kuriose paminėti jūs",
-    "chatViewMentionsSearchTooltip": "Ieškoti žinučių, kuriose paminėti jūs",
     "chatViewMessageBeingSentTooltip": "Jūsų žinutė siunčiama",
     "chatViewMessageCopied": "Žinutė nukopijuota",
     "chatViewMessageLengthTooltip": "Žinutės ilgis",
@@ -2793,25 +992,16 @@
     "chatViewMessageSent": "Žinutė išsiųsta",
     "chatViewMessageVeryLong": "Žinutė labai ilga",
     "chatViewMessageWillSend": "Žinutė bus išsiųsta {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 žinutė šiame kambaryje} other{{count} žinučių šiame kambaryje}}",
     "chatViewMessagesLoadAutomatically": "Žinutės įkeliamos automatiškai slenkant",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 žinutė šiandien} other{{count} žinučių šiandien}} · Įveskite žinutę arba / komandoms",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 žinutė vakar} other{{count} žinučių vakar}}",
     "chatViewMostActivePrefix": "Aktyviausi: {parts}",
-    "chatViewMostReactionsOn": "· daugiausiai {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 žin.} other{{count} žin.}}",
     "chatViewMuteItem": "Nutildyti (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Nutildyti šį kambarį",
-    "chatViewMutedLabel": "Nutildyta — palieskite, kad įjungtumėte garsą",
-    "chatViewMutedTooltip": "Nutildyta · palieskite, kad įjungtumėte garsą (Ctrl+Shift+M)",
     "chatViewNewBadge": "Nauja",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 nauja žinutė} other{{count} naujų žinučių}}",
-    "chatViewNewerRoomHint": "{name} turi naujesnę veiklą · palieskite, kad peršoktumėte · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Naujausia (Ctrl+End)",
     "chatViewNewestTooltipBase": "Grįžti prie naujausios · Šokti prie naujausios (Ctrl+End) · Kambarys: {room}",
     "chatViewNewestTooltipSuffix": " · naujausia: {sender}",
     "chatViewNextMatchTooltip": "Kitas atitikmuo",
-    "chatViewNextUnreadTooltip": "Kita neperskaityta (Ctrl+Shift+G)",
     "chatViewNickSet": "Slapyvardis nustatytas į {nick}",
     "chatViewNoAliasesDefined": "Slapyvardžių neapibrėžta. Naudojimas: /alias vardas komanda",
     "chatViewNoMatches": "Atitikmenų nėra",
@@ -2830,8 +1020,6 @@
     "chatViewOpenedNewestRoom": "Atvertas naujausias kambarys: {name}",
     "chatViewOpenedPrivateChat": "Atvertas asmeninis pokalbis",
     "chatViewOpeningContactCard": "Atveriama kontakto kortelė importui…",
-    "chatViewOpeningMarksReadTooltip": "Atvėrus šį pokalbį, jis pažymimas perskaitytu ({count} neperskaityta)",
-    "chatViewOrTryRoomDirectory": "Arba pabandykite kambarių katalogą",
     "chatViewPeopleInRoomTooltip": "Žmonės šiame kambaryje",
     "chatViewPermalinkCopied": "Nuolatinė nuoroda nukopijuota",
     "chatViewPhotosCount": "{count, plural, =1{1 nuotrauka} other{{count} nuotraukų}}",
@@ -2841,22 +1029,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 prisegta žinutė} other{{count} prisegtų žinučių}}",
     "chatViewPinnedMessagesTitle": "Prisegtos žinutės",
     "chatViewPreviousMatchTooltip": "Ankstesnis atitikmuo",
-    "chatViewPrivateChatTooltip": "Asmeninis pokalbis",
     "chatViewProfileItem": "Profilis",
     "chatViewQuestionLabel": "Klausimas",
     "chatViewQuestionRequired": "Klausimas privalomas",
     "chatViewQuoteSelectedTooltip": "Cituoti pažymėtą",
     "chatViewQuoteSet": "Citata nustatyta",
     "chatViewReactionsCount": "{count, plural, =1{1 reakcija} other{{count} reakcijų}}",
-    "chatViewReactionsLabel": "{summary} — palieskite, kad peršoktumėte prie labiausiai reaguotos žinutės",
-    "chatViewReactionsTooltip": "Reakcijos įkeltoje laiko juostoje · palieskite, kad peršoktumėte prie labiausiai reaguotos žinutės",
     "chatViewReadReceiptsOff": "Perskaitymo patvirtinimai išjungti",
     "chatViewReadReceiptsOn": "Perskaitymo patvirtinimai įjungti",
     "chatViewReadUpToHereLabel": "Skaitėte iki čia — šokti prie pirmos neperskaitytos",
     "chatViewReadUpToHereTooltip": "Skaitėte iki čia",
     "chatViewRecordingStatus": "Įrašoma · {label} · atleiskite mikrofoną, kad išsiųstumėte",
     "chatViewRecordingVoiceMessageTooltip": "Įrašomas balso pranešimas",
-    "chatViewRefreshMessagesTooltip": "Atnaujinti žinutes (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Iš naujo prisijungti prie kambario",
     "chatViewRejoinedRoom": "Iš naujo prisijungta prie kambario",
     "chatViewRejoiningRoomEllipsis": "Iš naujo jungiamasi prie kambario…",
@@ -2883,7 +1067,6 @@
     "chatViewRoomPrefixed": "Kambarys: {name}",
     "chatViewRoomRenamed": "Kambario pavadinimas pakeistas",
     "chatViewRoomSettingsLabel": "Kambario nustatymai: {name}",
-    "chatViewRoomSettingsTooltip": "Eiti į kambario nustatymus\nKambario ID: {roomId}",
     "chatViewRoomTopicLabel": "Kambario tema: {topic} — palieskite, kad matytumėte visą temą",
     "chatViewRoomUnmuted": "Kambario garsas įjungtas",
     "chatViewSaveToContacts": "Išsaugoti kontaktuose",
@@ -2892,7 +1075,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 žinutė suplanuota išsiųsti vėliau} other{{count} žinučių suplanuota išsiųsti vėliau}}",
     "chatViewScheduledMessagesTitle": "Suplanuotos žinutės",
     "chatViewScrollDownForNewer": "Slinkite žemyn, kad matytumėte naujesnes žinutes",
-    "chatViewScrollNewLoaded": "● {count} naujų · {total} įkelta",
     "chatViewScrollNewOnly": "● nauja",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Paieška išvalyta",
@@ -2902,7 +1084,6 @@
     "chatViewSearchMessagesTooltip2": "Ieškoti žinučių",
     "chatViewSearchResultBadge": "Paieškos rezultatas",
     "chatViewSearchThisChatTooltip": "Ieškoti šiame pokalbyje",
-    "chatViewSearchingLabel": "Ieškoma",
     "chatViewSearchingLoadedCount": "Ieškoma {count} įkeltose žinutėse.",
     "chatViewSearchingMatchOf": "Ieškoma {index} iš {total} atitikmenų",
     "chatViewSelectMessagesTooltip": "Pažymėti žinutes",
@@ -2912,7 +1093,6 @@
     "chatViewSendLaterPickTime": "Siųsti vėliau — pasirinkite laiką",
     "chatViewSendMessageTooltip": "Siųsti žinutę",
     "chatViewSendMessagesTo": "{count, plural, =1{Siųsti 1 žinutę „{name}“?} other{Siųsti {count} žinučių „{name}“?}}",
-    "chatViewSendOriginal": "Siųsti originalą",
     "chatViewSendingDisabledOffline": "Siuntimas išjungtas · neprisijungta",
     "chatViewSendingEllipsis": "Siunčiama…",
     "chatViewSendsAt": "Siunčiama {time}",
@@ -2948,7 +1128,6 @@
     "chatViewShortcutPreviousMention": "Ankstesnė žinutė, kurioje jūs paminėti",
     "chatViewShortcutPreviousUnread": "Ankstesnė neperskaityta",
     "chatViewShortcutRejoinLeftRoom": "Iš naujo prisijungti prie palikto kambario",
-    "chatViewShortcutReloadMessages": "Iš naujo įkelti žinutes",
     "chatViewShortcutReplyNewest": "Atsakyti į naujausią žinutę",
     "chatViewShortcutSearchChat": "Ieškoti šiame pokalbyje",
     "chatViewShortcutSelectAll": "Pažymėti visas žinutes",
@@ -2964,8 +1143,6 @@
     "chatViewShowUnencryptedWarningItem": "Rodyti nešifruoto pokalbio įspėjimą",
     "chatViewSlashCommandsHint": "Pasvirojo brūkšnio komandos: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Pasvirojo brūkšnio komandos",
-    "chatViewSomeone": "kažkas",
-    "chatViewSpaceChatTooltip": "Tai erdvės pačios pokalbis, o ne narių kambarys",
     "chatViewSpacesTooltip": "Erdvės",
     "chatViewStartGroupVideoCallTitle": "Pradėti grupinį vaizdo skambutį?",
     "chatViewStartVideoCallMessage": "Pradėti vaizdo skambutį su kambario nariais?",
@@ -2977,18 +1154,14 @@
     "chatViewSyncedJustNow": "Sinchronizuota ką tik",
     "chatViewTapToSelectHint": "Palieskite žinutes, kad jas pažymėtumėte. Naudokite įrankių juostą, kad veiktumėte.",
     "chatViewTapToViewFullTopic": "Palieskite, kad matytumėte visą temą",
-    "chatViewTimeSinceNewestTooltip": "Laikas nuo naujausios žinutės",
     "chatViewTimestampsAlwaysShown": "Laiko žymos visada rodomos",
     "chatViewTimestampsHiddenUntilTapped": "Laiko žymos paslėptos, kol nepaliesite",
     "chatViewTombstoneFallback": "Šis kambarys pakeistas nauju kambariu.",
     "chatViewTombstoneTooltip": "Šis kambarys atnaujintas į naują versiją",
-    "chatViewTopSendersLabel": "{summary} — palieskite, kad peršoktumėte prie naujausios žinutės iš aktyviausio siuntėjo",
-    "chatViewTopSendersTooltip": "Aktyviausi siuntėjai tarp įkeltų žinučių · palieskite (arba Ctrl+Shift+Y), kad peršoktumėte prie naujausios žinutės iš aktyviausio siuntėjo",
     "chatViewTopicCopied": "Tema nukopijuota",
     "chatViewTopicUpdated": "Tema atnaujinta",
     "chatViewTryFewerWords": "Pabandykite mažiau ar kitokių žodžių.",
     "chatViewTypeMessageBelowHint": "Įveskite žinutę žemiau · Ctrl+F ieškoti",
-    "chatViewTypeMessageOrCommandHint": "Įveskite žinutę arba / komandoms",
     "chatViewTypeMessageTooltip": "Įveskite žinutę",
     "chatViewTypingEllipsis": "Rašoma…",
     "chatViewTypingIndicator": "{names} rašo",
@@ -3004,8 +1177,6 @@
     "chatViewUnmuteItem": "Įjungti garsą",
     "chatViewUnpinned": "Atsegta",
     "chatViewUnreadCountSuffix": " · {count} neperskaityta",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 neperskaityta žinutė} other{{count} neperskaitytų žinučių}} --",
-    "chatViewUnreadFlagCleared": "Neperskaitytos žymė išvalyta",
     "chatViewUnreadMatchesHint": "{unread} iš {total} atitikmenų neperskaityti · pirmas neperskaitytas: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Neperskaitytos žinutės žemiau",
     "chatViewUnsupportedMessageType": "Nepalaikomas žinutės tipas",
@@ -3019,13 +1190,11 @@
     "chatViewViewPinnedMessagesTooltip": "Peržiūrėti prisegtas žinutes (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Peržiūrėti šaltinį",
     "chatViewVoiceNotSupported": "Balso įrašymas nepalaikomas šioje platformoje",
-    "cameraNotSupportedOnThisPlatform": "Kamera nepalaikoma šioje platformoje",
     "cameraCaptureFailed": "Nepavyko atverti kameros",
     "chatViewVoicesCount": "{count, plural, =1{1 balso žinutė} other{{count} balso žinučių}}",
     "chatWallpaperTitle": "Pokalbio fonas",
     "chatViewTranslateFailedMessage": "Nepavyko išversti šios žinutės",
     "chatListMarkAllReadPartialFailure": "Vietoje pažymėta perskaityta, bet {count} kambario(-ių) nepavyko atnaujinti serveryje — jie gali vėl rodytis kaip neperskaityti",
-    "checkList": "Kontrolinis sąrašas",
     "checkingEllipsis": "Tikrinama…",
     "choosePhoto": "Pasirinkti nuotrauką",
     "chooseVideo": "Pasirinkti vaizdo įrašą",
@@ -3043,7 +1212,6 @@
     "clearSavedStickersTooltip": "Išvalyti išsaugotus lipdukus",
     "clearSearch": "Išvalyti paiešką",
     "clearedMediaCache": "Išvalytas {size} podėlyje esančios medijos.",
-    "clientWellKnownInformation": "Kliento Well-Known informacija:",
     "colorAmber": "Gintarinė",
     "colorBlue": "Mėlyna",
     "colorCyan": "Žydra",
@@ -3054,57 +1222,27 @@
     "colorPurple": "Violetinė",
     "colorRed": "Raudona",
     "colorTeal": "Žaliai mėlyna",
-    "commandHint_ignore": "Ignoruoti nurodytą matrix ID",
-    "commandHint_logout": "Atsijungti nuo esamo įrenginio",
-    "commandHint_logoutall": "Atsijungti nuo visų aktyvių įrenginių",
-    "commandHint_sendraw": "Siųsti neapdorotą json",
-    "commandHint_unignore": "Nustoti ignoruoti nurodytą matrix ID",
     "compactModeLabel": "Kompaktiškas režimas",
-    "completedKeyVerification": "{sender} baigė rakto patvirtinimą",
     "compress": "Suspausti",
-    "contactServerAdmin": "Susisiekti su serverio administratoriumi",
-    "contactServerSecurity": "Susisiekti su serverio saugos komanda",
-    "contentNotificationSettings": "Turinio pranešimų nustatymai",
     "continueText": "Tęsti",
-    "couldNotBeSent": "Nepavyko išsiųsti",
     "couldNotPrepareStoryRoom": "Nepavyko paruošti jūsų istorijos kambario",
     "couldNotReadSelectedFile": "Nepavyko perskaityti pasirinkto failo",
-    "countChats": "{chats} pokalbių",
-    "countInvited": "{count} pakviesta",
     "countReplies": "{count, plural, =1{Vienas atsakymas} other{{count} atsakymų}}",
-    "countUnverifiedDevices": "{count} nepatvirtintų įrenginių pokalbyje.",
     "countVotes": "{count, plural, =1{Vienas balsas} other{{count} balsų}}",
-    "createGroup": "Kurti grupę",
-    "createGroupAndInviteUsers": "Sukurti grupę ir pakviesti naudotojus",
-    "createNewAccount": "Kurti naują paskyrą",
-    "createNewAddress": "Kurti naują adresą",
-    "createNewChat": "Kurti naują pokalbį",
     "createNewRoomInSpaceTooltip": "Kurti naują kambarį šioje erdvėje",
-    "createNewTag": "Kurti naują žymą",
-    "createSticker": "Kurti lipduką ar jaustuką",
     "createSubSpaceTooltip": "Kurti pospatį",
     "crop": "Apkirpti",
-    "crossVerifiedDevices": "Kryžmiškai patvirtinti įrenginiai",
-    "crossVerifiedDevicesIfEnabled": "Kryžmiškai patvirtinti įrenginiai, jei įjungta",
-    "customEmojisAndStickers": "Pasirinktiniai jaustukai ir lipdukai",
-    "customEmojisAndStickersBody": "Pridėkite ar dalykitės pasirinktiniais jaustukais ar lipdukais, kuriuos galima naudoti bet kuriame pokalbyje.",
     "customImageSet": "Pasirinktinis paveikslėlis nustatytas",
-    "customReaction": "Pasirinktinė reakcija",
     "darkModeUsesLessLightExplanation": "Tamsus režimas naudoja mažiau šviesos ir taupo bateriją.",
-    "databaseMigrationBody": "Palaukite. Tai gali užtrukti akimirką.",
-    "databaseMigrationTitle": "Duomenų bazė optimizuojama",
     "decline": "Atmesti",
-    "declineInvitation": "Atmesti kvietimą",
     "decryptedAttachmentsOnThisDevice": "{size} iššifruotų priedų šiame įrenginyje",
     "deleteFromPack": "Ištrinti iš rinkinio",
     "deletePackMessage": "Tai pašalins „{name}“ ir jo lipdukus iš šio įrenginio.",
     "deletePackTitle": "Ištrinti rinkinį?",
     "deletePackTooltip": "Ištrinti rinkinį",
-    "deletePushRuleCanNotBeUndone": "Jei ištrinsite šį pranešimo nustatymą, to atšaukti negalėsite.",
     "deleteThisEmojiMessage": "Tai pašalins jį iš rinkinio visiems kambaryje. Jis nebeatsiras būsimuose sinchronizavimuose.",
     "deleteThisEmojiTitle": "Ištrinti šį jaustuką?",
     "desktopSettings": "Kompiuterio nustatymai",
-    "deviceIdentityKey": "Įrenginio tapatybės raktas",
     "devicesAcceptVerificationLabel": "Priimti patvirtinimą",
     "devicesAccessTokenCopiedMessage": "Prieigos žetonas nukopijuotas",
     "devicesAccessTokenUnavailable": "Prieigos žetonas neprieinamas",
@@ -3249,15 +1387,8 @@
     "devicesWhyVerifyTitle": "Kodėl patvirtinti?",
     "devicesYourAccessTokenTitle": "Jūsų prieigos žetonas",
     "disableAppLock": "Išjungti programos užraktą",
-    "disableAppLockAreYouSure": "Ar tikrai norite išjungti programos užraktą?",
-    "disableBiometrics": "Išjungti biometrinį tapatybės nustatymą",
-    "disableEncryptionWarning": "Saugumo sumetimais negalite išjungti šifravimo pokalbyje, kuriame jis anksčiau buvo įjungtas.",
-    "discardEdits": "Turite neišsaugotų pakeitimų. Atmesti pakeitimus?",
     "discardEditsAndSendOriginal": "Atmesti pakeitimus ir siųsti originalą",
     "discover": "Atrasti",
-    "displayNavigationRail": "Rodyti navigacijos juostą mobiliajame įrenginyje",
-    "doNotShowAgain": "Daugiau nerodyti",
-    "doesNotSeemToBeAValidHomeserver": "Neatrodo, kad tai suderinamas pagrindinis serveris. Neteisingas URL?",
     "done": "Atlikta",
     "downloadHistoryEmptyExplanation": "Failai, kuriuos išsaugote iš pokalbių (paveikslėliai, vaizdo įrašai, dokumentai), atsiranda čia, kad galėtumėte juos vėliau rasti ir atverti.",
     "downloadingUsesYourDataConnection": "Atsisiuntimui naudojamas jūsų duomenų ryšys.",
@@ -3265,14 +1396,8 @@
     "draw": "Piešti",
     "editImage": "Redaguoti paveikslėlį",
     "emojiDeletedFromPack": "Jaustukas ištrintas iš rinkinio",
-    "emoteKeyboardNoRecents": "Neseniai naudoti jaustukai atsiras čia...",
-    "enableBiometrics": "Įjungti biometrinį tapatybės nustatymą",
     "enableStoriesInSettingsToPost": "Įjunkite istorijas Nustatymuose, kad galėtumėte jas skelbti.",
-    "encryptThisChat": "Šifruoti šį pokalbį",
     "encryptedMessage": "Šifruota žinutė",
-    "endPoll": "Baigti apklausą",
-    "enterNewChat": "Įvesti naują pokalbį",
-    "eraser": "Trintukas",
     "errorWithMessage": "Klaida: {error}",
     "excludeAll": "Neįtraukti visų",
     "excludeBridgedAccountTooltip": "Neįtraukti sujungtos paskyros",
@@ -3289,9 +1414,6 @@
     "failedToPostStory": "Nepavyko paskelbti istorijos",
     "failedToRemoveViewer": "Nepavyko pašalinti žiūrovo",
     "failedToSetWallpaper": "Nepavyko nustatyti fono: {error}",
-    "federationBaseUrl": "Federacijos bazinis URL",
-    "fileHasBeenSavedAt": "Failas išsaugotas {path}",
-    "fileIsTooBigForServer": "Nepavyksta išsiųsti! Serveris palaiko tik priedus iki {max}.",
     "fileNoLongerExistsAtSavedLocation": "Failo nebėra išsaugotoje vietoje",
     "files": "Failai",
     "filterBlackAndWhite": "Nespalvota",
@@ -3306,22 +1428,8 @@
     "fontSizeAffectsReadability": "Šrifto dydis veikia skaitomumą mažesniuose ekranuose.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Šrifto dydžio peržiūra rodo žinutes.",
-    "formattedMessages": "Formatuoti pranešimai",
-    "formattedMessagesDescription": "Rodyti turtingą žinutės turinį, pvz., paryškintą tekstą, naudojant markdown.",
-    "forwardCountMessages": "Persiųsti {count, plural, =1{vieną žinutę} other{{count} žinučių}}?",
     "gallery": "Galerija",
-    "generalNotificationSettings": "Bendrieji pranešimų nustatymai",
-    "globalChatId": "Globalus pokalbio ID",
-    "goToSpace": "Eiti į erdvę: {space}",
-    "groupCanBeFoundViaSearch": "Grupę galima rasti per paiešką",
-    "groupName": "Grupės pavadinimas",
-    "hasKnocked": "🚪 {user} pabeldė",
-    "hideInvalidOrUnknownMessageFormats": "Slėpti netinkamus ar nežinomus žinučių formatus",
-    "hideRedactedMessages": "Slėpti pašalintas žinutes",
-    "hideRedactedMessagesBody": "Jei kas nors pašalina žinutę, ji nebebus matoma pokalbyje.",
-    "hideRoomsInSpaces": "Slėpti kambarius, esančius erdvėje",
     "highlightColorTooltip": "Paryškinimo spalva",
-    "identityServer": "Tapatybės serveris:",
     "imagePreviewCopyUrl": "Kopijuoti URL",
     "imagePreviewFailedToLoad": "Nepavyko įkelti paveikslėlio",
     "imagePreviewFailedToSave": "Nepavyko išsaugoti paveikslėlio: {error}",
@@ -3344,34 +1452,17 @@
     "importedPackCount": "Importuotas rinkinys ({count})",
     "importedStickersIntoPack": "Importuota {count} lipdukų į „{packName}“",
     "importingStickerPackEllipsis": "Importuojamas lipdukų rinkinys...",
-    "incomingMessages": "Gaunamos žinutės",
-    "initAppError": "Įvyko klaida inicijuojant programą",
-    "interactiveVerification": "Interaktyvus patvirtinimas",
-    "interactiveVerificationDescription": "Jei esate vienas šalia kito arba bendraujate saugiu kanalu, galite patvirtinti visus įrenginius vienu metu palygindami saugos numerį ar jaustukus.",
-    "invalidInput": "Netinkama įvestis!",
-    "invalidServerName": "Netinkamas serverio pavadinimas",
-    "invalidUrl": "Netinkamas url",
     "invite": "Kviesti",
-    "inviteGroupChat": "📨 Grupinio pokalbio kvietimas",
-    "inviteOtherUsers": "Pakviesti kitus naudotojus į šį pokalbį",
-    "isReadyForKeyVerification": "{sender} pasiruošęs rakto patvirtinimui",
-    "italicText": "Kursyvinis tekstas",
     "join": "Prisijungti",
     "joinAllTooltip": "Prisijungti prie visų",
     "joinFailedMessage": "Prisijungti nepavyko: {error} — šis kambarys gali būti ribojamas tik erdvės nariams.",
-    "joinSpace": "Prisijungti prie erdvės",
     "joinToChat": "Prisijungti prie pokalbio",
     "joined": "Prisijungta",
     "joinedSomeRoomsFailedMessage": "Prisijungta prie {joined} iš {total} kambarių — kai kurie nepavyko",
     "joiningRoomsProgress": "Jungiamasi prie {count} kambarių...",
     "jump": "Šokti",
-    "jumpToLastReadMessage": "Šokti prie paskutinės perskaitytos žinutės",
-    "kickUserDescription": "Naudotojas pašalinamas iš pokalbio, bet neužblokuojamas. Viešuose pokalbiuose naudotojas gali bet kada prisijungti iš naujo.",
     "knock": "Belstis",
     "knocking": "Beldžiamasi",
-    "knownSince": "Žinoma nuo: {date}",
-    "learnMore": "Sužinoti daugiau",
-    "leaveEmptyToClearStatus": "Palikite tuščią, kad išvalytumėte būseną.",
     "lessMotionInUI": "Mažiau judesio sąsajoje",
     "loadImagesAutomaticallyTooltip": "Automatiškai įkelti paveikslėlius",
     "loadThemeFromJsonTooltip": "Įkelti temą iš .json failo",
@@ -3383,10 +1474,7 @@
     "loginAlreadyHaveAccount": "Jau turite paskyrą? Prisijunkite",
     "loginAppBarTitle": "BareChat prisijungimas",
     "loginAppTooltip": "BareChat — Matrix pokalbių programa",
-    "loginAskServerAdmin": "Pamiršote slaptažodį? Klauskite serverio administratoriaus.",
-    "loginCapsLockWarning": "Prieš prisijungdami patikrinkite, ar išjungtas Caps Lock.",
     "loginCheckEmailForResetLink": "Patikrinkite savo el. paštą, ar gavote atstatymo nuorodą, tada grįžkite čia.",
-    "loginCheckInboxResetLink": "Jei registravotės el. paštu, patikrinkite gautuosius dėl atstatymo nuorodos.",
     "loginCheckInboxVerifyLink": "Patikrinkite gautuosius, spustelėkite patvirtinimo nuorodą, tada palieskite „Registruotis“.",
     "loginChooseASessionFile": "Pasirinkite sesijos failą",
     "loginChooseSessionFile": "Pasirinkti sesijos failą",
@@ -3394,7 +1482,6 @@
     "loginCountryExampleHint": "LT",
     "loginCountryLabel": "Šalis",
     "loginCreateAccountButton": "Kurti paskyrą",
-    "loginDataStaysOnHomeserver": "Jūsų duomenys lieka pagrindiniame serveryje.",
     "loginDeviceIdOptionalLabel": "Įrenginio ID (neprivaloma)",
     "loginDismissErrorTooltip": "Uždaryti klaidą",
     "loginDisplayNameHint": "pvz., Jonas Jonaitis",
@@ -3417,13 +1504,9 @@
     "loginForgotPasswordTitle": "Pamiršote slaptažodį?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Pagrindinis serveris",
-    "loginHomeserverHostsAccount": "Jūsų pagrindinis serveris talpina jūsų paskyrą — tai jūsų Matrix serveris.",
     "loginImportButton": "Importuoti",
     "loginImportSessionFile": "Importuoti sesijos failą",
-    "loginKeepSessionTooltip": "Palikti sesiją šiame įrenginyje",
     "loginMatrixIdHint": "@naudotojas:serveris",
-    "loginMatrixIdTooltip": "Jūsų Matrix ID, pvz., @alice:server",
-    "loginNewToMatrix": "Nauji Matrix vartotojai? Pirmiausia registruokitės savo pagrindiniame serveryje.",
     "loginNoAccountRegister": "Neturite paskyros? Registruokitės",
     "loginNoLocalStoragePath": "Nėra prieinamo vietinio saugojimo kelio",
     "loginOpenInBrowser": "Atverti naršyklėje",
@@ -3433,16 +1516,12 @@
     "loginPasswordResetHelpTooltip": "Slaptažodžio atstatymo pagalba",
     "loginPasswordResetSuccess": "Slaptažodis atstatytas. Prisijunkite su nauju slaptažodžiu.",
     "loginPasswordSentTooltip": "Jūsų slaptažodis siunčiamas tik jūsų pagrindiniam serveriui",
-    "loginPasswordStaysDevice": "Jūsų slaptažodis lieka šiame įrenginyje — patogumui naudokite slaptažodžių tvarkyklę.",
     "loginPasswordsDontMatch": "Slaptažodžiai nesutampa",
     "loginPhoneNumberLabel": "Telefono numeris",
     "loginPhoneSignupLabel": "Registruotis telefono numeriu vietoje naudotojo vardo",
-    "loginPressEnterToSignIn": "Spauskite Enter, kad prisijungtumėte.",
     "loginRegisterUnsupportedStage": "Šiam pagrindiniam serveriui registracijai reikia daugiau informacijos, nei BareChat dar palaiko.",
-    "loginRegistrationMayBeDisabled": "Kai kuriuose pagrindiniuose serveriuose registracija gali būti išjungta.",
     "loginRegistrationTokenLabel": "Registracijos žetonas (jei serveris jo reikalauja)",
     "loginRegistrationTokenRequired": "Šis pagrindinis serveris reikalauja registracijos žetono — įveskite jį viršuje ir bandykite dar kartą.",
-    "loginRememberLastServer": "Prisimename paskutinį jūsų naudotą serverį",
     "loginRequestSmsCodeAboveRetry": "Paprašykite SMS patvirtinimo kodo viršuje ir bandykite dar kartą.",
     "loginRequestSmsCodeFirst": "Pirmiausia paprašykite ir įveskite SMS patvirtinimo kodą",
     "loginResendCode": "Siųsti kodą iš naujo",
@@ -3450,13 +1529,10 @@
     "loginRestoreSessionTooltip": "Atkurti iš kito įrenginio eksportuotą sesiją",
     "loginSendResetEmail": "Siųsti atstatymo el. laišką",
     "loginSendVerificationCode": "Siųsti patvirtinimo kodą",
-    "loginServerAddressHint": "Serverio adresas paprastai yra domenas, pvz., matrix.org.",
     "loginServerAddressTooltip": "Jūsų Matrix serverio adresas",
     "loginServerErrorHint": "Dar kartą patikrinkite serverio adresą ir slaptažodį. Ryšio problemos paprastai yra laikinos.",
-    "loginServerLabel": "Serveris",
     "loginServerNeedsScheme": "Tai atrodo kaip neapdorotas adresas, o ne serverio pavadinimas. Pridėkite http:// arba https://, kad nurodytumėte, kurį turite omenyje — BareChat nespėlios, nes klaidingas spėjimas gali reikšti tylų nesaugų prisijungimą.",
     "loginSessionTokenAvailableHint": "Taip pat galite prisijungti su sesijos žetonu, jei jūsų pagrindinis serveris tai palaiko.",
-    "loginSessionTokenStored": "Prisijungimas išsaugo sesijos žetoną šiame įrenginyje.",
     "loginSetNewPassword": "Nustatyti naują slaptažodį",
     "loginSignInAccountTooltip": "Prisijungti prie savo paskyros",
     "loginSignInToBareChat": "Prisijungti prie BareChat",
@@ -3464,13 +1540,8 @@
     "loginSignInWithSsoHost": "Prisijungti su SSO ({host})",
     "loginSignInWithSsoTooltip": "Prisijungti su SSO",
     "loginSsoOpensInBrowser": "SSO atveriamas jūsų naršyklėje tapatybei nustatyti.",
-    "loginStaySignedIn": "Likti prisijungus",
-    "loginStaySignedInKeepsSession": "Likti prisijungus išsaugo jūsų sesiją, kad nereikėtų iš naujo jungtis.",
-    "loginTagline": "Veikia su bet kuria Matrix paskyra, saugiai prisijungus.",
-    "loginTapServerToFill": "Palieskite serverį, kad jį užpildytumėte.",
     "loginUserIdLabel": "Naudotojo ID",
     "loginUsernameFieldLabel": "Naudotojo vardas",
-    "loginUsernameIsMatrixId": "Jūsų naudotojo vardas yra jūsų Matrix ID.",
     "loginUsernameNoSpaces": "Naudotojo vardas negali turėti tarpų",
     "loginVerificationCodeLabel": "Patvirtinimo kodas",
     "loginVerificationNotCompleted": "Patvirtinimas nebaigtas.",
@@ -3478,20 +1549,13 @@
     "loginVerifyEmailAboveRetry": "Įveskite ir patvirtinkite savo el. paštą viršuje, tada bandykite dar kartą.",
     "loginVerifyEmailButton": "Patvirtinti el. paštą",
     "loginVerifyingServer": "Tikrinamas serveris…",
-    "loginWelcomeTooltip": "Sveiki atvykę į BareChat",
-    "loginWithMatrixId": "Prisijungti su Matrix ID",
     "logs": "Žurnalai",
     "longPressSavedToRemove": "Ilgai palaikykite išsaugotą lipduką, kad jį pašalintumėte",
-    "longPressToRecordVoiceMessage": "Ilgai palaikykite, kad įrašytumėte balso žinutę.",
     "makeAdmin": "Suteikti administratoriaus teises",
-    "makeAdminDescription": "Kai suteiksite šiam naudotojui administratoriaus teises, galbūt nebegalėsite to atšaukti, nes jis turės tokias pačias teises kaip jūs.",
     "makeModerator": "Suteikti moderatoriaus teises",
-    "manageAccount": "Tvarkyti paskyrą",
     "manageImportedPacksTooltip": "Tvarkyti importuotus rinkinius",
     "manageStickerPacksTitle": "Tvarkyti lipdukų rinkinius",
     "markAsSuggestedTooltip": "Pažymėti kaip siūlomą",
-    "markAsUnread": "Pažymėti kaip neperskaitytą",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "Medija ir ekranas",
     "mediaCache": "Medijos podėlis",
     "mediaCacheKeptUnder400MB": "Automatiškai laikomas iki 400 MB — pirmiausia pašalinami seniausiai atverti priedai.",
@@ -3553,41 +1617,21 @@
     "memberListUnignore": "Nustoti ignoruoti",
     "memberListUserIdCopied": "Naudotojo ID nukopijuotas",
     "memberListVerifyDevices": "Patvirtinti įrenginius",
-    "messageCanOnlyBeReadByUser": "Jūsų žinutė šifruota ištisiniu būdu ir gali būti perskaityta tik šio naudotojo:",
-    "messageCanOnlyBeReadByUsers": "Jūsų žinutė šifruota ištisiniu būdu ir gali būti perskaityta tik šių naudotojų:",
     "messageFontSize": "Žinutės šrifto dydis",
     "messageFontSizeInPixelsTooltip": "Žinutės šrifto dydis pikseliais",
-    "messageNotDecryptable": "Žinutės nepavyksta iššifruoti",
     "messagePreviewLines": "Žinutės peržiūros eilutės",
-    "messagesStyle": "Žinutės:",
     "mirror": "Veidrodinis atspindys",
-    "moderatorLevel": "{level} - Moderatorius",
     "more": "Daugiau",
-    "moreEvents": "Daugiau įvykių",
     "mute": "Nutildyti",
     "name": "Vardas",
     "nameThisStickerPack": "Pavadinkite šį lipdukų rinkinį",
-    "newChatRequest": "📩 Naujo pokalbio prašymas",
     "newPassword": "Naujas slaptažodis",
-    "newSpaceDescription": "Erdvės leidžia sujungti jūsų pokalbius ir kurti privačias ar viešas bendruomenes.",
-    "newStickerPack": "Naujas lipdukų rinkinys",
     "newStory": "Nauja istorija",
     "noAppAvailableToOpenFile": "Nėra programos šiam failui atverti",
-    "noBackupWarning": "Įspėjimas! Neįjungę pokalbio atsarginės kopijos prarasite prieigą prie savo šifruotų žinučių. Prieš atsijungiant labai rekomenduojama pirmiausia įjungti pokalbio atsarginę kopiją.",
-    "noChatDescriptionYet": "Pokalbio aprašymas dar nesukurtas.",
-    "noChatsFoundHere": "Čia dar nerasta jokių pokalbių. Pradėkite naują pokalbį su kuo nors naudodami mygtuką žemiau. ⤵️",
-    "noContactInformationProvided": "Serveris nepateikia jokios tinkamos kontaktinės informacijos",
-    "noCurve25519KeyFound": "Curve25519 raktas nerastas",
-    "noDatabaseEncryption": "Duomenų bazės šifravimas nepalaikomas šioje platformoje",
     "noImportableFilesFound": "Importuojamų failų nerasta",
     "noImportedPacksYet": "Kol kas nėra importuotų rinkinių.",
-    "noKeysTransmitted": "Raktai neperduoti. Bandykite dar kartą.",
     "noMessagesYet": "Kol kas nėra žinučių",
-    "noMoreChatsFound": "Daugiau pokalbių nerasta...",
-    "noMoreResultsFound": "Daugiau rezultatų nerasta",
-    "noOneCanJoin": "Niekas negali prisijungti",
     "noOneCanSeeYourStoryYet": "Kol kas niekas nemato jūsų istorijos. Pridėkite žiūrovą žemiau.",
-    "noOtherDevicesFound": "Kitų įrenginių nerasta",
     "noOtherRoomsAvailableToAdd": "Nėra kitų kambarių, kuriuos būtų galima pridėti",
     "noProviderSelectedAutoPicked": "Nepasirinkta — automatiškai parenkama kito prisijungimo metu",
     "noRoomsMatch": "Nė vienas kambarys neatitinka",
@@ -3595,53 +1639,10 @@
     "noStickersFound": "Lipdukų nerasta",
     "noStickersYetHint": "Kol kas nėra lipdukų — importuokite lipdukų rinkinį arba naudokite jaustukų rinkiklį.",
     "noUnifiedPushProviderFound": "Šiame įrenginyje nerasta UnifiedPush tiekėjo (pvz., ntfy, Gotify).",
-    "noUserKeyFound": "Naudotojo raktas nerastas",
-    "noUsersFoundWithQuery": "Deja, naudotojo su „{query}“ rasti nepavyko. Patikrinkite, ar neįsivėlė rašybos klaida.",
     "noWallpaperUsingBackgroundTint": "Nėra fono — naudojamas fono atspalvis viršuje",
     "notAValidThemeFile": "Netinkamas BareChat temos failas: {message}",
     "notJoined": "Neprisijungta",
-    "notSupportedOnThisDevice": "Nepalaikoma šiame įrenginyje",
-    "nothingFound": "Nieko nerasta...",
-    "noticeChatBackupDeviceVerification": "Pastaba: kai prijungiate visus savo įrenginius prie pokalbio atsarginės kopijos, jie automatiškai patvirtinami.",
     "notificationRuleCall": "Skambutis",
-    "notificationRuleCallDescription": "Praneša naudotojui apie skambučius.",
-    "notificationRuleContainsDisplayName": "Sudėtyje yra rodomas vardas",
-    "notificationRuleContainsDisplayNameDescription": "Praneša naudotojui, kai žinutėje yra jo rodomas vardas.",
-    "notificationRuleContainsUserName": "Sudėtyje yra naudotojo vardas",
-    "notificationRuleContainsUserNameDescription": "Praneša naudotojui, kai žinutėje yra jo naudotojo vardas.",
-    "notificationRuleEncryptedDescription": "Praneša naudotojui apie žinutes šifruotuose kambariuose.",
-    "notificationRuleEncryptedRoomOneToOne": "Šifruotas asmeninis kambarys",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Praneša naudotojui apie žinutes šifruotuose asmeniniuose kambariuose.",
-    "notificationRuleInviteForMe": "Kvietimas man",
-    "notificationRuleInviteForMeDescription": "Praneša naudotojui, kai jis pakviečiamas į kambarį.",
-    "notificationRuleIsRoomMention": "Kambario paminėjimas",
-    "notificationRuleIsRoomMentionDescription": "Praneša naudotojui, kai yra kambario paminėjimas.",
-    "notificationRuleIsUserMention": "Naudotojo paminėjimas",
-    "notificationRuleIsUserMentionDescription": "Praneša naudotojui, kai jis tiesiogiai paminimas žinutėje.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Praneša naudotojui apie Jitsi valdiklio įvykius.",
-    "notificationRuleMaster": "Nutildyti visus pranešimus",
-    "notificationRuleMasterDescription": "Turi pirmenybę prieš visas kitas taisykles ir išjungia visus pranešimus.",
-    "notificationRuleMemberEvent": "Nario įvykis",
-    "notificationRuleMemberEventDescription": "Slopina pranešimus apie narystės įvykius.",
-    "notificationRuleMessage": "Žinutė",
-    "notificationRuleMessageDescription": "Praneša naudotojui apie bendras žinutes.",
-    "notificationRuleReaction": "Reakcija",
-    "notificationRuleReactionDescription": "Slopina pranešimus apie reakcijas.",
-    "notificationRuleRoomOneToOne": "Asmeninis kambarys",
-    "notificationRuleRoomOneToOneDescription": "Praneša naudotojui apie žinutes asmeniniuose kambariuose.",
-    "notificationRuleRoomServerAcl": "Kambario serverio ACL",
-    "notificationRuleRoomServerAclDescription": "Slopina pranešimus apie kambario serverio prieigos kontrolės sąrašus (ACL).",
-    "notificationRuleRoomnotif": "Kambario pranešimas",
-    "notificationRuleRoomnotifDescription": "Praneša naudotojui, kai žinutėje yra „@room“.",
-    "notificationRuleServerAcl": "Slopinti serverio ACL įvykius",
-    "notificationRuleServerAclDescription": "Slopina pranešimus apie serverio ACL įvykius.",
-    "notificationRuleSuppressEdits": "Slopinti redagavimus",
-    "notificationRuleSuppressEditsDescription": "Slopina pranešimus apie redaguotas žinutes.",
-    "notificationRuleSuppressNotices": "Slopinti automatinius pranešimus",
-    "notificationRuleSuppressNoticesDescription": "Slopina pranešimus iš automatinių klientų, tokių kaip botai.",
-    "notificationRuleTombstone": "Antkapis",
-    "notificationRuleTombstoneDescription": "Praneša naudotojui apie kambario deaktyvavimo žinutes.",
     "notificationSound": "Pranešimo garsas",
     "notificationSoundChime": "Skambutis",
     "notificationSoundDefault": "Numatytasis",
@@ -3651,17 +1652,11 @@
     "oledDarkModeDescription": "Tikrai juodas fonas",
     "oledDarkPureBlack": "OLED tamsu (grynai juoda)",
     "oledUsesPureBlackExplanation": "Naudoja grynai juodą spalvą, kad taupytų bateriją OLED ekranuose.",
-    "oneOfYourDevicesIsNotVerified": "Vienas iš jūsų įrenginių nepatvirtintas",
     "onlyModsCanManageSpaceRooms": "Tik erdvės moderatoriai / administratoriai gali čia pridėti, pašalinti ar siūlyti kambarius.",
     "opacity": "Nepermatomumas:",
     "open": "Atverti",
-    "openLinkInBrowser": "Atverti nuorodą naršyklėje",
     "openThisRoom": "Atverti šį kambarį",
     "openThisSubSpace": "Atverti šį pospatį",
-    "optionalMessage": "(Neprivaloma) žinutė...",
-    "optionalRedactReason": "(Neprivaloma) Priežastis, kodėl pašalinama ši žinutė...",
-    "otherNotificationSettings": "Kiti pranešimų nustatymai",
-    "otherPartyNotLoggedIn": "Kita pusė šiuo metu neprisijungusi, todėl negali gauti žinučių!",
     "owner": "Savininkas",
     "packColonName": "Rinkinys: {name}",
     "packImportedSuccessfully": "Rinkinys sėkmingai importuotas.",
@@ -3670,13 +1665,6 @@
     "packNameLabel": "Rinkinio pavadinimas",
     "packsHave1To20Stickers": "Rinkiniuose yra 1–20 lipdukų.",
     "packsHaveUpTo20Stickers": "Rinkiniuose yra iki 20 lipdukų.",
-    "passphraseLengthRequirement": "Bent 12 simbolių ilgio.",
-    "passphraseNumberRequirement": "Turi vieną skaičių.",
-    "passphraseSpecialCharactersRequirement": "Turi specialiųjų simbolių.",
-    "passphraseUpperAndLowerCaseRequirement": "Turi didžiąsias ir mažąsias raides.",
-    "passwordIsWrong": "Įvestas slaptažodis neteisingas",
-    "passwordRecoverySettings": "Slaptažodžio atkūrimo nustatymai",
-    "passwordsDoNotMatch": "Slaptažodžiai nesutampa",
     "pause": "Pauzė",
     "personalizeHowBareChatLooks": "Pritaikykite, kaip atrodo BareChat.",
     "personalizeYourLook": "Pritaikykite savo išvaizdą",
@@ -3684,26 +1672,13 @@
     "platformSettingsTooltip": "Platformos nustatymai",
     "play": "Groti",
     "playMediaAutomaticallyTooltip": "Automatiškai groti mediją",
-    "playSoundOnNotification": "Groti garsą pranešant",
-    "pleaseChooseAStrongPassword": "Pasirinkite stiprų slaptažodį",
     "pleaseChooseImageForWallpaper": "Pasirinkite paveikslėlio failą fonui",
-    "pleaseEnter6Digits": "Įveskite 6 skaitmenis, kad įjungtumėte programos užraktą.",
-    "pleaseEnterANumber": "Įveskite skaičių, didesnį nei 0",
-    "pleaseEnterYourCurrentPassword": "Įveskite savo dabartinį slaptažodį",
-    "pleaseFillOut": "Prašome užpildyti",
-    "pleaseWaitUntilInvited": "Palaukite, kol kas nors iš kambario jus pakvies.",
-    "pollHasBeenEnded": "Apklausa baigta",
-    "pollQuestion": "Apklausos klausimas",
-    "possibleByYou": "Šis leidimas tapo įmanomas tik jūsų palaikymo dėka. BareChat lieka nemokamas, atviro kodo ir visiškai bendruomenės valdomas.",
     "postAction": "Skelbti",
     "powerLevel": "Teisių lygis",
     "previewImagesLoadFaster": "Peržiūros paveikslėliai įkeliami greičiau.",
     "previewLabel": "Peržiūra",
     "previewMessagesLookLike": "Peržiūra: taip atrodys jūsų žinutės.",
     "previous": "Ankstesnis",
-    "publicChatAddresses": "Viešo pokalbio adresai",
-    "publicKey": "Viešasis raktas: {key}",
-    "publicSpaces": "Viešos erdvės",
     "pushNotificationsNotAvailable": "Push pranešimai neprieinami",
     "pushProvider": "Push tiekėjas",
     "pushProviderExplanation": "Pasirinkę tiekėją čia, apsaugote BareChat nuo tylaus perjungimo prie kito vėliau.",
@@ -3713,55 +1688,35 @@
     "recentStickersPersist": "Naujausi lipdukai išlieka po paleidimo iš naujo.",
     "recentlyUsedCount": "Neseniai naudoti ({count})",
     "recentlyUsedStickersTooltip": "Neseniai naudoti lipdukai",
-    "recordAVideo": "Įrašyti vaizdo įrašą",
-    "redactMessageDescription": "Žinutė bus pašalinta visiems šio pokalbio dalyviams. To atšaukti negalima.",
-    "redactedBy": "Pašalino {username}",
-    "redactedByBecause": "Pašalino {username} dėl: „{reason}“",
     "reduceAnimationsLabel": "Sumažinti animacijas",
     "reducedMotionHelpsSomeUsers": "Sumažintas judesys padeda kai kuriems naudotojams.",
     "reducedMotionTurnsOffAnimations": "Sumažintas judesys išjungia animacijas.",
     "reloadSpaceRoomsTooltip": "Iš naujo įkelti erdvės kambarius",
-    "removeAdminRights": "Pašalinti administratoriaus teises",
     "removeBackgroundsAction": "Pašalinti fonus",
     "removeBackgroundsAutomaticallyTitle": "Automatiškai pašalinti fonus?",
     "removeBackgroundsExplanation": "Paverskite vientisus ar beveik vientisus fonus skaidriais šio rinkinio paveikslėliuose. Tai geriausiai veikia lipdukams su paprastu fonu — sudėtingi/nuotraukų fonai ir jau skaidrūs paveikslėliai paliekami nepakeisti, o ne spėjami.",
-    "removeDevicesDescription": "Būsite atjungti nuo šio įrenginio ir nebegalėsite gauti žinučių.",
     "removeFromHistory": "Pašalinti iš istorijos",
     "removeFromSpaceConfirmMessage": "„{name}“ nebebus šios erdvės dalis, bet vis tiek egzistuos Visuose kambariuose.",
-    "removeFromSpaceDescription": "Pokalbis bus pašalintas iš erdvės, bet vis tiek rodomas jūsų pokalbių sąraše.",
     "removeFromSpaceQuestion": "Pašalinti iš erdvės?",
-    "removeModeratorRights": "Pašalinti moderatoriaus teises",
     "removeSavedStickerMessage": "Tai pašalins jį iš jūsų išsaugotų lipdukų šiame įrenginyje.",
     "removeSavedStickerTitle": "Pašalinti išsaugotą lipduką?",
-    "removeTag": "Pašalinti žymą",
     "removeViewer": "Pašalinti žiūrovą",
     "removeWallpaperLabel": "Pašalinti foną",
     "removedFromSpace": "Pašalinta iš erdvės",
-    "reopenChat": "Iš naujo atverti pokalbį",
-    "replyInThread": "Atsakyti gijoje",
     "replyToStory": "Atsakyti į istoriją",
     "report": "pranešti",
     "reportDesktopIssue": "Pranešti apie kompiuterio versijos problemą",
-    "reportErrorDescription": "😭 O ne. Kažkas nutiko ne taip. Jei norite, galite pranešti apie šią klaidą kūrėjams.",
     "reportIssueDescription": "Aprašykite problemą — jokio ilgio apribojimo",
-    "requestedKeyVerification": "{sender} pareikalavo rakto patvirtinimo",
     "requiresSpaceMembershipTooltip": "Norint prisijungti reikalinga erdvės narystė",
     "reset": "Atstatyti",
     "resetAccentColorToDefaultSemantics": "Atstatyti akcento spalvą į numatytąją",
-    "resetAccount": "Atstatyti paskyrą",
     "resetChatBackgroundToDefault": "Atstatyti pokalbio foną į numatytąjį",
-    "resetCryptoIdentity": "Atstatyti kriptografinę tapatybę",
-    "resetPin": "Atstatyti PIN kodą",
     "resetRecoveryKey": "Atstatyti atkūrimo raktą",
     "resetThemeConfirmMessage": "Atstatyti visus temos nustatymus į numatytuosius?",
     "resetThemeTitle": "Atstatyti temą",
     "resetToDefaultAccentColorTooltip": "Atstatyti į numatytąją akcento spalvą",
     "resetToDefaultButton": "Atstatyti į numatytuosius",
     "restartToApplyChanges": "Iš naujo paleiskite BareChat, kad pritaikytumėte pakeitimus",
-    "restoreBootstrapDevicesDescription": "Pasirinkite vieną iš kitų savo įrenginių, kad patvirtintumėte šią sesiją:",
-    "restoreBootstrapEmptyDevicesDescription": "Įveskite slaptafrazę arba atkūrimo raktą, kad patvirtintumėte šį įrenginį ir gautumėte prieigą prie šifruotos žinučių atsarginės kopijos.",
-    "restoreCryptoIdentity": "Atkurti kriptografinę tapatybę",
-    "restoreSessionBody": "Programa dabar bando atkurti jūsų sesiją iš atsarginės kopijos. Praneškite apie šią klaidą kūrėjams adresu {url}. Klaidos pranešimas: {error}",
     "resume": "Tęsti",
     "retry": "Bandyti dar kartą",
     "roomCreatedInSpace": "Kambarys „{name}“ sukurtas šioje erdvėje",
@@ -3816,7 +1771,6 @@
     "roomDirectoryTitleTooltip": "Rasti vieši kambariai",
     "roomDirectoryUpdatedAt": "Atnaujinta {hour}:{minute}",
     "roomEmojiFallback": "Kambario jaustukas",
-    "roomNotificationSettings": "Kambario pranešimų nustatymai",
     "roomSettingsAddATopic": "Pridėti temą",
     "roomSettingsAddedToSpace": "Pridėta į „{name}“",
     "roomSettingsAliasCopied": "Slapyvardis nukopijuotas",
@@ -3832,8 +1786,6 @@
     "roomSettingsCanonicalAddress": "Pagrindinis adresas",
     "roomSettingsChangeAvatar": "Keisti avatarą",
     "roomSettingsChangeRoomAvatar": "Keisti kambario avatarą",
-    "roomSettingsChangesApplyOnSave": "Pavadinimo ir temos pakeitimai taikomi paspaudus Išsaugoti.",
-    "roomSettingsCharactersLeft": "Liko simbolių",
     "roomSettingsClearAllMessages": "Išvalyti visas žinutes",
     "roomSettingsClearEntireRoomMessages": "Išvalyti viso kambario žinutes",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Visam laikui pašalina visas žinutes, kurias galite pašalinti, visoje šio kambario istorijoje, visiems nariams. To atšaukti negalima.",
@@ -3844,7 +1796,6 @@
     "roomSettingsClearRoomMessages": "Išvalyti kambario žinutes",
     "roomSettingsClearingRoomMessages": "Valomos kambario žinutės",
     "roomSettingsCopyInviteLink": "Kopijuoti kvietimo nuorodą",
-    "roomSettingsCopyTheRoomAlias": "Kopijuoti kambario slapyvardį",
     "roomSettingsCopyTheRoomName": "Kopijuoti kambario pavadinimą",
     "roomSettingsDefaultSound": "Numatytasis garsas",
     "roomSettingsDetails": "Informacija",
@@ -3864,8 +1815,6 @@
     "roomSettingsFailedToForget": "Nepavyko pamiršti",
     "roomSettingsFailedToResetKeys": "Nepavyko atstatyti raktų",
     "roomSettingsFailedToSetAvatar": "Nepavyko nustatyti avataro",
-    "roomSettingsFailedToSetName": "Nepavyko nustatyti pavadinimo",
-    "roomSettingsFailedToSetTopic": "Nepavyko nustatyti temos",
     "roomSettingsFailedToUpdate": "Nepavyko atnaujinti",
     "roomSettingsFailedToUpdateServerAcl": "Nepavyko atnaujinti serverio ACL",
     "roomSettingsFilteredOfTotalMembers": "{filtered} iš {total} narių",
@@ -3874,7 +1823,6 @@
     "roomSettingsForgetRoomConfirm": "Palikti šį kambarį ir pašalinti jį iš sąrašo? Vėliau galėsite iš naujo prisijungti per kvietimą ar nuorodą.",
     "roomSettingsForgetRoomConfirmEncrypted": "Palikti šį kambarį ir pašalinti jį iš sąrašo? Vėliau galėsite iš naujo prisijungti per kvietimą ar nuorodą. Šis kambarys šifruotas — pamirštos žinutės gali būti neatkuriamos.",
     "roomSettingsForgetRoomRemovesFromList": "Kambario pamiršimas pašalina jį iš jūsų sąrašo; vėliau galite iš naujo prisijungti.",
-    "roomSettingsGoodNameHelpsFind": "Geras pavadinimas padeda žmonėms rasti šį kambarį.",
     "roomSettingsInviteByUserId": "Kviesti pagal naudotojo ID",
     "roomSettingsInviteLinkCopied": "Kvietimo nuoroda nukopijuota",
     "roomSettingsInviteUsingMatrixId": "Kvieskite naudodami Matrix naudotojo ID, pvz., @alice:example.org.",
@@ -3886,7 +1834,6 @@
     "roomSettingsMembersAreThePeople": "Nariai yra žmonės šiame kambaryje.",
     "roomSettingsMembersUnavailableMessage": "Nepavyko įkelti narių sąrašo. Šiame kambaryje gali vis dar būti narių — bandykite dar kartą.",
     "roomSettingsMembersOpenList": "Nariai ({count}) — atverti narių sąrašą",
-    "roomSettingsMembersSeeThisName": "Nariai mato šį pavadinimą savo kambarių sąraše.",
     "roomSettingsMembershipKnocked": "pabeldė",
     "roomSettingsMembershipLabel": "Narystė: {status}",
     "roomSettingsMembershipLeft": "paliko",
@@ -3895,10 +1842,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Žinutės šifruotos — patvirtinkite {count} narių sesijas.",
     "roomSettingsModerationToolsInMembersList": "Moderavimo įrankiai yra narių sąraše.",
     "roomSettingsNameShownInRoomList": "Pavadinimas, rodomas jūsų kambarių sąraše",
-    "roomSettingsNamesShownInRoomList": "Pavadinimai rodomi kambarių sąraše",
     "roomSettingsNoAvailableSpaces": "Nėra prieinamų erdvių — pirmiausia sukurkite vieną, arba šis kambarys jau yra visose jūsų erdvėse.",
     "roomSettingsNoServersBlocked": "Nėra užblokuotų serverių",
-    "roomSettingsNoTopicSetYet": "Tema dar nenustatyta — pridėkite ją, kad apibūdintumėte kambarį.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Šis kambarys nešifruotas — bet kas gali skaityti žinutes.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Pranešimų nustatymai saugomi šiame įrenginyje.",
     "roomSettingsNotificationsMuted": "Pranešimai nutildyti",
@@ -3911,25 +1856,18 @@
     "roomSettingsPermissionsInThisRoom": "Teisės šiame kambaryje",
     "roomSettingsPhotosAndVideosShared": "Šiame kambaryje bendrintos nuotraukos ir vaizdo įrašai",
     "roomSettingsRemovesCachedMessages": "Pašalina šio kambario podėlyje esančias žinutes šiame įrenginyje",
-    "roomSettingsRenameToFindEasily": "Pervadinkite, kad lengviau rastumėte kambarius.",
     "roomSettingsResetEncryptionKeys": "Atstatyti šifravimo raktus",
     "roomSettingsResetEncryptionKeysConfirm": "Pakeisti šio kambario šifravimo raktus? Senos žinutės liks skaitomos, bet naujoms bus naudojami nauji raktai.",
     "roomSettingsRolesControlWhatMembersCanDo": "Vaidmenys nustato, ką gali daryti nariai.",
-    "roomSettingsRoomAddressOthersCanUse": "Kambario adresas, kurį gali naudoti kiti",
     "roomSettingsRoomIdLabel": "Kambario ID: {roomId}",
     "roomSettingsRoomLabel": "Kambarys",
     "roomSettingsRoomName": "Kambario pavadinimas",
     "roomSettingsRoomNameLabel": "Kambario pavadinimas: {name}",
-    "roomSettingsRoomNameSaved": "Kambario pavadinimas išsaugotas",
-    "roomSettingsRoomNameTooLong": "Ilgesnius nei 255 simbolių kambario pavadinimus serveris gali atmesti.",
-    "roomSettingsSaveName": "Išsaugoti pavadinimą",
-    "roomSettingsSaveTopic": "Išsaugoti temą",
     "roomSettingsSearchFindsByNameOrId": "Paieška randa narius pagal vardą ar naudotojo ID.",
     "roomSettingsSearchMembers": "Ieškoti narių",
     "roomSettingsSearchMembersHint": "Ieškoti narių…",
     "roomSettingsServerAcl": "Serverio ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 serveris užblokuotas} other{{count} serverių užblokuota}}",
-    "roomSettingsSetATopicToDescribe": "Nustatykite temą, apibūdinančią kambarį",
     "roomSettingsShareLinkToInvite": "Pasidalykite šia nuoroda, kad pakviestumėte žmones į šį kambarį.",
     "roomSettingsSilenceNotificationsForRoom": "Nutildyti šio kambario pranešimus",
     "roomSettingsTapAvatarToChange": "Palieskite avatarą, kad jį pakeistumėte",
@@ -3938,9 +1876,6 @@
     "roomSettingsTipLongPressAvatar": "Patarimas: ilgai palaikykite avatarą, kad nukopijuotumėte jo naudotojo ID.",
     "roomSettingsTitle": "Kambario nustatymai",
     "roomSettingsTopicLabel": "Tema",
-    "roomSettingsTopicSaved": "Tema išsaugota",
-    "roomSettingsTopicTooLong": "Ilgesnes nei 255 simbolių temas gali atmesti.",
-    "roomSettingsTopicsHelpFind": "Temos padeda kitiems rasti kambarį.",
     "roomSettingsTypeToConfirmPrefix": "Įveskite ",
     "roomSettingsTypeToConfirmSuffix": ", kad patvirtintumėte:",
     "roomSettingsUnblock": "Atblokuoti",
@@ -3952,56 +1887,30 @@
     "roomSettingsYourRoleAdmin": "Jūsų vaidmuo: administratorius\nGalite moderuoti: administratoriaus valdikliai",
     "roomSettingsYourRoleMember": "Jūsų vaidmuo: narys\nGalite moderuoti: pagrindinė prieiga",
     "roomSettingsYourRoleModerator": "Jūsų vaidmuo: moderatorius\nGalite moderuoti: žinučių moderavimas",
-    "roomUpgradeDescription": "Pokalbis tada bus sukurtas iš naujo su nauja kambario versija. Visi dalyviai bus informuoti, kad reikia persijungti į naują pokalbį. Daugiau apie kambarių versijas galite sužinoti adresu https://spec.matrix.org/latest/rooms/",
     "roomsInThisSpace": "Šios erdvės kambariai",
     "rotate": "Sukti",
     "rotate90Degrees": "Sukti 90°",
-    "rotateLeft": "Sukti kairėn",
-    "rotateRight": "Sukti dešinėn",
     "sampleMessage": "Pavyzdinė žinutė",
     "save": "Išsaugoti",
-    "saveChanges": "Išsaugoti pakeitimus",
     "saveCurrentThemeToFileTooltip": "Išsaugoti dabartinę temą į failą",
     "saveCurrentThemeToJsonTooltip": "Išsaugoti dabartinę temą į .json failą",
     "savedCount": "Išsaugota ({count})",
     "savedStickersTooltip": "Lipdukai, kuriuos išsaugojote greitam pakartotiniam naudojimui",
     "searchByEmojiOrName": "Ieškokite pagal jaustuką ar vardą.",
-    "searchChatsRooms": "Ieškoti #pokalbių, @naudotojų...",
-    "searchForUsers": "Ieškoti @naudotojų...",
-    "searchIn": "Ieškoti pokalbyje „{chat}“...",
-    "searchMore": "Ieškoti daugiau...",
-    "searchOrEnterHomeserverAddress": "Ieškoti arba įvesti pagrindinio serverio adresą",
     "searchStickersHint": "Ieškoti lipdukų...",
     "select": "Pasirinkti",
     "sendAsIs": "Siųsti kaip yra",
-    "sendCanceled": "Siuntimas atšauktas",
     "sendEdited": "Siųsti redaguotą",
-    "sendImages": "Siųsti {count} paveikslėlį",
     "sendReadReceipts": "Siųsti perskaitymo patvirtinimus",
-    "sendReadReceiptsDescription": "Kiti pokalbio dalyviai gali matyti, kada perskaitėte žinutę.",
-    "sendRoomNotifications": "Siųsti @room pranešimus",
     "sendSavedSticker": "Siųsti išsaugotą lipduką",
     "sendSticker": "Siųsti lipduką",
     "sendStickerNamed": "Siųsti lipduką: {name}",
     "sendTypingNotifications": "Siųsti rašymo pranešimus",
-    "sendTypingNotificationsDescription": "Kiti pokalbio dalyviai gali matyti, kada rašote naują žinutę.",
-    "sendingAttachment": "Siunčiamas priedas...",
-    "sentVoiceMessage": "🎙️ {duration} - {sender} balso žinutė",
-    "serverInformation": "Serverio informacija:",
-    "sessionLostBody": "Jūsų sesija prarasta. Praneškite apie šią klaidą kūrėjams adresu {url}. Klaidos pranešimas: {error}",
-    "setChatDescription": "Nustatyti pokalbio aprašymą",
-    "setColorTheme": "Nustatyti spalvų temą:",
     "setLowPriority": "Nustatyti žemą prioritetą",
     "setPowerLevel": "Nustatyti teisių lygį",
-    "setPowerLevelDescription": "Teisių lygiai apibrėžia, ką narys gali daryti šiame kambaryje, ir paprastai svyruoja nuo 0 iki 100.",
-    "setUpCryptoIdentity": "Nustatyti kriptografinę tapatybę",
-    "setWallpaper": "Nustatyti foną",
     "settingNotSet": "(nenustatyta)",
     "settingsSpecificToThisDevice": "Šiam įrenginiui būdingi nustatymai.",
     "settingsStoredPerAccount": "Nustatymai saugomi kiekvienai paskyrai atskirai",
-    "shareInviteLink": "Dalytis kvietimo nuoroda",
-    "shareKeysWith": "Dalytis raktais su...",
-    "shareKeysWithDescription": "Kuriais įrenginiais reikėtų pasitikėti, kad jie galėtų skaityti jūsų žinutes šifruotuose pokalbiuose?",
     "sharePackTooltip": "Dalytis rinkiniu",
     "sharePhotoOrVideoToStory": "Pasidalykite nuotrauka ar vaizdo įrašu savo istorijoje.",
     "shareTargetFailedToShare": "Nepavyko pasidalyti: {error}",
@@ -4019,35 +1928,22 @@
     "showLinkPreviewsDescription": "Rodyti turtingas nuorodų peržiūras žinutėse",
     "showMore": "Rodyti daugiau",
     "showOrHideVideoPlaybackControls": "Rodyti ar slėpti vaizdo įrašo valdiklius",
-    "showThumbnailsInTimeline": "Rodyti paveikslėlių ir vaizdo įrašų miniatiūras",
     "showingMostRecent24": "Rodomi naujausi 24",
     "signIn": "Prisijungti",
-    "signInGreeting": "Jau turite Matrix paskyrą? Sveiki sugrįžę! Pasirinkite savo pagrindinį serverį ir prisijunkite.",
-    "signUpGreeting": "BareChat yra decentralizuotas! Pasirinkite serverį, kuriame norite kurti paskyrą, ir pirmyn!",
-    "signedDevice": "Pasirašytas įrenginys",
     "skipAll": "Praleisti visus",
-    "skipChatBackup": "Praleisti pokalbio atsarginę kopiją",
-    "skipChatBackupWarning": "Ar tikrai? Neįjungę pokalbio atsarginės kopijos galite prarasti prieigą prie savo žinučių pakeitę įrenginį.",
     "smallerLargerLabel": "Mažiau — Daugiau",
     "someChangesRequireRestart": "Kai kuriems pakeitimams reikia iš naujo paleisti programą",
-    "sorryThatsNotPossible": "Atsiprašome... tai neįmanoma",
     "sound": "Garsas",
     "space": "Erdvė",
     "spaceAvatarTooltip": "Erdvės avataras",
     "spaceContents": "Erdvės turinys",
     "spaceContentsCount": "Erdvės turinys ({joined}/{total} kambarių)",
     "spaceIsEmpty": "Ši erdvė tuščia",
-    "spaceMemberOf": "Erdvės {spaces} narys",
-    "spaceMemberOfCanKnock": "Erdvės {spaces} narys gali belstis",
-    "startPoll": "Pradėti apklausą",
-    "startedKeyVerification": "{sender} pradėjo rakto patvirtinimą",
     "stateOff": "išjungta",
     "stateOn": "įjungta",
     "stickerCountLabel": "{count} lipdukų",
     "stickerLabel": "Lipdukas",
     "stickerLabelNamed": "Lipdukas: {name}",
-    "stickerPackName": "Lipdukų rinkinio pavadinimas",
-    "stickerPackNameAlreadyExists": "Lipdukų rinkinio pavadinimas jau egzistuoja",
     "stickerPacksLabel": "Lipdukų rinkiniai",
     "stickerPacksStoredLocally": "Lipdukų rinkiniai saugomi vietoje.",
     "stickerSent": "Lipdukas išsiųstas",
@@ -4060,7 +1956,6 @@
     "stickersTitleCount": "Lipdukai ({count})",
     "stopViewerFromSeeingStory": "Neleisti {name} matyti jūsų istorijos? Tai iš karto atšaukia jo prieigą.",
     "storage": "Saugykla",
-    "storeRecoveryKeyDescription": "Užsirašykite savo atkūrimo raktą, kad galėtumėte atkurti šifruotas žinutes ir kriptografinę tapatybę.",
     "storiesAreTurnedOff": "Istorijos išjungtos",
     "storyPosted": "Istorija paskelbta",
     "storyVisibilityExplanation": "Jūsų istoriją mato tik tie žmonės, kuriuos aiškiai pridėjote čia. Niekas nesiūlomas automatiškai.",
@@ -4068,16 +1963,9 @@
     "subSpaceCreated": "Sukurtas pospatis „{name}“",
     "suggestedByAdminTooltip": "Pasiūlė erdvės administratorius",
     "support": "Palaikymas",
-    "supportFluffyChat": "Paremkite BareChat",
-    "supportPage": "Palaikymo puslapis",
-    "swipeRightToLeftToReply": "Perbraukite iš dešinės į kairę, kad atsakytumėte",
     "swipeUpToSend": "Perbraukite aukštyn, kad išsiųstumėte",
-    "synchronizingPleaseWaitCounter": " Sinchronizuojama… ({percentage}%)",
     "systemFollowsOSExplanation": "Sistema seka jūsų OS; pakeitimai taikomi iš karto visuose puslapiuose.",
-    "tagName": "Žymos pavadinimas",
-    "takeAPhoto": "Fotografuoti",
     "takePhoto": "Fotografuoti",
-    "theProcessWasCanceled": "Procesas buvo atšauktas.",
     "themeExportedTo": "Tema eksportuota į {path}",
     "themeFileLabel": "Temos failas",
     "themeImported": "Tema importuota",
@@ -4086,8 +1974,6 @@
     "themeSavedAutomatically": "Tema išsaugoma automatiškai.",
     "themeSavedLocally": "Jūsų tema išsaugota vietoje.",
     "themeTitle": "Tema",
-    "thereAreCountUsersBlocked": "Šiuo metu užblokuota {count} naudotojų.",
-    "thisDevice": "Šis įrenginys:",
     "thread": "Gija",
     "threadViewAppBarTitle": "{count, plural, =0{Gija} =1{Gija · 1 atsakymas} other{Gija · {count} atsakymų}}",
     "threadViewFailedToSend": "Nepavyko išsiųsti: {error}",
@@ -4098,32 +1984,15 @@
     "threadViewSheetSubtitle": "{sender} · {count, plural, =1{1 atsakymas} other{{count} atsakymų}}",
     "threadViewSheetTitle": "Gijos",
     "tighterSpacingTooltip": "Glaudesnis tarpas pokalbyje ir kambarių sąraše",
-    "tryAgain": "Bandyti dar kartą",
     "turnOffMotionEffectsTooltip": "Išjungti judesio efektus",
-    "unableToJoinChat": "Nepavyksta prisijungti prie pokalbio. Galbūt kita pusė jau uždarė pokalbį.",
-    "unableToRegisterDeviceForFirebase": "Nepavyksta registruoti įrenginio „Firebase“ debesijos pranešimams.",
-    "unbanUserDescription": "Naudotojas galės vėl prisijungti prie pokalbio, jei bandys.",
     "undo": "Atšaukti",
-    "unencryptedMessage": "Nešifruota žinutė",
-    "unifiedPushDistributors": "Unified Push platintojai:",
     "unifiedPushProvider": "UnifiedPush tiekėjas",
-    "unknownPushRule": "Nežinoma push taisyklė „{rule}“",
-    "unlockWithBiometrics": "Atrakinti biometriniu būdu",
     "unread": "Neperskaityta",
-    "unreadChatsInApp": "{appname}: {unread} neperskaitytų pokalbių",
     "unreadCountLabel": "{count} neperskaityta",
     "unreadMessagesInSpaceTooltip": "Neperskaitytos žinutės šioje erdvėje (įskaitant pokambarius)",
-    "unsetLowPriority": "Panaikinti žemą prioritetą",
-    "unsignedDevice": "Nepasirašytas įrenginys",
     "unsuggestTooltip": "Atsiūlyti",
-    "updateInstalled": "🎉 Atnaujinimas {version} įdiegtas!",
-    "useAppLock": "Naudoti programos užraktą",
-    "useAsEmoji": "Naudoti kaip jaustuką",
-    "useAsSticker": "Naudoti kaip lipduką",
     "useDarkThemeTooltip": "Naudoti tamsią temą",
     "useLightColorsTooltip": "Naudoti šviesias spalvas",
-    "userLevel": "{level} - Naudotojas",
-    "userSettingsAccountIdTooltip": "Jūsų paskyros ID",
     "userSettingsAddCustomField": "Pridėti pasirinktinį lauką",
     "userSettingsAddOrSwitchAccounts": "Pridėti ar perjungti paskyras",
     "userSettingsAppLockDisabledButPinError": "Programos užraktas išjungtas, bet nepavyko išvalyti seno PIN kodo: {error}",
@@ -4145,9 +2014,7 @@
     "userSettingsDeletingAccountPermanent": "Paskyros ištrynimas yra galutinis — jis visiškai pašalina jus iš pagrindinio serverio, skirtingai nei atsijungimas.",
     "userSettingsDisable": "Išjungti",
     "userSettingsDisableAppLockConfirm": "Jūsų PIN kodas bus pašalintas. Bet kada galite iš naujo nustatyti programos užraktą.",
-    "userSettingsDisplayNameIsPublic": "Rodomas vardas yra viešas.",
     "userSettingsDisplayNameLabel": "Rodomas vardas",
-    "userSettingsDisplayNamePublicInRooms": "Jūsų rodomas vardas viešas kambariuose.",
     "userSettingsDisplayNameShownToMembers": "Jūsų rodomas vardas rodomas kambario nariams šalia jūsų žinučių.",
     "userSettingsDisplayNameTooLong": "Ilgesnius nei 30 simbolių rodomus vardus serveriai gali sutrumpinti.",
     "userSettingsDisplayNameUpdated": "Rodomas vardas atnaujintas",
@@ -4171,7 +2038,6 @@
     "userSettingsLogoutConfirm": "Atsijungti nuo {account}?\nGalite vėl prisijungti su savo slaptažodžiu.",
     "userSettingsManageAccountsSessions": "Tvarkykite savo paskyras ir sesijas.",
     "userSettingsNewPasswordsDontMatch": "Nauji slaptažodžiai nesutampa",
-    "userSettingsOthersSeeThisName": "Kiti mato šį vardą kambariuose.",
     "userSettingsPassphrasesDoNotMatch": "Slaptafrazės nesutampa",
     "userSettingsPasswordAndAppLockTooltip": "Slaptažodis ir programos užraktas",
     "userSettingsPasswordChanged": "Slaptažodis pakeistas",
@@ -4205,7 +2071,6 @@
     "userSettingsSyncStatusConnecting": "jungiamasi",
     "userSettingsSyncStatusLabel": "Sinchronizacijos būsena: {status}",
     "userSettingsSyncStatusNoBackend": "neprieinama — programai trūksta jos vietinio branduolio",
-    "userSettingsSyncStatusOffline": "neprisijungus",
     "userSettingsSyncStatusReady": "paruošta",
     "userSettingsSyncStatusTooltip": "Jūsų sinchronizacijos ryšio būsena",
     "userSettingsTapAvatarToChange": "Palieskite avatarą, kad jį pakeistumėte — rodomas šalia jūsų žinučių ir kambario narių sąrašuose, maks. 96×96 px.",
@@ -4219,21 +2084,11 @@
     "userSettingsYourDisplayNameHint": "Jūsų rodomas vardas",
     "userSettingsYourProfilePicture": "Jūsų profilio nuotrauka",
     "userSettingsYourPublicProfile": "Jūsų viešas profilis",
-    "userSpecificNotificationSettings": "Naudotojui skirti pranešimų nustatymai",
-    "usersMustKnock": "Naudotojai turi belstis",
     "usingProviderForPush": "Naudojamas {provider} push pranešimams",
-    "verifiedDevicesOnly": "Tik patvirtinti įrenginiai",
-    "verifyOtherDevice": "🔐 Patvirtinti kitą įrenginį",
-    "verifyOtherDeviceDescription": "Kai patvirtinate kitą įrenginį, tie įrenginiai gali keistis raktais, taip padidindami bendrą saugumą. 💪 Pradėjus patvirtinimą, abiejuose įrenginiuose programoje pasirodys iššokantis langas. Ten pamatysite jaustukų ar skaičių seką, kuriuos turėsite palyginti tarpusavyje. Geriausia prieš pradedant patvirtinimą turėti abu įrenginius po ranka. 🤳",
-    "verifyOtherUser": "🔐 Patvirtinti kitą naudotoją",
-    "verifyOtherUserDescription": "Jei patvirtinsite kitą naudotoją, galėsite būti tikri, kad žinote, kam iš tikrųjų rašote. 💪\n\nPradėjus patvirtinimą, jūs ir kitas naudotojas pamatysite iššokantį langą programoje. Ten pamatysite jaustukų ar skaičių seką, kuriuos turėsite palyginti tarpusavyje.\n\nGeriausia tai padaryti susitikus asmeniškai arba pradėjus vaizdo skambutį. 👭",
     "version": "Versija",
     "versionWithNumber": "Versija: {version}",
     "videoReadyToPost": "Vaizdo įrašas paruoštas skelbti",
-    "waitingForKeys": "Laukiama raktų... Palaikykite kitą įrenginį aktyvų.",
-    "waitingForServer": "Laukiama serverio...",
     "wallpaperAppliesImmediately": "Fonas taikomas iš karto ir išlieka po paleidimo iš naujo.",
-    "wasDirectChatDisplayName": "Tuščias pokalbis (buvo {oldDisplayName})",
     "website": "Svetainė",
     "whatsNewDismissTooltip": "Uždaryti „Kas naujo“",
     "whatsNewFeatureCount": "{count, plural, =1{1 nauja funkcija} other{{count} naujų funkcijų}}",
@@ -4241,13 +2096,8 @@
     "whoCanViewMyStory": "Kas gali matyti mano istoriją",
     "windowTheme": "Lango tema",
     "windowThemeDescription": "Sekti sistemos pavadinimo juostos spalvas",
-    "wrongPinEntered": "Įvestas neteisingas PIN kodas! Bandykite dar kartą po {seconds} sekundžių...",
-    "wrongRecoveryKey": "Atsiprašome... tai neatrodo kaip teisingas atkūrimo raktas.",
-    "youHaveKnocked": "Jūs pabeldėte",
-    "yourGlobalUserIdIs": "Jūsų globalus naudotojo ID yra: ",
     "chatViewWaitingToSend": "Laukiama, kol bus išsiųsta…",
     "chatViewWaitingToSendTooltip": "Laukiama ryšio — bus išsiųsta automatiškai",
-    "chatViewYourMessageTooltip": "Tai jūsų žinutė.",
     "chatViewSenderIdCopiedMessage": "Siuntėjo ID nukopijuotas",
     "chatViewRedactedTag": "(pašalinta)",
     "chatViewForwardedTooltip": "Ši žinutė buvo persiųsta",
@@ -4263,8 +2113,6 @@
     "chatViewLiveLocationBadge": "TIESIOGINĖ VIETOVĖ",
     "chatViewSearchMatchTooltip": "Paieškos atitikmuo",
     "chatViewCopyPlainTextTooltip": "Kopijuoti paprastą tekstą",
-    "chatViewReactionsChipsHintTooltip": "Palieskite žymeklį, kad perjungtumėte · palieskite du kartus burbulą, kad reaguotumėte",
-    "chatViewReactionsListLabel": "Reakcijos",
     "chatViewTapReactionToToggleHint": "Palieskite reakciją, kad ją perjungtumėte",
     "chatViewDoubleTapToReactHint": "Palieskite du kartus, kad reaguotumėte",
     "chatViewEncryptedTooltip": "Ši žinutė šifruota ištisiniu būdu",
@@ -4274,13 +2122,10 @@
     "chatViewSelectedLabel": "Pažymėta",
     "chatViewCopyMessageIdAction": "Kopijuoti žinutės ID",
     "chatViewMessageIdCopiedMessage": "Žinutės ID nukopijuotas",
-    "chatViewCopyPermalinkTooltip": "Kopijuoti nuolatinę nuorodą",
     "chatViewEditedTag": "redaguota",
     "chatViewSendStatusTooltip": "Siuntimo būsena",
     "chatViewSendingMessageTooltip": "Siunčiama ši žinutė...",
     "chatViewSendingLabel": "Siunčiama...",
-    "chatViewSentDeliveredTooltip": "Išsiųsta ir pristatyta",
-    "chatViewDeliveredLabel": "Pristatyta",
     "chatViewSwipeToHideHint": "Perbraukite, kad paslėptumėte",
     "chatViewTapToRetrySendingTooltip": "Palieskite, kad bandytumėte siųsti dar kartą",
     "chatViewTapToSelectTextTooltip": "Palieskite, kad pažymėtumėte tekstą",
@@ -4386,7 +2231,6 @@
     "chatViewOpenImageTooltip": "Atverti paveikslėlį",
     "chatViewQuotedMediaTooltip": "Cituota medija",
     "chatViewOriginalMessageTooltip": "Originali žinutė",
-    "chatViewQuotedTextCopiedMessage": "Cituotas tekstas nukopijuotas",
     "chatViewReadByLabel": "Perskaitė",
     "chatViewNoReadReceiptsLabel": "Kol kas niekas neperskaitė šios žinutės.",
     "chatViewDeliveredExplanationNote": "Matrix neturi atskiros „pristatyta“ būsenos, be pagrindinio serverio žinutės priėmimo (Išsiųsta, aukščiau) — čia rodomi tik vieši perskaitymo patvirtinimai.",
@@ -4417,7 +2261,6 @@
     "chatViewHidePreviewLabel": "Slėpti peržiūrą",
     "chatViewReactPickerTooltip": "Atveria reakcijų rinkiklį — pasirinkite jaustuką, kad pridėtumėte ar pašalintumėte reakciją",
     "chatViewCopyReplyTooltip": "Kopijuoja šią žinutę kaip cituojamą atsakymą — įklijuokite ją į rašymo laukelį, kad atsakytumėte",
-    "chatListRefreshTooltip": "Atnaujinti",
     "chatListMarkAllReadTooltip": "Pažymėti visas perskaitytas",
     "chatListSwitchAccountTooltip": "Perjungti paskyrą",
     "chatListInvitesTooltip": "Kvietimai",
@@ -4425,13 +2268,9 @@
     "chatInputEmojiStickersTooltip": "Jaustukai ir lipdukai",
     "chatInputStickersTooltip": "Lipdukai",
     "chatInputAttachFileTooltip": "Pridėti failą",
-    "chatInputRecordingReleaseTooltip": "Įrašoma — atleiskite, kad išsiųstumėte",
-    "chatInputHoldRecordTooltip": "Palaikykite, kad įrašytumėte balso žinutę",
     "chatInputRecordVoiceTooltip": "Įrašyti balso žinutę",
     "chatInputPasteImageTooltip": "Įklijuoti paveikslėlį iš iškarpinės",
     "chatViewCopyFilenameTooltip": "Kopijuoti failo pavadinimą",
-    "chatViewCopyMessageLinkTooltip2": "Kopijuoti šios žinutės nuorodą",
-    "chatViewCopyQuotedTextTooltip": "Kopijuoti cituotą tekstą",
     "settingLabelAllowErase": "Leisti ištrinti / be istorijos",
     "chatViewTickSentLabel": "Išsiųsta",
     "chatViewTickDeliveredLabel": "Pristatyta kitai pusei",
@@ -4439,7 +2278,6 @@
     "chatViewDeletedBySenderLabel": "Siuntėjas tai ištrynė savo pusėje",
     "chatViewEditHistoryTitle": "Redagavimo istorija",
     "chatViewEditHistoryOriginal": "Originalas",
-    "chatViewEditHistoryTooltip": "Rodyti ankstesnes šios žinutės versijas",
     "removeMetadata": "Pašalinti metaduomenis",
     "mediaArchive": "Medijos archyvas",
     "mediaArchiveSize": "{size} išsiųstos ir gautos medijos visam laikui saugoma šiame įrenginyje",

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
@@ -88,6 +89,29 @@ void main() {
         BCDeliveryState.read,
       );
     });
+    test('a read-up-to marker on a newer event makes an older one read', () {
+      final newer = _msg(r'$b', '@alice:example.org', 'again', 2);
+      expect(
+        deliveryStateOf(mine, [newer, mine],
+            ownId: '@alice:example.org', readUpToEventId: r'$b'),
+        BCDeliveryState.read,
+      );
+    });
+    test('a read-up-to marker on an older event does not make it read', () {
+      final older = _msg(r'$0', '@alice:example.org', 'first', 0);
+      expect(
+        deliveryStateOf(mine, [mine, older],
+            ownId: '@alice:example.org', readUpToEventId: r'$0'),
+        BCDeliveryState.sent,
+      );
+    });
+    test('a read-up-to marker outside the loaded events is ignored', () {
+      expect(
+        deliveryStateOf(mine, [mine],
+            ownId: '@alice:example.org', readUpToEventId: r'$gone'),
+        BCDeliveryState.sent,
+      );
+    });
     testWidgets('bubble draws one tick, two ticks, two highlighted ticks',
         (tester) async {
       await tester.pumpWidget(_bubble(mine, BCDeliveryState.sent));
@@ -121,7 +145,7 @@ void main() {
       expect(out.single.isRemoteDeleted, isFalse);
     });
     test('the setting defaults to off', () {
-      expect(AppState().boolOf('allowErase'), isFalse);
+      expect(AppState().boolOf(SettingKeys.allowErase), isFalse);
       final out = applyRedactions([target], [_redaction(r'$t')], null);
       expect(out.single.body, 'secret');
     });

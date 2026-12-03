@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_TEST_GUEST_KEEP_AWAKE_MODULE
+# MODULE: test_guest_keep_awake.py
+# purpose: Test guest_keep_awake.py without a guest: a fake guest that keeps a
+#   settings table, applies the setters of the script, and prints the table.
+# input: none (pytest)
+# output: pass/fail
+# sideEffects: none
+# usedBy: [pytest]
+# END_TEST_GUEST_KEEP_AWAKE_MODULE
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guest_agent as G  # noqa: E402
+import guest_keep_awake as K  # noqa: E402
+
+BEFORE = {"monitor_ac": "600", "standby_ac": "1800", "hibernate_ac": "0",
+          "ScreenSaveActive": "1", "ScreenSaverIsSecure": "unset",
+          "InactivityTimeoutSecs": "900", "DisableLockWorkstation": "unset",
+          "NoLockScreen": "unset", "autologon": "yes",
+          "LogonUI_s1": "0", "LockApp_s1": "0"}
+
+
+class FakeGuest:
+    """Applies the script's setters to a table, prints the table."""
+
+    def __init__(self, state=None, stuck=()):
+        self.state = dict(BEFORE if state is None else state)
+        self.stuck = set(stuck)   # settings the guest refuses to take
+        self.scripts = []
+
+    def ps(self, script, timeout=1800):
+        self.scripts.append(script)
+        if "$set = $true" in script:
+            for name, want in K.WANT.items():
+                if name not in self.stuck and self._issues(script, name):
+                    self.state[name] = want
+        out = "".join(f"kv {k}={v}\n" for k, v in self.state.items())
+        return 0, out + "END\n"
+
+    @staticmethod
+    def _issues(script, name):
+        cmd = {"monitor_ac": "powercfg /change monitor-timeout-ac 0",
+               "standby_ac": "powercfg /change standby-timeout-ac 0",
+               "hibernate_ac": "powercfg /change hibernate-timeout-ac 0"}
+        if name in cmd:
+            return cmd[name] in script
+        return "Set-Reg" in script and f"'{name}'" in script
+
+
+def run(monkeypatch, guest, probe=False):
+    monkeypatch.setattr(G, "guest_ps", guest.ps)
+    monkeypatch.setattr(sys, "argv", ["guest_keep_awake.py"]
+                        + (["--probe"] if probe else []))
+    with pytest.raises(SystemExit) as ex:
+        K.main()
+    return ex.value.code
+
+
+def test_step_issues_every_setter_and_reads_back(monkeypatch, capsys):
+    g = FakeGuest()
+    assert run(monkeypatch, g) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("OK guest_keep_awake: KEEPAWAKE ok")
+    s = g.scripts[0]
+    for cmd in ("powercfg /change monitor-timeout-ac 0",
+                "powercfg /change standby-timeout-ac 0",
+                "powercfg /change hibernate-timeout-ac 0",
+                "Set-Reg $sys 'InactivityTimeoutSecs' 0",
+                "Set-Reg $sys 'DisableLockWorkstation' 1",
+                "Set-Reg $pol 'NoLockScreen' 1",
+                "'ScreenSaveActive' '0'", "'ScreenSaverIsSecure' '0'"):
+        assert cmd in s
+    for k, v in K.WANT.items():
+        assert g.state[k] == v
+
+
+def test_step_is_idempotent(monkeypatch, capsys):
+    g = FakeGuest(state={**BEFORE, **K.WANT})
+    assert run(monkeypatch, g) == 0
+    assert "KEEPAWAKE ok" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", sorted(K.WANT))
+def test_mismatched_read_back_fails_and_names_the_setting(
+        monkeypatch, capsys, name):
+    g = FakeGuest(stuck=[name], state={**BEFORE, name: "bogus"})
+    assert run(monkeypatch, g) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("FAIL guest_keep_awake: not kept:")
+    assert name in out and "KEEPAWAKE ok" not in out
+
+
+def test_probe_changes_nothing(monkeypatch, capsys):
+    g = FakeGuest()
+    assert run(monkeypatch, g, probe=True) == 0
+    assert "$set = $false" in g.scripts[0]
+    assert g.state == BEFORE
+    assert "kv monitor_ac=600" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("proc", ["LogonUI_s1", "LockApp_s1"])
+def test_locked_session_is_an_environment_failure(monkeypatch, capsys, proc):
+    g = FakeGuest(state={**BEFORE, proc: "1"})
+    assert run(monkeypatch, g) == 1
+    out = capsys.readouterr().out
+    assert "ENVIRONMENT: guest session locked" in out
+
+
+def test_unfinished_script_fails(monkeypatch, capsys):
+    monkeypatch.setattr(G, "guest_ps", lambda s, timeout=1: (1, "boom"))
+    monkeypatch.setattr(sys, "argv", ["guest_keep_awake.py"])
+    with pytest.raises(SystemExit) as ex:
+        K.main()
+    assert ex.value.code == 1
+    assert "did not finish" in capsys.readouterr().out
+
+
+def test_parse_reads_localized_powercfg_by_layout():
+    # the PowerShell regex is mirrored here only as documentation of the
+    # contract: the script must not depend on English labels
+    s = K.build_script(True)
+    assert "Current AC Power Setting Index" not in s
+    assert "0x([0-9a-fA-F]{8})" in s
+
+
+def test_autologon_is_reported_never_a_secret():
+    s = K.build_script(True)
+    assert "DefaultPassword" not in s
+    assert "AutoAdminLogon" in s

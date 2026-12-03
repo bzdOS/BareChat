@@ -256,13 +256,14 @@ def role_match(name, role):
 
 
 # purpose: Live task branches of the canonical repository as directory names.
-# input: repo: str (git repository path or URL).
-# output: set of str (task/x becomes task_x); raises ValueError when ls-remote fails.
+# input: repo: str (path of a git repository, bare or not, linked worktree too).
+# output: set of str (task/x becomes task_x); raises ValueError when the ref listing fails.
 def live_dirs(repo):
-    r = subprocess.run(["git", "ls-remote", repo, "refs/heads/task/*"],
+    r = subprocess.run(["git", "-C", repo, "for-each-ref",
+                        "--format=%(objectname) %(refname)", "refs/heads/task/"],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise ValueError("refused: ls-remote failed: " + r.stderr.strip())
+        raise ValueError("refused: listing task branches failed: " + r.stderr.strip())
     out = set()
     cands = candidate_shas()
     for line in r.stdout.splitlines():

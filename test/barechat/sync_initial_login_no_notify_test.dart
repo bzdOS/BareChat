@@ -5,11 +5,19 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
+import 'notification_l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _Backend implements MatrixBackend {
+class _Backend implements MatrixBackend, EventNotifyActionsSource {
+  /// The account's default push rules: every event notifies.
+  @override
+  Future<EventNotifyActions> eventNotifyActions(String roomId, String eventId) async =>
+      const EventNotifyActions(notify: true, highlight: false);
+
   final List<BCSyncResult?> results;
   int i = 0;
   _Backend(this.results);
@@ -45,8 +53,8 @@ BCRoom _room(String id, String ev) => BCRoom(
 
 Future<SyncUseCase> _run(bool fromLogin) async {
   SharedPreferences.setMockInitialValues({});
-  await AppState().setBool('notifyGroupRooms', true);
-  await AppState().setBool('notifyFirstUnreadOnly', false);
+  await AppState().setBool(SettingKeys.notifyGroupRooms, true);
+  await AppState().setBool(SettingKeys.notifyFirstUnreadOnly, false);
   final uc = SyncUseCase(
     _Backend([
       BCSyncResult('b1', rooms: [_room('!a:l', 'old1'), _room('!b:l', 'old2')]),
@@ -63,13 +71,19 @@ Future<SyncUseCase> _run(bool fromLogin) async {
 
 String _style(SyncUseCase uc, String id) =>
     (uc
-        .messagingStyleFor(id, conversationTitle: id, isGroup: false)
+        .messagingStyleFor(
+          id,
+          conversationTitle: id,
+          isGroup: false,
+          l10n: enL10n,
+        )
         ?.messages
         ?.map((m) => m.text)
         .join('|')) ??
     'none';
 
 void main() {
+  setUpAll(loadEnL10n);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(

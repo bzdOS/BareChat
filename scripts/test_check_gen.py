@@ -31,6 +31,9 @@ def _copy_tree():
     os.makedirs(os.path.join(d, 'lib/barechat/backend'))
     shutil.copy(os.path.join(ROOT, 'lib/barechat/backend/rust_sdk_backend.dart'),
                 os.path.join(d, 'lib/barechat/backend'))
+    os.makedirs(os.path.join(d, 'native/barechat_core/src'))
+    shutil.copy(os.path.join(ROOT, 'native/barechat_core/src/lib.rs'),
+                os.path.join(d, 'native/barechat_core/src'))
     return d
 
 
@@ -80,6 +83,25 @@ class CheckGen(unittest.TestCase):
         r = _run(self.d)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('DRIFT', r.stdout)
+
+    def test_room_key_in_spec_not_emitted_by_core_fails(self):
+        _edit(os.path.join(self.d, 'ffi_spec.yaml'),
+              '  - prev_batch\n', '  - prev_batch\n  - zz_never_emitted\n')
+        r = _run(self.d)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('zz_never_emitted', r.stdout)
+
+    def test_literal_room_key_in_from_json_fails(self):
+        _edit(os.path.join(self.d, 'lib/barechat/domain/models.dart'),
+              'json[RoomJsonKeys.name]', "json['name']")
+        r = _run(self.d)
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_stale_room_keys_file_fails(self):
+        _edit(os.path.join(self.d, 'lib/barechat/domain/room_json_keys.dart'),
+              "static const id = 'id';", "static const id = 'idx';")
+        r = _run(self.d)
+        self.assertNotEqual(r.returncode, 0)
 
 
 if __name__ == '__main__':

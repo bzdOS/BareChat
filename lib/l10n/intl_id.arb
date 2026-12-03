@@ -1,22 +1,7 @@
 {
     "@@last_modified": "2021-08-14 12:41:10.002360",
-    "setAsCanonicalAlias": "Atur sebagai alias utama",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Versi ruangan",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Obrolan",
     "@chats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "blockDevice": "Blokir Perangkat",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -35,20 +20,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "anyoneCanJoin": "Siapa saja dapat bergabung",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "answeredTheCall": "{senderName} menjawab panggilan",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "alias": "alias",
     "@alias": {
         "type": "String",
@@ -64,15 +35,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} menerima undangannya",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "accept": "Terima",
     "@accept": {
         "type": "String",
@@ -83,66 +45,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "isTyping": "sedang mengetik…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} mengundang kamu ke BareChat. \n1. Kunjungi barechat.im dan instal aplikasi\n2. Daftar atau masuk \n3. Buka tautan undangan: \n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Pengguna yang diundang saja",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invitedUser": "📩 {username} mengundang {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Diundang",
     "@invited": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Undang kontak ke {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
-    "inviteContact": "Undang kontak",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Frasa sandi atau kunci pemulihan yang salah",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "Saya sudah klik tautannya",
-    "@iHaveClickedOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -161,54 +65,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "hasWithdrawnTheInvitationFor": "{username} telah mencabut undangan untuk {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsCanJoin": "Tamu bisa bergabung",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsAreForbidden": "Tamu dilarang",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "Grup dengan {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "groupIsPublic": "Grup bersifat publik",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Grup",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Dari undangan",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "Dari bergabung",
-    "@fromJoining": {
         "type": "String",
         "placeholders": {}
     },
@@ -216,20 +74,6 @@
     "@forward": {
         "type": "String",
         "placeholders": {}
-    },
-    "enterAnEmailAddress": "Masukkan alamat email",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} mengakhiri panggilan",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
     },
     "encryption": "Enkripsi",
     "@encryption": {
@@ -241,63 +85,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "enableEncryptionWarning": "Kamu tidak akan bisa menonaktifkan enkripsi. Apakah kamu yakin?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Aktifkan paket emote secara global",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Chat kosong",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Shortcode emote",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Shortcode emote tidak valid!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Emote sudah ada!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Edit alias ruangan",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Edit nama tampilan",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "Sunting",
     "@edit": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Unduh berkas",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Nama tampilan telah diubah",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "directChats": "Chat Langsung",
-    "@directChats": {
         "type": "String",
         "placeholders": {}
     },
@@ -321,37 +110,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "deactivateAccountWarning": "Ini akan menonaktifkan akun penggunamu. Ini tidak bisa dibatalkan! Apakah kamu yakin?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{timeOfDay}, {date}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Aktif",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "createdTheChat": "💬 {username} membuat obrolan ini",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "create": "Buat",
     "@create": {
         "type": "String",
@@ -366,27 +124,8 @@
             }
         }
     },
-    "couldNotDecryptMessage": "Tidak dapat mendekripsikan pesan: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "copyToClipboard": "Salin ke papan klip",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Salin",
     "@copy": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Disalin ke papan klip",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -400,23 +139,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "channelCorruptedDecryptError": "Enkripsi telah rusak",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
     "changeYourAvatar": "Ubah avatarmu",
     "@changeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Ubah nama grup",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Ubah homeserver",
-    "@changeTheHomeserver": {
         "type": "String",
         "placeholders": {}
     },
@@ -424,140 +148,6 @@
     "@changePassword": {
         "type": "String",
         "placeholders": {}
-    },
-    "changedTheRoomInvitationLink": "{username} mengubah tautan undangan",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} mengubah alias ruangan",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} mengubah avatarnya",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} mengubah aturan bergabung ke: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} mengubah aturan bergabung",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} mengubah visibilitas sejarah ke: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} mengubah visibilitas sejarah",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} mengubah aturan akses tamu ke: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} mengubah aturan akses tamu",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} mengubah nama tampilan ke: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} mengubah izin obrolan",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatAvatar": "{username} mengubah avatar obrolan",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeDeviceName": "Ganti nama perangkat",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "cantOpenUri": "Tidak bisa membuka URI ini {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
     },
     "cancel": "Batal",
     "@cancel": {
@@ -569,65 +159,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "bannedUser": "{username} mencekal {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
     "banned": "Dicekal",
     "@banned": {
         "type": "String",
         "placeholders": {}
     },
-    "banFromChat": "Cekal dari obrolan",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "sendOnEnter": "Kirim dengan enter",
-    "badServerLoginTypesException": "Homeserver ini mendukung tipe masuk ini:\n{serverVersions}\nTetapi aplikasi ini mendukung:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Mainkan stiker beranimasi dan emote secara otomatis",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "askVerificationRequest": "Terima permintaan verifikasi dari {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "askSSSSSign": "Untuk dapat menandatangani orang lain, silakan masukkan frasa sandi atau kunci pemulihan penyimpanan aman kamu.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Apakah pengguna tamu diizinkan untuk bergabung?",
-    "@areGuestsAllowedToJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Kunci aplikasi",
     "@appLock": {
         "type": "String",
@@ -639,72 +176,8 @@
         "placeholders": {}
     },
     "addToSpace": "Tambah ke ruang kerja",
-    "addEmail": "Tambah email",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptionNotEnabled": "Enkripsi tidak diaktifkan",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontak telah diundang ke grup",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Bandingkan angka",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Bandingkan emoji",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
     "close": "Tutup",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Bersihkan arsip",
-    "chooseAStrongPassword": "Pilih kata sandi yang kuat",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDetails": "Detail obrolan",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} mengaktifkan enkripsi ujung ke ujung",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "loadingPleaseWait": "Memuat… Mohon tunggu.",
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Muat {count} anggota",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "leftTheChat": "Keluar dari obrolan",
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -712,32 +185,6 @@
     "@leave": {
         "type": "String",
         "placeholders": {}
-    },
-    "lastActiveAgo": "Terakhir aktif: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Keluarkan dari obrolan",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "kickedAndBanned": "🙅 {username} mengeluarkan dan mencekal {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "kicked": "👞 {username} mengeluarkan {targetName}",
     "@kicked": {
@@ -756,67 +203,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "joinedTheChat": "👋 {username} telah bergabung dengan obrolan",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "loadMore": "Muat lebih banyak…",
     "@loadMore": {
         "type": "String",
         "placeholders": {}
     },
-    "noPermission": "Tidak ada izin",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Kamu belum menambahkan cara untuk memulihkan kata sandimu.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Perpesanan Awan Firebase sepertinya tidak tersedia di perangkatmu. Untuk dapat menerima notifikasi dorongan, kami menyarankan memasang ntfy. Dengan ntfy atau penyedia UnifiedPush lainnya, kamu bisa menerima notifikasi dorongan dengan cara yang aman. Kamu bisa mengunduh ntfy dari Play Store atau F-Droid.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Kamu hanya bisa mengaktifkan enkripsi setelah ruangan tidak lagi dapat diakses secara publik.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Tidak ada emote yang ditemukan. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "Lanjut",
     "@next": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Permintaan verifikasi baru!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Pesan baru di BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Chat baru",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "muteChat": "Bisukan obrolan",
-    "@muteChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -835,56 +228,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "logInTo": "Masuk ke {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "login": "Masuk",
     "@login": {
         "type": "String",
         "placeholders": {}
     },
-    "noRoomsFound": "Tidak ada ruangan yang ditemukan…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "verified": "Terverifikasi",
     "@verified": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "userLeftTheChat": "🚪 {username} keluar dari obrolan",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "removeYourAvatar": "Hapus avatarmu",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Mohon ikuti petunjuk di situs web dan tekan lanjut.",
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "Ups! Sayangnya, terjadi kesalahan saat mengatur pemberitahuan push.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Cadangan Kunci Online dinyalakan",
-    "@onlineKeyBackupEnabled": {
         "type": "String",
         "placeholders": {}
     },
@@ -898,21 +248,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "yourPublicKey": "Kunci publikmu",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Kamu telah dicekal dari obrolan ini",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youAreNoLongerParticipatingInThisChat": "Kamu tidak berpartisipasi lagi di obrolan ini",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "you": "Kamu",
     "@you": {
         "type": "String",
@@ -923,53 +258,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "writeAMessage": "Tulis pesan…",
-    "@writeAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Dengan alamat ini kamu bisa memulihkan kata sandimu.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Kenapa kamu ingin melaporkannya?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Siapa yang dapat bergabung ke grup ini",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Siapa yang dapat melakukan tindakan apa",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Kami mengirim kamu sebuah email",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Peringatan!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Menunggu pengguna untuk menerima angka…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Menunggu pengguna untuk menerima emoji…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerAcceptRequest": "Menunggu pengguna untuk menerima permintaan…",
-    "@waitingPartnerAcceptRequest": {
         "type": "String",
         "placeholders": {}
     },
@@ -978,33 +268,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibleForEveryone": "Terlihat untuk semua orang",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Terlihat untuk semua anggota",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Visibilitas sejarah obrolan",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "Panggilan video",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Memverifikasi akun lain",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Kamu berhasil memverifikasi!",
-    "@verifySuccess": {
         "type": "String",
         "placeholders": {}
     },
@@ -1013,104 +278,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "userSentUnknownEvent": "{username} mengirim peristiwa {type}",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} sedang mengetik…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} dan {username2} sedang mengetik…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userAndOthersAreTyping": "{username} dan {count} lainnya sedang mengetik…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "unpin": "Lepaskan pin",
     "@unpin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unmuteChat": "Bunyikan obrolan",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Peristiwa tidak dikenal '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unknownEncryptionAlgorithm": "Algoritma enkripsi tidak dikenal",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Perangkat tidak dikenal",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unblockDevice": "Hilangkan Pemblokiran Perangkat",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} menghilangkan cekalan {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "tryToSendAgain": "Coba kirim lagi",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tooManyRequestsWarning": "Terlalu banyak permintaan. Coba lagi nanti!",
-    "@tooManyRequestsWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -1129,42 +298,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "synchronizingPleaseWait": "Menyinkronkan... Mohon tunggu.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "submit": "Kirim",
     "@submit": {
         "type": "String",
         "placeholders": {}
     },
-    "statusExampleMessage": "Apa kabar hari ini?",
-    "@statusExampleMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "status": "Status",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName} memulai panggilan",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceName": "Nama ruang kerja",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceIsPublic": "Ruang kerja publik",
-    "@spaceIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -1183,15 +323,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sharedTheLocation": "{username} membagikan lokasinya",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "share": "Bagikan",
     "@share": {
         "type": "String",
@@ -1201,65 +332,6 @@
     "@settings": {
         "type": "String",
         "placeholders": {}
-    },
-    "setStatus": "Tetapkan status",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentCallInformations": "{senderName} mengirim informasi panggilan",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} mengirim video",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} mengirim stiker",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username} mengirim gambar",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} mengirim suara",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAFile": "📁 {username} mengirim file",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "security": "Keamanan",
     "@security": {
@@ -1281,61 +353,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "replaceRoomWithNewerVersion": "Menggantikan ruangan dengan versi baru",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Hilangkan cekalan dari obrolan",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "remove": "Hapus",
     "@remove": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} menolak undangannya",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "reject": "Tolak",
     "@reject": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "redactMessage": "Hapus pesan",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "redactedAnEvent": "{username} menghapus sebuah peristiwa",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseEnterYourPassword": "Mohon masukkan kata sandimu",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Mohon klik tautan di email dan lanjut.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Mohon pilih kode sandi",
-    "@pleaseChooseAPasscode": {
         "type": "String",
         "placeholders": {}
     },
@@ -1344,28 +368,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "passwordRecovery": "Pemulihan kata sandi",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Kata sandi telah diubah",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordForgotten": "Lupa kata sandi",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Kata sandi",
     "@password": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "frasa sandi atau kunci pemulihan",
-    "@passphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -1384,76 +388,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "bundleName": "Nama bundel",
-    "removeFromBundle": "Hilangkan dari bundel ini",
-    "addToBundle": "Tambah ke bundel",
-    "editBundlesForAccount": "Edit bundel untuk akun ini",
     "addAccount": "Tambah akun",
-    "oneClientLoggedOut": "Salah satu klienmu telah keluar",
-    "openCamera": "Buka kamera",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Buka aplikasi untuk membaca pesan",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Ups, ada yang salah…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "obtainingLocation": "Mendapatkan lokasi…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "numUsersTyping": "{count} pengguna sedang mengetik…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "scanQrCode": "Pindai kode QR",
-    "noMatrixServer": "{server1} itu bukan server Matrix, gunakan {server2} saja?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
     "no": "Tidak",
     "@no": {
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Tidak ada koneksi ke server",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messages": "Pesan",
     "@messages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Layanan lokasi dinonaktifkan. Mohon diaktifkan untuk bisa membagikan lokasimu.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "Izin lokasi ditolak. Mohon memberikan izin untuk bisa membagikan lokasimu.",
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
@@ -1477,32 +419,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "errorObtainingLocation": "Gagal mendapat lokasi: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "enableEncryption": "Aktifkan enkripsi",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Edit avatar ruangan",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBlockedServers": "Edit server yang diblokir",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Level izin bawaan untuk pengguna baru",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -1516,138 +434,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "contentHasBeenReported": "Konten telah dilaporkan ke admin server",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Konfigurasi obrolan",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandMissing": "{command} bukan sebuah perintah.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "commandInvalid": "Perintah tidak valid",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandHint_unban": "Hilangkan cekalan untuk pengguna yang dicantumkan dari ruangan ini",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandHint_send": "Kirim teks",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_react": "Kirim balasan sebagai reaksi",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_plain": "Kirim teks yang tidak diformat",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_op": "Tetapkan tingkat kekuatan pengguna yang dicantum (default: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_myroomnick": "Tetapkan nama tampilanmu untuk ruangan ini",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_myroomavatar": "Tetapkan gambarmu untuk ruangan ini (oleh uri-mxc)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_me": "Jelaskan dirimu",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
     "commandHint_leave": "Tinggalkan ruangan ini",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
-    },
-    "commandHint_kick": "Keluarkan pengguna yang dicantum dari ruangan ini",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_join": "Gabung ke ruangan yang dicantum",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_invite": "Undang pengguna yang dicantum ke ruangan ini",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_html": "Kirim teks yang diformat dengan HTML",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_ban": "Cekal pengguna yang dicantumkan dari ruangan ini",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "changeTheme": "Ubah tema",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Kirim video",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Kirim pesan",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Kirim gambar",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Kirim file",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Kirim suara",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Kirim sebagai teks",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendAMessage": "Kirim pesan",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
     },
     "send": "Kirim",
     "@send": {
@@ -1656,16 +446,6 @@
     },
     "saveFile": "Simpan file",
     "@saveFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Ruangan telah ditingkatkan",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Hapus semua perangkat lain",
-    "@removeAllOtherDevices": {
         "type": "String",
         "placeholders": {}
     },
@@ -1684,751 +464,57 @@
         "type": "String",
         "placeholders": {}
     },
-    "pleaseEnterYourUsername": "Mohon masukkan nama penggunamu",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Masukkan pin",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "link": "Tautan",
     "unverified": "Tidak terverifikasi",
-    "repeatPassword": "Ulangi kata sandi",
     "messageInfo": "Informasi pesan",
     "time": "Waktu",
     "sender": "Pengirim",
-    "openGallery": "Buka galeri",
     "removeFromSpace": "Hilangkan dari ruang kerja",
-    "commandHint_clearcache": "Bersihkan tembolok",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_discardsession": "Buang sesi",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "Mulai sebuah obrolan langsung\nGunakan --no-encryption untuk menonaktifkan enkripsi",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_create": "Buat sebuah grup obrolan kosong\nGunakan --no-encryption untuk menonaktifkan enkripsi",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
     "markAsRead": "Tandai sebagai dibaca",
-    "reportUser": "Laporkan pengguna",
-    "reactedWith": "{sender} bereaksi dengan {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
     "emojis": "Emoji",
-    "pinMessage": "Sematkan ke ruangan",
-    "confirmEventUnpin": "Apakah kamu yakin untuk melepaskan pin peristiwa ini secara permanen?",
-    "unsupportedAndroidVersionLong": "Fitur ini memerlukan versi Android yang baru. Mohon periksa untuk pembaruan atau dukungan LineageOS.",
-    "unsupportedAndroidVersion": "Versi Android tidak didukung",
-    "placeCall": "Lakukan panggilan",
     "voiceCall": "Panggilan suara",
-    "videoCallsBetaWarning": "Dicatat bahwa panggilan video sedang dalam beta. Fitur ini mungkin tidak berkerja dengan benar atau tidak berkerja sama sekali pada semua platform.",
-    "experimentalVideoCalls": "Panggilan video eksperimental",
-    "youInvitedBy": "📩 Kamu telah diundang oleh {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Kamu mengundang {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 Kamu mengeluarkan {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 Kamu mengeluarkan dan mencekal {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youRejectedTheInvitation": "Kamu menolak undangannya",
-    "youJoinedTheChat": "Kamu bergabung ke obrolan",
-    "youAcceptedTheInvitation": "👍 Kamu menerima undangannya",
-    "youBannedUser": "Kamu mencekal {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "Kamu telah membatalkan undangan untuk {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "Kamu membatalkan cekalan {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "users": "Pengguna",
-    "storeInAppleKeyChain": "Simpan di Apple KeyChain",
-    "storeInAndroidKeystore": "Simpan di Android KeyStore",
-    "storeSecurlyOnThisDevice": "Simpan secara aman di perangkat ini",
-    "countFiles": "{count} file",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "hydrate": "Pulihkan dari file cadangan",
-    "dehydrate": "Ekspor sesi dan bersihkan perangkat",
-    "dehydrateWarning": "Tindakan ini tidak dapat diurungkan. Pastikan kamu telah menyimpan file cadangan dengan aman.",
     "custom": "Kustom",
     "user": "Pengguna",
-    "confirmMatrixId": "Mohon konfirmasi ID Matrix Anda untuk menghapus akun Anda.",
-    "supposedMxid": "Ini seharusnya {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasdm": "Tandai sebagai ruangan pesan langsung untuk ID Matrix yang ditentukan",
-    "commandHint_markasgroup": "Tandai sebagai grup",
-    "screenSharingTitle": "membagikan layar",
-    "noKeyForThisMessage": "Hal ini bisa terjadi jika pesan dikirim sebelum kamu masuk ke akunmu di perangkat ini.\n\nMungkin juga pengirim telah memblokir perangkatmu atau ada yang tidak beres dengan koneksi internet.\n\nApakah kamu bisa membaca pesan pada sesi lain? Maka kamu bisa mentransfer pesan dari sesi tersebut! Buka Pengaturan > Perangkat dan pastikan bahwa perangkat Anda telah ditandatangani secara silang. Ketika kamu membuka ruangan di lain waktu dan kedua sesi berada di latar depan, kunci akan ditransmisikan secara otomatis.\n\nApakah kamu tidak mau kehilangan kunci saat keluar atau berpindah perangkat? Pastikan bahwa kamu telah mengaktifkan cadangan obrolan dalam pengaturan.",
-    "foregroundServiceRunning": "Notifikasi ini ditampilkan ketika layanan latar depan berjalan.",
-    "whyIsThisMessageEncrypted": "Mengapa pesan ini tidak bisa dibaca?",
     "newSpace": "Space baru",
-    "screenSharingDetail": "Kamu membagikan layarmu di BareChat",
-    "doNotShowAgain": "Jangan tampilkan lagi",
-    "hugContent": "{senderName} memeluk kamu",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "googlyEyesContent": "{senderName} mengirim mata googly",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "{senderName} berpelukan dengan kamu",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_googly": "Kirim mata googly",
-    "commandHint_hug": "Kirim pelukan",
-    "commandHint_cuddle": "Kirim berpelukan",
-    "wasDirectChatDisplayName": "Obrolan kosong (sebelumnya {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "newSpaceDescription": "Fitur ruang kerja bisa membantu untuk memisahkan obrolanmu dan membuat komunitas pribadi atau publik.",
-    "sorryThatsNotPossible": "Maaf... itu tidak mungkin",
-    "encryptThisChat": "Enkripsi obrolan ini",
-    "disableEncryptionWarning": "Demi keamanan kamu tidak bisa menonaktifkan enkripsi dalam sebuah obrolan di mana sebelumbya sudah diaktifkan.",
-    "reopenChat": "Buka obrolan lagi",
-    "noBackupWarning": "Peringatan! Tanpa mengaktifkan cadangan percakapan, kamu akan kehilangan akses ke pesan terenkripsimu. Disarankan untuk mengaktifkan cadangan percakapan terlebih dahulu sebelum keluar dari akun.",
-    "noOtherDevicesFound": "Tidak ada perangkat lain yang ditemukan",
-    "fileIsTooBigForServer": "Tidak dapat mengirim! Server hanya mendukung lampiran sampai dengan {max}.",
-    "fileHasBeenSavedAt": "Berkas telah disimpan di {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Pergi ke pesan terakhir dibaca",
     "readUpToHere": "Baca sampai sini",
     "jump": "Lompat",
-    "openLinkInBrowser": "Buka tautan dalam peramban",
     "report": "laporkan",
-    "reportErrorDescription": "😭 Aduh. Ada yang salah. Jika kamu mau, kamu bisa melaporkan kutu ini kepada para pengembang.",
-    "notAnImage": "Bukan berkas gambar.",
-    "importNow": "Impor sekarang",
-    "importFromZipFile": "Impor dari berkas .zip",
-    "exportEmotePack": "Ekspor paket Emote sebagai .zip",
     "replace": "Ganti",
-    "importEmojis": "Impor Emoji",
     "sendTypingNotifications": "Kirim notifikasi pengetikan",
-    "createGroup": "Buat grup",
-    "tryAgain": "Coba ulang",
-    "messagesStyle": "Pesan:",
-    "shareInviteLink": "Bagikan tautan undangan",
-    "invalidServerName": "Nama server tidak valid",
-    "chatPermissions": "Perizinan obrolan",
-    "chatDescription": "Deskripsi obrolan",
-    "chatDescriptionHasBeenChanged": "Deskripsi obrolan diubah",
-    "noChatDescriptionYet": "Deskripsi obrolan belum dibuat.",
-    "redactMessageDescription": "Pesan akan dihilangkan untuk semua anggota dalam percakapan ini. Ini tidak dapat diurungkan.",
-    "optionalRedactReason": "(Opsional) Alasan menghilangkan pesan ini...",
-    "redactedBy": "Dihilangkan oleh {username}",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedByBecause": "Dihilangkan oleh {username} karena: \"{reason}\"",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "setChatDescription": "Lihat deskripsi obrolan",
-    "setColorTheme": "Atur tema warna:",
     "invite": "Undang",
-    "inviteGroupChat": "📨 Undangan percakapan grup",
-    "emoteKeyboardNoRecents": "Emote yang telah digunakan akan muncul di sini...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invalidInput": "Masukan tidak valid!",
-    "wrongPinEntered": "PIN yang dimasukkan salah! Coba lagi dalam {seconds} detik...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "banUserDescription": "Pengguna akan dicekal dari percakapan dan tidak akan dapat memasuki percakapan lagi sampai dibatalkan cekalannya.",
-    "removeDevicesDescription": "Kamu akan dikeluarkan dari perangkat ini dan tidak akan dapat menerima pesan lagi.",
-    "unbanUserDescription": "Pengguna akan dapat memasuki percakapannya lagi jika dicoba.",
     "pushNotificationsNotAvailable": "Notifikasi dorongan tidak tersedia",
-    "makeAdminDescription": "Setelah kamu membuat pengguna ini admin, kamu tidak akan dapat mengurungkan ini karena penggunanya akan memiliki perizinan yang sama seperti kamu.",
-    "archiveRoomDescription": "Percakapan akan dipindahkan ke arsip. Pengguna lain akan melihat bahwa kamu telah meninggalkan percakapan.",
-    "hasKnocked": "🚪 {user} telah dikeluarkan",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "learnMore": "Pelajari lebih lanjut",
-    "roomUpgradeDescription": "Percakapannya akan dibuat ulang dengan versi ruangan yang baru. Semua anggota akan diberi tahu bahwa mereka harus ganti ke percakapan yang baru. Kamu bisa mempelajari lebih lanjut tentang versi ruangan di https://spec.matrix.org/latest/rooms/",
-    "pleaseEnterANumber": "Silakan masukkan angka lebih dari 0",
-    "kickUserDescription": "Pengguna ini dikeluarkan dari percakapan tetapi tidak dicekal. Dalam percakapan publik, penggunanya dapat bergabung ulang kapan pun.",
-    "groupCanBeFoundViaSearch": "Grup dapat dicari melalui pencarian",
-    "groupName": "Nama grup",
-    "wrongRecoveryKey": "Maaf... ini sepertinya bukan kunci pemulihan yang benar.",
-    "addChatOrSubSpace": "Tambahkan percakapan atau subspace",
-    "pleaseChooseAStrongPassword": "Silakan pilih kata sandi yang kuat",
-    "joinSpace": "Bergabung ke ruang kerja",
-    "acceptedKeyVerification": "{sender} menerima verifikasi kunci",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "canceledKeyVerification": "{sender} membatalkan verifikasi kunci",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} siap untuk verifikasi kunci",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "verifyOtherDevice": "🔐 Verifikasi perangkat lain",
-    "requestedKeyVerification": "{sender} meminta verifikasi kunci",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "{sender} memulai verifikasi kunci",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "formattedMessagesDescription": "Tampilkan konten pesan kaya seperti teks tebal menggunakan Markdown.",
-    "noUsersFoundWithQuery": "Sayangnya tidak ada pengguna yang dapat ditemukan dengan \"{query}\". Silakan periksa jika ada tipo.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "passwordIsWrong": "Kata sandi yang kamu masukkan salah",
-    "searchChatsRooms": "Cari #percakapan, @pengguna...",
-    "createGroupAndInviteUsers": "Buat sebuah grup dan undang pengguna",
-    "pleaseEnterYourCurrentPassword": "Silakan masukkan kata sandimu saat ini",
-    "passwordsDoNotMatch": "Kata sandi tidak cocok",
-    "sendTypingNotificationsDescription": "Anggota lain dalam percakapan dapat melihat ketika kamu sedang mengetik sebuah pesan baru.",
     "sendReadReceipts": "Kirim laporan dibaca",
-    "formattedMessages": "Pesan yang diformat",
-    "verifyOtherUser": "🔐 Verifikasi pengguna lain",
-    "sessionLostBody": "Sesimu hilang. Silakan laporkan kesalahan ini kepada pengembang di {url}. Pesan kesalahannya adalah: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Aplikasi sekarang mencoba memulihkan sesimu dari cadangan. Silakan laporkan kesalahan ini kepada pengembang di {url}. Pesan kesalahannya adalah: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "publicSpaces": "Ruang kerja publik",
-    "commandHint_sendraw": "Kirim JSON mentah",
-    "sendReadReceiptsDescription": "Anggota lain dalam percakapan dapat melihat ketika kamu membaca sebuah pesan.",
     "block": "Blokir",
-    "blockedUsers": "Pengguna yang terblokir",
-    "blockListDescription": "Kamu bisa memblokir pengguna yang sedang menganggumu. Kamu tidak akan mendapatkan pesan atau undangan ruangan dari pengguna dalam daftar blokiran pribadimu.",
-    "blockUsername": "Abaikan nama pengguna",
     "stickers": "Stiker",
     "discover": "Jelajahi",
-    "yourGlobalUserIdIs": "ID pengguna globalmu adalah: ",
     "select": "Pilih",
-    "nothingFound": "Tidak ada yang ditemukan...",
-    "thisDevice": "Perangkat ini:",
     "newPassword": "Kata sandi baru",
-    "incomingMessages": "Pesan masuk",
-    "databaseMigrationTitle": "Basis data sudah dioptimalkan",
-    "searchForUsers": "Cari @pengguna...",
-    "completedKeyVerification": "{sender} menyelesaikan verifikasi kunci",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "databaseMigrationBody": "Silakan tunggu. Ini dapat membutuhkan beberapa waktu.",
-    "leaveEmptyToClearStatus": "Tinggalkan kosong untuk menghapus statusmu.",
-    "initAppError": "Terjadi kesalahan saat init aplikasi",
-    "verifyOtherDeviceDescription": "Saat kamu memverifikasi perangkat lain, perangkat tersebut dapat bertukar kunci, sehingga meningkatkan keamananmu secara keseluruhan. 💪 Saat Anda memulai verifikasi, sebuah pemberitahuan akan muncul di aplikasi pada kedua perangkat. Di situ kemudian akan melihat serangkaian emoji atau angka yang harus dibandingkan satu sama lain. Sebaiknya siapkan kedua perangkat sebelum kamu memulai verifikasi. 🤳",
-    "verifyOtherUserDescription": "Jika kamu memverifikasi pengguna lain, kamu bisa yakin bahwa kamu tahu kepada siapa sebenarnya kamu menulis pesan kepadanya. 💪\n\nSaat kamu memulai verifikasi, kamu dan pengguna lain akan melihat pemberitahuan di aplikasi. Di sana kemudian akan melihat serangkaian emoji atau angka yang harus dibandingkan satu sama lain.\n\nCara terbaik untuk melakukannya adalah dengan bertemu secara langsung atau memulai panggilan video. 👭",
-    "commandHint_ignore": "Abaikan ID Matrix yang diberikan",
-    "commandHint_unignore": "Batalkan pengabaian ID Matrix yang diberikan",
-    "unreadChatsInApp": "{appname}: {unread} obrolan belum dibaca",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "noDatabaseEncryption": "Enkripsi basis data tidak didukung di platform ini",
-    "customEmojisAndStickersBody": "Tambakan atau bagikan emoji atau stiker kustom yang dapat digunakan dalam obrolan apa pun.",
-    "hideRedactedMessages": "Sembunyikan pesan yang dihapus",
-    "appLockDescription": "Kunci aplikasi ketika tidak digunakan dengan kode PIN",
-    "accessAndVisibility": "Akses dan keterlihatan",
-    "globalChatId": "ID obrolan global",
-    "accessAndVisibilityDescription": "Siapa yang diperbolehkan bergabung ke obrolan ini dan bagaimana obrolannya dapat ditemukan.",
     "calls": "Panggilan",
-    "customEmojisAndStickers": "Emoji dan stiker kustom",
-    "hideRedactedMessagesBody": "Jika seseorang menghapus pesan, pesannya tidak akan terlihat lagi dalam obrolan.",
-    "hideInvalidOrUnknownMessageFormats": "Sembunyikan format pesan yang tidak valid atau tidak diketahui",
-    "passwordRecoverySettings": "Pengaturan pemulihan kata sandi",
-    "usersMustKnock": "Pengguna harus mengetuk",
-    "noOneCanJoin": "Tidak ada siapa pun yang dapat bergabung",
     "knock": "Ketuk",
     "knocking": "Mengetuk",
-    "chatCanBeDiscoveredViaSearchOnServer": "Obrolan dapat ditemukan melalui pencarian di {server}",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "thereAreCountUsersBlocked": "Saat ini ada {count} pengguna yang diblokir.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "publicChatAddresses": "Alamat obrolan umum",
-    "createNewAddress": "Buat alamat baru",
-    "swipeRightToLeftToReply": "Usap dari kanan ke kiri untuk membalas",
-    "searchMore": "Cari lebih banyak...",
     "gallery": "Galeri",
-    "searchIn": "Cari dalam obrolan \"{chat}\"...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
     "files": "Berkas",
-    "sendCanceled": "Pengiriman dibatalkan",
-    "noChatsFoundHere": "Belum ada chat di sini. Mulai chat baru dengan seseorang menggunakan tombol di bawah. ⤵️",
-    "markAsUnread": "Tandai sebagai belum dibaca",
-    "goToSpace": "Pergi ke ruang kerja: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "changeTheChatPermissions": "Ubah perizinan chat",
-    "changeTheCanonicalRoomAlias": "Ubah alamat chat publik utama",
-    "changeTheVisibilityOfChatHistory": "Ubah keterlihatan riwayat chat",
-    "changeTheDescriptionOfTheGroup": "Ubah deskripsi chat",
-    "sendingAttachment": "Mengirim lampiran...",
-    "calculatingFileSize": "Menghitung ukuran berkas...",
-    "userLevel": "{level} - Pengguna",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Admin",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - Moderator",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "Ubah pengaturan chat umum",
-    "loginWithMatrixId": "Masuk dengan ID Matrix",
-    "doesNotSeemToBeAValidHomeserver": "Sepertinya bukan homeserver yang kompatibel. URL salah?",
     "unread": "Tidak dibaca",
     "space": "Ruang kerja",
-    "noMoreChatsFound": "Tidak ada chat lagi yang ditemukan...",
-    "changelog": "Catatan perubahan",
-    "sendRoomNotifications": "Kirim notifikasi @room",
-    "updateInstalled": "🎉 Pembaruan {version} terpasang!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "inviteOtherUsers": "Undang pengguna lain ke chat ini",
-    "chatPermissionsDescription": "Tentukan tingkat kekuasaan yang diperlukan untuk tindakan tertentu dalam chat ini. Tingkat kekuasaan 0, 50 dan 100 biasanya mewakili pengguna, moderator dan admin, tetapi gradasi apa pun dimungkinkan.",
-    "oneOfYourDevicesIsNotVerified": "Salah satu perangkat Anda tidak terverifikasi",
-    "noticeChatBackupDeviceVerification": "Catatan: Ketika Anda menghubungkan semua perangkat Anda ke cadangan chat, mereka akan diverifikasi secara otomatis.",
     "continueText": "Lanjutkan",
-    "aboutHomeserver": "Tentang {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "blur": "Buram:",
-    "contactServerAdmin": "Hubungi admin server",
     "opacity": "Opasitas:",
-    "setWallpaper": "Atur later belakang",
-    "serverInformation": "Informasi server:",
-    "noContactInformationProvided": "Server tidak menyediakan informasi kontak valid apa pun",
-    "supportPage": "Laman dukungan",
     "version": "Versi",
     "website": "Situs Web",
-    "manageAccount": "Kelola akun",
-    "contactServerSecurity": "Hubungi keamanan server",
     "name": "Nama",
     "strikeThrough": "Coret",
-    "pleaseFillOut": "Silakan isi",
-    "addLink": "Tambahkan tautan",
-    "invalidUrl": "URL tidak valid",
-    "boldText": "Teks tebal",
-    "italicText": "Teks miring",
-    "unableToJoinChat": "Tidak dapat bergabung dalam chat. Mungkin pihak lain telah menutup percakapan.",
-    "sendImages": "Kirim {count} gambar",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "compress": "Kompres",
-    "contentNotificationSettings": "Pengaturan notifikasi konten",
-    "generalNotificationSettings": "Pengaturan notifikasi umum",
-    "roomNotificationSettings": "Pengaturan notifikasi ruangan",
-    "userSpecificNotificationSettings": "Pengaturan notifikasi spesifik pengguna",
-    "otherNotificationSettings": "Pengaturan notifikasi lainnya",
-    "notificationRuleContainsUserName": "Berisi Nama Pengguna",
-    "notificationRuleContainsUserNameDescription": "Memberi tahu pengguna ketika pesan memiliki nama penggunanya.",
-    "notificationRuleMaster": "Bisukan semua notifikasi",
-    "notificationRuleMasterDescription": "Menimpa peraturan lainnya dan menonaktifkan semua notifikasi.",
-    "notificationRuleSuppressNotices": "Dimakan Pesan Terautomasi",
-    "notificationRuleSuppressNoticesDescription": "Mendiamkan notifikasi dari klien terautomasi seperti bot.",
-    "notificationRuleInviteForMe": "Undang untuk Aku",
-    "notificationRuleInviteForMeDescription": "Memberi tahu pengguna ketika diundang ke ruangan.",
-    "notificationRuleMemberEvent": "Peristiwa Anggota",
-    "notificationRuleMemberEventDescription": "Mendiamkan notifikasi peristiwa keanggotaan.",
-    "notificationRuleIsUserMention": "Sebutan Pengguna",
-    "notificationRuleIsUserMentionDescription": "Memberi tahu pengguna ketika disebut secara langsung dalam pesan.",
-    "notificationRuleContainsDisplayName": "Berisi Nama Tampilan",
-    "notificationRuleIsRoomMention": "Sebutan Ruangan",
-    "notificationRuleIsRoomMentionDescription": "Memberi tahu pengguna ketika ada sebutan ruangan.",
-    "notificationRuleRoomnotif": "Notifikasi Ruangan",
-    "notificationRuleRoomnotifDescription": "Memberi tahu pengguna ketika pesan berisi '@room'.",
-    "notificationRuleTombstone": "Nisan",
-    "notificationRuleTombstoneDescription": "Memberi tahu pengguna tentang pesan deaktivasi ruangan.",
-    "notificationRuleReaction": "Reaksi",
-    "notificationRuleReactionDescription": "Mendiamkan notifikasi reaksi.",
-    "notificationRuleRoomServerAcl": "ACL Server Ruangan",
-    "notificationRuleRoomServerAclDescription": "Mendiamkan notifikasi daftar kontrol akses server ruangan (ACL).",
-    "notificationRuleSuppressEdits": "Diamkan Penyuntingan",
-    "notificationRuleSuppressEditsDescription": "Mendiamkan notifikasi pesan tersunting.",
     "notificationRuleCall": "Panggilan",
-    "notificationRuleCallDescription": "Memberi tahu pengguna tentang panggilan.",
-    "notificationRuleEncryptedRoomOneToOne": "Ruangan Terenkripsi Satu ke Satu",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Memberi tahu pengguna tentang pesan dalam ruangan satu ke satu.",
-    "notificationRuleRoomOneToOne": "Ruangan Satu ke Satu",
-    "notificationRuleRoomOneToOneDescription": "Memberi tahu pengguna tentang pesan dalam ruangan satu ke satu.",
-    "notificationRuleMessage": "Pesan",
-    "notificationRuleMessageDescription": "Memberi tahu pengguna tentang pesan umum.",
     "notificationRuleEncrypted": "Terenkripsi",
-    "notificationRuleEncryptedDescription": "Memberi tahu pengguna tentang pesan dalam ruangan terenkripsi.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Memberi tahu pengguna tentang peristiwa widget Jitsi.",
-    "notificationRuleServerAcl": "Diamkan Peristiwa ACL Server",
-    "notificationRuleServerAclDescription": "Mendiamkan notifikasi peristiwa ACL server.",
-    "unknownPushRule": "Aturan dorongan '{rule}' tidak diketahui",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "deletePushRuleCanNotBeUndone": "Jika kamu menghapus pengaturan notifikasi ini, maka tidak dapat diurungkan.",
     "more": "Tambahan",
-    "newChatRequest": "📩 Permintaan pesan baru",
-    "allDevices": "Semua perangkat",
-    "crossVerifiedDevices": "Perangkat terverifikasi silang",
-    "waitingForServer": "Menunggu server...",
-    "notificationRuleContainsDisplayNameDescription": "Memberi tahu pengguna ketika pesan berisi nama tampilannya.",
-    "shareKeysWith": "Bagikan kunci dengan...",
-    "synchronizingPleaseWaitCounter": " Sinkronisasi… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "shareKeysWithDescription": "Perangkat apa saja yang dipercayai supaya mereka bisa membaca bersama dengan pesanmu dalam obrolan terenkripsi?",
-    "verifiedDevicesOnly": "Perangkat terverifikasi saja",
-    "crossVerifiedDevicesIfEnabled": "Verifikasi silang perangkat jika diaktifkan",
     "previous": "Sebelumnya",
-    "otherPartyNotLoggedIn": "Pihak lain belum masuk dan tidak dapat menerima pesan!",
-    "appWantsToUseForLogin": "Gunakan '{server}' untuk masuk",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Anda memperbolehkan aplikasi dan situs web membagikan informasi tentang Anda.",
     "open": "Buka",
-    "takeAPhoto": "Ambil foto",
-    "recordAVideo": "Rekam video",
-    "optionalMessage": "Pesan (opsional)...",
-    "notSupportedOnThisDevice": "Tidak didukung pada perangkat ini",
-    "enterNewChat": "Masuk ke obrolan baru",
-    "commandHint_roomupgrade": "Tingkatkan ruangan ini ke versi ruangan yang ditentukan",
-    "pleaseWaitUntilInvited": "Silakan menunggu sampai seseorang dari ruangan mengundang Anda.",
     "approve": "Terima",
-    "youHaveKnocked": "Anda telah mengetuk",
-    "sentVoiceMessage": "🎙️ {duration} - Pesan suara dari {sender}",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "checkList": "Ceklis",
-    "countInvited": "{count} diundang",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "commandHint_logout": "Keluar dari perangkatmu saat ini",
-    "commandHint_logoutall": "Keluarkan semua perangkat aktif",
-    "displayNavigationRail": "Tampilkan jalur navigasi pada ponsel",
-    "customReaction": "Reaksi khusus",
-    "moreEvents": "Peristiwa tambahan",
-    "declineInvitation": "Tolak undangan",
     "noMessagesYet": "Belum ada pesan",
-    "longPressToRecordVoiceMessage": "Tekan lama untuk merekam pesan suara.",
     "pause": "Jeda",
     "resume": "Lanjut",
-    "changedTheChatDescription": "{username} mengubah deskripsi obrolan",
-    "changedTheChatName": "{username} mengubah nama obrolan",
-    "removeFromSpaceDescription": "Obrolan akan dihapus dari ruang kerja tetapi masih muncul di daftar obrolan Anda.",
-    "countChats": "{chats} obrolan",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "spaceMemberOf": "Anggota ruang kerja dari {spaces}",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceMemberOfCanKnock": "Anggota ruang kerja dari {spaces} dapat mengetuk",
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "startPoll": "Mulai polling",
-    "endPoll": "Akhiri polling",
-    "answersVisible": "Jawaban terlihat",
-    "pollQuestion": "Pertanyaan polling",
-    "answerOption": "Opsi jawaban",
-    "addAnswerOption": "Tambah opsi jawaban",
-    "allowMultipleAnswers": "Izinkan beberapa jawaban",
-    "pollHasBeenEnded": "Polling telah diakhiri",
     "countVotes": "{count, plural, =1{Satu suara} other{{count} suara}}",
     "@countVotes": {
         "type": "int",
@@ -2438,8 +524,6 @@
             }
         }
     },
-    "answersWillBeVisibleWhenPollHasEnded": "Jawaban akan terlihat saat polling telah diakhiri",
-    "replyInThread": "Balas dalam thread",
     "countReplies": "{count, plural, =1{Satu balasan} other{{count} balasan}}",
     "@countReplies": {
         "type": "int",
@@ -2450,31 +534,7 @@
         }
     },
     "thread": "Thread",
-    "backToMainChat": "Kembali ke obrolan utama",
-    "saveChanges": "Simpan perubahan",
-    "createSticker": "Buat stiker atau emoji",
-    "useAsSticker": "Gunakan sebagai stiker",
-    "useAsEmoji": "Gunakan sebagai emoji",
-    "stickerPackNameAlreadyExists": "Nama paket stiker sudah ada",
-    "newStickerPack": "Paket stiker baru",
-    "stickerPackName": "Nama paket stiker",
     "attribution": "Atribusi",
-    "skipChatBackup": "Lewati cadangan obrolan",
-    "skipChatBackupWarning": "Anda yakin? Tanpa mengaktifkan cadangan obrolan, Anda mungkin kehilangan akses ke pesan Anda jika Anda mengganti perangkat.",
-    "noMoreResultsFound": "Tidak ada hasil lagi yang ditemukan",
-    "chatSearchedUntil": "Obrolan dicari hingga {time}",
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "federationBaseUrl": "URL Dasar Federasi",
-    "clientWellKnownInformation": "Informasi Client-Well-Known:",
-    "baseUrl": "URL Dasar",
-    "identityServer": "Server Identitas:",
     "versionWithNumber": "Versi: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2485,116 +545,23 @@
         }
     },
     "logs": "Log",
-    "advancedConfigs": "Konfigurasi Lanjutan",
-    "advancedConfigurations": "Konfigurasi lanjutan",
     "signIn": "Masuk",
-    "createNewAccount": "Buat akun baru",
-    "signUpGreeting": "BareChat terdesentralisasi! Pilih server tempat Anda ingin membuat akun dan mari kita mulai!",
-    "signInGreeting": "Anda sudah memiliki akun di Matrix? Selamat datang kembali! Pilih homeserver Anda dan masuk.",
-    "theProcessWasCanceled": "Proses dibatalkan.",
     "join": "Bergabung",
-    "searchOrEnterHomeserverAddress": "Cari atau masukkan alamat homeserver",
-    "matrixId": "Matrix ID",
     "setPowerLevel": "Atur level kekuasaan",
     "makeModerator": "Jadikan moderator",
     "makeAdmin": "Jadikan admin",
-    "removeModeratorRights": "Hapus hak moderator",
-    "removeAdminRights": "Hapus hak admin",
     "powerLevel": "Level kekuasaan",
-    "setPowerLevelDescription": "Level kekuasaan menentukan apa yang boleh dilakukan seorang anggota di ruangan ini dan biasanya berkisar antara 0 hingga 100.",
     "owner": "Pemilik",
     "mute": "Bisukan",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "createNewChat": "Buat obrolan baru",
     "reset": "Atur ulang",
-    "supportFluffyChat": "Dukung BareChat",
     "support": "Dukungan",
     "setLowPriority": "Atur prioritas rendah",
-    "unsetLowPriority": "Batalkan prioritas rendah",
-    "playSoundOnNotification": "Putar suara saat notifikasi",
-    "addTag": "Tambah tag",
-    "removeTag": "Hapus tag",
-    "tagName": "Nama tag",
-    "createNewTag": "Buat tag baru",
-    "discardEdits": "Anda memiliki perubahan yang belum disimpan. Buang suntingan Anda?",
-    "@discardEdits": {
-        "type": "String",
-        "placeholders": {}
-    },
     "showMore": "Tampilkan lebih banyak",
     "showLess": "Tampilkan lebih sedikit",
-    "hideRoomsInSpaces": "Sembunyikan room yang berada dalam sebuah ruang kerja",
-    "possibleByYou": "Rilis ini hanya dapat terwujud berkat dukungan Anda. BareChat tetap gratis, open-source, dan sepenuhnya digerakkan oleh komunitas.",
-    "showThumbnailsInTimeline": "Tampilkan thumbnail gambar dan video",
-    "appSubtitle": "Komunikasi [matrix] yang aman",
-    "appDescription": "Berkomunikasi secara terenkripsi melalui jaringan [matrix] terdesentralisasi dengan cara yang mudah dan dapat diakses oleh semua orang.",
-    "interactiveVerification": "Verifikasi interaktif",
-    "interactiveVerificationDescription": "Jika Anda berada bersebelahan atau berkomunikasi melalui saluran yang aman, Anda dapat memverifikasi semua perangkat sekaligus dengan membandingkan nomor keamanan atau emoji.",
-    "countUnverifiedDevices": "{count} perangkat yang belum diverifikasi di dalam chat.",
-    "@countUnverifiedDevices": {
-        "type": "int",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "encryptedMessage": "Pesan terenkripsi",
-    "unencryptedMessage": "Pesan tidak terenkripsi",
-    "messageCanOnlyBeReadByUser": "Pesan Anda terenkripsi end-to-end dan hanya dapat dibaca oleh pengguna ini:",
-    "messageCanOnlyBeReadByUsers": "Pesan Anda terenkripsi end-to-end dan hanya dapat dibaca oleh para pengguna ini:",
-    "publicKey": "Kunci publik: {key}",
-    "@publicKey": {
-        "type": "String",
-        "placeholders": {
-            "key": {
-                "type": "String"
-            }
-        }
-    },
-    "deviceIdentityKey": "Kunci identitas perangkat",
-    "restoreBootstrapEmptyDevicesDescription": "Silakan masukkan passphrase atau recovery key Anda untuk memverifikasi perangkat ini dan mendapatkan akses ke cadangan pesan terenkripsi Anda.",
-    "@restoreBootstrapEmptyDevicesDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "restoreBootstrapDevicesDescription": "Silakan pilih salah satu perangkat Anda yang lain untuk memverifikasi sesi ini:",
-    "@restoreBootstrapDevicesDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "resetAccount": "Reset akun",
-    "@resetAccount": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "restoreCryptoIdentity": "Pulihkan Identitas Kripto",
-    "@restoreCryptoIdentity": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "resetCryptoIdentity": "Reset Identitas Kripto",
-    "@resetCryptoIdentity": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setUpCryptoIdentity": "Siapkan Identitas Kripto",
-    "@setUpCryptoIdentity": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingForKeys": "Menunggu kunci... Harap tetap aktifkan perangkat lainnya.",
-    "@waitingForKeys": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noKeysTransmitted": "Tidak ada kunci yang dikirim. Silakan coba lagi.",
-    "@noKeysTransmitted": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unlock": "Buka kunci",
     "@unlock": {
         "type": "String",
@@ -2605,92 +572,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "resetAccountWarning": "Saat Anda mereset akun, Anda akan kehilangan akses ke pesan lama Anda selamanya. Semua perangkat Anda saat ini perlu diverifikasi kembali. Lakukan tindakan ini hanya jika Anda tidak memiliki perangkat lain lagi untuk memverifikasi sesi Anda dan Anda telah kehilangan recovery key serta passphrase Anda!",
-    "@resetAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newPassphraseDescription": "BareChat menggunakan enkripsi end-to-end. Agar tidak kehilangan pesan Anda, silakan pilih passphrase yang kuat untuk mengamankan identitas kripto Anda dan cadangan pesan terenkripsi Anda.",
-    "@newPassphraseDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newPassphrase": "Passphrase baru",
-    "@newPassphrase": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassphrase": "Ulangi passphrase",
-    "@repeatPassphrase": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphrasesMatch": "Passphrase cocok",
-    "@passphrasesMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseLengthRequirement": "Panjang minimal 12 karakter.",
-    "@passphraseLengthRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseUpperAndLowerCaseRequirement": "Mengandung huruf besar dan huruf kecil.",
-    "@passphraseUpperAndLowerCaseRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseSpecialCharactersRequirement": "Mengandung karakter khusus.",
-    "@passphraseSpecialCharactersRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseNumberRequirement": "Mengandung satu angka.",
-    "@passphraseNumberRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "storeRecoveryKeyDescription": "Harap catat recovery key Anda agar dapat memulihkan pesan terenkripsi dan identitas kripto Anda.",
-    "@storeRecoveryKeyDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "saveAsFile": "Simpan sebagai file",
-    "@saveAsFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youAreReadyToStart": "Anda siap untuk memulai!",
-    "noUserKeyFound": "Tidak ditemukan kunci pengguna",
-    "@noUserKeyFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "knownSince": "Diketahui sejak: {date}",
-    "@knownSince": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            }
-        }
-    },
-    "unsignedDevice": "Perangkat tanpa tanda tangan",
-    "@unsignedDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "signedDevice": "Perangkat bertanda tangan",
-    "@signedDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noCurve25519KeyFound": "Tidak ditemukan kunci curve25519",
-    "@noCurve25519KeyFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "messageNotDecryptable": "Pesan tidak dapat didekripsi",
     "justNow": "baru saja",
     "minutesAgo": "{count, plural, =1{{count} mnt lalu} other{{count} mnt lalu}}",
     "hoursAgo": "{count, plural, =1{{count} jam lalu} other{{count} jam lalu}}",
@@ -2892,7 +773,6 @@
     "backupWordsInKeyTooltip": "Kata-kata dalam kunci kamu",
     "backupYourRecoveryKeyTitle": "Kunci pemulihan kamu",
     "basedOnFluffyChat": "Berdasarkan FluffyChat",
-    "biometricsDescription": "Dengan autentikasi biometrik kamu dapat membuka kunci aplikasi dengan wajah atau sidik jari kamu. Kemampuannya tergantung pada perangkat kamu.",
     "bridgeNameBridgedAccount": "Akun terjembatani {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} tampak seperti akun terjembatani {bridge}, bukan orang. Tetap tambahkan sebagai penonton story?",
     "bridgedAccountTitle": "Akun terjembatani",
@@ -2916,7 +796,6 @@
     "bugReportTitleFieldHint": "Ringkasan singkat masalah",
     "bugReportTitleFieldLabel": "Judul",
     "bugReportVersionAndPlatform": "Versi aplikasi {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Build ini tidak mendukung firebase cloud messaging.",
     "calculatingEllipsis": "Menghitung…",
     "callScreenAcceptCall": "Terima panggilan",
     "callScreenCallDuration": "Durasi panggilan: {duration}",
@@ -2941,17 +820,13 @@
     "chatBackgroundColorTooltip": "Latar belakang obrolan: #{hex}",
     "chatBackgroundTintExplanation": "Latar belakang obrolan mewarnai area pesan di belakang gelembung.",
     "chatBackgroundTitle": "Latar belakang obrolan",
-    "chatListAddAccountsHint": "Tambahkan akun di Pengaturan",
     "chatListAllCaughtUp": "Semua sudah dibaca",
     "chatListAllMarkedAsRead": "Semua ditandai sudah dibaca",
     "chatListArchivedBadge": "Diarsipkan",
     "chatListArchivedTooltip": "Obrolan diarsipkan",
     "chatListBrowseRoomsMenuItem": "Jelajahi Ruang",
-    "chatListClearFiltersTooltip": "Hapus filter",
-    "chatListFavouritesPinnedHint": "Favorit disematkan di bagian atas",
     "chatListFavouriteTooltip": "Favorit",
     "chatListHideEmptyLabel": "Sembunyikan yang kosong",
-    "chatListHideEmptyTooltip": "Sembunyikan ruang kerja kosong yang sepi",
     "chatListInvitesAttentionHint": "Undangan memerlukan perhatian kamu",
     "chatListInvitesWaitingTooltip": "Ruang yang menunggu balasan kamu",
     "chatListJoinRoomButton": "Gabung Ruang",
@@ -2961,7 +836,6 @@
     "chatListLastSuccessfulSyncTooltip": "Sinkronisasi berhasil terakhir",
     "chatListLowPrioritySubtitle": "Sembunyikan ruang ini saat \"Sembunyikan prioritas rendah\" aktif",
     "chatListManualOrderLabel": "Urutan manual",
-    "chatListManualOrderTooltip": "Seret ruang untuk mengatur urutan khusus",
     "chatListMarkedUnreadTooltip": "Ditandai belum dibaca",
     "chatListMentionedTooltip": "Kamu disebut",
     "chatListMentionsHighlightedHint": "Sebutan disorot",
@@ -3002,10 +876,7 @@
     "chatListSyncNowMenuItem": "Sinkronkan sekarang",
     "chatListTryDifferentSearchHint": "Coba pencarian yang berbeda, atau periksa filter kamu.",
     "chatListTypeNameHint": "Ketik nama atau ID Matrix untuk mencari",
-    "chatListUnreadFirstHint": "Belum dibaca dahulu",
-    "chatListUnreadMarkedBelowHint": "Obrolan yang belum dibaca ditandai di bawah.",
     "chatListUnreadMessagesTooltip": "Pesan belum dibaca",
-    "chatListUnreadRoomsCountTooltip": "Jumlah ruang belum dibaca",
     "chatListUseMatrixIdDirectly": "Gunakan ID Matrix ini langsung",
     "chatListYourConversationsTooltip": "Percakapan kamu",
     "chatViewAddAnswer": "Tambah jawaban",
@@ -3021,7 +892,6 @@
     "chatViewCannotBeUndone": "Ini tidak dapat dibatalkan.",
     "chatViewCharacterLimitReached": "Batas karakter tercapai",
     "chatViewCharsCount": "{count} karakter",
-    "chatViewClearUnreadMarkTooltip": "Hapus tanda belum dibaca",
     "chatViewCmdAliasDesc": "Buat alias perintah",
     "chatViewCmdBanDesc": "Blokir pengguna",
     "chatViewCmdForgetDesc": "Keluar dan lupakan ruang ini",
@@ -3044,9 +914,6 @@
     "chatViewCompactModeOff": "Mode kompak nonaktif",
     "chatViewCompactModeOn": "Mode kompak aktif",
     "chatViewCompactSpacingItem": "Jarak pesan kompak",
-    "chatViewCompressAndSend": "Kompres & kirim",
-    "chatViewCompressImagesBody": "Kamu memilih {count} gambar. Kompresi mengurangi ukuran filenya untuk unggahan yang lebih cepat — file asli di perangkat kamu tidak terpengaruh.",
-    "chatViewCompressImagesTitle": "Kompres gambar?",
     "chatViewConfigureRoomTooltip": "Konfigurasi ruang ini",
     "chatViewContentJsonLabel": "Konten (objek JSON)",
     "chatViewContentMustBeJsonObject": "Konten harus berupa objek JSON",
@@ -3066,7 +933,6 @@
     "chatViewCouldNotExportContact": "Tidak dapat mengekspor kontak ini",
     "chatViewCouldNotOpenJitsi": "Tidak dapat membuka Jitsi",
     "chatViewCreatePollTitle": "Buat polling",
-    "chatViewCryptoNotE2ee": "tidak terenkripsi ujung ke ujung",
     "chatViewCustomStateEventDesc": "Fitur lanjutan/pengembang. Mengirim event status Matrix mentah ke ruang ini — klien lain juga akan menerimanya. Memerlukan tingkat kekuasaan yang cukup di ruang ini.",
     "chatViewCustomStateEventSent": "Event status khusus terkirim",
     "chatViewCustomStateEventTooltip": "Lanjutan: kirim event status Matrix khusus ke ruang ini",
@@ -3085,13 +951,11 @@
     "chatViewEditingCaption": "Mengedit keterangan",
     "chatViewEditingLabel": "Mengedit",
     "chatViewEmptyRoomShapeGroup": "Ruang ini memiliki {count, plural, =1{1 anggota} other{{count} anggota}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter untuk mengirim",
     "chatViewEventCopied": "Event disalin",
     "chatViewEventIdCopied": "ID event disalin",
     "chatViewEventTypeLabel": "Jenis event",
     "chatViewEventTypeRequired": "Jenis event wajib diisi",
-    "chatViewExitSelectionTooltip": "Keluar dari pemilihan (Esc)",
     "chatViewExpandHeaderTooltip": "Perluas header (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E untuk mengekspor obrolan",
     "chatViewExportChatItem": "Ekspor obrolan",
@@ -3114,12 +978,9 @@
     "chatViewInviteSomeoneToJoin": "Undang seseorang untuk bergabung",
     "chatViewInvitedUser": "{user} diundang",
     "chatViewJoinedRoom": "Bergabung dengan {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Bergabung…",
     "chatViewJumpFirstMessageOfDayTooltip": "Ketuk untuk melompat ke pesan pertama {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Ketuk untuk melompat ke pesan pertama hari ini · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Lompat ke belum dibaca pertama · Ctrl+Shift+G belum dibaca berikutnya · Ctrl+Alt+Shift+G belum dibaca sebelumnya",
-    "chatViewJumpFirstUnreadTooltip": "Lompat ke belum dibaca pertama (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Lompat ke ruang paling aktif baru-baru ini · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Lompat ke terbaru (Ctrl+End)",
     "chatViewKickUserTitle": "Keluarkan pengguna",
     "chatViewKickedUser": "{user} dikeluarkan",
@@ -3141,23 +1002,16 @@
     "chatViewLabelLiveLocation": "Lokasi langsung",
     "chatViewLabelStopSharing": "Hentikan berbagi",
     "chatViewLabelUploadFailed": "Unggahan gagal",
-    "chatViewLastActivityDays": "Aktivitas terakhir · {count, plural, =1{1 hari} other{{count} hari}} lalu",
-    "chatViewLastActivityHours": "Aktivitas terakhir · {count, plural, =1{1 jam} other{{count} jam}} lalu",
-    "chatViewLastActivityJustNow": "Aktivitas terakhir baru saja",
-    "chatViewLastActivityMinutes": "Aktivitas terakhir · {count, plural, =1{1 menit} other{{count} menit}} lalu",
     "chatViewLatitudeLabel": "Lintang",
     "chatViewLeaveRoomTitle": "Keluar Ruang",
-    "chatViewLeftRoomLabel": "Ruang yang ditinggalkan",
     "chatViewLeftRoomRejoinToSendMessages": "Kamu meninggalkan ruang ini — gabung kembali untuk mengirim pesan",
     "chatViewLeftRoomRejoinToSendTooltip": "Kamu meninggalkan ruang ini — gabung kembali untuk mengirim",
-    "chatViewLeftRoomTooltip": "Kamu meninggalkan ruang ini",
     "chatViewLiveLocationDisclosure": "Ini berulang kali membagikan koordinat pasti kamu sebagai pesan biasa di ruang ini — terlihat oleh semua orang di sini dan disimpan di homeserver — sampai kamu berhenti berbagi atau durasi berakhir. Membuka posisi yang dibagikan nanti mengirimkan koordinat ke OpenStreetMap (layanan pihak ketiga) untuk menampilkan peta.",
     "chatViewLoadEarlier": "Muat sebelumnya",
     "chatViewLoadMoreHistoryTooltip": "Muat lebih banyak riwayat",
     "chatViewLoadingEarlier": "Memuat sebelumnya…",
     "chatViewLongitudeLabel": "Bujur",
     "chatViewManage": "Kelola",
-    "chatViewManuallyMarkedUnreadTooltip": "Ditandai belum dibaca secara manual · ketuk untuk menghapus",
     "chatViewMarkAllReadTooltip": "Tandai semua sudah dibaca",
     "chatViewMarkUnreadCtrlItem": "Tandai belum dibaca (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Ditandai sudah dibaca",
@@ -3177,8 +1031,6 @@
     "chatViewMentionsOnlyItem": "Hanya sebutan",
     "chatViewMentionsOnlyOff": "Hanya sebutan nonaktif",
     "chatViewMentionsOnlyOn": "Hanya sebutan aktif",
-    "chatViewMentionsSearchLabel": "{count} sebutan — cari pesan yang menyebut kamu",
-    "chatViewMentionsSearchTooltip": "Cari pesan yang menyebut kamu",
     "chatViewMessageBeingSentTooltip": "Pesan kamu sedang dikirim",
     "chatViewMessageCopied": "Pesan disalin",
     "chatViewMessageLengthTooltip": "Panjang pesan",
@@ -3186,25 +1038,16 @@
     "chatViewMessageSent": "Pesan terkirim",
     "chatViewMessageVeryLong": "Pesan sangat panjang",
     "chatViewMessageWillSend": "Pesan akan dikirim {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 pesan di ruang ini} other{{count} pesan di ruang ini}}",
     "chatViewMessagesLoadAutomatically": "Pesan dimuat secara otomatis saat kamu menggulir",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 pesan hari ini} other{{count} pesan hari ini}} · Ketik pesan, atau / untuk perintah",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 pesan kemarin} other{{count} pesan kemarin}}",
     "chatViewMostActivePrefix": "Paling aktif: {parts}",
-    "chatViewMostReactionsOn": "· terbanyak pada {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 psn} other{{count} psn}}",
     "chatViewMuteItem": "Bisukan (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Bisukan ruang ini",
-    "chatViewMutedLabel": "Dibisukan — ketuk untuk membatalkan pembisuan",
-    "chatViewMutedTooltip": "Dibisukan · ketuk untuk membatalkan pembisuan (Ctrl+Shift+M)",
     "chatViewNewBadge": "Baru",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 pesan baru} other{{count} pesan baru}}",
-    "chatViewNewerRoomHint": "{name} memiliki aktivitas lebih baru · ketuk untuk melompat · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Terbaru (Ctrl+End)",
     "chatViewNewestTooltipBase": "Kembali ke terbaru · Lompat ke terbaru (Ctrl+End) · Ruang: {room}",
     "chatViewNewestTooltipSuffix": " · terbaru: {sender}",
     "chatViewNextMatchTooltip": "Hasil cocok berikutnya",
-    "chatViewNextUnreadTooltip": "Belum dibaca berikutnya (Ctrl+Shift+G)",
     "chatViewNickSet": "Nama panggilan diatur ke {nick}",
     "chatViewNoAliasesDefined": "Tidak ada alias yang ditentukan. Penggunaan: /alias nama perintah",
     "chatViewNoMatches": "Tidak ada hasil cocok",
@@ -3223,8 +1066,6 @@
     "chatViewOpenedNewestRoom": "Membuka ruang terbaru: {name}",
     "chatViewOpenedPrivateChat": "Membuka obrolan pribadi",
     "chatViewOpeningContactCard": "Membuka kartu kontak untuk impor…",
-    "chatViewOpeningMarksReadTooltip": "Membuka obrolan ini menandainya sudah dibaca ({count} belum dibaca)",
-    "chatViewOrTryRoomDirectory": "Atau coba direktori ruang",
     "chatViewPeopleInRoomTooltip": "Orang-orang di ruang ini",
     "chatViewPermalinkCopied": "Tautan permanen disalin",
     "chatViewPhotosCount": "{count, plural, =1{1 foto} other{{count} foto}}",
@@ -3234,22 +1075,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 pesan tersemat} other{{count} pesan tersemat}}",
     "chatViewPinnedMessagesTitle": "Pesan tersemat",
     "chatViewPreviousMatchTooltip": "Hasil cocok sebelumnya",
-    "chatViewPrivateChatTooltip": "Obrolan pribadi",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Pertanyaan",
     "chatViewQuestionRequired": "Pertanyaan wajib diisi",
     "chatViewQuoteSelectedTooltip": "Kutip yang dipilih",
     "chatViewQuoteSet": "Kutipan diatur",
     "chatViewReactionsCount": "{count, plural, =1{1 reaksi} other{{count} reaksi}}",
-    "chatViewReactionsLabel": "{summary} — ketuk untuk melompat ke pesan dengan reaksi terbanyak",
-    "chatViewReactionsTooltip": "Reaksi di seluruh linimasa yang dimuat · ketuk untuk melompat ke pesan dengan reaksi terbanyak",
     "chatViewReadReceiptsOff": "Tanda terima baca nonaktif",
     "chatViewReadReceiptsOn": "Tanda terima baca aktif",
     "chatViewReadUpToHereLabel": "Kamu membaca sampai di sini — lompat ke belum dibaca pertama",
     "chatViewReadUpToHereTooltip": "Kamu membaca sampai di sini",
     "chatViewRecordingStatus": "Merekam · {label} · lepas mikrofon untuk mengirim",
     "chatViewRecordingVoiceMessageTooltip": "Merekam pesan suara",
-    "chatViewRefreshMessagesTooltip": "Segarkan pesan (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Gabung kembali ke ruang",
     "chatViewRejoinedRoom": "Bergabung kembali dengan ruang",
     "chatViewRejoiningRoomEllipsis": "Bergabung kembali dengan ruang…",
@@ -3276,7 +1113,6 @@
     "chatViewRoomPrefixed": "Ruang: {name}",
     "chatViewRoomRenamed": "Ruang diganti nama",
     "chatViewRoomSettingsLabel": "Pengaturan ruang: {name}",
-    "chatViewRoomSettingsTooltip": "Pergi ke pengaturan ruang\nID Ruang: {roomId}",
     "chatViewRoomTopicLabel": "Topik ruang: {topic} — ketuk untuk melihat topik lengkap",
     "chatViewRoomUnmuted": "Pembisuan ruang dibatalkan",
     "chatViewSaveToContacts": "Simpan ke Kontak",
@@ -3285,7 +1121,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 pesan dijadwalkan untuk dikirim nanti} other{{count} pesan dijadwalkan untuk dikirim nanti}}",
     "chatViewScheduledMessagesTitle": "Pesan terjadwal",
     "chatViewScrollDownForNewer": "Gulir ke bawah untuk pesan yang lebih baru",
-    "chatViewScrollNewLoaded": "● {count} baru · {total} dimuat",
     "chatViewScrollNewOnly": "● baru",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Pencarian dihapus",
@@ -3295,7 +1130,6 @@
     "chatViewSearchMessagesTooltip2": "Cari pesan",
     "chatViewSearchResultBadge": "Hasil pencarian",
     "chatViewSearchThisChatTooltip": "Cari di obrolan ini",
-    "chatViewSearchingLabel": "Mencari",
     "chatViewSearchingLoadedCount": "Mencari {count} pesan yang dimuat.",
     "chatViewSearchingMatchOf": "Mencari {index} dari {total} hasil cocok",
     "chatViewSelectMessagesTooltip": "Pilih pesan",
@@ -3305,7 +1139,6 @@
     "chatViewSendLaterPickTime": "Kirim nanti — pilih waktu",
     "chatViewSendMessageTooltip": "Kirim pesan",
     "chatViewSendMessagesTo": "{count, plural, =1{Kirim 1 pesan ke \"{name}\"?} other{Kirim {count} pesan ke \"{name}\"?}}",
-    "chatViewSendOriginal": "Kirim asli",
     "chatViewSendingDisabledOffline": "Pengiriman dinonaktifkan · offline",
     "chatViewSendingEllipsis": "Mengirim…",
     "chatViewSendsAt": "Mengirim {time}",
@@ -3341,7 +1174,6 @@
     "chatViewShortcutPreviousMention": "Pesan sebelumnya yang menyebut kamu",
     "chatViewShortcutPreviousUnread": "Belum dibaca sebelumnya",
     "chatViewShortcutRejoinLeftRoom": "Gabung kembali ke ruang yang ditinggalkan",
-    "chatViewShortcutReloadMessages": "Muat ulang pesan",
     "chatViewShortcutReplyNewest": "Balas pesan terbaru",
     "chatViewShortcutSearchChat": "Cari di obrolan ini",
     "chatViewShortcutSelectAll": "Pilih semua pesan",
@@ -3357,8 +1189,6 @@
     "chatViewShowUnencryptedWarningItem": "Tampilkan peringatan tidak terenkripsi",
     "chatViewSlashCommandsHint": "Perintah garis miring: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Perintah Garis Miring",
-    "chatViewSomeone": "seseorang",
-    "chatViewSpaceChatTooltip": "Ini adalah obrolan milik ruang kerja sendiri, bukan ruang anggota",
     "chatViewSpacesTooltip": "Ruang kerja",
     "chatViewStartGroupVideoCallTitle": "Mulai panggilan video grup?",
     "chatViewStartVideoCallMessage": "Mulai panggilan video dengan anggota ruang?",
@@ -3370,18 +1200,14 @@
     "chatViewSyncedJustNow": "Baru saja disinkronkan",
     "chatViewTapToSelectHint": "Ketuk pesan untuk memilih. Gunakan bilah alat untuk bertindak.",
     "chatViewTapToViewFullTopic": "Ketuk untuk melihat topik lengkap",
-    "chatViewTimeSinceNewestTooltip": "Waktu sejak pesan terbaru",
     "chatViewTimestampsAlwaysShown": "Stempel waktu selalu ditampilkan",
     "chatViewTimestampsHiddenUntilTapped": "Stempel waktu disembunyikan sampai diketuk",
     "chatViewTombstoneFallback": "Ruang ini telah digantikan oleh ruang baru.",
     "chatViewTombstoneTooltip": "Ruang ini telah ditingkatkan ke versi baru",
-    "chatViewTopSendersLabel": "{summary} — ketuk untuk melompat ke pesan terbaru dari pengirim teratas",
-    "chatViewTopSendersTooltip": "Pengirim teratas di antara pesan yang dimuat · ketuk (atau Ctrl+Shift+Y) untuk melompat ke pesan terbaru dari pengirim paling aktif",
     "chatViewTopicCopied": "Topik disalin",
     "chatViewTopicUpdated": "Topik diperbarui",
     "chatViewTryFewerWords": "Coba kata yang lebih sedikit atau berbeda.",
     "chatViewTypeMessageBelowHint": "Ketik pesan di bawah · Ctrl+F untuk mencari",
-    "chatViewTypeMessageOrCommandHint": "Ketik pesan, atau / untuk perintah",
     "chatViewTypeMessageTooltip": "Ketik pesan",
     "chatViewTypingEllipsis": "Mengetik…",
     "chatViewTypingIndicator": "{names} mengetik",
@@ -3397,8 +1223,6 @@
     "chatViewUnmuteItem": "Batalkan pembisuan",
     "chatViewUnpinned": "Sematan dibatalkan",
     "chatViewUnreadCountSuffix": " · {count} belum dibaca",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 pesan belum dibaca} other{{count} pesan belum dibaca}} --",
-    "chatViewUnreadFlagCleared": "Tanda belum dibaca dihapus",
     "chatViewUnreadMatchesHint": "{unread} dari {total} hasil cocok belum dibaca · belum dibaca pertama: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Pesan belum dibaca di bawah",
     "chatViewUnsupportedMessageType": "Jenis pesan tidak didukung",
@@ -3412,7 +1236,6 @@
     "chatViewViewPinnedMessagesTooltip": "Lihat pesan tersemat (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Lihat sumber",
     "chatViewVoiceNotSupported": "Perekaman suara tidak didukung di platform ini",
-    "cameraNotSupportedOnThisPlatform": "Kamera tidak didukung di platform ini",
     "cameraCaptureFailed": "Tidak dapat membuka kamera",
     "chatViewVoicesCount": "{count, plural, =1{1 suara} other{{count} suara}}",
     "chatWallpaperTitle": "Wallpaper obrolan",
@@ -3446,7 +1269,6 @@
     "colorRed": "Merah",
     "colorTeal": "Hijau kebiruan",
     "compactModeLabel": "Mode kompak",
-    "couldNotBeSent": "Tidak dapat dikirim",
     "couldNotPrepareStoryRoom": "Tidak dapat menyiapkan ruang story kamu",
     "couldNotReadSelectedFile": "Tidak dapat membaca file yang dipilih",
     "createNewRoomInSpaceTooltip": "Buat ruang baru di ruang kerja ini",
@@ -3607,8 +1429,6 @@
     "devicesWhyVerifyTitle": "Mengapa verifikasi?",
     "devicesYourAccessTokenTitle": "Token akses kamu",
     "disableAppLock": "Nonaktifkan kunci aplikasi",
-    "disableAppLockAreYouSure": "Apakah kamu yakin ingin menonaktifkan kunci aplikasi?",
-    "disableBiometrics": "Nonaktifkan autentikasi biometrik",
     "discardEditsAndSendOriginal": "Buang suntingan & kirim yang asli",
     "done": "Selesai",
     "downloadHistoryEmptyExplanation": "File yang kamu simpan dari obrolan (gambar, video, dokumen) muncul di sini sehingga kamu dapat menemukan dan membukanya lagi nanti.",
@@ -3618,10 +1438,8 @@
     "editImage": "Edit gambar",
     "edited": "(diedit)",
     "emojiDeletedFromPack": "Emoji dihapus dari paket",
-    "enableBiometrics": "Aktifkan autentikasi biometrik",
     "enableStoriesInSettingsToPost": "Aktifkan Story di Pengaturan untuk memposting satu.",
     "encrypting": "Mengenkripsi",
-    "eraser": "Penghapus",
     "errorWithMessage": "Kesalahan: {error}",
     "excludeAll": "Kecualikan semua",
     "excludeBridgedAccountTooltip": "Kecualikan akun terjembatani",
@@ -3651,8 +1469,6 @@
     "fontSizeAffectsReadability": "Ukuran font memengaruhi keterbacaan di layar yang lebih kecil.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Pratinjau ukuran font menampilkan pesan.",
-    "forwardCountMessages": "Teruskan {count, plural, =1{satu pesan} other{{count} pesan}}?",
-    "generatingThumbnail": "Membuat thumbnail",
     "highlightColorTooltip": "Warna sorotan",
     "imagePreviewCopyUrl": "Salin URL",
     "imagePreviewFailedToLoad": "Gagal memuat gambar",
@@ -3693,10 +1509,7 @@
     "loginAlreadyHaveAccount": "Sudah punya akun? Masuk",
     "loginAppBarTitle": "Masuk BareChat",
     "loginAppTooltip": "BareChat — aplikasi obrolan Matrix",
-    "loginAskServerAdmin": "Lupa kata sandi? Tanyakan admin server kamu.",
-    "loginCapsLockWarning": "Periksa bahwa Caps Lock nonaktif sebelum masuk.",
     "loginCheckEmailForResetLink": "Periksa email kamu untuk tautan atur ulang, lalu kembali ke sini.",
-    "loginCheckInboxResetLink": "Jika kamu mendaftar dengan email, periksa kotak masuk kamu untuk tautan atur ulang.",
     "loginCheckInboxVerifyLink": "Periksa kotak masuk kamu dan klik tautan verifikasi, lalu ketuk Daftar.",
     "loginChooseASessionFile": "Pilih file sesi",
     "loginChooseSessionFile": "Pilih file sesi",
@@ -3704,7 +1517,6 @@
     "loginCountryExampleHint": "ID",
     "loginCountryLabel": "Negara",
     "loginCreateAccountButton": "Buat akun",
-    "loginDataStaysOnHomeserver": "Data kamu tetap ada di homeserver kamu.",
     "loginDeviceIdOptionalLabel": "ID Perangkat (opsional)",
     "loginDismissErrorTooltip": "Tutup kesalahan",
     "loginDisplayNameHint": "mis. Budi Santoso",
@@ -3727,13 +1539,9 @@
     "loginForgotPasswordTitle": "Lupa kata sandi?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Homeserver",
-    "loginHomeserverHostsAccount": "Homeserver kamu menghosting akun kamu — itu adalah server Matrix kamu.",
     "loginImportButton": "Impor",
     "loginImportSessionFile": "Impor file sesi",
-    "loginKeepSessionTooltip": "Simpan sesi kamu di perangkat ini",
     "loginMatrixIdHint": "@pengguna:server",
-    "loginMatrixIdTooltip": "ID Matrix kamu, seperti @alice:server",
-    "loginNewToMatrix": "Baru mengenal Matrix? Daftar di homeserver kamu terlebih dahulu.",
     "loginNoAccountRegister": "Tidak punya akun? Daftar",
     "loginNoLocalStoragePath": "Tidak ada jalur penyimpanan lokal yang tersedia",
     "loginOpenInBrowser": "Buka di peramban",
@@ -3743,16 +1551,12 @@
     "loginPasswordResetHelpTooltip": "Bantuan atur ulang kata sandi",
     "loginPasswordResetSuccess": "Kata sandi diatur ulang. Masuk dengan kata sandi baru kamu.",
     "loginPasswordSentTooltip": "Kata sandi kamu hanya dikirim ke homeserver kamu",
-    "loginPasswordStaysDevice": "Kata sandi kamu tetap ada di perangkat ini — gunakan pengelola kata sandi untuk kemudahan.",
     "loginPasswordsDontMatch": "Kata sandi tidak cocok",
     "loginPhoneNumberLabel": "Nomor telepon",
     "loginPhoneSignupLabel": "Daftar dengan nomor telepon alih-alih nama pengguna",
-    "loginPressEnterToSignIn": "Tekan Enter untuk masuk.",
     "loginRegisterUnsupportedStage": "Homeserver ini memerlukan informasi lebih banyak untuk mendaftar daripada yang didukung BareChat saat ini.",
-    "loginRegistrationMayBeDisabled": "Pendaftaran mungkin dinonaktifkan di beberapa homeserver.",
     "loginRegistrationTokenLabel": "Token pendaftaran (jika server kamu memerlukannya)",
     "loginRegistrationTokenRequired": "Homeserver ini memerlukan token pendaftaran — masukkan satu di atas dan coba lagi.",
-    "loginRememberLastServer": "Kami mengingat server terakhir yang kamu gunakan",
     "loginRequestSmsCodeAboveRetry": "Minta kode verifikasi SMS di atas dan coba lagi.",
     "loginRequestSmsCodeFirst": "Minta dan masukkan kode verifikasi SMS terlebih dahulu",
     "loginResendCode": "Kirim ulang kode",
@@ -3760,13 +1564,10 @@
     "loginRestoreSessionTooltip": "Pulihkan sesi yang diekspor dari perangkat lain",
     "loginSendResetEmail": "Kirim email atur ulang",
     "loginSendVerificationCode": "Kirim kode verifikasi",
-    "loginServerAddressHint": "Alamat server biasanya adalah domain, seperti matrix.org.",
     "loginServerAddressTooltip": "Alamat server Matrix kamu",
     "loginServerErrorHint": "Periksa kembali alamat server dan kata sandi kamu. Masalah koneksi biasanya bersifat sementara.",
-    "loginServerLabel": "Server",
     "loginServerNeedsScheme": "Ini tampak seperti alamat mentah, bukan nama server. Tambahkan http:// atau https:// untuk menyatakan mana yang kamu maksud — BareChat tidak akan menebak, karena tebakan yang salah bisa berarti terhubung secara diam-diam tanpa keamanan.",
     "loginSessionTokenAvailableHint": "Kamu juga dapat masuk dengan token sesi jika homeserver kamu mendukungnya.",
-    "loginSessionTokenStored": "Masuk menyimpan token sesi di perangkat ini.",
     "loginSetNewPassword": "Atur kata sandi baru",
     "loginSignInAccountTooltip": "Masuk ke akun kamu",
     "loginSignInToBareChat": "Masuk ke BareChat",
@@ -3774,13 +1575,8 @@
     "loginSignInWithSsoHost": "Masuk dengan SSO ({host})",
     "loginSignInWithSsoTooltip": "Masuk dengan SSO",
     "loginSsoOpensInBrowser": "SSO terbuka di peramban kamu untuk autentikasi.",
-    "loginStaySignedIn": "Tetap masuk",
-    "loginStaySignedInKeepsSession": "Tetap masuk menyimpan sesi kamu sehingga kamu tidak perlu masuk lagi.",
-    "loginTagline": "Bekerja dengan akun Matrix apa pun, masuk dengan aman.",
-    "loginTapServerToFill": "Ketuk server untuk mengisinya.",
     "loginUserIdLabel": "ID Pengguna",
     "loginUsernameFieldLabel": "Nama pengguna",
-    "loginUsernameIsMatrixId": "Nama pengguna kamu adalah ID Matrix kamu.",
     "loginUsernameNoSpaces": "Nama pengguna tidak boleh mengandung spasi",
     "loginVerificationCodeLabel": "Kode verifikasi",
     "loginVerificationNotCompleted": "Verifikasi tidak selesai.",
@@ -3788,7 +1584,6 @@
     "loginVerifyEmailAboveRetry": "Masukkan dan verifikasi email kamu di atas, lalu coba lagi.",
     "loginVerifyEmailButton": "Verifikasi email",
     "loginVerifyingServer": "Memverifikasi server…",
-    "loginWelcomeTooltip": "Selamat datang di BareChat",
     "longPressSavedToRemove": "Tekan lama stiker tersimpan untuk menghapusnya",
     "manageImportedPacksTooltip": "Kelola paket yang diimpor",
     "manageStickerPacksTitle": "Kelola paket stiker",
@@ -3900,7 +1695,6 @@
     "play": "Putar",
     "playMediaAutomaticallyTooltip": "Putar media secara otomatis",
     "pleaseChooseImageForWallpaper": "Silakan pilih file gambar untuk wallpaper",
-    "pleaseEnter6Digits": "Silakan masukkan 6 digit untuk mengaktifkan kunci aplikasi.",
     "postAction": "Posting",
     "previewImagesLoadFaster": "Gambar pratinjau dimuat lebih cepat.",
     "previewLabel": "Pratinjau",
@@ -3933,7 +1727,6 @@
     "requiresSpaceMembershipTooltip": "Memerlukan keanggotaan ruang kerja untuk bergabung",
     "resetAccentColorToDefaultSemantics": "Atur ulang warna aksen ke default",
     "resetChatBackgroundToDefault": "Atur ulang latar belakang obrolan ke default",
-    "resetPin": "Atur ulang pin",
     "resetRecoveryKey": "Atur ulang kunci pemulihan",
     "resetThemeConfirmMessage": "Atur ulang semua pengaturan tema ke default?",
     "resetThemeTitle": "Atur ulang tema",
@@ -4008,8 +1801,6 @@
     "roomSettingsCanonicalAddress": "Alamat kanonis",
     "roomSettingsChangeAvatar": "Ubah Avatar",
     "roomSettingsChangeRoomAvatar": "Ubah avatar ruang",
-    "roomSettingsChangesApplyOnSave": "Perubahan nama dan topik berlaku saat kamu ketuk Simpan.",
-    "roomSettingsCharactersLeft": "Karakter tersisa",
     "roomSettingsClearAllMessages": "Hapus semua pesan",
     "roomSettingsClearEntireRoomMessages": "Hapus pesan seluruh ruang",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Secara permanen menyunting setiap pesan yang dapat kamu hapus, di seluruh riwayat ruang ini, untuk setiap anggota. Tidak dapat dibatalkan.",
@@ -4020,7 +1811,6 @@
     "roomSettingsClearRoomMessages": "Hapus pesan ruang",
     "roomSettingsClearingRoomMessages": "Menghapus pesan ruang",
     "roomSettingsCopyInviteLink": "Salin tautan undangan",
-    "roomSettingsCopyTheRoomAlias": "Salin alias ruang",
     "roomSettingsCopyTheRoomName": "Salin nama ruang",
     "roomSettingsDefaultSound": "Nada default",
     "roomSettingsDetails": "Detail",
@@ -4040,8 +1830,6 @@
     "roomSettingsFailedToForget": "Gagal melupakan",
     "roomSettingsFailedToResetKeys": "Gagal mengatur ulang kunci",
     "roomSettingsFailedToSetAvatar": "Gagal mengatur avatar",
-    "roomSettingsFailedToSetName": "Gagal mengatur nama",
-    "roomSettingsFailedToSetTopic": "Gagal mengatur topik",
     "roomSettingsFailedToUpdate": "Gagal memperbarui",
     "roomSettingsFailedToUpdateServerAcl": "Gagal memperbarui ACL server",
     "roomSettingsFilteredOfTotalMembers": "{filtered} dari {total} anggota",
@@ -4050,7 +1838,6 @@
     "roomSettingsForgetRoomConfirm": "Keluar dari ruang ini dan hapus dari daftar kamu? Kamu dapat bergabung kembali nanti melalui undangan atau tautan.",
     "roomSettingsForgetRoomConfirmEncrypted": "Keluar dari ruang ini dan hapus dari daftar kamu? Kamu dapat bergabung kembali nanti melalui undangan atau tautan. Ruang ini terenkripsi — pesan yang dilupakan mungkin tidak dapat dipulihkan.",
     "roomSettingsForgetRoomRemovesFromList": "Melupakan ruang menghapusnya dari daftar kamu; kamu dapat bergabung kembali nanti.",
-    "roomSettingsGoodNameHelpsFind": "Nama yang baik membantu orang menemukan ruang ini.",
     "roomSettingsInviteByUserId": "Undang berdasarkan ID pengguna",
     "roomSettingsInviteLinkCopied": "Tautan undangan disalin",
     "roomSettingsInviteUsingMatrixId": "Undang menggunakan ID pengguna Matrix, seperti @alice:example.org.",
@@ -4062,7 +1849,6 @@
     "roomSettingsMembersAreThePeople": "Anggota adalah orang-orang di ruang ini.",
     "roomSettingsMembersUnavailableMessage": "Tidak dapat memuat daftar anggota. Ruang ini mungkin masih memiliki anggota — coba lagi.",
     "roomSettingsMembersOpenList": "Anggota ({count}) — buka daftar anggota",
-    "roomSettingsMembersSeeThisName": "Anggota melihat nama ini di daftar ruang mereka.",
     "roomSettingsMembershipKnocked": "mengetuk",
     "roomSettingsMembershipLabel": "Keanggotaan: {status}",
     "roomSettingsMembershipLeft": "keluar",
@@ -4071,10 +1857,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Pesan dienkripsi — verifikasi sesi untuk {count} anggota.",
     "roomSettingsModerationToolsInMembersList": "Alat moderasi ada di daftar anggota.",
     "roomSettingsNameShownInRoomList": "Nama yang ditampilkan di daftar ruang kamu",
-    "roomSettingsNamesShownInRoomList": "Nama ditampilkan di daftar ruang",
     "roomSettingsNoAvailableSpaces": "Tidak ada ruang kerja yang tersedia — buat satu terlebih dahulu, atau ruang ini sudah ada di semua ruang kerja kamu.",
     "roomSettingsNoServersBlocked": "Tidak ada server yang diblokir",
-    "roomSettingsNoTopicSetYet": "Belum ada topik yang diatur — tambahkan satu untuk mendeskripsikan ruang.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Ruang ini tidak terenkripsi — siapa saja dapat membaca pesan.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Pengaturan notifikasi disimpan di perangkat ini.",
     "roomSettingsNotificationsMuted": "Notifikasi dibisukan",
@@ -4087,25 +1871,18 @@
     "roomSettingsPermissionsInThisRoom": "Izin di ruang ini",
     "roomSettingsPhotosAndVideosShared": "Foto dan video yang dibagikan di ruang ini",
     "roomSettingsRemovesCachedMessages": "Menghapus pesan yang di-cache untuk ruang ini di perangkat ini",
-    "roomSettingsRenameToFindEasily": "Ganti nama untuk menemukan ruang dengan mudah.",
     "roomSettingsResetEncryptionKeys": "Atur ulang kunci enkripsi",
     "roomSettingsResetEncryptionKeysConfirm": "Rotasi kunci enkripsi ruang ini? Pesan lama tetap dapat dibaca tetapi yang baru menggunakan kunci baru.",
     "roomSettingsRolesControlWhatMembersCanDo": "Peran mengontrol apa yang dapat dilakukan anggota.",
-    "roomSettingsRoomAddressOthersCanUse": "Alamat ruang yang dapat digunakan orang lain",
     "roomSettingsRoomIdLabel": "ID Ruang: {roomId}",
     "roomSettingsRoomLabel": "Ruang",
     "roomSettingsRoomName": "Nama Ruang",
     "roomSettingsRoomNameLabel": "Nama Ruang: {name}",
-    "roomSettingsRoomNameSaved": "Nama ruang disimpan",
-    "roomSettingsRoomNameTooLong": "Nama ruang lebih dari 255 karakter mungkin ditolak oleh server.",
-    "roomSettingsSaveName": "Simpan Nama",
-    "roomSettingsSaveTopic": "Simpan Topik",
     "roomSettingsSearchFindsByNameOrId": "Pencarian menemukan anggota berdasarkan nama atau ID pengguna.",
     "roomSettingsSearchMembers": "Cari anggota",
     "roomSettingsSearchMembersHint": "Cari anggota…",
     "roomSettingsServerAcl": "ACL Server",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 server diblokir} other{{count} server diblokir}}",
-    "roomSettingsSetATopicToDescribe": "Atur topik untuk mendeskripsikan ruang",
     "roomSettingsShareLinkToInvite": "Bagikan tautan ini untuk mengundang orang ke ruang ini.",
     "roomSettingsSilenceNotificationsForRoom": "Bisukan notifikasi untuk ruang ini",
     "roomSettingsTapAvatarToChange": "Ketuk avatar untuk mengubahnya",
@@ -4114,9 +1891,6 @@
     "roomSettingsTipLongPressAvatar": "Tip: tekan lama avatar untuk menyalin ID pengguna mereka.",
     "roomSettingsTitle": "Pengaturan Ruang",
     "roomSettingsTopicLabel": "Topik",
-    "roomSettingsTopicSaved": "Topik disimpan",
-    "roomSettingsTopicTooLong": "Topik lebih dari 255 karakter mungkin ditolak.",
-    "roomSettingsTopicsHelpFind": "Topik membantu orang lain menemukan ruang.",
     "roomSettingsTypeToConfirmPrefix": "Ketik ",
     "roomSettingsTypeToConfirmSuffix": " untuk konfirmasi:",
     "roomSettingsUnblock": "Batalkan pemblokiran",
@@ -4131,8 +1905,6 @@
     "roomsInThisSpace": "Ruang di ruang kerja ini",
     "rotate": "Putar",
     "rotate90Degrees": "Putar 90°",
-    "rotateLeft": "Putar ke kiri",
-    "rotateRight": "Putar ke kanan",
     "sampleMessage": "Contoh pesan",
     "save": "Simpan",
     "saveCurrentThemeToFileTooltip": "Simpan tema kamu saat ini ke file",
@@ -4217,19 +1989,14 @@
     "tighterSpacingTooltip": "Jarak lebih rapat di obrolan dan daftar ruang",
     "today": "Hari ini",
     "turnOffMotionEffectsTooltip": "Matikan efek gerakan",
-    "unableToRegisterDeviceForFirebase": "Tidak dapat mendaftarkan perangkat untuk firebase cloud messaging.",
     "undo": "Batalkan",
-    "unifiedPushDistributors": "Distributor Unified Push:",
     "unifiedPushProvider": "Penyedia UnifiedPush",
-    "unlockWithBiometrics": "Buka kunci dengan autentikasi biometrik",
     "unreadCountLabel": "{count} belum dibaca",
     "unreadMessagesInSpaceTooltip": "Pesan belum dibaca di ruang kerja ini (termasuk sub-ruang)",
     "unsuggestTooltip": "Batalkan saran",
     "uploading": "Mengunggah",
-    "useAppLock": "Gunakan kunci aplikasi",
     "useDarkThemeTooltip": "Gunakan tema gelap",
     "useLightColorsTooltip": "Gunakan warna terang",
-    "userSettingsAccountIdTooltip": "ID akun kamu",
     "userSettingsAddCustomField": "Tambah kolom khusus",
     "userSettingsAddOrSwitchAccounts": "Tambah atau ganti akun",
     "userSettingsAppLockDisabledButPinError": "Kunci aplikasi dinonaktifkan, tetapi tidak dapat menghapus PIN lama: {error}",
@@ -4251,9 +2018,7 @@
     "userSettingsDeletingAccountPermanent": "Menghapus akun kamu bersifat permanen — ini menghapus kamu sepenuhnya dari homeserver, berbeda dengan keluar.",
     "userSettingsDisable": "Nonaktifkan",
     "userSettingsDisableAppLockConfirm": "PIN kamu akan dihapus. Kamu dapat mengatur kunci aplikasi lagi kapan saja.",
-    "userSettingsDisplayNameIsPublic": "Nama tampilan bersifat publik.",
     "userSettingsDisplayNameLabel": "Nama Tampilan",
-    "userSettingsDisplayNamePublicInRooms": "Nama tampilan kamu bersifat publik di ruang.",
     "userSettingsDisplayNameShownToMembers": "Nama tampilan kamu ditampilkan kepada anggota ruang di samping pesan kamu.",
     "userSettingsDisplayNameTooLong": "Nama tampilan lebih dari 30 karakter mungkin dipersingkat oleh server.",
     "userSettingsDisplayNameUpdated": "Nama tampilan diperbarui",
@@ -4277,7 +2042,6 @@
     "userSettingsLogoutConfirm": "Keluar dari {account}?\nKamu dapat masuk kembali dengan kata sandi kamu.",
     "userSettingsManageAccountsSessions": "Kelola akun dan sesi kamu.",
     "userSettingsNewPasswordsDontMatch": "Kata sandi baru tidak cocok",
-    "userSettingsOthersSeeThisName": "Orang lain melihat nama ini di ruang.",
     "userSettingsPassphrasesDoNotMatch": "Frasa sandi tidak cocok",
     "userSettingsPasswordAndAppLockTooltip": "Kata sandi dan kunci aplikasi",
     "userSettingsPasswordChanged": "Kata sandi diubah",
@@ -4311,7 +2075,6 @@
     "userSettingsSyncStatusConnecting": "menghubungkan",
     "userSettingsSyncStatusLabel": "Status sinkronisasi: {status}",
     "userSettingsSyncStatusNoBackend": "tidak tersedia — aplikasi kehilangan inti native-nya",
-    "userSettingsSyncStatusOffline": "offline",
     "userSettingsSyncStatusReady": "siap",
     "userSettingsSyncStatusTooltip": "Status koneksi sinkronisasi kamu",
     "userSettingsTapAvatarToChange": "Ketuk avatar untuk mengubahnya — ditampilkan di samping pesan kamu dan di daftar anggota ruang, maks 96×96 px.",
@@ -4337,7 +2100,6 @@
     "yesterday": "Kemarin",
     "chatViewWaitingToSend": "Menunggu untuk mengirim…",
     "chatViewWaitingToSendTooltip": "Menunggu koneksi — akan dikirim secara otomatis",
-    "chatViewYourMessageTooltip": "Ini adalah pesan kamu.",
     "chatViewSenderIdCopiedMessage": "ID pengirim disalin",
     "chatViewRedactedTag": "(disunting)",
     "chatViewForwardedTooltip": "Pesan ini diteruskan",
@@ -4353,8 +2115,6 @@
     "chatViewLiveLocationBadge": "LOKASI LANGSUNG",
     "chatViewSearchMatchTooltip": "Hasil pencarian cocok",
     "chatViewCopyPlainTextTooltip": "Salin teks polos",
-    "chatViewReactionsChipsHintTooltip": "Ketuk chip untuk mengalihkan · ketuk dua kali gelembung untuk bereaksi",
-    "chatViewReactionsListLabel": "Reaksi",
     "chatViewTapReactionToToggleHint": "Ketuk reaksi untuk mengalihkan",
     "chatViewDoubleTapToReactHint": "Ketuk dua kali untuk bereaksi",
     "chatViewEncryptedTooltip": "Pesan ini terenkripsi ujung ke ujung",
@@ -4364,13 +2124,10 @@
     "chatViewSelectedLabel": "Dipilih",
     "chatViewCopyMessageIdAction": "Salin ID pesan",
     "chatViewMessageIdCopiedMessage": "ID pesan disalin",
-    "chatViewCopyPermalinkTooltip": "Salin tautan permanen",
     "chatViewEditedTag": "diedit",
     "chatViewSendStatusTooltip": "Status pengiriman",
     "chatViewSendingMessageTooltip": "Pesan ini sedang dikirim...",
     "chatViewSendingLabel": "Mengirim...",
-    "chatViewSentDeliveredTooltip": "Terkirim dan sampai",
-    "chatViewDeliveredLabel": "Terkirim",
     "chatViewSwipeToHideHint": "Geser untuk menyembunyikan",
     "chatViewTapToRetrySendingTooltip": "Ketuk untuk mencoba mengirim lagi",
     "chatViewTapToSelectTextTooltip": "Ketuk untuk memilih teks",
@@ -4476,7 +2233,6 @@
     "chatViewOpenImageTooltip": "Buka gambar",
     "chatViewQuotedMediaTooltip": "Media yang dikutip",
     "chatViewOriginalMessageTooltip": "Pesan asli",
-    "chatViewQuotedTextCopiedMessage": "Teks yang dikutip disalin",
     "chatViewReadByLabel": "Dibaca oleh",
     "chatViewNoReadReceiptsLabel": "Belum ada yang membaca pesan ini.",
     "chatViewDeliveredExplanationNote": "Matrix tidak memiliki status \"terkirim\" terpisah selain homeserver menerima pesan (Terkirim, di atas) — hanya tanda terima baca publik yang ditampilkan di sini.",
@@ -4507,7 +2263,6 @@
     "chatViewHidePreviewLabel": "Sembunyikan pratinjau",
     "chatViewReactPickerTooltip": "Membuka pemilih reaksi — pilih emoji untuk menambah atau menghapus reaksi",
     "chatViewCopyReplyTooltip": "Menyalin pesan ini sebagai balasan yang dikutip — tempel ke editor untuk menjawab",
-    "chatListRefreshTooltip": "Segarkan",
     "chatListMarkAllReadTooltip": "Tandai semua sudah dibaca",
     "chatListSwitchAccountTooltip": "Ganti akun",
     "chatListInvitesTooltip": "Undangan",
@@ -4515,13 +2270,9 @@
     "chatInputEmojiStickersTooltip": "Emoji dan stiker",
     "chatInputStickersTooltip": "Stiker",
     "chatInputAttachFileTooltip": "Lampirkan file",
-    "chatInputRecordingReleaseTooltip": "Merekam — lepas untuk mengirim",
-    "chatInputHoldRecordTooltip": "Tahan untuk merekam pesan suara",
     "chatInputRecordVoiceTooltip": "Rekam pesan suara",
     "chatInputPasteImageTooltip": "Tempel gambar dari papan klip",
     "chatViewCopyFilenameTooltip": "Salin nama file",
-    "chatViewCopyMessageLinkTooltip2": "Salin tautan ke pesan ini",
-    "chatViewCopyQuotedTextTooltip": "Salin teks yang dikutip",
     "settingLabelAllowErase": "Izinkan penghapusan / tanpa riwayat",
     "chatViewTickSentLabel": "Terkirim",
     "chatViewTickDeliveredLabel": "Sampai ke pihak lain",
@@ -4529,7 +2280,6 @@
     "chatViewDeletedBySenderLabel": "Pengirim menghapus ini di sisinya",
     "chatViewEditHistoryTitle": "Riwayat suntingan",
     "chatViewEditHistoryOriginal": "Asli",
-    "chatViewEditHistoryTooltip": "Tampilkan versi sebelumnya dari pesan ini",
     "removeMetadata": "Hapus metadata",
     "mediaArchive": "Arsip media",
     "mediaArchiveSize": "{size} media terkirim dan diterima disimpan permanen di perangkat ini",

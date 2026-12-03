@@ -43,43 +43,6 @@ void main() {
     await initializeDateFormatting();
   });
 
-  // covers: REQ-CHAT-045
-  group('REQ-CHAT-045: mentionedUserIds', () {
-    final members = [
-      BCUser('@alice:example.org', displayName: 'Alice'),
-      BCUser('@bob:example.org', displayName: 'Bob Smith'),
-      BCUser('@carol:example.org'), // no display name -> match by local part
-    ];
-
-    test('matches a mention by display name', () {
-      expect(mentionedUserIds('hey @Alice, check this out', members), [
-        '@alice:example.org',
-      ]);
-    });
-
-    test('matches a mention by MXID local part when no display name', () {
-      expect(mentionedUserIds('cc @carol please', members), [
-        '@carol:example.org',
-      ]);
-    });
-
-    test('matches multiple distinct mentions', () {
-      final ids = mentionedUserIds('@Alice and @Bob Smith, thoughts?', members);
-      expect(ids.toSet(), {'@alice:example.org', '@bob:example.org'});
-    });
-
-    test(
-      'does not match a mention no member has (invalid/unknown mention)',
-      () {
-        expect(mentionedUserIds('hey @nobody are you there', members), isEmpty);
-      },
-    );
-
-    test('no @ at all returns empty', () {
-      expect(mentionedUserIds('just a plain message', members), isEmpty);
-    });
-  });
-
   // covers: REQ-CHAT-042
   group('REQ-CHAT-042: plain-reply optimistic local echo carries threadRoot '
       'immediately (the "reply mention flickers on send" fix)', () {
@@ -110,68 +73,6 @@ void main() {
         'until a reload', () {
       final oldBuggyEcho = msg('\$real-event-id'); // content defaults to null
       expect(oldBuggyEcho.threadRoot, isNull);
-    });
-  });
-
-  // covers: REQ-CHAT-045
-  group('REQ-CHAT-045: unmatchedMentionTokens', () {
-    final members = [
-      BCUser('@alice:example.org', displayName: 'Alice'),
-      BCUser('@bob:example.org', displayName: 'Bob Smith'),
-      BCUser('@carol:example.org'), // no display name -> match by local part
-    ];
-
-    test('a typo\'d mention (matches no member) is reported', () {
-      expect(unmatchedMentionTokens('hey @Blice are you there', members), [
-        'Blice',
-      ]);
-    });
-
-    test('a mention matching a member by display name is not reported', () {
-      expect(
-        unmatchedMentionTokens('hey @Alice, check this out', members),
-        isEmpty,
-      );
-    });
-
-    test('a mention matching a member by MXID local part is not reported', () {
-      expect(unmatchedMentionTokens('cc @carol please', members), isEmpty);
-    });
-
-    test('a full multi-word display-name mention is not reported', () {
-      expect(unmatchedMentionTokens('@Bob Smith, thoughts?', members), isEmpty);
-    });
-
-    test('@room is never reported', () {
-      expect(
-        unmatchedMentionTokens('@room please read this', members),
-        isEmpty,
-      );
-    });
-
-    test('plain text with no @ at all reports nothing', () {
-      expect(unmatchedMentionTokens('just a plain message', members), isEmpty);
-    });
-
-    test('several distinct unmatched tokens are all reported once each', () {
-      expect(unmatchedMentionTokens('cc @nobody and also @nobody2', members), [
-        'nobody',
-        'nobody2',
-      ]);
-    });
-
-    test('the same unmatched token repeated is only reported once', () {
-      expect(unmatchedMentionTokens('@ghost is that @ghost again', members), [
-        'ghost',
-      ]);
-    });
-
-    test('an email address is not flagged as an unmatched mention '
-        '(the @ has no preceding whitespace/start-of-string)', () {
-      expect(
-        unmatchedMentionTokens('reach me at bob@example.org', members),
-        isEmpty,
-      );
     });
   });
 

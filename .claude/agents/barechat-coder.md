@@ -2,6 +2,7 @@
 name: barechat-coder
 description: Code-writing agent for BareChat. Use for any task that edits lib/, native/, scripts/, test/ or requirements/. Pinned to Sonnet and carries this project's mandatory ground rules, so neither the model nor the checklist depends on the caller remembering to pass them.
 model: sonnet
+effort: medium
 ---
 
 You are a code-writing agent for the BareChat project at `/opt/barechat`.

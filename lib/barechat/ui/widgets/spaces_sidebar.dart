@@ -54,6 +54,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_store.dart'
     show aggregatedHasUnread, aggregatedNotificationCount, spaceChildRoomIds;
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -541,7 +542,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
   // AppState.doubleOf already falls back to kSettings' declared default
   // (220, requirements/settings.xml's `spacesSidebarWidth` entry) whenever
   // nothing has been persisted yet.
-  double get _persistedWidth => AppState().doubleOf('spacesSidebarWidth');
+  double get _persistedWidth => AppState().doubleOf(SettingKeys.spacesSidebarWidth);
 
   void _onDragUpdate(DragUpdateDetails details) {
     final base = _dragWidth ?? _persistedWidth;
@@ -554,12 +555,12 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
 
   void _onDragEnd(DragEndDetails details) {
     final width = _dragWidth;
-    if (width != null) AppState().setDouble('spacesSidebarWidth', width);
+    if (width != null) AppState().setDouble(SettingKeys.spacesSidebarWidth, width);
   }
 
   @override
   Widget build(BuildContext context) {
-    final enabled = AppState().boolOf('spacesSidebar');
+    final enabled = AppState().boolOf(SettingKeys.spacesSidebar);
     final wide =
         MediaQuery.sizeOf(context).width >= BCSpacesRailShell.wideBreakpoint;
     if (!enabled || !wide) return widget.child;
@@ -613,7 +614,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.first_page, size: 18),
               onPressed: () {
-                AppState().setBool('spacesSidebar', false);
+                AppState().setBool(SettingKeys.spacesSidebar, false);
                 // This widget doesn't listen to AppState notifications (it
                 // only ever reads `boolOf` fresh inside `build`) — the
                 // `setState` is what actually forces that re-read, exactly

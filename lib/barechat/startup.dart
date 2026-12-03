@@ -8,6 +8,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/startup_error_app.dart';
 import 'package:flutter/widgets.dart';
@@ -25,7 +26,15 @@ Future<T> startupStep<T>(
   Future<T> Function() body, {
   Duration? timeout,
 }) async {
-  return body().timeout(timeout ?? startupTimeout);
+  final limit = timeout ?? startupTimeout;
+  return body().timeout(
+    limit,
+    onTimeout: () => throw TimeoutException(
+      'a start-up step did not finish within ${limit.inSeconds} s '
+      '(the data directory or secure storage may be unavailable)',
+      limit,
+    ),
+  );
 }
 
 // START_APP_INIT_STEP_TIMEOUT
@@ -38,25 +47,31 @@ const Duration appInitStepTimeout = Duration(seconds: 90);
 /// purpose: Error screen for any exception thrown during start-up. A store-key
 /// failure gets its specific message; a timeout and every other exception get
 /// the generic screen, so the splash never stays up forever.
-Widget startupErrorFor(Object error, VoidCallback onRetry) {
+Widget startupErrorFor(
+  Object error,
+  VoidCallback onRetry, {
+  Future<void> Function()? onReset,
+}) {
   if (error is StoreKeyUnavailableException) {
-    return StartupErrorApp(onRetry: onRetry, storeKeyUnavailable: true);
+    return StartupErrorApp(onRetry: onRetry, onReset: onReset, storeKeyUnavailable: true);
   }
-  return StartupErrorApp(onRetry: onRetry);
+  return StartupErrorApp(onRetry: onRetry, onReset: onReset, error: error.toString());
 }
 
 /// purpose: Run start-up [steps] in order; on any exception return the error
 /// screen to show, otherwise null.
 Future<Widget?> runStartupSteps(
   List<Future<void> Function()> steps,
-  VoidCallback onRetry,
-) async {
+  VoidCallback onRetry, {
+  Future<void> Function()? onReset,
+}) async {
   try {
     for (final step in steps) {
       await step();
     }
   } catch (e) {
-    return startupErrorFor(e, onRetry);
+    restoreLog(restoreStartupStepFailedLine(e));
+    return startupErrorFor(e, onRetry, onReset: onReset);
   }
   return null;
 }

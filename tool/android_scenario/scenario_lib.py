@@ -204,14 +204,20 @@ def message_received(events, sender, needle):
 # START_UTD_EVENTS
 # purpose: Which timeline events a reader could not decrypt, and the one
 #   summary line of a peer wait that names them.
-# input: events: console-timeline dicts, each with "type" and "event_id";
+# input: events: console-timeline dicts, each with "type", "event_id" and
+#   (newer console) "redacted"; a missing "redacted" counts as not redacted;
 #   peer_summary also takes cmd (wait|wait3), state (ok|FAIL), room key and
 #   whether the expected message was received.
 # output: undecryptable -> the count; utd_ids -> their event ids in timeline
 #   order; peer_summary -> `peer <cmd> <state> room=<key> got=<n>
-#   undecryptable=<n>[ utd_events=<id,id>]`. A green step that reports a count
-#   alone cannot tell whether the undecryptable event is the expected message,
-#   so the ids go into the reason line.
+#   undecryptable=<n>[ utd_events=<id,id> utd_detail=<d;d>][ redacted_encrypted=<n>]`
+#   (utd_detail: see utd_detail; phone/peer are the caller's user ids). A
+#   redacted m.room.encrypted event stays that type with emptied content and
+#   can never be decrypted, so it is NOT undecryptable: it is counted in
+#   redacted_encrypted (printed only when non-zero) so the evidence still shows
+#   it. A green step that reports a count alone cannot tell whether the
+#   undecryptable event is the expected message, so the ids go into the reason
+#   line.
 # sideEffects: none.
 # END_UTD_EVENTS
 def undecryptable(events):
@@ -219,13 +225,57 @@ def undecryptable(events):
 
 
 def utd_ids(events):
-    return [e.get("event_id") or "" for e in events if e.get("type") == "m.room.encrypted"]
+    return [e.get("event_id") or "" for e in events
+            if e.get("type") == "m.room.encrypted" and not e.get("redacted")]
 
 
-def peer_summary(cmd, state, key, got, events):
+def redacted_encrypted(events):
+    return sum(1 for e in events if e.get("type") == "m.room.encrypted" and e.get("redacted"))
+
+
+# purpose: Who sent an undecryptable event, as a role and never as an id.
+# input: sender: the event's full user id; phone, peer: the full user ids or the
+#   bare localparts the caller knows (either form matches). output: `phone`,
+#   `peer` or `other`.
+def sender_role(sender, phone="", peer=""):
+    def is_it(who):
+        return bool(who) and (sender == who or sender.startswith("@" + who + ":"))
+    if is_it(phone):
+        return "phone"
+    if is_it(peer):
+        return "peer"
+    return "other"
+
+
+# purpose: One compact detail per undecryptable event, so a green run says
+#   whose event it is and why it failed: `<event_id>:<role>/<device_id>/
+#   sess=<first 8 of the megolm session id>/<algorithm>/age=<s>s`. age is
+#   relative to the newest origin_server_ts in the list; a field the console
+#   did not pass is `?`. Prints no user id and no key material beyond the
+#   session id prefix.
+def utd_detail(events, phone="", peer=""):
+    newest = max([e.get("origin_server_ts") or 0 for e in events] or [0])
+    out = []
+    for e in events:
+        if e.get("type") != "m.room.encrypted" or e.get("redacted"):
+            continue
+        enc = e.get("encrypted") or {}
+        ts = e.get("origin_server_ts")
+        age = "%ds" % max(0, (newest - ts) // 1000) if ts else "?"
+        out.append("%s:%s/%s/sess=%s/%s/age=%s" % (
+            e.get("event_id") or "", sender_role(e.get("sender") or "", phone, peer),
+            enc.get("device_id") or "?", (enc.get("session_id") or "?")[:8],
+            enc.get("algorithm") or "?", age))
+    return out
+
+
+def peer_summary(cmd, state, key, got, events, phone="", peer=""):
     utd = utd_ids(events)
-    return "peer %s %s room=%s got=%d undecryptable=%d%s" % (
-        cmd, state, key, got, len(utd), " utd_events=" + ",".join(utd) if utd else "")
+    red = redacted_encrypted(events)
+    return "peer %s %s room=%s got=%d undecryptable=%d%s%s%s" % (
+        cmd, state, key, got, len(utd), " utd_events=" + ",".join(utd) if utd else "",
+        " utd_detail=" + ";".join(utd_detail(events, phone, peer)) if utd else "",
+        " redacted_encrypted=%d" % red if red else "")
 
 
 # purpose: Render one step verdict line.
@@ -462,6 +512,47 @@ N_FILTERED_HEADER = ["· Приглашения", "· Invites"]
 N_LIST_MENU = ["Фильтры", "Filters", "Ещё", "More options", "Больше", "More"]
 N_SEARCH = ["Поиск", "Search"]
 THUMBS_UP = "\U0001F44D"
+
+
+# purpose: Has the chat list ever been filled by a sync? True when the "Synced ..." status
+#   line is in the dump, or at least one room row is (a Button whose text has a name line and
+#   a preview line). A dump with only the header and a spinner is the first sync not yet
+#   delivered.
+N_SYNCED_LINE = ["Синхронизировано", "Synced"]
+
+
+def list_synced(nodes):
+    if find(nodes, N_SYNCED_LINE) is not None:
+        return True
+    return any(n["cls"] == "Button" and visible(n) and "\n" in (n["desc"] or n["text"]).strip()
+               for n in nodes)
+
+
+# purpose: Fail reason of the invites step when no filter control is found. A list that never
+#   synced is its own cause and is named with the seconds waited; otherwise the old reason.
+# input: nodes: fresh dump; waited: seconds since the list was first reached.
+# output: reason text.
+def no_invites_filter_reason(nodes, waited):
+    if not list_synced(nodes):
+        return "first sync not delivered after %d s" % int(waited)
+    return "no pending-invites filter"
+
+
+# purpose: The Accept button of the invite row of the named room.
+# input: nodes: dump; room: wanted room name, or None for the first Accept button.
+# output: (button or None, names of the invite rows that have a visible Accept button).
+def accept_button_for(nodes, room):
+    chosen, names = None, []
+    for n in nodes:
+        if n["cls"] != "Button" or not visible(n):
+            continue
+        if not any(w.lower() in (n["text"] + "\n" + n["desc"]).lower() for w in N_ACCEPT):
+            continue
+        row = invite_row_name(nodes, n)
+        names.append(row)
+        if chosen is None and (room is None or row == room):
+            chosen = n
+    return chosen, names
 
 
 # purpose: Select the pending-invites filter, from the chip in the filter row when it is visible
@@ -768,12 +859,14 @@ def measure_latency(fetch, check, now, sleep, start, limit_s, late_s):
 
 # purpose: Verdict and words for a measured delay against its limit.
 # input: delay_ms: int or None (never seen); limit_ms: int; what: subject text;
-#   verb: `shown` or `gone`. output: (ok, note).
+#   verb: `shown` or `gone`. output: (ok, note). Three texts: in time (measured
+#   delay and limit), late (measured delay and limit, "late"), never seen
+#   ("loss: not seen within <limit> ms").
 def latency_verdict(delay_ms, limit_ms, what, verb="shown"):
     if delay_ms is not None and delay_ms <= limit_ms:
         return True, "%s %s after %d ms (limit %d ms)" % (what, verb, delay_ms, limit_ms)
     if delay_ms is None:
-        return False, "%s not %s within %d ms, not seen later either" % (what, verb, limit_ms)
+        return False, "%s loss: not seen within %d ms, not seen later either" % (what, limit_ms)
     return False, "%s not %s within %d ms, %s late after %d ms" % (what, verb, limit_ms, verb, delay_ms)
 
 
@@ -940,6 +1033,29 @@ def parse_raw_line(line):
     if not m:
         return None
     return {"plain_reactions": int(m.group(1)), "encrypted_from_sender": int(m.group(2))}
+
+
+# purpose: One line per room event for failure evidence: type, sender, event_id. Never the
+#   body or any other content field. output: text, one event per line, newest first as given.
+def raw_list_text(chunk):
+    out = ["%s %s %s" % (e.get("type", "-"), e.get("sender", "-"), e.get("event_id", "-")) for e in chunk]
+    return "\n".join(out) + ("\n" if out else "")
+
+
+# purpose: Text of an app-log evidence file: last `cap` lines, user names scrubbed, every line
+#   that could carry a token or password dropped (and counted in the header).
+def app_log_evidence(stdout, rc=0, stderr="", cap=2000):
+    bad = ("access_token", "password", "authorization", "bearer", "secret")
+    lines = [l for l in (stdout or "").splitlines() if not any(w in l.lower() for w in bad)]
+    dropped = len((stdout or "").splitlines()) - len(lines)
+    out = ["# adb rc=%s; %d line(s) with secret words dropped" % (rc, dropped)]
+    out += ["# adb stderr: " + l for l in (stderr or "").splitlines()]
+    if len(lines) > cap:
+        out.append("# truncated to last %d of %d lines" % (cap, len(lines)))
+        lines = lines[-cap:]
+    if not lines:
+        out.append("# logcat returned no lines")
+    return scrub_user_names("\n".join(out + lines) + "\n")
 
 
 # purpose: Condense `dumpsys package` lines of the notification permission.

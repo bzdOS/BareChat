@@ -30,6 +30,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/app/push_usecase.dart' show resolveBackgroundDbPath;
 import 'package:barechat/barechat/app/background_account_session.dart';
+import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/foundation.dart';
@@ -73,7 +74,12 @@ class AccountManager extends ChangeNotifier {
   int get activeIndex => _activeIndex;
 
   /// Load the account registry (no backend init, cheap).
-  Future<void> load() async {
+  ///
+  /// [docsDir], when given, is the current data directory: a recorded store
+  /// path that no longer exists is mapped onto it (see [rebaseDbPath]). It is
+  /// passed in rather than resolved here so `load` never waits on a platform
+  /// channel.
+  Future<void> load({String? docsDir}) async {
     final p = await SharedPreferences.getInstance();
     final raw = p.getStringList(_keyAccounts) ?? [];
     final accounts = <Account>[];
@@ -83,7 +89,11 @@ class AccountManager extends ChangeNotifier {
         Account(
           userId: parts[0],
           homeserver: parts.length > 1 ? parts[1] : '',
-          dbPath: parts.length > 2 ? parts[2] : await _dbFor(parts[0]),
+          // A recorded path under a moved home directory is mapped onto the
+          // current data directory (see rebaseDbPath).
+          dbPath: parts.length > 2
+              ? (docsDir == null ? parts[2] : rebaseDbPath(parts[2], docsDir))
+              : await _dbFor(parts[0]),
         ),
       );
     }
@@ -457,6 +467,16 @@ class AccountManager extends ChangeNotifier {
     await _startBackgroundSessionForUserId(userId);
   }
 
+  /// How a displaced/other account's background session is opened. A field so
+  /// a test can stand in a slow or hung old client without a live server.
+  @visibleForTesting
+  static Future<BackgroundAccountSession?> Function({
+    required String userId,
+    required String homeserver,
+    required String dbPath,
+  })
+  backgroundSessionStarter = BackgroundAccountSession.start;
+
   Future<void> _startBackgroundSessionForUserId(String userId) async {
     if (_background.containsKey(userId)) return; // already running
     final account = _findByUserId(userId);
@@ -464,7 +484,7 @@ class AccountManager extends ChangeNotifier {
     // Safety net: never open the same store the active singleton is
     // currently using (see BackgroundAccountSession's own doc comment).
     if (account.dbPath == BareChatBackend().dbPath) return;
-    final session = await BackgroundAccountSession.start(
+    final session = await backgroundSessionStarter(
       userId: account.userId,
       homeserver: account.homeserver,
       dbPath: account.dbPath,
@@ -534,6 +554,7 @@ Future<String> resolveStartupDbPath(String docsDirPath) async {
   if (FileSystemEntity.typeSync(chosen) == FileSystemEntityType.notFound) {
     debugPrint('AccountManager: active account store $chosen missing, '
         'falling back to $primary');
+    restoreLog(restoreActiveStoreMissingLine(chosen, primary));
     return primary;
   }
   return chosen;

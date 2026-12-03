@@ -11,28 +11,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} elfogadta a meghívást",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Fiók",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} aktiválta a végpontok közötti titkosítást",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "admin": "Adminisztrátor",
     "@admin": {
@@ -44,27 +26,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} válaszolt a hívásra",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Bárki csatlakozhat",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "archive": "Archívum",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Csatlakozhatnak-e vendégek",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -73,44 +36,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "A másik fél igazolásához meg kell adnia a biztonságos tároló jelmondatát vagy a visszaállítási kulcsotát.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Elfogadja {username} hitelesítési kérelmét?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Kitiltás a csevegésből",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Kitiltva",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} kitiltva {targetName} által",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Eszköz blokkolása",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -119,153 +46,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "Eszköznév módosítása",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} módosította a csevegési profilképét",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} módosította a csevegési engedélyeket",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} módosította a megjelenített nevét erre: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} módosította a vendégek hozzáférési szabályokat",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} módosította a vendégek hozzáférési szabályait a következőre: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} módosította az előzmények láthatóságát",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} módosította az előzmények láthatóságát a következőre: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} módosított a csatlakozási szabályokat",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} módosította a csatlakozási szabályokat a következőre: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} módosította a profilképét",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} módosította a szoba álneveit",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} módosította a meghívó hivatkozást",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Jelszó módosítása",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Matrix-kiszolgáló váltás",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Stílusának módosítása",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Csoport nevének módosítása",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "A titkosítás megsérült",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -274,38 +56,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Csevegés részletei",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Válasszon egy erős jelszót",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
     "close": "Bezár",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Kérem, hasonlítsa össze a hangulatjeleket",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Kérem, hasonlítsa össze a számokat",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kapcsolat meghívásra került a csoportba",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Vágólapra másolva",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -313,15 +65,6 @@
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Nem sikerült visszafejteni az üzenetet: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} résztvevő",
     "@countParticipants": {
@@ -337,39 +80,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username} csevegést hozott létre",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Jelenleg aktív",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Sötét",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Ez deaktiválja a felhasználói fiókját. Ez nem vonható vissza! Biztos benne?",
-    "@deactivateAccountWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -393,82 +105,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "displaynameHasBeenChanged": "A megjelenítési név megváltozott",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Fájl letöltése",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Megjelenítési név szerkesztése",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "A hangulatjel már létezik!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Érvénytelen hangulatjel rövidkód!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Hangulatjel rövidkód",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Üres csevegés",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Hangulatjel csomag engedélyezése globálisan",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Többé nem fogja tudni kikapcsolni a titkosítást. Biztos benne?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encryption": "Titkosítás",
     "@encryption": {
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Titkosítás nem engedélyezve",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} befejezte a hívást",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "forward": "Továbbítás",
     "@forward": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "Csatlakozás óta",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Meghívás óta",
-    "@fromTheInvitation": {
         "type": "String",
         "placeholders": {}
     },
@@ -476,42 +119,6 @@
     "@group": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupIsPublic": "A csoport nyilvános",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "Csoport {displayname}-al",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "A vendégek nem engedélyezettek",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Csatlakozhatnak vendégek",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} visszavonta {targetName} meghívását",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Súgó",
     "@help": {
@@ -528,72 +135,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "incorrectPassphraseOrKey": "Hibás jelmondat vagy visszaállítási kulcs",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Ismerős meghívása",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Ismerős meghívása a(z) {groupName} csoportba",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Meghívott",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username} meghívta {targetName} felhasználót",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Csak meghívott felhasználók",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} meghívta a BareChat-be.\n1. Keresse fel a barechat.im oldalt, és telepítse az alkalmazást \n2. Regisztráljon vagy jelentkezzen be \n3. Nyissa meg a meghívó linket: \n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "épp gépel…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 {username} csatlakozott a csevegéshez",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Csatlakozás a szobához",
     "@joinRoom": {
@@ -612,58 +157,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} kirúgta és kitiltotta {targetName}-t",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Kirúgás a csevegésből",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Utoljára aktív: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Elhagy",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Elhagyta a csevegést",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Világos",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "További {count} résztvevő betöltése",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Betöltés… Kérem, várjon.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -676,15 +176,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "Bejelentkezés a(z) {homeserver} Matrix-kiszolgálóra",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Kijelentkezés",
     "@logout": {
@@ -701,43 +192,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Csevegés némítása",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Új BareChat üzenet",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Új hitelesítési kérelem!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "no": "Nem",
     "@no": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Nem találhatóak hangulatjelek. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Úgy tűnik a Firebase Cloud Messaging nem elérhető a készülékén. Ha mégis push értesítéseket kíván kapni, javasoljuk a ntfy telepítését. A ntfy vagy más egyéb Egyesített Push szolgáltató esetében úgy kaphat értesítést, hogy adatai biztonságban maradnak. Letöltheti a ntfy-t a PlayStore-ból, vagy F-Droid-ról is.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Nincs engedély",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Nem találhatóak szobák…",
-    "@noRoomsFound": {
         "type": "String",
         "placeholders": {}
     },
@@ -746,53 +202,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "onlineKeyBackupEnabled": "Online kulcsmentés engedélyezve",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Hoppá, valami hiba lépett fel…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Alkalmazás megnyitása az üzenetek elolvasásához",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Kamera megnyitása",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "jelmondat vagy visszaállítási kulcs",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Jelszó",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordHasBeenChanged": "A jelszó módosításra került",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Rögzítés",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Kérem, adja meg jelszavát",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Kérem, adja meg a felhasználónevét",
-    "@pleaseEnterYourUsername": {
         "type": "String",
         "placeholders": {}
     },
@@ -806,41 +222,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} szerkesztett egy eseményt",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "reject": "Elutasít",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} elutasította a meghívást",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Eltávolítás",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Minden más eszköz eltávolítása",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Csevegés kitiltás feloldása",
-    "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -849,97 +237,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "roomHasBeenUpgraded": "A szoba frissítésre került",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
     "send": "Küldés",
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAMessage": "Üzenet küldése",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Hangüzenet küldése",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Fájl küldése",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Kép küldése",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Videó küldése",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username} küldött egy fájlt",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} hangüzenetet küldött",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username} képet küldött",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} matricát küldött",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} videót küldött",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} hívásinformációt küldött",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "Állapot beállítása",
-    "@setStatus": {
         "type": "String",
         "placeholders": {}
     },
@@ -953,15 +252,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sharedTheLocation": "{username} megosztotta a pozícióját",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "skip": "Kihagy",
     "@skip": {
         "type": "String",
@@ -969,20 +259,6 @@
     },
     "sourceCode": "Forráskód",
     "@sourceCode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName} hívást indított",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "statusExampleMessage": "Hogy érzi magát a mai napon?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1006,123 +282,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "tryToSendAgain": "Újraküldés megpróbálása",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} feloldotta {targetName} kitiltását",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Eszköz blokkolás feloldása",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Ismeretlen eszköz",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Ismeretlen titkosítási algoritmus",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Ismeretlen esemény: '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Csevegés némítás feloldása",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Rögzítés megszüntetése",
     "@unpin": {
         "type": "String",
         "placeholders": {}
     },
-    "userAndOthersAreTyping": "{username} és {count} másik résztvevő gépel…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} és {username2} gépel…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} gépel…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username} elhagyta a csevegést",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} felhasználó {type} eseményt küldött",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "verifyStart": "Hitelesítés megkezdése",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Sikeres hitelesítés!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Másik fiók hitelesítése",
-    "@verifyTitle": {
         "type": "String",
         "placeholders": {}
     },
@@ -1131,53 +297,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibilityOfTheChatHistory": "Csevegési előzmény láthatósága",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Minden résztvevő számára látható",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Bárki számára látható",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "Hangüzenet",
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Várakozás a partnerre, hogy elfogadja a kérést…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Várakozás a partnerre, hogy elfogadja a hangulatjelet…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Várakozás a partnerre, hogy elfogadja a számokat…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Figyelem!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Ki csatlakozhat a csoporthoz",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Írjon egy üzenetet…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1191,46 +317,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Immáron nem vesz részt ebben a csevegésben",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Kitiltották ebből a csevegésből",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Ezekkel a címekkel vissza tudja állítani a jelszavát.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Küldtünk Önnek egy emailt",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Jelszó visszaállítás",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Még nem adott meg semmilyen módszert a jelszava visszaállítására.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "Rákattintottam a linkre",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enterAnEmailAddress": "Adjon meg egy email címet",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encrypted": "Titkosított",
     "@encrypted": {
         "type": "String",
@@ -1241,37 +327,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Privát Csevegések",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassword": "Jelszó ismétlése",
-    "addEmail": "E-mail-cím hozzáadása",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
     "all": "Összes",
     "@all": {
         "type": "String",
         "placeholders": {}
     },
-    "autoplayImages": "Animált matricák és hangulatjelek automatikus lejátszása",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "sendOnEnter": "Küldés Enterrel",
-    "cantOpenUri": "Nem sikerült a következő URI megnyitása: {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
     "changeYourAvatar": "Profilkép módosítása",
     "@changeYourAvatar": {
         "type": "String",
@@ -1283,18 +344,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "badServerLoginTypesException": "A Matrix-kiszolgáló a következő bejelentkezéseket támogatja:\n{serverVersions}\nDe ez az alkalmazást csak ezeket támogatja:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
     "blocked": "Blokkolva",
     "@blocked": {
         "type": "String",
@@ -1302,46 +351,6 @@
     },
     "appLock": "Alkalmazás zár",
     "@appLock": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_myroomnick": "Megjelenített nevének hozzárendelése a szobához",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_plain": "Formázatlan szöveg küldése",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_send": "Szöveg küldése",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "contentHasBeenReported": "A tartalom jelentésre került a szerver adminisztrátorok számára",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_myroomavatar": "Profilképe hozzárendelése a szobához (mxc URI használatával)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "copyToClipboard": "Vágólapra másolás",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Szoba álnevek szerkesztése",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Szoba-profilkép szerkesztése",
-    "@editRoomAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1360,37 +369,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "locationPermissionDeniedNotice": "A helymeghatározás visszautasításra került. Kérem engedélyezze, hogy meg tudja osztani helyzetét.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Új csevegés",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "scanQrCode": "QR kód beolvasása",
-    "oopsPushError": "Hoppá! Sajnos hiba lépett fel a push értesítések beállításakor.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_create": "Egy üres csevegő csoport létrehozása\nA --no-encryption paraméterrel feloldhatja a titkosítást",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_invite": "Adott felhasználó meghívása ebbe a szobába",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "locationDisabledNotice": "A helymeghatározás ki van kapcsolva. Kérem, kapcsolja be, hogy meg tudja osztani helyzetét.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chatBackup": "Csevegés biztonsági mentés",
     "@chatBackup": {
         "type": "String",
@@ -1406,195 +384,36 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Nem elérhető a szerver",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Csak akkor kapcsolható be a titkosítás, ha a szoba nem nyilvánosan hozzáférhető.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Csevegések",
     "@chats": {
         "type": "String",
         "placeholders": {}
-    },
-    "clearArchive": "Archívum ürítése",
-    "commandHint_ban": "Adott felhasználó kitiltása a szobából",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Gyorsítótár törlése",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_discardsession": "Munkamenet elvetése",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "Közvetlen csevegés indítása\nA --no-encryption paraméterrel kikapcsolhatja a titkosítást",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_html": "HTML formázott szöveg küldése",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_join": "Csatlakozás a megadott szobához",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "A megadott felhasználó kirúgása a szobából",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "commandHint_leave": "Szoba elhagyása",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandInvalid": "Érvénytelen parancs",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandMissing": "{command} nem egy parancs.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "configureChat": "Csevegés konfigurálása",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "createNewSpace": "Új tér",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
-    },
-    "defaultPermissionLevel": "Alapértelmezett hozzáférési szint új felhasználóknál",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Hiba a helymeghatározáskor: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "messages": "Üzenetek",
     "@messages": {
         "type": "String",
         "placeholders": {}
     },
-    "noMatrixServer": "{server1} nem egy Matrix szerver, akarja használja a {server2} szervert inkább?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
     "notifications": "Értesítések",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} felhasználó gépel…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "obtainingLocation": "Tartózkodási hely lekérése…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_me": "Írja le magát",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_op": "Az adott felhasználó hozzáférési szintjének megadása (alapértelmezett: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_react": "Válasz küldése reakcióként",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_unban": "Adott felhasználó kitiltásának feloldása a szobához",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "editBlockedServers": "Blokkolt szerverek szerkesztése",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dehydrate": "Munkamenet exportálása és az eszköz törlése",
-    "dehydrateWarning": "Ez nem visszavonható. Bizonyosodjon meg róla, hogy biztonságos helyre menti a fájlt.",
     "hydrate": "Visszaállítás mentett fájlból",
     "link": "Hivatkozás",
-    "redactMessage": "Üzenet szerkesztése",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Kérem, írja be PIN kódját",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "cuddleContent": "{senderName} hozzád bújik",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasgroup": "Jelölés csoportnak",
     "addAccount": "Fiók hozzáadása",
     "search": "Keresés",
     "@search": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_googly": "Gülüszemek küldése",
-    "commandHint_cuddle": "Összebújás küldése",
-    "sendMessages": "Üzenetek küldése",
-    "@sendMessages": {
         "type": "String",
         "placeholders": {}
     },
@@ -1608,23 +427,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Elfelejtett jelszó",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Szoba verzió",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "confirmMatrixId": "Kérem, igazolja vissza Matrix ID-jét a fiók törléséhez.",
     "or": "Vagy",
     "@or": {
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_hug": "Ölelés küldése",
     "reason": "Indok",
     "@reason": {
         "type": "String",
@@ -1634,15 +441,6 @@
     "@saveFile": {
         "type": "String",
         "placeholders": {}
-    },
-    "googlyEyesContent": "{senderName} gülüszemeket küld",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
     },
     "openInMaps": "Megnyitás térképen",
     "@openInMaps": {
@@ -1654,212 +452,20 @@
         "type": "String",
         "placeholders": {}
     },
-    "notAnImage": "Nem kép fájl.",
-    "hugContent": "{senderName} megölel",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Az utoljára olvasott üzenethez ugrás",
-    "reportErrorDescription": "😭 Sajnos, valami félresiklott. Ha kívánja, jelezheti a bugot a fejlesztőknek.",
-    "removeYourAvatar": "Profilképének törlése",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unsupportedAndroidVersion": "Nem támogatott Android verzió",
-    "oneClientLoggedOut": "Az egyik kliense kijelentkezett",
-    "setColorTheme": "Szín séma beállítása:",
-    "supposedMxid": "{mxid}-nek kell lennie",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
     "user": "Felhasználó",
-    "youAcceptedTheInvitation": "👍 Elfogadta a meghívást",
-    "youInvitedBy": "📩 {user} jóvoltából kapott meghívást",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "banUserDescription": "A felhasználó kitiltásra kerül a csevegésből, és nem fog tudni visszajönni egészen a kitiltás feloldásáig.",
-    "removeDevicesDescription": "Ki fog jelentkezni a készülékről, és többé nem fog tudni fogadni üzeneteket.",
-    "tryAgain": "Próbálja újra",
-    "youKickedAndBanned": "🙅 Kirúgta és kitiltotta {user}-t",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "unbanUserDescription": "A felhasználó vissza tud jönni a csevegésbe ha akar.",
-    "pleaseClickOnLink": "Kérem, kattintson a linkre az emailben, és folytassa a műveletet.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youRejectedTheInvitation": "Visszautasította a meghívást",
-    "messagesStyle": "Üzenetek:",
-    "newSpaceDescription": "A terek lehetővé teszik a csevegések konszolidációját, ezáltal létrehozva publikus vagy privát közösségeket.",
-    "chatDescription": "Csevegés leírás",
-    "pleaseFollowInstructionsOnWeb": "Kérem, kövesse az instrukciókat az oldalon, és nyomjon a tovább gombra.",
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptThisChat": "A csevegés titkosítása",
-    "reopenChat": "Csevegés újranyitása",
-    "addToBundle": "Hozzáadás fiókcsoporthoz",
-    "spaceIsPublic": "A tér publikus",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "countFiles": "{count} fájl",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "noKeyForThisMessage": "Akkor fordulhat elő, ha az üzenet az eszközre való bejelentkezés előtt került küldésre.\n\nAz is elképzelhető, hogy a küldő blokkolta az eszközét, vagy valami probléma lépett fel az internet kapcsolatban.\n\nMás helyen látja az üzenetet? Akkor át tudja másolni ide is! Menjen a Beállítások > Eszközök részbe, és győződjön meg róla, hogy az eszközei megerősítették egymást. Legközelebb amikor ezt a szobát megnyitja, és mind a két kliens az előtérben van, akkor szikronizálódni fognak.\n\nNem akarja elveszíteni a kulcsokat amikor kijelentkezik, vagy eszközt cserél? Győződjön meg róla, hogy bekapcsolta a chat mentést a beállításokban.",
     "shareLocation": "Pozíció megosztása",
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
     },
     "pushNotificationsNotAvailable": "Push értesítések nem elérhetőek",
-    "storeInAppleKeyChain": "Tárolás az Apple KeyChain-be",
-    "replaceRoomWithNewerVersion": "Szoba cserélése egy újabb verzióra",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invalidServerName": "Hibás szerver név",
-    "chatPermissions": "Csevegés engedélyek",
     "sender": "Küldő",
-    "storeInAndroidKeystore": "Tárolás az Android KeyStore-ba",
-    "makeAdminDescription": "Miután a felhasználót aminisztrátorrá lépteti elő, nem fogja tudni visszavonni döntését, mivel azonos jogosultsági szinttel fognak rendelkezni.",
-    "synchronizingPleaseWait": "Szinkronizálás... Kérem, várjon.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBundlesForAccount": "Fiókcsoportok szerkesztése ehhez a fiókhoz",
-    "whyIsThisMessageEncrypted": "Miért olvashatatlan ez az üzenet?",
-    "setChatDescription": "Csevegés leírás beállítása",
-    "spaceName": "Tér név",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "importFromZipFile": "Importálás zip fájlból",
-    "noOtherDevicesFound": "Nem található más eszköz",
-    "redactedBy": "{username} által szerkesztve",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "videoCallsBetaWarning": "Kérem vegye figyelembe, hogy a videó hívások jelenleg béta fázisban vannak. Nem biztos, hogy megfelelően fognak működni, vagy egyáltalán elindulnak egyes platformokon.",
-    "fileIsTooBigForServer": "Nem küldhető el! A szerver csak {max} határig enged csatolmányokat.",
     "verified": "Hitelesített",
     "@verified": {
         "type": "String",
         "placeholders": {}
     },
     "readUpToHere": "Olvasás idáig",
-    "optionalRedactReason": "(Választható) A szerkesztés oka...",
-    "sendAsText": "Küldés szövegként",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "archiveRoomDescription": "A csevegés bekerül az archívumba. Más felhasználók látni fogják, hogy elhagyta a csevegést.",
-    "exportEmotePack": "Emojicsomag exportálása zip-be",
-    "setAsCanonicalAlias": "Beállítás alapértelmezett álnévként",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Miért kívánja ezt bejelenteni?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "experimentalVideoCalls": "Kísérleti videó hívások",
-    "redactedByBecause": "{username} által szerkesztve, mivel: \"{reason}\"",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "Visszavonta {user} meghívását",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseChooseAPasscode": "Kérem, válasszon egy kódot",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "reportUser": "Felhasználó jelentése",
-    "confirmEventUnpin": "Biztosan végleg le akarja venni a kitűzött eseményt?",
-    "youInvitedUser": "📩 Meghívta {user}-t",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "fileHasBeenSavedAt": "A fájl mentésre került a következő elérési úton {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessageDescription": "A társalgásban összes résztvevője számára módosításra kerül az üzenet. Ez nem visszavonható.",
-    "invalidInput": "Hibás bevitel!",
-    "yourPublicKey": "A publikus kulcsa",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tooManyRequestsWarning": "Túl sok egyidejű kérelem. Kérem próbálja meg később!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "doNotShowAgain": "Ne mutassa újra",
     "report": "jelentés",
     "status": "Állapot",
     "@status": {
@@ -1867,521 +473,46 @@
         "placeholders": {}
     },
     "unverified": "Hitelesítetlen",
-    "screenSharingTitle": "képernyő megosztás",
-    "youBannedUser": "Letitotta {user} felhasználót",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "hasKnocked": "🚪 {user} bekopogott",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "openLinkInBrowser": "Hivatkozás megnyitása böngészőben",
     "messageInfo": "Üzenet információ",
-    "disableEncryptionWarning": "Biztonsági okokból nem kapcsolható ki egy korábban bekapcsolt csevegés titkosítás.",
-    "wrongPinEntered": "Hibás pinkódot adott meg! Próbálja újra {seconds} mp múlva...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "sendTypingNotifications": "Gépelési értesítés megjelenítése",
-    "inviteGroupChat": "📨 Meghívó a csoportba",
-    "foregroundServiceRunning": "Ez az értesítés akkor jelenik meg ha az előtéri szolgáltatás fut.",
     "voiceCall": "Hang hívás",
-    "importEmojis": "Emojik importálása",
-    "wasDirectChatDisplayName": "Üres csevegés (korábban {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "noChatDescriptionYet": "Még nincs csevegő szoba leírás.",
-    "removeFromBundle": "Eltávolítás a fiókcsoportból",
-    "whoCanPerformWhichAction": "Ki milyen műveletet végezhet",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "learnMore": "Tudjon meg többet",
     "users": "Felhasználók",
-    "openGallery": "Galéria megnyitása",
-    "chatDescriptionHasBeenChanged": "A csevegés leírás megváltozott",
-    "bundleName": "Fiókcsoport neve",
     "removeFromSpace": "Eltávolítás a térről",
-    "roomUpgradeDescription": "A csevegés újra elkészül az új szoba verzióval. Minden résztvevő értesítést kap, hogy át kell állniuk az új csevegésre. További információkért a szoba verziókról látogasson el a https://spec.matrix.org/latest/rooms/ címre",
-    "pleaseEnterANumber": "Adjon meg egy 0-nál nagyobb számot",
-    "youKicked": "👞 Kirúgta {user}-t",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "jump": "Ugrás",
-    "reactedWith": "{sender} a következőképp reagált: {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "sorryThatsNotPossible": "Ez sajnos nem lehetséges",
-    "shareInviteLink": "Meghívó link megosztása",
-    "commandHint_markasdm": "Szoba megjelölése mint közvetlen csevegő szoba az adott Matrix ID-nél",
-    "emoteKeyboardNoRecents": "A nemrég használt hangulatjelek fognak itt megjelenni...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youJoinedTheChat": "Becsatlakozott a csevegésbe",
     "markAsRead": "Olvasottként megjelölés",
     "replace": "Kicserél",
-    "youUnbannedUser": "Levette a letiltást {user}-ről",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "newSpace": "Új tér",
     "emojis": "Hangulatjelek",
-    "createGroup": "Csoport létrehozása",
     "time": "Idő",
     "custom": "Egyedi",
-    "noBackupWarning": "Figyelem! Ha nem kapcsolja be a csevegés mentést, elveszíti a hozzáférést a tikosított üzeneteihez. Erősen ajánlott a csevegés mentés bekapcsolása kijelentkezés előtt.",
-    "kickUserDescription": "A felhasználó kirúgásra került a csevegésből, de nincs kitiltva. Publikus csevegés esetén a felhasználó bármikor visszatérhet.",
-    "importNow": "Importálás most",
-    "pinMessage": "Kitűzés a szobában",
     "invite": "Meghívás",
-    "unsupportedAndroidVersionLong": "Ehhez a funkcióhoz egy újabb Android verzió kell. Kérem ellenőrizze be van e frissítve teljesen készüléke, esetlegesen van e LineageOS támogatás hozzá.",
-    "storeSecurlyOnThisDevice": "Biztonságos tárolás az eszközön",
-    "screenSharingDetail": "Megosztja a képernyőjét a BareChat-ben",
-    "placeCall": "Tér hívás",
     "block": "Blokkolás",
-    "blockedUsers": "Blokkolt felhasználók",
-    "blockListDescription": "Az Önt zavaró felhasználókat blokkolhatja. A blokkolt listán található felhasználóktól nem tud fogadni üzenetet vagy szoba meghívást.",
-    "blockUsername": "Felhasználónév ignorálása",
-    "yourGlobalUserIdIs": "A globális felhasználó-ID-je: ",
-    "noUsersFoundWithQuery": "\"{query}\"-vel nem található felhasználó. Ellenőrizze nincs e elírás.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "acceptedKeyVerification": "{sender} elfogadta a kulcs megerősítést",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "searchForUsers": "Keressen @felhasználókat...",
-    "joinSpace": "Csatlakozás a térre",
-    "publicSpaces": "Nyilvános terek",
-    "databaseMigrationTitle": "Adatbázis optimalizálva",
-    "leaveEmptyToClearStatus": "Hagyja üresen a státusz kitörléséhez.",
-    "pleaseEnterYourCurrentPassword": "Kérem adja meg jelenlegi jelszavát",
     "newPassword": "Új jelszó",
-    "addChatOrSubSpace": "Csevegés vagy al-tér hozzáadása",
-    "pleaseChooseAStrongPassword": "Kérem válasszon egy erős jelszót",
-    "passwordsDoNotMatch": "A jelszavak nem egyeznek",
-    "passwordIsWrong": "Hibás a beírt jelszava",
-    "thisDevice": "Ez az eszköz:",
-    "sendTypingNotificationsDescription": "A csevegés többi tagja látja amikor gépel.",
-    "sendReadReceiptsDescription": "A csevegés többi tagja láthatja, ha olvasta az üzeneteiket.",
     "sendReadReceipts": "Olvasási igazolás küldése",
-    "formattedMessages": "Formázott üzenetek",
-    "formattedMessagesDescription": "Formázott szöveg - mint például félkövér - megjelenítése \"markdown\"-al.",
-    "verifyOtherUser": "🔐 Más felhasználó igazolása",
-    "verifyOtherDevice": "🔐 Más eszköz hitelesítése",
-    "sessionLostBody": "A munkamenete elvesződött. Kérem jelentse ezt a fejlesztőknek a {url} címen. A hiba szövege a következő: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Megpróbálkozunk visszaállítani a munkamenetét egy korábbi mentésből. Kérem jelezze a hibát a fejlesztőknek a {url} címen. A hiba szövege a következő: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "searchChatsRooms": "Keressen #csevegéseket, @felhasználókat...",
-    "wrongRecoveryKey": "Sajnos, úgy tűnik hibásan adta meg a visszaállítási kulcsot.",
-    "commandHint_sendraw": "Tiszta json küldése",
-    "databaseMigrationBody": "Kérem várjon. Ez igénybe vehet valamennyi időt.",
-    "initAppError": "Hiba lépett fel az app indítása során",
-    "canceledKeyVerification": "{sender} visszautasította a kulcs megerősítést",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "completedKeyVerification": "{sender} befejezte a kulcs megerősítést",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} készen áll a kulcs megerősítésre",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "{sender} kulcs megerősítést kér",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "{sender} elkezdte a kulcs megerősítést",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "Bejövő üzenetek",
-    "nothingFound": "Nincs találat...",
     "select": "Kiválaszt",
     "stickers": "Matricák",
     "discover": "Felfedezés",
-    "groupName": "Csoport név",
-    "createGroupAndInviteUsers": "Hozzon létre egy csoportot és hívjon meg felhasználókat",
-    "groupCanBeFoundViaSearch": "A csoportokat kereséssel találhatja meg",
-    "verifyOtherUserDescription": "Ha megerősít egy másik felhasználót, akkor teljesen biztos lehet abban kivel cseveg. 💪\n\nA megerősítési folyamat kezdetekor megjelenik egy felugró ablak mindkettőjüknél. Ekkor egy hangulatjel vagy szám sor összehasonlítási folyamat veszi kezdetét.\n\nA legpraktikusabb módja ennek, hogy találkozzanak, vagy videó hívás során beszéljék meg. 👭",
-    "verifyOtherDeviceDescription": "Amikor egy másik eszközt hitelesít, az eszközök kulcsokat cserélnek egymás között, ezáltal növelve az összbiztonságot. 💪 Amikor megkezdődik a folyamat, mind a két eszközön megjelenik egy felugró üzenet. Hangulatjelek és számok sorozata fog megjelenni, amit össze tud hasonlítani a két eszközön. Érdemes tehát mind a két eszközt a közelben tartani. 🤳",
-    "accessAndVisibility": "Hozzáférés és láthatóság",
-    "accessAndVisibilityDescription": "Ki számára engedélyezett a csevegéshez való csatlakozás, és hogyan találhatja azt meg.",
     "calls": "Hívások",
-    "hideInvalidOrUnknownMessageFormats": "Érvénytelen vagy ismeretlen üzenetformátum elrejtése",
-    "passwordRecoverySettings": "Jelszó-helyreállítási beállítások",
-    "noOneCanJoin": "Senki sem csatlakozhat",
-    "chatCanBeDiscoveredViaSearchOnServer": "Csevegés felfedezhető a {server} szerveren történő kereséssel",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appLockDescription": "Applikáció zárolása PIN kóddal használaton kívül",
-    "customEmojisAndStickers": "Egyedi hangulatjelek és matricák",
-    "customEmojisAndStickersBody": "Egyedi hangulatjelek és matricák hozzáadása, amelyek bármely csevegésben felhasználhatóak.",
-    "publicChatAddresses": "Nyilvános csevegés címek",
-    "createNewAddress": "Új cím létrehozása",
-    "noDatabaseEncryption": "Adatbázis titkosítás nem támogatott ezen a platformon",
-    "thereAreCountUsersBlocked": "Jelenleg {count} felhasználó van letiltva.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "unreadChatsInApp": "{appname}: {unread} olvasatlan csevegések",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "searchIn": "Keresés a \"{chat}\" csevegésben...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
     "files": "Fájlok",
-    "commandHint_unignore": "Adott matrix ID figyelembe vétele",
-    "globalChatId": "Átfogó csevegő ID",
-    "hideRedactedMessages": "Szerkesztett üzenetek elrejtése",
-    "hideRedactedMessagesBody": "Ha valaki szerkeszti az üzenetét, ez az üzenet nem jelenik meg a csevegés során.",
     "knocking": "Bekopogás",
-    "usersMustKnock": "A felhasználóknak be kell kopogniuk",
     "knock": "Kopogás",
-    "searchMore": "További keresés...",
     "gallery": "Galéria",
-    "commandHint_ignore": "Adott matrix ID figyelmen kívül hagyása",
     "unread": "Olvasatlan",
     "space": "Tér",
-    "markAsUnread": "Olvasatlannak jelölés",
-    "moderatorLevel": "{level} - Moderátor",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "Általános csevegés beállítások módosítása",
-    "updateInstalled": "🎉 {version} verziójú frissítés telepítve!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "changelog": "Változásnapló",
-    "sendCanceled": "Küldés visszavonva",
-    "noChatsFoundHere": "Itt még nem található csevegés. Kezdjen egy új csevegést valakivel a lenti gomb segítéségvel. ⤵️",
-    "goToSpace": "Ugrás a {space} térre",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "changeTheCanonicalRoomAlias": "Csevegés fő, nyilvános címének változtatása",
-    "chatPermissionsDescription": "Adja meg milyen erősségi szint kell egyes csevegési művelethez. A 0, 50 és 100-as szintek általában felhasználókat, moderátorokat és adminisztrátorokat jelölnek de bármilyen szintezés lehetséges.",
-    "userLevel": "{level} - Felhasználó",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Adminisztrátor",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "inviteOtherUsers": "Más felhasználók meghívása a csevegésbe",
-    "changeTheVisibilityOfChatHistory": "Csevegési előzmények láthatóságának változtatása",
-    "changeTheChatPermissions": "Csevegés engedélyek változtatása",
-    "sendRoomNotifications": "@szoba értesítés küldése",
-    "changeTheDescriptionOfTheGroup": "Csevegés leírásának változtatása",
-    "swipeRightToLeftToReply": "Húzza balra a válaszoláshoz",
-    "loginWithMatrixId": "Bejelentkezés Matrix-ID-vel",
-    "doesNotSeemToBeAValidHomeserver": "Nem tűnik kompatibilisnek a Mátrix-kiszolgálónak. Hibás a hivatkozás?",
-    "noMoreChatsFound": "Nem található több csevegés...",
-    "checkList": "Tennivalók listája",
-    "countInvited": "{count} meghívott",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sendImages": "{count} kép küldése",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "aboutHomeserver": "Névjegy {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_roomupgrade": "Szoba frissítése a megadott szoba verzióra",
-    "oneOfYourDevicesIsNotVerified": "Egyik készüléke nem hitelesített",
-    "synchronizingPleaseWaitCounter": " Szinkronizálás… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "calculatingFileSize": "Fájl méret kalkulálása...",
-    "sendingAttachment": "Csatolmány küldése...",
-    "contentNotificationSettings": "Tartalom értesítési beállítások",
-    "generalNotificationSettings": "Átalános értesítési beállítások",
-    "roomNotificationSettings": "Szoba értesítési beállítások",
-    "notificationRuleMasterDescription": "Felülír minden más szabályt, és kikapcsolja az összes értesítést.",
-    "notificationRuleInviteForMe": "Meghívás Számomra",
-    "notificationRuleMemberEventDescription": "Némítja a tagi események értesítéseit.",
-    "notificationRuleIsUserMention": "Felhasználó Említése",
-    "notificationRuleTombstoneDescription": "Értesíti a felhasználót a szoba deaktiválás üzenetekről.",
     "notificationRuleCall": "Hívás",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Értesíti a felhasználót a titkosított négyszemközti szobákban levő üzenetekről.",
-    "notificationRuleRoomOneToOne": "Négyszemközti Szoba",
-    "notificationRuleMessage": "Üzenet",
-    "notificationRuleMessageDescription": "Értesíti a felhasználót az általános üzenetekről.",
     "notificationRuleEncrypted": "Titkosított",
-    "notificationRuleEncryptedDescription": "Értesíti a felhasználót a titkosított szobákban levő üzenetekről.",
-    "notificationRuleServerAcl": "Némítja a Szerver ACL Eseményeket",
-    "unknownPushRule": "'{rule}' egy ismeretlen push szabály",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
     "compress": "Tömörítés",
-    "boldText": "Félkövér szöveg",
-    "italicText": "Dőlt szöveg",
     "strikeThrough": "Áthúzott",
-    "appWantsToUseForLogin": "Használja a '{server}' szervert a bejelentkezéshez",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "otherPartyNotLoggedIn": "A másik fél jelenleg nincs bejelentkezve, emiatt nem fogadhat üzeneteket!",
-    "appWantsToUseForLoginDescription": "Ezennel engedélyezi az applikáció és weboldal számára, hogy információkat gyűjtsön Önről.",
-    "waitingForServer": "Várakozás a szerverre...",
     "open": "Megnyitás",
-    "notificationRuleSuppressNotices": "Minden automata üzenetet némít",
-    "notificationRuleSuppressNoticesDescription": "Némít minden automata klienstől érkező értesítést mint például botok.",
-    "newChatRequest": "📩 Új csevegés kérelem",
-    "notificationRuleContainsUserNameDescription": "Értesíti a felhasználót, ha az üzenet tartalmazza a nevét.",
-    "notificationRuleInviteForMeDescription": "Értesíti a felhasználót szoba meghívás esetén.",
-    "notificationRuleMemberEvent": "Tagi Esemény",
-    "notificationRuleIsUserMentionDescription": "Értesíti a felhasználót, ha közvetlenül említésre kerül az üzenetben.",
-    "notificationRuleIsRoomMention": "Szoba Említés",
-    "notificationRuleIsRoomMentionDescription": "Értesíti a felhasználót szoba említéskor.",
-    "notificationRuleRoomnotif": "Szoba Értesítés",
-    "notificationRuleRoomnotifDescription": "Értesíti a felhasználót ha az üzenet tartalmazza a '@szoba' említést.",
-    "crossVerifiedDevicesIfEnabled": "Kereszt-hitelesített eszközök ha be van kapcsolva",
-    "crossVerifiedDevices": "Kereszt-hitelesített eszközök",
-    "serverInformation": "Szerver információ:",
-    "unableToJoinChat": "Nem csatlakozhat a csevegéshez. Elképzelhető, hogy a másik fél már kilépett.",
-    "userSpecificNotificationSettings": "Felhasználó specifikus értesítés beállítások",
-    "otherNotificationSettings": "Egyéb értesítés beállítások",
-    "notificationRuleContainsUserName": "Felhasználó nevet tartalmaz",
-    "notificationRuleContainsDisplayName": "Megjelenített Nevet Tartalmaz",
-    "notificationRuleReaction": "Reakció",
-    "notificationRuleReactionDescription": "Némítja a reakciók értesítéseit.",
-    "notificationRuleRoomServerAcl": "Szoba Szerver ACL",
-    "notificationRuleRoomServerAclDescription": "Némítja a szoba szerver hozzáférési kezelő lista (ACL) értesítéseket.",
-    "notificationRuleSuppressEdits": "Szerkesztések némítása",
-    "notificationRuleSuppressEditsDescription": "Némítja a szerkesztett üzenetek értesítéseit.",
-    "notificationRuleEncryptedRoomOneToOne": "Titkosított Négyszemközti Szoba",
-    "notificationRuleRoomOneToOneDescription": "Értesíti a felhasználót a négyszemközti szobában levő üzenetekről.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Értesíti a felhasználót a Jitsi widget eseményekről.",
-    "sentVoiceMessage": "🎙️ {duration} - {sender}",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "deletePushRuleCanNotBeUndone": "Ha törli ezt az értesítési beállítást, később nem vonható vissza.",
-    "manageAccount": "Fiók kezelése",
-    "enterNewChat": "Belépés új csevegésbe",
     "blur": "Homályosít:",
     "name": "Név",
     "continueText": "Folytatás",
     "opacity": "Átlátszóság:",
-    "addLink": "Hivatkozás hozzáadása",
-    "invalidUrl": "Helytelen hivatkozás",
-    "setWallpaper": "Háttér beállítás",
-    "noContactInformationProvided": "A szervertől nem érkezett vissza kapcsolati információ",
-    "contactServerSecurity": "Kapcsolatfelvétel a szerver biztonsággal",
-    "contactServerAdmin": "Kapcsolatfelvétel a szerver adminnal",
-    "supportPage": "Támogatási oldal",
     "version": "Verzió",
-    "verifiedDevicesOnly": "Csak hitelesített eszközök",
     "website": "Weboldal",
-    "pleaseFillOut": "Kérem töltse ki",
     "previous": "Előző",
-    "optionalMessage": "(Választható) üzenet...",
-    "takeAPhoto": "Készítsen egy fotót",
-    "recordAVideo": "Vegyen fel egy videót",
-    "notSupportedOnThisDevice": "Nem támogatott ezen az eszközön",
-    "noticeChatBackupDeviceVerification": "Megjegyzés: Minden eszköze amit a csevegés mentéshez kapcsol, automatikusan hitelesítésre kerül.",
-    "notificationRuleMaster": "Minden értesítés némítása",
-    "notificationRuleContainsDisplayNameDescription": "Értesíti a felhasználót, ha közvetlenül említésre kerül a megjelenített neve az üzenetben.",
-    "notificationRuleTombstone": "Sírkő",
-    "shareKeysWithDescription": "Mely eszközök tekinthetőek megbízhatónak, hogy olvashassák a titkosított csevegéseket is?",
-    "allDevices": "Minden eszköz",
-    "notificationRuleServerAclDescription": "Némítja a Szerver ACL események értesítéseit.",
-    "notificationRuleCallDescription": "Értesíti a felhasználót a hívásokról.",
     "more": "Több",
-    "shareKeysWith": "Kulcsok megosztása...",
     "approve": "Jóváhagy",
-    "youHaveKnocked": "Kopogott",
-    "pleaseWaitUntilInvited": "Kérem várjon, amíg valaki a szobából behívja Önt.",
     "@countReplies": {
         "type": "int",
         "placeholders": {
@@ -2398,46 +529,14 @@
             }
         }
     },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
     },
     "@countVotes": {
         "type": "int",
         "placeholders": {
             "count": {
                 "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
             }
         }
     },
@@ -2458,26 +557,17 @@
     "accessibilityLabel": "Kisegítő lehetőségek",
     "addARoom": "Szoba hozzáadása",
     "addAStickerPackTooltip": "Matriccsomag hozzáadása",
-    "addAnswerOption": "Válaszlehetőség hozzáadása",
     "addAnyway": "Hozzáadás mindenképp",
     "addCaptionSpoilerHint": "Felirat hozzáadása... a spoilerhez tegye a szöveget ||dupla vonalak|| közé",
     "addRoomToSpaceTooltip": "Szoba hozzáadása ehhez a térhez",
     "addRoomsToSpaceToSeeThemHere": "Adjon hozzá szobákat ehhez a térhez, hogy itt megjelenjenek.",
-    "addTag": "Címke hozzáadása",
     "addViewer": "Néző hozzáadása",
     "addedToSpace": "{name} hozzáadva a térhez",
     "addedUser": "{userId} hozzáadva",
     "adjustMessageTextSizeTooltip": "Üzenetszöveg méretének beállítása",
-    "advancedConfigs": "Speciális beállítások",
-    "advancedConfigurations": "Speciális konfigurációk",
     "allRoomsAlreadyJoined": "Már minden szobához csatlakozott",
-    "allowMultipleAnswers": "Több válasz engedélyezése",
     "alwaysDarkTheme": "Mindig sötét téma",
     "alwaysLightTheme": "Mindig világos téma",
-    "answerOption": "Válaszlehetőség",
-    "answersVisible": "Válaszok láthatók",
-    "answersWillBeVisibleWhenPollHasEnded": "A válaszok akkor lesznek láthatók, amikor a szavazás véget ér",
-    "appDescription": "Kommunikáljon titkosítva a decentralizált [matrix] hálózaton keresztül, mindenki számára egyszerű és elérhető módon.",
     "appLockAccountPasswordLabel": "Fiók jelszava",
     "appLockBiometricReason": "BareChat feloldása",
     "appLockCheckPinError": "A PIN-kód ellenőrzése jelenleg nem sikerült. Próbálja újra, vagy koppintson lent az „Elfelejtett PIN-kód?” lehetőségre.",
@@ -2500,7 +590,6 @@
     "appLockWrongPin": "Hibás PIN-kód. Próbálja újra.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Alkalmazás beállításai",
-    "appSubtitle": "Biztonságos [matrix] kommunikáció",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Alkalmazás verziója",
     "appearanceLabel": "Megjelenés",
@@ -2513,7 +602,6 @@
     "autoplayPlaysMediaWithoutTapping": "Az automatikus lejátszás koppintás nélkül lejátssza a médiát.",
     "autoplayStatus": "Automatikus lejátszás: {status}",
     "back": "Vissza",
-    "backToMainChat": "Vissza a fő csevegéshez",
     "backgroundTintSubtitle": "Háttérszínezés",
     "backupActiveTooltip": "A biztonsági mentés aktív",
     "backupAppliesThisAccountNote": "A biztonsági mentés csak erre a fiókra vonatkozik — a többi fiók saját biztonsági mentést tart fenn.",
@@ -2653,9 +741,7 @@
     "backupWordCount": "{count, plural, one {{count} szó} other {{count} szó}}",
     "backupWordsInKeyTooltip": "Szavak a kulcsban",
     "backupYourRecoveryKeyTitle": "Az Ön visszaállítási kulcsa",
-    "baseUrl": "Alap URL",
     "basedOnFluffyChat": "A FluffyChat alapján",
-    "biometricsDescription": "Biometrikus azonosítással feloldhatja az alkalmazást arcával vagy ujjlenyomatával. A lehetőségek az eszközétől függenek.",
     "bridgeNameBridgedAccount": "{bridge}-hidalt fiók",
     "bridgedAccountAddAnywayMessage": "{userId} egy {bridge}-hidalt fióknak tűnik, nem egy személynek. Mindenképp hozzáadja történetnézőként?",
     "bridgedAccountTitle": "Hidalt fiók",
@@ -2679,7 +765,6 @@
     "bugReportTitleFieldHint": "A probléma rövid összefoglalása",
     "bugReportTitleFieldLabel": "Cím",
     "bugReportVersionAndPlatform": "Alkalmazás verziója {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Ez a build nem támogatja a Firebase Cloud Messaging szolgáltatást.",
     "calculatingEllipsis": "Számítás…",
     "callScreenAcceptCall": "Hívás elfogadása",
     "callScreenCallDuration": "Hívás időtartama: {duration}",
@@ -2698,25 +783,19 @@
     "changeMedia": "Média módosítása",
     "changeStickerSizeInSettings": "A matrica méretét a Beállítások → Csevegés menüben módosíthatja.",
     "changeWallpaper": "Háttérkép módosítása",
-    "changedTheChatDescription": "{username} módosította a csevegés leírását",
-    "changedTheChatName": "{username} módosította a csevegés nevét",
     "changesApplyImmediately": "A módosítások azonnal érvénybe lépnek.",
     "changesApplyToActiveAccountOnly": "A módosítások csak az aktív fiókra vonatkoznak",
     "chatBackgroundColorSemanticsLabel": "Csevegés háttérszíne {hex}",
     "chatBackgroundColorTooltip": "Csevegés háttere: #{hex}",
     "chatBackgroundTintExplanation": "A csevegés háttere színezi a buborékok mögötti üzenetterületet.",
     "chatBackgroundTitle": "Csevegés háttere",
-    "chatListAddAccountsHint": "Adjon hozzá fiókokat a Beállításokban",
     "chatListAllCaughtUp": "Minden naprakész",
     "chatListAllMarkedAsRead": "Minden olvasottnak jelölve",
     "chatListArchivedBadge": "Archiválva",
     "chatListArchivedTooltip": "A csevegés archiválva van",
     "chatListBrowseRoomsMenuItem": "Szobák böngészése",
-    "chatListClearFiltersTooltip": "Szűrők törlése",
-    "chatListFavouritesPinnedHint": "A kedvencek a lista tetejére vannak kitűzve",
     "chatListFavouriteTooltip": "Kedvenc",
     "chatListHideEmptyLabel": "Üresek elrejtése",
-    "chatListHideEmptyTooltip": "Csendes üres terek elrejtése",
     "chatListInvitesAttentionHint": "A meghívások figyelmet igényelnek",
     "chatListInvitesWaitingTooltip": "A válaszára váró szobák",
     "chatListJoinRoomButton": "Csatlakozás egy szobához",
@@ -2726,7 +805,6 @@
     "chatListLastSuccessfulSyncTooltip": "Utolsó sikeres szinkronizálás",
     "chatListLowPrioritySubtitle": "Rejtse el ezt a szobát, ha az „Alacsony prioritás elrejtése” be van kapcsolva",
     "chatListManualOrderLabel": "Kézi sorrend",
-    "chatListManualOrderTooltip": "Húzza a szobákat egyéni sorrend beállításához",
     "chatListMarkedUnreadTooltip": "Olvasatlanként megjelölve",
     "chatListMentionedTooltip": "Önt megemlítették",
     "chatListMentionsHighlightedHint": "Az említések ki vannak emelve",
@@ -2767,13 +845,9 @@
     "chatListSyncNowMenuItem": "Szinkronizálás most",
     "chatListTryDifferentSearchHint": "Próbáljon meg egy másik keresést, vagy ellenőrizze a szűrőket.",
     "chatListTypeNameHint": "Írjon be egy nevet vagy Matrix-azonosítót a kereséshez",
-    "chatListUnreadFirstHint": "Olvasatlanok elöl",
-    "chatListUnreadMarkedBelowHint": "Az olvasatlan csevegések alul vannak megjelölve.",
     "chatListUnreadMessagesTooltip": "Olvasatlan üzenetek",
-    "chatListUnreadRoomsCountTooltip": "Olvasatlan szobák száma",
     "chatListUseMatrixIdDirectly": "Ennek a Matrix-azonosítónak a közvetlen használata",
     "chatListYourConversationsTooltip": "Az Ön beszélgetései",
-    "chatSearchedUntil": "Csevegés átkeresve eddig: {time}",
     "chatViewAddAnswer": "Válasz hozzáadása",
     "chatViewAddAtLeast2Answers": "Adjon hozzá legalább 2 válaszlehetőséget",
     "chatViewAddToFavourites": "Hozzáadás a kedvencekhez",
@@ -2787,7 +861,6 @@
     "chatViewCannotBeUndone": "Ez nem vonható vissza.",
     "chatViewCharacterLimitReached": "Elérte a karakterkorlátot",
     "chatViewCharsCount": "{count} karakter",
-    "chatViewClearUnreadMarkTooltip": "Olvasatlan jelölés törlése",
     "chatViewCmdAliasDesc": "Parancsálnév létrehozása",
     "chatViewCmdBanDesc": "Felhasználó kitiltása",
     "chatViewCmdForgetDesc": "Kilépés és a szoba elfelejtése",
@@ -2810,9 +883,6 @@
     "chatViewCompactModeOff": "Kompakt mód kikapcsolva",
     "chatViewCompactModeOn": "Kompakt mód bekapcsolva",
     "chatViewCompactSpacingItem": "Kompakt üzenetköz",
-    "chatViewCompressAndSend": "Tömörítés és küldés",
-    "chatViewCompressImagesBody": "{count} képet választott ki. A tömörítés csökkenti a fájlméretüket a gyorsabb feltöltés érdekében — az eszközén lévő eredetik érintetlenek maradnak.",
-    "chatViewCompressImagesTitle": "Tömöríti a képeket?",
     "chatViewConfigureRoomTooltip": "Ennek a szobának a konfigurálása",
     "chatViewContentJsonLabel": "Tartalom (JSON objektum)",
     "chatViewContentMustBeJsonObject": "A tartalomnak JSON objektumnak kell lennie",
@@ -2832,7 +902,6 @@
     "chatViewCouldNotExportContact": "Ez a névjegy nem exportálható",
     "chatViewCouldNotOpenJitsi": "A Jitsi megnyitása nem sikerült",
     "chatViewCreatePollTitle": "Szavazás létrehozása",
-    "chatViewCryptoNotE2ee": "nincs végpontok közötti titkosítva",
     "chatViewCustomStateEventDesc": "Speciális/fejlesztői funkció. Nyers Matrix állapoteseményt küld ennek a szobának — más kliensek is megkapják. Megfelelő jogosultsági szintet igényel ebben a szobában.",
     "chatViewCustomStateEventSent": "Egyéni állapotesemény elküldve",
     "chatViewCustomStateEventTooltip": "Speciális: egyéni Matrix állapotesemény küldése ennek a szobának",
@@ -2851,13 +920,11 @@
     "chatViewEditingCaption": "Felirat szerkesztése",
     "chatViewEditingLabel": "Szerkesztés",
     "chatViewEmptyRoomShapeGroup": "Ebben a szobában {count, plural, =1{1 tag} other{{count} tag}} van",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter a küldéshez",
     "chatViewEventCopied": "Esemény másolva",
     "chatViewEventIdCopied": "Esemény azonosítója másolva",
     "chatViewEventTypeLabel": "Esemény típusa",
     "chatViewEventTypeRequired": "Az esemény típusa kötelező",
-    "chatViewExitSelectionTooltip": "Kilépés a kijelölésből (Esc)",
     "chatViewExpandHeaderTooltip": "Fejléc kibontása (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E a csevegés exportálásához",
     "chatViewExportChatItem": "Csevegés exportálása",
@@ -2880,12 +947,9 @@
     "chatViewInviteSomeoneToJoin": "Hívjon meg valakit, hogy csatlakozzon",
     "chatViewInvitedUser": "{user} meghívva",
     "chatViewJoinedRoom": "Csatlakozott ehhez: {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Csatlakozás…",
     "chatViewJumpFirstMessageOfDayTooltip": "Koppintson, hogy a(z) {day} első üzenetéhez ugorjon",
     "chatViewJumpFirstMessageTodayTooltip": "Koppintson, hogy a mai első üzenethez ugorjon · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Ugrás az első olvasatlanhoz · Ctrl+Shift+G következő olvasatlan · Ctrl+Alt+Shift+G előző olvasatlan",
-    "chatViewJumpFirstUnreadTooltip": "Ugrás az első olvasatlanhoz (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Ugrás a legutóbb aktív szobához · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Ugrás a legutóbbihoz (Ctrl+End)",
     "chatViewKickUserTitle": "Felhasználó kirúgása",
     "chatViewKickedUser": "{user} kirúgva",
@@ -2907,23 +971,16 @@
     "chatViewLabelLiveLocation": "Élő tartózkodási hely",
     "chatViewLabelStopSharing": "Megosztás leállítása",
     "chatViewLabelUploadFailed": "A feltöltés nem sikerült",
-    "chatViewLastActivityDays": "Utolsó tevékenység: {count, plural, =1{1 napja} other{{count} napja}}",
-    "chatViewLastActivityHours": "Utolsó tevékenység: {count, plural, =1{1 órája} other{{count} órája}}",
-    "chatViewLastActivityJustNow": "Legutóbbi tevékenység épp most",
-    "chatViewLastActivityMinutes": "Utolsó tevékenység: {count, plural, =1{1 perce} other{{count} perce}}",
     "chatViewLatitudeLabel": "Szélesség",
     "chatViewLeaveRoomTitle": "Kilépés a szobából",
-    "chatViewLeftRoomLabel": "Szoba elhagyva",
     "chatViewLeftRoomRejoinToSendMessages": "Elhagyta ezt a szobát — csatlakozzon vissza az üzenetküldéshez",
     "chatViewLeftRoomRejoinToSendTooltip": "Elhagyta ezt a szobát — csatlakozzon vissza a küldéshez",
-    "chatViewLeftRoomTooltip": "Elhagyta ezt a szobát",
     "chatViewLiveLocationDisclosure": "Ez ismételten megosztja pontos koordinátáit rendes üzenetekként ebben a szobában — mindenki számára látható itt, és tárolva van a matrixkiszolgálón — amíg le nem állítja a megosztást, vagy le nem jár az időtartam. A megosztott pozíció későbbi megnyitása elküldi a koordinátákat az OpenStreetMapnek (egy harmadik féltől származó szolgáltatásnak) a térkép megjelenítéséhez.",
     "chatViewLoadEarlier": "Korábbiak betöltése",
     "chatViewLoadMoreHistoryTooltip": "További előzmények betöltése",
     "chatViewLoadingEarlier": "Korábbiak betöltése…",
     "chatViewLongitudeLabel": "Hosszúság",
     "chatViewManage": "Kezelés",
-    "chatViewManuallyMarkedUnreadTooltip": "Kézzel megjelölve olvasatlanként · koppintson a törléshez",
     "chatViewMarkAllReadTooltip": "Összes megjelölése olvasottként",
     "chatViewMarkUnreadCtrlItem": "Megjelölés olvasatlanként (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Olvasottnak jelölve",
@@ -2943,8 +1000,6 @@
     "chatViewMentionsOnlyItem": "Csak említések",
     "chatViewMentionsOnlyOff": "Csak említések kikapcsolva",
     "chatViewMentionsOnlyOn": "Csak említések bekapcsolva",
-    "chatViewMentionsSearchLabel": "{count} említés — üzenetek keresése, amelyek Önt említik",
-    "chatViewMentionsSearchTooltip": "Az Önt említő üzenetek keresése",
     "chatViewMessageBeingSentTooltip": "Az üzenete küldés alatt van",
     "chatViewMessageCopied": "Üzenet másolva",
     "chatViewMessageLengthTooltip": "Üzenet hossza",
@@ -2952,25 +1007,16 @@
     "chatViewMessageSent": "Üzenet elküldve",
     "chatViewMessageVeryLong": "Az üzenet nagyon hosszú",
     "chatViewMessageWillSend": "Az üzenet a következő időpontban lesz elküldve: {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 üzenet ebben a szobában} other{{count} üzenet ebben a szobában}}",
     "chatViewMessagesLoadAutomatically": "Az üzenetek automatikusan betöltődnek görgetés közben",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 üzenet ma} other{{count} üzenet ma}} · Írjon egy üzenetet, vagy / parancsokhoz",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 üzenet tegnap} other{{count} üzenet tegnap}}",
     "chatViewMostActivePrefix": "Legaktívabb: {parts}",
-    "chatViewMostReactionsOn": "· legtöbb itt: {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 üzenet} other{{count} üzenet}}",
     "chatViewMuteItem": "Némítás (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Szoba némítása",
-    "chatViewMutedLabel": "Némítva — koppintson a némítás feloldásához",
-    "chatViewMutedTooltip": "Némítva · koppintson a némítás feloldásához (Ctrl+Shift+M)",
     "chatViewNewBadge": "Új",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 új üzenet} other{{count} új üzenet}}",
-    "chatViewNewerRoomHint": "{name} újabb tevékenységgel rendelkezik · koppintson az ugráshoz · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Legújabb (Ctrl+End)",
     "chatViewNewestTooltipBase": "Vissza a legújabbhoz · Ugrás a legutóbbihoz (Ctrl+End) · Szoba: {room}",
     "chatViewNewestTooltipSuffix": " · legújabb: {sender}",
     "chatViewNextMatchTooltip": "Következő találat",
-    "chatViewNextUnreadTooltip": "Következő olvasatlan (Ctrl+Shift+G)",
     "chatViewNickSet": "Becenév beállítva erre: {nick}",
     "chatViewNoAliasesDefined": "Nincsenek meghatározott álnevek. Használat: /alias név parancs",
     "chatViewNoMatches": "Nincs találat",
@@ -2989,8 +1035,6 @@
     "chatViewOpenedNewestRoom": "Legújabb szoba megnyitva: {name}",
     "chatViewOpenedPrivateChat": "Privát csevegés megnyitva",
     "chatViewOpeningContactCard": "Névjegykártya megnyitása importáláshoz…",
-    "chatViewOpeningMarksReadTooltip": "Ennek a csevegésnek a megnyitása olvasottként jelöli meg ({count} olvasatlan)",
-    "chatViewOrTryRoomDirectory": "Vagy próbálja ki a szobajegyzéket",
     "chatViewPeopleInRoomTooltip": "Emberek ebben a szobában",
     "chatViewPermalinkCopied": "Állandó hivatkozás másolva",
     "chatViewPhotosCount": "{count, plural, =1{1 fénykép} other{{count} fénykép}}",
@@ -3000,22 +1044,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 kitűzött üzenet} other{{count} kitűzött üzenet}}",
     "chatViewPinnedMessagesTitle": "Kitűzött üzenetek",
     "chatViewPreviousMatchTooltip": "Előző találat",
-    "chatViewPrivateChatTooltip": "Privát csevegés",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Kérdés",
     "chatViewQuestionRequired": "A kérdés kötelező",
     "chatViewQuoteSelectedTooltip": "Kijelölt idézése",
     "chatViewQuoteSet": "Idézet beállítva",
     "chatViewReactionsCount": "{count, plural, =1{1 reakció} other{{count} reakció}}",
-    "chatViewReactionsLabel": "{summary} — koppintson a legtöbb reakciót kapott üzenethez ugráshoz",
-    "chatViewReactionsTooltip": "Reakciók a betöltött idővonalon · koppintson a legtöbb reakciót kapott üzenethez ugráshoz",
     "chatViewReadReceiptsOff": "Olvasási visszaigazolások kikapcsolva",
     "chatViewReadReceiptsOn": "Olvasási visszaigazolások bekapcsolva",
     "chatViewReadUpToHereLabel": "Idáig olvasta — ugrás az első olvasatlanhoz",
     "chatViewReadUpToHereTooltip": "Idáig olvasta",
     "chatViewRecordingStatus": "Felvétel · {label} · engedje el a mikrofont a küldéshez",
     "chatViewRecordingVoiceMessageTooltip": "Hangüzenet rögzítése",
-    "chatViewRefreshMessagesTooltip": "Üzenetek frissítése (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Visszacsatlakozás a szobához",
     "chatViewRejoinedRoom": "Visszacsatlakozott a szobához",
     "chatViewRejoiningRoomEllipsis": "Visszacsatlakozás a szobához…",
@@ -3042,7 +1082,6 @@
     "chatViewRoomPrefixed": "Szoba: {name}",
     "chatViewRoomRenamed": "Szoba átnevezve",
     "chatViewRoomSettingsLabel": "Szobabeállítások: {name}",
-    "chatViewRoomSettingsTooltip": "Ugrás a szobabeállításokhoz\nSzoba azonosítója: {roomId}",
     "chatViewRoomTopicLabel": "Szoba témája: {topic} — koppintson a teljes téma megtekintéséhez",
     "chatViewRoomUnmuted": "Szoba némítása feloldva",
     "chatViewSaveToContacts": "Mentés a névjegyekhez",
@@ -3051,7 +1090,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 üzenet ütemezve későbbi küldésre} other{{count} üzenet ütemezve későbbi küldésre}}",
     "chatViewScheduledMessagesTitle": "Ütemezett üzenetek",
     "chatViewScrollDownForNewer": "Görgessen lefelé az újabb üzenetekért",
-    "chatViewScrollNewLoaded": "● {count} új · {total} betöltve",
     "chatViewScrollNewOnly": "● új",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Keresés törölve",
@@ -3061,7 +1099,6 @@
     "chatViewSearchMessagesTooltip2": "Üzenetek keresése",
     "chatViewSearchResultBadge": "Keresési eredmény",
     "chatViewSearchThisChatTooltip": "Keresés ebben a csevegésben",
-    "chatViewSearchingLabel": "Keresés",
     "chatViewSearchingLoadedCount": "{count} betöltött üzenet keresése.",
     "chatViewSearchingMatchOf": "{total} találatból {index} keresése",
     "chatViewSelectMessagesTooltip": "Üzenetek kijelölése",
@@ -3071,7 +1108,6 @@
     "chatViewSendLaterPickTime": "Küldés később — válasszon időpontot",
     "chatViewSendMessageTooltip": "Üzenet küldése",
     "chatViewSendMessagesTo": "{count, plural, =1{Elküld 1 üzenetet neki: „{name}”?} other{Elküld {count} üzenetet neki: „{name}”?}}",
-    "chatViewSendOriginal": "Eredeti küldése",
     "chatViewSendingDisabledOffline": "Küldés letiltva · offline",
     "chatViewSendingEllipsis": "Küldés…",
     "chatViewSendsAt": "Küldés ekkor: {time}",
@@ -3107,7 +1143,6 @@
     "chatViewShortcutPreviousMention": "Az Önt említő előző üzenet",
     "chatViewShortcutPreviousUnread": "Előző olvasatlan",
     "chatViewShortcutRejoinLeftRoom": "Visszacsatlakozás egy elhagyott szobához",
-    "chatViewShortcutReloadMessages": "Üzenetek újratöltése",
     "chatViewShortcutReplyNewest": "Válasz a legújabb üzenetre",
     "chatViewShortcutSearchChat": "Keresés ebben a csevegésben",
     "chatViewShortcutSelectAll": "Összes üzenet kijelölése",
@@ -3123,8 +1158,6 @@
     "chatViewShowUnencryptedWarningItem": "Titkosítatlan figyelmeztetés megjelenítése",
     "chatViewSlashCommandsHint": "Perjeles parancsok: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Perjeles parancsok",
-    "chatViewSomeone": "valaki",
-    "chatViewSpaceChatTooltip": "Ez egy tér saját csevegése, nem egy tagszoba",
     "chatViewSpacesTooltip": "Terek",
     "chatViewStartGroupVideoCallTitle": "Elindít egy csoportos videóhívást?",
     "chatViewStartVideoCallMessage": "Elindít egy videóhívást a szoba tagjaival?",
@@ -3136,18 +1169,14 @@
     "chatViewSyncedJustNow": "Épp most szinkronizálva",
     "chatViewTapToSelectHint": "Koppintson az üzenetekre a kijelöléshez. Használja az eszköztárat a műveletekhez.",
     "chatViewTapToViewFullTopic": "Koppintson a teljes téma megtekintéséhez",
-    "chatViewTimeSinceNewestTooltip": "A legújabb üzenet óta eltelt idő",
     "chatViewTimestampsAlwaysShown": "Az időbélyegek mindig láthatók",
     "chatViewTimestampsHiddenUntilTapped": "Az időbélyegek koppintásig rejtve vannak",
     "chatViewTombstoneFallback": "Ez a szoba egy új szobával lett helyettesítve.",
     "chatViewTombstoneTooltip": "Ez a szoba egy új verzióra lett frissítve",
-    "chatViewTopSendersLabel": "{summary} — koppintson a legaktívabb küldő legújabb üzenetéhez ugráshoz",
-    "chatViewTopSendersTooltip": "A betöltött üzenetek legaktívabb küldői · koppintson (vagy Ctrl+Shift+Y) a legaktívabb küldő legújabb üzenetéhez ugráshoz",
     "chatViewTopicCopied": "Téma másolva",
     "chatViewTopicUpdated": "Téma frissítve",
     "chatViewTryFewerWords": "Próbáljon kevesebb vagy más szót.",
     "chatViewTypeMessageBelowHint": "Írjon egy üzenetet alább · Ctrl+F a kereséshez",
-    "chatViewTypeMessageOrCommandHint": "Írjon egy üzenetet, vagy / parancsokhoz",
     "chatViewTypeMessageTooltip": "Írjon egy üzenetet",
     "chatViewTypingEllipsis": "Írás…",
     "chatViewTypingIndicator": "{names} ír",
@@ -3163,8 +1192,6 @@
     "chatViewUnmuteItem": "Némítás feloldása",
     "chatViewUnpinned": "Kitűzés eltávolítva",
     "chatViewUnreadCountSuffix": " · {count} olvasatlan",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 olvasatlan üzenet} other{{count} olvasatlan üzenet}} --",
-    "chatViewUnreadFlagCleared": "Olvasatlan jelölő törölve",
     "chatViewUnreadMatchesHint": "{total} találatból {unread} olvasatlan · első olvasatlan: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Olvasatlan üzenetek alul",
     "chatViewUnsupportedMessageType": "Nem támogatott üzenettípus",
@@ -3178,7 +1205,6 @@
     "chatViewViewPinnedMessagesTooltip": "Kitűzött üzenetek megtekintése (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Forrás megtekintése",
     "chatViewVoiceNotSupported": "A hangrögzítés nem támogatott ezen a platformon",
-    "cameraNotSupportedOnThisPlatform": "A kamera nem támogatott ezen a platformon",
     "cameraCaptureFailed": "A kamera megnyitása nem sikerült",
     "chatViewVoicesCount": "{count, plural, =1{1 hangüzenet} other{{count} hangüzenet}}",
     "chatWallpaperTitle": "Csevegés háttérképe",
@@ -3201,7 +1227,6 @@
     "clearSavedStickersTooltip": "Mentett matricák törlése",
     "clearSearch": "Keresés törlése",
     "clearedMediaCache": "{size} gyorsítótárazott média törölve.",
-    "clientWellKnownInformation": "Kliens-well-known információ:",
     "colorAmber": "Borostyán",
     "colorBlue": "Kék",
     "colorCyan": "Cián",
@@ -3212,28 +1237,17 @@
     "colorPurple": "Lila",
     "colorRed": "Piros",
     "colorTeal": "Sötétciánkék",
-    "commandHint_logout": "Kijelentkezés a jelenlegi eszközről",
-    "commandHint_logoutall": "Kijelentkezés minden aktív eszközről",
     "compactModeLabel": "Kompakt mód",
-    "couldNotBeSent": "Nem küldhető el",
     "couldNotPrepareStoryRoom": "Nem sikerült előkészíteni a történetszobát",
     "couldNotReadSelectedFile": "A kiválasztott fájl nem olvasható",
-    "countChats": "{chats} csevegés",
     "countReplies": "{count, plural, =1{Egy válasz} other{{count} válasz}}",
-    "countUnverifiedDevices": "{count} nem ellenőrzött eszköz a csevegésben.",
     "countVotes": "{count, plural, =1{Egy szavazat} other{{count} szavazat}}",
-    "createNewAccount": "Új fiók létrehozása",
-    "createNewChat": "Új csevegés létrehozása",
     "createNewRoomInSpaceTooltip": "Új szoba létrehozása ebben a térben",
-    "createNewTag": "Új címke létrehozása",
-    "createSticker": "Matrica vagy hangulatjel létrehozása",
     "createSubSpaceTooltip": "Altér létrehozása",
     "crop": "Vágás",
     "customImageSet": "Egyéni képkészlet",
-    "customReaction": "Egyéni reakció",
     "darkModeUsesLessLightExplanation": "A sötét mód kevesebb fényt használ, és kíméli az akkumulátort.",
     "decline": "Elutasítás",
-    "declineInvitation": "Meghívás elutasítása",
     "decryptedAttachmentsOnThisDevice": "{size} visszafejtett melléklet ezen az eszközön",
     "deleteFromPack": "Törlés a csomagból",
     "deletePackMessage": "Ez eltávolítja a(z) „{name}” csomagot és annak matricáit erről az eszközről.",
@@ -3242,7 +1256,6 @@
     "deleteThisEmojiMessage": "Ez eltávolítja a csomagból mindenki számára a szobában. Nem fog újra megjelenni a jövőbeli szinkronizálásokkor.",
     "deleteThisEmojiTitle": "Törli ezt a hangulatjelet?",
     "desktopSettings": "Asztali beállítások",
-    "deviceIdentityKey": "Eszközazonosító kulcs",
     "devicesAcceptVerificationLabel": "Hitelesítés elfogadása",
     "devicesAccessTokenCopiedMessage": "Hozzáférési token másolva",
     "devicesAccessTokenUnavailable": "A hozzáférési token nem érhető el",
@@ -3387,11 +1400,7 @@
     "devicesWhyVerifyTitle": "Miért ellenőrizzen?",
     "devicesYourAccessTokenTitle": "Az Ön hozzáférési tokenje",
     "disableAppLock": "Alkalmazászár letiltása",
-    "disableAppLockAreYouSure": "Biztosan letiltja az alkalmazászárat?",
-    "disableBiometrics": "Biometrikus azonosítás letiltása",
-    "discardEdits": "Mentetlen módosításai vannak. Eldobja a szerkesztéseit?",
     "discardEditsAndSendOriginal": "Szerkesztések eldobása és az eredeti küldése",
-    "displayNavigationRail": "Navigációs sáv megjelenítése mobilon",
     "done": "Kész",
     "downloadHistoryEmptyExplanation": "A csevegésekből mentett fájlok (képek, videók, dokumentumok) itt jelennek meg, hogy később megtalálhassa és újra megnyithassa őket.",
     "downloadingUsesYourDataConnection": "A letöltés az adatkapcsolatát használja.",
@@ -3400,12 +1409,9 @@
     "editImage": "Kép szerkesztése",
     "edited": "(szerkesztve)",
     "emojiDeletedFromPack": "Hangulatjel törölve a csomagból",
-    "enableBiometrics": "Biometrikus azonosítás engedélyezése",
     "enableStoriesInSettingsToPost": "Engedélyezze a Történeteket a Beállításokban egy közzétételéhez.",
     "encryptedMessage": "Titkosított üzenet",
     "encrypting": "Titkosítás",
-    "endPoll": "Szavazás befejezése",
-    "eraser": "Radír",
     "errorWithMessage": "Hiba: {error}",
     "excludeAll": "Összes kizárása",
     "excludeBridgedAccountTooltip": "Hidalt fiók kizárása",
@@ -3422,7 +1428,6 @@
     "failedToPostStory": "A történet közzététele nem sikerült",
     "failedToRemoveViewer": "A néző eltávolítása nem sikerült",
     "failedToSetWallpaper": "A háttérkép beállítása nem sikerült: {error}",
-    "federationBaseUrl": "Föderáció alap URL",
     "fileNoLongerExistsAtSavedLocation": "A fájl már nem létezik a mentett helyén",
     "filterBlackAndWhite": "Fekete-fehér",
     "filterBright": "Világos",
@@ -3436,11 +1441,7 @@
     "fontSizeAffectsReadability": "A betűméret befolyásolja az olvashatóságot kisebb képernyőkön.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "A betűméret előnézete üzeneteket mutat.",
-    "forwardCountMessages": "Továbbítja a {count, plural, =1{egy üzenetet} other{{count} üzenetet}}?",
-    "generatingThumbnail": "Bélyegkép generálása",
-    "hideRoomsInSpaces": "Egy térben lévő szobák elrejtése",
     "highlightColorTooltip": "Kiemelés színe",
-    "identityServer": "Azonosítókiszolgáló:",
     "imagePreviewCopyUrl": "URL másolása",
     "imagePreviewFailedToLoad": "A kép betöltése nem sikerült",
     "imagePreviewFailedToSave": "A kép mentése nem sikerült: {error}",
@@ -3463,8 +1464,6 @@
     "importedPackCount": "Importált csomag ({count})",
     "importedStickersIntoPack": "{count} matrica importálva a(z) „{packName}” csomagba",
     "importingStickerPackEllipsis": "Matriccsomag importálása...",
-    "interactiveVerification": "Interaktív hitelesítés",
-    "interactiveVerificationDescription": "Ha egymás mellett vannak, vagy biztonságos csatornán keresztül kommunikálnak, akkor egyszerre ellenőrizhet minden eszközt egy biztonsági szám vagy hangulatjelek összehasonlításával.",
     "join": "Csatlakozás",
     "joinAllTooltip": "Összeshez csatlakozás",
     "joinFailedMessage": "A csatlakozás nem sikerült: {error} — előfordulhat, hogy ez a szoba csak a tér tagjai számára elérhető.",
@@ -3472,7 +1471,6 @@
     "joined": "Csatlakozott",
     "joinedSomeRoomsFailedMessage": "{total}-ból {joined} szobához csatlakozott — néhány nem sikerült",
     "joiningRoomsProgress": "{count} szobához csatlakozás...",
-    "knownSince": "Ismert azóta: {date}",
     "lessMotionInUI": "Kevesebb mozgás a felületen",
     "loadImagesAutomaticallyTooltip": "Képek automatikus betöltése",
     "loadThemeFromJsonTooltip": "Téma betöltése .json fájlból",
@@ -3484,10 +1482,7 @@
     "loginAlreadyHaveAccount": "Már van fiókja? Bejelentkezés",
     "loginAppBarTitle": "BareChat bejelentkezés",
     "loginAppTooltip": "BareChat — egy Matrix csevegőalkalmazás",
-    "loginAskServerAdmin": "Elfelejtette jelszavát? Kérdezze meg kiszolgálója rendszergazdáját.",
-    "loginCapsLockWarning": "Bejelentkezés előtt ellenőrizze, hogy a Caps Lock ki van-e kapcsolva.",
     "loginCheckEmailForResetLink": "Ellenőrizze e-mailjét egy visszaállítási hivatkozásért, majd térjen vissza ide.",
-    "loginCheckInboxResetLink": "Ha e-maillel regisztrált, ellenőrizze postafiókját egy visszaállítási hivatkozásért.",
     "loginCheckInboxVerifyLink": "Ellenőrizze postafiókját, és kattintson a hitelesítési hivatkozásra, majd koppintson a Regisztrációra.",
     "loginChooseASessionFile": "Válasszon egy munkamenetfájlt",
     "loginChooseSessionFile": "Munkamenetfájl kiválasztása",
@@ -3495,7 +1490,6 @@
     "loginCountryExampleHint": "HU",
     "loginCountryLabel": "Ország",
     "loginCreateAccountButton": "Fiók létrehozása",
-    "loginDataStaysOnHomeserver": "Adatai a matrixkiszolgálón maradnak.",
     "loginDeviceIdOptionalLabel": "Eszközazonosító (nem kötelező)",
     "loginDismissErrorTooltip": "Hiba elvetése",
     "loginDisplayNameHint": "pl. Kovács János",
@@ -3518,13 +1512,9 @@
     "loginForgotPasswordTitle": "Elfelejtett jelszó?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Matrixkiszolgáló",
-    "loginHomeserverHostsAccount": "Matrixkiszolgálója tárolja fiókját — ez az Ön Matrix-kiszolgálója.",
     "loginImportButton": "Importálás",
     "loginImportSessionFile": "Munkamenetfájl importálása",
-    "loginKeepSessionTooltip": "Munkamenetének megtartása ezen az eszközön",
     "loginMatrixIdHint": "@felhasználó:kiszolgáló",
-    "loginMatrixIdTooltip": "Az Ön Matrix-azonosítója, például @alice:kiszolgáló",
-    "loginNewToMatrix": "Új a Matrixban? Először regisztráljon matrixkiszolgálóján.",
     "loginNoAccountRegister": "Nincs fiókja? Regisztráció",
     "loginNoLocalStoragePath": "Nem érhető el helyi tárolási útvonal",
     "loginOpenInBrowser": "Megnyitás böngészőben",
@@ -3534,16 +1524,12 @@
     "loginPasswordResetHelpTooltip": "Jelszó-visszaállítási segítség",
     "loginPasswordResetSuccess": "Jelszó visszaállítva. Jelentkezzen be új jelszavával.",
     "loginPasswordSentTooltip": "Jelszava csak matrixkiszolgálójának kerül elküldésre",
-    "loginPasswordStaysDevice": "Jelszava ezen az eszközön marad — a kényelem érdekében használjon jelszókezelőt.",
     "loginPasswordsDontMatch": "A jelszavak nem egyeznek",
     "loginPhoneNumberLabel": "Telefonszám",
     "loginPhoneSignupLabel": "Regisztráció telefonszámmal felhasználónév helyett",
-    "loginPressEnterToSignIn": "Nyomja meg az Entert a bejelentkezéshez.",
     "loginRegisterUnsupportedStage": "Ez a matrixkiszolgáló több információt igényel a regisztrációhoz, mint amennyit a BareChat jelenleg támogat.",
-    "loginRegistrationMayBeDisabled": "A regisztráció le lehet tiltva néhány matrixkiszolgálón.",
     "loginRegistrationTokenLabel": "Regisztrációs token (ha kiszolgálója igényli)",
     "loginRegistrationTokenRequired": "Ez a matrixkiszolgáló regisztrációs tokent igényel — adjon meg egyet fent, és próbálja újra.",
-    "loginRememberLastServer": "Megjegyezzük az utoljára használt kiszolgálót",
     "loginRequestSmsCodeAboveRetry": "Kérje a fenti SMS hitelesítési kódot, és próbálja újra.",
     "loginRequestSmsCodeFirst": "Először kérje és adja meg az SMS hitelesítési kódot",
     "loginResendCode": "Kód újraküldése",
@@ -3551,13 +1537,10 @@
     "loginRestoreSessionTooltip": "Egy másik eszközről exportált munkamenet visszaállítása",
     "loginSendResetEmail": "Visszaállító e-mail küldése",
     "loginSendVerificationCode": "Hitelesítési kód küldése",
-    "loginServerAddressHint": "A kiszolgáló címe általában a domain, mint a matrix.org.",
     "loginServerAddressTooltip": "Az Ön Matrix-kiszolgálójának címe",
     "loginServerErrorHint": "Ellenőrizze újra a kiszolgáló címét és jelszavát. A kapcsolódási problémák általában átmenetiek.",
-    "loginServerLabel": "Kiszolgáló",
     "loginServerNeedsScheme": "Ez egy nyers címnek tűnik, nem kiszolgálónévnek. Adjon hozzá http:// vagy https:// előtagot, hogy jelezze, melyikre gondol — a BareChat nem fog találgatni, mivel a rossz találgatás csendben nem biztonságos kapcsolódást jelenthet.",
     "loginSessionTokenAvailableHint": "Munkamenet-tokennel is bejelentkezhet, ha matrixkiszolgálója támogatja azt.",
-    "loginSessionTokenStored": "A bejelentkezés egy munkamenet-tokent tárol ezen az eszközön.",
     "loginSetNewPassword": "Új jelszó beállítása",
     "loginSignInAccountTooltip": "Bejelentkezés fiókjába",
     "loginSignInToBareChat": "Bejelentkezés a BareChatba",
@@ -3565,13 +1548,8 @@
     "loginSignInWithSsoHost": "Bejelentkezés SSO-val ({host})",
     "loginSignInWithSsoTooltip": "Bejelentkezés SSO-val",
     "loginSsoOpensInBrowser": "Az SSO megnyílik böngészőjében a hitelesítéshez.",
-    "loginStaySignedIn": "Bejelentkezve maradás",
-    "loginStaySignedInKeepsSession": "A bejelentkezve maradás megtartja munkamenetét, hogy ne kelljen újra bejelentkeznie.",
-    "loginTagline": "Bármilyen Matrix-fiókkal működik, biztonságosan bejelentkezve.",
-    "loginTapServerToFill": "Koppintson egy kiszolgálóra a kitöltéséhez.",
     "loginUserIdLabel": "Felhasználói azonosító",
     "loginUsernameFieldLabel": "Felhasználónév",
-    "loginUsernameIsMatrixId": "Felhasználóneve az Ön Matrix-azonosítója.",
     "loginUsernameNoSpaces": "A felhasználónév nem tartalmazhat szóközt",
     "loginVerificationCodeLabel": "Hitelesítési kód",
     "loginVerificationNotCompleted": "A hitelesítés nem fejeződött be.",
@@ -3579,16 +1557,13 @@
     "loginVerifyEmailAboveRetry": "Adja meg és ellenőrizze fent e-mail címét, majd próbálja újra.",
     "loginVerifyEmailButton": "E-mail ellenőrzése",
     "loginVerifyingServer": "Kiszolgáló ellenőrzése…",
-    "loginWelcomeTooltip": "Üdvözöljük a BareChatban",
     "logs": "Naplók",
     "longPressSavedToRemove": "Tartson lenyomva egy mentett matricát az eltávolításához",
-    "longPressToRecordVoiceMessage": "Tartsa lenyomva a hangüzenet rögzítéséhez.",
     "makeAdmin": "Adminná tétel",
     "makeModerator": "Moderátorrá tétel",
     "manageImportedPacksTooltip": "Importált csomagok kezelése",
     "manageStickerPacksTitle": "Matriccsomagok kezelése",
     "markAsSuggestedTooltip": "Megjelölés javasoltként",
-    "matrixId": "Matrix-azonosító",
     "mediaAndDisplay": "Média és megjelenítés",
     "mediaCache": "Médiagyorsítótár",
     "mediaCacheKeptUnder400MB": "Automatikusan 400 MB alatt tartva — a legrégebben megnyitott mellékletek távolítódnak el először.",
@@ -3650,27 +1625,17 @@
     "memberListUnignore": "Mellőzés visszavonása",
     "memberListUserIdCopied": "Felhasználói azonosító másolva",
     "memberListVerifyDevices": "Eszközök ellenőrzése",
-    "messageCanOnlyBeReadByUser": "Üzenete végpontok között titkosított, és csak ez a felhasználó olvashatja:",
-    "messageCanOnlyBeReadByUsers": "Üzenete végpontok között titkosított, és csak ezek a felhasználók olvashatják:",
     "messageFontSize": "Üzenet betűmérete",
     "messageFontSizeInPixelsTooltip": "Üzenet betűmérete pixelben",
-    "messageNotDecryptable": "Az üzenet nem fejthető vissza",
     "messagePreviewLines": "Üzenet-előnézet sorai",
     "mirror": "Tükrözés",
-    "moreEvents": "További események",
     "mute": "Némítás",
     "nameThisStickerPack": "Nevezze el ezt a matriccsomagot",
-    "newPassphrase": "Új jelmondat",
-    "newPassphraseDescription": "A BareChat végpontok közötti titkosítást használ. Üzenetei elvesztésének elkerülése érdekében válasszon egy erős jelmondatot kripto-identitása és titkosított üzenet-biztonsági mentése védelméhez.",
-    "newStickerPack": "Új matriccsomag",
     "newStory": "Új történet",
     "noAppAvailableToOpenFile": "Nem érhető el alkalmazás ennek a fájlnak a megnyitásához",
-    "noCurve25519KeyFound": "Nem található curve25519 kulcs",
     "noImportableFilesFound": "Nem található importálható fájl",
     "noImportedPacksYet": "Még nincsenek importált csomagok.",
-    "noKeysTransmitted": "Nem lettek kulcsok átvíve. Próbálja újra.",
     "noMessagesYet": "Még nincsenek üzenetek",
-    "noMoreResultsFound": "Nem található több eredmény",
     "noOneCanSeeYourStoryYet": "Még senki sem láthatja történetét. Adjon hozzá alább egy nézőt.",
     "noOtherRoomsAvailableToAdd": "Nincs más hozzáadható szoba",
     "noProviderSelectedAutoPicked": "Nincs kiválasztva — a következő bejelentkezéskor automatikusan kiválasztásra kerül",
@@ -3679,7 +1644,6 @@
     "noStickersFound": "Nem található matrica",
     "noStickersYetHint": "Még nincsenek matricák — importáljon egy matriccsomagot, vagy használja a hangulatjelválasztót.",
     "noUnifiedPushProviderFound": "Nem található UnifiedPush szolgáltató ezen az eszközön (pl. ntfy, Gotify).",
-    "noUserKeyFound": "Nem található felhasználói kulcs",
     "noWallpaperUsingBackgroundTint": "Nincs háttérkép — a fenti háttérszínezés van használatban",
     "notAValidThemeFile": "Ez nem egy érvényes BareChat témafájl: {message}",
     "notJoined": "Nincs csatlakozva",
@@ -3704,11 +1668,6 @@
     "packNameLabel": "Csomag neve",
     "packsHave1To20Stickers": "A csomagok 1-20 matricát tartalmaznak.",
     "packsHaveUpTo20Stickers": "A csomagok legfeljebb 20 matricát tartalmaznak.",
-    "passphraseLengthRequirement": "Legalább 12 karakter hosszú.",
-    "passphraseNumberRequirement": "Tartalmaz legalább egy számjegyet.",
-    "passphraseSpecialCharactersRequirement": "Tartalmaz speciális karaktereket.",
-    "passphraseUpperAndLowerCaseRequirement": "Tartalmaz kis- és nagybetűket.",
-    "passphrasesMatch": "A jelmondatok egyeznek",
     "pause": "Szünet",
     "personalizeHowBareChatLooks": "Testreszabhatja, hogyan néz ki a BareChat.",
     "personalizeYourLook": "Testreszabhatja megjelenését",
@@ -3716,18 +1675,12 @@
     "platformSettingsTooltip": "Platformbeállítások",
     "play": "Lejátszás",
     "playMediaAutomaticallyTooltip": "Média automatikus lejátszása",
-    "playSoundOnNotification": "Hang lejátszása értesítéskor",
     "pleaseChooseImageForWallpaper": "Válasszon egy képfájlt a háttérképhez",
-    "pleaseEnter6Digits": "Adjon meg 6 számjegyet az alkalmazászár engedélyezéséhez.",
-    "pollHasBeenEnded": "A szavazás véget ért",
-    "pollQuestion": "Szavazás kérdése",
-    "possibleByYou": "Ez a kiadás csak az Ön támogatása révén valósult meg. A BareChat továbbra is ingyenes, nyílt forráskódú és teljesen közösség által vezérelt.",
     "postAction": "Közzététel",
     "powerLevel": "Jogosultsági szint",
     "previewImagesLoadFaster": "Az előnézeti képek gyorsabban töltődnek be.",
     "previewLabel": "Előnézet",
     "previewMessagesLookLike": "Előnézet: így fognak kinézni üzenetei.",
-    "publicKey": "Nyilvános kulcs: {key}",
     "pushProvider": "Push szolgáltató",
     "pushProviderExplanation": "Egy szolgáltató itteni kiválasztása megakadályozza, hogy a BareChat később csendben átváltson egy másikra.",
     "recentEmojiCleared": "Legutóbbi hangulatjelek törölve",
@@ -3739,43 +1692,30 @@
     "reducedMotionHelpsSomeUsers": "A csökkentett mozgás néhány felhasználónak segít.",
     "reducedMotionTurnsOffAnimations": "A csökkentett mozgás kikapcsolja az animációkat.",
     "reloadSpaceRoomsTooltip": "Tér szobáinak újratöltése",
-    "removeAdminRights": "Admin jogok eltávolítása",
     "removeBackgroundsAction": "Hátterek eltávolítása",
     "removeBackgroundsAutomaticallyTitle": "Automatikusan eltávolítja a hátteret?",
     "removeBackgroundsExplanation": "Az egyszínű vagy majdnem egyszínű hátterek átlátszóvá tétele ennek a csomagnak a képein. Ez a legjobban egyszínű hátterű matricáknál működik — a zsúfolt/fotó-hátterek és a már átlátszó képek érintetlenek maradnak a találgatás helyett.",
     "removeFromHistory": "Eltávolítás az előzményekből",
     "removeFromSpaceConfirmMessage": "„{name}” többé nem lesz e tér része, de továbbra is létezik az Összes szobában.",
-    "removeFromSpaceDescription": "A csevegés eltávolításra kerül a térből, de továbbra is megjelenik csevegési listájában.",
     "removeFromSpaceQuestion": "Eltávolítja a térből?",
-    "removeModeratorRights": "Moderátori jogok eltávolítása",
     "removeSavedStickerMessage": "Ez eltávolítja a mentett matricái közül ezen az eszközön.",
     "removeSavedStickerTitle": "Eltávolítja a mentett matricát?",
-    "removeTag": "Címke eltávolítása",
     "removeViewer": "Néző eltávolítása",
     "removeWallpaperLabel": "Háttérkép eltávolítása",
     "removedFromSpace": "Eltávolítva a térből",
-    "repeatPassphrase": "Jelmondat megismétlése",
-    "replyInThread": "Válasz a szálban",
     "replyToStory": "Válasz a történetre",
     "reportDesktopIssue": "Asztali probléma jelentése",
     "reportIssueDescription": "Írjon le egy problémát — nincs hosszkorlát",
     "requiresSpaceMembershipTooltip": "A csatlakozáshoz egy tér tagságára van szükség",
     "reset": "Visszaállítás",
     "resetAccentColorToDefaultSemantics": "Kiemelőszín visszaállítása alapértelmezettre",
-    "resetAccount": "Fiók visszaállítása",
-    "resetAccountWarning": "Fiókja visszaállításakor örökre elveszíti hozzáférését régi üzeneteihez. Minden jelenlegi eszközét újra ellenőrizni kell. Kérjük, csak akkor hajtsa végre ezt a műveletet, ha nincs más eszköze munkamenete ellenőrzéséhez, és elvesztette visszaállítási kulcsát és jelmondatát!",
     "resetChatBackgroundToDefault": "Csevegés hátterének visszaállítása alapértelmezettre",
-    "resetCryptoIdentity": "Kripto-identitás visszaállítása",
-    "resetPin": "PIN visszaállítása",
     "resetRecoveryKey": "Visszaállítási kulcs visszaállítása",
     "resetThemeConfirmMessage": "Visszaállítja az összes témabeállítást az alapértelmezettre?",
     "resetThemeTitle": "Téma visszaállítása",
     "resetToDefaultAccentColorTooltip": "Visszaállítás az alapértelmezett kiemelőszínre",
     "resetToDefaultButton": "Visszaállítás alapértelmezettre",
     "restartToApplyChanges": "Indítsa újra a BareChatot a módosítások alkalmazásához",
-    "restoreBootstrapDevicesDescription": "Válasszon ki egyet a többi eszköze közül a munkamenet ellenőrzéséhez:",
-    "restoreBootstrapEmptyDevicesDescription": "Adja meg jelmondatát vagy visszaállítási kulcsát az eszköz ellenőrzéséhez és a titkosított üzenet-biztonsági mentéshez való hozzáféréshez.",
-    "restoreCryptoIdentity": "Kripto-identitás visszaállítása",
     "resume": "Folytatás",
     "retry": "Újrapróbálkozás",
     "roomCreatedInSpace": "„{name}” szoba létrehozva ebben a térben",
@@ -3845,8 +1785,6 @@
     "roomSettingsCanonicalAddress": "Kanonikus cím",
     "roomSettingsChangeAvatar": "Avatár módosítása",
     "roomSettingsChangeRoomAvatar": "Szoba avatárjának módosítása",
-    "roomSettingsChangesApplyOnSave": "A név és a téma módosításai a Mentés koppintásakor lépnek életbe.",
-    "roomSettingsCharactersLeft": "Hátralévő karakterek",
     "roomSettingsClearAllMessages": "Minden üzenet törlése",
     "roomSettingsClearEntireRoomMessages": "A teljes szoba üzeneteinek törlése",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Véglegesen redigálja minden eltávolítható üzenetet, ennek a szobának a teljes előzményében, minden tag számára. Nem vonható vissza.",
@@ -3857,7 +1795,6 @@
     "roomSettingsClearRoomMessages": "Szoba üzeneteinek törlése",
     "roomSettingsClearingRoomMessages": "Szoba üzeneteinek törlése folyamatban",
     "roomSettingsCopyInviteLink": "Meghívó hivatkozás másolása",
-    "roomSettingsCopyTheRoomAlias": "Szoba álnevének másolása",
     "roomSettingsCopyTheRoomName": "Szoba nevének másolása",
     "roomSettingsDefaultSound": "Alapértelmezett hang",
     "roomSettingsDetails": "Részletek",
@@ -3877,8 +1814,6 @@
     "roomSettingsFailedToForget": "Az elfelejtés nem sikerült",
     "roomSettingsFailedToResetKeys": "A kulcsok visszaállítása nem sikerült",
     "roomSettingsFailedToSetAvatar": "Az avatár beállítása nem sikerült",
-    "roomSettingsFailedToSetName": "A név beállítása nem sikerült",
-    "roomSettingsFailedToSetTopic": "A téma beállítása nem sikerült",
     "roomSettingsFailedToUpdate": "A frissítés nem sikerült",
     "roomSettingsFailedToUpdateServerAcl": "A kiszolgáló ACL frissítése nem sikerült",
     "roomSettingsFilteredOfTotalMembers": "{total}-ból {filtered} tag",
@@ -3887,7 +1822,6 @@
     "roomSettingsForgetRoomConfirm": "Elhagyja ezt a szobát, és eltávolítja listájáról? Később visszacsatlakozhat egy meghívó vagy hivatkozás révén.",
     "roomSettingsForgetRoomConfirmEncrypted": "Elhagyja ezt a szobát, és eltávolítja listájáról? Később visszacsatlakozhat egy meghívó vagy hivatkozás révén. Ez a szoba titkosított — előfordulhat, hogy az elfelejtett üzenetek nem állíthatók vissza.",
     "roomSettingsForgetRoomRemovesFromList": "A szoba elfelejtése eltávolítja azt listájáról; később visszacsatlakozhat.",
-    "roomSettingsGoodNameHelpsFind": "Egy jó név segít az embereknek megtalálni ezt a szobát.",
     "roomSettingsInviteByUserId": "Meghívás felhasználói azonosító alapján",
     "roomSettingsInviteLinkCopied": "Meghívó hivatkozás másolva",
     "roomSettingsInviteUsingMatrixId": "Meghívás egy Matrix felhasználói azonosítóval, mint @alice:example.org.",
@@ -3899,7 +1833,6 @@
     "roomSettingsMembersAreThePeople": "A tagok az emberek ebben a szobában.",
     "roomSettingsMembersUnavailableMessage": "Nem sikerült betölteni a taglistát. Ebben a szobában továbbra is lehetnek tagok — próbálja újra.",
     "roomSettingsMembersOpenList": "Tagok ({count}) — taglista megnyitása",
-    "roomSettingsMembersSeeThisName": "A tagok ezt a nevet látják a szobalistájukban.",
     "roomSettingsMembershipKnocked": "kopogott",
     "roomSettingsMembershipLabel": "Tagság: {status}",
     "roomSettingsMembershipLeft": "kilépett",
@@ -3908,10 +1841,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Az üzenetek titkosítottak — ellenőrizze {count} tag munkameneteit.",
     "roomSettingsModerationToolsInMembersList": "A moderálási eszközök a taglistában találhatók.",
     "roomSettingsNameShownInRoomList": "A szobalistájában megjelenő név",
-    "roomSettingsNamesShownInRoomList": "A nevek a szobalistában jelennek meg",
     "roomSettingsNoAvailableSpaces": "Nincs elérhető tér — hozzon létre elsőt, vagy ez a szoba már minden terében szerepel.",
     "roomSettingsNoServersBlocked": "Nincs letiltott kiszolgáló",
-    "roomSettingsNoTopicSetYet": "Még nincs beállított téma — adjon hozzá egyet a szoba leírásához.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Ez a szoba nincs titkosítva — bárki elolvashatja az üzeneteket.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Az értesítési beállítások ezen az eszközön vannak tárolva.",
     "roomSettingsNotificationsMuted": "Értesítések némítva",
@@ -3924,25 +1855,18 @@
     "roomSettingsPermissionsInThisRoom": "Jogosultságok ebben a szobában",
     "roomSettingsPhotosAndVideosShared": "Ebben a szobában megosztott fényképek és videók",
     "roomSettingsRemovesCachedMessages": "Eltávolítja ennek a szobának a gyorsítótárazott üzeneteit ezen az eszközön",
-    "roomSettingsRenameToFindEasily": "Nevezze át a szobák könnyebb megtalálásához.",
     "roomSettingsResetEncryptionKeys": "Titkosítási kulcsok visszaállítása",
     "roomSettingsResetEncryptionKeysConfirm": "Elforgatja ennek a szobának a titkosítási kulcsait? A régi üzenetek olvashatók maradnak, de az újak új kulcsokat használnak.",
     "roomSettingsRolesControlWhatMembersCanDo": "A szerepkörök szabályozzák, hogy a tagok mit tehetnek.",
-    "roomSettingsRoomAddressOthersCanUse": "Szobacím, amelyet mások is használhatnak",
     "roomSettingsRoomIdLabel": "Szoba azonosítója: {roomId}",
     "roomSettingsRoomLabel": "Szoba",
     "roomSettingsRoomName": "Szoba neve",
     "roomSettingsRoomNameLabel": "Szoba neve: {name}",
-    "roomSettingsRoomNameSaved": "Szoba neve elmentve",
-    "roomSettingsRoomNameTooLong": "A 255 karakternél hosszabb szobaneveket a kiszolgáló elutasíthatja.",
-    "roomSettingsSaveName": "Név mentése",
-    "roomSettingsSaveTopic": "Téma mentése",
     "roomSettingsSearchFindsByNameOrId": "A keresés név vagy felhasználói azonosító alapján találja meg a tagokat.",
     "roomSettingsSearchMembers": "Tagok keresése",
     "roomSettingsSearchMembersHint": "Tagok keresése…",
     "roomSettingsServerAcl": "Kiszolgáló ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 kiszolgáló letiltva} other{{count} kiszolgáló letiltva}}",
-    "roomSettingsSetATopicToDescribe": "Állítson be egy témát a szoba leírásához",
     "roomSettingsShareLinkToInvite": "Ossza meg ezt a hivatkozást emberek meghívásához ebbe a szobába.",
     "roomSettingsSilenceNotificationsForRoom": "Értesítések elnémítása ehhez a szobához",
     "roomSettingsTapAvatarToChange": "Koppintson az avatárra a módosításához",
@@ -3951,9 +1875,6 @@
     "roomSettingsTipLongPressAvatar": "Tipp: tartson lenyomva egy avatárt a felhasználói azonosító másolásához.",
     "roomSettingsTitle": "Szobabeállítások",
     "roomSettingsTopicLabel": "Téma",
-    "roomSettingsTopicSaved": "Téma elmentve",
-    "roomSettingsTopicTooLong": "A 255 karakternél hosszabb témák elutasíthatók.",
-    "roomSettingsTopicsHelpFind": "A témák segítenek másoknak megtalálni a szobát.",
     "roomSettingsTypeToConfirmPrefix": "Írja be: ",
     "roomSettingsTypeToConfirmSuffix": " a megerősítéshez:",
     "roomSettingsUnblock": "Letiltás feloldása",
@@ -3968,18 +1889,13 @@
     "roomsInThisSpace": "Szobák ebben a térben",
     "rotate": "Forgatás",
     "rotate90Degrees": "Forgatás 90°-kal",
-    "rotateLeft": "Forgatás balra",
-    "rotateRight": "Forgatás jobbra",
     "sampleMessage": "Minta üzenet",
     "save": "Mentés",
-    "saveAsFile": "Mentés fájlként",
-    "saveChanges": "Módosítások mentése",
     "saveCurrentThemeToFileTooltip": "Jelenlegi témájának mentése fájlba",
     "saveCurrentThemeToJsonTooltip": "Jelenlegi téma mentése .json fájlba",
     "savedCount": "Mentve ({count})",
     "savedStickersTooltip": "Az Ön által gyors újrafelhasználásra mentett matricák",
     "searchByEmojiOrName": "Keresés hangulatjel vagy név alapján.",
-    "searchOrEnterHomeserverAddress": "Matrixkiszolgáló-cím keresése vagy megadása",
     "searchStickersHint": "Matricák keresése...",
     "sendAsIs": "Küldés változtatás nélkül",
     "sendEdited": "Szerkesztett küldése",
@@ -3989,8 +1905,6 @@
     "sending": "Küldés",
     "setLowPriority": "Alacsony prioritás beállítása",
     "setPowerLevel": "Jogosultsági szint beállítása",
-    "setPowerLevelDescription": "A jogosultsági szintek meghatározzák, hogy egy tag mit tehet ebben a szobában, és jellemzően 0 és 100 között mozognak.",
-    "setUpCryptoIdentity": "Kripto-identitás beállítása",
     "settingNotSet": "(nincs beállítva)",
     "settingsSpecificToThisDevice": "Erre az eszközre jellemző beállítások.",
     "settingsStoredPerAccount": "A beállítások fiókonként vannak tárolva",
@@ -4011,15 +1925,9 @@
     "showLinkPreviewsDescription": "Gazdag előnézetek megjelenítése az üzenetekben lévő hivatkozásokhoz",
     "showMore": "Több megjelenítése",
     "showOrHideVideoPlaybackControls": "Videolejátszás-vezérlők megjelenítése vagy elrejtése",
-    "showThumbnailsInTimeline": "Képek és videók bélyegképeinek megjelenítése",
     "showingMostRecent24": "A legutóbbi 24 megjelenítése",
     "signIn": "Bejelentkezés",
-    "signInGreeting": "Már van fiókja a Matrixban? Üdvözöljük újra! Válassza ki matrixkiszolgálóját, és jelentkezzen be.",
-    "signUpGreeting": "A BareChat decentralizált! Válasszon egy kiszolgálót, ahol fiókját szeretné létrehozni, és kezdjünk hozzá!",
-    "signedDevice": "Aláírt eszköz",
     "skipAll": "Összes kihagyása",
-    "skipChatBackup": "Csevegés-biztonsági mentés kihagyása",
-    "skipChatBackupWarning": "Biztos benne? A csevegés-biztonsági mentés engedélyezése nélkül elveszítheti hozzáférését üzeneteihez, ha eszközt vált.",
     "smallerLargerLabel": "Kisebb — Nagyobb",
     "someChangesRequireRestart": "Néhány módosítás alkalmazásújraindítást igényel",
     "sound": "Hang",
@@ -4027,16 +1935,11 @@
     "spaceContents": "Tér tartalma",
     "spaceContentsCount": "Tér tartalma ({joined}/{total} szoba)",
     "spaceIsEmpty": "Ez a tér üres",
-    "spaceMemberOf": "{spaces} tere tagja",
-    "spaceMemberOfCanKnock": "{spaces} tagja kopoghat",
-    "startPoll": "Szavazás indítása",
     "stateOff": "ki",
     "stateOn": "be",
     "stickerCountLabel": "{count} matrica",
     "stickerLabel": "Matrica",
     "stickerLabelNamed": "Matrica: {name}",
-    "stickerPackName": "Matriccsomag neve",
-    "stickerPackNameAlreadyExists": "A matriccsomag neve már létezik",
     "stickerPacksLabel": "Matriccsomagok",
     "stickerPacksStoredLocally": "A matriccsomagok helyben tárolódnak.",
     "stickerSent": "Matrica elküldve",
@@ -4048,19 +1951,15 @@
     "stickersTitleCount": "Matricák ({count})",
     "stopViewerFromSeeingStory": "Megakadályozza, hogy {name} lássa történetét? Ez azonnal visszavonja hozzáférését.",
     "storage": "Tárhely",
-    "storeRecoveryKeyDescription": "Jegyezze fel visszaállítási kulcsát, hogy visszaállíthassa titkosított üzeneteit és kripto-identitását.",
     "storiesAreTurnedOff": "A történetek ki vannak kapcsolva",
     "storyPosted": "Történet közzétéve",
     "storyVisibilityExplanation": "Csak azok az emberek láthatják történetét, akiket kifejezetten hozzáad itt. Senki sincs automatikusan javasolva.",
     "subSpaceCreated": "„{name}” altér létrehozva",
     "suggestedByAdminTooltip": "Egy tér admin javasolta",
     "support": "Támogatás",
-    "supportFluffyChat": "BareChat támogatása",
     "swipeUpToSend": "Csúsztassa felfelé a küldéshez",
     "systemFollowsOSExplanation": "A rendszer az Ön OS-ét követi; a módosítások azonnal érvénybe lépnek minden oldalon.",
-    "tagName": "Címke neve",
     "takePhoto": "Fénykép készítése",
-    "theProcessWasCanceled": "A folyamat meg lett szakítva.",
     "themeExportedTo": "Téma exportálva ide: {path}",
     "themeFileLabel": "Témafájl",
     "themeImported": "Téma importálva",
@@ -4081,25 +1980,15 @@
     "tighterSpacingTooltip": "Szorosabb köz a csevegésben és a szobalistában",
     "today": "Ma",
     "turnOffMotionEffectsTooltip": "Mozgáseffektusok kikapcsolása",
-    "unableToRegisterDeviceForFirebase": "Nem sikerült regisztrálni az eszközt a Firebase Cloud Messaginghez.",
     "undo": "Visszavonás",
-    "unencryptedMessage": "Titkosítatlan üzenet",
-    "unifiedPushDistributors": "Unified Push disztribútorok:",
     "unifiedPushProvider": "UnifiedPush szolgáltató",
     "unlock": "Feloldás",
-    "unlockWithBiometrics": "Feloldás biometrikus azonosítással",
     "unreadCountLabel": "{count} olvasatlan",
     "unreadMessagesInSpaceTooltip": "Olvasatlan üzenetek ebben a térben (az alterekkel együtt)",
-    "unsetLowPriority": "Alacsony prioritás visszavonása",
-    "unsignedDevice": "Aláíratlan eszköz",
     "unsuggestTooltip": "Javaslat visszavonása",
     "uploading": "Feltöltés",
-    "useAppLock": "Alkalmazászár használata",
-    "useAsEmoji": "Használat hangulatjelként",
-    "useAsSticker": "Használat matricaként",
     "useDarkThemeTooltip": "Sötét téma használata",
     "useLightColorsTooltip": "Világos színek használata",
-    "userSettingsAccountIdTooltip": "Az Ön fiókazonosítója",
     "userSettingsAddCustomField": "Egyéni mező hozzáadása",
     "userSettingsAddOrSwitchAccounts": "Fiókok hozzáadása vagy váltása",
     "userSettingsAppLockDisabledButPinError": "Alkalmazászár letiltva, de a régi PIN törlése nem sikerült: {error}",
@@ -4121,9 +2010,7 @@
     "userSettingsDeletingAccountPermanent": "Fiókja törlése végleges — a kijelentkezéssel ellentétben teljesen eltávolítja Önt a matrixkiszolgálóról.",
     "userSettingsDisable": "Letiltás",
     "userSettingsDisableAppLockConfirm": "PIN-je eltávolításra kerül. Bármikor újra beállíthatja az alkalmazászárat.",
-    "userSettingsDisplayNameIsPublic": "A megjelenítendő név nyilvános.",
     "userSettingsDisplayNameLabel": "Megjelenítendő név",
-    "userSettingsDisplayNamePublicInRooms": "Megjelenítendő neve nyilvános a szobákban.",
     "userSettingsDisplayNameShownToMembers": "Megjelenítendő neve látható a szoba tagjai számára üzenetei mellett.",
     "userSettingsDisplayNameTooLong": "A 30 karakternél hosszabb megjelenítendő neveket a kiszolgálók lerövidíthetik.",
     "userSettingsDisplayNameUpdated": "Megjelenítendő név frissítve",
@@ -4147,7 +2034,6 @@
     "userSettingsLogoutConfirm": "Kijelentkezik a(z) {account} fiókból?\nJelszavával jelentkezhet vissza.",
     "userSettingsManageAccountsSessions": "Fiókjai és munkamenetei kezelése.",
     "userSettingsNewPasswordsDontMatch": "Az új jelszavak nem egyeznek",
-    "userSettingsOthersSeeThisName": "Mások ezt a nevet látják a szobákban.",
     "userSettingsPassphrasesDoNotMatch": "A jelmondatok nem egyeznek",
     "userSettingsPasswordAndAppLockTooltip": "Jelszó és alkalmazászár",
     "userSettingsPasswordChanged": "Jelszó megváltoztatva",
@@ -4181,7 +2067,6 @@
     "userSettingsSyncStatusConnecting": "csatlakozás",
     "userSettingsSyncStatusLabel": "Szinkronizálás állapota: {status}",
     "userSettingsSyncStatusNoBackend": "nem elérhető — az alkalmazásból hiányzik natív magja",
-    "userSettingsSyncStatusOffline": "offline",
     "userSettingsSyncStatusReady": "kész",
     "userSettingsSyncStatusTooltip": "Szinkronizálási kapcsolatának állapota",
     "userSettingsTapAvatarToChange": "Koppintson az avatárra a módosításához — üzenetei mellett és a szobatagok listáiban jelenik meg, legfeljebb 96×96 px.",
@@ -4198,7 +2083,6 @@
     "usingProviderForPush": "{provider} használata push értesítésekhez",
     "versionWithNumber": "Verzió: {version}",
     "videoReadyToPost": "A videó készen áll a közzétételre",
-    "waitingForKeys": "Várakozás kulcsokra... Kérjük, tartsa aktívnak a másik eszközt.",
     "wallpaperAppliesImmediately": "A háttérkép azonnal alkalmazásra kerül, és megmarad az újraindítások után is.",
     "whatsNewDismissTooltip": "Mi újság elvetése",
     "whatsNewFeatureCount": "{count, plural, =1{1 új funkció} other{{count} új funkció}}",
@@ -4207,10 +2091,8 @@
     "windowTheme": "Ablaktéma",
     "windowThemeDescription": "Rendszer címsor-színeinek követése",
     "yesterday": "Tegnap",
-    "youAreReadyToStart": "Készen áll a kezdésre!",
     "chatViewWaitingToSend": "Várakozás küldésre…",
     "chatViewWaitingToSendTooltip": "Kapcsolatra várakozás — automatikusan elküldésre kerül",
-    "chatViewYourMessageTooltip": "Ez az Ön üzenete.",
     "chatViewSenderIdCopiedMessage": "Küldő azonosítója másolva",
     "chatViewRedactedTag": "(redigálva)",
     "chatViewForwardedTooltip": "Ez az üzenet továbbítva lett",
@@ -4226,8 +2108,6 @@
     "chatViewLiveLocationBadge": "ÉLŐ TARTÓZKODÁSI HELY",
     "chatViewSearchMatchTooltip": "Keresési találat",
     "chatViewCopyPlainTextTooltip": "Egyszerű szöveg másolása",
-    "chatViewReactionsChipsHintTooltip": "Koppintson egy chipre a váltáshoz · érintse meg duplán a buborékot a reagáláshoz",
-    "chatViewReactionsListLabel": "Reakciók",
     "chatViewTapReactionToToggleHint": "Koppintson egy reakcióra a váltáshoz",
     "chatViewDoubleTapToReactHint": "Dupla koppintás a reagáláshoz",
     "chatViewEncryptedTooltip": "Ez az üzenet végpontok között titkosított",
@@ -4237,13 +2117,10 @@
     "chatViewSelectedLabel": "Kijelölve",
     "chatViewCopyMessageIdAction": "Üzenetazonosító másolása",
     "chatViewMessageIdCopiedMessage": "Üzenetazonosító másolva",
-    "chatViewCopyPermalinkTooltip": "Állandó hivatkozás másolása",
     "chatViewEditedTag": "szerkesztve",
     "chatViewSendStatusTooltip": "Küldés állapota",
     "chatViewSendingMessageTooltip": "Ez az üzenet küldés alatt van...",
     "chatViewSendingLabel": "Küldés...",
-    "chatViewSentDeliveredTooltip": "Elküldve és kézbesítve",
-    "chatViewDeliveredLabel": "Kézbesítve",
     "chatViewSwipeToHideHint": "Csúsztassa az elrejtéshez",
     "chatViewTapToRetrySendingTooltip": "Koppintson az újraküldéshez",
     "chatViewTapToSelectTextTooltip": "Koppintson szöveg kijelöléséhez",
@@ -4349,7 +2226,6 @@
     "chatViewOpenImageTooltip": "Kép megnyitása",
     "chatViewQuotedMediaTooltip": "Idézett média",
     "chatViewOriginalMessageTooltip": "Eredeti üzenet",
-    "chatViewQuotedTextCopiedMessage": "Idézett szöveg másolva",
     "chatViewReadByLabel": "Olvasta",
     "chatViewNoReadReceiptsLabel": "Még senki sem olvasta el ezt az üzenetet.",
     "chatViewDeliveredExplanationNote": "A Matrixnak nincs külön „kézbesítve” állapota azon túl, hogy a matrixkiszolgáló elfogadja az üzenetet (Elküldve, fent) — itt csak a nyilvános olvasási visszaigazolások jelennek meg.",
@@ -4380,7 +2256,6 @@
     "chatViewHidePreviewLabel": "Előnézet elrejtése",
     "chatViewReactPickerTooltip": "Megnyitja a reakcióválasztót — válasszon egy hangulatjelet reakció hozzáadásához vagy eltávolításához",
     "chatViewCopyReplyTooltip": "Ezt az üzenetet idézett válaszként másolja — illessze be a szerkesztőbe a válaszadáshoz",
-    "chatListRefreshTooltip": "Frissítés",
     "chatListMarkAllReadTooltip": "Összes megjelölése olvasottként",
     "chatListSwitchAccountTooltip": "Fiók váltása",
     "chatListInvitesTooltip": "Meghívások",
@@ -4388,13 +2263,9 @@
     "chatInputEmojiStickersTooltip": "Hangulatjelek és matricák",
     "chatInputStickersTooltip": "Matricák",
     "chatInputAttachFileTooltip": "Fájl csatolása",
-    "chatInputRecordingReleaseTooltip": "Felvétel — engedje el a küldéshez",
-    "chatInputHoldRecordTooltip": "Tartsa lenyomva egy hangüzenet rögzítéséhez",
     "chatInputRecordVoiceTooltip": "Hangüzenet rögzítése",
     "chatInputPasteImageTooltip": "Kép beillesztése a vágólapról",
     "chatViewCopyFilenameTooltip": "Fájlnév másolása",
-    "chatViewCopyMessageLinkTooltip2": "Hivatkozás másolása ehhez az üzenethez",
-    "chatViewCopyQuotedTextTooltip": "Idézett szöveg másolása",
     "settingLabelAllowErase": "Törlés engedélyezése / nincs előzmény",
     "chatViewTickSentLabel": "Elküldve",
     "chatViewTickDeliveredLabel": "Kézbesítve a másik félnek",
@@ -4402,7 +2273,6 @@
     "chatViewDeletedBySenderLabel": "A feladó törölte ezt a saját oldalán",
     "chatViewEditHistoryTitle": "Szerkesztési előzmények",
     "chatViewEditHistoryOriginal": "Eredeti",
-    "chatViewEditHistoryTooltip": "Az üzenet korábbi változatainak megjelenítése",
     "removeMetadata": "Metaadatok eltávolítása",
     "mediaArchive": "Médiaarchívum",
     "mediaArchiveSize": "{size} elküldött és kapott média tartósan megőrződik ezen az eszközön",

@@ -10,28 +10,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} accepterade inbjudan",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Konto",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} aktiverade ändpunktskryptering",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "admin": "Admin",
     "@admin": {
@@ -48,20 +30,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} besvarade samtalet",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Vem som helst kan gå med",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "App-lås",
     "@appLock": {
         "type": "String",
@@ -69,11 +37,6 @@
     },
     "archive": "Arkiv",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Får gästanvändare gå med?",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -87,44 +50,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "För att kunna signera den andra personen, vänligen ange din lösenfras eller återställningsnyckel för säker lagring.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Acceptera denna verifikationsförfrågan från {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Bannlys från chatt",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Bannlyst",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} bannlös {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Blockera Enhet",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -133,153 +60,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "Ändra enhetsnamn",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} ändrade sin chatt-avatar",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} ändrade chatt-rättigheterna",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} ändrade visningsnamnet till: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} ändrade reglerna för gästaccess",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} ändrade reglerna för gästaccess till: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} ändrade historikens synlighet",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} ändrade historikens synlighet till: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} ändrade anslutningsreglerna",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} ändrade anslutningsreglerna till {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} ändrade sin avatar",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} ändrade rummets alias",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} ändrade inbjudningslänken",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Ändra lösenord",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Ändra hemserver",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Ändra din stil",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Ändra namn på gruppen",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Krypteringen har blivit korrupt",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -288,48 +70,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Chatt-detaljer",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Välj ett starkt lösenord",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
     "close": "Stäng",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Vänligen jämför uttryckssymbolerna",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Vänligen jämför siffrorna",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Konfigurera chatt",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontakten har blivit inbjuden till gruppen",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Innehållet har rapporterats till server-admins",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Kopierat till urklipp",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -337,15 +79,6 @@
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Kunde ej avkoda meddelande: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} deltagare",
     "@countParticipants": {
@@ -361,44 +94,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username} skapade chatten",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "För närvarande aktiv",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Mörkt",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Detta kommer att avaktivera ditt konto. Det här går inte att ångra! Är du säker?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Standard behörighetsnivå",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -422,73 +119,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Direkt chatt",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Visningsnamn har ändrats",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Ladda ner fil",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "Ändra",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "redigera blockerade servrar",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Ändra visningsnamn",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "redigera rumsavatar",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Dekalen existerar redan!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Ogiltig dekal-kod!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Dekal kod",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Tom chatt",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Aktivera dekal-paket globalt",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "Aktivera kryptering",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Du kommer inte ha fortsatt möjlighet till att inaktivera krypteringen. Är du säker?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -502,37 +139,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Kryptering är ej aktiverad",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} avslutade samtalet",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Ange en e-postaddress",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "forward": "Framåt",
     "@forward": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "Från att gå med",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Från inbjudan",
-    "@fromTheInvitation": {
         "type": "String",
         "placeholders": {}
     },
@@ -541,46 +149,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "groupIsPublic": "Gruppen är publik",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "groups": "Grupper",
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupWith": "Gruppen med {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Gäster är förbjudna",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Gäster kan ansluta",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} har tagit tillbaka inbjudan för {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Hjälp",
     "@help": {
@@ -602,77 +174,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "Jag har klickat på länken",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Felaktig lösenordsfras eller åsterställningsnyckel",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Bjud in kontakt",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Bjud in kontakt till {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Inbjuden",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username} bjöd in {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Endast inbjudna användare",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} bjöd in dig till BareChat.\n1. Besök barechat.im och installera appen\n2. Registrera dig eller logga in\n3. Öppna inbjudningslänk:\n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "skriver…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 {username} anslöt till chatten",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Anslut till rum",
     "@joinRoom": {
@@ -691,58 +196,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} sparkade och bannade {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Sparka från chatt",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Senast aktiv: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Lämna",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Lämnade chatten",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Ljust",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Ladda {count} mer deltagare",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Laddar... Var god vänta.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -755,15 +215,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "Logga in till {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Logga ut",
     "@logout": {
@@ -785,26 +236,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Tysta chatt",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Ny chatt",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Nya meddelanden i BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Ny verifikationsbegäran!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "Nästa",
     "@next": {
         "type": "String",
@@ -815,72 +246,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Ingen anslutning till servern",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Hittade inga dekaler. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "De ser ut som att du inte har google-tjänster på din telefon. Det är ett bra beslut för din integritet! För att få aviseringar i BareChat rekommenderar vi att använda https://microg.org/ eller https://unifiedpush.org/ .",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Du har inte lagt till något sätt för att återställa ditt lösenord än.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Ingen behörighet",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Hittade inga rum…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Aviseringar",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} användare skriver…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "ok": "OK",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Online Nyckel-backup är aktiverad",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Hoppsan, något gick fel…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Öppna app för att lästa meddelanden",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Öppna kamera",
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -889,58 +261,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "lösenord eller återställningsnyckel",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Lösenord",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Glömt lösenord",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Lösenordet har ändrats",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Återställ lösenord",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Nåla fast",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Ange ett lösenord",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Klicka på länken i e-postmeddelandet för att sedan fortsätta.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Ange ditt lösenord",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Ange ditt användarnamn",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Följ instruktionerna på hemsidan och tryck på nästa.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -959,51 +286,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} redigerade en händelse",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "Redigera meddelande",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "Avböj",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} avböjde inbjudan",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Ta bort",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Ta bort alla andra enheter",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Ta bort chatt-blockering",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Ersätt rum med nyare version",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1014,11 +303,6 @@
     },
     "reportMessage": "Rapportera meddelande",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Rummet har blivit uppgraderat",
-    "@roomHasBeenUpgraded": {
         "type": "String",
         "placeholders": {}
     },
@@ -1037,95 +321,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Skicka ett meddelande",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Skicka ljud",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Skicka fil",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Skicka bild",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Skickade meddelanden",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Skicka video",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username} skickade en fil",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} skickade ett ljudklipp",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username} skickade en bild",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} skickade ett klistermärke",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} skickade en video",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} skickade samtalsinformation",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "Ställ in status",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "Inställningar",
     "@settings": {
         "type": "String",
@@ -1135,15 +330,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username} delade sin position",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "skip": "Hoppa över",
     "@skip": {
@@ -1155,22 +341,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "startedACall": "{senderName} startade ett samtal",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "Status",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "Hur mår du i dag?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1194,128 +366,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "För många förfrågningar. Vänligen försök senare!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Försök att skicka igen",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} avbannade {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Avblockera enhet",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Okänd enhet",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Okänd krypteringsalgoritm",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Okänd händelse '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Slå på ljudet för chatten",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Avnåla",
     "@unpin": {
         "type": "String",
         "placeholders": {}
     },
-    "userAndOthersAreTyping": "{username} och {count} andra skriver…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} och {username2} skriver…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} skriver…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username} lämnade chatten",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} skickade en {type} händelse",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "verifyStart": "Starta verifiering",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Du har lyckats verifiera!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Verifiera andra konton",
-    "@verifyTitle": {
         "type": "String",
         "placeholders": {}
     },
@@ -1324,73 +381,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibilityOfTheChatHistory": "Chatt-historikens synlighet",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Synlig för alla deltagare",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Synlig för alla",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "Röstmeddelande",
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Väntar på att deltagaren accepterar begäran…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Väntar på att deltagaren accepterar emojien…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Väntar på att deltagaren accepterar nummer…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Varning!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Vi skickade dig ett e-postmeddelande",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Vem kan utföra vilken åtgärd",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Vilka som är tilllåtna att ansluta till denna grupp",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Varför vill du rapportera detta?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Med dessa addresser kan du återställa ditt lösenord.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Skriv ett meddelande…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1404,32 +401,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Du deltar inte längre i denna chatt",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Du har blivit bannad från denna chatt",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Din publika nyckel",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_html": "Skicka HTML-formatted text",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_ban": "Bannlys användaren från detta rum",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "clearArchive": "Rensa arkiv",
     "chats": "Chatter",
     "@chats": {
         "type": "String",
@@ -1445,175 +416,24 @@
         "type": "String",
         "placeholders": {}
     },
-    "cantOpenUri": "Kan inte öppna URL {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
     "blocked": "Blockerad",
     "@blocked": {
         "type": "String",
         "placeholders": {}
     },
-    "badServerLoginTypesException": "Hemma servern stödjer följande inloggnings typer :\n {serverVersions}\nMen denna applikation stödjer enbart:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Automatisk spela upp animerade klistermärken och emoji",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "addToSpace": "Lägg till i utrymme",
-    "addEmail": "Lägg till e-post",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_myroomavatar": "Sätt din bild för detta rum (by mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_me": "Beskriv dig själv",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
     "commandHint_leave": "Lämna detta rum",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
-    },
-    "commandHint_kick": "Ta bort användare från detta rum",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_join": "Gå med i rum",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_invite": "Bjud in användaren till detta rum",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "locationPermissionDeniedNotice": "Plats åtkomst nekad. Var god godkän detta för att kunna dela din plats.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Platstjänster är inaktiverade. Var god aktivera dom för att kunna dela din plats.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
     },
     "fontSize": "Textstorlek",
     "@fontSize": {
         "type": "String",
         "placeholders": {}
     },
-    "errorObtainingLocation": "Fel vid erhållande av plats: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "editRoomAliases": "Redigera rum alias",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
     "createNewSpace": "Nytt utrymme",
     "@createNewSpace": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copyToClipboard": "Kopiera till urklipp",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandMissing": "{command} är inte ett kommando.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "commandInvalid": "Felaktigt kommando",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandHint_unban": "Tillåt användare i rummet",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandHint_send": "Skicka text",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_react": "Skicka svar som reaktion",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_plain": "Skicka oformaterad text",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_op": "Sätt användarens kraft nivå ( standard: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_myroomnick": "Sätt ditt användarnamn för rummet",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "noEncryptionForPublicRooms": "Du kan endast aktivera kryptering när rummet inte längre är publikt tillgängligt.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} är inte en matrix server, använd {server2} istället?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "obtainingLocation": "Erhåller plats…",
-    "@obtainingLocation": {
         "type": "String",
         "placeholders": {}
     },
@@ -1627,57 +447,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "oopsPushError": "Oj! Tyvärr gick inte aviseringar att slå på.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWait": "Synkroniserar… Var god vänta.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Utrymmes namn",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceIsPublic": "Utrymme är publikt",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "shareLocation": "Dela plats",
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
     },
-    "setAsCanonicalAlias": "Sätt som primärt alias",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Skicka som text",
-    "@sendAsText": {
-        "type": "String"
-    },
     "saveFile": "Spara fil",
     "@saveFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Rum version",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Ta bort din avatar",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Ange din pin-kod",
-    "@pleaseEnterYourPin": {
         "type": "String",
         "placeholders": {}
     },
@@ -1686,659 +462,58 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_create": "Skapa en tom grupp-chatt\nAnvänd --no-encryption för att inaktivera kryptering",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_discardsession": "Kasta bort sessionen",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "Starta en direkt-chatt\nAnvänd --no-encryption för att inaktivera kryptering",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "oneClientLoggedOut": "En av dina klienter har loggats ut",
     "addAccount": "Lägg till konto",
-    "editBundlesForAccount": "Lägg till paket för detta konto",
-    "addToBundle": "Utöka paket",
-    "bundleName": "Paketnamn",
     "unverified": "Ej verifierad",
     "messageInfo": "Meddelandeinformation",
     "time": "Tid",
     "sender": "Avsändare",
     "removeFromSpace": "Ta bort från utrymme",
-    "openGallery": "Öppna galleri",
-    "repeatPassword": "Upprepa lösenord",
     "markAsRead": "Markera som läst",
-    "commandHint_clearcache": "Rensa cache",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
     "link": "Länk",
-    "reportUser": "Rapportera användare",
     "sendOnEnter": "Skicka med Enter",
-    "scanQrCode": "Skanna QR-kod",
-    "removeFromBundle": "Ta bort från paket",
     "emojis": "Uttryckssymboler",
-    "placeCall": "Ring",
     "voiceCall": "Röstsamtal",
-    "unsupportedAndroidVersion": "Inget stöd för denna version av Android",
-    "videoCallsBetaWarning": "Videosamtal är för närvarande under testning. De kanske inte fungerar som det är tänkt eller på alla plattformar.",
-    "unsupportedAndroidVersionLong": "Denna funktion kräver en senare version av Android.",
-    "reactedWith": "{sender} reagerade med {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "Fäst i rum",
-    "confirmEventUnpin": "Är du säker på att händelsen inte längre skall vara fastnålad?",
-    "experimentalVideoCalls": "Experimentella videosamtal",
-    "storeSecurlyOnThisDevice": "Lagra säkert på denna enhet",
-    "youJoinedTheChat": "Du gick med i chatten",
-    "youAcceptedTheInvitation": "👍 Du accepterade inbjudan",
-    "youKicked": "👞 Du sparkade ut {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "hugContent": "{senderName} kramar dig",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasgroup": "Märk som grupp",
-    "youHaveWithdrawnTheInvitationFor": "Du har återkallat inbjudan till {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "Du återkallade förbudet för {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "newSpace": "Nytt utrymme",
-    "googlyEyesContent": "{senderName} skickar dig googly ögon",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "dehydrate": "Exportera sessionen och rensa enheten",
-    "dehydrateWarning": "Denna åtgärd kan inte ångras. Försäkra dig om att backupen är i säkert förvar.",
-    "encryptThisChat": "Kryptera denna chatt",
-    "noBackupWarning": "Varning! Om du inte aktiverar säkerhetskopiering av chattar så tappar du åtkomst till krypterade meddelanden. Det är rekommenderat att du aktiverar säkerhetskopiering innan du loggar ut.",
-    "noOtherDevicesFound": "Inga andra enheter hittades",
-    "disableEncryptionWarning": "Av säkerhetsskäl kan du inte stänga av kryptering i en chatt där det tidigare aktiverats.",
-    "sorryThatsNotPossible": "Det där är inte möjligt",
-    "confirmMatrixId": "Bekräfta ditt Matrix-ID för att radera ditt konto.",
-    "supposedMxid": "Detta bör vara {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasdm": "Märk som rum för direktmeddelanden för det givante Matrix ID",
     "user": "Användare",
-    "storeInAppleKeyChain": "Lagra i Apples nyckelkedja (KeyChain)",
-    "foregroundServiceRunning": "Denna avisering visas när förgrundstjänsten körs.",
     "custom": "Anpassad",
-    "countFiles": "{count} filer",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "screenSharingTitle": "skärmdelning",
-    "noKeyForThisMessage": "Detta kan hända om meddelandet skickades innan du loggade in på ditt konto i den här enheten.\n\nDet kan också vara så att avsändaren har blockerat din enhet eller att något gick fel med internetanslutningen.\n\nKan du läsa meddelandet i en annan session? I sådana fall kan du överföra meddelandet från den sessionen! Gå till Inställningar > Enhet och säkerställ att dina enheter har verifierat varandra. När du öppnar rummet nästa gång och båda sessionerna är i förgrunden, så kommer nycklarna att överföras automatiskt.\n\nVill du inte förlora nycklarna vid utloggning eller när du byter enhet? Säkerställ att du har aktiverat säkerhetskopiering för chatten i inställningarna.",
-    "fileIsTooBigForServer": "Gick inte att skicka! Servern stödjer endast bilagor upp till {max}.",
-    "commandHint_googly": "Skicka några googly ögon",
-    "commandHint_cuddle": "Skicka en omfamning",
-    "commandHint_hug": "Skicka en kram",
     "users": "Användare",
-    "cuddleContent": "{senderName} omfamnar dig",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "hydrate": "Återställ från säkerhetskopia",
-    "screenSharingDetail": "Du delar din skärm i BareChat",
-    "youRejectedTheInvitation": "Du avvisade inbjudan",
-    "youBannedUser": "Du förbjöd {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 Du har blivit inbjuden av {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Du bjöd in {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 Du sparkade ut och förbjöd {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "storeInAndroidKeystore": "Lagra i Androids nyckellagring (KeyStore)",
-    "whyIsThisMessageEncrypted": "Varför kan inte detta meddelande läsas?",
-    "doNotShowAgain": "Visa inte igen",
-    "wasDirectChatDisplayName": "Tom chatt (var {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "newSpaceDescription": "Utrymmen möjliggör konsolidering av chattar och att bygga privata eller offentliga gemenskaper.",
-    "reopenChat": "Återöppna chatt",
-    "jumpToLastReadMessage": "Hoppa till det senast lästa meddelandet",
     "readUpToHere": "Läs upp till hit",
-    "fileHasBeenSavedAt": "Filen har sparats i {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "reportErrorDescription": "😭 Åh nej. Något gick fel. Om du vill ian du rapportera denna bugg till utvecklarna.",
-    "setColorTheme": "Välj färgtema:",
-    "banUserDescription": "Användaren kommer bannlysas från chatten och kommer inte kunna gå med i chatten igen tills bannlysningen avslutas.",
-    "removeDevicesDescription": "Du kommer att bli utloggad från den här enheten och kommer inte längre kunna få meddelanden.",
-    "tryAgain": "Försök igen",
-    "unbanUserDescription": "Användaren kommer kunna gå med i chatten igen om den försöker.",
-    "messagesStyle": "Meddelanden:",
-    "chatDescription": "Chattbeskrivning",
     "pushNotificationsNotAvailable": "Aviseringar är inte tillgängligt",
-    "invalidServerName": "Ogiltigt servernamn",
-    "chatPermissions": "Chatt-behörigheter",
-    "makeAdminDescription": "När du gör denna användare till administratör kommer du inte kunna ångra det eftersom de kommer ha samma behörigheter som du.",
-    "setChatDescription": "Ändra chattens beskrivning",
-    "importFromZipFile": "Importera från .zip-fil",
-    "redactedBy": "Borttaget av {username}",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "optionalRedactReason": "(Frivilligt) Anledning till att ta bort det här meddelandet…",
-    "archiveRoomDescription": "Den här chatten kommer flyttas till arkivet. Andra användare kommer kunna se att du har lämnat chatten.",
-    "exportEmotePack": "Exportera Emote-pack som .zip",
-    "redactedByBecause": "Borttaget av {username} på grund av: ”{reason}”",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessageDescription": "Meddelandet kommer tas bort för alla medlemmar i denna konversation. Detta kan inte ångras.",
-    "invalidInput": "Ogiltig input!",
     "report": "rapportera",
-    "hasKnocked": "{user} har knackat",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "openLinkInBrowser": "Öppna länk i webbläsare",
-    "wrongPinEntered": "Fel pin-kod inslagen! Försök igen om {seconds} sekunder…",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "sendTypingNotifications": "Skicka skrivnotifikationer",
-    "inviteGroupChat": "📨 Gruppchattsinbjudan",
-    "importEmojis": "Importera emojier",
-    "noChatDescriptionYet": "Ingen chatt-beskrivning än.",
-    "learnMore": "Lär dig mer",
-    "notAnImage": "Inte en bildfil.",
-    "chatDescriptionHasBeenChanged": "Chattbeskrivningen ändrades",
-    "roomUpgradeDescription": "Chatten kommer då att återskapas med den nya rumversionen. Alla medlemmar kommer bli påminda om att de måste byta till den nya chatten. Du kan läsa mer om rumversioner på https://spec.matrix.org/latest/rooms/",
-    "pleaseEnterANumber": "Vänligen ange ett nummer större än 0",
     "jump": "Hoppa",
-    "shareInviteLink": "Dela inbjudningslänk",
-    "emoteKeyboardNoRecents": "Nyligen använda emotes kommer dyka upp här…",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
     "replace": "Ersätt",
-    "createGroup": "Skapa grupp",
-    "kickUserDescription": "Användaren sparkas ut ur chatten men bannlyses inte. I offentliga chattar kan användaren gå med igen när som helst.",
-    "importNow": "Importera nu",
     "invite": "Bjud in",
-    "blockListDescription": "Du kan blockera användare som stör dig. Du kommer inte få några meddelanden eller rum-inbjudningar från användarna på din personliga blocklista.",
-    "createGroupAndInviteUsers": "Skapa en grupp och bjud in användare",
-    "initAppError": "Ett problem skedde när appen initierades",
-    "thisDevice": "Denna enhet:",
-    "publicSpaces": "Offentliga utrymmen",
-    "blockedUsers": "Blockerade användare",
-    "passwordIsWrong": "Det angivna lösenordet är fel",
-    "pleaseEnterYourCurrentPassword": "Vänligen skriv ditt nuvarande lösenord",
-    "groupCanBeFoundViaSearch": "Gruppen kan hittas genom sökning",
-    "noUsersFoundWithQuery": "Tyvärr kunde ingen användare hittas med ”{query}”. Vänligen kontrollera om du gjort ett stavfel.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
     "block": "blockera",
-    "nothingFound": "Inget hittades…",
-    "yourGlobalUserIdIs": "Ditt globala användar-ID är: ",
     "newPassword": "Nytt lösenord",
-    "passwordsDoNotMatch": "Lösenorden passar inte",
-    "commandHint_sendraw": "Skicka rå json",
-    "wrongRecoveryKey": "Tyvärr verkar detta inte vara den korrekta återställningsnyckeln.",
     "select": "Ange val",
-    "sessionLostBody": "Din session är förlorad. Vänligen rapportera detta fel till utvecklarna här: {url}. Felmeddelandet är: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseChooseAStrongPassword": "Vänligen välj ett starkt lösenord",
-    "blockUsername": "Ignorera användarnamn",
-    "addChatOrSubSpace": "Lägg till chatt eller underutrymme",
-    "groupName": "Gruppnamn",
-    "leaveEmptyToClearStatus": "Lämna tom för att ta bort din status.",
-    "joinSpace": "Gå med i utrymme",
-    "searchForUsers": "Sök efter @användare…",
-    "restoreSessionBody": "Appen försöker nu få tillbaks din session från backupen. Vänligen rapportera detta problem till utvecklarna här: {url}. Felmeddelandet är: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "databaseMigrationTitle": "Databasen är optimerad",
-    "searchChatsRooms": "Sök efter #chattar, @användare…",
-    "databaseMigrationBody": "Var vänlig vänta. Detta kan ta en stund.",
-    "sendTypingNotificationsDescription": "Andra deltagare i en diskussion kan se när du skriver.",
-    "formattedMessagesDescription": "Visa formaterat meddelandeinnehåll som fet stil med markdown.",
-    "verifyOtherUser": "🔐 Verifiera användaren",
-    "formattedMessages": "Formaterade meddelanden",
-    "canceledKeyVerification": "{sender} avbröt nyckelverifieringen",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "completedKeyVerification": "{sender} fullbordade nyckelverifieringen",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "{sender} begärde nyckelverifiering",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "{sender} påbörjade nyckelverifiering",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Skicka läskvitton",
-    "verifyOtherDevice": "🔐 Verifiera enhet",
-    "acceptedKeyVerification": "{sender} accepterade nyckelverifieringen",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "Inkommande meddelanden",
-    "verifyOtherUserDescription": "Om du verifierar en användare så kan du vara säker på vem du verkligen skriver till. 💪\n\nNär du påbörjar en verifiering så ser du och den andra användaren en popup-ruta i appen. I den rutan ser du ett antal tecken som du jämför med vad den andra användaren ser.\n\nDet bästa sättet att göra detta är att träffas fysiskt, eller genom att starta ett videosamtal. 👭",
-    "verifyOtherDeviceDescription": "När du verifierar en enhet så kan era enheter utväxla nycklar, vilket förbättrar säkerheten. 💪 När du påbörjar en verifiering så ser du en popup-ruta på båda enheterna. I den rutan ser du ett antal tecken som du jämför med det som visas på den andra enheten. Det är bäst att ha båda enheterna till hands innan du påbörjar verifieringen. 🤳",
-    "isReadyForKeyVerification": "{sender} är redo för nyckelverifiering",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "sendReadReceiptsDescription": "Andra deltagare i en diskussion kan se när du läst ett meddelande.",
     "stickers": "Klistermärken",
     "discover": "Upptäck",
-    "aboutHomeserver": "Om {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_roomupgrade": "Uppgradera detta rum till den givna rumsversionen",
-    "appLockDescription": "Lås appen när den inte används med en pin-kod",
-    "swipeRightToLeftToReply": "Svep från höger till vänster för att svara",
-    "noMoreChatsFound": "Inga fler chattar hittades...",
-    "noChatsFoundHere": "Inga chattar kunde hittas här ännu. Starta en ny chatt med någon genom att använda knappen nedan. ⤵️",
     "unread": "Olästa",
     "space": "Utrymme",
-    "changedTheChatDescription": "{username} ändrade chattens beskrivning",
-    "changedTheChatName": "{username} ändrade chattens namn",
-    "checkList": "Att-göra lista",
-    "countInvited": "{count} inbjudna",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "globalChatId": "Globalt chat-ID",
-    "accessAndVisibility": "Tillgänglighet och synlighet",
-    "accessAndVisibilityDescription": "Vem som är tillåten att gå med i chatten och hur chatten kan upptäckas.",
     "calls": "Samtal",
-    "customEmojisAndStickers": "Egna emojis och klistermärken",
-    "customEmojisAndStickersBody": "Lägg till eller dela egna emojis eller klistermärken som kan användas i alla chattar.",
-    "hideRedactedMessages": "Dölj tillbakatagna meddelanden",
-    "hideRedactedMessagesBody": "Om någon tar tillbaka ett meddelande, kommer meddelandet inte längre vara synligt i chatten.",
-    "hideInvalidOrUnknownMessageFormats": "Dölj ogiltiga eller okända meddelande-format",
-    "passwordRecoverySettings": "Lösenordsåterställnings-inställningar",
-    "sendImages": "Skicka {count} bild",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "synchronizingPleaseWaitCounter": " Synkroniserar… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "usersMustKnock": "Användare måste knacka",
-    "noOneCanJoin": "Ingen kan gå med",
     "knock": "Knacka",
     "knocking": "Knackar",
-    "chatCanBeDiscoveredViaSearchOnServer": "Chatten kan upptäckas via sökfunktionen på {server}",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "publicChatAddresses": "Offentlig chatt-adress",
-    "createNewAddress": "Skapa ny adress",
-    "searchIn": "Sök i chatten \"{chat}\"...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "searchMore": "Sök mer...",
     "gallery": "Galleri",
     "files": "Filer",
-    "commandHint_ignore": "Ignorera det givna matrix-ID:et",
-    "commandHint_unignore": "Sluta ignorera det givna matrix-ID:et",
-    "unreadChatsInApp": "{appname}: {unread} olästa chattar",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "noDatabaseEncryption": "Databaskryptering stöds inte på denna platform",
-    "thereAreCountUsersBlocked": "Just nu är {count} användare blockade.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "goToSpace": "Gå till utrymme:{space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "markAsUnread": "Markera oläst",
-    "userLevel": "{level} - Användare",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - Moderator",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Admin",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "Ändra allmäna chatt-inställningar",
-    "inviteOtherUsers": "Bjud in andra användare till chatten",
-    "changeTheChatPermissions": "Ändra chattbehörigheterna",
-    "changeTheVisibilityOfChatHistory": "Ändra synligheten på chatt-historiken",
-    "changeTheCanonicalRoomAlias": "Ändra den huvudsakliga offenliga chatt-adressen",
-    "sendRoomNotifications": "Skicka en @rum notis",
-    "changeTheDescriptionOfTheGroup": "Ändra beskrivningen på chatten",
-    "chatPermissionsDescription": "Definiera vilket tillståndsnivå som krävs för vissa handlingar i chatten. Tillståndsnivåerna 0, 50 och 100 representerar ofta användare, moderatorer och admins, men vilken gradering som helst fungerar.",
-    "updateInstalled": "🎉 Uppdatering {version} installerad!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "changelog": "Ändringslogg",
-    "sendCanceled": "Skickande avbröts",
-    "loginWithMatrixId": "Logga in med Matrix-ID",
-    "doesNotSeemToBeAValidHomeserver": "Verkar inte vara en kompatibel hemserver. Fel URL?",
-    "calculatingFileSize": "Beräknar filstorlek...",
-    "sendingAttachment": "Skickar bilaga...",
-    "oneOfYourDevicesIsNotVerified": "En av dina enheter är inte verifierade",
-    "noticeChatBackupDeviceVerification": "Notis: När du ansluter alla dina enheter till chatt-backupen, är de automatiskt verifierade.",
     "continueText": "Fortsätt",
     "blur": "Blurra:",
     "opacity": "Opacitet:",
-    "setWallpaper": "Ställ in bakgrundsbild",
-    "manageAccount": "Hantera konto",
-    "noContactInformationProvided": "Servern bistår inte med någon giltig kontaktinformation",
-    "contactServerAdmin": "Kontakta server-admin",
-    "contactServerSecurity": "Kontakta server-säkerheten",
-    "supportPage": "Stödsida",
-    "serverInformation": "Serverinformation:",
     "name": "Namn",
     "version": "Version",
     "website": "Hemsida",
     "compress": "Komprimera",
-    "boldText": "Fetstilt",
-    "italicText": "Kursiv",
     "strikeThrough": "Genomstryk",
-    "pleaseFillOut": "Fyll i",
-    "invalidUrl": "Ogiltig url",
-    "addLink": "Lägg till länk",
-    "unableToJoinChat": "Kunde inte gå med i chatten. Kanske har den andra parten redan stängt konversationen.",
     "previous": "Föregående",
-    "otherPartyNotLoggedIn": "Den andra parten är för närvarande inte inloggad, och kan därför inte ta emot meddelanden!",
-    "appWantsToUseForLogin": "Använd '{server}' för att logga in",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Du tillåter härmed appen och hemsidan att dela information om dig.",
     "open": "Öppna",
-    "waitingForServer": "Väntar på server...",
-    "newChatRequest": "📩 Ny chatt förfrågan",
-    "contentNotificationSettings": "Innehållsnotis-inställningar",
-    "generalNotificationSettings": "Allmänna notis-inställningar",
-    "roomNotificationSettings": "rumsnotis-inställningar",
-    "userSpecificNotificationSettings": "Användarspecifika notis-inställningar",
-    "otherNotificationSettings": "Andra notis-inställningar",
-    "notificationRuleContainsUserName": "Innehåller Användarnamn",
-    "notificationRuleContainsUserNameDescription": "Avisera användaren när ett meddelande innehåller deras användarnamn.",
-    "notificationRuleMaster": "Tysta alla notiser",
-    "notificationRuleMasterDescription": "Åsidosätter alla andra regler och tystar alla notiser.",
-    "notificationRuleMemberEvent": "Medlemshändelse",
-    "notificationRuleContainsDisplayName": "Innehåller visningsnamn",
-    "notificationRuleReaction": "Reaktion",
     "notificationRuleCall": "Samtal",
-    "notificationRuleJitsi": "Jitsi",
-    "takeAPhoto": "Ta ett foto",
-    "recordAVideo": "Spela in en video",
     "more": "Mer",
-    "allDevices": "Alla enheter",
-    "optionalMessage": "(Valfritt) meddelande ...",
-    "enterNewChat": "Gå med i ny chatt",
     "approve": "Godkänn",
-    "customReaction": "Anpassad reaktion",
-    "moreEvents": "Fler händelser",
     "noMessagesYet": "Inga meddelanden än",
     "pause": "Pausa",
     "resume": "Fortsätt",
-    "countChats": "{chats} chattar",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "answerOption": "Svarsalternativ",
-    "addAnswerOption": "Lägg till svarsalternativ",
-    "allowMultipleAnswers": "Tillåt flera svar",
     "countVotes": "{count, plural, =1{En röst} other{{count} röster}}",
     "@countVotes": {
         "type": "int",
@@ -2348,7 +523,6 @@
             }
         }
     },
-    "replyInThread": "Svara i tråd",
     "thread": "Tråd",
     "countReplies": "{count, plural, =1{Ett svar} other{{count} svar}}",
     "@countReplies": {
@@ -2359,8 +533,6 @@
             }
         }
     },
-    "saveChanges": "Spara ändringar",
-    "noMoreResultsFound": "Inga fler resultat hittades",
     "versionWithNumber": "Version: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2372,52 +544,8 @@
     },
     "logs": "Loggar",
     "signIn": "Logga in",
-    "createNewAccount": "Skapa nytt konto",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
     },
     "justNow": "just nu",
     "minutesAgo": "{count, plural, =1{för {count} min sedan} other{för {count} min sedan}}",
@@ -2440,19 +568,13 @@
     "addCaptionSpoilerHint": "Lägg till en bildtext... omge text med ||dubbla streck|| för en spoiler",
     "addRoomToSpaceTooltip": "Lägg till ett rum i det här utrymmet",
     "addRoomsToSpaceToSeeThemHere": "Lägg till rum i det här utrymmet för att se dem här.",
-    "addTag": "Lägg till tagg",
     "addViewer": "Lägg till betraktare",
     "addedToSpace": "{name} tillagd i utrymmet",
     "addedUser": "Lade till {userId}",
     "adjustMessageTextSizeTooltip": "Justera textstorleken för meddelanden",
-    "advancedConfigs": "Avancerade inställningar",
-    "advancedConfigurations": "Avancerade konfigurationer",
     "allRoomsAlreadyJoined": "Redan medlem i alla rum",
     "alwaysDarkTheme": "Alltid mörkt tema",
     "alwaysLightTheme": "Alltid ljust tema",
-    "answersVisible": "Svar synliga",
-    "answersWillBeVisibleWhenPollHasEnded": "Svar blir synliga när omröstningen har avslutats",
-    "appDescription": "Kommunicera krypterat över det decentraliserade [matrix]-nätverket på ett enkelt och tillgängligt sätt för alla.",
     "appLockAccountPasswordLabel": "Kontolösenord",
     "appLockBiometricReason": "Lås upp BareChat",
     "appLockCheckPinError": "Kunde inte kontrollera din PIN-kod just nu. Försök igen, eller tryck på \"Glömt PIN-kod?\" nedan.",
@@ -2475,7 +597,6 @@
     "appLockWrongPin": "Fel PIN-kod. Försök igen.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Appinställningar",
-    "appSubtitle": "Säker [matrix]-kommunikation",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Appversion",
     "appearanceLabel": "Utseende",
@@ -2488,7 +609,6 @@
     "autoplayPlaysMediaWithoutTapping": "Automatisk uppspelning spelar upp media utan att du behöver trycka.",
     "autoplayStatus": "Automatisk uppspelning: {status}",
     "back": "Tillbaka",
-    "backToMainChat": "Tillbaka till huvudchatten",
     "backgroundTintSubtitle": "Bakgrundston",
     "backupActiveTooltip": "Säkerhetskopiering är aktiv",
     "backupAppliesThisAccountNote": "Säkerhetskopiering gäller endast för det här kontot — andra konton har sin egen säkerhetskopia.",
@@ -2628,9 +748,7 @@
     "backupWordCount": "{count, plural, one {{count} ord} other {{count} ord}}",
     "backupWordsInKeyTooltip": "Ord i din nyckel",
     "backupYourRecoveryKeyTitle": "Din återställningsnyckel",
-    "baseUrl": "Bas-URL",
     "basedOnFluffyChat": "Baserad på FluffyChat",
-    "biometricsDescription": "Med biometrisk autentisering kan du låsa upp appen med ditt ansikte eller fingeravtryck. Möjligheterna beror på din enhet.",
     "bridgeNameBridgedAccount": "{bridge}-bryggat konto",
     "bridgedAccountAddAnywayMessage": "{userId} ser ut som ett {bridge}-bryggat konto, inte en person. Lägg till det som betraktare av din story ändå?",
     "bridgedAccountTitle": "Bryggat konto",
@@ -2654,7 +772,6 @@
     "bugReportTitleFieldHint": "Kort sammanfattning av problemet",
     "bugReportTitleFieldLabel": "Titel",
     "bugReportVersionAndPlatform": "Appversion {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Den här versionen stöder inte Firebase Cloud Messaging.",
     "calculatingEllipsis": "Beräknar…",
     "callScreenAcceptCall": "Acceptera samtal",
     "callScreenCallDuration": "Samtalets längd: {duration}",
@@ -2679,17 +796,13 @@
     "chatBackgroundColorTooltip": "Chattbakgrund: #{hex}",
     "chatBackgroundTintExplanation": "Chattbakgrunden färgar meddelandeområdet bakom bubblorna.",
     "chatBackgroundTitle": "Chattbakgrund",
-    "chatListAddAccountsHint": "Lägg till konton i Inställningar",
     "chatListAllCaughtUp": "Allt uppdaterat",
     "chatListAllMarkedAsRead": "Allt markerat som läst",
     "chatListArchivedBadge": "Arkiverad",
     "chatListArchivedTooltip": "Chatten är arkiverad",
     "chatListBrowseRoomsMenuItem": "Bläddra bland rum",
-    "chatListClearFiltersTooltip": "Rensa filter",
-    "chatListFavouritesPinnedHint": "Favoriter fästs högst upp",
     "chatListFavouriteTooltip": "Favorit",
     "chatListHideEmptyLabel": "Dölj tomma",
-    "chatListHideEmptyTooltip": "Dölj tysta tomma utrymmen",
     "chatListInvitesAttentionHint": "Inbjudningar behöver din uppmärksamhet",
     "chatListInvitesWaitingTooltip": "Rum som väntar på ditt svar",
     "chatListJoinRoomButton": "Gå med i ett rum",
@@ -2699,7 +812,6 @@
     "chatListLastSuccessfulSyncTooltip": "Senaste lyckade synkronisering",
     "chatListLowPrioritySubtitle": "Dölj det här rummet när \"Dölj låg prioritet\" är på",
     "chatListManualOrderLabel": "Manuell ordning",
-    "chatListManualOrderTooltip": "Dra rum för att ange en anpassad ordning",
     "chatListMarkedUnreadTooltip": "Markerad som oläst",
     "chatListMentionedTooltip": "Du blev nämnd",
     "chatListMentionsHighlightedHint": "Omnämnanden markeras",
@@ -2740,13 +852,9 @@
     "chatListSyncNowMenuItem": "Synkronisera nu",
     "chatListTryDifferentSearchHint": "Prova en annan sökning, eller kontrollera dina filter.",
     "chatListTypeNameHint": "Skriv ett namn eller Matrix-ID för att söka",
-    "chatListUnreadFirstHint": "Olästa först",
-    "chatListUnreadMarkedBelowHint": "Olästa chattar markeras nedan.",
     "chatListUnreadMessagesTooltip": "Olästa meddelanden",
-    "chatListUnreadRoomsCountTooltip": "Antal olästa rum",
     "chatListUseMatrixIdDirectly": "Använd det här Matrix-ID:t direkt",
     "chatListYourConversationsTooltip": "Dina konversationer",
-    "chatSearchedUntil": "Chatt genomsökt till {time}",
     "chatViewAddAnswer": "Lägg till svar",
     "chatViewAddAtLeast2Answers": "Lägg till minst 2 svarsalternativ",
     "chatViewAddToFavourites": "Lägg till i favoriter",
@@ -2760,7 +868,6 @@
     "chatViewCannotBeUndone": "Detta kan inte ångras.",
     "chatViewCharacterLimitReached": "Teckengränsen har nåtts",
     "chatViewCharsCount": "{count} tecken",
-    "chatViewClearUnreadMarkTooltip": "Rensa oläst-markering",
     "chatViewCmdAliasDesc": "Skapa ett kommandoalias",
     "chatViewCmdBanDesc": "Bannlys en användare",
     "chatViewCmdForgetDesc": "Lämna och glöm det här rummet",
@@ -2783,9 +890,6 @@
     "chatViewCompactModeOff": "Kompakt läge av",
     "chatViewCompactModeOn": "Kompakt läge på",
     "chatViewCompactSpacingItem": "Kompakt meddelandeavstånd",
-    "chatViewCompressAndSend": "Komprimera och skicka",
-    "chatViewCompressImagesBody": "Du valde {count} bilder. Komprimering minskar filstorleken för snabbare uppladdning — originalen på din enhet påverkas inte.",
-    "chatViewCompressImagesTitle": "Komprimera bilder?",
     "chatViewConfigureRoomTooltip": "Konfigurera det här rummet",
     "chatViewContentJsonLabel": "Innehåll (JSON-objekt)",
     "chatViewContentMustBeJsonObject": "Innehållet måste vara ett JSON-objekt",
@@ -2805,7 +909,6 @@
     "chatViewCouldNotExportContact": "Kunde inte exportera den här kontakten",
     "chatViewCouldNotOpenJitsi": "Kunde inte öppna Jitsi",
     "chatViewCreatePollTitle": "Skapa omröstning",
-    "chatViewCryptoNotE2ee": "inte end-to-end-krypterat",
     "chatViewCustomStateEventDesc": "Avancerad/utvecklarfunktion. Skickar en rå Matrix-tillståndshändelse till det här rummet — andra klienter tar också emot den. Kräver tillräcklig behörighetsnivå i det här rummet.",
     "chatViewCustomStateEventSent": "Anpassad tillståndshändelse skickad",
     "chatViewCustomStateEventTooltip": "Avancerat: skicka en anpassad Matrix-tillståndshändelse till det här rummet",
@@ -2824,13 +927,11 @@
     "chatViewEditingCaption": "Redigerar bildtext",
     "chatViewEditingLabel": "Redigerar",
     "chatViewEmptyRoomShapeGroup": "Det här rummet har {count, plural, =1{1 medlem} other{{count} medlemmar}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter för att skicka",
     "chatViewEventCopied": "Händelse kopierad",
     "chatViewEventIdCopied": "Händelse-ID kopierat",
     "chatViewEventTypeLabel": "Händelsetyp",
     "chatViewEventTypeRequired": "Händelsetyp krävs",
-    "chatViewExitSelectionTooltip": "Avsluta markering (Esc)",
     "chatViewExpandHeaderTooltip": "Expandera rubrik (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E för att exportera chatt",
     "chatViewExportChatItem": "Exportera chatt",
@@ -2853,12 +954,9 @@
     "chatViewInviteSomeoneToJoin": "Bjud in någon att gå med",
     "chatViewInvitedUser": "Bjöd in {user}",
     "chatViewJoinedRoom": "Gick med i {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Går med…",
     "chatViewJumpFirstMessageOfDayTooltip": "Tryck för att hoppa till det första meddelandet {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Tryck för att hoppa till dagens första meddelande · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Hoppa till första olästa · Ctrl+Shift+G nästa olästa · Ctrl+Alt+Shift+G föregående olästa",
-    "chatViewJumpFirstUnreadTooltip": "Hoppa till första olästa (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Hoppa till det senast aktiva rummet · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Hoppa till senaste (Ctrl+End)",
     "chatViewKickUserTitle": "Sparka ut användare",
     "chatViewKickedUser": "Sparkade ut {user}",
@@ -2880,23 +978,16 @@
     "chatViewLabelLiveLocation": "Live-plats",
     "chatViewLabelStopSharing": "Sluta dela",
     "chatViewLabelUploadFailed": "Uppladdning misslyckades",
-    "chatViewLastActivityDays": "Senaste aktivitet · för {count, plural, =1{1 dag} other{{count} dagar}} sedan",
-    "chatViewLastActivityHours": "Senaste aktivitet · för {count, plural, =1{1 timme} other{{count} timmar}} sedan",
-    "chatViewLastActivityJustNow": "Senaste aktivitet alldeles nyss",
-    "chatViewLastActivityMinutes": "Senaste aktivitet · för {count, plural, =1{1 minut} other{{count} minuter}} sedan",
     "chatViewLatitudeLabel": "Latitud",
     "chatViewLeaveRoomTitle": "Lämna rum",
-    "chatViewLeftRoomLabel": "Lämnade rummet",
     "chatViewLeftRoomRejoinToSendMessages": "Du lämnade det här rummet — gå med igen för att skicka meddelanden",
     "chatViewLeftRoomRejoinToSendTooltip": "Du lämnade det här rummet — gå med igen för att skicka",
-    "chatViewLeftRoomTooltip": "Du lämnade det här rummet",
     "chatViewLiveLocationDisclosure": "Detta delar upprepade gånger dina exakta koordinater som vanliga meddelanden i det här rummet — synliga för alla här och lagrade på hemservern — tills du slutar dela eller tidsperioden tar slut. Att öppna en delad position senare skickar koordinaterna till OpenStreetMap (en tredjepartstjänst) för att visa kartan.",
     "chatViewLoadEarlier": "Läs in tidigare",
     "chatViewLoadMoreHistoryTooltip": "Läs in mer historik",
     "chatViewLoadingEarlier": "Läser in tidigare…",
     "chatViewLongitudeLabel": "Longitud",
     "chatViewManage": "Hantera",
-    "chatViewManuallyMarkedUnreadTooltip": "Manuellt markerad som oläst · tryck för att rensa",
     "chatViewMarkAllReadTooltip": "Markera allt som läst",
     "chatViewMarkUnreadCtrlItem": "Markera som oläst (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Markerad som läst",
@@ -2916,8 +1007,6 @@
     "chatViewMentionsOnlyItem": "Endast omnämnanden",
     "chatViewMentionsOnlyOff": "Endast omnämnanden av",
     "chatViewMentionsOnlyOn": "Endast omnämnanden på",
-    "chatViewMentionsSearchLabel": "{count} omnämnanden — sök meddelanden som nämner dig",
-    "chatViewMentionsSearchTooltip": "Sök meddelanden som nämner dig",
     "chatViewMessageBeingSentTooltip": "Ditt meddelande skickas",
     "chatViewMessageCopied": "Meddelande kopierat",
     "chatViewMessageLengthTooltip": "Meddelandelängd",
@@ -2925,25 +1014,16 @@
     "chatViewMessageSent": "Meddelande skickat",
     "chatViewMessageVeryLong": "Meddelandet är väldigt långt",
     "chatViewMessageWillSend": "Meddelandet skickas {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 meddelande i det här rummet} other{{count} meddelanden i det här rummet}}",
     "chatViewMessagesLoadAutomatically": "Meddelanden läses in automatiskt när du skrollar",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 meddelande idag} other{{count} meddelanden idag}} · Skriv ett meddelande, eller / för kommandon",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 meddelande igår} other{{count} meddelanden igår}}",
     "chatViewMostActivePrefix": "Mest aktiv: {parts}",
-    "chatViewMostReactionsOn": "· mest på {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 medd.} other{{count} medd.}}",
     "chatViewMuteItem": "Tysta (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Tysta det här rummet",
-    "chatViewMutedLabel": "Tystat — tryck för att sluta tysta",
-    "chatViewMutedTooltip": "Tystat · tryck för att sluta tysta (Ctrl+Shift+M)",
     "chatViewNewBadge": "Ny",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 nytt meddelande} other{{count} nya meddelanden}}",
-    "chatViewNewerRoomHint": "{name} har nyare aktivitet · tryck för att hoppa · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Senaste (Ctrl+End)",
     "chatViewNewestTooltipBase": "Tillbaka till senaste · Hoppa till senaste (Ctrl+End) · Rum: {room}",
     "chatViewNewestTooltipSuffix": " · senaste: {sender}",
     "chatViewNextMatchTooltip": "Nästa träff",
-    "chatViewNextUnreadTooltip": "Nästa oläst (Ctrl+Shift+G)",
     "chatViewNickSet": "Smeknamn angett till {nick}",
     "chatViewNoAliasesDefined": "Inga alias definierade. Användning: /alias namn kommando",
     "chatViewNoMatches": "Inga träffar",
@@ -2962,8 +1042,6 @@
     "chatViewOpenedNewestRoom": "Öppnade senaste rummet: {name}",
     "chatViewOpenedPrivateChat": "Öppnade privat chatt",
     "chatViewOpeningContactCard": "Öppnar kontaktkort för import…",
-    "chatViewOpeningMarksReadTooltip": "Att öppna den här chatten markerar den som läst ({count} oläst)",
-    "chatViewOrTryRoomDirectory": "Eller prova rumskatalogen",
     "chatViewPeopleInRoomTooltip": "Personer i det här rummet",
     "chatViewPermalinkCopied": "Permalänk kopierad",
     "chatViewPhotosCount": "{count, plural, =1{1 foto} other{{count} foton}}",
@@ -2973,22 +1051,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 fäst meddelande} other{{count} fästa meddelanden}}",
     "chatViewPinnedMessagesTitle": "Fästa meddelanden",
     "chatViewPreviousMatchTooltip": "Föregående träff",
-    "chatViewPrivateChatTooltip": "Privat chatt",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Fråga",
     "chatViewQuestionRequired": "Fråga krävs",
     "chatViewQuoteSelectedTooltip": "Citera markerat",
     "chatViewQuoteSet": "Citat angett",
     "chatViewReactionsCount": "{count, plural, =1{1 reaktion} other{{count} reaktioner}}",
-    "chatViewReactionsLabel": "{summary} — tryck för att hoppa till mest reagerade meddelande",
-    "chatViewReactionsTooltip": "Reaktioner i den inlästa tidslinjen · tryck för att hoppa till det mest reagerade meddelandet",
     "chatViewReadReceiptsOff": "Läskvitton av",
     "chatViewReadReceiptsOn": "Läskvitton på",
     "chatViewReadUpToHereLabel": "Du har läst hit — hoppa till första olästa",
     "chatViewReadUpToHereTooltip": "Du har läst hit",
     "chatViewRecordingStatus": "Spelar in · {label} · släpp mikrofonen för att skicka",
     "chatViewRecordingVoiceMessageTooltip": "Spelar in ett röstmeddelande",
-    "chatViewRefreshMessagesTooltip": "Uppdatera meddelanden (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Gå med i rummet igen",
     "chatViewRejoinedRoom": "Gick med i rummet igen",
     "chatViewRejoiningRoomEllipsis": "Går med i rummet igen…",
@@ -3015,7 +1089,6 @@
     "chatViewRoomPrefixed": "Rum: {name}",
     "chatViewRoomRenamed": "Rum omdöpt",
     "chatViewRoomSettingsLabel": "Rumsinställningar: {name}",
-    "chatViewRoomSettingsTooltip": "Gå till rumsinställningar\nRums-ID: {roomId}",
     "chatViewRoomTopicLabel": "Rumsämne: {topic} — tryck för att visa hela ämnet",
     "chatViewRoomUnmuted": "Rummet är inte längre tystat",
     "chatViewSaveToContacts": "Spara till Kontakter",
@@ -3024,7 +1097,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 meddelande schemalagt för senare} other{{count} meddelanden schemalagda för senare}}",
     "chatViewScheduledMessagesTitle": "Schemalagda meddelanden",
     "chatViewScrollDownForNewer": "Skrolla ner för nyare meddelanden",
-    "chatViewScrollNewLoaded": "● {count} nya · {total} inlästa",
     "chatViewScrollNewOnly": "● nya",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Sökning rensad",
@@ -3034,7 +1106,6 @@
     "chatViewSearchMessagesTooltip2": "Sök meddelanden",
     "chatViewSearchResultBadge": "Sökresultat",
     "chatViewSearchThisChatTooltip": "Sök i den här chatten",
-    "chatViewSearchingLabel": "Söker",
     "chatViewSearchingLoadedCount": "Söker i {count} inlästa meddelanden.",
     "chatViewSearchingMatchOf": "Söker {index} av {total} träffar",
     "chatViewSelectMessagesTooltip": "Markera meddelanden",
@@ -3044,7 +1115,6 @@
     "chatViewSendLaterPickTime": "Skicka senare — välj en tid",
     "chatViewSendMessageTooltip": "Skicka meddelande",
     "chatViewSendMessagesTo": "{count, plural, =1{Skicka 1 meddelande till \"{name}\"?} other{Skicka {count} meddelanden till \"{name}\"?}}",
-    "chatViewSendOriginal": "Skicka original",
     "chatViewSendingDisabledOffline": "Sändning inaktiverad · offline",
     "chatViewSendingEllipsis": "Skickar…",
     "chatViewSendsAt": "Skickas {time}",
@@ -3080,7 +1150,6 @@
     "chatViewShortcutPreviousMention": "Föregående meddelande som nämner dig",
     "chatViewShortcutPreviousUnread": "Föregående oläst",
     "chatViewShortcutRejoinLeftRoom": "Gå med igen i ett lämnat rum",
-    "chatViewShortcutReloadMessages": "Läs in meddelanden igen",
     "chatViewShortcutReplyNewest": "Svara på det senaste meddelandet",
     "chatViewShortcutSearchChat": "Sök i den här chatten",
     "chatViewShortcutSelectAll": "Markera alla meddelanden",
@@ -3096,8 +1165,6 @@
     "chatViewShowUnencryptedWarningItem": "Visa varning för okrypterat",
     "chatViewSlashCommandsHint": "Snedstreckskommandon: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Snedstreckskommandon",
-    "chatViewSomeone": "någon",
-    "chatViewSpaceChatTooltip": "Detta är ett utrymmes egen chatt, inte ett medlemsrum",
     "chatViewSpacesTooltip": "Utrymmen",
     "chatViewStartGroupVideoCallTitle": "Starta ett gruppvideosamtal?",
     "chatViewStartVideoCallMessage": "Starta ett videosamtal med rummets medlemmar?",
@@ -3109,18 +1176,14 @@
     "chatViewSyncedJustNow": "Synkroniserad alldeles nyss",
     "chatViewTapToSelectHint": "Tryck på meddelanden för att markera. Använd verktygsfältet för att agera.",
     "chatViewTapToViewFullTopic": "Tryck för att visa hela ämnet",
-    "chatViewTimeSinceNewestTooltip": "Tid sedan senaste meddelandet",
     "chatViewTimestampsAlwaysShown": "Tidsstämplar visas alltid",
     "chatViewTimestampsHiddenUntilTapped": "Tidsstämplar dolda tills de trycks på",
     "chatViewTombstoneFallback": "Det här rummet har ersatts av ett nytt rum.",
     "chatViewTombstoneTooltip": "Det här rummet har uppgraderats till en ny version",
-    "chatViewTopSendersLabel": "{summary} — tryck för att hoppa till senaste meddelandet från topp-avsändaren",
-    "chatViewTopSendersTooltip": "Topp-avsändare bland de inlästa meddelandena · tryck (eller Ctrl+Shift+Y) för att hoppa till det senaste meddelandet från den mest aktiva avsändaren",
     "chatViewTopicCopied": "Ämne kopierat",
     "chatViewTopicUpdated": "Ämne uppdaterat",
     "chatViewTryFewerWords": "Prova färre eller andra ord.",
     "chatViewTypeMessageBelowHint": "Skriv ett meddelande nedan · Ctrl+F för att söka",
-    "chatViewTypeMessageOrCommandHint": "Skriv ett meddelande, eller / för kommandon",
     "chatViewTypeMessageTooltip": "Skriv ett meddelande",
     "chatViewTypingEllipsis": "Skriver…",
     "chatViewTypingIndicator": "{names} skriver",
@@ -3136,8 +1199,6 @@
     "chatViewUnmuteItem": "Sluta tysta",
     "chatViewUnpinned": "Avfäst",
     "chatViewUnreadCountSuffix": " · {count} oläst",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 oläst meddelande} other{{count} olästa meddelanden}} --",
-    "chatViewUnreadFlagCleared": "Oläst-flagga rensad",
     "chatViewUnreadMatchesHint": "{unread} av {total} träffar är olästa · första olästa: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Olästa meddelanden nedan",
     "chatViewUnsupportedMessageType": "Meddelandetyp stöds inte",
@@ -3151,7 +1212,6 @@
     "chatViewViewPinnedMessagesTooltip": "Visa fästa meddelanden (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Visa källa",
     "chatViewVoiceNotSupported": "Röstinspelning stöds inte på den här plattformen",
-    "cameraNotSupportedOnThisPlatform": "Kameran stöds inte på den här plattformen",
     "cameraCaptureFailed": "Kunde inte öppna kameran",
     "chatViewVoicesCount": "{count, plural, =1{1 röstmeddelande} other{{count} röstmeddelanden}}",
     "chatWallpaperTitle": "Chattbakgrundsbild",
@@ -3174,7 +1234,6 @@
     "clearSavedStickersTooltip": "Rensa sparade klistermärken",
     "clearSearch": "Rensa sökning",
     "clearedMediaCache": "Rensade {size} cachad media.",
-    "clientWellKnownInformation": "Client-Well-Known-information:",
     "colorAmber": "Bärnsten",
     "colorBlue": "Blå",
     "colorCyan": "Cyan",
@@ -3185,35 +1244,23 @@
     "colorPurple": "Lila",
     "colorRed": "Röd",
     "colorTeal": "Blågrön",
-    "commandHint_logout": "Logga ut din aktuella enhet",
-    "commandHint_logoutall": "Logga ut alla aktiva enheter",
     "compactModeLabel": "Kompakt läge",
-    "couldNotBeSent": "Kunde inte skickas",
     "couldNotPrepareStoryRoom": "Kunde inte förbereda ditt story-rum",
     "couldNotReadSelectedFile": "Kunde inte läsa den valda filen",
-    "countUnverifiedDevices": "{count} overifierade enheter i chatten.",
-    "createNewChat": "Skapa ny chatt",
     "createNewRoomInSpaceTooltip": "Skapa ett nytt rum i det här utrymmet",
-    "createNewTag": "Skapa ny tagg",
-    "createSticker": "Skapa klistermärke eller emoji",
     "createSubSpaceTooltip": "Skapa ett underutrymme",
     "crop": "Beskär",
-    "crossVerifiedDevices": "Korsverifierade enheter",
-    "crossVerifiedDevicesIfEnabled": "Korsverifierade enheter om aktiverat",
     "customImageSet": "Anpassad bilduppsättning",
     "darkModeUsesLessLightExplanation": "Mörkt läge använder mindre ljus och sparar batteri.",
     "decline": "Avböj",
-    "declineInvitation": "Avböj inbjudan",
     "decryptedAttachmentsOnThisDevice": "{size} dekrypterade bilagor på den här enheten",
     "deleteFromPack": "Ta bort från paket",
     "deletePackMessage": "Detta tar bort \"{name}\" och dess klistermärken från den här enheten.",
     "deletePackTitle": "Ta bort paket?",
     "deletePackTooltip": "Ta bort paket",
-    "deletePushRuleCanNotBeUndone": "Om du tar bort den här aviseringsinställningen kan det inte ångras.",
     "deleteThisEmojiMessage": "Detta tar bort den från paketet för alla i rummet. Den kommer inte dyka upp igen vid framtida synkroniseringar.",
     "deleteThisEmojiTitle": "Ta bort den här emojin?",
     "desktopSettings": "Skrivbordsinställningar",
-    "deviceIdentityKey": "Enhetens identitetsnyckel",
     "devicesAcceptVerificationLabel": "Acceptera verifiering",
     "devicesAccessTokenCopiedMessage": "Åtkomsttoken kopierad",
     "devicesAccessTokenUnavailable": "Åtkomsttoken inte tillgänglig",
@@ -3358,11 +1405,7 @@
     "devicesWhyVerifyTitle": "Varför verifiera?",
     "devicesYourAccessTokenTitle": "Din åtkomsttoken",
     "disableAppLock": "Inaktivera applås",
-    "disableAppLockAreYouSure": "Är du säker på att du vill inaktivera applåset?",
-    "disableBiometrics": "Inaktivera biometrisk autentisering",
-    "discardEdits": "Du har osparade ändringar. Förkasta dina redigeringar?",
     "discardEditsAndSendOriginal": "Förkasta redigeringar och skicka originalet",
-    "displayNavigationRail": "Visa navigeringsfält på mobil",
     "done": "Klar",
     "downloadHistoryEmptyExplanation": "Filer du sparar från chattar (bilder, videor, dokument) visas här så att du kan hitta och öppna dem igen senare.",
     "downloadingUsesYourDataConnection": "Nedladdning använder din dataanslutning.",
@@ -3371,12 +1414,9 @@
     "editImage": "Redigera bild",
     "edited": "(redigerat)",
     "emojiDeletedFromPack": "Emoji borttagen från paket",
-    "enableBiometrics": "Aktivera biometrisk autentisering",
     "enableStoriesInSettingsToPost": "Aktivera Stories i Inställningar för att publicera en.",
     "encryptedMessage": "Krypterat meddelande",
     "encrypting": "Krypterar",
-    "endPoll": "Avsluta omröstning",
-    "eraser": "Suddgummi",
     "errorWithMessage": "Fel: {error}",
     "excludeAll": "Uteslut alla",
     "excludeBridgedAccountTooltip": "Uteslut bryggat konto",
@@ -3393,7 +1433,6 @@
     "failedToPostStory": "Det gick inte att publicera storyn",
     "failedToRemoveViewer": "Det gick inte att ta bort betraktare",
     "failedToSetWallpaper": "Det gick inte att ange bakgrundsbild: {error}",
-    "federationBaseUrl": "Bas-URL för federation",
     "fileNoLongerExistsAtSavedLocation": "Filen finns inte längre på sin sparade plats",
     "filterBlackAndWhite": "Svartvit",
     "filterBright": "Ljus",
@@ -3407,11 +1446,7 @@
     "fontSizeAffectsReadability": "Teckenstorlek påverkar läsbarheten på mindre skärmar.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Förhandsvisning av teckenstorlek visar meddelanden.",
-    "forwardCountMessages": "Vidarebefordra {count, plural, =1{ett meddelande} other{{count} meddelanden}}?",
-    "generatingThumbnail": "Genererar miniatyrbild",
-    "hideRoomsInSpaces": "Dölj rum som ingår i ett utrymme",
     "highlightColorTooltip": "Markeringsfärg",
-    "identityServer": "Identitetsserver:",
     "imagePreviewCopyUrl": "Kopiera URL",
     "imagePreviewFailedToLoad": "Det gick inte att läsa in bilden",
     "imagePreviewFailedToSave": "Det gick inte att spara bilden: {error}",
@@ -3434,8 +1469,6 @@
     "importedPackCount": "Importerat paket ({count})",
     "importedStickersIntoPack": "Importerade {count} klistermärken till \"{packName}\"",
     "importingStickerPackEllipsis": "Importerar klistermärkespaket...",
-    "interactiveVerification": "Interaktiv verifiering",
-    "interactiveVerificationDescription": "Om ni är bredvid varandra eller kommunicerar via en säker kanal kan ni verifiera alla enheter på en gång genom att jämföra ett säkerhetsnummer eller emojier.",
     "join": "Gå med",
     "joinAllTooltip": "Gå med i alla",
     "joinFailedMessage": "Det gick inte att gå med: {error} — det här rummet kan vara begränsat till utrymmets medlemmar.",
@@ -3443,7 +1476,6 @@
     "joined": "Gick med",
     "joinedSomeRoomsFailedMessage": "Gick med i {joined} av {total} rum — vissa misslyckades",
     "joiningRoomsProgress": "Går med i {count} rum...",
-    "knownSince": "Känd sedan: {date}",
     "lessMotionInUI": "Mindre rörelse i användargränssnittet",
     "loadImagesAutomaticallyTooltip": "Läs in bilder automatiskt",
     "loadThemeFromJsonTooltip": "Läs in ett tema från en .json-fil",
@@ -3455,10 +1487,7 @@
     "loginAlreadyHaveAccount": "Har du redan ett konto? Logga in",
     "loginAppBarTitle": "BareChat-inloggning",
     "loginAppTooltip": "BareChat — en Matrix-chattapp",
-    "loginAskServerAdmin": "Glömt ditt lösenord? Fråga din serveradministratör.",
-    "loginCapsLockWarning": "Kontrollera att Caps Lock är avstängt innan du loggar in.",
     "loginCheckEmailForResetLink": "Kontrollera din e-post för en återställningslänk, kom sedan tillbaka hit.",
-    "loginCheckInboxResetLink": "Om du registrerade dig med e-post, kontrollera din inkorg för en återställningslänk.",
     "loginCheckInboxVerifyLink": "Kontrollera din inkorg och klicka på verifieringslänken, tryck sedan på Registrera.",
     "loginChooseASessionFile": "Välj en sessionsfil",
     "loginChooseSessionFile": "Välj sessionsfil",
@@ -3466,7 +1495,6 @@
     "loginCountryExampleHint": "SE",
     "loginCountryLabel": "Land",
     "loginCreateAccountButton": "Skapa konto",
-    "loginDataStaysOnHomeserver": "Dina data stannar kvar på din hemserver.",
     "loginDeviceIdOptionalLabel": "Enhets-ID (valfritt)",
     "loginDismissErrorTooltip": "Avvisa fel",
     "loginDisplayNameHint": "t.ex. Anna Andersson",
@@ -3489,13 +1517,9 @@
     "loginForgotPasswordTitle": "Glömt lösenord?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Hemserver",
-    "loginHomeserverHostsAccount": "Din hemserver är värd för ditt konto — det är din Matrix-server.",
     "loginImportButton": "Importera",
     "loginImportSessionFile": "Importera sessionsfil",
-    "loginKeepSessionTooltip": "Behåll din session på den här enheten",
     "loginMatrixIdHint": "@användare:server",
-    "loginMatrixIdTooltip": "Ditt Matrix-ID, som @anna:server",
-    "loginNewToMatrix": "Nybörjare på Matrix? Registrera dig på din hemserver först.",
     "loginNoAccountRegister": "Inget konto? Registrera",
     "loginNoLocalStoragePath": "Ingen lokal lagringssökväg tillgänglig",
     "loginOpenInBrowser": "Öppna i webbläsare",
@@ -3505,16 +1529,12 @@
     "loginPasswordResetHelpTooltip": "Hjälp med lösenordsåterställning",
     "loginPasswordResetSuccess": "Lösenord återställt. Logga in med ditt nya lösenord.",
     "loginPasswordSentTooltip": "Ditt lösenord skickas endast till din hemserver",
-    "loginPasswordStaysDevice": "Ditt lösenord stannar kvar på den här enheten — använd en lösenordshanterare för bekvämlighet.",
     "loginPasswordsDontMatch": "Lösenorden matchar inte",
     "loginPhoneNumberLabel": "Telefonnummer",
     "loginPhoneSignupLabel": "Registrera dig med ett telefonnummer istället för ett användarnamn",
-    "loginPressEnterToSignIn": "Tryck på Enter för att logga in.",
     "loginRegisterUnsupportedStage": "Den här hemservern behöver mer information för att registrera än vad BareChat stöder ännu.",
-    "loginRegistrationMayBeDisabled": "Registrering kan vara inaktiverad på vissa hemservrar.",
     "loginRegistrationTokenLabel": "Registreringstoken (om din server kräver en)",
     "loginRegistrationTokenRequired": "Den här hemservern kräver en registreringstoken — ange en ovan och försök igen.",
-    "loginRememberLastServer": "Vi kommer ihåg den senaste servern du använde",
     "loginRequestSmsCodeAboveRetry": "Begär SMS-verifieringskoden ovan och försök igen.",
     "loginRequestSmsCodeFirst": "Begär och ange SMS-verifieringskoden först",
     "loginResendCode": "Skicka koden igen",
@@ -3522,13 +1542,10 @@
     "loginRestoreSessionTooltip": "Återställ en session som exporterats från en annan enhet",
     "loginSendResetEmail": "Skicka återställningsmejl",
     "loginSendVerificationCode": "Skicka verifieringskod",
-    "loginServerAddressHint": "Serveradressen är oftast domänen, som matrix.org.",
     "loginServerAddressTooltip": "Din Matrix-serveradress",
     "loginServerErrorHint": "Dubbelkolla serveradressen och ditt lösenord. Anslutningsproblem är oftast tillfälliga.",
-    "loginServerLabel": "Server",
     "loginServerNeedsScheme": "Det här ser ut som en rå adress, inte ett servernamn. Lägg till http:// eller https:// för att ange vilken du menar — BareChat gissar inte, eftersom en felaktig gissning kan innebära att man tyst ansluter osäkert.",
     "loginSessionTokenAvailableHint": "Du kan också logga in med en sessionstoken om din hemserver stöder det.",
-    "loginSessionTokenStored": "Att logga in sparar en sessionstoken på den här enheten.",
     "loginSetNewPassword": "Ange nytt lösenord",
     "loginSignInAccountTooltip": "Logga in på ditt konto",
     "loginSignInToBareChat": "Logga in på BareChat",
@@ -3536,13 +1553,8 @@
     "loginSignInWithSsoHost": "Logga in med SSO ({host})",
     "loginSignInWithSsoTooltip": "Logga in med SSO",
     "loginSsoOpensInBrowser": "SSO öppnas i din webbläsare för autentisering.",
-    "loginStaySignedIn": "Förbli inloggad",
-    "loginStaySignedInKeepsSession": "Förbli inloggad behåller din session så att du slipper logga in igen.",
-    "loginTagline": "Fungerar med vilket Matrix-konto som helst, säkert inloggad.",
-    "loginTapServerToFill": "Tryck på en server för att fylla i den.",
     "loginUserIdLabel": "Användar-ID",
     "loginUsernameFieldLabel": "Användarnamn",
-    "loginUsernameIsMatrixId": "Ditt användarnamn är ditt Matrix-ID.",
     "loginUsernameNoSpaces": "Användarnamnet kan inte innehålla mellanslag",
     "loginVerificationCodeLabel": "Verifieringskod",
     "loginVerificationNotCompleted": "Verifiering ej slutförd.",
@@ -3550,15 +1562,12 @@
     "loginVerifyEmailAboveRetry": "Ange och verifiera din e-post ovan, försök sedan igen.",
     "loginVerifyEmailButton": "Verifiera e-post",
     "loginVerifyingServer": "Verifierar server…",
-    "loginWelcomeTooltip": "Välkommen till BareChat",
     "longPressSavedToRemove": "Tryck och håll på ett sparat klistermärke för att ta bort det",
-    "longPressToRecordVoiceMessage": "Tryck och håll för att spela in röstmeddelande.",
     "makeAdmin": "Gör till administratör",
     "makeModerator": "Gör till moderator",
     "manageImportedPacksTooltip": "Hantera importerade paket",
     "manageStickerPacksTitle": "Hantera klistermärkespaket",
     "markAsSuggestedTooltip": "Markera som föreslagen",
-    "matrixId": "Matrix-ID",
     "mediaAndDisplay": "Media och skärm",
     "mediaCache": "Mediecache",
     "mediaCacheKeptUnder400MB": "Hålls automatiskt under 400 MB — de bilagor som öppnats längst tillbaka i tiden tas bort först.",
@@ -3620,24 +1629,16 @@
     "memberListUnignore": "Sluta ignorera",
     "memberListUserIdCopied": "Användar-ID kopierat",
     "memberListVerifyDevices": "Verifiera enheter",
-    "messageCanOnlyBeReadByUser": "Ditt meddelande är end-to-end-krypterat och kan endast läsas av den här användaren:",
-    "messageCanOnlyBeReadByUsers": "Ditt meddelande är end-to-end-krypterat och kan endast läsas av dessa användare:",
     "messageFontSize": "Meddelandets teckenstorlek",
     "messageFontSizeInPixelsTooltip": "Meddelandets teckenstorlek i pixlar",
-    "messageNotDecryptable": "Meddelandet går inte att dekryptera",
     "messagePreviewLines": "Förhandsvisningsrader för meddelande",
     "mirror": "Spegla",
     "mute": "Tysta",
     "nameThisStickerPack": "Namnge det här klistermärkespaketet",
-    "newPassphrase": "Ny lösenfras",
-    "newPassphraseDescription": "BareChat använder end-to-end-kryptering. För att inte förlora dina meddelanden, välj en stark lösenfras för att skydda din kryptoidentitet och din krypterade meddelandesäkerhetskopia.",
-    "newStickerPack": "Nytt klistermärkespaket",
     "newStory": "Ny story",
     "noAppAvailableToOpenFile": "Ingen app tillgänglig för att öppna den här filen",
-    "noCurve25519KeyFound": "Ingen curve25519-nyckel hittades",
     "noImportableFilesFound": "Inga importerbara filer hittades",
     "noImportedPacksYet": "Inga importerade paket än.",
-    "noKeysTransmitted": "Inga nycklar överförda. Försök igen.",
     "noOneCanSeeYourStoryYet": "Ingen kan se din story än. Lägg till en betraktare nedan.",
     "noOtherRoomsAvailableToAdd": "Inga andra rum tillgängliga att lägga till",
     "noProviderSelectedAutoPicked": "Ingen vald — väljs automatiskt vid nästa inloggning",
@@ -3646,41 +1647,9 @@
     "noStickersFound": "Inga klistermärken hittades",
     "noStickersYetHint": "Inga klistermärken än — importera ett klistermärkespaket eller använd emojiväljaren.",
     "noUnifiedPushProviderFound": "Ingen UnifiedPush-leverantör hittades på den här enheten (t.ex. ntfy, Gotify).",
-    "noUserKeyFound": "Ingen användarnyckel hittades",
     "noWallpaperUsingBackgroundTint": "Ingen bakgrundsbild — använder bakgrundstonen ovan",
     "notAValidThemeFile": "Inte en giltig BareChat-temafil: {message}",
     "notJoined": "Inte medlem",
-    "notSupportedOnThisDevice": "Stöds inte på den här enheten",
-    "notificationRuleCallDescription": "Meddelar användaren om samtal.",
-    "notificationRuleContainsDisplayNameDescription": "Meddelar användaren när ett meddelande innehåller dennes visningsnamn.",
-    "notificationRuleEncryptedDescription": "Meddelar användaren om meddelanden i krypterade rum.",
-    "notificationRuleEncryptedRoomOneToOne": "Krypterat rum en-till-en",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Meddelar användaren om meddelanden i krypterade en-till-en-rum.",
-    "notificationRuleInviteForMe": "Inbjudan för mig",
-    "notificationRuleInviteForMeDescription": "Meddelar användaren när denne blir inbjuden till ett rum.",
-    "notificationRuleIsRoomMention": "Rumsomnämnande",
-    "notificationRuleIsRoomMentionDescription": "Meddelar användaren när det finns ett rumsomnämnande.",
-    "notificationRuleIsUserMention": "Användaromnämnande",
-    "notificationRuleIsUserMentionDescription": "Meddelar användaren när denne blir direkt nämnd i ett meddelande.",
-    "notificationRuleJitsiDescription": "Meddelar användaren om Jitsi-widgethändelser.",
-    "notificationRuleMemberEventDescription": "Undertrycker aviseringar för medlemshändelser.",
-    "notificationRuleMessage": "Meddelande",
-    "notificationRuleMessageDescription": "Meddelar användaren om allmänna meddelanden.",
-    "notificationRuleReactionDescription": "Undertrycker aviseringar för reaktioner.",
-    "notificationRuleRoomOneToOne": "Rum en-till-en",
-    "notificationRuleRoomOneToOneDescription": "Meddelar användaren om meddelanden i en-till-en-rum.",
-    "notificationRuleRoomServerAcl": "Rumsservrars ACL",
-    "notificationRuleRoomServerAclDescription": "Undertrycker aviseringar för rumsservrars åtkomstkontrollistor (ACL).",
-    "notificationRuleRoomnotif": "Rumsavisering",
-    "notificationRuleRoomnotifDescription": "Meddelar användaren när ett meddelande innehåller '@room'.",
-    "notificationRuleServerAcl": "Undertryck ACL-händelser för server",
-    "notificationRuleServerAclDescription": "Undertrycker aviseringar för ACL-händelser för server.",
-    "notificationRuleSuppressEdits": "Undertryck redigeringar",
-    "notificationRuleSuppressEditsDescription": "Undertrycker aviseringar för redigerade meddelanden.",
-    "notificationRuleSuppressNotices": "Undertryck automatiserade meddelanden",
-    "notificationRuleSuppressNoticesDescription": "Undertrycker aviseringar från automatiserade klienter som bottar.",
-    "notificationRuleTombstone": "Gravsten",
-    "notificationRuleTombstoneDescription": "Meddelar användaren om meddelanden om rumsavaktivering.",
     "notificationSound": "Aviseringsljud",
     "notificationSoundChime": "Klockspel",
     "notificationSoundDefault": "Standard",
@@ -3702,30 +1671,18 @@
     "packNameLabel": "Paketnamn",
     "packsHave1To20Stickers": "Paket har 1-20 klistermärken.",
     "packsHaveUpTo20Stickers": "Paket har upp till 20 klistermärken.",
-    "passphraseLengthRequirement": "Minst 12 tecken långt.",
-    "passphraseNumberRequirement": "Innehåller minst en siffra.",
-    "passphraseSpecialCharactersRequirement": "Innehåller specialtecken.",
-    "passphraseUpperAndLowerCaseRequirement": "Innehåller stora och små bokstäver.",
-    "passphrasesMatch": "Lösenfraserna matchar",
     "personalizeHowBareChatLooks": "Anpassa hur BareChat ser ut.",
     "personalizeYourLook": "Anpassa ditt utseende",
     "pickAccentColorExplanation": "Välj en accentfärg för chattbubblor och markeringar.",
     "platformSettingsTooltip": "Plattformsinställningar",
     "play": "Spela upp",
     "playMediaAutomaticallyTooltip": "Spela upp media automatiskt",
-    "playSoundOnNotification": "Spela upp ljud vid avisering",
     "pleaseChooseImageForWallpaper": "Välj en bildfil för bakgrundsbilden",
-    "pleaseEnter6Digits": "Ange 6 siffror för att aktivera applåset.",
-    "pleaseWaitUntilInvited": "Vänta nu tills någon i rummet bjuder in dig.",
-    "pollHasBeenEnded": "Omröstningen har avslutats",
-    "pollQuestion": "Omröstningsfråga",
-    "possibleByYou": "Den här utgåvan var bara möjlig tack vare ditt stöd. BareChat förblir gratis, öppen källkod och helt community-drivet.",
     "postAction": "Publicera",
     "powerLevel": "Behörighetsnivå",
     "previewImagesLoadFaster": "Förhandsvisningsbilder läses in snabbare.",
     "previewLabel": "Förhandsvisning",
     "previewMessagesLookLike": "Förhandsvisning: så här kommer dina meddelanden att se ut.",
-    "publicKey": "Publik nyckel: {key}",
     "pushProvider": "Push-leverantör",
     "pushProviderExplanation": "Genom att välja en leverantör här hindras BareChat från att i tysthet byta till en annan senare.",
     "recentEmojiCleared": "Senaste emoji rensade",
@@ -3737,42 +1694,30 @@
     "reducedMotionHelpsSomeUsers": "Minskad rörelse hjälper vissa användare.",
     "reducedMotionTurnsOffAnimations": "Minskad rörelse stänger av animationer.",
     "reloadSpaceRoomsTooltip": "Läs in utrymmets rum igen",
-    "removeAdminRights": "Ta bort administratörsrättigheter",
     "removeBackgroundsAction": "Ta bort bakgrunder",
     "removeBackgroundsAutomaticallyTitle": "Ta bort bakgrunder automatiskt?",
     "removeBackgroundsExplanation": "Gör enfärgade eller nästan enfärgade bakgrunder genomskinliga på bilderna i det här paketet. Detta fungerar bäst för klistermärken på en enkel bakgrund — röriga bakgrunder/foton och bilder som redan är genomskinliga lämnas orörda i stället för att gissas på.",
     "removeFromHistory": "Ta bort från historik",
     "removeFromSpaceConfirmMessage": "\"{name}\" kommer inte längre att vara en del av det här utrymmet, men finns fortfarande kvar i Alla rum.",
-    "removeFromSpaceDescription": "Chatten kommer att tas bort från utrymmet men visas fortfarande i din chattlista.",
     "removeFromSpaceQuestion": "Ta bort från utrymme?",
-    "removeModeratorRights": "Ta bort moderatorrättigheter",
     "removeSavedStickerMessage": "Detta tar bort det från dina sparade klistermärken på den här enheten.",
     "removeSavedStickerTitle": "Ta bort sparat klistermärke?",
-    "removeTag": "Ta bort tagg",
     "removeViewer": "Ta bort betraktare",
     "removeWallpaperLabel": "Ta bort bakgrundsbild",
     "removedFromSpace": "Borttagen från utrymme",
-    "repeatPassphrase": "Upprepa lösenfras",
     "replyToStory": "Svara på story",
     "reportDesktopIssue": "Rapportera ett skrivbordsproblem",
     "reportIssueDescription": "Beskriv ett problem — ingen längdgräns",
     "requiresSpaceMembershipTooltip": "Kräver medlemskap i ett utrymme för att gå med",
     "reset": "Återställ",
     "resetAccentColorToDefaultSemantics": "Återställ accentfärg till standard",
-    "resetAccount": "Återställ konto",
-    "resetAccountWarning": "När du återställer ditt konto förlorar du åtkomsten till dina gamla meddelanden för alltid. Alla dina nuvarande enheter behöver verifieras igen. Utför endast den här åtgärden om du inte har några andra enheter kvar för att verifiera din session och du har förlorat din återställningsnyckel och lösenfras!",
     "resetChatBackgroundToDefault": "Återställ chattbakgrund till standard",
-    "resetCryptoIdentity": "Återställ kryptoidentitet",
-    "resetPin": "Återställ PIN-kod",
     "resetRecoveryKey": "Återställ återställningsnyckel",
     "resetThemeConfirmMessage": "Återställa alla temainställningar till standard?",
     "resetThemeTitle": "Återställ tema",
     "resetToDefaultAccentColorTooltip": "Återställ till standardaccentfärg",
     "resetToDefaultButton": "Återställ till standard",
     "restartToApplyChanges": "Starta om BareChat för att tillämpa ändringar",
-    "restoreBootstrapDevicesDescription": "Välj en av dina andra enheter för att verifiera den här sessionen:",
-    "restoreBootstrapEmptyDevicesDescription": "Ange din lösenfras eller återställningsnyckel för att verifiera den här enheten och få åtkomst till din krypterade meddelandesäkerhetskopia.",
-    "restoreCryptoIdentity": "Återställ kryptoidentitet",
     "retry": "Försök igen",
     "roomCreatedInSpace": "Rummet \"{name}\" skapades i det här utrymmet",
     "roomDirectoryAllJoined": "Du är med i alla rum här",
@@ -3841,8 +1786,6 @@
     "roomSettingsCanonicalAddress": "Kanonisk adress",
     "roomSettingsChangeAvatar": "Ändra avatar",
     "roomSettingsChangeRoomAvatar": "Ändra rumsavatar",
-    "roomSettingsChangesApplyOnSave": "Namn- och ämnesändringar gäller när du trycker på Spara.",
-    "roomSettingsCharactersLeft": "Tecken kvar",
     "roomSettingsClearAllMessages": "Rensa alla meddelanden",
     "roomSettingsClearEntireRoomMessages": "Rensa hela rummets meddelanden",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigerar permanent bort varje meddelande du kan ta bort, genom hela rummets historik, för alla medlemmar. Kan inte ångras.",
@@ -3853,7 +1796,6 @@
     "roomSettingsClearRoomMessages": "Rensa rummets meddelanden",
     "roomSettingsClearingRoomMessages": "Rensar rummets meddelanden",
     "roomSettingsCopyInviteLink": "Kopiera inbjudningslänk",
-    "roomSettingsCopyTheRoomAlias": "Kopiera rummets alias",
     "roomSettingsCopyTheRoomName": "Kopiera rummets namn",
     "roomSettingsDefaultSound": "Standardljud",
     "roomSettingsDetails": "Detaljer",
@@ -3873,8 +1815,6 @@
     "roomSettingsFailedToForget": "Det gick inte att glömma",
     "roomSettingsFailedToResetKeys": "Det gick inte att återställa nycklarna",
     "roomSettingsFailedToSetAvatar": "Det gick inte att ange avatar",
-    "roomSettingsFailedToSetName": "Det gick inte att ange namn",
-    "roomSettingsFailedToSetTopic": "Det gick inte att ange ämne",
     "roomSettingsFailedToUpdate": "Det gick inte att uppdatera",
     "roomSettingsFailedToUpdateServerAcl": "Det gick inte att uppdatera server-ACL",
     "roomSettingsFilteredOfTotalMembers": "{filtered} av {total} medlemmar",
@@ -3883,7 +1823,6 @@
     "roomSettingsForgetRoomConfirm": "Lämna det här rummet och ta bort det från din lista? Du kan gå med igen senare via en inbjudan eller länk.",
     "roomSettingsForgetRoomConfirmEncrypted": "Lämna det här rummet och ta bort det från din lista? Du kan gå med igen senare via en inbjudan eller länk. Det här rummet är krypterat — glömda meddelanden kanske inte går att återställa.",
     "roomSettingsForgetRoomRemovesFromList": "Glöm rum tar bort det från din lista; du kan gå med igen senare.",
-    "roomSettingsGoodNameHelpsFind": "Ett bra namn hjälper människor att hitta det här rummet.",
     "roomSettingsInviteByUserId": "Bjud in via användar-ID",
     "roomSettingsInviteLinkCopied": "Inbjudningslänk kopierad",
     "roomSettingsInviteUsingMatrixId": "Bjud in med ett Matrix-användar-ID, som @anna:example.org.",
@@ -3895,7 +1834,6 @@
     "roomSettingsMembersAreThePeople": "Medlemmar är personerna i det här rummet.",
     "roomSettingsMembersUnavailableMessage": "Kunde inte läsa in medlemslistan. Det här rummet kan fortfarande ha medlemmar — försök igen.",
     "roomSettingsMembersOpenList": "Medlemmar ({count}) — öppna medlemslista",
-    "roomSettingsMembersSeeThisName": "Medlemmar ser det här namnet i sin rumslista.",
     "roomSettingsMembershipKnocked": "knackade",
     "roomSettingsMembershipLabel": "Medlemskap: {status}",
     "roomSettingsMembershipLeft": "lämnade",
@@ -3904,10 +1842,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Meddelanden är krypterade — verifiera sessioner för {count} medlemmar.",
     "roomSettingsModerationToolsInMembersList": "Modereringsverktyg finns i medlemslistan.",
     "roomSettingsNameShownInRoomList": "Namnet som visas i din rumslista",
-    "roomSettingsNamesShownInRoomList": "Namn visas i rumslistan",
     "roomSettingsNoAvailableSpaces": "Inga tillgängliga utrymmen — skapa ett först, eller så är det här rummet redan i alla dina utrymmen.",
     "roomSettingsNoServersBlocked": "Inga servrar blockerade",
-    "roomSettingsNoTopicSetYet": "Inget ämne angett än — lägg till ett för att beskriva rummet.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Det här rummet är inte krypterat — alla kan läsa meddelanden.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Aviseringsinställningar lagras på den här enheten.",
     "roomSettingsNotificationsMuted": "Aviseringar tystade",
@@ -3920,25 +1856,18 @@
     "roomSettingsPermissionsInThisRoom": "Behörigheter i det här rummet",
     "roomSettingsPhotosAndVideosShared": "Foton och videor delade i det här rummet",
     "roomSettingsRemovesCachedMessages": "Tar bort cachade meddelanden för det här rummet på den här enheten",
-    "roomSettingsRenameToFindEasily": "Byt namn för att hitta rum enklare.",
     "roomSettingsResetEncryptionKeys": "Återställ krypteringsnycklar",
     "roomSettingsResetEncryptionKeysConfirm": "Rotera det här rummets krypteringsnycklar? Gamla meddelanden förblir läsbara men nya använder nya nycklar.",
     "roomSettingsRolesControlWhatMembersCanDo": "Roller styr vad medlemmar kan göra.",
-    "roomSettingsRoomAddressOthersCanUse": "Rumsadress som andra kan använda",
     "roomSettingsRoomIdLabel": "Rums-ID: {roomId}",
     "roomSettingsRoomLabel": "Rum",
     "roomSettingsRoomName": "Rumsnamn",
     "roomSettingsRoomNameLabel": "Rumsnamn: {name}",
-    "roomSettingsRoomNameSaved": "Rumsnamn sparat",
-    "roomSettingsRoomNameTooLong": "Rumsnamn längre än 255 tecken kan avvisas av servern.",
-    "roomSettingsSaveName": "Spara namn",
-    "roomSettingsSaveTopic": "Spara ämne",
     "roomSettingsSearchFindsByNameOrId": "Sökningen hittar medlemmar via namn eller användar-ID.",
     "roomSettingsSearchMembers": "Sök medlemmar",
     "roomSettingsSearchMembersHint": "Sök medlemmar…",
     "roomSettingsServerAcl": "Server-ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 server blockerad} other{{count} servrar blockerade}}",
-    "roomSettingsSetATopicToDescribe": "Ange ett ämne för att beskriva rummet",
     "roomSettingsShareLinkToInvite": "Dela den här länken för att bjuda in personer till det här rummet.",
     "roomSettingsSilenceNotificationsForRoom": "Tysta aviseringar för det här rummet",
     "roomSettingsTapAvatarToChange": "Tryck på avataren för att ändra den",
@@ -3947,9 +1876,6 @@
     "roomSettingsTipLongPressAvatar": "Tips: tryck och håll på en avatar för att kopiera dess användar-ID.",
     "roomSettingsTitle": "Rumsinställningar",
     "roomSettingsTopicLabel": "Ämne",
-    "roomSettingsTopicSaved": "Ämne sparat",
-    "roomSettingsTopicTooLong": "Ämnen längre än 255 tecken kan avvisas.",
-    "roomSettingsTopicsHelpFind": "Ämnen hjälper andra att hitta rummet.",
     "roomSettingsTypeToConfirmPrefix": "Skriv ",
     "roomSettingsTypeToConfirmSuffix": " för att bekräfta:",
     "roomSettingsUnblock": "Avblockera",
@@ -3964,17 +1890,13 @@
     "roomsInThisSpace": "Rum i det här utrymmet",
     "rotate": "Rotera",
     "rotate90Degrees": "Rotera 90°",
-    "rotateLeft": "Rotera vänster",
-    "rotateRight": "Rotera höger",
     "sampleMessage": "Exempelmeddelande",
     "save": "Spara",
-    "saveAsFile": "Spara som fil",
     "saveCurrentThemeToFileTooltip": "Spara ditt aktuella tema till en fil",
     "saveCurrentThemeToJsonTooltip": "Spara det aktuella temat till en .json-fil",
     "savedCount": "Sparade ({count})",
     "savedStickersTooltip": "Klistermärken du sparat för snabb återanvändning",
     "searchByEmojiOrName": "Sök efter emoji eller namn.",
-    "searchOrEnterHomeserverAddress": "Sök eller ange hemserveradress",
     "searchStickersHint": "Sök klistermärken...",
     "sendAsIs": "Skicka som det är",
     "sendEdited": "Skicka redigerat",
@@ -3982,16 +1904,11 @@
     "sendSticker": "Skicka klistermärke",
     "sendStickerNamed": "Skicka klistermärke: {name}",
     "sending": "Skickar",
-    "sentVoiceMessage": "🎙️ {duration} - Röstmeddelande från {sender}",
     "setLowPriority": "Ange låg prioritet",
     "setPowerLevel": "Ange behörighetsnivå",
-    "setPowerLevelDescription": "Behörighetsnivåer definierar vad en medlem får göra i det här rummet och sträcker sig oftast mellan 0 och 100.",
-    "setUpCryptoIdentity": "Konfigurera kryptoidentitet",
     "settingNotSet": "(inte angett)",
     "settingsSpecificToThisDevice": "Inställningar specifika för den här enheten.",
     "settingsStoredPerAccount": "Inställningar lagras per konto",
-    "shareKeysWith": "Dela nycklar med...",
-    "shareKeysWithDescription": "Vilka enheter ska vara betrodda så att de kan läsa dina meddelanden i krypterade chattar?",
     "sharePackTooltip": "Dela paket",
     "sharePhotoOrVideoToStory": "Dela ett foto eller en video till din story.",
     "shareTargetFailedToShare": "Det gick inte att dela: {error}",
@@ -4009,14 +1926,8 @@
     "showLinkPreviewsDescription": "Visa rika förhandsvisningar för länkar i meddelanden",
     "showMore": "Visa mer",
     "showOrHideVideoPlaybackControls": "Visa eller dölj kontroller för videouppspelning",
-    "showThumbnailsInTimeline": "Visa miniatyrer av bilder och videor",
     "showingMostRecent24": "Visar de senaste 24",
-    "signInGreeting": "Har du redan ett konto i Matrix? Välkommen tillbaka! Välj din hemserver och logga in.",
-    "signUpGreeting": "BareChat är decentraliserat! Välj en server där du vill skapa ditt konto och kör!",
-    "signedDevice": "Signerad enhet",
     "skipAll": "Hoppa över alla",
-    "skipChatBackup": "Hoppa över chattsäkerhetskopiering",
-    "skipChatBackupWarning": "Är du säker? Utan att aktivera chattsäkerhetskopiering kan du förlora åtkomsten till dina meddelanden om du byter enhet.",
     "smallerLargerLabel": "Mindre — Större",
     "someChangesRequireRestart": "Vissa ändringar kräver omstart av appen",
     "sound": "Ljud",
@@ -4024,16 +1935,11 @@
     "spaceContents": "Utrymmets innehåll",
     "spaceContentsCount": "Utrymmets innehåll ({joined}/{total} rum)",
     "spaceIsEmpty": "Det här utrymmet är tomt",
-    "spaceMemberOf": "Utrymmesmedlem i {spaces}",
-    "spaceMemberOfCanKnock": "Utrymmesmedlem i {spaces} kan knacka",
-    "startPoll": "Starta omröstning",
     "stateOff": "av",
     "stateOn": "på",
     "stickerCountLabel": "{count} klistermärken",
     "stickerLabel": "Klistermärke",
     "stickerLabelNamed": "Klistermärke: {name}",
-    "stickerPackName": "Klistermärkespaketets namn",
-    "stickerPackNameAlreadyExists": "Klistermärkespaketets namn finns redan",
     "stickerPacksLabel": "Klistermärkespaket",
     "stickerPacksStoredLocally": "Klistermärkespaket lagras lokalt.",
     "stickerSent": "Klistermärke skickat",
@@ -4045,19 +1951,15 @@
     "stickersTitleCount": "Klistermärken ({count})",
     "stopViewerFromSeeingStory": "Hindra {name} från att se din story? Detta återkallar deras åtkomst omedelbart.",
     "storage": "Lagring",
-    "storeRecoveryKeyDescription": "Anteckna din återställningsnyckel för att kunna återställa dina krypterade meddelanden och din kryptoidentitet.",
     "storiesAreTurnedOff": "Stories är avstängda",
     "storyPosted": "Story publicerad",
     "storyVisibilityExplanation": "Endast personer du uttryckligen lägger till här kan se din story. Ingen föreslås automatiskt.",
     "subSpaceCreated": "Underutrymme \"{name}\" skapat",
     "suggestedByAdminTooltip": "Föreslaget av en utrymmesadministratör",
     "support": "Support",
-    "supportFluffyChat": "Stöd BareChat",
     "swipeUpToSend": "Svep upp för att skicka",
     "systemFollowsOSExplanation": "System följer ditt operativsystem; ändringar tillämpas direkt på alla sidor.",
-    "tagName": "Taggnamn",
     "takePhoto": "Ta foto",
-    "theProcessWasCanceled": "Processen avbröts.",
     "themeExportedTo": "Tema exporterat till {path}",
     "themeFileLabel": "Temafil",
     "themeImported": "Tema importerat",
@@ -4077,26 +1979,15 @@
     "tighterSpacingTooltip": "Tätare avstånd i chatt- och rumslista",
     "today": "Idag",
     "turnOffMotionEffectsTooltip": "Stäng av rörelseeffekter",
-    "unableToRegisterDeviceForFirebase": "Det gick inte att registrera enheten för Firebase Cloud Messaging.",
     "undo": "Ångra",
-    "unencryptedMessage": "Okrypterat meddelande",
-    "unifiedPushDistributors": "Unified Push-distributörer:",
     "unifiedPushProvider": "UnifiedPush-leverantör",
-    "unknownPushRule": "Okänd push-regel '{rule}'",
     "unlock": "Lås upp",
-    "unlockWithBiometrics": "Lås upp med biometrisk autentisering",
     "unreadCountLabel": "{count} oläst",
     "unreadMessagesInSpaceTooltip": "Olästa meddelanden i det här utrymmet (inklusive underrum)",
-    "unsetLowPriority": "Ta bort låg prioritet",
-    "unsignedDevice": "Osignerad enhet",
     "unsuggestTooltip": "Ta bort förslag",
     "uploading": "Laddar upp",
-    "useAppLock": "Använd applås",
-    "useAsEmoji": "Använd som emoji",
-    "useAsSticker": "Använd som klistermärke",
     "useDarkThemeTooltip": "Använd mörkt tema",
     "useLightColorsTooltip": "Använd ljusa färger",
-    "userSettingsAccountIdTooltip": "Ditt konto-ID",
     "userSettingsAddCustomField": "Lägg till anpassat fält",
     "userSettingsAddOrSwitchAccounts": "Lägg till eller byt konton",
     "userSettingsAppLockDisabledButPinError": "Applås inaktiverat, men det gick inte att rensa den gamla PIN-koden: {error}",
@@ -4118,9 +2009,7 @@
     "userSettingsDeletingAccountPermanent": "Att radera ditt konto är permanent — det tar bort dig helt från hemservern, till skillnad från att logga ut.",
     "userSettingsDisable": "Inaktivera",
     "userSettingsDisableAppLockConfirm": "Din PIN-kod kommer att tas bort. Du kan konfigurera applåset igen när som helst.",
-    "userSettingsDisplayNameIsPublic": "Visningsnamnet är offentligt.",
     "userSettingsDisplayNameLabel": "Visningsnamn",
-    "userSettingsDisplayNamePublicInRooms": "Ditt visningsnamn är offentligt i rum.",
     "userSettingsDisplayNameShownToMembers": "Ditt visningsnamn visas för rummets medlemmar bredvid dina meddelanden.",
     "userSettingsDisplayNameTooLong": "Visningsnamn längre än 30 tecken kan förkortas av servrar.",
     "userSettingsDisplayNameUpdated": "Visningsnamn uppdaterat",
@@ -4144,7 +2033,6 @@
     "userSettingsLogoutConfirm": "Logga ut från {account}?\nDu kan logga in igen med ditt lösenord.",
     "userSettingsManageAccountsSessions": "Hantera dina konton och sessioner.",
     "userSettingsNewPasswordsDontMatch": "De nya lösenorden matchar inte",
-    "userSettingsOthersSeeThisName": "Andra ser det här namnet i rum.",
     "userSettingsPassphrasesDoNotMatch": "Lösenfraserna matchar inte",
     "userSettingsPasswordAndAppLockTooltip": "Lösenord och applås",
     "userSettingsPasswordChanged": "Lösenord ändrat",
@@ -4178,7 +2066,6 @@
     "userSettingsSyncStatusConnecting": "ansluter",
     "userSettingsSyncStatusLabel": "Synkroniseringsstatus: {status}",
     "userSettingsSyncStatusNoBackend": "otillgänglig — appen saknar sin inbyggda kärna",
-    "userSettingsSyncStatusOffline": "offline",
     "userSettingsSyncStatusReady": "klar",
     "userSettingsSyncStatusTooltip": "Din synkroniseringsanslutnings status",
     "userSettingsTapAvatarToChange": "Tryck på avataren för att ändra den — visas bredvid dina meddelanden och i rummets medlemslistor, max 96×96 px.",
@@ -4193,9 +2080,7 @@
     "userSettingsYourProfilePicture": "Din profilbild",
     "userSettingsYourPublicProfile": "Din offentliga profil",
     "usingProviderForPush": "Använder {provider} för push-aviseringar",
-    "verifiedDevicesOnly": "Endast verifierade enheter",
     "videoReadyToPost": "Video redo att publiceras",
-    "waitingForKeys": "Väntar på nycklar... Håll den andra enheten aktiv.",
     "wallpaperAppliesImmediately": "Bakgrundsbilden tillämpas omedelbart och förblir inställd efter omstarter.",
     "whatsNewDismissTooltip": "Avvisa Nyheter",
     "whatsNewFeatureCount": "{count, plural, =1{1 ny funktion} other{{count} nya funktioner}}",
@@ -4204,11 +2089,8 @@
     "windowTheme": "Fönstertema",
     "windowThemeDescription": "Följ systemets färger för namnlisten",
     "yesterday": "Igår",
-    "youAreReadyToStart": "Du är redo att börja!",
-    "youHaveKnocked": "Du har knackat",
     "chatViewWaitingToSend": "Väntar på att skicka…",
     "chatViewWaitingToSendTooltip": "Väntar på en anslutning — skickas automatiskt",
-    "chatViewYourMessageTooltip": "Det här är ditt meddelande.",
     "chatViewSenderIdCopiedMessage": "Avsändar-ID kopierat",
     "chatViewRedactedTag": "(borttaget)",
     "chatViewForwardedTooltip": "Det här meddelandet vidarebefordrades",
@@ -4224,8 +2106,6 @@
     "chatViewLiveLocationBadge": "LIVE-PLATS",
     "chatViewSearchMatchTooltip": "Sökträff",
     "chatViewCopyPlainTextTooltip": "Kopiera vanlig text",
-    "chatViewReactionsChipsHintTooltip": "Tryck på en chip för att växla · dubbeltryck på bubblan för att reagera",
-    "chatViewReactionsListLabel": "Reaktioner",
     "chatViewTapReactionToToggleHint": "Tryck på en reaktion för att växla",
     "chatViewDoubleTapToReactHint": "Dubbeltryck för att reagera",
     "chatViewEncryptedTooltip": "Det här meddelandet är end-to-end-krypterat",
@@ -4235,13 +2115,10 @@
     "chatViewSelectedLabel": "Markerad",
     "chatViewCopyMessageIdAction": "Kopiera meddelande-ID",
     "chatViewMessageIdCopiedMessage": "Meddelande-ID kopierat",
-    "chatViewCopyPermalinkTooltip": "Kopiera permalänk",
     "chatViewEditedTag": "redigerat",
     "chatViewSendStatusTooltip": "Sändningsstatus",
     "chatViewSendingMessageTooltip": "Skickar det här meddelandet...",
     "chatViewSendingLabel": "Skickar...",
-    "chatViewSentDeliveredTooltip": "Skickat och levererat",
-    "chatViewDeliveredLabel": "Levererat",
     "chatViewSwipeToHideHint": "Svep för att dölja",
     "chatViewTapToRetrySendingTooltip": "Tryck för att försöka skicka igen",
     "chatViewTapToSelectTextTooltip": "Tryck för att markera text",
@@ -4347,7 +2224,6 @@
     "chatViewOpenImageTooltip": "Öppna bild",
     "chatViewQuotedMediaTooltip": "Citerat media",
     "chatViewOriginalMessageTooltip": "Originalmeddelande",
-    "chatViewQuotedTextCopiedMessage": "Citerad text kopierad",
     "chatViewReadByLabel": "Läst av",
     "chatViewNoReadReceiptsLabel": "Ingen har läst det här meddelandet än.",
     "chatViewDeliveredExplanationNote": "Matrix har inget separat \"levererat\"-tillstånd utöver att hemservern accepterar meddelandet (Skickat, ovan) — endast offentliga läskvitton visas här.",
@@ -4378,7 +2254,6 @@
     "chatViewHidePreviewLabel": "Dölj förhandsvisning",
     "chatViewReactPickerTooltip": "Öppnar reaktionsväljaren — välj en emoji för att lägga till eller ta bort en reaktion",
     "chatViewCopyReplyTooltip": "Kopierar det här meddelandet som ett citerat svar — klistra in det i skrivfältet för att svara",
-    "chatListRefreshTooltip": "Uppdatera",
     "chatListMarkAllReadTooltip": "Markera alla som lästa",
     "chatListSwitchAccountTooltip": "Byt konto",
     "chatListInvitesTooltip": "Inbjudningar",
@@ -4386,13 +2261,9 @@
     "chatInputEmojiStickersTooltip": "Emoji och klistermärken",
     "chatInputStickersTooltip": "Klistermärken",
     "chatInputAttachFileTooltip": "Bifoga en fil",
-    "chatInputRecordingReleaseTooltip": "Spelar in — släpp för att skicka",
-    "chatInputHoldRecordTooltip": "Håll för att spela in ett röstmeddelande",
     "chatInputRecordVoiceTooltip": "Spela in röstmeddelande",
     "chatInputPasteImageTooltip": "Klistra in bild från urklipp",
     "chatViewCopyFilenameTooltip": "Kopiera filnamn",
-    "chatViewCopyMessageLinkTooltip2": "Kopiera länk till det här meddelandet",
-    "chatViewCopyQuotedTextTooltip": "Kopiera citerad text",
     "settingLabelAllowErase": "Tillåt radering / ingen historik",
     "chatViewTickSentLabel": "Skickat",
     "chatViewTickDeliveredLabel": "Levererat till motparten",
@@ -4400,7 +2271,6 @@
     "chatViewDeletedBySenderLabel": "Avsändaren har raderat detta hos sig",
     "chatViewEditHistoryTitle": "Redigeringshistorik",
     "chatViewEditHistoryOriginal": "Original",
-    "chatViewEditHistoryTooltip": "Visa tidigare versioner av meddelandet",
     "removeMetadata": "Ta bort metadata",
     "mediaArchive": "Mediaarkiv",
     "mediaArchiveSize": "{size} skickade och mottagna medier lagras permanent på den här enheten",

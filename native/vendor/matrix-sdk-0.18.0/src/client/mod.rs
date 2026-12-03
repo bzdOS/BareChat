@@ -2836,6 +2836,30 @@ impl Client {
         &self,
         sync_settings: crate::config::SyncSettings,
     ) -> Result<SyncResponse> {
+        self.sync_once_impl(sync_settings, true).await
+    }
+
+    /// Like [`Client::sync_once`], but does not send the outgoing E2EE
+    /// requests before and after the `/sync` round trip.
+    ///
+    /// `sync_once` awaits those requests (keys upload, keys query, key
+    /// backup), each with its own request timeout, so on a slow route the
+    /// processed sync response is held back by crypto round trips. A caller
+    /// using this method must flush them itself with
+    /// [`Client::send_outgoing_requests`], e.g. from a separate task.
+    #[instrument(skip(self))]
+    pub async fn sync_once_without_outgoing_requests(
+        &self,
+        sync_settings: crate::config::SyncSettings,
+    ) -> Result<SyncResponse> {
+        self.sync_once_impl(sync_settings, false).await
+    }
+
+    async fn sync_once_impl(
+        &self,
+        sync_settings: crate::config::SyncSettings,
+        flush_outgoing_requests: bool,
+    ) -> Result<SyncResponse> {
         // The sync might not return for quite a while due to the timeout.
         // We'll see if there's anything crypto related to send out before we
         // sync, i.e. if we closed our client after a sync but before the
@@ -2843,8 +2867,10 @@ impl Client {
         //
         // This will mostly be a no-op.
         #[cfg(feature = "e2e-encryption")]
-        if let Err(e) = self.send_outgoing_requests().await {
-            error!(error = ?e, "Error while sending outgoing E2EE requests");
+        if flush_outgoing_requests {
+            if let Err(e) = self.send_outgoing_requests().await {
+                error!(error = ?e, "Error while sending outgoing E2EE requests");
+            }
         }
 
         let token = match sync_settings.token {
@@ -2872,8 +2898,10 @@ impl Client {
         let response = self.process_sync(response).await?;
 
         #[cfg(feature = "e2e-encryption")]
-        if let Err(e) = self.send_outgoing_requests().await {
-            error!(error = ?e, "Error while sending outgoing E2EE requests");
+        if flush_outgoing_requests {
+            if let Err(e) = self.send_outgoing_requests().await {
+                error!(error = ?e, "Error while sending outgoing E2EE requests");
+            }
         }
 
         self.inner.sync_beat.notify(usize::MAX);

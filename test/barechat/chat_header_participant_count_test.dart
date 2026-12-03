@@ -127,7 +127,22 @@ void main() {
       isNotNull,
       reason: 'no header semantics node with a name was found at all',
     );
-    return header!.label;
+    // The room name and the subtitle line each carry their own schema
+    // identifier, so each is a node of its own below the header node: what a
+    // screen reader reads for the header is the header node's label plus the
+    // labels of everything below it. Counting over that whole text keeps the
+    // "once, not twice" check meaningful.
+    final labels = <String>[];
+    void collect(SemanticsNode node) {
+      if (node.label.isNotEmpty) labels.add(node.label);
+      node.visitChildren((child) {
+        collect(child);
+        return true;
+      });
+    }
+
+    collect(header!);
+    return labels.join('\n');
   }
 
   testWidgets(

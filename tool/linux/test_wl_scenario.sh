@@ -126,7 +126,7 @@ case "\$1" in
   enc) echo plain ;;
   joined) echo joined ;;
   decline-old) echo "declined 5" ;;
-  wait) echo "found sender=x" ;;
+  wait) echo "found sender=@bc_lin_fixa:stub.invalid" ;;
   ids) if [ -e "$tmp/ids_same" ] || [ \$(( \$(grep -c '^peer ids' "$ev") % 2 )) = 1 ]; then echo "ids=e1,e2"; else echo "ids=e1,e2,e3"; fi ;;
   newmsg) if [ -e "$tmp/next_replaces" ]; then echo "replaces an earlier message (edit event, no event of its own)"; exit 1; fi; echo "new event=e4" ;;
   *) echo sent ;;
@@ -138,7 +138,9 @@ echo "accounts \$1 \$2" >>"$ev"
 [ "\$1" = get ] && echo "$SECRET"
 exit 0
 S
-cat >"$tmp/leftover.py" <<'S'
+cat >"$tmp/leftover.py" <<S
+import os
+open("$tmp/tags", "a").write(os.environ.get("LEFTOVER_RUN_TAG", "") + "\n")
 print("LEFTOVER: none")
 S
 chmod +x "$tmp/peer" "$tmp/accounts"
@@ -190,6 +192,10 @@ table1="$(ls -d "$tmp"/out1/scn-*/steps.tsv 2>/dev/null | head -1)"
 [ -n "${WL_TEST_DEBUG:-}" ] && { echo "last1=$last1" >&2; cat "$table1" >&2; tail -5 "$tmp/stderr" >&2; }
 t ok_line test "${last1%% table=*}" = "SCENARIO: OK steps=15"
 t table_exists test -s "${table1:-none}"
+# no login in a published table or log: the a_to_b / send_after notes carry the sender the server reported
+t a_to_b_note_has_no_login bash -c '! grep -q "bc_lin_fixa" "$0" && grep -P "^a_to_b\t" "$0" | grep -q "<login>"' "$table1"
+t no_login_in_table_or_log bash -c '! grep -rqE "bc_lin_fix|fixa|fixb" "$0" "$(dirname "$0")/scenario.log"' "$table1"
+t checker_got_run_tag bash -c 'test "$(grep -c "^wl-" "$0")" = 2 && test "$(sort -u "$0" | wc -l)" = 1' "$tmp/tags"
 order="$(cut -f1 "$table1" | tr '\n' ' ')"
 t block_order test "$order" = "leftover_start start_a login_a invite_a join_a room_state b_to_a a_to_b edit next_after_edit restart_a restart_chat net_down net_up send_after recv_after leftover_end "
 t every_row_ok bash -c '! cut -f2 "$0" | grep -qv OK' "$table1"

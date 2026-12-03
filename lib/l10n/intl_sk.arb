@@ -11,28 +11,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "{username} prijali pozvánku",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Účet",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "{username} aktivovali koncové šifrovanie",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "admin": "Administrátor",
     "@admin": {
@@ -44,18 +26,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "anyoneCanJoin": "Ktokoľvek sa môže pripojiť",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "archive": "Archivovať",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Môžu sa pripojiť hostia",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -64,44 +36,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Na overenie tejto osoby, prosím zadajte prístupovu frázu k \"bezpečému úložisku\" alebo \"klúč na obnovu\".",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Akcepovať žiadosť o verifikáciu od {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Zabanovať z chatu",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Zabanovaný",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} zabanoval {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Zakázať zariadenie",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -110,158 +46,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changedTheChatAvatar": "{username} si zmenili svôj avatar",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} zmenili nastavenie oprávnení chatu",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} si zmenili prezývku na: {displayname}",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} zmenili prístupové práva pre hosťov",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} zmenili prístupové práva pro hosťov na: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} zmenili nastavenie viditelnosti histórie chatu",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} zmenili nastavenie viditelnosti histórie chatu na: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} zmenili nastavenie pravidiel pripojenia",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} zmenili nastavenie pravidiel pripojenia na: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} si zmenili profilový obrázok",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} zmenili nastavenie aliasov chatu",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} zmenili odkaz k pozvánke do miestnosti",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheHomeserver": "Zmeniť použitý server",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Zmena štýlu",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Zmeniť názov skupiny",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Šifrovanie bolo poškodené",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chat": "Chat",
     "@chat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDetails": "Podrobnosti o chate",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Vyberte si silné heslo",
-    "@chooseAStrongPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -270,39 +56,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "compareEmojiMatch": "Porovnajte a uistite sa, že nasledujúce emotikony sa zhodujú na oboch zariadeniach:",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Porovnajte a uistite sa, že nasledujúce čísla sa zhodujú na oboch zariadeniach:",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontakt bol pozvaný do skupiny",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Skopírované do schránky",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Kopírovať",
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Nebolo možné dešifrovať správu: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} účastníkov",
     "@countParticipants": {
@@ -318,36 +75,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "{username} založili chat",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Momentálne prítomní",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Tmavá",
     "@darkTheme": {
         "type": "String",
         "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
     },
     "delete": "Odstrániť",
     "@delete": {
@@ -364,53 +95,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "displaynameHasBeenChanged": "Prezývka bola zmenená",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Stiahnuť súbor",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Zmeniť prezývku",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Emotikon už existuje!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Nesprávné označenie emotikonu!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Kód emotikonu",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Prázdny chat",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Šifrovanie už nebude možné vypnúť. Ste si tým istí?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encryption": "Šifrovanie",
     "@encryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptionNotEnabled": "Šifrovanie nie je aktívne",
-    "@encryptionNotEnabled": {
         "type": "String",
         "placeholders": {}
     },
@@ -419,128 +105,20 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Od pripojenia",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Od pozvania",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Skupina",
     "@group": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupIsPublic": "Skupina je verejná",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "Skupina s {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Hostia sú zakázaní",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Hostia sa môžu pripojiť",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} vzal späť pozvánku pre {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Pomoc",
     "@help": {
         "type": "String",
         "placeholders": {}
     },
-    "incorrectPassphraseOrKey": "Nesprávna prístupová fráza alebo kľúč na obnovenie",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Pozvať kontakt",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Pozvať kontakt do {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Pozvanie",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "{username} pozvali {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Len pozvaní používatelia",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} vás pozval na BareChat.\n1. Nainštalujte si BareChat: https://barechat.im\n2. Zaregistrujte sa alebo sa prihláste\n3. Otvorte odkaz na pozvánku: {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "píše…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "{username} sa pripojili do chatu",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "kicked": "{username} vyhodili {targetName}",
     "@kicked": {
@@ -554,58 +132,13 @@
             }
         }
     },
-    "kickedAndBanned": "{username} vyhodili a zabanovali {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Vyhodiť z chatu",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Naposledy prítomní: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Opustiť",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Opustili chat",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Svetlá",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Načítať ďalších {count} účastníkov",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Načítava sa… Čakajte prosím.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -619,15 +152,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "logInTo": "Prihlásenie k {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "logout": "Odhlásiť sa",
     "@logout": {
         "type": "String",
@@ -638,68 +162,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Stlmiť chat",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "Nová správa v BareChate",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Nová žiadosť o verifikáciu!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Nenašli sa žiadne emotikony. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Zdá sa, že nemáte žiadne služby Googlu v telefóne. To je dobré rozhodnutie pre vaše súkromie! Ak chcete dostávať push notifikácie vo BareChat, odporúčame používať microG: https://microg.org/.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Chýba povolenie",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Nenašli sa žiadne miestnosti…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "ok": "ok",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Online záloha kľúčov je zapnutá",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Och! Niečo sa pokazilo…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Na prečítanie správy otvorte aplikáciu",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Otvoriť fotoaparát",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "prístupová fráza alebo kľúč na obnovenie",
-    "@passphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -708,56 +172,18 @@
         "type": "String",
         "placeholders": {}
     },
-    "pleaseEnterYourPassword": "Prosím zadajte svoje heslo",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Zadajte svoje používateľské meno",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
     "publicRooms": "Verejné miestnosti",
     "@publicRooms": {
         "type": "String",
         "placeholders": {}
-    },
-    "redactedAnEvent": "{username} odstránili udalosť",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "reject": "Odmietnuť",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} odmietli pozvánku",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Odstrániť",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Odstráňiť všetky ostatné zariadenia",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Odblokovať",
-    "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -766,78 +192,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "roomHasBeenUpgraded": "Miestnosť bola upgradeovaná",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
     "send": "Odoslať",
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAMessage": "Odoslať správu",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Odoslať súbor",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Odoslať obrázok",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "{username} poslali súbor",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "{username} poslali zvukovú nahrávku",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "{username} poslali obrázok",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "{username} poslali nálepku",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "{username} poslali video",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "Nastaviť status",
-    "@setStatus": {
         "type": "String",
         "placeholders": {}
     },
@@ -851,15 +207,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sharedTheLocation": "{username} zdieľa lokáciu",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "skip": "Preskočiť",
     "@skip": {
         "type": "String",
@@ -867,11 +214,6 @@
     },
     "sourceCode": "Zdrojový kód",
     "@sourceCode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "Ako sa dnes máte?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -895,118 +237,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "tryToSendAgain": "Skúsiť znova odoslať",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} odbanovali {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Odblokovať zariadenie",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Neznáme zariadenie",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Neznámy šifrovací algoritmus",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Neznáma udalosť „{type}“",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Zrušiť stlmenie chatu",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} a {count} dalších píšu…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} a {username2} píšu…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} píše…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "{username} opustili chat",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} poslali udalosť {type}",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "verifyStart": "Spustiť verifikáciu",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Verifikácia bola úspešná!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Verifikujem protiľahlý účet",
-    "@verifyTitle": {
         "type": "String",
         "placeholders": {}
     },
@@ -1015,48 +247,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibilityOfTheChatHistory": "Viditeľnosť histórie chatu",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Viditeľné pre všetkých účastníkov",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Viditeľné pre každého",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "Hlasová správa",
     "@voiceMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerAcceptRequest": "Čaká sa, kým partner prijme požiadavku…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Čaká sa, kým partner prijme emotikon…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Čaká sa na to, kým partner prijme čísla…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Kto môže vstúpiť do tejto skupiny",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Napísať správu…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1070,16 +262,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Už sa nezúčastňujete tohto chatu",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Máte zablokovaný prístup k tomuto chatu",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Čety",
     "@chats": {
         "type": "String",
@@ -1087,30 +269,6 @@
     },
     "changePassword": "Zmeniť heslo",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeDeviceName": "Zmeniť názov zariadenia",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "answeredTheCall": "{senderName} prevzal hovor",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "sendAudio": "Poslať zvuk",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "addEmail": "Pridať email",
-    "@addEmail": {
         "type": "String",
         "placeholders": {}
     },
@@ -1129,32 +287,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "roomVersion": "Verzia miestnosti",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Poslať správy",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
     "joinRoom": "Pripojiť sa k miestnosti",
     "@joinRoom": {
         "type": "String",
         "placeholders": {}
-    },
-    "badServerLoginTypesException": "Server podporuje tieto typy prihlásenia:\n{serverVersions}\nAle táto aplikácia podporuje iba:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
     },
     "chatBackup": "Záloha chatov",
     "@chatBackup": {
@@ -1162,16 +298,6 @@
         "placeholders": {}
     },
     "addToSpace": "Pridať do priestoru",
-    "cantOpenUri": "Nemožno otvoriť identifikátor prostriedku {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "repeatPassword": "Zopakujte heslo",
     "all": "Všetky",
     "@all": {
         "type": "String",
@@ -1198,122 +324,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAsText": "Poslať ako text",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendVideo": "Poslať video",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "importNow": "Importovať teraz",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
     "@warning": {
         "type": "String",
         "placeholders": {}
     },
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@blocked": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseClickOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1341,22 +356,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
     "@no": {
         "type": "String",
         "placeholders": {}
@@ -1364,25 +363,6 @@
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
     },
     "@shareLocation": {
         "type": "String",
@@ -1392,166 +372,32 @@
         "type": "String",
         "placeholders": {}
     },
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
     "@edit": {
         "type": "String",
         "placeholders": {}
-    },
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
     },
     "@enableEncryption": {
         "type": "String",
         "placeholders": {}
     },
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@or": {
         "type": "String",
         "placeholders": {}
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
     },
     "@participant": {
         "type": "String",
         "placeholders": {}
     },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
     "@verified": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@notifications": {
         "type": "String",
         "placeholders": {}
-    },
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
     },
     "@mention": {
         "type": "String",
@@ -1561,112 +407,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@editRoomAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1674,256 +415,23 @@
         "type": "String",
         "placeholders": {}
     },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@fontSize": {
         "type": "String",
         "placeholders": {}
-    },
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
     },
     "@groups": {
         "type": "String",
         "placeholders": {}
     },
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "@messages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourPin": {
         "type": "String",
         "placeholders": {}
     },
@@ -1931,14 +439,6 @@
         "type": "int",
         "placeholders": {
             "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
                 "type": "int"
             }
         }
@@ -1951,87 +451,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@pin": {
         "type": "String",
         "placeholders": {}
     },
     "@deleteAccount": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordForgotten": {
         "type": "String",
         "placeholders": {}
     },
@@ -2042,7 +466,6 @@
     "todayAt": "Dnes o {time}",
     "yesterdayAt": "Včera o {time}",
     "aboutBareChatTooltip": "O aplikácii BareChat",
-    "aboutHomeserver": "O serveri {homeserver}",
     "accentAppliesToAllScreens": "Zvýrazňujúca farba sa použije na všetkých obrazovkách.",
     "accentColorSemanticsLabel": "Zvýrazňujúca farba {name}",
     "accentColorTitle": "Zvýrazňujúca farba",
@@ -2050,45 +473,27 @@
     "accentLabel": "Zvýraznenie",
     "accentTintsBubblesAndHighlights": "Zvýrazňujúca farba ofarbí vaše bubliny a zvýraznenia.",
     "accentTintsWholeUI": "Zvýrazňujúca farba ofarbí celé používateľské rozhranie.",
-    "acceptedKeyVerification": "{sender} prijali overenie kľúčov",
-    "accessAndVisibility": "Prístup a viditeľnosť",
-    "accessAndVisibilityDescription": "Kto sa môže pripojiť k tomuto chatu a ako ho možno nájsť.",
     "accessibilityLabel": "Zjednodušenie ovládania",
     "addARoom": "Pridať miestnosť",
     "addAStickerPackTooltip": "Pridať balíček nálepiek",
     "addAccount": "Pridať účet",
-    "addAnswerOption": "Pridať možnosť odpovede",
     "addAnyway": "Aj tak pridať",
     "addCaptionSpoilerHint": "Pridajte popis... text obalený v ||dvojitých čiarach|| skryje spoiler",
-    "addChatOrSubSpace": "Pridať chat alebo podpriestor",
-    "addLink": "Pridať odkaz",
     "addRoomToSpaceTooltip": "Pridať miestnosť do tohto priestoru",
     "addRoomsToSpaceToSeeThemHere": "Pridajte miestnosti do tohto priestoru, aby sa tu zobrazili.",
-    "addTag": "Pridať štítok",
-    "addToBundle": "Pridať do balíka",
     "addViewer": "Pridať diváka",
     "addedToSpace": "{name} bolo pridané do priestoru",
     "addedUser": "Pridaný {userId}",
     "adjustMessageTextSizeTooltip": "Upraviť veľkosť textu správ",
-    "adminLevel": "{level} - Administrátor",
-    "advancedConfigs": "Rozšírené nastavenia",
-    "advancedConfigurations": "Rozšírené konfigurácie",
-    "allDevices": "Všetky zariadenia",
     "allRoomsAlreadyJoined": "Do všetkých miestností ste sa už pripojili",
-    "allowMultipleAnswers": "Povoliť viacero odpovedí",
     "alwaysDarkTheme": "Vždy tmavý motív",
     "alwaysLightTheme": "Vždy svetlý motív",
-    "answerOption": "Možnosť odpovede",
-    "answersVisible": "Odpovede viditeľné",
-    "answersWillBeVisibleWhenPollHasEnded": "Odpovede budú viditeľné po skončení ankety",
-    "appDescription": "Komunikujte šifrovane cez decentralizovanú sieť [matrix] jednoducho a prístupne pre každého.",
     "appLockAccountPasswordLabel": "Heslo k účtu",
     "appLockBiometricReason": "Odomknúť BareChat",
     "appLockCheckPinError": "PIN sa teraz nepodarilo overiť. Skúste to znova alebo nižšie klepnite na „Zabudli ste PIN?“.",
     "appLockChoosePinPrompt": "Zvoľte 4-8 miestny PIN",
     "appLockConfirmButton": "Potvrdiť",
     "appLockConfirmPinTitle": "Potvrdiť PIN",
-    "appLockDescription": "Zamknúť aplikáciu PIN kódom, keď sa nepoužíva",
     "appLockEnterAccountPassword": "Zadajte heslo k svojmu účtu",
     "appLockEnterPinPrompt": "Ak chcete pokračovať, zadajte svoj PIN",
     "appLockForgotPin": "Zabudli ste PIN?",
@@ -2105,25 +510,19 @@
     "appLockWrongPin": "Nesprávny PIN. Skúste to znova.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Nastavenia aplikácie",
-    "appSubtitle": "Bezpečná komunikácia cez [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Verzia aplikácie",
-    "appWantsToUseForLogin": "Použiť „{server}“ na prihlásenie",
-    "appWantsToUseForLoginDescription": "Týmto povoľujete aplikácii a webovej stránke zdieľať informácie o vás.",
     "appearanceLabel": "Vzhľad",
     "applyCropAndSend": "Použiť orezanie a odoslať",
     "approve": "Schváliť",
-    "archiveRoomDescription": "Chat bude presunutý do archívu. Ostatní používatelia uvidia, že ste chat opustili.",
     "attachmentsReDownloadedExplanation": "Prílohy sa pri ďalšom otvorení automaticky znova stiahnu a dešifrujú — nič sa nestratí.",
     "attribution": "Poďakovanie",
     "autoHideTitleBar": "Automaticky skryť panel s názvom",
     "autoHideTitleBarDescription": "Režim pre konvergentný/mobilný Linux — viac miesta na malých displejoch",
     "autoLoadImages": "Automaticky načítať obrázky",
-    "autoplayImages": "Automaticky prehrávať animované nálepky a emotikony",
     "autoplayPlaysMediaWithoutTapping": "Automatické prehrávanie spustí médiá bez potreby klepnutia.",
     "autoplayStatus": "Automatické prehrávanie: {status}",
     "back": "Späť",
-    "backToMainChat": "Späť na hlavný chat",
     "backgroundTintSubtitle": "Odtieň pozadia",
     "backupActiveTooltip": "Záloha je aktívna",
     "backupAppliesThisAccountNote": "Záloha platí iba pre tento účet — ostatné účty majú svoju vlastnú zálohu.",
@@ -2263,17 +662,10 @@
     "backupWordCount": "{count, plural, one {{count} slov} few {{count} slov} other {{count} slov}}",
     "backupWordsInKeyTooltip": "Slová vo vašom kľúči",
     "backupYourRecoveryKeyTitle": "Váš záchranný kľúč",
-    "banUserDescription": "Používateľ bude z chatu vylúčený a nebude sa doň môcť znova pripojiť, kým mu vylúčenie nezrušíte.",
-    "baseUrl": "Základná URL adresa",
     "basedOnFluffyChat": "Založené na FluffyChate",
-    "biometricsDescription": "Pomocou biometrického overenia môžete odomknúť aplikáciu tvárou alebo odtlačkom prsta. Dostupné možnosti závisia od vášho zariadenia.",
     "block": "Blokovať",
-    "blockListDescription": "Môžete blokovať používateľov, ktorí vás obťažujú. Od používateľov na vašom osobnom zozname blokovaných nebudete môcť dostávať žiadne správy ani pozvánky do miestností.",
-    "blockUsername": "Ignorovať používateľské meno",
     "blocked": "Blokovaný",
-    "blockedUsers": "Blokovaní používatelia",
     "blur": "Rozostrenie:",
-    "boldText": "Tučný text",
     "bridgeNameBridgedAccount": "Účet premostený cez {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} vyzerá ako účet premostený cez {bridge}, nie ako osoba. Aj tak ho pridať ako diváka príbehov?",
     "bridgedAccountTitle": "Premostený účet",
@@ -2297,10 +689,7 @@
     "bugReportTitleFieldHint": "Krátke zhrnutie problému",
     "bugReportTitleFieldLabel": "Názov",
     "bugReportVersionAndPlatform": "Verzia aplikácie {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Tento zostavovací balík nepodporuje Firebase cloud messaging.",
-    "bundleName": "Názov balíka",
     "calculatingEllipsis": "Vypočítava sa…",
-    "calculatingFileSize": "Vypočítava sa veľkosť súboru...",
     "callScreenAcceptCall": "Prijať hovor",
     "callScreenCallDuration": "Dĺžka hovoru: {duration}",
     "callScreenCallEnded": "Hovor skončil",
@@ -2315,40 +704,24 @@
     "callScreenToggleCamera": "Prepnúť kameru",
     "calls": "Hovory",
     "cancelCrop": "Zrušiť orezanie",
-    "canceledKeyVerification": "{sender} zrušili overenie kľúčov",
     "change": "Zmeniť",
-    "changeGeneralChatSettings": "Zmeniť všeobecné nastavenia chatu",
     "changeMedia": "Zmeniť médiá",
     "changeStickerSizeInSettings": "Veľkosť nálepiek môžete zmeniť v Nastavenia → Chat.",
-    "changeTheCanonicalRoomAlias": "Zmeniť hlavnú verejnú adresu chatu",
-    "changeTheChatPermissions": "Zmeniť oprávnenia chatu",
-    "changeTheDescriptionOfTheGroup": "Zmeniť popis chatu",
-    "changeTheVisibilityOfChatHistory": "Zmeniť viditeľnosť histórie chatu",
     "changeWallpaper": "Zmeniť tapetu",
     "changeYourAvatar": "Zmeniť svoj avatar",
-    "changedTheChatDescription": "{username} zmenili popis chatu",
-    "changedTheChatName": "{username} zmenili názov chatu",
-    "changelog": "Zoznam zmien",
     "changesApplyImmediately": "Zmeny sa použijú okamžite.",
     "changesApplyToActiveAccountOnly": "Zmeny sa použijú iba na aktívny účet",
     "chatBackgroundColorSemanticsLabel": "Farba pozadia chatu {hex}",
     "chatBackgroundColorTooltip": "Pozadie chatu: #{hex}",
     "chatBackgroundTintExplanation": "Pozadie chatu ofarbí oblasť správ za bublinami.",
     "chatBackgroundTitle": "Pozadie chatu",
-    "chatCanBeDiscoveredViaSearchOnServer": "Chat je možné nájsť vyhľadávaním na {server}",
-    "chatDescription": "Popis chatu",
-    "chatDescriptionHasBeenChanged": "Popis chatu bol zmenený",
-    "chatListAddAccountsHint": "Pridajte účty v Nastaveniach",
     "chatListAllCaughtUp": "Máte prečítané všetko",
     "chatListAllMarkedAsRead": "Všetko označené ako prečítané",
     "chatListArchivedBadge": "Archivované",
     "chatListArchivedTooltip": "Chat je archivovaný",
     "chatListBrowseRoomsMenuItem": "Prehliadať miestnosti",
-    "chatListClearFiltersTooltip": "Vymazať filtre",
-    "chatListFavouritesPinnedHint": "Obľúbené sú pripnuté navrchu",
     "chatListFavouriteTooltip": "Obľúbené",
     "chatListHideEmptyLabel": "Skryť prázdne",
-    "chatListHideEmptyTooltip": "Skryť tiché prázdne priestory",
     "chatListInvitesAttentionHint": "Pozvánky vyžadujú vašu pozornosť",
     "chatListInvitesWaitingTooltip": "Miestnosti čakajúce na vašu odpoveď",
     "chatListJoinRoomButton": "Pripojiť sa k miestnosti",
@@ -2358,7 +731,6 @@
     "chatListLastSuccessfulSyncTooltip": "Posledná úspešná synchronizácia",
     "chatListLowPrioritySubtitle": "Skryť túto miestnosť, keď je zapnuté „Skryť s nízkou prioritou“",
     "chatListManualOrderLabel": "Ručné poradie",
-    "chatListManualOrderTooltip": "Presúvaním miestností nastavte vlastné poradie",
     "chatListMarkedUnreadTooltip": "Označené ako neprečítané",
     "chatListMentionedTooltip": "Boli ste spomenutí",
     "chatListMentionsHighlightedHint": "Spomenutia sú zvýraznené",
@@ -2399,15 +771,9 @@
     "chatListSyncNowMenuItem": "Synchronizovať teraz",
     "chatListTryDifferentSearchHint": "Skúste iné hľadanie alebo skontrolujte svoje filtre.",
     "chatListTypeNameHint": "Zadajte meno alebo Matrix ID na vyhľadanie",
-    "chatListUnreadFirstHint": "Najprv neprečítané",
-    "chatListUnreadMarkedBelowHint": "Neprečítané chaty sú označené nižšie.",
     "chatListUnreadMessagesTooltip": "Neprečítané správy",
-    "chatListUnreadRoomsCountTooltip": "Počet neprečítaných miestností",
     "chatListUseMatrixIdDirectly": "Použiť toto Matrix ID priamo",
     "chatListYourConversationsTooltip": "Vaše konverzácie",
-    "chatPermissions": "Oprávnenia chatu",
-    "chatPermissionsDescription": "Určite, aká úroveň oprávnení je potrebná pre jednotlivé akcie v tomto chate. Úrovne oprávnení 0, 50 a 100 zvyčajne predstavujú používateľov, moderátorov a administrátorov, ale možné je akékoľvek odstupňovanie.",
-    "chatSearchedUntil": "Chat prehľadaný do {time}",
     "chatViewAddAnswer": "Pridať odpoveď",
     "chatViewAddAtLeast2Answers": "Pridajte aspoň 2 možnosti odpovede",
     "chatViewAddToFavourites": "Pridať medzi obľúbené",
@@ -2421,7 +787,6 @@
     "chatViewCannotBeUndone": "Toto sa nedá vrátiť späť.",
     "chatViewCharacterLimitReached": "Dosiahnutý limit znakov",
     "chatViewCharsCount": "{count} znakov",
-    "chatViewClearUnreadMarkTooltip": "Odstrániť označenie ako neprečítané",
     "chatViewCmdAliasDesc": "Vytvoriť alias príkazu",
     "chatViewCmdBanDesc": "Vylúčiť používateľa",
     "chatViewCmdForgetDesc": "Opustiť a zabudnúť túto miestnosť",
@@ -2444,9 +809,6 @@
     "chatViewCompactModeOff": "Kompaktný režim vypnutý",
     "chatViewCompactModeOn": "Kompaktný režim zapnutý",
     "chatViewCompactSpacingItem": "Kompaktné rozostupy správ",
-    "chatViewCompressAndSend": "Komprimovať a odoslať",
-    "chatViewCompressImagesBody": "Vybrali ste {count} obrázkov. Kompresia zmenší ich veľkosť súboru pre rýchlejšie nahranie — originály na vašom zariadení zostanú nedotknuté.",
-    "chatViewCompressImagesTitle": "Komprimovať obrázky?",
     "chatViewConfigureRoomTooltip": "Nastaviť túto miestnosť",
     "chatViewContentJsonLabel": "Obsah (objekt JSON)",
     "chatViewContentMustBeJsonObject": "Obsah musí byť objekt JSON",
@@ -2466,7 +828,6 @@
     "chatViewCouldNotExportContact": "Tento kontakt sa nepodarilo exportovať",
     "chatViewCouldNotOpenJitsi": "Jitsi sa nepodarilo otvoriť",
     "chatViewCreatePollTitle": "Vytvoriť anketu",
-    "chatViewCryptoNotE2ee": "nie je end-to-end šifrované",
     "chatViewCustomStateEventDesc": "Pokročilá/vývojárska funkcia. Odošle do tejto miestnosti surovú stavovú udalosť Matrix — dostanú ju aj ostatní klienti. Vyžaduje dostatočnú úroveň oprávnení v tejto miestnosti.",
     "chatViewCustomStateEventSent": "Vlastná stavová udalosť odoslaná",
     "chatViewCustomStateEventTooltip": "Pokročilé: odoslať do tejto miestnosti vlastnú stavovú udalosť Matrix",
@@ -2485,13 +846,11 @@
     "chatViewEditingCaption": "Upravuje sa popis",
     "chatViewEditingLabel": "Upravuje sa",
     "chatViewEmptyRoomShapeGroup": "Táto miestnosť má {count, plural, =1{1 člena} other{{count} členov}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter na odoslanie",
     "chatViewEventCopied": "Udalosť skopírovaná",
     "chatViewEventIdCopied": "ID udalosti skopírované",
     "chatViewEventTypeLabel": "Typ udalosti",
     "chatViewEventTypeRequired": "Typ udalosti je povinný",
-    "chatViewExitSelectionTooltip": "Ukončiť výber (Esc)",
     "chatViewExpandHeaderTooltip": "Rozbaliť hlavičku (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E na export chatu",
     "chatViewExportChatItem": "Exportovať chat",
@@ -2514,12 +873,9 @@
     "chatViewInviteSomeoneToJoin": "Pozvať niekoho, aby sa pripojil",
     "chatViewInvitedUser": "Pozvaný {user}",
     "chatViewJoinedRoom": "Pripojený k {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Pripája sa…",
     "chatViewJumpFirstMessageOfDayTooltip": "Klepnutím prejdete na prvú správu z {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Klepnutím prejdete na prvú dnešnú správu · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Prejsť na prvú neprečítanú · Ctrl+Shift+G ďalšia neprečítaná · Ctrl+Alt+Shift+G predchádzajúca neprečítaná",
-    "chatViewJumpFirstUnreadTooltip": "Prejsť na prvú neprečítanú (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Prejsť na naposledy aktívnu miestnosť · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Prejsť na najnovšie (Ctrl+End)",
     "chatViewKickUserTitle": "Vykopnúť používateľa",
     "chatViewKickedUser": "Vykopnutý {user}",
@@ -2541,23 +897,16 @@
     "chatViewLabelLiveLocation": "Poloha naživo",
     "chatViewLabelStopSharing": "Zastaviť zdieľanie",
     "chatViewLabelUploadFailed": "Nahrávanie zlyhalo",
-    "chatViewLastActivityDays": "Posledná aktivita · pred {count, plural, =1{1 dňom} other{{count} dňami}}",
-    "chatViewLastActivityHours": "Posledná aktivita · pred {count, plural, =1{1 hodinou} other{{count} hodinami}}",
-    "chatViewLastActivityJustNow": "Posledná aktivita práve teraz",
-    "chatViewLastActivityMinutes": "Posledná aktivita · pred {count, plural, =1{1 minútou} other{{count} minútami}}",
     "chatViewLatitudeLabel": "Zemepisná šírka",
     "chatViewLeaveRoomTitle": "Opustiť miestnosť",
-    "chatViewLeftRoomLabel": "Miestnosť opustená",
     "chatViewLeftRoomRejoinToSendMessages": "Túto miestnosť ste opustili — na odosielanie správ sa znova pripojte",
     "chatViewLeftRoomRejoinToSendTooltip": "Túto miestnosť ste opustili — na odoslanie sa znova pripojte",
-    "chatViewLeftRoomTooltip": "Túto miestnosť ste opustili",
     "chatViewLiveLocationDisclosure": "Toto opakovane zdieľa vaše presné súradnice ako bežné správy v tejto miestnosti — viditeľné pre všetkých tu a uložené na serveri — kým zdieľanie nezastavíte alebo neuplynie doba trvania. Otvorenie zdieľanej polohy neskôr odošle súradnice do OpenStreetMap (služba tretej strany) na zobrazenie mapy.",
     "chatViewLoadEarlier": "Načítať staršie",
     "chatViewLoadMoreHistoryTooltip": "Načítať viac histórie",
     "chatViewLoadingEarlier": "Načítavajú sa staršie…",
     "chatViewLongitudeLabel": "Zemepisná dĺžka",
     "chatViewManage": "Spravovať",
-    "chatViewManuallyMarkedUnreadTooltip": "Ručne označené ako neprečítané · klepnutím zrušíte",
     "chatViewMarkAllReadTooltip": "Označiť všetko ako prečítané",
     "chatViewMarkUnreadCtrlItem": "Označiť ako neprečítané (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Označené ako prečítané",
@@ -2577,8 +926,6 @@
     "chatViewMentionsOnlyItem": "Iba spomenutia",
     "chatViewMentionsOnlyOff": "Iba spomenutia vypnuté",
     "chatViewMentionsOnlyOn": "Iba spomenutia zapnuté",
-    "chatViewMentionsSearchLabel": "{count} spomenutí — hľadať správy, v ktorých ste spomenutí",
-    "chatViewMentionsSearchTooltip": "Hľadať správy, v ktorých ste spomenutí",
     "chatViewMessageBeingSentTooltip": "Vaša správa sa odosiela",
     "chatViewMessageCopied": "Správa skopírovaná",
     "chatViewMessageLengthTooltip": "Dĺžka správy",
@@ -2586,25 +933,16 @@
     "chatViewMessageSent": "Správa odoslaná",
     "chatViewMessageVeryLong": "Správa je veľmi dlhá",
     "chatViewMessageWillSend": "Správa sa odošle {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 správa v tejto miestnosti} other{{count} správ v tejto miestnosti}}",
     "chatViewMessagesLoadAutomatically": "Správy sa načítavajú automaticky počas posúvania",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 správa dnes} other{{count} správ dnes}} · Napíšte správu alebo / pre príkazy",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 správa včera} other{{count} správ včera}}",
     "chatViewMostActivePrefix": "Najaktívnejší: {parts}",
-    "chatViewMostReactionsOn": "· najviac na {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 správa} other{{count} správ}}",
     "chatViewMuteItem": "Stlmiť (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Stlmiť túto miestnosť",
-    "chatViewMutedLabel": "Stlmené — klepnutím zrušiť stlmenie",
-    "chatViewMutedTooltip": "Stlmené · klepnutím zrušiť stlmenie (Ctrl+Shift+M)",
     "chatViewNewBadge": "Nové",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 nová správa} other{{count} nových správ}}",
-    "chatViewNewerRoomHint": "{name} má novšiu aktivitu · klepnutím prejdete · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Najnovšie (Ctrl+End)",
     "chatViewNewestTooltipBase": "Späť na najnovšie · Prejsť na najnovšie (Ctrl+End) · Miestnosť: {room}",
     "chatViewNewestTooltipSuffix": " · najnovšie: {sender}",
     "chatViewNextMatchTooltip": "Ďalšia zhoda",
-    "chatViewNextUnreadTooltip": "Ďalšia neprečítaná (Ctrl+Shift+G)",
     "chatViewNickSet": "Prezývka nastavená na {nick}",
     "chatViewNoAliasesDefined": "Nie sú definované žiadne aliasy. Použitie: /alias názov príkaz",
     "chatViewNoMatches": "Žiadne zhody",
@@ -2623,8 +961,6 @@
     "chatViewOpenedNewestRoom": "Otvorená najnovšia miestnosť: {name}",
     "chatViewOpenedPrivateChat": "Súkromný chat otvorený",
     "chatViewOpeningContactCard": "Otvára sa vizitka kontaktu na import…",
-    "chatViewOpeningMarksReadTooltip": "Otvorenie tohto chatu ho označí ako prečítaný ({count} neprečítaných)",
-    "chatViewOrTryRoomDirectory": "Alebo skúste adresár miestností",
     "chatViewPeopleInRoomTooltip": "Ľudia v tejto miestnosti",
     "chatViewPermalinkCopied": "Trvalý odkaz skopírovaný",
     "chatViewPhotosCount": "{count, plural, =1{1 fotka} other{{count} fotiek}}",
@@ -2634,22 +970,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 pripnutá správa} other{{count} pripnutých správ}}",
     "chatViewPinnedMessagesTitle": "Pripnuté správy",
     "chatViewPreviousMatchTooltip": "Predchádzajúca zhoda",
-    "chatViewPrivateChatTooltip": "Súkromný chat",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Otázka",
     "chatViewQuestionRequired": "Otázka je povinná",
     "chatViewQuoteSelectedTooltip": "Citovať vybraté",
     "chatViewQuoteSet": "Citácia nastavená",
     "chatViewReactionsCount": "{count, plural, =1{1 reakcia} other{{count} reakcií}}",
-    "chatViewReactionsLabel": "{summary} — klepnutím prejdete na správu s najviac reakciami",
-    "chatViewReactionsTooltip": "Reakcie v načítanej časovej osi · klepnutím prejdete na správu s najviac reakciami",
     "chatViewReadReceiptsOff": "Potvrdenia o prečítaní vypnuté",
     "chatViewReadReceiptsOn": "Potvrdenia o prečítaní zapnuté",
     "chatViewReadUpToHereLabel": "Prečítali ste až sem — prejsť na prvú neprečítanú",
     "chatViewReadUpToHereTooltip": "Prečítali ste až sem",
     "chatViewRecordingStatus": "Nahráva sa · {label} · uvoľnením mikrofónu odošlete",
     "chatViewRecordingVoiceMessageTooltip": "Nahráva sa hlasová správa",
-    "chatViewRefreshMessagesTooltip": "Obnoviť správy (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Znova sa pripojiť k miestnosti",
     "chatViewRejoinedRoom": "Znova pripojený k miestnosti",
     "chatViewRejoiningRoomEllipsis": "Znova sa pripája k miestnosti…",
@@ -2676,7 +1008,6 @@
     "chatViewRoomPrefixed": "Miestnosť: {name}",
     "chatViewRoomRenamed": "Miestnosť premenovaná",
     "chatViewRoomSettingsLabel": "Nastavenia miestnosti: {name}",
-    "chatViewRoomSettingsTooltip": "Prejsť na nastavenia miestnosti\nID miestnosti: {roomId}",
     "chatViewRoomTopicLabel": "Téma miestnosti: {topic} — klepnutím zobrazíte celú tému",
     "chatViewRoomUnmuted": "Stlmenie miestnosti zrušené",
     "chatViewSaveToContacts": "Uložiť do kontaktov",
@@ -2685,7 +1016,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 správa naplánovaná na neskoršie odoslanie} other{{count} správ naplánovaných na neskoršie odoslanie}}",
     "chatViewScheduledMessagesTitle": "Naplánované správy",
     "chatViewScrollDownForNewer": "Posuňte nadol pre novšie správy",
-    "chatViewScrollNewLoaded": "● {count} nových · {total} načítaných",
     "chatViewScrollNewOnly": "● nové",
     "chatViewScrollPercent": "▲ {percent} %",
     "chatViewSearchCleared": "Vyhľadávanie vymazané",
@@ -2695,7 +1025,6 @@
     "chatViewSearchMessagesTooltip2": "Hľadať správy",
     "chatViewSearchResultBadge": "Výsledok vyhľadávania",
     "chatViewSearchThisChatTooltip": "Hľadať v tomto chate",
-    "chatViewSearchingLabel": "Hľadá sa",
     "chatViewSearchingLoadedCount": "Hľadá sa v {count} načítaných správach.",
     "chatViewSearchingMatchOf": "Hľadá sa {index} z {total} zhôd",
     "chatViewSelectMessagesTooltip": "Vybrať správy",
@@ -2705,7 +1034,6 @@
     "chatViewSendLaterPickTime": "Odoslať neskôr — vyberte čas",
     "chatViewSendMessageTooltip": "Odoslať správu",
     "chatViewSendMessagesTo": "{count, plural, =1{Odoslať 1 správu do „{name}“?} other{Odoslať {count} správ do „{name}“?}}",
-    "chatViewSendOriginal": "Odoslať originál",
     "chatViewSendingDisabledOffline": "Odosielanie zakázané · offline",
     "chatViewSendingEllipsis": "Odosiela sa…",
     "chatViewSendsAt": "Odošle sa {time}",
@@ -2741,7 +1069,6 @@
     "chatViewShortcutPreviousMention": "Predchádzajúca správa, v ktorej ste spomenutí",
     "chatViewShortcutPreviousUnread": "Predchádzajúca neprečítaná",
     "chatViewShortcutRejoinLeftRoom": "Znova sa pripojiť k opustenej miestnosti",
-    "chatViewShortcutReloadMessages": "Znova načítať správy",
     "chatViewShortcutReplyNewest": "Odpovedať na najnovšiu správu",
     "chatViewShortcutSearchChat": "Hľadať v tomto chate",
     "chatViewShortcutSelectAll": "Vybrať všetky správy",
@@ -2757,8 +1084,6 @@
     "chatViewShowUnencryptedWarningItem": "Zobraziť upozornenie na nešifrovanie",
     "chatViewSlashCommandsHint": "Príkazy s lomkou: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Príkazy s lomkou",
-    "chatViewSomeone": "niekto",
-    "chatViewSpaceChatTooltip": "Toto je vlastný chat priestoru, nie miestnosť člena",
     "chatViewSpacesTooltip": "Priestory",
     "chatViewStartGroupVideoCallTitle": "Začať skupinový videohovor?",
     "chatViewStartVideoCallMessage": "Začať videohovor s členmi miestnosti?",
@@ -2770,18 +1095,14 @@
     "chatViewSyncedJustNow": "Synchronizované práve teraz",
     "chatViewTapToSelectHint": "Klepnutím na správy ich vyberiete. Na akcie použite panel s nástrojmi.",
     "chatViewTapToViewFullTopic": "Klepnutím zobrazíte celú tému",
-    "chatViewTimeSinceNewestTooltip": "Čas od najnovšej správy",
     "chatViewTimestampsAlwaysShown": "Časové značky vždy zobrazené",
     "chatViewTimestampsHiddenUntilTapped": "Časové značky skryté, kým na ne neklepnete",
     "chatViewTombstoneFallback": "Táto miestnosť bola nahradená novou miestnosťou.",
     "chatViewTombstoneTooltip": "Táto miestnosť bola upgradeovaná na novú verziu",
-    "chatViewTopSendersLabel": "{summary} — klepnutím prejdete na najnovšiu správu od najaktívnejšieho odosielateľa",
-    "chatViewTopSendersTooltip": "Najaktívnejší odosielatelia medzi načítanými správami · klepnutím (alebo Ctrl+Shift+Y) prejdete na najnovšiu správu od najaktívnejšieho odosielateľa",
     "chatViewTopicCopied": "Téma skopírovaná",
     "chatViewTopicUpdated": "Téma aktualizovaná",
     "chatViewTryFewerWords": "Skúste menej slov alebo iné slová.",
     "chatViewTypeMessageBelowHint": "Napíšte správu nižšie · Ctrl+F na hľadanie",
-    "chatViewTypeMessageOrCommandHint": "Napíšte správu alebo / pre príkazy",
     "chatViewTypeMessageTooltip": "Napíšte správu",
     "chatViewTypingEllipsis": "Píše…",
     "chatViewTypingIndicator": "{names} píše",
@@ -2797,8 +1118,6 @@
     "chatViewUnmuteItem": "Zrušiť stlmenie",
     "chatViewUnpinned": "Odopnuté",
     "chatViewUnreadCountSuffix": " · {count} neprečítaných",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 neprečítaná správa} other{{count} neprečítaných správ}} --",
-    "chatViewUnreadFlagCleared": "Príznak neprečítaného odstránený",
     "chatViewUnreadMatchesHint": "{unread} z {total} zhôd je neprečítaných · prvá neprečítaná: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Neprečítané správy nižšie",
     "chatViewUnsupportedMessageType": "Nepodporovaný typ správy",
@@ -2812,19 +1131,16 @@
     "chatViewViewPinnedMessagesTooltip": "Zobraziť pripnuté správy (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Zobraziť zdroj",
     "chatViewVoiceNotSupported": "Hlasové nahrávanie nie je na tejto platforme podporované",
-    "cameraNotSupportedOnThisPlatform": "Kamera nie je na tejto platforme podporovaná",
     "cameraCaptureFailed": "Kameru sa nepodarilo otvoriť",
     "chatViewVoicesCount": "{count, plural, =1{1 hlasová správa} other{{count} hlasových správ}}",
     "chatWallpaperTitle": "Tapeta chatu",
     "chatViewTranslateFailedMessage": "Túto správu sa nepodarilo preložiť",
     "chatListMarkAllReadPartialFailure": "Lokálne označené ako prečítané, ale {count} miestností sa nepodarilo aktualizovať na serveri — môžu sa znova zobraziť ako neprečítané",
-    "checkList": "Zoznam úloh",
     "checkingEllipsis": "Kontroluje sa…",
     "choosePhoto": "Vybrať fotku",
     "chooseVideo": "Vybrať video",
     "chooseWallpaperImage": "Vybrať obrázok tapety",
     "clear": "Vymazať",
-    "clearArchive": "Vymazať archív",
     "clearDownloadHistory": "Vymazať históriu sťahovania",
     "clearMediaCacheNow": "Vymazať vyrovnávaciu pamäť médií teraz",
     "clearRecentEmoji": "Vymazať nedávne emotikony",
@@ -2837,7 +1153,6 @@
     "clearSavedStickersTooltip": "Vymazať uložené nálepky",
     "clearSearch": "Vymazať vyhľadávanie",
     "clearedMediaCache": "Vymazaných {size} vyrovnávacej pamäte médií.",
-    "clientWellKnownInformation": "Informácie Client-Well-Known:",
     "colorAmber": "Jantárová",
     "colorBlue": "Modrá",
     "colorCyan": "Azúrová",
@@ -2848,97 +1163,31 @@
     "colorPurple": "Fialová",
     "colorRed": "Červená",
     "colorTeal": "Morská zelená",
-    "commandHint_ban": "Vylúčiť daného používateľa z tejto miestnosti",
-    "commandHint_clearcache": "Vymazať vyrovnávaciu pamäť",
-    "commandHint_create": "Vytvoriť prázdny skupinový chat\nPoužite --no-encryption na vypnutie šifrovania",
-    "commandHint_cuddle": "Odoslať pomaznanie",
-    "commandHint_discardsession": "Zahodiť reláciu",
-    "commandHint_dm": "Začať priamy chat\nPoužite --no-encryption na vypnutie šifrovania",
-    "commandHint_googly": "Odoslať vytreštené oči",
-    "commandHint_html": "Odoslať text formátovaný ako HTML",
-    "commandHint_hug": "Odoslať objatie",
-    "commandHint_ignore": "Ignorovať dané Matrix ID",
-    "commandHint_invite": "Pozvať daného používateľa do tejto miestnosti",
-    "commandHint_join": "Pripojiť sa k danej miestnosti",
-    "commandHint_kick": "Odstrániť daného používateľa z tejto miestnosti",
     "commandHint_leave": "Opustiť túto miestnosť",
-    "commandHint_logout": "Odhlásiť toto zariadenie",
-    "commandHint_logoutall": "Odhlásiť všetky aktívne zariadenia",
-    "commandHint_markasdm": "Označiť ako miestnosť priamej správy pre dané Matrix ID",
-    "commandHint_markasgroup": "Označiť ako skupinu",
-    "commandHint_me": "Opíšte sa",
-    "commandHint_myroomavatar": "Nastaviť svoj obrázok pre túto miestnosť (podľa mxc-uri)",
-    "commandHint_myroomnick": "Nastaviť svoje zobrazované meno pre túto miestnosť",
-    "commandHint_op": "Nastaviť úroveň oprávnení daného používateľa (predvolene: 50)",
-    "commandHint_plain": "Odoslať neformátovaný text",
-    "commandHint_react": "Odoslať odpoveď ako reakciu",
-    "commandHint_roomupgrade": "Upgradeovať túto miestnosť na danú verziu",
-    "commandHint_send": "Odoslať text",
-    "commandHint_sendraw": "Odoslať surový JSON",
-    "commandHint_unban": "Zrušiť vylúčenie daného používateľa z tejto miestnosti",
-    "commandHint_unignore": "Zrušiť ignorovanie daného Matrix ID",
-    "commandInvalid": "Neplatný príkaz",
-    "commandMissing": "{command} nie je príkaz.",
     "compactModeLabel": "Kompaktný režim",
-    "completedKeyVerification": "{sender} dokončili overenie kľúčov",
     "compress": "Komprimovať",
-    "configureChat": "Nastaviť chat",
-    "confirmEventUnpin": "Naozaj chcete túto udalosť natrvalo odopnúť?",
-    "confirmMatrixId": "Na odstránenie svojho účtu, prosím, potvrďte svoje Matrix ID.",
-    "contactServerAdmin": "Kontaktovať administrátora servera",
-    "contactServerSecurity": "Kontaktovať bezpečnostné oddelenie servera",
-    "contentHasBeenReported": "Obsah bol nahlásený administrátorom servera",
-    "contentNotificationSettings": "Nastavenia upozornení na obsah",
     "continueText": "Pokračovať",
-    "copyToClipboard": "Kopírovať do schránky",
-    "couldNotBeSent": "Nepodarilo sa odoslať",
     "couldNotPrepareStoryRoom": "Vašu miestnosť pre príbehy sa nepodarilo pripraviť",
     "couldNotReadSelectedFile": "Vybratý súbor sa nepodarilo prečítať",
-    "countChats": "{chats} chatov",
-    "countFiles": "{count} súborov",
-    "countInvited": "{count} pozvaných",
     "countReplies": "{count, plural, =1{Jedna odpoveď} other{{count} odpovedí}}",
-    "countUnverifiedDevices": "{count} neoverených zariadení v chate.",
     "countVotes": "{count, plural, =1{Jeden hlas} other{{count} hlasov}}",
-    "createGroup": "Vytvoriť skupinu",
-    "createGroupAndInviteUsers": "Vytvoriť skupinu a pozvať používateľov",
-    "createNewAccount": "Vytvoriť nový účet",
-    "createNewAddress": "Vytvoriť novú adresu",
-    "createNewChat": "Vytvoriť nový chat",
     "createNewRoomInSpaceTooltip": "Vytvoriť novú miestnosť v tomto priestore",
     "createNewSpace": "Nový priestor",
-    "createNewTag": "Vytvoriť nový štítok",
-    "createSticker": "Vytvoriť nálepku alebo emotikonu",
     "createSubSpaceTooltip": "Vytvoriť podpriestor",
     "crop": "Orezať",
-    "crossVerifiedDevices": "Krížovo overené zariadenia",
-    "crossVerifiedDevicesIfEnabled": "Krížovo overené zariadenia, ak je zapnuté",
-    "cuddleContent": "{senderName} vás maznajú",
     "custom": "Vlastné",
-    "customEmojisAndStickers": "Vlastné emotikony a nálepky",
-    "customEmojisAndStickersBody": "Pridajte alebo zdieľajte vlastné emotikony či nálepky, ktoré možno použiť v ktoromkoľvek chate.",
     "customImageSet": "Nastavený vlastný obrázok",
-    "customReaction": "Vlastná reakcia",
     "darkModeUsesLessLightExplanation": "Tmavý režim vyžaruje menej svetla a šetrí batériu.",
-    "databaseMigrationBody": "Počkajte, prosím. Môže to chvíľu trvať.",
-    "databaseMigrationTitle": "Databáza sa optimalizuje",
-    "deactivateAccountWarning": "Toto deaktivuje váš používateľský účet. Tento krok sa nedá vrátiť späť! Naozaj chcete pokračovať?",
     "decline": "Odmietnuť",
-    "declineInvitation": "Odmietnuť pozvánku",
     "decryptedAttachmentsOnThisDevice": "{size} dešifrovaných príloh na tomto zariadení",
-    "defaultPermissionLevel": "Predvolená úroveň oprávnení pre nových používateľov",
-    "dehydrate": "Exportovať reláciu a vymazať zariadenie",
-    "dehydrateWarning": "Túto akciu nie je možné vrátiť späť. Uistite sa, že zálohovací súbor bezpečne uložíte.",
     "deleteAccount": "Odstrániť účet",
     "deleteFromPack": "Odstrániť z balíčka",
     "deletePackMessage": "Toto odstráni „{name}“ a jeho nálepky z tohto zariadenia.",
     "deletePackTitle": "Odstrániť balíček?",
     "deletePackTooltip": "Odstrániť balíček",
-    "deletePushRuleCanNotBeUndone": "Ak odstránite toto nastavenie upozornení, nedá sa to vrátiť späť.",
     "deleteThisEmojiMessage": "Toto ho odstráni z balíčka pre všetkých v miestnosti. Pri budúcich synchronizáciách sa znova neobjaví.",
     "deleteThisEmojiTitle": "Odstrániť túto emotikonu?",
     "desktopSettings": "Nastavenia počítača",
-    "deviceIdentityKey": "Identifikačný kľúč zariadenia",
     "devicesAcceptVerificationLabel": "Prijať overenie",
     "devicesAccessTokenCopiedMessage": "Prístupový token skopírovaný",
     "devicesAccessTokenUnavailable": "Prístupový token nie je k dispozícii",
@@ -3082,53 +1331,29 @@
     "devicesWhyVerifyExplanation": "Overenie zariadení dokazuje, že patria vám. Overené zariadenia môžu dešifrovať vaše šifrované správy; neoverené môžu byť útočník.",
     "devicesWhyVerifyTitle": "Prečo overiť?",
     "devicesYourAccessTokenTitle": "Váš prístupový token",
-    "directChats": "Priame chaty",
     "disableAppLock": "Vypnúť zámok aplikácie",
-    "disableAppLockAreYouSure": "Naozaj chcete vypnúť zámok aplikácie?",
-    "disableBiometrics": "Vypnúť biometrické overenie",
-    "disableEncryptionWarning": "Z bezpečnostných dôvodov nemôžete v chate, kde bolo šifrovanie predtým zapnuté, vypnúť šifrovanie.",
-    "discardEdits": "Máte neuložené zmeny. Zahodiť vaše úpravy?",
     "discardEditsAndSendOriginal": "Zahodiť úpravy a odoslať originál",
     "discover": "Objaviť",
-    "displayNavigationRail": "Zobraziť navigačný panel na mobile",
-    "doNotShowAgain": "Nezobrazovať znova",
-    "doesNotSeemToBeAValidHomeserver": "Toto nevyzerá ako kompatibilný server. Nesprávna adresa URL?",
     "done": "Hotovo",
     "downloadHistoryEmptyExplanation": "Súbory, ktoré uložíte z chatov (obrázky, videá, dokumenty), sa zobrazia tu, aby ste ich neskôr mohli nájsť a znova otvoriť.",
     "downloadingUsesYourDataConnection": "Sťahovanie využíva vaše dátové pripojenie.",
     "downloads": "Stiahnuté súbory",
     "draw": "Kresliť",
     "edit": "Upraviť",
-    "editBlockedServers": "Upraviť blokované servery",
-    "editBundlesForAccount": "Upraviť balíky pre tento účet",
     "editImage": "Upraviť obrázok",
-    "editRoomAliases": "Upraviť aliasy miestnosti",
-    "editRoomAvatar": "Upraviť avatar miestnosti",
     "edited": "(upravené)",
     "emojiDeletedFromPack": "Emotikona odstránená z balíčka",
     "emojis": "Emotikony",
-    "emoteKeyboardNoRecents": "Nedávno použité emotikony sa zobrazia tu...",
-    "enableBiometrics": "Zapnúť biometrické overenie",
-    "enableEmotesGlobally": "Zapnúť balíček emotikonov globálne",
     "enableEncryption": "Zapnúť šifrovanie",
     "enableStoriesInSettingsToPost": "Ak chcete uverejniť príbeh, zapnite si Príbehy v Nastaveniach.",
-    "encryptThisChat": "Šifrovať tento chat",
     "encrypted": "Šifrované",
     "encryptedMessage": "Šifrovaná správa",
     "encrypting": "Šifruje sa",
-    "endPoll": "Ukončiť anketu",
-    "endedTheCall": "{senderName} ukončili hovor",
-    "enterAnEmailAddress": "Zadajte e-mailovú adresu",
-    "enterNewChat": "Vstúpiť do nového chatu",
-    "eraser": "Guma",
-    "errorObtainingLocation": "Chyba pri získavaní polohy: {error}",
     "errorWithMessage": "Chyba: {error}",
     "excludeAll": "Vylúčiť všetkých",
     "excludeBridgedAccountTooltip": "Vylúčiť premostený účet",
     "excludeBridgedAccountsMessage": "{count, plural, =1{Odstrániť 1 premostený/botový účet zo zoznamu divákov vášho príbehu? Toto mu okamžite odoberie prístup.} other{Odstrániť {count} premostených/botových účtov zo zoznamu divákov vášho príbehu? Toto im okamžite odoberie prístup.}}",
     "excludeBridgedAccountsTitle": "Vylúčiť premostené účty",
-    "experimentalVideoCalls": "Experimentálne videohovory",
-    "exportEmotePack": "Exportovať balíček emotikonov ako .zip",
     "exportFailedMessage": "Export zlyhal: {error}",
     "exportThemeToFile": "Exportovať motív do súboru",
     "failedToAddViewer": "Diváka sa nepodarilo pridať",
@@ -3140,9 +1365,6 @@
     "failedToPostStory": "Príbeh sa nepodarilo uverejniť",
     "failedToRemoveViewer": "Diváka sa nepodarilo odstrániť",
     "failedToSetWallpaper": "Tapetu sa nepodarilo nastaviť: {error}",
-    "federationBaseUrl": "Základná URL adresa federácie",
-    "fileHasBeenSavedAt": "Súbor bol uložený na {path}",
-    "fileIsTooBigForServer": "Nemožno odoslať! Server podporuje prílohy iba do veľkosti {max}.",
     "fileNoLongerExistsAtSavedLocation": "Súbor už na uloženom mieste neexistuje",
     "files": "Súbory",
     "filterBlackAndWhite": "Čiernobiely",
@@ -3158,29 +1380,10 @@
     "fontSizeAffectsReadability": "Veľkosť písma ovplyvňuje čitateľnosť na menších obrazovkách.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Náhľad veľkosti písma zobrazuje správy.",
-    "foregroundServiceRunning": "Toto upozornenie sa zobrazuje, keď beží popredná služba.",
-    "formattedMessages": "Formátované správy",
-    "formattedMessagesDescription": "Zobraziť bohatý obsah správ, napríklad tučný text, pomocou markdownu.",
-    "forwardCountMessages": "Preposlať {count, plural, =1{jednu správu} other{{count} správ}}?",
     "gallery": "Galéria",
-    "generalNotificationSettings": "Všeobecné nastavenia upozornení",
-    "generatingThumbnail": "Vytvára sa náhľad",
-    "globalChatId": "Globálne ID chatu",
-    "goToSpace": "Prejsť do priestoru: {space}",
-    "googlyEyesContent": "{senderName} vám posiela vytreštené oči",
-    "groupCanBeFoundViaSearch": "Skupinu možno nájsť vyhľadávaním",
-    "groupName": "Názov skupiny",
     "groups": "Skupiny",
-    "hasKnocked": "🚪 {user} zaklopali",
-    "hideInvalidOrUnknownMessageFormats": "Skryť neplatné alebo neznáme formáty správ",
-    "hideRedactedMessages": "Skryť redigované správy",
-    "hideRedactedMessagesBody": "Ak niekto správu zredaguje, táto správa už v chate nebude viditeľná.",
-    "hideRoomsInSpaces": "Skryť miestnosti, ktoré sú v priestore",
     "highlightColorTooltip": "Zvýrazňovacia farba",
-    "hugContent": "{senderName} vás objímajú",
     "hydrate": "Obnoviť zo zálohovacieho súboru",
-    "iHaveClickedOnLink": "Kliknúl som na odkaz",
-    "identityServer": "Server totožnosti:",
     "imagePreviewCopyUrl": "Kopírovať URL adresu",
     "imagePreviewFailedToLoad": "Obrázok sa nepodarilo načítať",
     "imagePreviewFailedToSave": "Obrázok sa nepodarilo uložiť: {error}",
@@ -3193,11 +1396,9 @@
     "imagesLoadAsThumbnails": "Obrázky sa načítavajú ako náhľady.",
     "imagesLoadAsThumbnailsForSpeed": "Obrázky sa kvôli rýchlosti načítavajú ako náhľady.",
     "imagesLoadInFullWhenMessagesArrive": "Obrázky sa načítajú v plnej veľkosti pri doručení správ.",
-    "importEmojis": "Importovať emotikony",
     "importFailedLabel": "Import zlyhal",
     "importFailedMessage": "Import zlyhal: {error}",
     "importFromZip": "Importovať zo zipu",
-    "importFromZipFile": "Importovať zo súboru .zip",
     "importStickerPackTooltip": "Importovať balíček nálepiek (.zip)",
     "importThemeFromFile": "Importovať motív zo súboru",
     "importZipHint": "Importujte .zip so súbormi PNG/WebP ako balíček nálepiek.",
@@ -3205,41 +1406,22 @@
     "importedPackCount": "Importovaný balíček ({count})",
     "importedStickersIntoPack": "Do balíčka „{packName}“ importovaných {count} nálepiek",
     "importingStickerPackEllipsis": "Importuje sa balíček nálepiek...",
-    "incomingMessages": "Prichádzajúce správy",
-    "initAppError": "Pri spúšťaní aplikácie sa vyskytla chyba",
-    "interactiveVerification": "Interaktívne overenie",
-    "interactiveVerificationDescription": "Ak ste vedľa seba alebo komunikujete cez bezpečný kanál, môžete overiť všetky zariadenia naraz porovnaním bezpečnostného čísla alebo emotikonov.",
-    "invalidInput": "Neplatný vstup!",
-    "invalidServerName": "Neplatný názov servera",
-    "invalidUrl": "Neplatná adresa URL",
     "invite": "Pozvať",
-    "inviteGroupChat": "📨 Pozvánka do skupinového chatu",
-    "inviteOtherUsers": "Pozvať ďalších používateľov do tohto chatu",
-    "isReadyForKeyVerification": "{sender} sú pripravení na overenie kľúčov",
-    "italicText": "Kurzíva",
     "join": "Pripojiť sa",
     "joinAllTooltip": "Pripojiť sa ku všetkým",
     "joinFailedMessage": "Pripojenie zlyhalo: {error} — táto miestnosť môže byť obmedzená iba pre členov priestoru.",
-    "joinSpace": "Pripojiť sa k priestoru",
     "joinToChat": "Pripojiť sa k chatu",
     "joined": "Pripojený",
     "joinedSomeRoomsFailedMessage": "Pripojenie k {joined} z {total} miestností — niektoré zlyhali",
     "joiningRoomsProgress": "Pripája sa k {count} miestnostiam...",
     "jump": "Prejsť",
-    "jumpToLastReadMessage": "Prejsť na poslednú prečítanú správu",
-    "kickUserDescription": "Používateľ je z chatu vykopnutý, ale nie je vylúčený. Vo verejných chatoch sa môže kedykoľvek znova pripojiť.",
     "knock": "Zaklopať",
     "knocking": "Klope sa",
-    "knownSince": "Známy od: {date}",
-    "learnMore": "Zistiť viac",
-    "leaveEmptyToClearStatus": "Ponechajte prázdne na vymazanie svojho stavu.",
     "lessMotionInUI": "Menej pohybu v rozhraní",
     "link": "Odkaz",
     "loadImagesAutomaticallyTooltip": "Načítať obrázky automaticky",
     "loadThemeFromJsonTooltip": "Načítať motív zo súboru .json",
     "loadingMessages": "Načítavajú sa správy...",
-    "locationDisabledNotice": "Služby polohy sú vypnuté. Ak chcete zdieľať svoju polohu, zapnite ich, prosím.",
-    "locationPermissionDeniedNotice": "Oprávnenie na polohu bolo zamietnuté. Ak chcete zdieľať svoju polohu, udeľte ho, prosím.",
     "loginAccessTokenLabel": "Prístupový token",
     "loginAdditionalVerificationDescription": "Tento server vyžaduje ďalší krok ({stage}), pre ktorý BareChat nemá vstavaný formulár. Dokončite ho vo svojom prehliadači a potom sa vráťte a klepnite na Pokračovať.",
     "loginAdditionalVerificationTitle": "Vyžaduje sa dodatočné overenie",
@@ -3247,10 +1429,7 @@
     "loginAlreadyHaveAccount": "Už máte účet? Prihlásiť sa",
     "loginAppBarTitle": "Prihlásenie do BareChatu",
     "loginAppTooltip": "BareChat — chatovacia aplikácia pre Matrix",
-    "loginAskServerAdmin": "Zabudli ste heslo? Opýtajte sa administrátora vášho servera.",
-    "loginCapsLockWarning": "Pred prihlásením skontrolujte, či je vypnutý Caps Lock.",
     "loginCheckEmailForResetLink": "Skontrolujte svoj e-mail, či neobsahuje odkaz na obnovenie, a potom sa sem vráťte.",
-    "loginCheckInboxResetLink": "Ak ste sa zaregistrovali cez e-mail, skontrolujte si schránku, či neobsahuje odkaz na obnovenie.",
     "loginCheckInboxVerifyLink": "Skontrolujte si schránku a kliknite na overovací odkaz, potom klepnite na Registrovať.",
     "loginChooseASessionFile": "Vyberte súbor relácie",
     "loginChooseSessionFile": "Vybrať súbor relácie",
@@ -3258,7 +1437,6 @@
     "loginCountryExampleHint": "SK",
     "loginCountryLabel": "Krajina",
     "loginCreateAccountButton": "Vytvoriť účet",
-    "loginDataStaysOnHomeserver": "Vaše dáta zostávajú na vašom serveri.",
     "loginDeviceIdOptionalLabel": "ID zariadenia (voliteľné)",
     "loginDismissErrorTooltip": "Zavrieť chybu",
     "loginDisplayNameHint": "napr. Ján Novák",
@@ -3281,13 +1459,9 @@
     "loginForgotPasswordTitle": "Zabudli ste heslo?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Server",
-    "loginHomeserverHostsAccount": "Váš server hostí váš účet — je to váš server Matrix.",
     "loginImportButton": "Importovať",
     "loginImportSessionFile": "Importovať súbor relácie",
-    "loginKeepSessionTooltip": "Ponechať vašu reláciu na tomto zariadení",
     "loginMatrixIdHint": "@pouzivatel:server",
-    "loginMatrixIdTooltip": "Vaše Matrix ID, napr. @alica:server",
-    "loginNewToMatrix": "Ste v Matrixe nový? Najprv sa zaregistrujte na svojom serveri.",
     "loginNoAccountRegister": "Nemáte účet? Registrovať sa",
     "loginNoLocalStoragePath": "Nie je k dispozícii žiadna cesta k lokálnemu úložisku",
     "loginOpenInBrowser": "Otvoriť v prehliadači",
@@ -3297,16 +1471,12 @@
     "loginPasswordResetHelpTooltip": "Pomoc s obnovením hesla",
     "loginPasswordResetSuccess": "Heslo obnovené. Prihláste sa svojím novým heslom.",
     "loginPasswordSentTooltip": "Vaše heslo sa odosiela iba vášmu serveru",
-    "loginPasswordStaysDevice": "Vaše heslo zostáva na tomto zariadení — pre pohodlie použite správcu hesiel.",
     "loginPasswordsDontMatch": "Heslá sa nezhodujú",
     "loginPhoneNumberLabel": "Telefónne číslo",
     "loginPhoneSignupLabel": "Zaregistrovať sa pomocou telefónneho čísla namiesto používateľského mena",
-    "loginPressEnterToSignIn": "Stlačením Enter sa prihlásite.",
     "loginRegisterUnsupportedStage": "Tento server na registráciu vyžaduje viac informácií, než BareChat zatiaľ podporuje.",
-    "loginRegistrationMayBeDisabled": "Registrácia môže byť na niektorých serveroch vypnutá.",
     "loginRegistrationTokenLabel": "Registračný token (ak ho váš server vyžaduje)",
     "loginRegistrationTokenRequired": "Tento server vyžaduje registračný token — zadajte ho vyššie a skúste to znova.",
-    "loginRememberLastServer": "Pamätáme si posledný server, ktorý ste použili",
     "loginRequestSmsCodeAboveRetry": "Vyžiadajte si vyššie overovací kód SMS a skúste to znova.",
     "loginRequestSmsCodeFirst": "Najprv si vyžiadajte a zadajte overovací kód SMS",
     "loginResendCode": "Odoslať kód znova",
@@ -3314,13 +1484,10 @@
     "loginRestoreSessionTooltip": "Obnoviť reláciu exportovanú z iného zariadenia",
     "loginSendResetEmail": "Odoslať e-mail na obnovenie",
     "loginSendVerificationCode": "Odoslať overovací kód",
-    "loginServerAddressHint": "Adresa servera je zvyčajne doména, napríklad matrix.org.",
     "loginServerAddressTooltip": "Adresa vášho servera Matrix",
     "loginServerErrorHint": "Skontrolujte adresu servera a svoje heslo. Problémy s pripojením sú zvyčajne dočasné.",
-    "loginServerLabel": "Server",
     "loginServerNeedsScheme": "Toto vyzerá ako surová adresa, nie názov servera. Pridajte http:// alebo https://, aby ste určili, ktorý myslíte — BareChat nebude hádať, keďže nesprávny odhad by mohol znamenať tiché nezabezpečené pripojenie.",
     "loginSessionTokenAvailableHint": "Ak to váš server podporuje, môžete sa prihlásiť aj pomocou tokenu relácie.",
-    "loginSessionTokenStored": "Prihlásenie uloží token relácie na tomto zariadení.",
     "loginSetNewPassword": "Nastaviť nové heslo",
     "loginSignInAccountTooltip": "Prihlásiť sa do svojho účtu",
     "loginSignInToBareChat": "Prihlásiť sa do BareChatu",
@@ -3328,13 +1495,8 @@
     "loginSignInWithSsoHost": "Prihlásiť sa cez SSO ({host})",
     "loginSignInWithSsoTooltip": "Prihlásiť sa cez SSO",
     "loginSsoOpensInBrowser": "SSO sa otvorí vo vašom prehliadači na overenie totožnosti.",
-    "loginStaySignedIn": "Zostať prihlásený",
-    "loginStaySignedInKeepsSession": "Zostať prihlásený zachová vašu reláciu, aby ste sa nemuseli znova prihlasovať.",
-    "loginTagline": "Funguje s akýmkoľvek účtom Matrix, bezpečne prihláseným.",
-    "loginTapServerToFill": "Klepnutím na server ho vyplníte.",
     "loginUserIdLabel": "ID používateľa",
     "loginUsernameFieldLabel": "Používateľské meno",
-    "loginUsernameIsMatrixId": "Vaše používateľské meno je vaše Matrix ID.",
     "loginUsernameNoSpaces": "Používateľské meno nemôže obsahovať medzery",
     "loginVerificationCodeLabel": "Overovací kód",
     "loginVerificationNotCompleted": "Overenie nebolo dokončené.",
@@ -3342,21 +1504,14 @@
     "loginVerifyEmailAboveRetry": "Zadajte a overte svoj e-mail vyššie a skúste to znova.",
     "loginVerifyEmailButton": "Overiť e-mail",
     "loginVerifyingServer": "Overuje sa server…",
-    "loginWelcomeTooltip": "Vitajte v BareChate",
-    "loginWithMatrixId": "Prihlásiť sa pomocou Matrix ID",
     "logs": "Záznamy",
     "longPressSavedToRemove": "Dlhým podržaním na uloženej nálepke ju odstránite",
-    "longPressToRecordVoiceMessage": "Dlhým podržaním nahráte hlasovú správu.",
     "makeAdmin": "Urobiť administrátorom",
-    "makeAdminDescription": "Keď tohto používateľa urobíte administrátorom, možno to nebudete môcť vrátiť späť, keďže potom bude mať rovnaké oprávnenia ako vy.",
     "makeModerator": "Urobiť moderátorom",
-    "manageAccount": "Spravovať účet",
     "manageImportedPacksTooltip": "Spravovať importované balíčky",
     "manageStickerPacksTitle": "Spravovať balíčky nálepiek",
     "markAsRead": "Označiť ako prečítané",
     "markAsSuggestedTooltip": "Označiť ako odporúčané",
-    "markAsUnread": "Označiť ako neprečítané",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "Médiá a zobrazenie",
     "mediaCache": "Vyrovnávacia pamäť médií",
     "mediaCacheKeptUnder400MB": "Automaticky udržiavaná pod 400 MB — najprv sa odstraňujú najdávnejšie otvorené prílohy.",
@@ -3419,137 +1574,54 @@
     "memberListUserIdCopied": "ID používateľa skopírované",
     "memberListVerifyDevices": "Overiť zariadenia",
     "mention": "Spomenúť",
-    "messageCanOnlyBeReadByUser": "Vaša správa je end-to-end šifrovaná a môže si ju prečítať iba tento používateľ:",
-    "messageCanOnlyBeReadByUsers": "Vaša správa je end-to-end šifrovaná a môžu si ju prečítať iba títo používatelia:",
     "messageFontSize": "Veľkosť písma správ",
     "messageFontSizeInPixelsTooltip": "Veľkosť písma správ v pixeloch",
     "messageInfo": "Informácie o správe",
-    "messageNotDecryptable": "Správu nemožno dešifrovať",
     "messagePreviewLines": "Riadky náhľadu správy",
     "messages": "Správy",
-    "messagesStyle": "Správy:",
     "mirror": "Zrkadliť",
-    "moderatorLevel": "{level} - Moderátor",
     "more": "Viac",
-    "moreEvents": "Ďalšie udalosti",
     "mute": "Stlmiť",
     "name": "Meno",
     "nameThisStickerPack": "Pomenujte tento balíček nálepiek",
-    "newChat": "Nový chat",
-    "newChatRequest": "📩 Nová žiadosť o chat",
-    "newPassphrase": "Nová prístupová fráza",
-    "newPassphraseDescription": "BareChat používa end-to-end šifrovanie. Aby ste neprišli o svoje správy, zvoľte, prosím, silnú prístupovú frázu na zabezpečenie svojej kryptografickej identity a zálohy šifrovaných správ.",
     "newPassword": "Nové heslo",
-    "newSpaceDescription": "Priestory vám umožňujú zlúčiť vaše chaty a budovať súkromné alebo verejné komunity.",
-    "newStickerPack": "Nový balíček nálepiek",
     "newStory": "Nový príbeh",
     "next": "Ďalej",
     "no": "Nie",
     "noAppAvailableToOpenFile": "Nie je k dispozícii žiadna aplikácia na otvorenie tohto súboru",
-    "noBackupWarning": "Upozornenie! Bez zapnutia zálohy chatu prídete o prístup k svojim šifrovaným správam. Pred odhlásením sa dôrazne odporúča najprv zapnúť zálohu chatu.",
-    "noChatDescriptionYet": "Zatiaľ nebol vytvorený žiadny popis chatu.",
-    "noChatsFoundHere": "Zatiaľ tu nie sú žiadne chaty. Začnite nový chat s niekým pomocou tlačidla nižšie. ⤵️",
-    "noConnectionToTheServer": "Žiadne pripojenie k serveru",
-    "noContactInformationProvided": "Server neposkytuje žiadne platné kontaktné informácie",
-    "noCurve25519KeyFound": "Nenašiel sa žiadny kľúč curve25519",
-    "noDatabaseEncryption": "Šifrovanie databázy nie je na tejto platforme podporované",
-    "noEncryptionForPublicRooms": "Šifrovanie môžete zapnúť, iba keď miestnosť už nie je verejne prístupná.",
     "noImportableFilesFound": "Nenašli sa žiadne importovateľné súbory",
     "noImportedPacksYet": "Zatiaľ žiadne importované balíčky.",
-    "noKeyForThisMessage": "Toto sa môže stať, ak bola správa odoslaná predtým, ako ste sa na tomto zariadení prihlásili do svojho účtu.\n\nJe tiež možné, že odosielateľ zablokoval vaše zariadenie alebo nastal problém s internetovým pripojením.\n\nDokážete si prečítať správu na inej relácii? Potom z nej môžete správu preniesť! Prejdite do Nastavenia > Zariadenia a uistite sa, že vaše zariadenia sú navzájom overené. Keď túto miestnosť nabudúce otvoríte a obe relácie budú v popredí, kľúče sa prenesú automaticky.\n\nNechcete prísť o kľúče pri odhlásení alebo výmene zariadenia? Uistite sa, že máte v nastaveniach zapnutú zálohu chatu.",
-    "noKeysTransmitted": "Neboli prenesené žiadne kľúče. Skúste to, prosím, znova.",
-    "noMatrixServer": "{server1} nie je server Matrix, použiť namiesto neho {server2}?",
     "noMessagesYet": "Zatiaľ žiadne správy",
-    "noMoreChatsFound": "Nenašli sa žiadne ďalšie chaty...",
-    "noMoreResultsFound": "Nenašli sa žiadne ďalšie výsledky",
-    "noOneCanJoin": "Nikto sa nemôže pripojiť",
     "noOneCanSeeYourStoryYet": "Zatiaľ nikto nevidí váš príbeh. Nižšie pridajte diváka.",
-    "noOtherDevicesFound": "Nenašli sa žiadne ďalšie zariadenia",
     "noOtherRoomsAvailableToAdd": "Nie sú k dispozícii žiadne ďalšie miestnosti na pridanie",
-    "noPasswordRecoveryDescription": "Zatiaľ ste nepridali spôsob obnovenia hesla.",
     "noProviderSelectedAutoPicked": "Nič nie je vybraté — pri ďalšom prihlásení sa vyberie automaticky",
     "noRoomsMatch": "Žiadne miestnosti sa nezhodujú",
     "noStickerPacksYet": "Zatiaľ žiadne balíčky nálepiek",
     "noStickersFound": "Nenašli sa žiadne nálepky",
     "noStickersYetHint": "Zatiaľ žiadne nálepky — importujte balíček nálepiek alebo použite výber emotikonov.",
     "noUnifiedPushProviderFound": "Na tomto zariadení sa nenašiel žiadny poskytovateľ UnifiedPush (napr. ntfy, Gotify).",
-    "noUserKeyFound": "Nenašiel sa žiadny používateľský kľúč",
-    "noUsersFoundWithQuery": "Bohužiaľ, s „{query}“ sa nenašiel žiadny používateľ. Skontrolujte, prosím, či ste sa nepreklepli.",
     "noWallpaperUsingBackgroundTint": "Žiadna tapeta — používa sa odtieň pozadia vyššie",
     "notAValidThemeFile": "Toto nie je platný súbor motívu BareChat: {message}",
-    "notAnImage": "Toto nie je obrázkový súbor.",
     "notJoined": "Nepripojený",
-    "notSupportedOnThisDevice": "Na tomto zariadení nie je podporované",
-    "nothingFound": "Nič sa nenašlo...",
-    "noticeChatBackupDeviceVerification": "Poznámka: Keď pripojíte všetky svoje zariadenia k zálohe chatu, automaticky sa overia.",
     "notificationRuleCall": "Hovor",
-    "notificationRuleCallDescription": "Upozorní používateľa na hovory.",
-    "notificationRuleContainsDisplayName": "Obsahuje zobrazované meno",
-    "notificationRuleContainsDisplayNameDescription": "Upozorní používateľa, keď správa obsahuje jeho zobrazované meno.",
-    "notificationRuleContainsUserName": "Obsahuje používateľské meno",
-    "notificationRuleContainsUserNameDescription": "Upozorní používateľa, keď správa obsahuje jeho používateľské meno.",
-    "notificationRuleEncryptedDescription": "Upozorní používateľa na správy v šifrovaných miestnostiach.",
-    "notificationRuleEncryptedRoomOneToOne": "Šifrovaná miestnosť jeden na jedného",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Upozorní používateľa na správy v šifrovaných miestnostiach jeden na jedného.",
-    "notificationRuleInviteForMe": "Pozvánka pre mňa",
-    "notificationRuleInviteForMeDescription": "Upozorní používateľa, keď je pozvaný do miestnosti.",
-    "notificationRuleIsRoomMention": "Spomenutie miestnosti",
-    "notificationRuleIsRoomMentionDescription": "Upozorní používateľa, keď dôjde k spomenutiu miestnosti.",
-    "notificationRuleIsUserMention": "Spomenutie používateľa",
-    "notificationRuleIsUserMentionDescription": "Upozorní používateľa, keď je priamo spomenutý v správe.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Upozorní používateľa na udalosti widgetu Jitsi.",
-    "notificationRuleMaster": "Stlmiť všetky upozornenia",
-    "notificationRuleMasterDescription": "Prepíše všetky ostatné pravidlá a vypne všetky upozornenia.",
-    "notificationRuleMemberEvent": "Udalosť členstva",
-    "notificationRuleMemberEventDescription": "Potláča upozornenia na udalosti členstva.",
-    "notificationRuleMessage": "Správa",
-    "notificationRuleMessageDescription": "Upozorní používateľa na bežné správy.",
-    "notificationRuleReaction": "Reakcia",
-    "notificationRuleReactionDescription": "Potláča upozornenia na reakcie.",
-    "notificationRuleRoomOneToOne": "Miestnosť jeden na jedného",
-    "notificationRuleRoomOneToOneDescription": "Upozorní používateľa na správy v miestnostiach jeden na jedného.",
-    "notificationRuleRoomServerAcl": "Zoznam prístupu servera miestnosti (ACL)",
-    "notificationRuleRoomServerAclDescription": "Potláča upozornenia na zoznamy riadenia prístupu servera miestnosti (ACL).",
-    "notificationRuleRoomnotif": "Upozornenie miestnosti",
-    "notificationRuleRoomnotifDescription": "Upozorní používateľa, keď správa obsahuje „@room“.",
-    "notificationRuleServerAcl": "Potlačiť udalosti ACL servera",
-    "notificationRuleServerAclDescription": "Potláča upozornenia na udalosti ACL servera.",
-    "notificationRuleSuppressEdits": "Potlačiť úpravy",
-    "notificationRuleSuppressEditsDescription": "Potláča upozornenia na upravené správy.",
-    "notificationRuleSuppressNotices": "Potlačiť automatizované správy",
-    "notificationRuleSuppressNoticesDescription": "Potláča upozornenia od automatizovaných klientov, ako sú boti.",
-    "notificationRuleTombstone": "Zrušenie miestnosti",
-    "notificationRuleTombstoneDescription": "Upozorní používateľa na správy o deaktivácii miestnosti.",
     "notificationSound": "Zvuk upozornenia",
     "notificationSoundChime": "Zvonček",
     "notificationSoundDefault": "Predvolený",
     "notificationSoundDescription": "Predvolený zvuk pre celú aplikáciu — miestnosti ho môžu prepísať",
     "notificationSoundSilent": "Tichý",
     "notifications": "Upozornenia",
-    "numUsersTyping": "{count} používateľov píše…",
-    "obtainingLocation": "Získava sa poloha…",
     "oledDarkMode": "Tmavý režim OLED",
     "oledDarkModeDescription": "Skutočne čierne pozadie",
     "oledDarkPureBlack": "Tmavý OLED (čistá čierna)",
     "oledUsesPureBlackExplanation": "Používa čistú čiernu na šetrenie batérie na obrazovkách OLED.",
-    "oneClientLoggedOut": "Jeden z vašich klientov bol odhlásený",
-    "oneOfYourDevicesIsNotVerified": "Jedno z vašich zariadení nie je overené",
     "onlyModsCanManageSpaceRooms": "Iba moderátori/administrátori priestoru tu môžu pridávať, odstraňovať alebo navrhovať miestnosti.",
-    "oopsPushError": "Ups! Bohužiaľ, pri nastavovaní push upozornení nastala chyba.",
     "opacity": "Nepriehľadnosť:",
     "open": "Otvoriť",
     "openFile": "Otvoriť súbor",
-    "openGallery": "Otvoriť galériu",
     "openInMaps": "Otvoriť v mapách",
-    "openLinkInBrowser": "Otvoriť odkaz v prehliadači",
     "openThisRoom": "Otvoriť túto miestnosť",
     "openThisSubSpace": "Otvoriť tento podpriestor",
-    "optionalMessage": "(Voliteľné) správa...",
-    "optionalRedactReason": "(Voliteľné) Dôvod redigovania tejto správy...",
     "or": "Alebo",
-    "otherNotificationSettings": "Ostatné nastavenia upozornení",
-    "otherPartyNotLoggedIn": "Druhá strana momentálne nie je prihlásená, a preto nemôže dostávať správy!",
     "owner": "Vlastník",
     "packColonName": "Balíček: {name}",
     "packImportedSuccessfully": "Balíček úspešne importovaný.",
@@ -3559,42 +1631,15 @@
     "packsHave1To20Stickers": "Balíčky majú 1-20 nálepiek.",
     "packsHaveUpTo20Stickers": "Balíčky majú až 20 nálepiek.",
     "participant": "Účastník",
-    "passphraseLengthRequirement": "Dlhá aspoň 12 znakov.",
-    "passphraseNumberRequirement": "Obsahuje jednu číslicu.",
-    "passphraseSpecialCharactersRequirement": "Obsahuje špeciálne znaky.",
-    "passphraseUpperAndLowerCaseRequirement": "Obsahuje veľké a malé písmená.",
-    "passphrasesMatch": "Prístupové frázy sa zhodujú",
-    "passwordForgotten": "Zabudnuté heslo",
-    "passwordHasBeenChanged": "Heslo bolo zmenené",
-    "passwordIsWrong": "Zadané heslo je nesprávne",
-    "passwordRecovery": "Obnovenie hesla",
-    "passwordRecoverySettings": "Nastavenia obnovenia hesla",
-    "passwordsDoNotMatch": "Heslá sa nezhodujú",
     "pause": "Pozastaviť",
     "personalizeHowBareChatLooks": "Prispôsobte si vzhľad BareChatu.",
     "personalizeYourLook": "Prispôsobte si svoj vzhľad",
     "pickAccentColorExplanation": "Vyberte zvýrazňujúcu farbu pre bubliny chatu a zvýraznenia.",
     "pin": "Pripnúť",
-    "pinMessage": "Pripnúť do miestnosti",
-    "placeCall": "Uskutočniť hovor",
     "platformSettingsTooltip": "Nastavenia platformy",
     "play": "Prehrať",
     "playMediaAutomaticallyTooltip": "Prehrávať médiá automaticky",
-    "playSoundOnNotification": "Prehrať zvuk pri upozornení",
-    "pleaseChooseAPasscode": "Zvoľte, prosím, prístupový kód",
-    "pleaseChooseAStrongPassword": "Zvoľte, prosím, silné heslo",
     "pleaseChooseImageForWallpaper": "Vyberte, prosím, obrázkový súbor pre tapetu",
-    "pleaseClickOnLink": "Kliknite, prosím, na odkaz v e-maile a potom pokračujte.",
-    "pleaseEnter6Digits": "Na zapnutie zámku aplikácie zadajte, prosím, 6 číslic.",
-    "pleaseEnterANumber": "Zadajte, prosím, číslo väčšie ako 0",
-    "pleaseEnterYourCurrentPassword": "Zadajte, prosím, svoje aktuálne heslo",
-    "pleaseEnterYourPin": "Zadajte, prosím, svoj PIN",
-    "pleaseFillOut": "Vyplňte, prosím",
-    "pleaseFollowInstructionsOnWeb": "Postupujte, prosím, podľa pokynov na webovej stránke a klepnite na ďalej.",
-    "pleaseWaitUntilInvited": "Počkajte, prosím, kým vás niekto z miestnosti nepozve.",
-    "pollHasBeenEnded": "Anketa bola ukončená",
-    "pollQuestion": "Otázka ankety",
-    "possibleByYou": "Toto vydanie bolo možné iba vďaka vašej podpore. BareChat zostáva bezplatný, otvorený a plne vedený komunitou.",
     "postAction": "Uverejniť",
     "powerLevel": "Úroveň oprávnení",
     "previewImagesLoadFaster": "Náhľadové obrázky sa načítavajú rýchlejšie.",
@@ -3602,13 +1647,9 @@
     "previewMessagesLookLike": "Náhľad: takto budú vyzerať vaše správy.",
     "previous": "Predchádzajúci",
     "privacy": "Súkromie",
-    "publicChatAddresses": "Verejné adresy chatu",
-    "publicKey": "Verejný kľúč: {key}",
-    "publicSpaces": "Verejné priestory",
     "pushNotificationsNotAvailable": "Push upozornenia nie sú k dispozícii",
     "pushProvider": "Poskytovateľ push upozornení",
     "pushProviderExplanation": "Výber poskytovateľa tu zabráni BareChatu, aby neskôr tichšie prepol na iného.",
-    "reactedWith": "{sender} reagovali pomocou {reaction}",
     "readUpToHere": "prečítané až sem",
     "reason": "Dôvod",
     "recentEmojiCleared": "Nedávne emotikony vymazané",
@@ -3616,64 +1657,37 @@
     "recentStickersPersist": "Nedávne nálepky pretrvávajú aj po reštarte.",
     "recentlyUsedCount": "Nedávno použité ({count})",
     "recentlyUsedStickersTooltip": "Nedávno použité nálepky",
-    "recordAVideo": "Nahrať video",
-    "redactMessage": "Redigovať správu",
-    "redactMessageDescription": "Správa bude redigovaná pre všetkých účastníkov tejto konverzácie. Toto sa nedá vrátiť späť.",
-    "redactedBy": "Redigované používateľom {username}",
-    "redactedByBecause": "Redigované používateľom {username} z dôvodu: „{reason}“",
     "reduceAnimationsLabel": "Obmedziť animácie",
     "reducedMotionHelpsSomeUsers": "Obmedzený pohyb pomáha niektorým používateľom.",
     "reducedMotionTurnsOffAnimations": "Obmedzený pohyb vypne animácie.",
     "reloadSpaceRoomsTooltip": "Znova načítať miestnosti priestoru",
-    "removeAdminRights": "Odstrániť administrátorské práva",
     "removeBackgroundsAction": "Odstrániť pozadia",
     "removeBackgroundsAutomaticallyTitle": "Odstrániť pozadia automaticky?",
     "removeBackgroundsExplanation": "Zmeniť plné alebo takmer plné pozadia na obrázkoch v tomto balíčku na priehľadné. Toto funguje najlepšie pre nálepky s jednoduchým pozadím — rušné/fotografické pozadia a obrázky, ktoré sú už priehľadné, zostanú nedotknuté namiesto hádania.",
-    "removeDevicesDescription": "Budete odhlásení z tohto zariadenia a nebudete môcť ďalej dostávať správy.",
-    "removeFromBundle": "Odstrániť z tohto balíka",
     "removeFromHistory": "Odstrániť z histórie",
     "removeFromSpace": "Odstrániť z priestoru",
     "removeFromSpaceConfirmMessage": "„{name}“ už nebude súčasťou tohto priestoru, ale stále existuje vo Všetkých miestnostiach.",
-    "removeFromSpaceDescription": "Chat bude odstránený z priestoru, ale naďalej sa zobrazí vo vašom zozname chatov.",
     "removeFromSpaceQuestion": "Odstrániť z priestoru?",
-    "removeModeratorRights": "Odstrániť moderátorské práva",
     "removeSavedStickerMessage": "Toto ju odstráni z vašich uložených nálepiek na tomto zariadení.",
     "removeSavedStickerTitle": "Odstrániť uloženú nálepku?",
-    "removeTag": "Odstrániť štítok",
     "removeViewer": "Odstrániť diváka",
     "removeWallpaperLabel": "Odstrániť tapetu",
-    "removeYourAvatar": "Odstrániť svoj avatar",
     "removedFromSpace": "Odstránené z priestoru",
-    "reopenChat": "Znova otvoriť chat",
-    "repeatPassphrase": "Zopakujte prístupovú frázu",
     "replace": "Nahradiť",
-    "replaceRoomWithNewerVersion": "Nahradiť miestnosť novšou verziou",
-    "replyInThread": "Odpovedať vo vlákne",
     "replyToStory": "Odpovedať na príbeh",
     "report": "nahlásiť",
     "reportDesktopIssue": "Nahlásiť problém s počítačovou aplikáciou",
-    "reportErrorDescription": "😭 Ale nie. Niečo sa pokazilo. Ak chcete, môžete túto chybu nahlásiť vývojárom.",
     "reportIssueDescription": "Opíšte problém — bez obmedzenia dĺžky",
-    "reportUser": "Nahlásiť používateľa",
-    "requestedKeyVerification": "{sender} požiadali o overenie kľúčov",
     "requiresSpaceMembershipTooltip": "Na pripojenie vyžaduje členstvo v priestore",
     "reset": "Obnoviť",
     "resetAccentColorToDefaultSemantics": "Obnoviť zvýrazňujúcu farbu na predvolenú",
-    "resetAccount": "Obnoviť účet",
-    "resetAccountWarning": "Keď obnovíte svoj účet, navždy stratíte prístup k svojim starým správam. Všetky vaše aktuálne zariadenia bude potrebné znova overiť. Túto akciu vykonajte, prosím, iba vtedy, keď nemáte žiadne iné zariadenie na overenie svojej relácie a stratili ste svoj záchranný kľúč aj prístupovú frázu!",
     "resetChatBackgroundToDefault": "Obnoviť pozadie chatu na predvolené",
-    "resetCryptoIdentity": "Obnoviť kryptografickú identitu",
-    "resetPin": "Obnoviť PIN",
     "resetRecoveryKey": "Obnoviť záchranný kľúč",
     "resetThemeConfirmMessage": "Obnoviť všetky nastavenia motívu na predvolené hodnoty?",
     "resetThemeTitle": "Obnoviť motív",
     "resetToDefaultAccentColorTooltip": "Obnoviť predvolenú zvýrazňujúcu farbu",
     "resetToDefaultButton": "Obnoviť predvolené",
     "restartToApplyChanges": "Reštartujte BareChat na použitie zmien",
-    "restoreBootstrapDevicesDescription": "Vyberte, prosím, jedno z vašich ostatných zariadení na overenie tejto relácie:",
-    "restoreBootstrapEmptyDevicesDescription": "Zadajte, prosím, svoju prístupovú frázu alebo záchranný kľúč na overenie tohto zariadenia a získanie prístupu k vašej zálohe šifrovaných správ.",
-    "restoreCryptoIdentity": "Obnoviť kryptografickú identitu",
-    "restoreSessionBody": "Aplikácia sa teraz pokúša obnoviť vašu reláciu zo zálohy. Túto chybu, prosím, nahláste vývojárom na {url}. Chybové hlásenie je: {error}",
     "resume": "Pokračovať",
     "retry": "Skúsiť znova",
     "roomCreatedInSpace": "Miestnosť „{name}“ vytvorená v tomto priestore",
@@ -3728,7 +1742,6 @@
     "roomDirectoryTitleTooltip": "Nájdené verejné miestnosti",
     "roomDirectoryUpdatedAt": "Aktualizované {hour}:{minute}",
     "roomEmojiFallback": "Emotikona miestnosti",
-    "roomNotificationSettings": "Nastavenia upozornení miestnosti",
     "roomSettingsAddATopic": "Pridať tému",
     "roomSettingsAddedToSpace": "Pridané do „{name}“",
     "roomSettingsAliasCopied": "Alias skopírovaný",
@@ -3744,8 +1757,6 @@
     "roomSettingsCanonicalAddress": "Kanonická adresa",
     "roomSettingsChangeAvatar": "Zmeniť avatar",
     "roomSettingsChangeRoomAvatar": "Zmeniť avatar miestnosti",
-    "roomSettingsChangesApplyOnSave": "Zmeny názvu a témy sa použijú po klepnutí na Uložiť.",
-    "roomSettingsCharactersLeft": "Zostávajúce znaky",
     "roomSettingsClearAllMessages": "Vymazať všetky správy",
     "roomSettingsClearEntireRoomMessages": "Vymazať správy celej miestnosti",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Natrvalo zredaguje každú správu, ktorú môžete odstrániť, v rámci celej histórie tejto miestnosti, pre všetkých členov. Nedá sa vrátiť späť.",
@@ -3756,7 +1767,6 @@
     "roomSettingsClearRoomMessages": "Vymazať správy miestnosti",
     "roomSettingsClearingRoomMessages": "Vymazávajú sa správy miestnosti",
     "roomSettingsCopyInviteLink": "Kopírovať pozývací odkaz",
-    "roomSettingsCopyTheRoomAlias": "Kopírovať alias miestnosti",
     "roomSettingsCopyTheRoomName": "Kopírovať názov miestnosti",
     "roomSettingsDefaultSound": "Predvolený zvuk",
     "roomSettingsDetails": "Podrobnosti",
@@ -3776,8 +1786,6 @@
     "roomSettingsFailedToForget": "Zabudnutie zlyhalo",
     "roomSettingsFailedToResetKeys": "Obnovenie kľúčov zlyhalo",
     "roomSettingsFailedToSetAvatar": "Nastavenie avatara zlyhalo",
-    "roomSettingsFailedToSetName": "Nastavenie názvu zlyhalo",
-    "roomSettingsFailedToSetTopic": "Nastavenie témy zlyhalo",
     "roomSettingsFailedToUpdate": "Aktualizácia zlyhala",
     "roomSettingsFailedToUpdateServerAcl": "Aktualizácia ACL servera zlyhala",
     "roomSettingsFilteredOfTotalMembers": "{filtered} z {total} členov",
@@ -3786,7 +1794,6 @@
     "roomSettingsForgetRoomConfirm": "Opustiť túto miestnosť a odstrániť ju zo svojho zoznamu? Neskôr sa môžete znova pripojiť cez pozvánku alebo odkaz.",
     "roomSettingsForgetRoomConfirmEncrypted": "Opustiť túto miestnosť a odstrániť ju zo svojho zoznamu? Neskôr sa môžete znova pripojiť cez pozvánku alebo odkaz. Táto miestnosť je šifrovaná — zabudnuté správy sa nemusia dať obnoviť.",
     "roomSettingsForgetRoomRemovesFromList": "Zabudnutie miestnosti ju odstráni z vášho zoznamu; neskôr sa môžete znova pripojiť.",
-    "roomSettingsGoodNameHelpsFind": "Dobrý názov pomôže ľuďom nájsť túto miestnosť.",
     "roomSettingsInviteByUserId": "Pozvať podľa ID používateľa",
     "roomSettingsInviteLinkCopied": "Pozývací odkaz skopírovaný",
     "roomSettingsInviteUsingMatrixId": "Pozvite pomocou ID používateľa Matrix, napríklad @alica:example.org.",
@@ -3798,7 +1805,6 @@
     "roomSettingsMembersAreThePeople": "Členovia sú ľudia v tejto miestnosti.",
     "roomSettingsMembersUnavailableMessage": "Zoznam členov sa nepodarilo načítať. Táto miestnosť môže mať naďalej členov — skúste to znova.",
     "roomSettingsMembersOpenList": "Členovia ({count}) — otvoriť zoznam členov",
-    "roomSettingsMembersSeeThisName": "Členovia vidia tento názov vo svojom zozname miestností.",
     "roomSettingsMembershipKnocked": "zaklopal",
     "roomSettingsMembershipLabel": "Členstvo: {status}",
     "roomSettingsMembershipLeft": "opustil",
@@ -3807,10 +1813,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Správy sú šifrované — overte relácie pre {count} členov.",
     "roomSettingsModerationToolsInMembersList": "Nástroje moderovania sú v zozname členov.",
     "roomSettingsNameShownInRoomList": "Názov zobrazený vo vašom zozname miestností",
-    "roomSettingsNamesShownInRoomList": "Názvy sú zobrazené v zozname miestností",
     "roomSettingsNoAvailableSpaces": "Žiadne dostupné priestory — najprv nejaký vytvorte alebo je táto miestnosť už vo všetkých vašich priestoroch.",
     "roomSettingsNoServersBlocked": "Žiadne blokované servery",
-    "roomSettingsNoTopicSetYet": "Zatiaľ nie je nastavená žiadna téma — pridajte ju na popísanie miestnosti.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Táto miestnosť nie je šifrovaná — správy môže čítať ktokoľvek.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Nastavenia upozornení sú uložené na tomto zariadení.",
     "roomSettingsNotificationsMuted": "Upozornenia stlmené",
@@ -3823,25 +1827,18 @@
     "roomSettingsPermissionsInThisRoom": "Oprávnenia v tejto miestnosti",
     "roomSettingsPhotosAndVideosShared": "Fotky a videá zdieľané v tejto miestnosti",
     "roomSettingsRemovesCachedMessages": "Odstráni uložené správy tejto miestnosti na tomto zariadení",
-    "roomSettingsRenameToFindEasily": "Premenujte, aby ste miestnosti ľahšie našli.",
     "roomSettingsResetEncryptionKeys": "Obnoviť šifrovacie kľúče",
     "roomSettingsResetEncryptionKeysConfirm": "Otočiť šifrovacie kľúče tejto miestnosti? Staré správy zostanú čitateľné, ale nové budú používať nové kľúče.",
     "roomSettingsRolesControlWhatMembersCanDo": "Roly určujú, čo môžu členovia robiť.",
-    "roomSettingsRoomAddressOthersCanUse": "Adresa miestnosti, ktorú môžu použiť ostatní",
     "roomSettingsRoomIdLabel": "ID miestnosti: {roomId}",
     "roomSettingsRoomLabel": "Miestnosť",
     "roomSettingsRoomName": "Názov miestnosti",
     "roomSettingsRoomNameLabel": "Názov miestnosti: {name}",
-    "roomSettingsRoomNameSaved": "Názov miestnosti uložený",
-    "roomSettingsRoomNameTooLong": "Názvy miestností dlhšie ako 255 znakov môže server odmietnuť.",
-    "roomSettingsSaveName": "Uložiť názov",
-    "roomSettingsSaveTopic": "Uložiť tému",
     "roomSettingsSearchFindsByNameOrId": "Vyhľadávanie nájde členov podľa mena alebo ID používateľa.",
     "roomSettingsSearchMembers": "Hľadať členov",
     "roomSettingsSearchMembersHint": "Hľadať členov…",
     "roomSettingsServerAcl": "ACL servera",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 blokovaný server} other{{count} blokovaných serverov}}",
-    "roomSettingsSetATopicToDescribe": "Nastavte tému na popis miestnosti",
     "roomSettingsShareLinkToInvite": "Zdieľajte tento odkaz na pozvanie ľudí do tejto miestnosti.",
     "roomSettingsSilenceNotificationsForRoom": "Stlmiť upozornenia pre túto miestnosť",
     "roomSettingsTapAvatarToChange": "Klepnutím na avatar ho zmeníte",
@@ -3850,9 +1847,6 @@
     "roomSettingsTipLongPressAvatar": "Tip: dlhým podržaním na avatare skopírujete ID daného používateľa.",
     "roomSettingsTitle": "Nastavenia miestnosti",
     "roomSettingsTopicLabel": "Téma",
-    "roomSettingsTopicSaved": "Téma uložená",
-    "roomSettingsTopicTooLong": "Témy dlhšie ako 255 znakov môžu byť odmietnuté.",
-    "roomSettingsTopicsHelpFind": "Témy pomáhajú ostatným nájsť miestnosť.",
     "roomSettingsTypeToConfirmPrefix": "Napíšte ",
     "roomSettingsTypeToConfirmSuffix": " na potvrdenie:",
     "roomSettingsUnblock": "Zrušiť blokovanie",
@@ -3864,65 +1858,33 @@
     "roomSettingsYourRoleAdmin": "Vaša rola: Administrátor\nMôžete moderovať: administrátorské nástroje",
     "roomSettingsYourRoleMember": "Vaša rola: Člen\nMôžete moderovať: základný prístup",
     "roomSettingsYourRoleModerator": "Vaša rola: Moderátor\nMôžete moderovať: moderovanie správ",
-    "roomUpgradeDescription": "Chat sa potom znova vytvorí s novou verziou miestnosti. Všetci účastníci budú upozornení, že musia prejsť na nový chat. Viac o verziách miestností sa dozviete na https://spec.matrix.org/latest/rooms/",
     "roomsInThisSpace": "Miestnosti v tomto priestore",
     "rotate": "Otočiť",
     "rotate90Degrees": "Otočiť o 90°",
-    "rotateLeft": "Otočiť doľava",
-    "rotateRight": "Otočiť doprava",
     "sampleMessage": "Ukážková správa",
     "save": "Uložiť",
-    "saveAsFile": "Uložiť ako súbor",
-    "saveChanges": "Uložiť zmeny",
     "saveCurrentThemeToFileTooltip": "Uložiť váš aktuálny motív do súboru",
     "saveCurrentThemeToJsonTooltip": "Uložiť aktuálny motív do súboru .json",
     "saveFile": "Uložiť súbor",
     "savedCount": "Uložené ({count})",
     "savedStickersTooltip": "Nálepky, ktoré ste uložili na rýchle opätovné použitie",
-    "scanQrCode": "Naskenovať QR kód",
-    "screenSharingDetail": "Zdieľate svoju obrazovku v BareChate",
-    "screenSharingTitle": "zdieľanie obrazovky",
     "searchByEmojiOrName": "Hľadať podľa emotikony alebo mena.",
-    "searchChatsRooms": "Hľadať #chaty, @používateľov...",
-    "searchForUsers": "Hľadať @používateľov...",
-    "searchIn": "Hľadať v chate „{chat}“...",
-    "searchMore": "Hľadať viac...",
-    "searchOrEnterHomeserverAddress": "Hľadať alebo zadať adresu servera",
     "searchStickersHint": "Hľadať nálepky...",
     "select": "Vybrať",
     "sendAsIs": "Odoslať tak, ako je",
-    "sendCanceled": "Odosielanie zrušené",
     "sendEdited": "Odoslať upravené",
-    "sendImages": "Odoslať {count} obrázok",
     "sendReadReceipts": "Odosielať potvrdenia o prečítaní",
-    "sendReadReceiptsDescription": "Ostatní účastníci chatu vidia, kedy ste si prečítali správu.",
-    "sendRoomNotifications": "Odoslať upozornenia @room",
     "sendSavedSticker": "Odoslať uloženú nálepku",
     "sendSticker": "Odoslať nálepku",
     "sendStickerNamed": "Odoslať nálepku: {name}",
     "sendTypingNotifications": "Odosielať upozornenia na písanie",
-    "sendTypingNotificationsDescription": "Ostatní účastníci chatu vidia, keď píšete novú správu.",
     "sender": "Odosielateľ",
     "sending": "Odosiela sa",
-    "sendingAttachment": "Odosiela sa príloha...",
-    "sentCallInformations": "{senderName} odoslali informácie o hovore",
-    "sentVoiceMessage": "🎙️ {duration} - Hlasová správa od {sender}",
-    "serverInformation": "Informácie o serveri:",
-    "sessionLostBody": "Vaša relácia bola stratená. Túto chybu, prosím, nahláste vývojárom na {url}. Chybové hlásenie je: {error}",
-    "setAsCanonicalAlias": "Nastaviť ako hlavný alias",
-    "setChatDescription": "Nastaviť popis chatu",
-    "setColorTheme": "Nastaviť farebný motív:",
     "setLowPriority": "Nastaviť nízku prioritu",
     "setPowerLevel": "Nastaviť úroveň oprávnení",
-    "setPowerLevelDescription": "Úrovne oprávnení určujú, čo môže člen v tejto miestnosti robiť, a zvyčajne sa pohybujú medzi 0 a 100.",
-    "setUpCryptoIdentity": "Nastaviť kryptografickú identitu",
-    "setWallpaper": "Nastaviť tapetu",
     "settingNotSet": "(nenastavené)",
     "settingsSpecificToThisDevice": "Nastavenia špecifické pre toto zariadenie.",
     "settingsStoredPerAccount": "Nastavenia sú uložené pre každý účet zvlášť",
-    "shareInviteLink": "Zdieľať pozývací odkaz",
-    "shareKeysWith": "Zdieľať kľúče s...",
-    "shareKeysWithDescription": "Ktorým zariadeniam by sa malo dôverovať, aby mohli čítať vaše správy v šifrovaných chatoch?",
     "shareLocation": "Zdieľať polohu",
     "sharePackTooltip": "Zdieľať balíček",
     "sharePhotoOrVideoToStory": "Zdieľajte fotku alebo video vo svojom príbehu.",
@@ -3941,39 +1903,23 @@
     "showLinkPreviewsDescription": "Zobraziť bohaté náhľady odkazov v správach",
     "showMore": "Zobraziť viac",
     "showOrHideVideoPlaybackControls": "Zobraziť alebo skryť ovládacie prvky prehrávania videa",
-    "showThumbnailsInTimeline": "Zobraziť náhľady obrázkov a videí",
     "showingMostRecent24": "Zobrazuje sa posledných 24",
     "signIn": "Prihlásiť sa",
-    "signInGreeting": "Už máte účet v Matrixe? Vitajte späť! Vyberte svoj server a prihláste sa.",
-    "signUpGreeting": "BareChat je decentralizovaný! Vyberte server, na ktorom chcete vytvoriť svoj účet, a poďme na to!",
-    "signedDevice": "Podpísané zariadenie",
     "skipAll": "Preskočiť všetko",
-    "skipChatBackup": "Preskočiť zálohu chatu",
-    "skipChatBackupWarning": "Naozaj chcete pokračovať? Bez zapnutia zálohy chatu môžete pri výmene zariadenia prísť o prístup k svojim správam.",
     "smallerLargerLabel": "Menšie — Väčšie",
     "someChangesRequireRestart": "Niektoré zmeny vyžadujú reštart aplikácie",
-    "sorryThatsNotPossible": "Prepáčte... to nie je možné",
     "sound": "Zvuk",
     "space": "Priestor",
     "spaceAvatarTooltip": "Avatar priestoru",
     "spaceContents": "Obsah priestoru",
     "spaceContentsCount": "Obsah priestoru ({joined}/{total} miestností)",
     "spaceIsEmpty": "Tento priestor je prázdny",
-    "spaceIsPublic": "Priestor je verejný",
-    "spaceMemberOf": "Člen priestoru {spaces}",
-    "spaceMemberOfCanKnock": "Člen priestoru {spaces} môže zaklopať",
-    "spaceName": "Názov priestoru",
-    "startPoll": "Spustiť anketu",
-    "startedACall": "{senderName} začali hovor",
-    "startedKeyVerification": "{sender} začali overenie kľúčov",
     "stateOff": "vypnuté",
     "stateOn": "zapnuté",
     "status": "Stav",
     "stickerCountLabel": "{count} nálepiek",
     "stickerLabel": "Nálepka",
     "stickerLabelNamed": "Nálepka: {name}",
-    "stickerPackName": "Názov balíčka nálepiek",
-    "stickerPackNameAlreadyExists": "Názov balíčka nálepiek už existuje",
     "stickerPacksLabel": "Balíčky nálepiek",
     "stickerPacksStoredLocally": "Balíčky nálepiek sú uložené lokálne.",
     "stickerSent": "Nálepka odoslaná",
@@ -3986,10 +1932,6 @@
     "stickersTitleCount": "Nálepky ({count})",
     "stopViewerFromSeeingStory": "Zabrániť {name} vidieť váš príbeh? Toto mu okamžite odoberie prístup.",
     "storage": "Úložisko",
-    "storeInAndroidKeystore": "Uložiť v Android KeyStore",
-    "storeInAppleKeyChain": "Uložiť v Apple KeyChain",
-    "storeRecoveryKeyDescription": "Poznamenajte si, prosím, svoj záchranný kľúč, aby ste mohli obnoviť svoje šifrované správy a svoju kryptografickú identitu.",
-    "storeSecurlyOnThisDevice": "Uložiť bezpečne na toto zariadenie",
     "storiesAreTurnedOff": "Príbehy sú vypnuté",
     "storyPosted": "Príbeh uverejnený",
     "storyVisibilityExplanation": "Váš príbeh vidia iba ľudia, ktorých sem výslovne pridáte. Nikto sa nenavrhuje automaticky.",
@@ -3997,18 +1939,9 @@
     "subSpaceCreated": "Podpriestor „{name}“ vytvorený",
     "suggestedByAdminTooltip": "Odporúčané administrátorom priestoru",
     "support": "Podpora",
-    "supportFluffyChat": "Podporiť BareChat",
-    "supportPage": "Stránka podpory",
-    "supposedMxid": "Toto by malo byť {mxid}",
-    "swipeRightToLeftToReply": "Potiahnutím sprava doľava odpoviete",
     "swipeUpToSend": "Potiahnutím nahor odošlete",
-    "synchronizingPleaseWait": "Synchronizuje sa… Počkajte, prosím.",
-    "synchronizingPleaseWaitCounter": " Synchronizuje sa… ({percentage} %)",
     "systemFollowsOSExplanation": "Systém sa riadi vaším OS; zmeny sa okamžite použijú na všetkých stránkach.",
-    "tagName": "Názov štítka",
-    "takeAPhoto": "Odfotiť",
     "takePhoto": "Odfotiť",
-    "theProcessWasCanceled": "Proces bol zrušený.",
     "themeExportedTo": "Motív exportovaný do {path}",
     "themeFileLabel": "Súbor motívu",
     "themeImported": "Motív importovaný",
@@ -4017,8 +1950,6 @@
     "themeSavedAutomatically": "Motív sa ukladá automaticky.",
     "themeSavedLocally": "Váš motív je uložený lokálne.",
     "themeTitle": "Motív",
-    "thereAreCountUsersBlocked": "Momentálne je blokovaných {count} používateľov.",
-    "thisDevice": "Toto zariadenie:",
     "thread": "Vlákno",
     "threadViewAppBarTitle": "{count, plural, =0{Vlákno} =1{Vlákno · 1 odpoveď} other{Vlákno · {count} odpovedí}}",
     "threadViewFailedToSend": "Odoslanie zlyhalo: {error}",
@@ -4031,40 +1962,20 @@
     "tighterSpacingTooltip": "Tesnejšie rozostupy v chate a zozname miestností",
     "time": "Čas",
     "today": "Dnes",
-    "tooManyRequestsWarning": "Príliš veľa žiadostí. Skúste to, prosím, znova neskôr!",
-    "tryAgain": "Skúsiť znova",
     "turnOffMotionEffectsTooltip": "Vypnúť pohybové efekty",
-    "unableToJoinChat": "Nemožno sa pripojiť k chatu. Možno druhá strana už konverzáciu ukončila.",
-    "unableToRegisterDeviceForFirebase": "Zariadenie sa nepodarilo zaregistrovať pre Firebase cloud messaging.",
-    "unbanUserDescription": "Používateľ sa bude môcť znova pokúsiť vstúpiť do chatu.",
     "undo": "Vrátiť späť",
-    "unencryptedMessage": "Nešifrovaná správa",
-    "unifiedPushDistributors": "Distribútori Unified Push:",
     "unifiedPushProvider": "Poskytovateľ UnifiedPush",
-    "unknownPushRule": "Neznáme pravidlo upozornení „{rule}“",
     "unlock": "Odomknúť",
-    "unlockWithBiometrics": "Odomknúť biometrickým overením",
     "unpin": "Odopnúť",
     "unread": "Neprečítané",
-    "unreadChatsInApp": "{appname}: {unread} neprečítaných chatov",
     "unreadCountLabel": "{count} neprečítaných",
     "unreadMessagesInSpaceTooltip": "Neprečítané správy v tomto priestore (vrátane podmiestností)",
-    "unsetLowPriority": "Zrušiť nízku prioritu",
-    "unsignedDevice": "Nepodpísané zariadenie",
     "unsuggestTooltip": "Zrušiť odporúčanie",
-    "unsupportedAndroidVersion": "Nepodporovaná verzia Androidu",
-    "unsupportedAndroidVersionLong": "Táto funkcia vyžaduje novšiu verziu Androidu. Skontrolujte, prosím, dostupné aktualizácie alebo podporu Lineage OS.",
     "unverified": "Neoverené",
-    "updateInstalled": "🎉 Aktualizácia {version} nainštalovaná!",
     "uploading": "Nahráva sa",
-    "useAppLock": "Použiť zámok aplikácie",
-    "useAsEmoji": "Použiť ako emotikonu",
-    "useAsSticker": "Použiť ako nálepku",
     "useDarkThemeTooltip": "Použiť tmavý motív",
     "useLightColorsTooltip": "Použiť svetlé farby",
     "user": "Používateľ",
-    "userLevel": "{level} - Používateľ",
-    "userSettingsAccountIdTooltip": "ID vášho účtu",
     "userSettingsAddCustomField": "Pridať vlastné pole",
     "userSettingsAddOrSwitchAccounts": "Pridať alebo prepnúť účty",
     "userSettingsAppLockDisabledButPinError": "Zámok aplikácie vypnutý, ale starý PIN sa nepodarilo vymazať: {error}",
@@ -4086,9 +1997,7 @@
     "userSettingsDeletingAccountPermanent": "Odstránenie vášho účtu je trvalé — na rozdiel od odhlásenia vás úplne odstráni zo servera.",
     "userSettingsDisable": "Vypnúť",
     "userSettingsDisableAppLockConfirm": "Váš PIN bude odstránený. Zámok aplikácie môžete kedykoľvek znova nastaviť.",
-    "userSettingsDisplayNameIsPublic": "Zobrazované meno je verejné.",
     "userSettingsDisplayNameLabel": "Zobrazované meno",
-    "userSettingsDisplayNamePublicInRooms": "Vaše zobrazované meno je v miestnostiach verejné.",
     "userSettingsDisplayNameShownToMembers": "Vaše zobrazované meno sa členom miestnosti zobrazuje vedľa vašich správ.",
     "userSettingsDisplayNameTooLong": "Zobrazované mená dlhšie ako 30 znakov môžu servery skrátiť.",
     "userSettingsDisplayNameUpdated": "Zobrazované meno aktualizované",
@@ -4112,7 +2021,6 @@
     "userSettingsLogoutConfirm": "Odhlásiť sa z {account}?\nMôžete sa znova prihlásiť svojím heslom.",
     "userSettingsManageAccountsSessions": "Spravujte svoje účty a relácie.",
     "userSettingsNewPasswordsDontMatch": "Nové heslá sa nezhodujú",
-    "userSettingsOthersSeeThisName": "Ostatní vidia toto meno v miestnostiach.",
     "userSettingsPassphrasesDoNotMatch": "Prístupové frázy sa nezhodujú",
     "userSettingsPasswordAndAppLockTooltip": "Heslo a zámok aplikácie",
     "userSettingsPasswordChanged": "Heslo zmenené",
@@ -4146,7 +2054,6 @@
     "userSettingsSyncStatusConnecting": "pripája sa",
     "userSettingsSyncStatusLabel": "Stav synchronizácie: {status}",
     "userSettingsSyncStatusNoBackend": "nedostupné — aplikácii chýba natívne jadro",
-    "userSettingsSyncStatusOffline": "offline",
     "userSettingsSyncStatusReady": "pripravené",
     "userSettingsSyncStatusTooltip": "Stav vášho synchronizačného pripojenia",
     "userSettingsTapAvatarToChange": "Klepnutím na avatar ho zmeníte — zobrazuje sa vedľa vašich správ a v zoznamoch členov miestností, max. 96×96 px.",
@@ -4160,58 +2067,25 @@
     "userSettingsYourDisplayNameHint": "Vaše zobrazované meno",
     "userSettingsYourProfilePicture": "Váš profilový obrázok",
     "userSettingsYourPublicProfile": "Váš verejný profil",
-    "userSpecificNotificationSettings": "Nastavenia upozornení pre konkrétneho používateľa",
     "users": "Používatelia",
-    "usersMustKnock": "Používatelia musia zaklopať",
     "usingProviderForPush": "Používa sa {provider} na push upozornenia",
     "verified": "Overené",
-    "verifiedDevicesOnly": "Iba overené zariadenia",
-    "verifyOtherDevice": "🔐 Overiť iné zariadenie",
-    "verifyOtherDeviceDescription": "Keď overíte iné zariadenie, tieto zariadenia si môžu vymieňať kľúče, čím sa zvýši vaša celková bezpečnosť. 💪 Keď spustíte overenie, na oboch zariadeniach sa v aplikácii zobrazí kontextové okno. Tam potom uvidíte sériu emotikonov alebo čísel, ktoré musíte navzájom porovnať. Najlepšie je mať pred spustením overenia obe zariadenia poruke. 🤳",
-    "verifyOtherUser": "🔐 Overiť iného používateľa",
-    "verifyOtherUserDescription": "Ak overíte iného používateľa, môžete si byť istí, že viete, komu skutočne píšete. 💪\n\nKeď spustíte overenie, vy aj druhý používateľ uvidíte v aplikácii kontextové okno. Tam potom uvidíte sériu emotikonov alebo čísel, ktoré musíte navzájom porovnať.\n\nNajlepšie je stretnúť sa osobne alebo spustiť videohovor. 👭",
     "version": "Verzia",
     "versionWithNumber": "Verzia: {version}",
-    "videoCallsBetaWarning": "Upozorňujeme, že videohovory sú momentálne vo verzii beta. Nemusia fungovať podľa očakávania alebo vôbec na všetkých platformách.",
     "videoReadyToPost": "Video pripravené na uverejnenie",
     "voiceCall": "Hlasový hovor",
-    "waitingForKeys": "Čaká sa na kľúče... Udržiavajte, prosím, druhé zariadenie aktívne.",
-    "waitingForServer": "Čaká sa na server...",
     "wallpaperAppliesImmediately": "Tapeta sa použije okamžite a zostane nastavená aj po reštarte.",
     "warning": "Upozornenie!",
-    "wasDirectChatDisplayName": "Prázdny chat (bol {oldDisplayName})",
-    "weSentYouAnEmail": "Poslali sme vám e-mail",
     "website": "Webová stránka",
     "whatsNewDismissTooltip": "Zavrieť Čo je nové",
     "whatsNewFeatureCount": "{count, plural, =1{1 nová funkcia} other{{count} nových funkcií}}",
     "whatsNewInThisVersion": "Novinky v tejto verzii",
-    "whoCanPerformWhichAction": "Kto môže vykonať ktorú akciu",
     "whoCanViewMyStory": "Kto môže vidieť môj príbeh",
-    "whyDoYouWantToReportThis": "Prečo to chcete nahlásiť?",
-    "whyIsThisMessageEncrypted": "Prečo je táto správa nečitateľná?",
     "windowTheme": "Motív okna",
     "windowThemeDescription": "Riadiť sa farbami systémového panela s názvom",
-    "withTheseAddressesRecoveryDescription": "Pomocou týchto adries môžete obnoviť svoje heslo.",
-    "wrongPinEntered": "Zadaný nesprávny PIN! Skúste to znova o {seconds} sekúnd...",
-    "wrongRecoveryKey": "Prepáčte... toto nevyzerá ako správny záchranný kľúč.",
     "yesterday": "Včera",
-    "youAcceptedTheInvitation": "👍 Prijali ste pozvánku",
-    "youAreReadyToStart": "Ste pripravení začať!",
-    "youBannedUser": "Vylúčili ste {user}",
-    "youHaveKnocked": "Zaklopali ste",
-    "youHaveWithdrawnTheInvitationFor": "Stiahli ste pozvánku pre {user}",
-    "youInvitedBy": "📩 Boli ste pozvaní používateľom {user}",
-    "youInvitedUser": "📩 Pozvali ste {user}",
-    "youJoinedTheChat": "Pripojili ste sa k chatu",
-    "youKicked": "👞 Vykopli ste {user}",
-    "youKickedAndBanned": "🙅 Vykopli a vylúčili ste {user}",
-    "youRejectedTheInvitation": "Odmietli ste pozvánku",
-    "youUnbannedUser": "Zrušili ste vylúčenie pre {user}",
-    "yourGlobalUserIdIs": "Vaše globálne ID používateľa je: ",
-    "yourPublicKey": "Váš verejný kľúč",
     "chatViewWaitingToSend": "Čaká sa na odoslanie…",
     "chatViewWaitingToSendTooltip": "Čaká sa na pripojenie — odošle sa automaticky",
-    "chatViewYourMessageTooltip": "Toto je vaša správa.",
     "chatViewSenderIdCopiedMessage": "ID odosielateľa skopírované",
     "chatViewRedactedTag": "(redigované)",
     "chatViewForwardedTooltip": "Táto správa bola preposlaná",
@@ -4227,8 +2101,6 @@
     "chatViewLiveLocationBadge": "POLOHA NAŽIVO",
     "chatViewSearchMatchTooltip": "Zhoda vyhľadávania",
     "chatViewCopyPlainTextTooltip": "Kopírovať čistý text",
-    "chatViewReactionsChipsHintTooltip": "Klepnutím na štítok prepnete · dvojitým klepnutím na bublinu zareagujete",
-    "chatViewReactionsListLabel": "Reakcie",
     "chatViewTapReactionToToggleHint": "Klepnutím na reakciu ju prepnete",
     "chatViewDoubleTapToReactHint": "Dvojitým klepnutím zareagujete",
     "chatViewEncryptedTooltip": "Táto správa je end-to-end šifrovaná",
@@ -4238,13 +2110,10 @@
     "chatViewSelectedLabel": "Vybraté",
     "chatViewCopyMessageIdAction": "Kopírovať ID správy",
     "chatViewMessageIdCopiedMessage": "ID správy skopírované",
-    "chatViewCopyPermalinkTooltip": "Kopírovať trvalý odkaz",
     "chatViewEditedTag": "upravené",
     "chatViewSendStatusTooltip": "Stav odoslania",
     "chatViewSendingMessageTooltip": "Odosiela sa táto správa...",
     "chatViewSendingLabel": "Odosiela sa...",
-    "chatViewSentDeliveredTooltip": "Odoslané a doručené",
-    "chatViewDeliveredLabel": "Doručené",
     "chatViewSwipeToHideHint": "Potiahnutím skryjete",
     "chatViewTapToRetrySendingTooltip": "Klepnutím skúsite odoslať znova",
     "chatViewTapToSelectTextTooltip": "Klepnutím vyberiete text",
@@ -4350,7 +2219,6 @@
     "chatViewOpenImageTooltip": "Otvoriť obrázok",
     "chatViewQuotedMediaTooltip": "Citované médium",
     "chatViewOriginalMessageTooltip": "Pôvodná správa",
-    "chatViewQuotedTextCopiedMessage": "Citovaný text skopírovaný",
     "chatViewReadByLabel": "Prečítali",
     "chatViewNoReadReceiptsLabel": "Túto správu si ešte nikto neprečítal.",
     "chatViewDeliveredExplanationNote": "Matrix nemá samostatný stav „doručené“ nad rámec prijatia správy serverom (Odoslané, vyššie) — tu sa zobrazujú iba verejné potvrdenia o prečítaní.",
@@ -4381,7 +2249,6 @@
     "chatViewHidePreviewLabel": "Skryť náhľad",
     "chatViewReactPickerTooltip": "Otvorí výber reakcií — vyberte emotikonu na pridanie alebo odstránenie reakcie",
     "chatViewCopyReplyTooltip": "Skopíruje túto správu ako citovanú odpoveď — vložte ju do editora na odpovedanie",
-    "chatListRefreshTooltip": "Obnoviť",
     "chatListMarkAllReadTooltip": "Označiť všetko ako prečítané",
     "chatListSwitchAccountTooltip": "Prepnúť účet",
     "chatListInvitesTooltip": "Pozvánky",
@@ -4389,13 +2256,9 @@
     "chatInputEmojiStickersTooltip": "Emotikony a nálepky",
     "chatInputStickersTooltip": "Nálepky",
     "chatInputAttachFileTooltip": "Priložiť súbor",
-    "chatInputRecordingReleaseTooltip": "Nahráva sa — uvoľnením odošlete",
-    "chatInputHoldRecordTooltip": "Podržaním nahráte hlasovú správu",
     "chatInputRecordVoiceTooltip": "Nahrať hlasovú správu",
     "chatInputPasteImageTooltip": "Vložiť obrázok zo schránky",
     "chatViewCopyFilenameTooltip": "Kopírovať názov súboru",
-    "chatViewCopyMessageLinkTooltip2": "Kopírovať odkaz na túto správu",
-    "chatViewCopyQuotedTextTooltip": "Kopírovať citovaný text",
     "settingLabelAllowErase": "Povoliť mazanie / bez histórie",
     "chatViewTickSentLabel": "Odoslané",
     "chatViewTickDeliveredLabel": "Doručené druhej strane",
@@ -4403,7 +2266,6 @@
     "chatViewDeletedBySenderLabel": "Odosielateľ to u seba vymazal",
     "chatViewEditHistoryTitle": "História úprav",
     "chatViewEditHistoryOriginal": "Originál",
-    "chatViewEditHistoryTooltip": "Zobraziť skoršie verzie tejto správy",
     "removeMetadata": "Odstrániť metadáta",
     "mediaArchive": "Archív médií",
     "mediaArchiveSize": "{size} odoslaných a prijatých médií je trvalo uložených v tomto zariadení",

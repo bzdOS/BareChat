@@ -109,6 +109,7 @@ class Verdict(unittest.TestCase):
         ok, note = lib.delete_verdict(False, "no own bubble with the deleted label", True, None, 10000)
         self.assertFalse(ok)
         self.assertIn("not seen later either", note)
+        self.assertIn("loss: not seen within 10000 ms", note)
 
     def test_limit_env(self):
         self.assertEqual(lib.latency_limit_ms({"SCENARIO_DELETE_SHOW_LIMIT_MS": "500"},

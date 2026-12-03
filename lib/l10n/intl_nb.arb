@@ -10,28 +10,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} godtok invitasjonen",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Konto",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "{username} skrudde på ende-til-ende -kryptering",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "admin": "Administrator",
     "@admin": {
@@ -48,20 +30,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} besvarte anropet",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Hvem som helst kan delta",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Programlås",
     "@appLock": {
         "type": "String",
@@ -69,11 +37,6 @@
     },
     "archive": "Arkiv",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Kan gjester bli med?",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -87,44 +50,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "For å kunne signere den andre personen, skriv inn ditt sikre lagerpassord eller gjenopprettingsnøkkel.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Godta denne bekreftelsesforespørselen fra {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Bannlys fra sludring",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Bannlyst",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} bannlyste {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Blokker enhet",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -133,153 +60,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "Endre enhetsnavn",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} endret sludreavatar",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} endret sludretilgangene",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} endret visningsnavn til: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} endret gjestetilgangsreglene",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} endret gjestetilgangsregler til: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} endret historikksynlighet",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} endret historikksynlighet til: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} endret tilgangsreglene",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} endret tilgangsreglene til: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} endret avataren sin",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} endret rom-aliasene",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} endret invitasjonslenken",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Endre passord",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Endre hjemmetjener",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Endre din stil",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Endre gruppens navn",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Krypteringen er skadet",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -293,48 +75,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Sludringsdetaljer",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Velg et sterkt passord",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
     "close": "Lukk",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Sammenlign og forsikre at følgende emojiene samsvarer med de på den andre enheten",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Sammenlign og forsikre at følgende tall samsvarer med de på den andre enheten",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Sett opp sludring",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontakt invitert til gruppen",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Innholdet har blitt rapportert til tjeneradministratorene",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Kopiert til utklippstavle",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -342,20 +84,6 @@
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "Kopier til utklippstavle",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Kunne ikke dekryptere melding: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} deltagere",
     "@countParticipants": {
@@ -371,44 +99,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "{username} opprettet sludringen",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Aktiv nå",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Mørk",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{timeOfDay}, {date}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Dette vil skru av din brukerkonto for godt, og kan ikke angres! Er du sikker?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Forvalgt tilgangsnivå",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -432,73 +124,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Direktesludringer",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Visningsnavn endret",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Last ned fil",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "Rediger",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "Rediger blokkerte tjenere",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Rediger visningsnavn",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Rediger romavatar",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Smilefjeset finnes allerede!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Ugyldig smilefjes-kode!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Smilefjes-kode",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Tom sludring",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Skru på smilefjespakke for hele programmet",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "Skru på kryptering",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Du vil ikke kunne skru av kryptering lenger. Er du sikker?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -512,25 +144,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Kryptering er ikke påskrudd",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} avsluttet samtalen",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Skriv inn en e-postadresse",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "fontSize": "Skriftstørrelse",
     "@fontSize": {
         "type": "String",
@@ -541,23 +154,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Fra å ta del",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Fra invitasjonen",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Gruppe",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupIsPublic": "Gruppen er offentlig",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -565,37 +163,6 @@
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupWith": "Gruppe med {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Gjester forbudt",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Gjester kan ta del",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} har trukket tilbake invitasjonen til {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Hjelp",
     "@help": {
@@ -617,77 +184,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "Jeg har klikket på lenken",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Feilaktig passord eller gjenopprettingsnøkkel",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Inviter kontakt",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Inviter kontakt til {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Invitert",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "{username} inviterte {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Kun inviterte brukere",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} har invitert deg til BareChat. \n1. Installer BareChat: https://barechat.im \n2. Registrer deg eller logg inn \n3. Åpne invitasjonslenken: \n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "skriver…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "{username}ble med i samtalen",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Ta del i rom",
     "@joinRoom": {
@@ -706,58 +206,13 @@
             }
         }
     },
-    "kickedAndBanned": "{username} kastet ut og bannlyste {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Kast ut av sludringen",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Sist aktiv: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Forlat",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Forlat sludringen",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Lys",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Last inn {count} deltagere til",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Laster inn… Vent.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -770,15 +225,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "Logg inn på {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Logg ut",
     "@logout": {
@@ -800,26 +246,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Forstum sludring",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Ny sludring",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "Ny melding i BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Ny bekreftelsesforespørsel!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "Neste",
     "@next": {
         "type": "String",
@@ -830,67 +256,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "noEmotesFound": "Fant ingen smilefjes. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Firebase Cloud Messaging ser ikke ut til å være tilgjengelig på enheten din. For å fortsatt kunne motta push-varsler, anbefaler vi at du installerer ntfy. Med ntfy eller en annen UnifiedPush-leverandør kan du motta push-varsler på en datasikker måte. Du kan laste ned ntfy fra Play Store eller F-Droid.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Du har ikke lagt til en måte å gjenopprette passordet ditt på.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Ingen tilgang",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Fant ingen rom …",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Merknader",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} brukere skriver …",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "ok": "Ok",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Nettbasert sikkerhetskopiering av nøkler på",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Oida, noe gikk galt …",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Åpne programmet for å lese meldinger",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Åpne kamera",
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -899,53 +271,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "Passord eller gjenopprettingsnøkkel",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Passord",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Passord glemt",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Passord endret",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Passordgjenoppretting",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Fest",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Klikk på lenken i e-posten og fortsett.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Skriv inn passordet ditt",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Skriv inn brukernavnet ditt",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Følg instruksen på nettsiden og trykk på «Neste».",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -964,46 +296,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} har trukket tilbake en hendelse",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "reject": "Avslå",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} avslo invitasjonen",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Fjern",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Fjern alle andre enheter",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Opphev bannlysning",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Erstatt rom med nyere versjon",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1014,11 +313,6 @@
     },
     "reportMessage": "Rapporter melding",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Rommet har blitt oppgradert",
-    "@roomHasBeenUpgraded": {
         "type": "String",
         "placeholders": {}
     },
@@ -1037,95 +331,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Send en melding",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Send lyd",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Send fil",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Send bilde",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Send meldinger",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Send video",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "{username} sendte en fil",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "{username} sendte lyd",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "{username} sendte et bilde",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "{username} sendte et klistremerke",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "{username} sendte en video",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} sendte anropsinfo",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "Angi status",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "Innstilinger",
     "@settings": {
         "type": "String",
@@ -1135,15 +340,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username} delte posisjonen",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "skip": "Hopp over",
     "@skip": {
@@ -1155,22 +351,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "startedACall": "{senderName} startet en samtale",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "Status",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "Hvordan har du det i dag?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1194,128 +376,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "For mange forespørsler. Prøv igjen senere!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Prøv å sende igjen",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} opphevet bannlysning av {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Opphev blokkering av enhet",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Ukjent enhet",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Ukjent krypteringsalgoritme",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Ukjent hendelse '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Opphev forstumming av sludring",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Løsne",
     "@unpin": {
         "type": "String",
         "placeholders": {}
     },
-    "userAndOthersAreTyping": "{username} og {count} andre skriver…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} og {username2} skriver…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} skriver…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "{username} har forlatt sludringen",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} sendte en {type}-hendelse",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "verifyStart": "Start bekreftelse",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Du har bekreftet!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Bekrefter annen konto",
-    "@verifyTitle": {
         "type": "String",
         "placeholders": {}
     },
@@ -1324,63 +391,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibilityOfTheChatHistory": "Sludrehistorikkens synlighet",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Synlig for alle deltagere",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Synlig for alle",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "Lydmelding",
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerNumbers": "Venter på at samtalepartner skal godta tallene …",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Advarsel!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Du har fått en e-post",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Hvem kan utføre hvilken handling",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Hvem tillates å ta del i denne gruppen",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Hvorfor ønsker du å rapportere dette?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Med disse adressene kan du gjenopprette passordet ditt hvis du trenger det.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Skriv en melding …",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1394,113 +411,22 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Du deltar ikke lenger i denne sludringen",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Du har blitt bannlyst fra denne sludringen",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Din offentlige nøkkel",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noConnectionToTheServer": "Ingen tilkobling til tjeneren",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "addEmail": "Legg til e-post",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassword": "Gjenta passord",
     "addToSpace": "Legg til område",
-    "autoplayImages": "Automatisk spill av animerte stickers og emojis",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "badServerLoginTypesException": "Denne hjemme serveren støtter følgende innloggings-typer:\n{serverVersions}\nMen denne applikasjonen støtter kun:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
     "sendOnEnter": "Trykk på enter for å sende",
     "blocked": "Blokkert",
     "@blocked": {
         "type": "String",
         "placeholders": {}
     },
-    "cantOpenUri": "Kan ikke åpne URI {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
     "changeYourAvatar": "Bytt profilbilde",
     "@changeYourAvatar": {
         "type": "String",
         "placeholders": {}
     },
-    "notAnImage": "Ikke en bildefil.",
-    "importNow": "Importer nå",
-    "hugContent": "{senderName} klemmer deg",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "space": "Område",
-    "cuddleContent": "{senderName} koser med deg",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "appLockDescription": "Lås appen med en PIN-kode når den ikke er i bruk",
     "replace": "Erstatt",
-    "noMoreChatsFound": "Ingen flere chatter funnet ...",
-    "confirmMatrixId": "Bekreft Matrix-IDen din for å slette kontoen din.",
     "unread": "Ulest",
-    "aboutHomeserver": "Om {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_hug": "Send en klem",
     "markAsRead": "Marker som lest",
-    "openLinkInBrowser": "Åpne lenke i nettleser",
-    "passwordsDoNotMatch": "Passordene stemmer ikke overens",
-    "encryptThisChat": "Krypter denne chatten",
-    "doNotShowAgain": "Ikke vis igjen",
-    "notificationRuleContainsUserName": "Inneholder brukernavn",
-    "notificationRuleMaster": "Demp alle varslinger",
     "verified": "Verifisert",
     "@verified": {
         "type": "String",
@@ -1516,178 +442,28 @@
         "type": "String",
         "placeholders": {}
     },
-    "synchronizingPleaseWait": "Synkroniserer … Vent litt.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "reopenChat": "Gjenåpne chat",
-    "changeTheDescriptionOfTheGroup": "Endre beskrivelsen til chatten",
-    "inviteOtherUsers": "Inviter andre brukere til denne chatten",
     "open": "Åpne",
-    "waitingForServer": "Venter på server...",
-    "notificationRuleJitsi": "Jitsi",
-    "takeAPhoto": "Ta et bilde",
-    "setChatDescription": "Sett chat beskrivelse",
-    "openGallery": "Åpne galleri",
     "pushNotificationsNotAvailable": "Push-varsler er ikke tilgjengelige",
     "gallery": "Galleri",
-    "moderatorLevel": "{level} - Moderator",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Admin",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "updateInstalled": "🎉 Oppdatering {version} installert!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "calculatingFileSize": "Beregner filstørrelse...",
     "continueText": "Fortsett",
-    "serverInformation": "Serverinformasjon:",
     "previous": "Forrige",
     "name": "Navn",
     "version": "Versjon",
-    "invalidUrl": "Ugyldig url",
-    "notificationRuleReaction": "Reaksjon",
-    "notificationRuleMessage": "Melding",
     "notificationRuleEncrypted": "Kkryptert",
     "more": "Mer",
-    "passwordIsWrong": "Det inntastede passordet ditt er feil",
-    "manageAccount": "Administrer konto",
-    "nothingFound": "Ingenting funnet...",
-    "incomingMessages": "Innkommende meldinger",
-    "changelog": "Endringslogg",
-    "contactServerAdmin": "Kontakt serveradministrator",
-    "setWallpaper": "Sett bakgrunnsbilde",
-    "unsupportedAndroidVersion": "Usupportert Android-versjon",
-    "youJoinedTheChat": "Du har blitt med i chatten",
-    "youRejectedTheInvitation": "Du har avvist invitasjonen",
-    "formattedMessages": "Formaterte meldinger",
-    "allDevices": "Alle enheter",
-    "learnMore": "Lær mer",
-    "sorryThatsNotPossible": "Beklager... det er ikke mulig",
-    "markAsUnread": "Marker som ulest",
-    "addLink": "Legg til lenke",
-    "synchronizingPleaseWaitCounter": " Synkroniserer… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
     "unverified": "Ikke verifisert",
-    "thisDevice": "Denne enheten:",
-    "sendingAttachment": "Sender vedlegg...",
-    "removeYourAvatar": "Fjern din avatar",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "importFromZipFile": "Importer fra .zip-fil",
     "select": "Velg",
-    "databaseMigrationTitle": "Databasen er optimalisert",
     "newPassword": "Nytt passord",
     "files": "Filer",
-    "searchIn": "Søk i chatten «{chat}»...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
     "approve": "Godkjenn",
-    "goToSpace": "Gå til område: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "userLevel": "{level} - Bruker",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "oneOfYourDevicesIsNotVerified": "En av dine enheter er ikke verifisert",
     "website": "Nettside",
-    "boldText": "Fet skrift",
-    "pleaseFillOut": "Vennligst fyll ut",
-    "importEmojis": "Importer emojier",
-    "supposedMxid": "Denne bør være {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_roomupgrade": "Oppgrader dette rommet til den gitte romversjonen",
-    "passwordRecoverySettings": "Innstillinger for gjenoppretting av passord",
-    "pleaseChooseAPasscode": "Vennligst velg en passordkode",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Oppgi din PIN-kode",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "globalChatId": "Global chat-ID",
-    "chatPermissions": "Chat tillatelser",
-    "commandHint_invite": "Inviter den gitte brukeren til dette rommet",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Bli med i det gitte rommet",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
     "chats": "Chatter",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
     "discover": "Oppdag",
-    "thereAreCountUsersBlocked": "Akkurat nå er det {count} blokkerte brukere.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "sendCanceled": "Sending avbrutt",
-    "loginWithMatrixId": "Logg på med Matrix ID",
-    "shareInviteLink": "Del invitasjonslenke",
-    "scanQrCode": "Skann QR-kode",
-    "messagesStyle": "Meldinger:",
     "hydrate": "Gjenopprett fra sikkerhetskopifil",
-    "oneClientLoggedOut": "En av klientene dine har blitt logget ut",
     "addAccount": "Legg til konto",
     "openInMaps": "Åpne i kart",
     "@openInMaps": {
@@ -1703,708 +479,40 @@
     "custom": "Egendefinert",
     "user": "Bruker",
     "users": "Brukere",
-    "countInvited": "{count} inviterte",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "createGroup": "Opprett gruppe",
-    "editRoomAliases": "Rediger rom aliaser",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "accessAndVisibility": "Tilgang og synlighet",
-    "hideInvalidOrUnknownMessageFormats": "Skjul ugyldige eller ukjente meldingsformater",
     "block": "Blokkér",
-    "blockedUsers": "Blokkerte brukere",
-    "tryAgain": "Prøv igjen",
-    "invalidServerName": "Ugyldig servernavn",
     "messageInfo": "Meldingsinformasjon",
     "time": "Tid",
     "sender": "Avsender",
-    "reportUser": "Rapporter bruker",
-    "youHaveWithdrawnTheInvitationFor": "Du har trukket tilbake invitasjonen for {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youAcceptedTheInvitation": "👍 Du har akseptert invitasjonen",
-    "youBannedUser": "Du stengte ute {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "chatDescriptionHasBeenChanged": "Chatbeskrivelsen er endret",
-    "screenSharingTitle": "skjermdeling",
-    "screenSharingDetail": "Du deler skjermen din i FuffyChat",
-    "whyIsThisMessageEncrypted": "Hvorfor er denne meldingen uleselig?",
-    "yourGlobalUserIdIs": "Din globale bruker-ID er: ",
-    "searchChatsRooms": "Søk etter #chatter, @brukere...",
-    "groupName": "Gruppenavn",
-    "createGroupAndInviteUsers": "Opprett en gruppe og inviter brukere",
     "invite": "Inviter",
-    "wrongPinEntered": "Feil PIN-kode oppgitt! Prøv igjen om {seconds} sekunder...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "sendAsText": "Send som tekst",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendImages": "Send {count} bilde",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "voiceCall": "Taleanrop",
-    "accessAndVisibilityDescription": "Hvem som har lov til å bli med i denne chatten og hvordan chatten kan oppdages.",
     "calls": "Anrop",
-    "customEmojisAndStickers": "Egendefinerte emojier og klistremerker",
-    "oopsPushError": "Oops! Dessverre oppsto det en feil under oppsettet av push-varsler.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "obtainingLocation": "Henter sted …",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noDatabaseEncryption": "Databasekryptering støttes ikke på denne plattformen",
-    "changeGeneralChatSettings": "Endre generelle chatinnstillinger",
-    "changeTheChatPermissions": "Endre chattillatelsene",
-    "youInvitedBy": "📩 Du har blitt invitert av {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Du inviterte {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 You sparket ut {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 Du sparket og stengte ute {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "countFiles": "{count} filer",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "noOtherDevicesFound": "Ingen andre enheter funnet",
-    "fileIsTooBigForServer": "Kan ikke sende! Serveren støtter bare vedlegg opptil {max}.",
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "fileHasBeenSavedAt": "Filen er lagret på {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Hopp til sist leste melding",
     "blur": "Uskarphet:",
     "opacity": "Ugjennomsiktighet:",
-    "noContactInformationProvided": "Serveren oppgir ingen gyldig kontaktinformasjon",
-    "supportPage": "Supportside",
     "compress": "Komprimer",
-    "italicText": "Kursiv tekst",
     "strikeThrough": "Gjennomstreking",
-    "youUnbannedUser": "Du opphevet utestengelsen av {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "disableEncryptionWarning": "Av sikkerhetshensyn kan du ikke deaktivere kryptering i en chat der det har vært aktivert tidligere.",
     "readUpToHere": "Lest frem til her",
     "jump": "Hopp",
-    "reportErrorDescription": "😭 Å nei. Noe gikk galt. Hvis du ønsker det, kan du rapportere denne feilen til utviklerne.",
-    "invalidInput": "Ugyldig inndata!",
-    "pleaseEnterANumber": "Vennligst skriv inn et tall større enn 0",
-    "archiveRoomDescription": "Chatten vil bli flyttet til arkivet. Andre brukere vil kunne se at du har forlatt chatten.",
-    "removeDevicesDescription": "Du vil bli logget ut av denne enheten og vil ikke lenger kunne motta meldinger.",
-    "setColorTheme": "Angi fargetema:",
-    "inviteGroupChat": "📨 Invitasjon til gruppechat",
-    "pleaseChooseAStrongPassword": "Vennligst velg et sterkt passord",
-    "publicChatAddresses": "Offentlige chatadresser",
-    "createNewAddress": "Opprett ny adresse",
-    "initAppError": "Det oppsto en feil under oppstart av appen",
     "sendReadReceipts": "Send lesebekreftelser",
-    "searchMore": "Søk mer...",
-    "shareKeysWithDescription": "Hvilke enheter bør man stole på, slik at de kan lese meldingene dine i krypterte chatter?",
-    "crossVerifiedDevicesIfEnabled": "Kryssbekreftede enheter hvis dette er aktivert",
-    "crossVerifiedDevices": "Kryssverifiserte enheter",
-    "verifiedDevicesOnly": "Bare verifiserte enheter",
-    "recordAVideo": "Ta opp en video",
-    "optionalMessage": "(Valgfritt) melding...",
-    "notSupportedOnThisDevice": "Ikke støttet på denne enheten",
-    "enterNewChat": "Bli med i ny chat",
-    "pleaseWaitUntilInvited": "Vennligst vent nå, til noen fra rommet inviterer deg.",
-    "notificationRuleSuppressNoticesDescription": "Demper varsler fra automatiserte klienter som roboter.",
-    "notificationRuleInviteForMe": "Inviter for meg",
-    "notificationRuleInviteForMeDescription": "Varsler bruker når en blir invitert til et rom.",
-    "newChatRequest": "📩 Ny chatforespørsel",
-    "appWantsToUseForLogin": "Bruk '{server}' for å logge inn",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Du gir herved tillatelse til at appen og nettstedet deler informasjon om deg.",
-    "exportEmotePack": "Eksporter smilefjes som .zip-fil",
-    "noUsersFoundWithQuery": "Dessverre ble ingen bruker funnet med \"{query}\". Sjekk om du har skrevet feil.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "chatCanBeDiscoveredViaSearchOnServer": "Chatten kan oppdages via søket på {server}",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "leaveEmptyToClearStatus": "La stå tomt for å slette statusen din.",
-    "searchForUsers": "Søk etter @brukere...",
-    "pleaseEnterYourCurrentPassword": "Skriv inn ditt nåværende passord",
-    "databaseMigrationBody": "Vent litt. Dette kan ta et øyeblikk.",
-    "wrongRecoveryKey": "Beklager ... dette ser ikke ut til å være riktig gjenopprettingsnøkkel.",
-    "declineInvitation": "Avslå invitasjon",
-    "restoreSessionBody": "Appen prøver nå å gjenopprette økten din fra sikkerhetskopien. Rapporter denne feilen til utviklerne på {url}. Feilmeldingen er: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "noMessagesYet": "Ingen meldinger enda",
-    "notificationRuleMasterDescription": "Overstyrer alle andre regler og deaktiverer alle varsler.",
-    "notificationRuleSuppressNotices": "Undertrykk automatiserte meldinger",
-    "startedKeyVerification": "{sender} startet nøkkelverifisering",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "stickers": "Stickers",
-    "commandHint_ignore": "Ignorer den oppgitte matrix IDen",
-    "commandHint_unignore": "Opphev ignorering av den gitte matrix IDen",
-    "unreadChatsInApp": "{appname}: {unread} uleste chatter",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheVisibilityOfChatHistory": "Endre synligheten til chatloggen",
-    "changeTheCanonicalRoomAlias": "Endre hovedadressen til den offentlige chatten",
-    "sendRoomNotifications": "Send en @room varsling",
-    "formattedMessagesDescription": "Vis rikt meldingsinnhold som fet skrift ved hjelp av markdown.",
-    "verifyOtherUser": "🔐 Verifiser annen bruker",
-    "verifyOtherDevice": "🔐 Verifiser annen enhet",
-    "sendTypingNotificationsDescription": "Andre deltakere i en chat kan se når du skriver en ny melding.",
-    "sendReadReceiptsDescription": "Andre deltakere i en chat kan se når du har lest en melding.",
-    "commandHint_logout": "Logg av din nåværende enhet",
-    "commandHint_logoutall": "Logg ut alle aktive enheter",
     "resume": "Gjenoppta",
-    "unknownPushRule": "Ukjent push-regel '{rule}'",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "sentVoiceMessage": "🎙️ {duration} – Talemelding fra {sender}",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "deletePushRuleCanNotBeUndone": "Hvis du sletter denne varslingsinnstillingen, kan du ikke angre dette.",
-    "shareKeysWith": "Del nøkler med...",
-    "canceledKeyVerification": "{sender} avbrøt nøkkelverifisering",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "completedKeyVerification": "{sender} fullførte nøkkelverifisering",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} er klar for nøkkelverifisering",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "{sender} har bedt om nøkkelverifisering",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "notificationRuleEncryptedRoomOneToOne": "Kryptert rom én-til-én",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Varsler brukeren om meldinger i krypterte en-til-en-rom.",
-    "notificationRuleRoomOneToOne": "Rom én-til-én",
-    "customEmojisAndStickersBody": "Legg til eller del tilpassede emojier eller klistremerker som kan brukes i hvilken som helst chat.",
-    "errorObtainingLocation": "Feil ved henting av posisjon: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "chatDescription": "Chat beskrivelse",
-    "hideRedactedMessages": "Skjul redigerte meldinger",
-    "hideRedactedMessagesBody": "Hvis noen redigerer en melding, vil ikke denne meldingen lenger være synlig i chatten.",
-    "blockListDescription": "Du kan blokkere brukere som forstyrrer deg. Du vil ikke kunne motta meldinger eller rominvitasjoner fra brukerne på din personlige blokkeringsliste.",
-    "blockUsername": "Ignorer brukernavn",
-    "noChatDescriptionYet": "Ingen chatbeskrivelse er opprettet ennå.",
-    "redactMessageDescription": "Meldingen vil bli redigert for alle deltakerne i denne samtalen. Dette kan ikke angres.",
-    "optionalRedactReason": "(Valgfritt) Årsak til redigering av denne meldingen...",
-    "locationDisabledNotice": "Lokasjonstjenester er deaktivert. Vennligst aktiver dem for at du skal kunne dele posisjonen din.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "Lokasjonstillatelse nektet. Gi dem tillatelse til å dele din lokasjon.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dehydrate": "Eksporter økten og slett enheten",
-    "dehydrateWarning": "Denne handlingen kan ikke angres. Sørg for at du lagrer sikkerhetskopifilen på en trygg måte.",
-    "noEncryptionForPublicRooms": "Du kan bare aktivere kryptering på rom som ikke er offentlig tilgjengelig.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} er ingen matrix-server, bruk {server2} i stedet?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "roomNotificationSettings": "Innstillinger for romvarsler",
-    "userSpecificNotificationSettings": "Brukerspesifikke varslingsinnstillinger",
-    "otherNotificationSettings": "Andre varslingsinnstillinger",
-    "contentNotificationSettings": "Innstillinger for innholdsvarslinger",
-    "generalNotificationSettings": "Generelle varslingsinnstillinger",
-    "notificationRuleContainsUserNameDescription": "Varsler bruker når en melding inneholder ens brukernavn.",
     "removeFromSpace": "Fjern fra området",
-    "reactedWith": "{sender} reagerte med {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "Fest til rommet",
     "emojis": "Emojier",
-    "placeCall": "Ringe opp",
-    "unsupportedAndroidVersionLong": "Denne funksjonen krever en nyere Android-versjon. Se etter oppdateringer eller støtte for Lineage OS.",
-    "videoCallsBetaWarning": "Vær oppmerksom på at videosamtaler for øyeblikket er i betaversjon. Det fungerer kanskje ikke som forventet eller i det hele tatt.",
-    "experimentalVideoCalls": "Eksperimentelle videoanrop",
-    "notificationRuleRoomnotifDescription": "Varsler brukeren når en melding inneholder ‘@room’.",
-    "notificationRuleTombstoneDescription": "Varsler brukeren om meldinger om deaktivering av rom.",
-    "notificationRuleReactionDescription": "Demper varsler for reaksjoner.",
-    "notificationRuleSuppressEdits": "Demp redigeringer",
-    "clearArchive": "Tøm arkivet",
-    "commandHint_markasgroup": "Merk som gruppe",
-    "commandHint_ban": "Utesteng den gitte brukeren fra dette rommet",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Tøm cache",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "doesNotSeemToBeAValidHomeserver": "Ser ikke ut til å være en kompatibel hjemmeserver. Feil URL?",
-    "notificationRuleIsUserMentionDescription": "Varsler brukeren når de er direkte nevnt i en melding.",
-    "notificationRuleContainsDisplayName": "Inneholder visningsnavn",
-    "notificationRuleContainsDisplayNameDescription": "Varsler brukeren når en melding inneholder ens visningsnavnet.",
-    "notificationRuleIsUserMention": "Brukeromtale",
-    "notificationRuleIsRoomMention": "Romomtale",
-    "commandHint_me": "Beskriv deg selv",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Angi bilde for dette rommet (med mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "Angi visningsnavnet ditt for dette rommet",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_plain": "Send uformatert tekst",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "Send svar som en reaksjon",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Send tekst",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "Opphev utestengelsen til den gitte brukeren fra dette rommet",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandInvalid": "Ugyldig kommando",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandMissing": "{command} er ikke en kommando.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "checkList": "Sjekkliste",
     "createNewSpace": "Nytt område",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "emoteKeyboardNoRecents": "Nylig brukte emotes vil vises her ...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unableToJoinChat": "Kan ikke bli med i chatten. Kanskje den andre parten allerede har lukket samtalen.",
-    "otherPartyNotLoggedIn": "Den andre parten er ikke logget inn og kan derfor ikke motta meldinger!",
-    "notificationRuleIsRoomMentionDescription": "Varsler brukeren når det er en romomtale.",
-    "notificationRuleRoomnotif": "Romvarsel",
     "notificationRuleCall": "Anrop",
-    "notificationRuleCallDescription": "Varsler brukeren om anrop.",
-    "waitingPartnerAcceptRequest": "Venter på at partneren skal godta forespørselen…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Venter på at partneren skal godta emojien…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noOneCanJoin": "Ingen kan bli med",
-    "commandHint_html": "Send HTML-formatert tekst",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_kick": "Fjern den gitte brukeren fra dette rommet",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
     "commandHint_leave": "Forlat dette rommet",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_discardsession": "Forkast økten",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "Start en direkte chat\nBruk --no-encryption for å deaktivere kryptering",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_create": "Opprett en tom gruppechat\nBruk --no-encryption for å deaktivere kryptering",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "redactedBy": "Redigert av {username}",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedByBecause": "Redigert av {username} fordi: «{reason}»",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "Rediger melding",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Rom versjon",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "newSpace": "Nytt område",
-    "wasDirectChatDisplayName": "Tom chat (var {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "removeFromSpaceDescription": "Chatten blir fjernet fra området, men vises fortsatt i chatlisten din.",
-    "countChats": "{chats} chats",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "banUserDescription": "Brukeren vil bli utestengt fra chatten og vil ikke kunne delta i chatten igjen før utestengelsen er opphevet.",
-    "unbanUserDescription": "Brukeren vil kunne gå inn i chatten igjen hvis vedkommende prøver.",
-    "kickUserDescription": "Brukeren blir kastet ut av chatten, men ikke utestengt. I offentlige chatter kan brukeren bli med på nytt når som helst.",
     "sendTypingNotifications": "Send varsler ved skriving",
-    "swipeRightToLeftToReply": "Sveip fra høyre mot venstre for å svare",
-    "storeInAndroidKeystore": "Lagre i Android KeyStore",
-    "storeInAppleKeyChain": "Lagre i Apple nøkkelring",
-    "storeSecurlyOnThisDevice": "Lagre sikkert på denne enheten",
-    "acceptedKeyVerification": "{sender} godtok nøkkelverifisering",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "notificationRuleMessageDescription": "Varsler brukeren om generelle meldinger.",
-    "notificationRuleSuppressEditsDescription": "Demper varsler for redigerte meldinger.",
-    "notificationRuleEncryptedDescription": "Varsler brukeren om meldinger i krypterte rom.",
-    "notificationRuleRoomServerAcl": "Romserverens tilgangskontrolliste",
-    "notificationRuleRoomOneToOneDescription": "Varsler brukeren om meldinger i én-til-én-rom.",
-    "notificationRuleJitsiDescription": "Varsler brukeren om hendelser i Jitsi-widgeten.",
-    "customReaction": "Egendefinert reaksjon",
     "pause": "Pause",
-    "foregroundServiceRunning": "Denne varslingen vises når forgrunnstjenesten kjører.",
-    "longPressToRecordVoiceMessage": "Langt trykk for å spille inn talemelding.",
-    "startPoll": "Start avstemning",
-    "endPoll": "Avslutt avstemning",
-    "answersVisible": "Svar synlige",
-    "addAnswerOption": "Legg til svaralternativ",
-    "answerOption": "Svaralternativ",
-    "allowMultipleAnswers": "Tillat flere svar",
-    "pollHasBeenEnded": "Avstemningen er avsluttet",
-    "roomUpgradeDescription": "Chatten vil deretter bli gjenskapt med den nye romversjonen. Alle deltakere vil bli varslet om at de må bytte til den nye chatten. Du kan finne ut mer om romversjoner på https://spec.matrix.org/latest/rooms/",
-    "groupCanBeFoundViaSearch": "Gruppen kan finnes via søk",
-    "commandHint_sendraw": "Send raw json",
-    "replyInThread": "Svar i tråden",
-    "sessionLostBody": "Sesjonen din er tapt. Vennligst rapporter denne feilen til utviklerne på {url}. Feilmeldingen er: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "noticeChatBackupDeviceVerification": "Merk: Når du kobler alle enhetene dine til chat-sikkerhetskopien, blir de automatisk bekreftet.",
-    "notificationRuleTombstone": "Gravstein",
-    "answersWillBeVisibleWhenPollHasEnded": "Svarene vil være synlige når avstemningen er avsluttet",
     "thread": "Tråd",
-    "backToMainChat": "Tilbake til hovedchatten",
-    "saveChanges": "Lagre endringer",
-    "skipChatBackup": "Hopp over sikkerhetskopiering av chat",
-    "commandHint_googly": "Send noen googly-eyes",
-    "commandHint_cuddle": "Send en kos",
-    "googlyEyesContent": "{senderName} sender deg googly-eyes",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "noChatsFoundHere": "Ingen chatter her. Bruk knappen under for å starte en ny samtale. ⤵️",
-    "changedTheChatDescription": "{username} endret beskrivelsen av chatten",
-    "changedTheChatName": "{username} endret navnet på chatten",
-    "commandHint_markasdm": "Marker som rom for direktemeldinger for den angitte Matrix-IDen",
-    "setAsCanonicalAlias": "Angi som hovedalias",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceIsPublic": "Området er offentlig",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Navn på område",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "useAsEmoji": "Bruk som emoji",
-    "stickerPackNameAlreadyExists": "Klistremerkepakken finnes allerede",
-    "newStickerPack": "Ny klistremerkepakke",
-    "stickerPackName": "Navn på klistremerkepakke",
-    "addToBundle": "Legg til i pakke",
-    "removeFromBundle": "Fjern fra denne pakken",
-    "bundleName": "Navn på pakke",
-    "noBackupWarning": "Advarsel! Hvis du ikke aktiverer sikkerhetskopiering av chatten, vil du miste tilgangen til dine krypterte meldinger. Det anbefales sterkt å aktivere sikkerhetskopiering før du logger ut.",
-    "commandHint_op": "Angi makt-nivå for valgt bruker (standard: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "editBundlesForAccount": "Rediger pakker for denne kontoen",
-    "makeAdminDescription": "Når du gjør denne brukeren til administrator, kan du kanskje ikke omgjøre det senere. Brukeren vil da få de samme rettighetene som deg.",
-    "joinSpace": "Bli med i området",
-    "publicSpaces": "Offentlige områder",
-    "verifyOtherUserDescription": "Hvis du verifiserer en annen bruker, kan du være trygg på at du vet hvem du faktisk skriver med. 💪\n\nNår du starter en verifisering, vil både du og den andre brukeren se et popup-vindu i appen. Der vil dere se en serie emojier eller tall som dere må sammenligne med hverandre.\n\nDen beste måten å gjøre dette på er å møtes ansikt til ansikt eller starte en videosamtale. 👭",
-    "verifyOtherDeviceDescription": "Når du verifiserer en annen enhet, kan disse enhetene utveksle nøkler, noe som øker den generelle sikkerheten din. 💪 Når du starter en verifisering, vil det dukke opp et popup-vindu i appen på begge enhetene. Der vil du se en serie emojier eller tall som du må sammenligne med hverandre. Det er best å ha begge enhetene forhånden før du starter verifiseringen. 🤳",
-    "clientWellKnownInformation": "Velkjent informasjon om klienten:",
-    "baseUrl": "Base URL",
-    "identityServer": "Identitetsserver:",
     "versionWithNumber": "Versjon: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2415,43 +523,8 @@
         }
     },
     "logs": "Logger",
-    "advancedConfigs": "Avanserte innstillinger",
-    "advancedConfigurations": "Avanserte innstillinger",
-    "createSticker": "Lag sticker eller emoji",
-    "useAsSticker": "Bruk som sticker",
-    "pollQuestion": "Spørsmål til avstemning",
-    "hasKnocked": "🚪{user} har banket på",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "usersMustKnock": "Brukere må banke på",
     "knock": "Bank på",
-    "notificationRuleRoomServerAclDescription": "Skjuler varsler for tilgangskontrollister (ACL) for romservere.",
-    "displayNavigationRail": "Vis navigasjonsfelt på mobil",
     "attribution": "Kreditering",
-    "skipChatBackupWarning": "Er du sikker? Uten sikkerhetskopi av chattene kan du miste meldingene dine hvis du bytter enhet.",
-    "noMoreResultsFound": "Ingen flere treff",
-    "federationBaseUrl": "Federation Base URL",
-    "notificationRuleServerAclDescription": "Skjuler varslinger for Server ACL-hendelser.",
-    "notificationRuleServerAcl": "Skjul Server ACL-hendelser",
-    "notificationRuleMemberEventDescription": "Skjuler varslinger for medlemsskapshendelser.",
-    "youHaveKnocked": "Du har banket på",
-    "moreEvents": "Flere hendelser",
-    "contactServerSecurity": "Kontakt sikkerhetsansvarlig for serveren",
-    "notificationRuleMemberEvent": "Medlemshendelse",
-    "spaceMemberOfCanKnock": "Et medlem av området {spaces} kan banke på",
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
     "countVotes": "{count, plural, =1{En stemme} other{{count} stemmer}}",
     "@countVotes": {
         "type": "int",
@@ -2470,62 +543,22 @@
             }
         }
     },
-    "chatSearchedUntil": "Søkte i chatten frem til {time}",
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceMemberOf": "Områdemedlem av {spaces}",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "confirmEventUnpin": "Er du sikker på at du vil løsne hendelsen permanent?",
-    "newSpaceDescription": "Områder lar deg samle chattene dine og bygge private eller offentlige fellesskap.",
-    "chatPermissionsDescription": "Definer hvilket tilgangsnivå som kreves for bestemte handlinger i denne chatten. Nivåene 0, 50 og 100 representerer vanligvis brukere, moderatorer og administratorer, men alle mellomtrinn er mulige.",
     "knocking": "Banker på",
-    "noKeyForThisMessage": "Dette kan skje hvis meldingen ble sendt før du logget inn på kontoen din på denne enheten.\n\nDet er også mulig at senderen har blokkert enheten din, eller at noe gikk galt med internettforbindelsen.\n\nEr du i stand til å lese meldingen i en annen sesjon? Da kan du overføre meldingen fra den! Gå til Innstillinger > Enheter og sørg for at enhetene dine har verifisert hverandre. Neste gang du åpner rommet og begge sesjonene er i forgrunnen, vil nøklene bli overført automatisk.\n\nVil du unngå å miste nøklene når du logger ut eller bytter enhet? Sørg for at du har aktivert sikkerhetskopiering av chat i innstillingene.",
     "report": "rapportere",
-    "addChatOrSubSpace": "Legg til chat eller underområde",
     "signIn": "Logg på",
-    "createNewAccount": "Opprett ny konto",
-    "signUpGreeting": "BareChat er desentralisert! Velg en server der du vil opprette kontoen din, så kjører vi på!",
-    "signInGreeting": "Har du allerede en Matrix-konto? Velkommen tilbake! Velg hjemmeserveren din og logg inn.",
-    "theProcessWasCanceled": "Prosessen ble avbrutt.",
     "join": "Bli med",
-    "searchOrEnterHomeserverAddress": "Søk eller angi adresse til hjemmeserver",
-    "matrixId": "Matrix ID",
     "setPowerLevel": "Angi styrkenivå",
     "makeModerator": "Gjør til moderator",
     "makeAdmin": "Gjør til admin",
-    "removeModeratorRights": "Fjern moderator-rettigheter",
-    "removeAdminRights": "Fjern admin-rettigheter",
     "powerLevel": "Styrkenivå",
-    "setPowerLevelDescription": "Styrkenivåer definerer hva et medlem har lov til å gjøre i dette rommet, og varierer vanligvis mellom 0 og 100.",
     "owner": "Eier",
     "mute": "Demp",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "createNewChat": "Opprett ny chat",
     "reset": "Nullstill",
-    "supportFluffyChat": "Støtt BareChat",
     "support": "Støtte",
     "setLowPriority": "Sett lav prioritet",
-    "unsetLowPriority": "Fjern lav prioritet",
-    "playSoundOnNotification": "Spill av lyd ved varsling",
-    "addTag": "Legg til emneknagg",
-    "removeTag": "Fjern emneknagg",
-    "tagName": "Navn på emneknagg",
-    "createNewTag": "Opprett ny emneknagg",
     "justNow": "akkurat nå",
     "minutesAgo": "{count, plural, =1{for {count} min siden} other{for {count} min siden}}",
     "hoursAgo": "{count, plural, =1{for {count} t siden} other{for {count} t siden}}",
@@ -2554,7 +587,6 @@
     "allRoomsAlreadyJoined": "Alle rom er allerede sluttet seg til",
     "alwaysDarkTheme": "Alltid mørkt tema",
     "alwaysLightTheme": "Alltid lyst tema",
-    "appDescription": "Kommuniser kryptert over det desentraliserte [matrix]-nettverket, på en enkel og tilgjengelig måte for alle.",
     "appLockAccountPasswordLabel": "Kontopassord",
     "appLockBiometricReason": "Lås opp BareChat",
     "appLockCheckPinError": "Kunne ikke sjekke PIN-koden din akkurat nå. Prøv igjen, eller trykk «Glemt PIN?» nedenfor.",
@@ -2577,7 +609,6 @@
     "appLockWrongPin": "Feil PIN. Prøv igjen.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Appinnstillinger",
-    "appSubtitle": "Sikker [matrix]-kommunikasjon",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Appversjon",
     "appearanceLabel": "Utseende",
@@ -2729,7 +760,6 @@
     "backupWordsInKeyTooltip": "Ord i nøkkelen din",
     "backupYourRecoveryKeyTitle": "Gjenopprettingsnøkkelen din",
     "basedOnFluffyChat": "Basert på FluffyChat",
-    "biometricsDescription": "Med biometrisk autentisering kan du låse opp appen med ansiktet eller fingeravtrykket ditt. Mulighetene avhenger av enheten din.",
     "bridgeNameBridgedAccount": "{bridge}-brokoblet konto",
     "bridgedAccountAddAnywayMessage": "{userId} ser ut til å være en {bridge}-brokoblet konto, ikke en person. Legg den til som historieseer likevel?",
     "bridgedAccountTitle": "Brokoblet konto",
@@ -2753,7 +783,6 @@
     "bugReportTitleFieldHint": "Kort sammendrag av problemet",
     "bugReportTitleFieldLabel": "Tittel",
     "bugReportVersionAndPlatform": "Appversjon {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Denne bygningen støtter ikke firebase cloud messaging.",
     "calculatingEllipsis": "Beregner…",
     "callScreenAcceptCall": "Godta anrop",
     "callScreenCallDuration": "Anropsvarighet: {duration}",
@@ -2778,17 +807,13 @@
     "chatBackgroundColorTooltip": "Chat-bakgrunn: #{hex}",
     "chatBackgroundTintExplanation": "Chat-bakgrunnen farger meldingsområdet bak boblene.",
     "chatBackgroundTitle": "Chat-bakgrunn",
-    "chatListAddAccountsHint": "Legg til kontoer i Innstillinger",
     "chatListAllCaughtUp": "Alt er lest",
     "chatListAllMarkedAsRead": "Alt merket som lest",
     "chatListArchivedBadge": "Arkivert",
     "chatListArchivedTooltip": "Chat er arkivert",
     "chatListBrowseRoomsMenuItem": "Bla gjennom rom",
-    "chatListClearFiltersTooltip": "Tøm filtre",
-    "chatListFavouritesPinnedHint": "Favoritter er festet øverst",
     "chatListFavouriteTooltip": "Favoritt",
     "chatListHideEmptyLabel": "Skjul tomme",
-    "chatListHideEmptyTooltip": "Skjul stille tomme områder",
     "chatListInvitesAttentionHint": "Invitasjoner trenger oppmerksomhet",
     "chatListInvitesWaitingTooltip": "Rom som venter på svaret ditt",
     "chatListJoinRoomButton": "Bli med i et rom",
@@ -2798,7 +823,6 @@
     "chatListLastSuccessfulSyncTooltip": "Siste vellykkede synkronisering",
     "chatListLowPrioritySubtitle": "Skjul dette rommet når «Skjul lav prioritet» er på",
     "chatListManualOrderLabel": "Manuell rekkefølge",
-    "chatListManualOrderTooltip": "Dra rom for å angi en egendefinert rekkefølge",
     "chatListMarkedUnreadTooltip": "Merket som ulest",
     "chatListMentionedTooltip": "Du ble nevnt",
     "chatListMentionsHighlightedHint": "Nevnelser er uthevet",
@@ -2839,10 +863,7 @@
     "chatListSyncNowMenuItem": "Synkroniser nå",
     "chatListTryDifferentSearchHint": "Prøv et annet søk, eller sjekk filtrene dine.",
     "chatListTypeNameHint": "Skriv inn et navn eller en Matrix-ID for å søke",
-    "chatListUnreadFirstHint": "Ulest først",
-    "chatListUnreadMarkedBelowHint": "Uleste chatter er merket nedenfor.",
     "chatListUnreadMessagesTooltip": "Uleste meldinger",
-    "chatListUnreadRoomsCountTooltip": "Antall uleste rom",
     "chatListUseMatrixIdDirectly": "Bruk denne Matrix-IDen direkte",
     "chatListYourConversationsTooltip": "Samtalene dine",
     "chatViewAddAnswer": "Legg til svar",
@@ -2858,7 +879,6 @@
     "chatViewCannotBeUndone": "Dette kan ikke angres.",
     "chatViewCharacterLimitReached": "Tegngrense nådd",
     "chatViewCharsCount": "{count} tegn",
-    "chatViewClearUnreadMarkTooltip": "Fjern ulest-merking",
     "chatViewCmdAliasDesc": "Opprett et kommandoalias",
     "chatViewCmdBanDesc": "Utesteng en bruker",
     "chatViewCmdForgetDesc": "Forlat og glem dette rommet",
@@ -2881,9 +901,6 @@
     "chatViewCompactModeOff": "Kompakt modus av",
     "chatViewCompactModeOn": "Kompakt modus på",
     "chatViewCompactSpacingItem": "Kompakt meldingsavstand",
-    "chatViewCompressAndSend": "Komprimer og send",
-    "chatViewCompressImagesBody": "Du valgte {count} bilder. Komprimering reduserer filstørrelsen for raskere opplasting — originalene på enheten din er urørt.",
-    "chatViewCompressImagesTitle": "Komprimer bilder?",
     "chatViewConfigureRoomTooltip": "Konfigurer dette rommet",
     "chatViewContentJsonLabel": "Innhold (JSON-objekt)",
     "chatViewContentMustBeJsonObject": "Innholdet må være et JSON-objekt",
@@ -2903,7 +920,6 @@
     "chatViewCouldNotExportContact": "Kunne ikke eksportere denne kontakten",
     "chatViewCouldNotOpenJitsi": "Kunne ikke åpne Jitsi",
     "chatViewCreatePollTitle": "Opprett avstemning",
-    "chatViewCryptoNotE2ee": "ikke ende-til-ende-kryptert",
     "chatViewCustomStateEventDesc": "Avansert/utviklerfunksjon. Sender en rå Matrix-tilstandshendelse til dette rommet — andre klienter mottar den også. Krever tilstrekkelig maktnivå i dette rommet.",
     "chatViewCustomStateEventSent": "Egendefinert tilstandshendelse sendt",
     "chatViewCustomStateEventTooltip": "Avansert: send en egendefinert Matrix-tilstandshendelse til dette rommet",
@@ -2922,13 +938,11 @@
     "chatViewEditingCaption": "Redigerer bildetekst",
     "chatViewEditingLabel": "Redigerer",
     "chatViewEmptyRoomShapeGroup": "Dette rommet har {count, plural, =1{1 medlem} other{{count} medlemmer}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter for å sende",
     "chatViewEventCopied": "Hendelse kopiert",
     "chatViewEventIdCopied": "Hendelses-ID kopiert",
     "chatViewEventTypeLabel": "Hendelsestype",
     "chatViewEventTypeRequired": "Hendelsestype kreves",
-    "chatViewExitSelectionTooltip": "Avslutt valg (Esc)",
     "chatViewExpandHeaderTooltip": "Utvid topptekst (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E for å eksportere chat",
     "chatViewExportChatItem": "Eksporter chat",
@@ -2951,12 +965,9 @@
     "chatViewInviteSomeoneToJoin": "Inviter noen til å bli med",
     "chatViewInvitedUser": "Inviterte {user}",
     "chatViewJoinedRoom": "Ble med i {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Blir med…",
     "chatViewJumpFirstMessageOfDayTooltip": "Trykk for å hoppe til den første meldingen den {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Trykk for å hoppe til den første meldingen i dag · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Hopp til første uleste · Ctrl+Shift+G neste uleste · Ctrl+Alt+Shift+G forrige uleste",
-    "chatViewJumpFirstUnreadTooltip": "Hopp til første uleste (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Hopp til det sist aktive rommet · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Hopp til siste (Ctrl+End)",
     "chatViewKickUserTitle": "Kast ut bruker",
     "chatViewKickedUser": "Kastet ut {user}",
@@ -2978,23 +989,16 @@
     "chatViewLabelLiveLocation": "Direkteposisjon",
     "chatViewLabelStopSharing": "Slutt å dele",
     "chatViewLabelUploadFailed": "Opplasting mislyktes",
-    "chatViewLastActivityDays": "Siste aktivitet · for {count, plural, =1{1 dag} other{{count} dager}} siden",
-    "chatViewLastActivityHours": "Siste aktivitet · for {count, plural, =1{1 time} other{{count} timer}} siden",
-    "chatViewLastActivityJustNow": "Siste aktivitet akkurat nå",
-    "chatViewLastActivityMinutes": "Siste aktivitet · for {count, plural, =1{1 minutt} other{{count} minutter}} siden",
     "chatViewLatitudeLabel": "Breddegrad",
     "chatViewLeaveRoomTitle": "Forlat rom",
-    "chatViewLeftRoomLabel": "Forlatt rom",
     "chatViewLeftRoomRejoinToSendMessages": "Du forlot dette rommet — bli med igjen for å sende meldinger",
     "chatViewLeftRoomRejoinToSendTooltip": "Du forlot dette rommet — bli med igjen for å sende",
-    "chatViewLeftRoomTooltip": "Du forlot dette rommet",
     "chatViewLiveLocationDisclosure": "Dette deler gjentatte ganger dine nøyaktige koordinater som vanlige meldinger i dette rommet — synlig for alle her og lagret på hjemmeserveren — inntil du slutter å dele eller varigheten utløper. Å åpne en delt posisjon senere sender koordinatene til OpenStreetMap (en tredjepartstjeneste) for å vise kartet.",
     "chatViewLoadEarlier": "Last inn tidligere",
     "chatViewLoadMoreHistoryTooltip": "Last inn mer historikk",
     "chatViewLoadingEarlier": "Laster inn tidligere…",
     "chatViewLongitudeLabel": "Lengdegrad",
     "chatViewManage": "Administrer",
-    "chatViewManuallyMarkedUnreadTooltip": "Manuelt merket som ulest · trykk for å fjerne",
     "chatViewMarkAllReadTooltip": "Merk alt som lest",
     "chatViewMarkUnreadCtrlItem": "Merk som ulest (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Merket som lest",
@@ -3014,8 +1018,6 @@
     "chatViewMentionsOnlyItem": "Kun nevnelser",
     "chatViewMentionsOnlyOff": "Kun nevnelser av",
     "chatViewMentionsOnlyOn": "Kun nevnelser på",
-    "chatViewMentionsSearchLabel": "{count} nevnelser — søk i meldinger som nevner deg",
-    "chatViewMentionsSearchTooltip": "Søk i meldinger som nevner deg",
     "chatViewMessageBeingSentTooltip": "Meldingen din sendes",
     "chatViewMessageCopied": "Melding kopiert",
     "chatViewMessageLengthTooltip": "Meldingslengde",
@@ -3023,25 +1025,16 @@
     "chatViewMessageSent": "Melding sendt",
     "chatViewMessageVeryLong": "Meldingen er svært lang",
     "chatViewMessageWillSend": "Meldingen sendes {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 melding i dette rommet} other{{count} meldinger i dette rommet}}",
     "chatViewMessagesLoadAutomatically": "Meldinger lastes inn automatisk mens du ruller",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 melding i dag} other{{count} meldinger i dag}} · Skriv en melding, eller / for kommandoer",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 melding i går} other{{count} meldinger i går}}",
     "chatViewMostActivePrefix": "Mest aktiv: {parts}",
-    "chatViewMostReactionsOn": "· mest på {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 melding} other{{count} meldinger}}",
     "chatViewMuteItem": "Demp (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Demp dette rommet",
-    "chatViewMutedLabel": "Dempet — trykk for å oppheve demping",
-    "chatViewMutedTooltip": "Dempet · trykk for å oppheve demping (Ctrl+Shift+M)",
     "chatViewNewBadge": "Ny",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 ny melding} other{{count} nye meldinger}}",
-    "chatViewNewerRoomHint": "{name} har nyere aktivitet · trykk for å hoppe · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Nyeste (Ctrl+End)",
     "chatViewNewestTooltipBase": "Tilbake til nyeste · Hopp til siste (Ctrl+End) · Rom: {room}",
     "chatViewNewestTooltipSuffix": " · nyeste: {sender}",
     "chatViewNextMatchTooltip": "Neste treff",
-    "chatViewNextUnreadTooltip": "Neste uleste (Ctrl+Shift+G)",
     "chatViewNickSet": "Kallenavn satt til {nick}",
     "chatViewNoAliasesDefined": "Ingen aliaser definert. Bruk: /alias navn kommando",
     "chatViewNoMatches": "Ingen treff",
@@ -3060,8 +1053,6 @@
     "chatViewOpenedNewestRoom": "Åpnet nyeste rom: {name}",
     "chatViewOpenedPrivateChat": "Åpnet privat chat",
     "chatViewOpeningContactCard": "Åpner kontaktkort for import…",
-    "chatViewOpeningMarksReadTooltip": "Å åpne denne chatten merker den som lest ({count} ulest)",
-    "chatViewOrTryRoomDirectory": "Eller prøv romkatalogen",
     "chatViewPeopleInRoomTooltip": "Personer i dette rommet",
     "chatViewPermalinkCopied": "Permanent lenke kopiert",
     "chatViewPhotosCount": "{count, plural, =1{1 bilde} other{{count} bilder}}",
@@ -3071,22 +1062,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 festet melding} other{{count} festede meldinger}}",
     "chatViewPinnedMessagesTitle": "Festede meldinger",
     "chatViewPreviousMatchTooltip": "Forrige treff",
-    "chatViewPrivateChatTooltip": "Privat chat",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Spørsmål",
     "chatViewQuestionRequired": "Spørsmål kreves",
     "chatViewQuoteSelectedTooltip": "Siter valgt",
     "chatViewQuoteSet": "Sitat angitt",
     "chatViewReactionsCount": "{count, plural, =1{1 reaksjon} other{{count} reaksjoner}}",
-    "chatViewReactionsLabel": "{summary} — trykk for å hoppe til meldingen med flest reaksjoner",
-    "chatViewReactionsTooltip": "Reaksjoner på tvers av den lastede tidslinjen · trykk for å hoppe til meldingen med flest reaksjoner",
     "chatViewReadReceiptsOff": "Lesekvitteringer av",
     "chatViewReadReceiptsOn": "Lesekvitteringer på",
     "chatViewReadUpToHereLabel": "Du har lest opp til her — hopp til første uleste",
     "chatViewReadUpToHereTooltip": "Du har lest opp til her",
     "chatViewRecordingStatus": "Tar opp · {label} · slipp mikrofonen for å sende",
     "chatViewRecordingVoiceMessageTooltip": "Tar opp en talemelding",
-    "chatViewRefreshMessagesTooltip": "Oppdater meldinger (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Bli med i rommet igjen",
     "chatViewRejoinedRoom": "Ble med i rommet igjen",
     "chatViewRejoiningRoomEllipsis": "Blir med i rommet igjen…",
@@ -3113,7 +1100,6 @@
     "chatViewRoomPrefixed": "Rom: {name}",
     "chatViewRoomRenamed": "Rom omdøpt",
     "chatViewRoomSettingsLabel": "Rominnstillinger: {name}",
-    "chatViewRoomSettingsTooltip": "Gå til rominnstillinger\nRom-ID: {roomId}",
     "chatViewRoomTopicLabel": "Romemne: {topic} — trykk for å se hele emnet",
     "chatViewRoomUnmuted": "Rom ikke lenger dempet",
     "chatViewSaveToContacts": "Lagre i kontakter",
@@ -3122,7 +1108,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 melding planlagt for senere sending} other{{count} meldinger planlagt for senere sending}}",
     "chatViewScheduledMessagesTitle": "Planlagte meldinger",
     "chatViewScrollDownForNewer": "Rull ned for nyere meldinger",
-    "chatViewScrollNewLoaded": "● {count} nye · {total} lastet inn",
     "chatViewScrollNewOnly": "● nye",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Søk tømt",
@@ -3132,7 +1117,6 @@
     "chatViewSearchMessagesTooltip2": "Søk i meldinger",
     "chatViewSearchResultBadge": "Søkeresultat",
     "chatViewSearchThisChatTooltip": "Søk i denne chatten",
-    "chatViewSearchingLabel": "Søker",
     "chatViewSearchingLoadedCount": "Søker i {count} innlastede meldinger.",
     "chatViewSearchingMatchOf": "Søker {index} av {total} treff",
     "chatViewSelectMessagesTooltip": "Velg meldinger",
@@ -3142,7 +1126,6 @@
     "chatViewSendLaterPickTime": "Send senere — velg et tidspunkt",
     "chatViewSendMessageTooltip": "Send melding",
     "chatViewSendMessagesTo": "{count, plural, =1{Send 1 melding til «{name}»?} other{Send {count} meldinger til «{name}»?}}",
-    "chatViewSendOriginal": "Send original",
     "chatViewSendingDisabledOffline": "Sending deaktivert · frakoblet",
     "chatViewSendingEllipsis": "Sender…",
     "chatViewSendsAt": "Sendes {time}",
@@ -3178,7 +1161,6 @@
     "chatViewShortcutPreviousMention": "Forrige melding som nevner deg",
     "chatViewShortcutPreviousUnread": "Forrige uleste",
     "chatViewShortcutRejoinLeftRoom": "Bli med igjen i et forlatt rom",
-    "chatViewShortcutReloadMessages": "Last inn meldinger på nytt",
     "chatViewShortcutReplyNewest": "Svar på den nyeste meldingen",
     "chatViewShortcutSearchChat": "Søk i denne chatten",
     "chatViewShortcutSelectAll": "Velg alle meldinger",
@@ -3194,8 +1176,6 @@
     "chatViewShowUnencryptedWarningItem": "Vis advarsel om manglende kryptering",
     "chatViewSlashCommandsHint": "Skråstrek-kommandoer: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Skråstrek-kommandoer",
-    "chatViewSomeone": "noen",
-    "chatViewSpaceChatTooltip": "Dette er et områdes egen chat, ikke et medlemsrom",
     "chatViewSpacesTooltip": "Områder",
     "chatViewStartGroupVideoCallTitle": "Start en gruppevideosamtale?",
     "chatViewStartVideoCallMessage": "Start en videosamtale med rommedlemmene?",
@@ -3207,18 +1187,14 @@
     "chatViewSyncedJustNow": "Synkronisert akkurat nå",
     "chatViewTapToSelectHint": "Trykk på meldinger for å velge. Bruk verktøylinjen for å handle.",
     "chatViewTapToViewFullTopic": "Trykk for å se hele emnet",
-    "chatViewTimeSinceNewestTooltip": "Tid siden den nyeste meldingen",
     "chatViewTimestampsAlwaysShown": "Tidsstempler alltid vist",
     "chatViewTimestampsHiddenUntilTapped": "Tidsstempler skjult inntil de trykkes på",
     "chatViewTombstoneFallback": "Dette rommet har blitt erstattet av et nytt rom.",
     "chatViewTombstoneTooltip": "Dette rommet har blitt oppgradert til en ny versjon",
-    "chatViewTopSendersLabel": "{summary} — trykk for å hoppe til nyeste melding fra toppavsender",
-    "chatViewTopSendersTooltip": "Toppavsendere blant de innlastede meldingene · trykk (eller Ctrl+Shift+Y) for å hoppe til den nyeste meldingen fra den mest aktive avsenderen",
     "chatViewTopicCopied": "Emne kopiert",
     "chatViewTopicUpdated": "Emne oppdatert",
     "chatViewTryFewerWords": "Prøv færre eller andre ord.",
     "chatViewTypeMessageBelowHint": "Skriv en melding nedenfor · Ctrl+F for å søke",
-    "chatViewTypeMessageOrCommandHint": "Skriv en melding, eller / for kommandoer",
     "chatViewTypeMessageTooltip": "Skriv en melding",
     "chatViewTypingEllipsis": "Skriver…",
     "chatViewTypingIndicator": "{names} skriver",
@@ -3234,8 +1210,6 @@
     "chatViewUnmuteItem": "Opphev demping",
     "chatViewUnpinned": "Løsnet",
     "chatViewUnreadCountSuffix": " · {count} ulest",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 ulest melding} other{{count} uleste meldinger}} --",
-    "chatViewUnreadFlagCleared": "Ulest-flagg fjernet",
     "chatViewUnreadMatchesHint": "{unread} av {total} treff er uleste · første uleste: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Uleste meldinger nedenfor",
     "chatViewUnsupportedMessageType": "Ikke støttet meldingstype",
@@ -3249,7 +1223,6 @@
     "chatViewViewPinnedMessagesTooltip": "Vis festede meldinger (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Vis kilde",
     "chatViewVoiceNotSupported": "Taleopptak støttes ikke på denne plattformen",
-    "cameraNotSupportedOnThisPlatform": "Kamera støttes ikke på denne plattformen",
     "cameraCaptureFailed": "Kunne ikke åpne kameraet",
     "chatViewVoicesCount": "{count, plural, =1{1 tale} other{{count} taler}}",
     "chatWallpaperTitle": "Chat-bakgrunnsbilde",
@@ -3283,10 +1256,8 @@
     "colorRed": "Rød",
     "colorTeal": "Blågrønn",
     "compactModeLabel": "Kompakt modus",
-    "couldNotBeSent": "Kunne ikke sendes",
     "couldNotPrepareStoryRoom": "Kunne ikke klargjøre historierommet ditt",
     "couldNotReadSelectedFile": "Kunne ikke lese den valgte filen",
-    "countUnverifiedDevices": "{count} ubekreftede enheter i chatten.",
     "createNewRoomInSpaceTooltip": "Opprett et nytt rom i dette området",
     "createSubSpaceTooltip": "Opprett et underområde",
     "crop": "Beskjær",
@@ -3301,7 +1272,6 @@
     "deleteThisEmojiMessage": "Dette fjerner den fra pakken for alle i rommet. Den vil ikke dukke opp igjen ved fremtidige synkroniseringer.",
     "deleteThisEmojiTitle": "Slette denne emojien?",
     "desktopSettings": "Skrivebordsinnstillinger",
-    "deviceIdentityKey": "Enhetens identitetsnøkkel",
     "devicesAcceptVerificationLabel": "Godta bekreftelse",
     "devicesAccessTokenCopiedMessage": "Tilgangstoken kopiert",
     "devicesAccessTokenUnavailable": "Tilgangstoken ikke tilgjengelig",
@@ -3446,9 +1416,6 @@
     "devicesWhyVerifyTitle": "Hvorfor bekrefte?",
     "devicesYourAccessTokenTitle": "Ditt tilgangstoken",
     "disableAppLock": "Deaktiver appsperre",
-    "disableAppLockAreYouSure": "Er du sikker på at du vil deaktivere appsperren?",
-    "disableBiometrics": "Deaktiver biometrisk autentisering",
-    "discardEdits": "Du har ulagrede endringer. Forkaste redigeringene dine?",
     "discardEditsAndSendOriginal": "Forkast redigeringer og send original",
     "done": "Ferdig",
     "downloadHistoryEmptyExplanation": "Filer du lagrer fra chatter (bilder, videoer, dokumenter) vises her slik at du kan finne og åpne dem igjen senere.",
@@ -3458,11 +1425,9 @@
     "editImage": "Rediger bilde",
     "edited": "(redigert)",
     "emojiDeletedFromPack": "Emoji slettet fra pakke",
-    "enableBiometrics": "Aktiver biometrisk autentisering",
     "enableStoriesInSettingsToPost": "Aktiver Historier i Innstillinger for å legge ut en.",
     "encryptedMessage": "Kryptert melding",
     "encrypting": "Krypterer",
-    "eraser": "Viskelær",
     "errorWithMessage": "Feil: {error}",
     "excludeAll": "Ekskluder alle",
     "excludeBridgedAccountTooltip": "Ekskluder brokoblet konto",
@@ -3492,9 +1457,6 @@
     "fontSizeAffectsReadability": "Skriftstørrelse påvirker lesbarheten på mindre skjermer.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Forhåndsvisning av skriftstørrelse viser meldinger.",
-    "forwardCountMessages": "Videresende {count, plural, =1{én melding} other{{count} meldinger}}?",
-    "generatingThumbnail": "Genererer miniatyrbilde",
-    "hideRoomsInSpaces": "Skjul rom som er i et område",
     "highlightColorTooltip": "Uthevingsfarge",
     "imagePreviewCopyUrl": "Kopier URL",
     "imagePreviewFailedToLoad": "Kunne ikke laste inn bilde",
@@ -3518,15 +1480,12 @@
     "importedPackCount": "Importert pakke ({count})",
     "importedStickersIntoPack": "Importerte {count} klistremerker inn i «{packName}»",
     "importingStickerPackEllipsis": "Importerer klistremerkepakke...",
-    "interactiveVerification": "Interaktiv bekreftelse",
-    "interactiveVerificationDescription": "Hvis dere er ved siden av hverandre eller kommuniserer via en sikker kanal, kan dere bekrefte alle enheter samtidig ved å sammenligne et sikkerhetsnummer eller emojier.",
     "joinAllTooltip": "Bli med i alle",
     "joinFailedMessage": "Bli med mislyktes: {error} — dette rommet kan være begrenset til områdemedlemmer.",
     "joinToChat": "Bli med for å chatte",
     "joined": "Ble med",
     "joinedSomeRoomsFailedMessage": "Ble med i {joined} av {total} rom — noen mislyktes",
     "joiningRoomsProgress": "Blir med i {count} rom...",
-    "knownSince": "Kjent siden: {date}",
     "lessMotionInUI": "Mindre bevegelse i brukergrensesnittet",
     "loadImagesAutomaticallyTooltip": "Last inn bilder automatisk",
     "loadThemeFromJsonTooltip": "Last inn et tema fra en .json-fil",
@@ -3538,10 +1497,7 @@
     "loginAlreadyHaveAccount": "Har du allerede en konto? Logg inn",
     "loginAppBarTitle": "BareChat-innlogging",
     "loginAppTooltip": "BareChat — en Matrix chat-app",
-    "loginAskServerAdmin": "Glemt passordet ditt? Spør serveradministratoren din.",
-    "loginCapsLockWarning": "Sjekk at Caps Lock er av før du logger inn.",
     "loginCheckEmailForResetLink": "Sjekk e-posten din for en tilbakestillingslenke, og kom deretter tilbake hit.",
-    "loginCheckInboxResetLink": "Hvis du registrerte deg med e-post, sjekk innboksen din for en tilbakestillingslenke.",
     "loginCheckInboxVerifyLink": "Sjekk innboksen din og klikk på bekreftelseslenken, trykk deretter Registrer.",
     "loginChooseASessionFile": "Velg en øktfil",
     "loginChooseSessionFile": "Velg øktfil",
@@ -3549,7 +1505,6 @@
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Land",
     "loginCreateAccountButton": "Opprett konto",
-    "loginDataStaysOnHomeserver": "Dataene dine forblir på hjemmeserveren din.",
     "loginDeviceIdOptionalLabel": "Enhets-ID (valgfritt)",
     "loginDismissErrorTooltip": "Avvis feil",
     "loginDisplayNameHint": "f.eks. Ola Nordmann",
@@ -3572,13 +1527,9 @@
     "loginForgotPasswordTitle": "Glemt passord?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Hjemmeserver",
-    "loginHomeserverHostsAccount": "Hjemmeserveren din er vert for kontoen din — det er din Matrix-server.",
     "loginImportButton": "Importer",
     "loginImportSessionFile": "Importer øktfil",
-    "loginKeepSessionTooltip": "Behold økten din på denne enheten",
     "loginMatrixIdHint": "@bruker:server",
-    "loginMatrixIdTooltip": "Matrix-IDen din, som @alice:server",
-    "loginNewToMatrix": "Ny til Matrix? Registrer deg på hjemmeserveren din først.",
     "loginNoAccountRegister": "Ingen konto? Registrer",
     "loginNoLocalStoragePath": "Ingen lokal lagringsbane tilgjengelig",
     "loginOpenInBrowser": "Åpne i nettleser",
@@ -3588,16 +1539,12 @@
     "loginPasswordResetHelpTooltip": "Hjelp til tilbakestilling av passord",
     "loginPasswordResetSuccess": "Passord tilbakestilt. Logg inn med det nye passordet ditt.",
     "loginPasswordSentTooltip": "Passordet ditt sendes bare til hjemmeserveren din",
-    "loginPasswordStaysDevice": "Passordet ditt forblir på denne enheten — bruk en passordbehandler for enkelhets skyld.",
     "loginPasswordsDontMatch": "Passordene stemmer ikke overens",
     "loginPhoneNumberLabel": "Telefonnummer",
     "loginPhoneSignupLabel": "Registrer deg med et telefonnummer i stedet for et brukernavn",
-    "loginPressEnterToSignIn": "Trykk Enter for å logge inn.",
     "loginRegisterUnsupportedStage": "Denne hjemmeserveren trenger mer informasjon for å registrere seg enn BareChat støtter ennå.",
-    "loginRegistrationMayBeDisabled": "Registrering kan være deaktivert på enkelte hjemmeservere.",
     "loginRegistrationTokenLabel": "Registreringstoken (hvis serveren din krever en)",
     "loginRegistrationTokenRequired": "Denne hjemmeserveren krever et registreringstoken — skriv inn ett ovenfor og prøv igjen.",
-    "loginRememberLastServer": "Vi husker den siste serveren du brukte",
     "loginRequestSmsCodeAboveRetry": "Be om SMS-bekreftelseskoden ovenfor og prøv igjen.",
     "loginRequestSmsCodeFirst": "Be om og skriv inn SMS-bekreftelseskoden først",
     "loginResendCode": "Send kode på nytt",
@@ -3605,13 +1552,10 @@
     "loginRestoreSessionTooltip": "Gjenopprett en økt eksportert fra en annen enhet",
     "loginSendResetEmail": "Send tilbakestillings-e-post",
     "loginSendVerificationCode": "Send bekreftelseskode",
-    "loginServerAddressHint": "Serveradresse er vanligvis domenet, som matrix.org.",
     "loginServerAddressTooltip": "Matrix-serveradressen din",
     "loginServerErrorHint": "Dobbeltsjekk serveradressen og passordet ditt. Tilkoblingsproblemer er vanligvis midlertidige.",
-    "loginServerLabel": "Server",
     "loginServerNeedsScheme": "Dette ser ut som en rå adresse, ikke et servernavn. Legg til http:// eller https:// for å si hvilken du mener — BareChat gjetter ikke, siden feil gjetning kan bety stille usikker tilkobling.",
     "loginSessionTokenAvailableHint": "Du kan også logge inn med et økttoken hvis hjemmeserveren din støtter det.",
-    "loginSessionTokenStored": "Innlogging lagrer et økttoken på denne enheten.",
     "loginSetNewPassword": "Angi nytt passord",
     "loginSignInAccountTooltip": "Logg inn på kontoen din",
     "loginSignInToBareChat": "Logg inn på BareChat",
@@ -3619,13 +1563,8 @@
     "loginSignInWithSsoHost": "Logg inn med SSO ({host})",
     "loginSignInWithSsoTooltip": "Logg inn med SSO",
     "loginSsoOpensInBrowser": "SSO åpnes i nettleseren din for å autentisere.",
-    "loginStaySignedIn": "Forbli innlogget",
-    "loginStaySignedInKeepsSession": "Forbli innlogget beholder økten din slik at du ikke trenger å logge inn på nytt.",
-    "loginTagline": "Fungerer med enhver Matrix-konto, sikkert innlogget.",
-    "loginTapServerToFill": "Trykk på en server for å fylle den ut.",
     "loginUserIdLabel": "Bruker-ID",
     "loginUsernameFieldLabel": "Brukernavn",
-    "loginUsernameIsMatrixId": "Brukernavnet ditt er Matrix-IDen din.",
     "loginUsernameNoSpaces": "Brukernavn kan ikke inneholde mellomrom",
     "loginVerificationCodeLabel": "Bekreftelseskode",
     "loginVerificationNotCompleted": "Bekreftelse ikke fullført.",
@@ -3633,7 +1572,6 @@
     "loginVerifyEmailAboveRetry": "Skriv inn og bekreft e-posten din ovenfor, prøv deretter igjen.",
     "loginVerifyEmailButton": "Bekreft e-post",
     "loginVerifyingServer": "Bekrefter server…",
-    "loginWelcomeTooltip": "Velkommen til BareChat",
     "longPressSavedToRemove": "Langtrykk på et lagret klistremerke for å fjerne det",
     "manageImportedPacksTooltip": "Administrer importerte pakker",
     "manageStickerPacksTitle": "Administrer klistremerkepakker",
@@ -3699,22 +1637,15 @@
     "memberListUnignore": "Opphev ignorering",
     "memberListUserIdCopied": "Bruker-ID kopiert",
     "memberListVerifyDevices": "Bekreft enheter",
-    "messageCanOnlyBeReadByUser": "Meldingen din er ende-til-ende-kryptert og kan bare leses av denne brukeren:",
-    "messageCanOnlyBeReadByUsers": "Meldingen din er ende-til-ende-kryptert og kan bare leses av disse brukerne:",
     "messageFontSize": "Skriftstørrelse for meldinger",
     "messageFontSizeInPixelsTooltip": "Skriftstørrelse for meldinger i piksler",
-    "messageNotDecryptable": "Meldingen kan ikke dekrypteres",
     "messagePreviewLines": "Forhåndsvisningslinjer for melding",
     "mirror": "Speilvend",
     "nameThisStickerPack": "Gi denne klistremerkepakken et navn",
-    "newPassphrase": "Ny passordfrase",
-    "newPassphraseDescription": "BareChat bruker ende-til-ende-kryptering. For ikke å miste meldingene dine, velg en sterk passordfrase for å sikre kryptoidentiteten din og den krypterte meldingssikkerhetskopien din.",
     "newStory": "Ny historie",
     "noAppAvailableToOpenFile": "Ingen app tilgjengelig for å åpne denne filen",
-    "noCurve25519KeyFound": "Ingen curve25519-nøkkel funnet",
     "noImportableFilesFound": "Ingen importerbare filer funnet",
     "noImportedPacksYet": "Ingen importerte pakker ennå.",
-    "noKeysTransmitted": "Ingen nøkler overført. Prøv igjen.",
     "noOneCanSeeYourStoryYet": "Ingen kan se historien din ennå. Legg til en seer nedenfor.",
     "noOtherRoomsAvailableToAdd": "Ingen andre rom tilgjengelig for å legge til",
     "noProviderSelectedAutoPicked": "Ingen valgt — velges automatisk ved neste innlogging",
@@ -3723,7 +1654,6 @@
     "noStickersFound": "Ingen klistremerker funnet",
     "noStickersYetHint": "Ingen klistremerker ennå — importer en klistremerkepakke eller bruk emoji-velgeren.",
     "noUnifiedPushProviderFound": "Ingen UnifiedPush-leverandør funnet på denne enheten (f.eks. ntfy, Gotify).",
-    "noUserKeyFound": "Ingen brukernøkkel funnet",
     "noWallpaperUsingBackgroundTint": "Ingen bakgrunnsbilde — bruker bakgrunnsfargen ovenfor",
     "notAValidThemeFile": "Ikke en gyldig BareChat-temafil: {message}",
     "notJoined": "Ikke med",
@@ -3747,11 +1677,6 @@
     "packNameLabel": "Pakkenavn",
     "packsHave1To20Stickers": "Pakker har 1–20 klistremerker.",
     "packsHaveUpTo20Stickers": "Pakker har opptil 20 klistremerker.",
-    "passphraseLengthRequirement": "Minst 12 tegn lang.",
-    "passphraseNumberRequirement": "Inneholder ett tall.",
-    "passphraseSpecialCharactersRequirement": "Inneholder spesialtegn.",
-    "passphraseUpperAndLowerCaseRequirement": "Inneholder store og små bokstaver.",
-    "passphrasesMatch": "Passordfrasene stemmer overens",
     "personalizeHowBareChatLooks": "Tilpass hvordan BareChat ser ut.",
     "personalizeYourLook": "Tilpass utseendet ditt",
     "pickAccentColorExplanation": "Velg en aksentfarge for chat-bobler og uthevinger.",
@@ -3759,13 +1684,10 @@
     "play": "Spill av",
     "playMediaAutomaticallyTooltip": "Spill av media automatisk",
     "pleaseChooseImageForWallpaper": "Velg en bildefil for bakgrunnsbildet",
-    "pleaseEnter6Digits": "Skriv inn 6 sifre for å aktivere appsperren.",
-    "possibleByYou": "Denne utgivelsen var bare mulig takket være din støtte. BareChat forblir gratis, med åpen kildekode, og drives helt av fellesskapet.",
     "postAction": "Legg ut",
     "previewImagesLoadFaster": "Forhåndsvisningsbilder lastes inn raskere.",
     "previewLabel": "Forhåndsvisning",
     "previewMessagesLookLike": "Forhåndsvisning: slik vil meldingene dine se ut.",
-    "publicKey": "Offentlig nøkkel: {key}",
     "pushProvider": "Push-leverandør",
     "pushProviderExplanation": "Å velge en leverandør her hindrer BareChat i å stille bytte til en annen senere.",
     "recentEmojiCleared": "Nylige emojier tømt",
@@ -3788,26 +1710,18 @@
     "removeViewer": "Fjern seer",
     "removeWallpaperLabel": "Fjern bakgrunnsbilde",
     "removedFromSpace": "Fjernet fra området",
-    "repeatPassphrase": "Gjenta passordfrase",
     "replyToStory": "Svar på historie",
     "reportDesktopIssue": "Rapporter et skrivebordsproblem",
     "reportIssueDescription": "Beskriv et problem — ingen lengdegrense",
     "requiresSpaceMembershipTooltip": "Krever medlemskap i et område for å bli med",
     "resetAccentColorToDefaultSemantics": "Tilbakestill aksentfarge til standard",
-    "resetAccount": "Tilbakestill konto",
-    "resetAccountWarning": "Når du tilbakestiller kontoen din vil du miste tilgangen til de gamle meldingene dine for alltid. Alle dine nåværende enheter må bekreftes på nytt. Utfør bare denne handlingen når du ikke har andre enheter igjen for å bekrefte økten din, og du har mistet gjenopprettingsnøkkelen og passordfrasen din!",
     "resetChatBackgroundToDefault": "Tilbakestill chat-bakgrunn til standard",
-    "resetCryptoIdentity": "Tilbakestill kryptoidentitet",
-    "resetPin": "Tilbakestill PIN",
     "resetRecoveryKey": "Tilbakestill gjenopprettingsnøkkel",
     "resetThemeConfirmMessage": "Tilbakestille alle temainnstillinger til standard?",
     "resetThemeTitle": "Tilbakestill tema",
     "resetToDefaultAccentColorTooltip": "Tilbakestill til standard aksentfarge",
     "resetToDefaultButton": "Tilbakestill til standard",
     "restartToApplyChanges": "Start BareChat på nytt for å bruke endringene",
-    "restoreBootstrapDevicesDescription": "Velg en av dine andre enheter for å bekrefte denne økten:",
-    "restoreBootstrapEmptyDevicesDescription": "Skriv inn passordfrasen eller gjenopprettingsnøkkelen din for å bekrefte denne enheten og få tilgang til den krypterte meldingssikkerhetskopien din.",
-    "restoreCryptoIdentity": "Gjenopprett kryptoidentitet",
     "retry": "Prøv igjen",
     "roomCreatedInSpace": "Rommet «{name}» opprettet i dette området",
     "roomDirectoryAllJoined": "Du er med i alle rom her",
@@ -3876,8 +1790,6 @@
     "roomSettingsCanonicalAddress": "Kanonisk adresse",
     "roomSettingsChangeAvatar": "Endre avatar",
     "roomSettingsChangeRoomAvatar": "Endre romavatar",
-    "roomSettingsChangesApplyOnSave": "Endringer i navn og emne gjelder når du trykker Lagre.",
-    "roomSettingsCharactersLeft": "Tegn igjen",
     "roomSettingsClearAllMessages": "Tøm alle meldinger",
     "roomSettingsClearEntireRoomMessages": "Tøm hele rommets meldinger",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigerer permanent alle meldinger du kan fjerne, på tvers av rommets fulle historikk, for alle medlemmer. Kan ikke angres.",
@@ -3888,7 +1800,6 @@
     "roomSettingsClearRoomMessages": "Tøm romets meldinger",
     "roomSettingsClearingRoomMessages": "Tømmer romets meldinger",
     "roomSettingsCopyInviteLink": "Kopier invitasjonslenke",
-    "roomSettingsCopyTheRoomAlias": "Kopier romaliaset",
     "roomSettingsCopyTheRoomName": "Kopier romnavnet",
     "roomSettingsDefaultSound": "Standardlyd",
     "roomSettingsDetails": "Detaljer",
@@ -3908,8 +1819,6 @@
     "roomSettingsFailedToForget": "Kunne ikke glemme",
     "roomSettingsFailedToResetKeys": "Kunne ikke tilbakestille nøkler",
     "roomSettingsFailedToSetAvatar": "Kunne ikke angi avatar",
-    "roomSettingsFailedToSetName": "Kunne ikke angi navn",
-    "roomSettingsFailedToSetTopic": "Kunne ikke angi emne",
     "roomSettingsFailedToUpdate": "Kunne ikke oppdatere",
     "roomSettingsFailedToUpdateServerAcl": "Kunne ikke oppdatere server-ACL",
     "roomSettingsFilteredOfTotalMembers": "{filtered} av {total} medlemmer",
@@ -3918,7 +1827,6 @@
     "roomSettingsForgetRoomConfirm": "Forlate dette rommet og fjerne det fra listen din? Du kan bli med igjen senere via en invitasjon eller lenke.",
     "roomSettingsForgetRoomConfirmEncrypted": "Forlate dette rommet og fjerne det fra listen din? Du kan bli med igjen senere via en invitasjon eller lenke. Dette rommet er kryptert — glemte meldinger kan kanskje ikke gjenopprettes.",
     "roomSettingsForgetRoomRemovesFromList": "Å glemme rommet fjerner det fra listen din; du kan bli med igjen senere.",
-    "roomSettingsGoodNameHelpsFind": "Et godt navn hjelper folk med å finne dette rommet.",
     "roomSettingsInviteByUserId": "Inviter via bruker-ID",
     "roomSettingsInviteLinkCopied": "Invitasjonslenke kopiert",
     "roomSettingsInviteUsingMatrixId": "Inviter ved å bruke en Matrix-bruker-ID, som @alice:example.org.",
@@ -3930,7 +1838,6 @@
     "roomSettingsMembersAreThePeople": "Medlemmer er personene i dette rommet.",
     "roomSettingsMembersUnavailableMessage": "Kunne ikke laste inn medlemslisten. Dette rommet kan fortsatt ha medlemmer — prøv igjen.",
     "roomSettingsMembersOpenList": "Medlemmer ({count}) — åpne medlemsliste",
-    "roomSettingsMembersSeeThisName": "Medlemmer ser dette navnet i romlisten sin.",
     "roomSettingsMembershipKnocked": "banket på",
     "roomSettingsMembershipLabel": "Medlemskap: {status}",
     "roomSettingsMembershipLeft": "forlot",
@@ -3939,10 +1846,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Meldinger er kryptert — bekreft økter for {count} medlemmer.",
     "roomSettingsModerationToolsInMembersList": "Modereringsverktøy finnes i medlemslisten.",
     "roomSettingsNameShownInRoomList": "Navnet som vises i romlisten din",
-    "roomSettingsNamesShownInRoomList": "Navn vises i romlisten",
     "roomSettingsNoAvailableSpaces": "Ingen tilgjengelige områder — opprett ett først, eller dette rommet er allerede i alle dine områder.",
     "roomSettingsNoServersBlocked": "Ingen servere blokkert",
-    "roomSettingsNoTopicSetYet": "Ingen emne angitt ennå — legg til ett for å beskrive rommet.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Dette rommet er ikke kryptert — alle kan lese meldinger.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Varselinnstillinger lagres på denne enheten.",
     "roomSettingsNotificationsMuted": "Varsler dempet",
@@ -3955,25 +1860,18 @@
     "roomSettingsPermissionsInThisRoom": "Tillatelser i dette rommet",
     "roomSettingsPhotosAndVideosShared": "Bilder og videoer delt i dette rommet",
     "roomSettingsRemovesCachedMessages": "Fjerner mellomlagrede meldinger for dette rommet på denne enheten",
-    "roomSettingsRenameToFindEasily": "Gi nytt navn for å finne rom lettere.",
     "roomSettingsResetEncryptionKeys": "Tilbakestill krypteringsnøkler",
     "roomSettingsResetEncryptionKeysConfirm": "Rotere dette rommets krypteringsnøkler? Gamle meldinger forblir lesbare, men nye bruker ferske nøkler.",
     "roomSettingsRolesControlWhatMembersCanDo": "Roller kontrollerer hva medlemmer kan gjøre.",
-    "roomSettingsRoomAddressOthersCanUse": "Romadresse andre kan bruke",
     "roomSettingsRoomIdLabel": "Rom-ID: {roomId}",
     "roomSettingsRoomLabel": "Rom",
     "roomSettingsRoomName": "Romnavn",
     "roomSettingsRoomNameLabel": "Romnavn: {name}",
-    "roomSettingsRoomNameSaved": "Romnavn lagret",
-    "roomSettingsRoomNameTooLong": "Romnavn lengre enn 255 tegn kan bli avvist av serveren.",
-    "roomSettingsSaveName": "Lagre navn",
-    "roomSettingsSaveTopic": "Lagre emne",
     "roomSettingsSearchFindsByNameOrId": "Søk finner medlemmer etter navn eller bruker-ID.",
     "roomSettingsSearchMembers": "Søk medlemmer",
     "roomSettingsSearchMembersHint": "Søk medlemmer…",
     "roomSettingsServerAcl": "Server-ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 server blokkert} other{{count} servere blokkert}}",
-    "roomSettingsSetATopicToDescribe": "Angi et emne for å beskrive rommet",
     "roomSettingsShareLinkToInvite": "Del denne lenken for å invitere folk til dette rommet.",
     "roomSettingsSilenceNotificationsForRoom": "Demp varsler for dette rommet",
     "roomSettingsTapAvatarToChange": "Trykk på avataren for å endre den",
@@ -3982,9 +1880,6 @@
     "roomSettingsTipLongPressAvatar": "Tips: langtrykk på en avatar for å kopiere brukerens ID.",
     "roomSettingsTitle": "Rominnstillinger",
     "roomSettingsTopicLabel": "Emne",
-    "roomSettingsTopicSaved": "Emne lagret",
-    "roomSettingsTopicTooLong": "Emner lengre enn 255 tegn kan bli avvist.",
-    "roomSettingsTopicsHelpFind": "Emner hjelper andre med å finne rommet.",
     "roomSettingsTypeToConfirmPrefix": "Skriv ",
     "roomSettingsTypeToConfirmSuffix": " for å bekrefte:",
     "roomSettingsUnblock": "Opphev blokkering",
@@ -3999,11 +1894,8 @@
     "roomsInThisSpace": "Rom i dette området",
     "rotate": "Roter",
     "rotate90Degrees": "Roter 90°",
-    "rotateLeft": "Roter til venstre",
-    "rotateRight": "Roter til høyre",
     "sampleMessage": "Eksempelmelding",
     "save": "Lagre",
-    "saveAsFile": "Lagre som fil",
     "saveCurrentThemeToFileTooltip": "Lagre det nåværende temaet ditt til en fil",
     "saveCurrentThemeToJsonTooltip": "Lagre det nåværende temaet til en .json-fil",
     "savedCount": "Lagret ({count})",
@@ -4016,7 +1908,6 @@
     "sendSticker": "Send klistremerke",
     "sendStickerNamed": "Send klistremerke: {name}",
     "sending": "Sender",
-    "setUpCryptoIdentity": "Konfigurer kryptoidentitet",
     "settingNotSet": "(ikke angitt)",
     "settingsSpecificToThisDevice": "Innstillinger spesifikke for denne enheten.",
     "settingsStoredPerAccount": "Innstillinger lagres per konto",
@@ -4037,9 +1928,7 @@
     "showLinkPreviewsDescription": "Vis rike forhåndsvisninger for lenker i meldinger",
     "showMore": "Vis mer",
     "showOrHideVideoPlaybackControls": "Vis eller skjul kontroller for videoavspilling",
-    "showThumbnailsInTimeline": "Vis miniatyrbilder av bilder og videoer",
     "showingMostRecent24": "Viser de siste 24",
-    "signedDevice": "Signert enhet",
     "skipAll": "Hopp over alle",
     "smallerLargerLabel": "Mindre — Større",
     "someChangesRequireRestart": "Noen endringer krever omstart av appen",
@@ -4064,7 +1953,6 @@
     "stickersTitleCount": "Klistremerker ({count})",
     "stopViewerFromSeeingStory": "Stoppe {name} fra å se historien din? Dette opphever tilgangen deres umiddelbart.",
     "storage": "Lagring",
-    "storeRecoveryKeyDescription": "Skriv ned gjenopprettingsnøkkelen din for å kunne gjenopprette de krypterte meldingene dine og kryptoidentiteten din på.",
     "storiesAreTurnedOff": "Historier er slått av",
     "storyPosted": "Historie lagt ut",
     "storyVisibilityExplanation": "Bare personer du eksplisitt legger til her kan se historien din. Ingen foreslås automatisk.",
@@ -4092,22 +1980,15 @@
     "tighterSpacingTooltip": "Tettere avstand i chat og romliste",
     "today": "I dag",
     "turnOffMotionEffectsTooltip": "Slå av bevegelseseffekter",
-    "unableToRegisterDeviceForFirebase": "Kan ikke registrere enhet for firebase cloud messaging.",
     "undo": "Angre",
-    "unencryptedMessage": "Ukryptert melding",
-    "unifiedPushDistributors": "Unified Push-distributører:",
     "unifiedPushProvider": "UnifiedPush-leverandør",
     "unlock": "Lås opp",
-    "unlockWithBiometrics": "Lås opp med biometrisk autentisering",
     "unreadCountLabel": "{count} ulest",
     "unreadMessagesInSpaceTooltip": "Uleste meldinger i dette området (inkludert underrom)",
-    "unsignedDevice": "Usignert enhet",
     "unsuggestTooltip": "Opphev forslag",
     "uploading": "Laster opp",
-    "useAppLock": "Bruk appsperre",
     "useDarkThemeTooltip": "Bruk mørkt tema",
     "useLightColorsTooltip": "Bruk lyse farger",
-    "userSettingsAccountIdTooltip": "Din konto-ID",
     "userSettingsAddCustomField": "Legg til egendefinert felt",
     "userSettingsAddOrSwitchAccounts": "Legg til eller bytt kontoer",
     "userSettingsAppLockDisabledButPinError": "Appsperre deaktivert, men kunne ikke tømme den gamle PIN-en: {error}",
@@ -4129,9 +2010,7 @@
     "userSettingsDeletingAccountPermanent": "Å slette kontoen din er permanent — det fjerner deg fullstendig fra hjemmeserveren, i motsetning til utlogging.",
     "userSettingsDisable": "Deaktiver",
     "userSettingsDisableAppLockConfirm": "PIN-koden din vil bli fjernet. Du kan konfigurere appsperren på nytt når som helst.",
-    "userSettingsDisplayNameIsPublic": "Visningsnavn er offentlig.",
     "userSettingsDisplayNameLabel": "Visningsnavn",
-    "userSettingsDisplayNamePublicInRooms": "Visningsnavnet ditt er offentlig i rom.",
     "userSettingsDisplayNameShownToMembers": "Visningsnavnet ditt vises til rommedlemmer ved siden av meldingene dine.",
     "userSettingsDisplayNameTooLong": "Visningsnavn lengre enn 30 tegn kan bli forkortet av servere.",
     "userSettingsDisplayNameUpdated": "Visningsnavn oppdatert",
@@ -4155,7 +2034,6 @@
     "userSettingsLogoutConfirm": "Logge ut av {account}?\nDu kan logge inn igjen med passordet ditt.",
     "userSettingsManageAccountsSessions": "Administrer kontoene og øktene dine.",
     "userSettingsNewPasswordsDontMatch": "Nye passord stemmer ikke overens",
-    "userSettingsOthersSeeThisName": "Andre ser dette navnet i rom.",
     "userSettingsPassphrasesDoNotMatch": "Passordfrasene stemmer ikke overens",
     "userSettingsPasswordAndAppLockTooltip": "Passord og appsperre",
     "userSettingsPasswordChanged": "Passord endret",
@@ -4189,7 +2067,6 @@
     "userSettingsSyncStatusConnecting": "kobler til",
     "userSettingsSyncStatusLabel": "Synkroniseringsstatus: {status}",
     "userSettingsSyncStatusNoBackend": "utilgjengelig — appen mangler sin native kjerne",
-    "userSettingsSyncStatusOffline": "frakoblet",
     "userSettingsSyncStatusReady": "klar",
     "userSettingsSyncStatusTooltip": "Din synkroniseringstilkoblingsstatus",
     "userSettingsTapAvatarToChange": "Trykk på avataren for å endre den — vises ved siden av meldingene dine og i romsmedlemslister, maks 96×96 px.",
@@ -4205,7 +2082,6 @@
     "userSettingsYourPublicProfile": "Din offentlige profil",
     "usingProviderForPush": "Bruker {provider} for push-varsler",
     "videoReadyToPost": "Video klar til å legges ut",
-    "waitingForKeys": "Venter på nøkler... Hold den andre enheten aktiv.",
     "wallpaperAppliesImmediately": "Bakgrunnsbildet gjelder umiddelbart og forblir angitt ved omstarter.",
     "whatsNewDismissTooltip": "Avvis Nyheter",
     "whatsNewFeatureCount": "{count, plural, =1{1 ny funksjon} other{{count} nye funksjoner}}",
@@ -4214,10 +2090,8 @@
     "windowTheme": "Vindustema",
     "windowThemeDescription": "Følg systemets tittellinjefarger",
     "yesterday": "I går",
-    "youAreReadyToStart": "Du er klar til å begynne!",
     "chatViewWaitingToSend": "Venter på å sende…",
     "chatViewWaitingToSendTooltip": "Venter på en forbindelse — sendes automatisk",
-    "chatViewYourMessageTooltip": "Dette er meldingen din.",
     "chatViewSenderIdCopiedMessage": "Avsender-ID kopiert",
     "chatViewRedactedTag": "(redigert)",
     "chatViewForwardedTooltip": "Denne meldingen ble videresendt",
@@ -4233,8 +2107,6 @@
     "chatViewLiveLocationBadge": "DIREKTEPOSISJON",
     "chatViewSearchMatchTooltip": "Søketreff",
     "chatViewCopyPlainTextTooltip": "Kopier ren tekst",
-    "chatViewReactionsChipsHintTooltip": "Trykk på en chip for å slå av/på · dobbelttrykk på boblen for å reagere",
-    "chatViewReactionsListLabel": "Reaksjoner",
     "chatViewTapReactionToToggleHint": "Trykk på en reaksjon for å slå av/på",
     "chatViewDoubleTapToReactHint": "Dobbelttrykk for å reagere",
     "chatViewEncryptedTooltip": "Denne meldingen er ende-til-ende-kryptert",
@@ -4244,13 +2116,10 @@
     "chatViewSelectedLabel": "Valgt",
     "chatViewCopyMessageIdAction": "Kopier melding-ID",
     "chatViewMessageIdCopiedMessage": "Melding-ID kopiert",
-    "chatViewCopyPermalinkTooltip": "Kopier permanent lenke",
     "chatViewEditedTag": "redigert",
     "chatViewSendStatusTooltip": "Sendestatus",
     "chatViewSendingMessageTooltip": "Sender denne meldingen...",
     "chatViewSendingLabel": "Sender...",
-    "chatViewSentDeliveredTooltip": "Sendt og levert",
-    "chatViewDeliveredLabel": "Levert",
     "chatViewSwipeToHideHint": "Sveip for å skjule",
     "chatViewTapToRetrySendingTooltip": "Trykk for å prøve å sende igjen",
     "chatViewTapToSelectTextTooltip": "Trykk for å velge tekst",
@@ -4356,7 +2225,6 @@
     "chatViewOpenImageTooltip": "Åpne bilde",
     "chatViewQuotedMediaTooltip": "Sitert media",
     "chatViewOriginalMessageTooltip": "Opprinnelig melding",
-    "chatViewQuotedTextCopiedMessage": "Sitert tekst kopiert",
     "chatViewReadByLabel": "Lest av",
     "chatViewNoReadReceiptsLabel": "Ingen har lest denne meldingen ennå.",
     "chatViewDeliveredExplanationNote": "Matrix har ingen egen «levert»-status utover at hjemmeserveren godtar meldingen (Sendt, ovenfor) — bare offentlige lesekvitteringer vises her.",
@@ -4387,7 +2255,6 @@
     "chatViewHidePreviewLabel": "Skjul forhåndsvisning",
     "chatViewReactPickerTooltip": "Åpner reaksjonsvelgeren — velg en emoji for å legge til eller fjerne en reaksjon",
     "chatViewCopyReplyTooltip": "Kopierer denne meldingen som et sitert svar — lim den inn i komponisten for å svare",
-    "chatListRefreshTooltip": "Oppdater",
     "chatListMarkAllReadTooltip": "Merk alt som lest",
     "chatListSwitchAccountTooltip": "Bytt konto",
     "chatListInvitesTooltip": "Invitasjoner",
@@ -4395,13 +2262,9 @@
     "chatInputEmojiStickersTooltip": "Emoji og klistremerker",
     "chatInputStickersTooltip": "Klistremerker",
     "chatInputAttachFileTooltip": "Legg ved en fil",
-    "chatInputRecordingReleaseTooltip": "Tar opp — slipp for å sende",
-    "chatInputHoldRecordTooltip": "Hold for å ta opp en talemelding",
     "chatInputRecordVoiceTooltip": "Ta opp talemelding",
     "chatInputPasteImageTooltip": "Lim inn bilde fra utklippstavlen",
     "chatViewCopyFilenameTooltip": "Kopier filnavn",
-    "chatViewCopyMessageLinkTooltip2": "Kopier lenke til denne meldingen",
-    "chatViewCopyQuotedTextTooltip": "Kopier sitert tekst",
     "settingLabelAllowErase": "Tillat sletting / ingen historikk",
     "chatViewTickSentLabel": "Sendt",
     "chatViewTickDeliveredLabel": "Levert til motparten",
@@ -4409,7 +2272,6 @@
     "chatViewDeletedBySenderLabel": "Avsenderen har slettet denne hos seg",
     "chatViewEditHistoryTitle": "Redigeringshistorikk",
     "chatViewEditHistoryOriginal": "Original",
-    "chatViewEditHistoryTooltip": "Vis tidligere versjoner av denne meldingen",
     "removeMetadata": "Fjern metadata",
     "mediaArchive": "Mediearkiv",
     "mediaArchiveSize": "{size} sendte og mottatte medier lagres permanent på denne enheten",

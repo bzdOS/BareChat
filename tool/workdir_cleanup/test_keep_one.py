@@ -210,6 +210,27 @@ class State(Base):
         self.assertTrue(os.path.isdir(alive))
         self.assertTrue(os.path.isdir(cand))
 
+    def test_13b_live_dirs_does_not_use_ls_remote(self):
+        # ls-remote goes through upload-pack, which refuses a linked worktree owned by
+        # another user ("detected dubious ownership"); a git wrapper in PATH reproduces
+        # that refusal for ls-remote only. Checked on a normal and on a bare repository.
+        real = shutil.which("git")
+        wrap = os.path.join(self.tmp, "bin")
+        os.mkdir(wrap)
+        with open(os.path.join(wrap, "git"), "w") as f:
+            f.write('#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = ls-remote ]; then '
+                    'echo "fatal: detected dubious ownership in repository" >&2; exit 128; fi\n'
+                    'done\nexec %s "$@"\n' % real)
+        os.chmod(os.path.join(wrap, "git"), 0o755)
+        bare = os.path.join(self.tmp, "bare.git")
+        subprocess.run([real, "clone", "-q", "--bare", self.canon, bare], check=True,
+                       capture_output=True)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = wrap + os.pathsep + old
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        self.assertEqual(keep_one.live_dirs(self.canon), {"task_alive"})
+        self.assertEqual(keep_one.live_dirs(bare), {"task_alive"})
+
     def test_13_ls_remote_failure_refuses(self):
         dead = self.mks("task_dead")
         rc = keep_one.main(["--root", self.root, "--roles", "coder", "--state", self.state,

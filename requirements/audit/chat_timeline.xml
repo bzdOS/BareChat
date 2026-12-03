@@ -2363,18 +2363,20 @@
       (chat_view.dart:2172, :4412) so REQ-CHAT-038's bridge-name suppression in DMs (see that
       verdict) also applies inside the thread view, not just the main timeline — previously
       `BCMessageBubble` inside `BCThreadView` always defaulted `isDirectRoom` to false.</evidence>
-    <gap>`BCThreadView` only shows replies already present in the *main* timeline's
-      currently-loaded `ChatController.events` (documented in its own file header) — it does not
-      independently paginate the room to fetch older thread replies that haven't been loaded into
-      the main view yet, so a thread with replies far back in history may appear incomplete until
-      the user scrolls the main timeline further back first. There is no cross-thread
-      notification badging (e.g. an unread-thread-replies count on the room list or app bar) —
-      the "N replies" indicator only appears once the message list is open and scrolled to the
-      root. The context-menu action is reached via long-press/right-click (secondary click), not a
-      literal desktop "right-click a message" — though `onSecondaryTapDown` already opens the same
-      menu on desktop, so the same action is reachable, just via the existing generic "message
-      options" menu rather than a name specific to threads appearing on hover. None of these block
-      the requirement's literal verify steps.</gap>
+    <gap>Server threads, UI half (proved by mock-server and widget tests, not against a live
+      homeserver): `BCThreadView` now loads the thread's own replies with `getThreadRelations`
+      (paged with the `from` token, decrypted in the core by `decrypt_relations_chunk`) and merges
+      them with the main timeline's loaded replies (test/barechat/thread_view_server_replies_test.dart);
+      opening it sends a threaded `m.read` receipt with `thread_id` = root (`barechat_mark_thread_read`,
+      Rust test `mark_thread_read_sends_a_threaded_read_receipt`); a thread root shows the bundled
+      summary count, newest reply and a per-thread unread badge (test/barechat/thread_summary_bubble_test.dart,
+      thread_summary_unread_test.dart). Still not proven: the behaviour against a real homeserver
+      (page tokens, encrypted replies end to end through `Room::decrypt_event`). The per-thread unread
+      is a client-side count against the reply count recorded when the thread was last opened (no
+      per-thread unread counts are exposed by the core), and a thread never opened counts all its
+      replies as unread unless the user took part. There is no cross-thread badge on the room list or
+      app bar. The context-menu action is reached via long-press/right-click, not a literal
+      desktop "right-click a message" label specific to threads.</gap>
   </support_message_threading_req_audit>
   <display_typing_indicators_req_audit ID="REQ-CHAT-059" VERDICT="implemented">
     <evidence>lib/barechat/ui/chat_view.dart:964-972 (_onTextChanged) sends the typing notice while

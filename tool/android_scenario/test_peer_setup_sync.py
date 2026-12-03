@@ -139,10 +139,53 @@ class Reply(unittest.TestCase):
         self.assertIn("event_id=$e1", out)
 
     def test_queued_unconfirmed_fails(self):
+        with mock.patch.object(peer, "REPLY_FLUSH_SECS", 0):
+            self._queued_unconfirmed_fails()
+
+    def _queued_unconfirmed_fails(self):
         f = Fake(replies={"send": {"ok": True, "queued": True}, "timeline": {"ok": True, "events": []}})
         rc, out = run(f, ["reply", "enc", "hi"])
         self.assertEqual(1, rc)
         self.assertIn("queued, not confirmed", out)
+
+    def test_queued_flush_polls_until_event_id_appears(self):
+        # The first timeline call (fresh encrypted room: key share, OTK claim) still shows
+        # the message unsent; a later call shows it with its server id.
+        mine = {"sender": "@%s:srv" % PEER, "body": "hi", "event_id": "$e1"}
+        local = dict(mine, event_id="")
+        tls = [{"ok": True, "events": [local]}, {"ok": True, "events": [local]}, {"ok": True, "events": [mine]}]
+        calls = []
+
+        def fake(user, pw, args, store):
+            calls.append(args[0])
+            if args[0] == "send":
+                return {"ok": True, "queued": True, "local_id": "t"}
+            return tls.pop(0)
+
+        # t_send=0, flush start=1, two misses each check the deadline (2, 3), the hit does not, end=30
+        clock = iter([0, 1, 2, 3, 30])
+        with mock.patch.object(peer, "time") as tm:
+            tm.time.side_effect = lambda: next(clock)
+            rc, out = run(fake, ["reply", "enc", "hi"])
+        self.assertEqual(0, rc)
+        self.assertEqual(["send", "timeline", "timeline", "timeline"], calls)
+        self.assertIn("peer reply ok room=enc event_id=$e1 queued=1 confirmed_after=30.0s flushes=3", out)
+
+    def test_queued_flush_budget_is_bounded(self):
+        calls = []
+
+        def fake(user, pw, args, store):
+            calls.append(args[0])
+            return {"ok": True, "queued": True} if args[0] == "send" else {"ok": True, "events": []}
+
+        # t_send=0, flush start=1, then expiry checks 2 (miss) and 100 (expired), end=101
+        clock = iter([0, 1, 2, 100, 101])
+        with mock.patch.object(peer, "time") as tm:
+            tm.time.side_effect = lambda: next(clock)
+            rc, out = run(fake, ["reply", "enc", "hi"])
+        self.assertEqual(1, rc)
+        self.assertIn("queued, not confirmed queued=1 waited=101.0s flushes=2", out)
+        self.assertEqual(2, calls.count("timeline"))
 
     def test_sent_needs_no_flush(self):
         f = Fake(replies={"send": {"ok": True, "event_id": "$s"}})

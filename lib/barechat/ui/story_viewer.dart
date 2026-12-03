@@ -803,12 +803,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     // not inventing a new one — which is visible regardless of theme
     // brightness since it never depends on `Theme.of(context)` at all.
     final replyToStory = L10n.of(context).replyToStory;
-    return Semantics(
+    // The semantics wrapper merges everything below it into one node, so it
+    // goes outermost: the label, the button role and the tap action stay one
+    // node (a wrapper placed below the label's Semantics would split them).
+    return withSemanticsId(StoryViewerIds.storyReplyAffordance, Semantics(
       button: true,
       label: replyToStory,
       child: Material(
         type: MaterialType.transparency,
-        child: withSemanticsId(StoryViewerIds.storyReplyAffordance, InkWell(
+        child: InkWell(
           key: StoryViewerKeys.storyReplyAffordance,
           borderRadius: BorderRadius.circular(24),
           focusColor: Colors.white24,
@@ -834,9 +837,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               ),
             ),
           ),
-        )),
+        ),
       ),
-    );
+    ));
   }
 }
 

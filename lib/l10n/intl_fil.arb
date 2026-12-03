@@ -4,10 +4,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "importNow": "I-import ngayon",
-    "importEmojis": "I-import ang mga Emoji",
-    "importFromZipFile": "Mag-import mula sa .zip file",
-    "exportEmotePack": "I-export ang Emote pack bilang .zip",
     "accept": "Tanggapin",
     "@accept": {
         "type": "String",
@@ -18,12 +14,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "addEmail": "Magdagdag ng email",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "confirmMatrixId": "Paki-kumpirma ang iyong Matrix ID para burahin ang iyong account.",
     "admin": "Admin",
     "@admin": {
         "type": "String",
@@ -39,31 +29,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_googly": "Magpadala ng mga googly eye",
-    "commandHint_cuddle": "Magpadala ng yakap",
-    "cuddleContent": "Niyakap ka ni {senderName}",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "hugContent": "Niyakap ka ni {senderName}",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Pwede sumali ang anumang tao",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Lock ng app",
     "@appLock": {
         "type": "String",
@@ -74,93 +39,16 @@
         "type": "String",
         "placeholders": {}
     },
-    "areGuestsAllowedToJoin": "Pwede ba sumali ang mga bisita",
-    "@areGuestsAllowedToJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "areYouSure": "Sigurado ka?",
     "@areYouSure": {
         "type": "String",
         "placeholders": {}
     },
-    "askVerificationRequest": "Tanggapin ang hiling ng verification mula sa {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Awtomatikong i-play ang mga gumagalaw na sticker at emote",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "sendTypingNotifications": "Ipadala ang mga typing notification",
-    "blockDevice": "I-block ang Device",
-    "@blockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "blocked": "Na-block",
     "@blocked": {
         "type": "String",
         "placeholders": {}
-    },
-    "changeDeviceName": "Palitan ang pangalan ng device",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "Pinalitan ni {username} ang avatar ng chat",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "Pinalitan ni {username} ang mga tuntunin sa pag-access ng bisita",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "Pinalitan ni {username} ang kakayahan ng pagkikita ng history",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "Pinalitan ni {username} ang kakayahan ng pagkikita ng history sa: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "Pinalitan ni {username} ang mga alias ng room",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "changePassword": "Palitan ang password",
     "@changePassword": {
@@ -169,11 +57,6 @@
     },
     "changeYourAvatar": "Palitan ang iyong avatar",
     "@changeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Nasira ang encryption",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -187,116 +70,29 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Mga detalye ng chat",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Mga Chat",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Pumili ng malakas na password",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "I-clear ang archive",
     "close": "Isara",
     "@close": {
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_markasgroup": "Markahan bilang grupo",
-    "commandHint_ban": "Pagbawalan ang ibinigay na user sa room na ito",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "repeatPassword": "Ulitin ang password",
-    "notAnImage": "Hindi isang file na larawan.",
     "replace": "Palitan",
     "about": "Tungkol sa",
     "@about": {
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 Tinanggap ni {username} ang imbitasyon",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "activatedEndToEndEncryption": "🔐 Na-activate ni {username} ang end to end encryption",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "supposedMxid": "Dapat ito ay {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
     "addToSpace": "Idagdag sa space",
-    "commandHint_hug": "Magpadala ng yakap",
-    "googlyEyesContent": "Nagpadala si {senderName} ng googly eyes",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "answeredTheCall": "Sinagot ni {senderName} ang tawag",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "areYouSureYouWantToLogout": "Sigurado kang gusto mong mag-log out?",
     "@areYouSureYouWantToLogout": {
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Para i-sign ang isa pang tao, pakilagay ang iyong secure store passphrase o recovery key.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "badServerLoginTypesException": "Ang homeserver ay sinusuportahan ang sumusunod na uri ng login:\n{serverVersions}\nNgunit sinusuportahan lang ng app ang:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
     "sendOnEnter": "Ipadala sa pagpindot ng enter",
-    "banFromChat": "Pagbawalan sa chat",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Pinagbawalan",
     "@banned": {
         "type": "String",
@@ -307,152 +103,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "bannedUser": "Pinagbawalan ni {username} si {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "cantOpenUri": "Hindi mabuksan ang URI na {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "Pinalitan ni {username} ang mga tuntunin sa pagsali",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "Pinalitan ni {username} ang mga tuntunin sa pagsali sa: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "Pinalitan ni {username} ang kanilang avatar",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "Pinalitan ni {username} ang link ng imbitasyon",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheHomeserver": "Palitan ang homeserver",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Palitan ang iyong istilio",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatPermissions": "Pinalitan ni {username} ang mga pahintulot ng chat",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheNameOfTheGroup": "Palitan ng pangalan ng grupo",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheDisplaynameTo": "Pinalitan ni {username} ang kanilang displayname sa: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasdm": "Markahan bilang direktang mensahe na room para sa ibinigay na Matrix ID",
-    "changedTheGuestAccessRulesTo": "Pinalitan ni {username} ang mga tuntunin sa pag-access ng bisita sa: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_clearcache": "I-clear ang cache",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_discardsession": "Iwaksi ang sesyon",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_create": "Gumawa ng walang lamang group chat\nGumamit ng --no-encryption para i-disable ang encryption",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "configureChat": "I-configure ang chat",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Paki-kumpara ang mga numero",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Kinopya sa clipboard",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Kopyahin",
     "@copy": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copyToClipboard": "Kopyahin sa clipboard",
-    "@copyToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -465,23 +117,8 @@
             }
         }
     },
-    "createdTheChat": "💬 Ginawa ni {username} ang chat",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "createGroup": "Gumawa ng grupo",
     "createNewSpace": "Bagong space",
     "@createNewSpace": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "currentlyActive": "Kasalukuyang aktibo",
-    "@currentlyActive": {
         "type": "String",
         "placeholders": {}
     },
@@ -490,54 +127,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "displaynameHasBeenChanged": "Pinalitan na ang display name",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "directChats": "Mga Direktang Chat",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "I-download ang file",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBlockedServers": "I-edit ang mga naka-block na server",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatPermissions": "Mga pahintulot ng chat",
-    "editDisplayname": "I-edit ang display name",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "I-edit ang mga alyas ng room",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "I-edit",
     "@edit": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "I-edit ang avatar ng room",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Umiiral na ang emote!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Walang lamang chat",
-    "@emptyChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -556,105 +147,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Hindi naka-enable ang encryption",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "appLockDescription": "I-lock ang app kapag hindi ginagamit sa pamamagitan ng pin code",
-    "commandHint_dm": "Magsimula ng direktong chat\nGumamit ng --no-encryptiom para i-disable ang encryption",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_html": "Magpadala ng HTML-formatted na text",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Imbitahan ang ibinigay na user sa room na ito",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Sumali sa ibinigay na room",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Tanggalin ang ibinigay na user sa room na ito",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
     "commandHint_leave": "Umalis sa room na ito",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_me": "Ilarawan ang iyong sarili",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Ilapat ang iyong larawan para sa room na ito (bilang mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "Ilapat ang iyong display name para sa room na ito",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_op": "Ilapat ang level ng lakas sa ibinigay na user (default: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_react": "Magpadala ng reply bilang reaksyon",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Magpadala ng text",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "I-unban ang ibinigay na user sa room na ito",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandInvalid": "Hindi wastong command",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "compareEmojiMatch": "Paki-kumpara ang mga emoji",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
     "create": "Gumawa",
     "@create": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Ide-deactivate nito ang iyong user account. Hindi na ito maaaring bawiin! Sigurado ka?",
-    "@deactivateAccountWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -673,142 +172,20 @@
         "type": "String",
         "placeholders": {}
     },
-    "emoteInvalid": "Hindi wastong shortcode ng emote!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteKeyboardNoRecents": "Ang mga kamakailang ginamit na emote ay lalabas dito...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
     "calls": "Mga Tawag",
-    "customEmojisAndStickers": "Mga custom emoji at sticker",
-    "customEmojisAndStickersBody": "Magdagdag o magbahagi ng mga custom emoji o sticker na maaring gamitin sa anumang chat.",
-    "emoteShortcode": "Shortcode ng emoji",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "I-enable ang emote pack globally",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "Tinapos ni {senderName} ang tawag",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Maglagay ng email address",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_plain": "Magpadala ng hindi na-format na text",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandMissing": "Hindi isang command ang {command}.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "contactHasBeenInvitedToTheGroup": "Inimbita ang contact sa group",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Inulat ang nilalaman sa mga pangangasiwa ng server",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Hindi ma-decrypt ang mensahe: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "defaultPermissionLevel": "Default na antas ng pahintulot para sa mga bagong user",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
     "deleteAccount": "Burahin ang account",
     "@deleteAccount": {
         "type": "String",
         "placeholders": {}
-    },
-    "globalChatId": "Global chat ID",
-    "accessAndVisibility": "Pag-access at visibility",
-    "accessAndVisibilityDescription": "Sino ang pinapayagang sumali sa chat at paano matutuklas ang chat.",
-    "enableEncryptionWarning": "Hindi mo madi-disable ang encryption. Sigurado ka ba?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Hindi makuha ang lokasyon: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "fontSize": "Laki ng font",
     "@fontSize": {
         "type": "String",
         "placeholders": {}
     },
-    "noChatsFoundHere": "Walang pang mga chat na nahanap dito. Magsimula ng bagong chat kasama ang isang tao sa pamamagitan ng paggamit ng button sa ibaba. ⤵️",
-    "aboutHomeserver": "Tungkol sa {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "space": "Espasyo",
-    "guestsAreForbidden": "Pinagbabawal ang mga bisita",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Maaring sumali ang mga bisita",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "forward": "I-forward",
     "@forward": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "Mula sa pagsali",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Mula sa imbitasyon",
-    "@fromTheInvitation": {
         "type": "String",
         "placeholders": {}
     },
@@ -817,35 +194,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "swipeRightToLeftToReply": "Mag-swipe pakaliwa o kanan para tumugon",
-    "noMoreChatsFound": "Wala nang mga chat na nahanap…",
     "unread": "Hindi nabasa",
-    "groupIsPublic": "Pampubliko ang grupo",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "groups": "Mga grupo",
     "@groups": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDescription": "Paglalarawan ng chat",
-    "chatDescriptionHasBeenChanged": "Nabago ang paglalarawan ng chat",
-    "groupWith": "Grupo kasama kay/sa {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseEnterYourPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -853,43 +204,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "@reply": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youAreNoLongerParticipatingInThisChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -900,34 +215,6 @@
                 "type": "String"
             },
             "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
                 "type": "String"
             }
         }
@@ -944,114 +231,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@writeAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseClickOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1075,35 +255,11 @@
             }
         }
     },
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@next": {
         "type": "String",
         "placeholders": {}
     },
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@publicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@incorrectPassphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -1119,44 +275,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
@@ -1165,166 +283,31 @@
         "type": "String",
         "placeholders": {}
     },
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
-    },
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
     },
     "@loadMore": {
         "type": "String",
         "placeholders": {}
     },
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@or": {
         "type": "String",
         "placeholders": {}
-    },
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "@submit": {
         "type": "String",
         "placeholders": {}
     },
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@participant": {
         "type": "String",
         "placeholders": {}
-    },
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "@yes": {
         "type": "String",
         "placeholders": {}
     },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
     "@help": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -1332,31 +315,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@moderator": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tryToSendAgain": {
         "type": "String",
         "placeholders": {}
     },
@@ -1364,60 +323,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noRoomsFound": {
         "type": "String",
         "placeholders": {}
     },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "@sendAsText": {
-        "type": "String"
-    },
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@notifications": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -1429,145 +342,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
     "@skip": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPermission": {
         "type": "String",
         "placeholders": {}
     },
@@ -1583,112 +362,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@theyDontMatch": {
         "type": "String",
         "placeholders": {}
     },
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@iHaveClickedOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1704,58 +382,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "@logout": {
         "type": "String",
         "placeholders": {}
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
     },
     "@messages": {
         "type": "String",
@@ -1765,31 +394,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "@systemTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@visibilityOfTheChatHistory": {
         "type": "String",
         "placeholders": {}
     },
@@ -1797,112 +402,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@statusExampleMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@security": {
         "type": "String",
         "placeholders": {}
     },
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@reject": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourPin": {
         "type": "String",
         "placeholders": {}
     },
@@ -1918,79 +422,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@privacy": {
         "type": "String",
         "placeholders": {}
     },
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -2008,36 +444,21 @@
     "accentLabel": "Accent",
     "accentTintsBubblesAndHighlights": "Binibigyang kulay ng accent ang mga bubble at highlight mo.",
     "accentTintsWholeUI": "Ang accent ay nagbibigay kulay sa buong UI.",
-    "acceptedKeyVerification": "Tinanggap ni {sender} ang key verification",
     "accessibilityLabel": "Accessibility",
     "addARoom": "Magdagdag ng room",
     "addAStickerPackTooltip": "Magdagdag ng sticker pack",
     "addAccount": "Magdagdag ng account",
-    "addAnswerOption": "Magdagdag ng option sa sagot",
     "addAnyway": "Idagdag pa rin",
     "addCaptionSpoilerHint": "Magdagdag ng caption... balutin ang text sa ||double bars|| para maging spoiler",
-    "addChatOrSubSpace": "Magdagdag ng chat o sub space",
-    "addLink": "Magdagdag ng link",
     "addRoomToSpaceTooltip": "Magdagdag ng room sa space na ito",
     "addRoomsToSpaceToSeeThemHere": "Magdagdag ng mga room sa space na ito para makita sila dito.",
-    "addTag": "Magdagdag ng tag",
-    "addToBundle": "Idagdag sa bundle",
     "addViewer": "Magdagdag ng Viewer",
     "addedToSpace": "Naidagdag ang {name} sa space",
     "addedUser": "Naidagdag si {userId}",
     "adjustMessageTextSizeTooltip": "Ayusin ang laki ng text ng mensahe",
-    "adminLevel": "{level} - Admin",
-    "advancedConfigs": "Advanced na Configs",
-    "advancedConfigurations": "Advanced na configurations",
-    "allDevices": "Lahat ng device",
     "allRoomsAlreadyJoined": "Nakasali ka na sa lahat ng room",
-    "allowMultipleAnswers": "Payagan ang maraming sagot",
     "alwaysDarkTheme": "Palaging dark theme",
     "alwaysLightTheme": "Palaging light theme",
-    "answerOption": "Option sa sagot",
-    "answersVisible": "Nakikita ang mga sagot",
-    "answersWillBeVisibleWhenPollHasEnded": "Makikita ang mga sagot kapag natapos na ang poll",
-    "appDescription": "Makipag-usap nang naka-encrypt sa decentralized na [matrix] network sa paraang madali at accessible para sa lahat.",
     "appLockAccountPasswordLabel": "Password ng account",
     "appLockBiometricReason": "I-unlock ang BareChat",
     "appLockCheckPinError": "Hindi na-check ang PIN mo ngayon. Subukan ulit, o pindutin ang \"Nakalimutan ang PIN?\" sa baba.",
@@ -2060,15 +481,11 @@
     "appLockWrongPin": "Maling PIN. Subukan ulit.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Mga Setting ng App",
-    "appSubtitle": "Secure na Komunikasyon sa [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Bersyon ng app",
-    "appWantsToUseForLogin": "Gamitin ang '{server}' para mag-log in",
-    "appWantsToUseForLoginDescription": "Sa pamamagitan nito, pinapayagan mo ang app at website na ibahagi ang impormasyon tungkol sa iyo.",
     "appearanceLabel": "Hitsura",
     "applyCropAndSend": "I-apply ang crop at ipadala",
     "approve": "Aprubahan",
-    "archiveRoomDescription": "Ililipat ang chat sa archive. Makikita ng ibang user na umalis ka na sa chat.",
     "attachmentsReDownloadedExplanation": "Awtomatikong madi-download at made-decrypt ulit ang mga attachment sa susunod na buksan mo — walang mawawala.",
     "attribution": "Attribution",
     "autoHideTitleBar": "Awtomatikong itago ang title bar",
@@ -2077,7 +494,6 @@
     "autoplayPlaysMediaWithoutTapping": "Nagpapatugtog ang autoplay ng media nang hindi kailangang pindutin.",
     "autoplayStatus": "Autoplay: {status}",
     "back": "Bumalik",
-    "backToMainChat": "Bumalik sa pangunahing chat",
     "backgroundTintSubtitle": "Kulay ng background",
     "backupActiveTooltip": "Aktibo ang backup",
     "backupAppliesThisAccountNote": "Ang backup ay para lamang sa account na ito — ang ibang account ay may sarili nilang backup.",
@@ -2217,16 +633,9 @@
     "backupWordCount": "{count, plural, one {{count} salita} other {{count} salita}}",
     "backupWordsInKeyTooltip": "Mga salita sa key mo",
     "backupYourRecoveryKeyTitle": "Ang recovery key mo",
-    "banUserDescription": "Mababawal ang user mula sa chat at hindi na siya makakapasok dito hangga't hindi tinatanggal ang ban.",
-    "baseUrl": "Base URL",
     "basedOnFluffyChat": "Base sa FluffyChat",
-    "biometricsDescription": "Gamit ang biometric authentication, maio-unlock mo ang app gamit ang mukha o fingerprint mo. Depende ito sa device mo.",
     "block": "I-block",
-    "blockListDescription": "Maaari mong i-block ang mga user na nangga-gambala sa iyo. Hindi ka makakatanggap ng anumang mensahe o room invite mula sa mga user na nasa personal mong block list.",
-    "blockUsername": "Huwag pansinin ang username",
-    "blockedUsers": "Mga na-block na user",
     "blur": "Blur:",
-    "boldText": "Bold na text",
     "bridgeNameBridgedAccount": "{bridge}-bridged na account",
     "bridgedAccountAddAnywayMessage": "Mukhang {bridge}-bridged account ang {userId}, hindi tao. Idagdag pa rin bilang story viewer?",
     "bridgedAccountTitle": "Bridged na account",
@@ -2250,10 +659,7 @@
     "bugReportTitleFieldHint": "Maikling buod ng isyu",
     "bugReportTitleFieldLabel": "Pamagat",
     "bugReportVersionAndPlatform": "Bersyon ng app {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Hindi sinusuportahan ng build na ito ang firebase cloud messaging.",
-    "bundleName": "Pangalan ng bundle",
     "calculatingEllipsis": "Kinakalkula…",
-    "calculatingFileSize": "Kinakalkula ang laki ng file...",
     "callScreenAcceptCall": "Tanggapin ang tawag",
     "callScreenCallDuration": "Tagal ng tawag: {duration}",
     "callScreenCallEnded": "Natapos ang tawag",
@@ -2267,37 +673,23 @@
     "callScreenSpeakerMode": "Speaker mode",
     "callScreenToggleCamera": "I-toggle ang camera",
     "cancelCrop": "Kanselahin ang crop",
-    "canceledKeyVerification": "Kinansela ni {sender} ang key verification",
     "change": "Baguhin",
-    "changeGeneralChatSettings": "Baguhin ang pangkalahatang setting ng chat",
     "changeMedia": "Baguhin ang media",
     "changeStickerSizeInSettings": "Maaari mong baguhin ang laki ng sticker sa Settings → Chat.",
-    "changeTheCanonicalRoomAlias": "Baguhin ang pangunahing pampublikong address ng chat",
-    "changeTheChatPermissions": "Baguhin ang mga pahintulot ng chat",
-    "changeTheDescriptionOfTheGroup": "Baguhin ang paglalarawan ng chat",
-    "changeTheVisibilityOfChatHistory": "Baguhin ang visibility ng chat history",
     "changeWallpaper": "Baguhin ang wallpaper",
-    "changedTheChatDescription": "Binago ni {username} ang paglalarawan ng chat",
-    "changedTheChatName": "Binago ni {username} ang pangalan ng chat",
-    "changelog": "Changelog",
     "changesApplyImmediately": "Agad na nagkakabisa ang mga pagbabago.",
     "changesApplyToActiveAccountOnly": "Ang mga pagbabago ay para lang sa aktibong account",
     "chatBackgroundColorSemanticsLabel": "Kulay ng background ng chat {hex}",
     "chatBackgroundColorTooltip": "Background ng chat: #{hex}",
     "chatBackgroundTintExplanation": "Ang background ng chat ay nagbibigay kulay sa lugar ng mensahe sa likod ng mga bubble.",
     "chatBackgroundTitle": "Background ng chat",
-    "chatCanBeDiscoveredViaSearchOnServer": "Ang chat ay mahahanap sa search sa {server}",
-    "chatListAddAccountsHint": "Magdagdag ng account sa Settings",
     "chatListAllCaughtUp": "Nabasa na ang lahat",
     "chatListAllMarkedAsRead": "Lahat ay minarkahan bilang nabasa na",
     "chatListArchivedBadge": "Naka-archive",
     "chatListArchivedTooltip": "Naka-archive ang chat",
     "chatListBrowseRoomsMenuItem": "Mag-browse ng mga Room",
-    "chatListClearFiltersTooltip": "I-clear ang mga filter",
-    "chatListFavouritesPinnedHint": "Naka-pin sa taas ang mga paborito",
     "chatListFavouriteTooltip": "Paborito",
     "chatListHideEmptyLabel": "Itago ang walang laman",
-    "chatListHideEmptyTooltip": "Itago ang tahimik na walang lamang space",
     "chatListInvitesAttentionHint": "Kailangan ng atensyon mo ang mga imbitasyon",
     "chatListInvitesWaitingTooltip": "Mga room na naghihintay ng sagot mo",
     "chatListJoinRoomButton": "Sumali sa isang Room",
@@ -2307,7 +699,6 @@
     "chatListLastSuccessfulSyncTooltip": "Huling matagumpay na sync",
     "chatListLowPrioritySubtitle": "Itago ang room na ito kapag naka-on ang \"Itago ang mababang priyoridad\"",
     "chatListManualOrderLabel": "Manual na pagkakasunud-sunod",
-    "chatListManualOrderTooltip": "I-drag ang mga room para itakda ang custom na pagkakasunud-sunod",
     "chatListMarkedUnreadTooltip": "Minarkahan bilang hindi nabasa",
     "chatListMentionedTooltip": "Na-mention ka",
     "chatListMentionsHighlightedHint": "Naka-highlight ang mga mention",
@@ -2348,14 +739,9 @@
     "chatListSyncNowMenuItem": "Mag-sync ngayon",
     "chatListTryDifferentSearchHint": "Subukan ang ibang search, o tingnan ang mga filter mo.",
     "chatListTypeNameHint": "I-type ang pangalan o Matrix ID para maghanap",
-    "chatListUnreadFirstHint": "Unread muna",
-    "chatListUnreadMarkedBelowHint": "Nakamarka sa baba ang mga hindi pa nababasang chat.",
     "chatListUnreadMessagesTooltip": "Mga hindi pa nababasang mensahe",
-    "chatListUnreadRoomsCountTooltip": "Bilang ng mga hindi pa nababasang room",
     "chatListUseMatrixIdDirectly": "Gamitin nang direkta ang Matrix ID na ito",
     "chatListYourConversationsTooltip": "Ang mga usapan mo",
-    "chatPermissionsDescription": "Itakda kung anong power level ang kailangan para sa ilang aksyon sa chat na ito. Ang mga power level na 0, 50, at 100 ay karaniwang kumakatawan sa mga user, moderator, at admin, pero posible ang anumang gradasyon.",
-    "chatSearchedUntil": "Hinanap ang chat hanggang {time}",
     "chatViewAddAnswer": "Magdagdag ng sagot",
     "chatViewAddAtLeast2Answers": "Magdagdag ng hindi bababa sa 2 option sa sagot",
     "chatViewAddToFavourites": "Idagdag sa paborito",
@@ -2369,7 +755,6 @@
     "chatViewCannotBeUndone": "Hindi na ito maibabalik.",
     "chatViewCharacterLimitReached": "Naabot ang limitasyon ng character",
     "chatViewCharsCount": "{count} character",
-    "chatViewClearUnreadMarkTooltip": "I-clear ang marka ng unread",
     "chatViewCmdAliasDesc": "Gumawa ng command alias",
     "chatViewCmdBanDesc": "I-ban ang isang user",
     "chatViewCmdForgetDesc": "Umalis at kalimutan ang room na ito",
@@ -2392,9 +777,6 @@
     "chatViewCompactModeOff": "Naka-off ang compact mode",
     "chatViewCompactModeOn": "Naka-on ang compact mode",
     "chatViewCompactSpacingItem": "Compact na spacing ng mensahe",
-    "chatViewCompressAndSend": "I-compress at ipadala",
-    "chatViewCompressImagesBody": "Pumili ka ng {count} larawan. Ang pag-compress ay nagbabawas ng file size para sa mas mabilis na upload — hindi apektado ang orihinal na larawan sa device mo.",
-    "chatViewCompressImagesTitle": "I-compress ba ang mga larawan?",
     "chatViewConfigureRoomTooltip": "I-configure ang room na ito",
     "chatViewContentJsonLabel": "Content (JSON object)",
     "chatViewContentMustBeJsonObject": "Dapat JSON object ang content",
@@ -2414,7 +796,6 @@
     "chatViewCouldNotExportContact": "Hindi na-export ang contact na ito",
     "chatViewCouldNotOpenJitsi": "Hindi nabuksan ang Jitsi",
     "chatViewCreatePollTitle": "Gumawa ng poll",
-    "chatViewCryptoNotE2ee": "hindi end-to-end encrypted",
     "chatViewCustomStateEventDesc": "Advanced/developer na feature. Nagpapadala ng raw na Matrix state event sa room na ito — matatanggap din ito ng ibang client. Kailangan ng sapat na power level sa room na ito.",
     "chatViewCustomStateEventSent": "Naipadala ang custom na state event",
     "chatViewCustomStateEventTooltip": "Advanced: magpadala ng custom na Matrix state event sa room na ito",
@@ -2433,13 +814,11 @@
     "chatViewEditingCaption": "Ineedit ang caption",
     "chatViewEditingLabel": "Ineedit",
     "chatViewEmptyRoomShapeGroup": "Ang room na ito ay may {count, plural, =1{1 miyembro} other{{count} miyembro}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter para ipadala",
     "chatViewEventCopied": "Nakopya ang event",
     "chatViewEventIdCopied": "Nakopya ang Event ID",
     "chatViewEventTypeLabel": "Uri ng event",
     "chatViewEventTypeRequired": "Kailangan ng uri ng event",
-    "chatViewExitSelectionTooltip": "Umalis sa pagpili (Esc)",
     "chatViewExpandHeaderTooltip": "I-expand ang header (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E para i-export ang chat",
     "chatViewExportChatItem": "I-export ang chat",
@@ -2462,12 +841,9 @@
     "chatViewInviteSomeoneToJoin": "Mag-imbita ng sasali",
     "chatViewInvitedUser": "Naimbitahan si {user}",
     "chatViewJoinedRoom": "Sumali sa {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Sumasali…",
     "chatViewJumpFirstMessageOfDayTooltip": "Pindutin para pumunta sa unang mensahe ng {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Pindutin para pumunta sa unang mensahe ngayon · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Pumunta sa unang hindi nabasa · Ctrl+Shift+G susunod na hindi nabasa · Ctrl+Alt+Shift+G nakaraang hindi nabasa",
-    "chatViewJumpFirstUnreadTooltip": "Pumunta sa unang hindi nabasa (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Pumunta sa kamakailang aktibong room · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Pumunta sa pinakabago (Ctrl+End)",
     "chatViewKickUserTitle": "Tanggalin ang user",
     "chatViewKickedUser": "Natanggal si {user}",
@@ -2489,23 +865,16 @@
     "chatViewLabelLiveLocation": "Live na lokasyon",
     "chatViewLabelStopSharing": "Ihinto ang pagbabahagi",
     "chatViewLabelUploadFailed": "Nabigo ang pag-upload",
-    "chatViewLastActivityDays": "Huling aktibidad · {count, plural, =1{1 araw} other{{count} araw}} na ang nakalipas",
-    "chatViewLastActivityHours": "Huling aktibidad · {count, plural, =1{1 oras} other{{count} oras}} na ang nakalipas",
-    "chatViewLastActivityJustNow": "Kakatapos lang ng aktibidad",
-    "chatViewLastActivityMinutes": "Huling aktibidad · {count, plural, =1{1 min} other{{count} min}} na ang nakalipas",
     "chatViewLatitudeLabel": "Latitude",
     "chatViewLeaveRoomTitle": "Umalis sa Room",
-    "chatViewLeftRoomLabel": "Umalis sa room",
     "chatViewLeftRoomRejoinToSendMessages": "Umalis ka sa room na ito — sumali ulit para makapagpadala ng mensahe",
     "chatViewLeftRoomRejoinToSendTooltip": "Umalis ka sa room na ito — sumali ulit para makapagpadala",
-    "chatViewLeftRoomTooltip": "Umalis ka sa room na ito",
     "chatViewLiveLocationDisclosure": "Paulit-ulit nitong ibabahagi ang eksaktong coordinate mo bilang regular na mensahe sa room na ito — nakikita ng lahat dito at naka-store sa homeserver — hanggang sa itigil mo ang pagbabahagi o matapos ang tagal. Ang pagbukas ng ibinahaging posisyon mamaya ay nagpapadala ng coordinate sa OpenStreetMap (third-party service) para ipakita ang mapa.",
     "chatViewLoadEarlier": "I-load ang mas naunang mensahe",
     "chatViewLoadMoreHistoryTooltip": "I-load ang mas maraming history",
     "chatViewLoadingEarlier": "Nilo-load ang mas naunang mensahe…",
     "chatViewLongitudeLabel": "Longitude",
     "chatViewManage": "Pamahalaan",
-    "chatViewManuallyMarkedUnreadTooltip": "Manwal na minarkahan bilang hindi nabasa · pindutin para i-clear",
     "chatViewMarkAllReadTooltip": "Markahan ang lahat bilang nabasa",
     "chatViewMarkUnreadCtrlItem": "Markahan bilang hindi nabasa (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Minarkahan bilang nabasa",
@@ -2525,8 +894,6 @@
     "chatViewMentionsOnlyItem": "Mga mention lang",
     "chatViewMentionsOnlyOff": "Naka-off ang mga mention lang",
     "chatViewMentionsOnlyOn": "Naka-on ang mga mention lang",
-    "chatViewMentionsSearchLabel": "{count} mention — hanapin ang mga mensaheng nagme-mention sa iyo",
-    "chatViewMentionsSearchTooltip": "Hanapin ang mga mensaheng nagme-mention sa iyo",
     "chatViewMessageBeingSentTooltip": "Ipinapadala ang mensahe mo",
     "chatViewMessageCopied": "Nakopya ang mensahe",
     "chatViewMessageLengthTooltip": "Haba ng mensahe",
@@ -2534,25 +901,16 @@
     "chatViewMessageSent": "Naipadala ang mensahe",
     "chatViewMessageVeryLong": "Napakahaba ng mensahe",
     "chatViewMessageWillSend": "Ipapadala ang mensahe {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 mensahe sa room na ito} other{{count} mensahe sa room na ito}}",
     "chatViewMessagesLoadAutomatically": "Awtomatikong nilo-load ang mga mensahe habang nagsi-scroll ka",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 mensahe ngayon} other{{count} mensahe ngayon}} · Mag-type ng mensahe, o / para sa mga command",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 mensahe kahapon} other{{count} mensahe kahapon}}",
     "chatViewMostActivePrefix": "Pinaka-aktibo: {parts}",
-    "chatViewMostReactionsOn": "· pinakamarami kay {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 mensahe} other{{count} mensahe}}",
     "chatViewMuteItem": "I-mute (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "I-mute ang room na ito",
-    "chatViewMutedLabel": "Naka-mute — pindutin para tanggalin ang mute",
-    "chatViewMutedTooltip": "Naka-mute · pindutin para tanggalin ang mute (Ctrl+Shift+M)",
     "chatViewNewBadge": "Bago",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 bagong mensahe} other{{count} bagong mensahe}}",
-    "chatViewNewerRoomHint": "May mas bagong aktibidad ang {name} · pindutin para pumunta · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Pinakabago (Ctrl+End)",
     "chatViewNewestTooltipBase": "Bumalik sa pinakabago · Pumunta sa pinakabago (Ctrl+End) · Room: {room}",
     "chatViewNewestTooltipSuffix": " · pinakabago: {sender}",
     "chatViewNextMatchTooltip": "Susunod na tugma",
-    "chatViewNextUnreadTooltip": "Susunod na hindi nabasa (Ctrl+Shift+G)",
     "chatViewNickSet": "Itinakda ang palayaw sa {nick}",
     "chatViewNoAliasesDefined": "Walang natukoy na alias. Paggamit: /alias pangalan command",
     "chatViewNoMatches": "Walang tugma",
@@ -2571,8 +929,6 @@
     "chatViewOpenedNewestRoom": "Nabuksan ang pinakabagong room: {name}",
     "chatViewOpenedPrivateChat": "Nabuksan ang private chat",
     "chatViewOpeningContactCard": "Binubuksan ang contact card para sa pag-import…",
-    "chatViewOpeningMarksReadTooltip": "Ang pagbukas ng chat na ito ay magmamarka nito bilang nabasa ({count} hindi pa nababasa)",
-    "chatViewOrTryRoomDirectory": "O subukan ang direktoryo ng room",
     "chatViewPeopleInRoomTooltip": "Mga tao sa room na ito",
     "chatViewPermalinkCopied": "Nakopya ang permalink",
     "chatViewPhotosCount": "{count, plural, =1{1 larawan} other{{count} larawan}}",
@@ -2582,22 +938,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 naka-pin na mensahe} other{{count} naka-pin na mensahe}}",
     "chatViewPinnedMessagesTitle": "Mga naka-pin na mensahe",
     "chatViewPreviousMatchTooltip": "Nakaraang tugma",
-    "chatViewPrivateChatTooltip": "Private na chat",
     "chatViewProfileItem": "Profile",
     "chatViewQuestionLabel": "Tanong",
     "chatViewQuestionRequired": "Kailangan ng tanong",
     "chatViewQuoteSelectedTooltip": "Naka-quote ang napili",
     "chatViewQuoteSet": "Naitakda ang quote",
     "chatViewReactionsCount": "{count, plural, =1{1 reaksyon} other{{count} reaksyon}}",
-    "chatViewReactionsLabel": "{summary} — pindutin para pumunta sa pinaka-reacted na mensahe",
-    "chatViewReactionsTooltip": "Mga reaksyon sa buong na-load na timeline · pindutin para pumunta sa pinaka-reacted na mensahe",
     "chatViewReadReceiptsOff": "Naka-off ang read receipts",
     "chatViewReadReceiptsOn": "Naka-on ang read receipts",
     "chatViewReadUpToHereLabel": "Nabasa mo hanggang dito — pumunta sa unang hindi nabasa",
     "chatViewReadUpToHereTooltip": "Nabasa mo hanggang dito",
     "chatViewRecordingStatus": "Nagre-record · {label} · bitawan ang mikropono para ipadala",
     "chatViewRecordingVoiceMessageTooltip": "Nagre-record ng voice message",
-    "chatViewRefreshMessagesTooltip": "I-refresh ang mga mensahe (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Sumali ulit sa room",
     "chatViewRejoinedRoom": "Sumali ulit sa room",
     "chatViewRejoiningRoomEllipsis": "Muling sumasali sa room…",
@@ -2624,7 +976,6 @@
     "chatViewRoomPrefixed": "Room: {name}",
     "chatViewRoomRenamed": "Napalitan ang pangalan ng room",
     "chatViewRoomSettingsLabel": "Mga setting ng room: {name}",
-    "chatViewRoomSettingsTooltip": "Pumunta sa mga setting ng room\nRoom ID: {roomId}",
     "chatViewRoomTopicLabel": "Topic ng room: {topic} — pindutin para makita ang buong topic",
     "chatViewRoomUnmuted": "Naalis ang mute ng room",
     "chatViewSaveToContacts": "I-save sa Contacts",
@@ -2633,7 +984,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 mensaheng naka-iskedyul na ipadala mamaya} other{{count} mensaheng naka-iskedyul na ipadala mamaya}}",
     "chatViewScheduledMessagesTitle": "Mga naka-iskedyul na mensahe",
     "chatViewScrollDownForNewer": "Mag-scroll pababa para sa mas bagong mensahe",
-    "chatViewScrollNewLoaded": "● {count} bago · {total} na-load",
     "chatViewScrollNewOnly": "● bago",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Na-clear ang search",
@@ -2643,7 +993,6 @@
     "chatViewSearchMessagesTooltip2": "Maghanap ng mensahe",
     "chatViewSearchResultBadge": "Resulta ng paghahanap",
     "chatViewSearchThisChatTooltip": "Hanapin ang chat na ito",
-    "chatViewSearchingLabel": "Naghahanap",
     "chatViewSearchingLoadedCount": "Hinahanap ang {count} na-load na mensahe.",
     "chatViewSearchingMatchOf": "Hinahanap ang {index} ng {total} tugma",
     "chatViewSelectMessagesTooltip": "Pumili ng mga mensahe",
@@ -2653,7 +1002,6 @@
     "chatViewSendLaterPickTime": "Ipadala mamaya — pumili ng oras",
     "chatViewSendMessageTooltip": "Magpadala ng mensahe",
     "chatViewSendMessagesTo": "{count, plural, =1{Ipapadala ba ang 1 mensahe kay \"{name}\"?} other{Ipapadala ba ang {count} mensahe kay \"{name}\"?}}",
-    "chatViewSendOriginal": "Ipadala ang orihinal",
     "chatViewSendingDisabledOffline": "Naka-disable ang pagpapadala · offline",
     "chatViewSendingEllipsis": "Ipinapadala…",
     "chatViewSendsAt": "Ipapadala {time}",
@@ -2689,7 +1037,6 @@
     "chatViewShortcutPreviousMention": "Nakaraang mensaheng nagme-mention sa iyo",
     "chatViewShortcutPreviousUnread": "Nakaraang hindi nabasa",
     "chatViewShortcutRejoinLeftRoom": "Sumali ulit sa room na iniwan",
-    "chatViewShortcutReloadMessages": "I-reload ang mga mensahe",
     "chatViewShortcutReplyNewest": "Sumagot sa pinakabagong mensahe",
     "chatViewShortcutSearchChat": "Hanapin sa chat na ito",
     "chatViewShortcutSelectAll": "Piliin ang lahat ng mensahe",
@@ -2705,8 +1052,6 @@
     "chatViewShowUnencryptedWarningItem": "Ipakita ang babala ng hindi naka-encrypt",
     "chatViewSlashCommandsHint": "Mga slash command: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Mga Slash Command",
-    "chatViewSomeone": "may isang tao",
-    "chatViewSpaceChatTooltip": "Ito ang sariling chat ng isang space, hindi member room",
     "chatViewSpacesTooltip": "Mga Space",
     "chatViewStartGroupVideoCallTitle": "Magsisimula ba ng group video call?",
     "chatViewStartVideoCallMessage": "Magsisimula ba ng video call kasama ang mga miyembro ng room?",
@@ -2718,18 +1063,14 @@
     "chatViewSyncedJustNow": "Kakatapos lang mag-sync",
     "chatViewTapToSelectHint": "Pindutin ang mga mensahe para piliin. Gamitin ang toolbar para kumilos.",
     "chatViewTapToViewFullTopic": "Pindutin para makita ang buong topic",
-    "chatViewTimeSinceNewestTooltip": "Oras mula noong pinakabagong mensahe",
     "chatViewTimestampsAlwaysShown": "Palaging ipinapakita ang mga timestamp",
     "chatViewTimestampsHiddenUntilTapped": "Nakatago ang mga timestamp hangga't hindi pinipindot",
     "chatViewTombstoneFallback": "Napalitan ang room na ito ng bagong room.",
     "chatViewTombstoneTooltip": "Na-upgrade ang room na ito sa bagong bersyon",
-    "chatViewTopSendersLabel": "{summary} — pindutin para pumunta sa pinakabagong mensahe ng top sender",
-    "chatViewTopSendersTooltip": "Mga top sender sa na-load na mensahe · pindutin (o Ctrl+Shift+Y) para pumunta sa pinakabagong mensahe ng pinaka-aktibong nagpadala",
     "chatViewTopicCopied": "Nakopya ang topic",
     "chatViewTopicUpdated": "Na-update ang topic",
     "chatViewTryFewerWords": "Subukan ang mas kaunti o ibang salita.",
     "chatViewTypeMessageBelowHint": "Mag-type ng mensahe sa baba · Ctrl+F para maghanap",
-    "chatViewTypeMessageOrCommandHint": "Mag-type ng mensahe, o / para sa mga command",
     "chatViewTypeMessageTooltip": "Mag-type ng mensahe",
     "chatViewTypingEllipsis": "Nagta-type…",
     "chatViewTypingIndicator": "Nagta-type si {names}",
@@ -2745,8 +1086,6 @@
     "chatViewUnmuteItem": "Alisin ang mute",
     "chatViewUnpinned": "Naalis ang pin",
     "chatViewUnreadCountSuffix": " · {count} hindi nabasa",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 hindi nabasang mensahe} other{{count} hindi nabasang mensahe}} --",
-    "chatViewUnreadFlagCleared": "Na-clear ang flag na hindi nabasa",
     "chatViewUnreadMatchesHint": "{unread} sa {total} tugma ay hindi nabasa · unang hindi nabasa: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "May hindi nabasang mensahe sa baba",
     "chatViewUnsupportedMessageType": "Hindi suportadong uri ng mensahe",
@@ -2760,13 +1099,11 @@
     "chatViewViewPinnedMessagesTooltip": "Tingnan ang mga naka-pin na mensahe (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Tingnan ang source",
     "chatViewVoiceNotSupported": "Hindi suportado ang pag-record ng boses sa platform na ito",
-    "cameraNotSupportedOnThisPlatform": "Hindi suportado ang camera sa platform na ito",
     "cameraCaptureFailed": "Hindi mabuksan ang camera",
     "chatViewVoicesCount": "{count, plural, =1{1 boses} other{{count} boses}}",
     "chatWallpaperTitle": "Wallpaper ng chat",
     "chatViewTranslateFailedMessage": "Hindi na-translate ang mensaheng ito",
     "chatListMarkAllReadPartialFailure": "Minarkahan bilang nabasa nang lokal, pero hindi na-update ang {count} room sa server — baka lumabas ulit itong hindi nabasa",
-    "checkList": "Listahan ng check",
     "checkingEllipsis": "Sinusuri…",
     "choosePhoto": "Pumili ng Larawan",
     "chooseVideo": "Pumili ng Video",
@@ -2784,7 +1121,6 @@
     "clearSavedStickersTooltip": "I-clear ang mga na-save na sticker",
     "clearSearch": "I-clear ang search",
     "clearedMediaCache": "Na-clear ang {size} ng cached na media.",
-    "clientWellKnownInformation": "Impormasyon ng Client-Well-Known:",
     "colorAmber": "Amber",
     "colorBlue": "Asul",
     "colorCyan": "Cyan",
@@ -2795,60 +1131,28 @@
     "colorPurple": "Lila",
     "colorRed": "Pula",
     "colorTeal": "Teal",
-    "commandHint_ignore": "Huwag pansinin ang ibinigay na matrix ID",
-    "commandHint_logout": "I-logout ang kasalukuyang device mo",
-    "commandHint_logoutall": "I-logout ang lahat ng aktibong device",
-    "commandHint_roomupgrade": "I-upgrade ang room na ito sa ibinigay na bersyon ng room",
-    "commandHint_sendraw": "Magpadala ng raw json",
-    "commandHint_unignore": "Huwag nang huwag pansinin ang ibinigay na matrix ID",
     "compactModeLabel": "Compact mode",
-    "completedKeyVerification": "Natapos ni {sender} ang key verification",
     "compress": "I-compress",
-    "confirmEventUnpin": "Sigurado ka bang permanenteng aalisin ang pin sa event?",
-    "contactServerAdmin": "Makipag-ugnayan sa admin ng server",
-    "contactServerSecurity": "Makipag-ugnayan sa security ng server",
-    "contentNotificationSettings": "Mga setting ng notification sa nilalaman",
     "continueText": "Magpatuloy",
-    "couldNotBeSent": "Hindi naipadala",
     "couldNotPrepareStoryRoom": "Hindi maihanda ang story room mo",
     "couldNotReadSelectedFile": "Hindi mabasa ang napiling file",
-    "countChats": "{chats} chat",
-    "countFiles": "{count} file",
-    "countInvited": "{count} naimbitahan",
     "countReplies": "{count, plural, =1{Isang sagot} other{{count} sagot}}",
-    "countUnverifiedDevices": "{count} hindi na-verify na device sa chat.",
     "countVotes": "{count, plural, =1{Isang boto} other{{count} boto}}",
-    "createGroupAndInviteUsers": "Gumawa ng grupo at mag-imbita ng mga user",
-    "createNewAccount": "Gumawa ng bagong account",
-    "createNewAddress": "Gumawa ng bagong address",
-    "createNewChat": "Gumawa ng bagong chat",
     "createNewRoomInSpaceTooltip": "Gumawa ng bagong room sa space na ito",
-    "createNewTag": "Gumawa ng bagong tag",
-    "createSticker": "Gumawa ng sticker o emoji",
     "createSubSpaceTooltip": "Gumawa ng sub-space",
     "crop": "I-crop",
-    "crossVerifiedDevices": "Cross verified na mga device",
-    "crossVerifiedDevicesIfEnabled": "Cross verified na mga device kung naka-enable",
     "custom": "Custom",
     "customImageSet": "Custom na larawan ang itinakda",
-    "customReaction": "Custom na reaksyon",
     "darkModeUsesLessLightExplanation": "Gumagamit ang dark mode ng mas kaunting liwanag at nagtitipid ng baterya.",
-    "databaseMigrationBody": "Maghintay lang. Maaaring tumagal ito nang kaunti.",
-    "databaseMigrationTitle": "Ina-optimize ang database",
     "decline": "Tanggihan",
-    "declineInvitation": "Tanggihan ang imbitasyon",
     "decryptedAttachmentsOnThisDevice": "{size} ng na-decrypt na attachment sa device na ito",
-    "dehydrate": "I-export ang session at burahin ang device",
-    "dehydrateWarning": "Hindi na maibabalik ang aksyong ito. Siguraduhing ligtas mong naitago ang backup file.",
     "deleteFromPack": "Burahin sa pack",
     "deletePackMessage": "Aalisin nito ang \"{name}\" at ang mga sticker nito sa device na ito.",
     "deletePackTitle": "Buburahin ba ang pack?",
     "deletePackTooltip": "Burahin ang pack",
-    "deletePushRuleCanNotBeUndone": "Kung buburahin mo ang setting ng notification na ito, hindi na ito maibabalik.",
     "deleteThisEmojiMessage": "Aalisin nito ito sa pack para sa lahat sa room. Hindi na ito muling lalabas sa mga susunod na sync.",
     "deleteThisEmojiTitle": "Buburahin ba ang emoji na ito?",
     "desktopSettings": "Mga Setting ng Desktop",
-    "deviceIdentityKey": "Identity key ng device",
     "devicesAcceptVerificationLabel": "Tanggapin ang verification",
     "devicesAccessTokenCopiedMessage": "Nakopya ang access token",
     "devicesAccessTokenUnavailable": "Hindi available ang access token",
@@ -2993,39 +1297,25 @@
     "devicesWhyVerifyTitle": "Bakit mag-verify?",
     "devicesYourAccessTokenTitle": "Ang access token mo",
     "disableAppLock": "I-disable ang app lock",
-    "disableAppLockAreYouSure": "Sigurado ka bang gusto mong i-disable ang app lock?",
-    "disableBiometrics": "I-disable ang biometric authentication",
-    "disableEncryptionWarning": "Para sa kaligtasan, hindi mo maaaring i-disable ang encryption sa isang chat kung saan ito na-enable na dati.",
-    "discardEdits": "May hindi mo pa na-save na mga pagbabago. Aalisin ba ang mga edit mo?",
     "discardEditsAndSendOriginal": "Alisin ang mga edit at ipadala ang orihinal",
     "discover": "Tuklasin",
-    "displayNavigationRail": "Ipakita ang navigation rail sa mobile",
-    "doNotShowAgain": "Huwag nang ipakita ulit",
-    "doesNotSeemToBeAValidHomeserver": "Mukhang hindi ito compatible na homeserver. Mali ang URL?",
     "done": "Tapos na",
     "downloadHistoryEmptyExplanation": "Ang mga file na sine-save mo mula sa chat (mga larawan, video, dokumento) ay lalabas dito para mahanap at mabuksan mo ulit sila mamaya.",
     "downloadingUsesYourDataConnection": "Gumagamit ang pag-download ng data connection mo.",
     "downloads": "Mga Download",
     "draw": "Gumuhit",
-    "editBundlesForAccount": "I-edit ang mga bundle para sa account na ito",
     "editImage": "I-edit ang larawan",
     "edited": "(na-edit)",
     "emojiDeletedFromPack": "Nabura ang emoji sa pack",
     "emojis": "Mga Emoji",
-    "enableBiometrics": "I-enable ang biometric authentication",
     "enableStoriesInSettingsToPost": "I-enable ang Stories sa Settings para makapag-post.",
-    "encryptThisChat": "I-encrypt ang chat na ito",
     "encryptedMessage": "Naka-encrypt na mensahe",
     "encrypting": "Ine-encrypt",
-    "endPoll": "Tapusin ang poll",
-    "enterNewChat": "Pumasok sa bagong chat",
-    "eraser": "Pambura",
     "errorWithMessage": "Error: {error}",
     "excludeAll": "Ibukod ang lahat",
     "excludeBridgedAccountTooltip": "Ibukod ang bridged na account",
     "excludeBridgedAccountsMessage": "{count, plural, =1{Tatanggalin ba ang 1 bridged/bot na account sa listahan ng viewer ng story mo? Agad nitong babawiin ang access nito.} other{Tatanggalin ba ang {count} bridged/bot na account sa listahan ng viewer ng story mo? Agad nitong babawiin ang access nila.}}",
     "excludeBridgedAccountsTitle": "Ibukod ang mga bridged na account",
-    "experimentalVideoCalls": "Eksperimental na video call",
     "exportFailedMessage": "Nabigo ang pag-export: {error}",
     "exportThemeToFile": "I-export ang tema sa file",
     "failedToAddViewer": "Nabigo ang pagdagdag ng viewer",
@@ -3037,9 +1327,6 @@
     "failedToPostStory": "Nabigo ang pag-post ng story",
     "failedToRemoveViewer": "Nabigo ang pagtanggal ng viewer",
     "failedToSetWallpaper": "Nabigo ang pagtakda ng wallpaper: {error}",
-    "federationBaseUrl": "Base URL ng Federation",
-    "fileHasBeenSavedAt": "Na-save ang file sa {path}",
-    "fileIsTooBigForServer": "Hindi maipadala! Sinusuportahan lang ng server ang mga attachment hanggang {max}.",
     "fileNoLongerExistsAtSavedLocation": "Wala na ang file sa naka-save nitong lokasyon",
     "files": "Mga File",
     "filterBlackAndWhite": "B&W",
@@ -3054,27 +1341,10 @@
     "fontSizeAffectsReadability": "Nakakaapekto sa readability ang laki ng font sa mas maliliit na screen.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Ipinapakita ng preview ng laki ng font ang mga mensahe.",
-    "foregroundServiceRunning": "Lalabas ang notification na ito kapag tumatakbo ang foreground service.",
-    "formattedMessages": "Naka-format na mga mensahe",
-    "formattedMessagesDescription": "Ipakita ang mayamang nilalaman ng mensahe tulad ng bold text gamit ang markdown.",
-    "forwardCountMessages": "I-forward ba ang {count, plural, =1{isang mensahe} other{{count} mensahe}}?",
     "gallery": "Gallery",
-    "generalNotificationSettings": "Pangkalahatang setting ng notification",
-    "generatingThumbnail": "Gumagawa ng thumbnail",
-    "goToSpace": "Pumunta sa space: {space}",
-    "groupCanBeFoundViaSearch": "Mahahanap ang grupo sa search",
-    "groupName": "Pangalan ng grupo",
-    "hasKnocked": "🚪 Kumatok si {user}",
-    "hasWithdrawnTheInvitationFor": "Binawi ni {username} ang imbitasyon para kay {targetName}",
     "help": "Tulong",
-    "hideInvalidOrUnknownMessageFormats": "Itago ang invalid o hindi kilalang format ng mensahe",
-    "hideRedactedMessages": "Itago ang mga na-redact na mensahe",
-    "hideRedactedMessagesBody": "Kung may nag-redact ng mensahe, hindi na ito makikita sa chat.",
-    "hideRoomsInSpaces": "Itago ang mga room na nasa isang space",
     "highlightColorTooltip": "Kulay ng highlight",
     "hydrate": "Ibalik mula sa backup file",
-    "iHaveClickedOnLink": "Na-click ko na ang link",
-    "identityServer": "Identity Server:",
     "imagePreviewCopyUrl": "Kopyahin ang URL",
     "imagePreviewFailedToLoad": "Nabigo ang pag-load ng larawan",
     "imagePreviewFailedToSave": "Nabigo ang pag-save ng larawan: {error}",
@@ -3097,62 +1367,28 @@
     "importedPackCount": "Na-import na pack ({count})",
     "importedStickersIntoPack": "Na-import ang {count} sticker sa \"{packName}\"",
     "importingStickerPackEllipsis": "Ina-import ang sticker pack...",
-    "incomingMessages": "Mga papasok na mensahe",
-    "incorrectPassphraseOrKey": "Maling passphrase o recovery key",
-    "initAppError": "May error na naganap habang ini-init ang app",
-    "interactiveVerification": "Interactive na verification",
-    "interactiveVerificationDescription": "Kung magkatabi kayo o nakikipag-ugnayan sa pamamagitan ng secure na channel, maaari mong i-verify ang lahat ng device nang sabay-sabay sa pamamagitan ng pagkumpara ng security number o emoji.",
-    "invalidInput": "Invalid na input!",
-    "invalidServerName": "Invalid na pangalan ng server",
-    "invalidUrl": "Invalid na url",
     "invite": "Imbitahan",
-    "inviteContact": "Imbitahan ang contact",
-    "inviteContactToGroup": "Imbitahan ang contact sa {groupName}",
-    "inviteGroupChat": "📨 Imbitasyon sa group chat",
-    "inviteOtherUsers": "Imbitahan ang ibang user sa chat na ito",
-    "inviteText": "Inimbitahan ka ni {username} sa BareChat.\n1. Bisitahin ang barechat.im at i-install ang app \n2. Mag-sign up o mag-sign in \n3. Buksan ang invite link: \n {link}",
     "invited": "Naimbitahan",
-    "invitedUser": "📩 Inimbitahan ni {username} si {targetName}",
-    "invitedUsersOnly": "Mga naimbitahang user lang",
-    "isReadyForKeyVerification": "Handa na si {sender} para sa key verification",
-    "isTyping": "nagta-type…",
-    "italicText": "Italic na text",
     "join": "Sumali",
     "joinAllTooltip": "Sumali sa lahat",
     "joinFailedMessage": "Nabigo ang pagsali: {error} — baka restricted ang room na ito sa mga miyembro ng space.",
     "joinRoom": "Sumali sa room",
-    "joinSpace": "Sumali sa space",
     "joinToChat": "Sumali para makipag-chat",
     "joined": "Sumali",
     "joinedSomeRoomsFailedMessage": "Sumali sa {joined} sa {total} room — may ilang nabigo",
-    "joinedTheChat": "👋 Sumali si {username} sa chat",
     "joiningRoomsProgress": "Sumasali sa {count} room...",
     "jump": "Pumunta",
-    "jumpToLastReadMessage": "Pumunta sa huling nabasang mensahe",
-    "kickFromChat": "Tanggalin sa chat",
-    "kickUserDescription": "Matatanggal ang user sa chat pero hindi ban. Sa mga pampublikong chat, maaaring sumali ulit ang user anumang oras.",
     "kicked": "👞 Tinanggal ni {username} si {targetName}",
-    "kickedAndBanned": "🙅 Tinanggal at binawalan ni {username} si {targetName}",
     "knock": "Kumatok",
     "knocking": "Kumakatok",
-    "knownSince": "Kilala mula: {date}",
-    "lastActiveAgo": "Huling aktibo: {localizedTimeShort}",
-    "learnMore": "Alamin pa",
     "leave": "Umalis",
-    "leaveEmptyToClearStatus": "Iwanan itong walang laman para i-clear ang status mo.",
-    "leftTheChat": "Umalis sa chat",
     "lessMotionInUI": "Mas kaunting galaw sa UI",
     "lightTheme": "Maliwanag",
     "link": "Link",
-    "loadCountMoreParticipants": "Mag-load ng {count} pang kalahok",
     "loadImagesAutomaticallyTooltip": "Awtomatikong i-load ang mga larawan",
     "loadMore": "Mag-load pa…",
     "loadThemeFromJsonTooltip": "Mag-load ng tema mula sa .json file",
     "loadingMessages": "Nilo-load ang mga mensahe...",
-    "loadingPleaseWait": "Nilo-load… Maghintay lang.",
-    "locationDisabledNotice": "Naka-disable ang mga location service. I-enable ang mga ito para makapagbahagi ka ng lokasyon.",
-    "locationPermissionDeniedNotice": "Tinanggihan ang pahintulot sa lokasyon. Bigyan ang mga ito ng pahintulot para makapagbahagi ka ng lokasyon.",
-    "logInTo": "Mag-log in sa {homeserver}",
     "login": "Mag-login",
     "loginAccessTokenLabel": "Access token",
     "loginAdditionalVerificationDescription": "Kailangan ng homeserver na ito ng karagdagang hakbang ({stage}) na wala pang built-in na form ang BareChat. Tapusin ito sa browser mo, at bumalik dito para pindutin ang Magpatuloy.",
@@ -3161,10 +1397,7 @@
     "loginAlreadyHaveAccount": "May account ka na? Mag-login",
     "loginAppBarTitle": "Pag-login sa BareChat",
     "loginAppTooltip": "BareChat — isang Matrix chat app",
-    "loginAskServerAdmin": "Nakalimutan ang password mo? Tanungin ang admin ng server mo.",
-    "loginCapsLockWarning": "Tiyaking naka-off ang Caps Lock bago mag-sign in.",
     "loginCheckEmailForResetLink": "Tingnan ang email mo para sa reset link, pagkatapos ay bumalik dito.",
-    "loginCheckInboxResetLink": "Kung nag-sign up ka gamit ang email, tingnan ang inbox mo para sa reset link.",
     "loginCheckInboxVerifyLink": "Tingnan ang inbox mo at i-click ang verification link, pagkatapos ay pindutin ang Rehistro.",
     "loginChooseASessionFile": "Pumili ng session file",
     "loginChooseSessionFile": "Pumili ng session file",
@@ -3172,7 +1405,6 @@
     "loginCountryExampleHint": "PH",
     "loginCountryLabel": "Bansa",
     "loginCreateAccountButton": "Gumawa ng account",
-    "loginDataStaysOnHomeserver": "Nananatili ang data mo sa homeserver mo.",
     "loginDeviceIdOptionalLabel": "Device ID (opsyonal)",
     "loginDismissErrorTooltip": "I-dismiss ang error",
     "loginDisplayNameHint": "hal. Juan Dela Cruz",
@@ -3195,13 +1427,9 @@
     "loginForgotPasswordTitle": "Nakalimutan ang password?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Homeserver",
-    "loginHomeserverHostsAccount": "Ino-host ng homeserver mo ang account mo — ito ang Matrix server mo.",
     "loginImportButton": "Mag-import",
     "loginImportSessionFile": "Mag-import ng session file",
-    "loginKeepSessionTooltip": "Panatilihin ang session mo sa device na ito",
     "loginMatrixIdHint": "@user:server",
-    "loginMatrixIdTooltip": "Ang Matrix ID mo, tulad ng @alice:server",
-    "loginNewToMatrix": "Bago sa Matrix? Magrehistro muna sa homeserver mo.",
     "loginNoAccountRegister": "Walang account? Magrehistro",
     "loginNoLocalStoragePath": "Walang available na local storage path",
     "loginOpenInBrowser": "Buksan sa browser",
@@ -3211,16 +1439,12 @@
     "loginPasswordResetHelpTooltip": "Tulong sa pag-reset ng password",
     "loginPasswordResetSuccess": "Na-reset ang password. Mag-sign in gamit ang bago mong password.",
     "loginPasswordSentTooltip": "Ang password mo ay ipinapadala lang sa homeserver mo",
-    "loginPasswordStaysDevice": "Nananatili ang password mo sa device na ito — gumamit ng password manager para sa kaginhawaan.",
     "loginPasswordsDontMatch": "Hindi magkatugma ang mga password",
     "loginPhoneNumberLabel": "Numero ng telepono",
     "loginPhoneSignupLabel": "Magrehistro gamit ang numero ng telepono sa halip na username",
-    "loginPressEnterToSignIn": "Pindutin ang Enter para mag-sign in.",
     "loginRegisterUnsupportedStage": "Kailangan ng homeserver na ito ng mas maraming impormasyon para magrehistro kaysa sa suportado pa ng BareChat.",
-    "loginRegistrationMayBeDisabled": "Baka naka-disable ang rehistrasyon sa ilang homeserver.",
     "loginRegistrationTokenLabel": "Registration token (kung kailangan ng server mo)",
     "loginRegistrationTokenRequired": "Kailangan ng homeserver na ito ng registration token — maglagay ng isa sa itaas at subukan ulit.",
-    "loginRememberLastServer": "Natatandaan namin ang huling server na ginamit mo",
     "loginRequestSmsCodeAboveRetry": "Hilingin ang SMS verification code sa itaas at subukan ulit.",
     "loginRequestSmsCodeFirst": "Hilingin at ilagay muna ang SMS verification code",
     "loginResendCode": "Ipadala ulit ang code",
@@ -3228,13 +1452,10 @@
     "loginRestoreSessionTooltip": "Ibalik ang session na na-export mula sa ibang device",
     "loginSendResetEmail": "Ipadala ang reset email",
     "loginSendVerificationCode": "Ipadala ang verification code",
-    "loginServerAddressHint": "Karaniwang ang address ng server ay ang domain, tulad ng matrix.org.",
     "loginServerAddressTooltip": "Ang address ng Matrix server mo",
     "loginServerErrorHint": "Suriin ulit ang address ng server at ang password mo. Karaniwang pansamantala lang ang mga isyu sa koneksyon.",
-    "loginServerLabel": "Server",
     "loginServerNeedsScheme": "Mukhang raw na address ito, hindi pangalan ng server. Magdagdag ng http:// o https:// para sabihin kung alin ang ibig mong sabihin — hindi mag-guess ang BareChat, dahil ang maling guess ay maaaring nangangahulugang tahimik na kumonekta nang hindi secure.",
     "loginSessionTokenAvailableHint": "Maaari ka ring mag-sign in gamit ang session token kung sinusuportahan ito ng homeserver mo.",
-    "loginSessionTokenStored": "Ise-store ng pag-sign in ang session token sa device na ito.",
     "loginSetNewPassword": "Magtakda ng bagong password",
     "loginSignInAccountTooltip": "Mag-sign in sa account mo",
     "loginSignInToBareChat": "Mag-sign in sa BareChat",
@@ -3242,13 +1463,8 @@
     "loginSignInWithSsoHost": "Mag-sign in gamit ang SSO ({host})",
     "loginSignInWithSsoTooltip": "Mag-sign in gamit ang SSO",
     "loginSsoOpensInBrowser": "Magbubukas ang SSO sa browser mo para mag-authenticate.",
-    "loginStaySignedIn": "Manatiling naka-sign in",
-    "loginStaySignedInKeepsSession": "Pinapanatili ng Manatiling naka-sign in ang session mo para hindi ka na mag-login ulit.",
-    "loginTagline": "Gumagana sa anumang Matrix account, secure na naka-sign in.",
-    "loginTapServerToFill": "Pindutin ang isang server para punan ito.",
     "loginUserIdLabel": "User ID",
     "loginUsernameFieldLabel": "Username",
-    "loginUsernameIsMatrixId": "Ang username mo ay ang Matrix ID mo.",
     "loginUsernameNoSpaces": "Hindi maaaring may espasyo ang username",
     "loginVerificationCodeLabel": "Verification code",
     "loginVerificationNotCompleted": "Hindi natapos ang verification.",
@@ -3256,22 +1472,15 @@
     "loginVerifyEmailAboveRetry": "Ilagay at i-verify ang email mo sa itaas, pagkatapos ay subukan ulit.",
     "loginVerifyEmailButton": "I-verify ang email",
     "loginVerifyingServer": "Vine-verify ang server…",
-    "loginWelcomeTooltip": "Maligayang pagdating sa BareChat",
-    "loginWithMatrixId": "Mag-login gamit ang Matrix-ID",
     "logout": "Mag-logout",
     "logs": "Mga Log",
     "longPressSavedToRemove": "Pindutin nang matagal ang na-save na sticker para tanggalin ito",
-    "longPressToRecordVoiceMessage": "Pindutin nang matagal para mag-record ng voice message.",
     "makeAdmin": "Gawing admin",
-    "makeAdminDescription": "Kapag ginawa mong admin ang user na ito, baka hindi mo na maibalik ito dahil magkakaroon na siya ng parehong pahintulot gaya mo.",
     "makeModerator": "Gawing moderator",
-    "manageAccount": "Pamahalaan ang account",
     "manageImportedPacksTooltip": "Pamahalaan ang mga na-import na pack",
     "manageStickerPacksTitle": "Pamahalaan ang mga sticker pack",
     "markAsRead": "Markahan bilang nabasa",
     "markAsSuggestedTooltip": "Markahan bilang inirerekomenda",
-    "markAsUnread": "Markahan bilang hindi nabasa",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "Media at Display",
     "mediaCache": "Media cache",
     "mediaCacheKeptUnder400MB": "Awtomatikong pinapanatili sa ilalim ng 400 MB — ang mga attachment na kaunti lang binuksan kamakailan ang unang tinatanggal.",
@@ -3334,147 +1543,56 @@
     "memberListUserIdCopied": "Nakopya ang User ID",
     "memberListVerifyDevices": "I-verify ang mga device",
     "mention": "Mention",
-    "messageCanOnlyBeReadByUser": "Ang mensahe mo ay end-to-end encrypted at mababasa lang ng user na ito:",
-    "messageCanOnlyBeReadByUsers": "Ang mensahe mo ay end-to-end encrypted at mababasa lang ng mga user na ito:",
     "messageFontSize": "Laki ng font ng mensahe",
     "messageFontSizeInPixelsTooltip": "Laki ng font ng mensahe sa pixel",
     "messageInfo": "Impormasyon ng Mensahe",
-    "messageNotDecryptable": "Hindi ma-decrypt ang mensahe",
     "messagePreviewLines": "Mga linya ng preview ng mensahe",
     "messages": "Mga Mensahe",
-    "messagesStyle": "Mga Mensahe:",
     "mirror": "Salamin",
     "moderator": "Moderator",
-    "moderatorLevel": "{level} - Moderator",
     "more": "Higit pa",
-    "moreEvents": "Higit pang event",
     "mute": "I-mute",
-    "muteChat": "I-mute ang chat",
     "name": "Pangalan",
     "nameThisStickerPack": "Pangalanan ang sticker pack na ito",
-    "newChat": "Bagong chat",
-    "newChatRequest": "📩 Bagong kahilingan sa chat",
-    "newMessageInFluffyChat": "💬 Bagong mensahe sa BareChat",
-    "newPassphrase": "Bagong passphrase",
-    "newPassphraseDescription": "Gumagamit ang BareChat ng end-to-end encryption. Para hindi mo mawala ang mga mensahe mo, pumili ng malakas na passphrase para protektahan ang crypto identity mo at ang backup ng naka-encrypt mong mensahe.",
     "newPassword": "Bagong password",
-    "newSpaceDescription": "Pinapahintulutan ka ng mga space na pagsamahin ang mga chat mo at bumuo ng pribado o pampublikong komunidad.",
-    "newStickerPack": "Bagong sticker pack",
     "newStory": "Bagong story",
-    "newVerificationRequest": "Bagong kahilingan sa verification!",
     "next": "Susunod",
     "no": "Hindi",
     "noAppAvailableToOpenFile": "Walang available na app para buksan ang file na ito",
-    "noBackupWarning": "Babala! Kung hindi mo ie-enable ang chat backup, mawawala ang access mo sa mga naka-encrypt mong mensahe. Lubos na inirerekomendang i-enable ang chat backup bago mag-logout.",
-    "noChatDescriptionYet": "Wala pang paglalarawan ng chat na ginawa.",
-    "noConnectionToTheServer": "Walang koneksyon sa server",
-    "noContactInformationProvided": "Hindi nagbigay ang server ng valid na impormasyon ng contact",
-    "noCurve25519KeyFound": "Walang nahanap na curve25519 key",
-    "noDatabaseEncryption": "Hindi suportado ang database encryption sa platform na ito",
-    "noEmotesFound": "Walang nahanap na emote. 😕",
-    "noEncryptionForPublicRooms": "Maaari mo lang i-activate ang encryption kapag hindi na pampubliko ang room.",
-    "noGoogleServicesWarning": "Mukhang hindi available ang Firebase Cloud Messaging sa device mo. Para makatanggap pa rin ng push notification, inirerekomenda naming i-install ang ntfy. Gamit ang ntfy o ibang Unified Push provider, makakatanggap ka ng push notification nang secure sa data. Maaari mong i-download ang ntfy mula sa PlayStore o F-Droid.",
     "noImportableFilesFound": "Walang nahanap na maii-import na file",
     "noImportedPacksYet": "Wala pang na-import na pack.",
-    "noKeyForThisMessage": "Maaaring mangyari ito kung ipinadala ang mensahe bago ka nag-sign in sa account mo sa device na ito.\n\nPosible ring ni-block ng nagpadala ang device mo o may nangyaring problema sa internet connection.\n\nMababasa mo ba ang mensahe sa ibang session? Kung gayon, maaari mong ilipat ang mensahe mula rito! Pumunta sa Settings > Devices at siguraduhing na-verify ng mga device mo ang isa't isa. Kapag binuksan mo ang room sa susunod at pareho sa foreground ang dalawang session, awtomatikong maipapasa ang mga key.\n\nAyaw mong mawala ang mga key kapag nag-logout o lumipat ng device? Siguraduhing na-enable mo ang chat backup sa settings.",
-    "noKeysTransmitted": "Walang naipasang key. Subukan ulit.",
-    "noMatrixServer": "Hindi matrix server ang {server1}, gamitin na lang ba ang {server2}?",
     "noMessagesYet": "Wala pang mensahe",
-    "noMoreResultsFound": "Walang natagpuan pang resulta",
-    "noOneCanJoin": "Walang makakapagsali",
     "noOneCanSeeYourStoryYet": "Wala pang makakakita ng story mo. Magdagdag ng viewer sa baba.",
-    "noOtherDevicesFound": "Walang nahanap na ibang device",
     "noOtherRoomsAvailableToAdd": "Walang ibang room na maaaring idagdag",
-    "noPasswordRecoveryDescription": "Wala ka pang idinagdag na paraan para mabawi ang password mo.",
-    "noPermission": "Walang pahintulot",
     "noProviderSelectedAutoPicked": "Wala pang napili — awtomatikong mapipili sa susunod na login",
-    "noRoomsFound": "Walang nahanap na room…",
     "noRoomsMatch": "Walang room na tumugma",
     "noStickerPacksYet": "Wala pang sticker pack",
     "noStickersFound": "Walang nahanap na sticker",
     "noStickersYetHint": "Wala pang sticker — mag-import ng sticker pack o gamitin ang emoji picker.",
     "noUnifiedPushProviderFound": "Walang nahanap na UnifiedPush provider sa device na ito (hal. ntfy, Gotify).",
-    "noUserKeyFound": "Walang nahanap na user key",
-    "noUsersFoundWithQuery": "Sayang, walang nahanap na user gamit ang \"{query}\". Tingnan kung nagkamali ka sa pag-type.",
     "noWallpaperUsingBackgroundTint": "Walang wallpaper — ginagamit ang kulay ng background sa itaas",
     "notAValidThemeFile": "Hindi valid na BareChat theme file: {message}",
     "notJoined": "Hindi sumali",
-    "notSupportedOnThisDevice": "Hindi suportado sa device na ito",
-    "nothingFound": "Walang nahanap...",
-    "noticeChatBackupDeviceVerification": "Paalala: Kapag ikinonekta mo ang lahat ng device mo sa chat backup, awtomatiko silang na-verify.",
     "notificationRuleCall": "Tawag",
-    "notificationRuleCallDescription": "Nagpapaalam sa user tungkol sa mga tawag.",
-    "notificationRuleContainsDisplayName": "May Display Name",
-    "notificationRuleContainsDisplayNameDescription": "Nagpapaalam sa user kapag may mensaheng naglalaman ng display name nila.",
-    "notificationRuleContainsUserName": "May User Name",
-    "notificationRuleContainsUserNameDescription": "Nagpapaalam sa user kapag may mensaheng naglalaman ng username nila.",
-    "notificationRuleEncryptedDescription": "Nagpapaalam sa user tungkol sa mga mensahe sa naka-encrypt na room.",
-    "notificationRuleEncryptedRoomOneToOne": "Naka-encrypt na Room One-to-One",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Nagpapaalam sa user tungkol sa mga mensahe sa naka-encrypt na one-to-one na room.",
-    "notificationRuleInviteForMe": "Imbitasyon Para sa Akin",
-    "notificationRuleInviteForMeDescription": "Nagpapaalam sa user kapag naimbitahan sila sa isang room.",
-    "notificationRuleIsRoomMention": "Room Mention",
-    "notificationRuleIsRoomMentionDescription": "Nagpapaalam sa user kapag may room mention.",
-    "notificationRuleIsUserMention": "User Mention",
-    "notificationRuleIsUserMentionDescription": "Nagpapaalam sa user kapag direktang na-mention sila sa isang mensahe.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Nagpapaalam sa user tungkol sa mga event ng Jitsi widget.",
-    "notificationRuleMaster": "I-mute ang lahat ng notification",
-    "notificationRuleMasterDescription": "Nag-o-override sa lahat ng ibang tuntunin at nagdi-disable sa lahat ng notification.",
-    "notificationRuleMemberEvent": "Member Event",
-    "notificationRuleMemberEventDescription": "Pinipigilan ang mga notification para sa mga event ng membership.",
-    "notificationRuleMessage": "Mensahe",
-    "notificationRuleMessageDescription": "Nagpapaalam sa user tungkol sa mga pangkalahatang mensahe.",
-    "notificationRuleReaction": "Reaksyon",
-    "notificationRuleReactionDescription": "Pinipigilan ang mga notification para sa mga reaksyon.",
-    "notificationRuleRoomOneToOne": "Room One-to-One",
-    "notificationRuleRoomOneToOneDescription": "Nagpapaalam sa user tungkol sa mga mensahe sa one-to-one na room.",
-    "notificationRuleRoomServerAcl": "Room Server ACL",
-    "notificationRuleRoomServerAclDescription": "Pinipigilan ang mga notification para sa room server access control lists (ACL).",
-    "notificationRuleRoomnotif": "Room Notification",
-    "notificationRuleRoomnotifDescription": "Nagpapaalam sa user kapag may mensaheng naglalaman ng '@room'.",
-    "notificationRuleServerAcl": "Pigilan ang mga Server ACL Event",
-    "notificationRuleServerAclDescription": "Pinipigilan ang mga notification para sa mga Server ACL event.",
-    "notificationRuleSuppressEdits": "Pigilan ang mga Edit",
-    "notificationRuleSuppressEditsDescription": "Pinipigilan ang mga notification para sa mga na-edit na mensahe.",
-    "notificationRuleSuppressNotices": "Pigilan ang mga Awtomatikong Mensahe",
-    "notificationRuleSuppressNoticesDescription": "Pinipigilan ang mga notification mula sa mga awtomatikong client tulad ng mga bot.",
-    "notificationRuleTombstone": "Tombstone",
-    "notificationRuleTombstoneDescription": "Nagpapaalam sa user tungkol sa mga mensahe ng pagde-deactivate ng room.",
     "notificationSound": "Tunog ng notification",
     "notificationSoundChime": "Chime",
     "notificationSoundDefault": "Default",
     "notificationSoundDescription": "Default na tunog sa buong app — maaaring i-override ito ng mga room",
     "notificationSoundSilent": "Tahimik",
     "notifications": "Mga Notification",
-    "numUsersTyping": "Nagta-type ang {count} user…",
-    "obtainingLocation": "Kinukuha ang lokasyon…",
     "ok": "Ok",
     "oledDarkMode": "OLED dark mode",
     "oledDarkModeDescription": "Tunay na itim na background",
     "oledDarkPureBlack": "OLED dark (purong itim)",
     "oledUsesPureBlackExplanation": "Gumagamit ng purong itim para makatipid ng baterya sa OLED na screen.",
-    "oneClientLoggedOut": "Na-logout ang isa sa mga client mo",
-    "oneOfYourDevicesIsNotVerified": "Isa sa mga device mo ay hindi na-verify",
-    "onlineKeyBackupEnabled": "Naka-enable ang Online Key Backup",
     "onlyModsCanManageSpaceRooms": "Ang mga moderator/admin lang ng space ang makakapagdagdag, magtanggal, o mag-suggest ng room dito.",
-    "oopsPushError": "Naku! Sayang, nagkaroon ng error habang sina-set up ang push notification.",
-    "oopsSomethingWentWrong": "Naku, may nagkamali…",
     "opacity": "Opacity:",
     "open": "Buksan",
-    "openAppToReadMessages": "Buksan ang app para basahin ang mga mensahe",
-    "openCamera": "Buksan ang camera",
     "openFile": "Buksan ang file",
-    "openGallery": "Buksan ang gallery",
     "openInMaps": "Buksan sa Maps",
-    "openLinkInBrowser": "Buksan ang link sa browser",
     "openThisRoom": "Buksan ang room na ito",
     "openThisSubSpace": "Buksan ang sub-space na ito",
-    "optionalMessage": "(Opsyonal) na mensahe...",
-    "optionalRedactReason": "(Opsyonal) Dahilan para i-redact ang mensaheng ito...",
     "or": "O",
-    "otherNotificationSettings": "Ibang setting ng notification",
-    "otherPartyNotLoggedIn": "Ang kabilang panig ay kasalukuyang hindi naka-log in kaya hindi nila matatanggap ang mga mensahe!",
     "owner": "May-ari",
     "packColonName": "Pack: {name}",
     "packImportedSuccessfully": "Matagumpay na na-import ang pack.",
@@ -3484,46 +1602,16 @@
     "packsHave1To20Stickers": "May 1-20 sticker ang mga pack.",
     "packsHaveUpTo20Stickers": "May hanggang 20 sticker ang mga pack.",
     "participant": "Kalahok",
-    "passphraseLengthRequirement": "Hindi bababa sa 12 character ang haba.",
-    "passphraseNumberRequirement": "May naglalaman ng isang numero.",
-    "passphraseOrKey": "passphrase o recovery key",
-    "passphraseSpecialCharactersRequirement": "May naglalaman ng mga espesyal na character.",
-    "passphraseUpperAndLowerCaseRequirement": "May naglalaman ng malaki at maliit na titik.",
-    "passphrasesMatch": "Tugma ang mga passphrase",
     "password": "Password",
-    "passwordForgotten": "Nakalimutan ang password",
-    "passwordHasBeenChanged": "Napalitan na ang password",
-    "passwordIsWrong": "Mali ang ipinasok mong password",
-    "passwordRecovery": "Pagbawi ng password",
-    "passwordRecoverySettings": "Mga setting sa pagbawi ng password",
-    "passwordsDoNotMatch": "Hindi magkatugma ang mga password",
     "pause": "I-pause",
     "personalizeHowBareChatLooks": "I-personalize kung paano magmukha ang BareChat.",
     "personalizeYourLook": "I-personalize ang hitsura mo",
     "pickAccentColorExplanation": "Pumili ng accent color para sa mga bubble ng chat at highlight.",
     "pin": "I-pin",
-    "pinMessage": "I-pin sa room",
-    "placeCall": "Tumawag",
     "platformSettingsTooltip": "Mga setting ng platform",
     "play": "I-play",
     "playMediaAutomaticallyTooltip": "Awtomatikong i-play ang media",
-    "playSoundOnNotification": "Magpatugtog ng tunog sa notification",
-    "pleaseChooseAPasscode": "Pumili ng pass code",
-    "pleaseChooseAStrongPassword": "Pumili ng malakas na password",
     "pleaseChooseImageForWallpaper": "Pumili ng larawan para sa wallpaper",
-    "pleaseClickOnLink": "I-click ang link sa email at pagkatapos ay magpatuloy.",
-    "pleaseEnter6Digits": "Maglagay ng 6 na digit para i-enable ang app lock.",
-    "pleaseEnterANumber": "Maglagay ng numerong higit sa 0",
-    "pleaseEnterYourCurrentPassword": "Ilagay ang kasalukuyan mong password",
-    "pleaseEnterYourPassword": "Ilagay ang password mo",
-    "pleaseEnterYourPin": "Ilagay ang pin mo",
-    "pleaseEnterYourUsername": "Ilagay ang username mo",
-    "pleaseFillOut": "Punan",
-    "pleaseFollowInstructionsOnWeb": "Sundin ang mga tagubilin sa website at pindutin ang susunod.",
-    "pleaseWaitUntilInvited": "Maghintay muna, hangga't may mag-imbita sa iyo mula sa room.",
-    "pollHasBeenEnded": "Natapos na ang poll",
-    "pollQuestion": "Tanong ng poll",
-    "possibleByYou": "Ang paglabas na ito ay naging posible dahil lang sa suporta mo. Nananatiling libre, open-source, at ganap na komunidad ang nagpapatakbo ng BareChat.",
     "postAction": "I-post",
     "powerLevel": "Power level",
     "previewImagesLoadFaster": "Mas mabilis mag-load ang mga preview na larawan.",
@@ -3531,14 +1619,10 @@
     "previewMessagesLookLike": "Preview: ganito magmumukha ang mga mensahe mo.",
     "previous": "Nakaraan",
     "privacy": "Privacy",
-    "publicChatAddresses": "Mga pampublikong address ng chat",
-    "publicKey": "Public key: {key}",
     "publicRooms": "Mga Pampublikong Room",
-    "publicSpaces": "Mga pampublikong space",
     "pushNotificationsNotAvailable": "Hindi available ang push notification",
     "pushProvider": "Push provider",
     "pushProviderExplanation": "Ang pagpili ng provider dito ay pumipigil sa BareChat na tahimik na lumipat sa iba mamaya.",
-    "reactedWith": "Nag-react si {sender} gamit ang {reaction}",
     "readUpToHere": "nabasa hanggang dito",
     "reason": "Dahilan",
     "recentEmojiCleared": "Na-clear ang mga kamakailang emoji",
@@ -3546,69 +1630,39 @@
     "recentStickersPersist": "Nananatili ang mga kamakailang sticker sa mga restart.",
     "recentlyUsedCount": "Kamakailang ginamit ({count})",
     "recentlyUsedStickersTooltip": "Mga kamakailang ginamit na sticker",
-    "recordAVideo": "Mag-record ng video",
-    "redactMessage": "I-redact ang mensahe",
-    "redactMessageDescription": "Mare-redact ang mensahe para sa lahat ng kalahok sa usapang ito. Hindi na ito maibabalik.",
-    "redactedAnEvent": "Nag-redact si {username} ng isang event",
-    "redactedBy": "Na-redact ni {username}",
-    "redactedByBecause": "Na-redact ni {username} dahil: \"{reason}\"",
     "reduceAnimationsLabel": "Bawasan ang mga animation",
     "reducedMotionHelpsSomeUsers": "Nakakatulong sa ilang user ang binawasang galaw.",
     "reducedMotionTurnsOffAnimations": "Pinapatay ng binawasang galaw ang mga animation.",
     "reject": "Tanggihan",
-    "rejectedTheInvitation": "Tinanggihan ni {username} ang imbitasyon",
     "reloadSpaceRoomsTooltip": "I-reload ang mga room ng space",
-    "removeAdminRights": "Tanggalin ang karapatan bilang admin",
-    "removeAllOtherDevices": "Tanggalin ang lahat ng ibang device",
     "removeBackgroundsAction": "Tanggalin ang mga background",
     "removeBackgroundsAutomaticallyTitle": "Tatanggalin ba awtomatiko ang mga background?",
     "removeBackgroundsExplanation": "Gawing transparent ang solid o halos solid na background sa mga larawan sa pack na ito. Pinakamainam ito para sa mga sticker na may payak na background — ang mga busy/photo na background at mga larawang transparent na ay hindi hihipuin sa halip na hulaan.",
-    "removeDevicesDescription": "Makaka-logout ka sa device na ito at hindi ka na makakatanggap ng mga mensahe.",
-    "removeFromBundle": "Tanggalin sa bundle na ito",
     "removeFromHistory": "Tanggalin sa history",
     "removeFromSpace": "Tanggalin sa space",
     "removeFromSpaceConfirmMessage": "Hindi na magiging bahagi ng space na ito ang \"{name}\", pero mananatili pa rin ito sa Lahat ng Room.",
-    "removeFromSpaceDescription": "Matatanggal ang chat sa space pero mananatiling makikita sa listahan ng chat mo.",
     "removeFromSpaceQuestion": "Tatanggalin ba sa space?",
-    "removeModeratorRights": "Tanggalin ang karapatan bilang moderator",
     "removeSavedStickerMessage": "Aalisin nito ito sa mga na-save mong sticker sa device na ito.",
     "removeSavedStickerTitle": "Tatanggalin ba ang na-save na sticker?",
-    "removeTag": "Tanggalin ang tag",
     "removeViewer": "Tanggalin ang viewer",
     "removeWallpaperLabel": "Tanggalin ang wallpaper",
-    "removeYourAvatar": "Tanggalin ang avatar mo",
     "removedFromSpace": "Natanggal sa space",
-    "reopenChat": "Buksan ulit ang chat",
-    "repeatPassphrase": "Ulitin ang passphrase",
-    "replaceRoomWithNewerVersion": "Palitan ang room ng mas bagong bersyon",
     "reply": "Sagot",
-    "replyInThread": "Sumagot sa thread",
     "replyToStory": "Sumagot sa story",
     "report": "i-report",
     "reportDesktopIssue": "Mag-report ng isyu sa desktop",
-    "reportErrorDescription": "😭 Naku. May nagkamali. Kung gusto mo, maaari mong i-report ang bug na ito sa mga developer.",
     "reportIssueDescription": "Ilarawan ang problema — walang limitasyon sa haba",
     "reportMessage": "I-report ang mensahe",
-    "reportUser": "I-report ang user",
-    "requestedKeyVerification": "Hiniling ni {sender} ang key verification",
     "requiresSpaceMembershipTooltip": "Kailangan ng pagiging miyembro ng space para makasali",
     "reset": "I-reset",
     "resetAccentColorToDefaultSemantics": "I-reset ang accent color sa default",
-    "resetAccount": "I-reset ang account",
-    "resetAccountWarning": "Kapag ni-reset mo ang account mo, permanente mong mawawala ang access sa mga lumang mensahe mo. Kailangang ma-verify ulit ang lahat ng kasalukuyan mong device. Gawin lang ang aksyong ito kung wala ka nang ibang device para i-verify ang session mo at nawala mo na ang recovery key at passphrase mo!",
     "resetChatBackgroundToDefault": "I-reset ang background ng chat sa default",
-    "resetCryptoIdentity": "I-reset ang Crypto Identity",
-    "resetPin": "I-reset ang pin",
     "resetRecoveryKey": "I-reset ang recovery key",
     "resetThemeConfirmMessage": "I-reset ba ang lahat ng setting ng tema sa mga default nila?",
     "resetThemeTitle": "I-reset ang tema",
     "resetToDefaultAccentColorTooltip": "I-reset sa default na accent color",
     "resetToDefaultButton": "I-reset sa default",
     "restartToApplyChanges": "I-restart ang BareChat para ilapat ang mga pagbabago",
-    "restoreBootstrapDevicesDescription": "Pumili ng isa sa iba mong device, para i-verify ang session na ito:",
-    "restoreBootstrapEmptyDevicesDescription": "Ilagay ang passphrase o recovery key mo para i-verify ang device na ito at makakuha ng access sa backup ng naka-encrypt mong mensahe.",
-    "restoreCryptoIdentity": "Ibalik ang Crypto Identity",
-    "restoreSessionBody": "Sinusubukan na ngayon ng app na ibalik ang session mo mula sa backup. Iulat ang error na ito sa mga developer sa {url}. Ang mensahe ng error ay: {error}",
     "resume": "Ipagpatuloy",
     "retry": "Subukan ulit",
     "roomCreatedInSpace": "Nagawa ang room na \"{name}\" sa space na ito",
@@ -3663,8 +1717,6 @@
     "roomDirectoryTitleTooltip": "Mga natagpuang pampublikong room",
     "roomDirectoryUpdatedAt": "Na-update {hour}:{minute}",
     "roomEmojiFallback": "Emoji ng room",
-    "roomHasBeenUpgraded": "Na-upgrade ang room",
-    "roomNotificationSettings": "Mga setting ng notification ng room",
     "roomSettingsAddATopic": "Magdagdag ng topic",
     "roomSettingsAddedToSpace": "Idinagdag sa \"{name}\"",
     "roomSettingsAliasCopied": "Nakopya ang alias",
@@ -3680,8 +1732,6 @@
     "roomSettingsCanonicalAddress": "Kanoniko na address",
     "roomSettingsChangeAvatar": "Palitan ang Avatar",
     "roomSettingsChangeRoomAvatar": "Palitan ang avatar ng room",
-    "roomSettingsChangesApplyOnSave": "Nalalapat ang mga pagbabago sa pangalan at topic kapag pinindot mo ang Save.",
-    "roomSettingsCharactersLeft": "Natitirang character",
     "roomSettingsClearAllMessages": "I-clear ang lahat ng mensahe",
     "roomSettingsClearEntireRoomMessages": "I-clear ang lahat ng mensahe ng buong room",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Permanenteng ire-redact ang bawat mensaheng maaari mong tanggalin, sa buong history ng room na ito, para sa bawat miyembro. Hindi na maibabalik.",
@@ -3692,7 +1742,6 @@
     "roomSettingsClearRoomMessages": "I-clear ang mga mensahe ng room",
     "roomSettingsClearingRoomMessages": "Kine-clear ang mga mensahe ng room",
     "roomSettingsCopyInviteLink": "Kopyahin ang invite link",
-    "roomSettingsCopyTheRoomAlias": "Kopyahin ang alias ng room",
     "roomSettingsCopyTheRoomName": "Kopyahin ang pangalan ng room",
     "roomSettingsDefaultSound": "Default na tunog",
     "roomSettingsDetails": "Mga Detalye",
@@ -3712,8 +1761,6 @@
     "roomSettingsFailedToForget": "Nabigo ang pagkalimot",
     "roomSettingsFailedToResetKeys": "Nabigo ang pag-reset ng mga key",
     "roomSettingsFailedToSetAvatar": "Nabigo ang pagtatakda ng avatar",
-    "roomSettingsFailedToSetName": "Nabigo ang pagtatakda ng pangalan",
-    "roomSettingsFailedToSetTopic": "Nabigo ang pagtatakda ng topic",
     "roomSettingsFailedToUpdate": "Nabigo ang pag-update",
     "roomSettingsFailedToUpdateServerAcl": "Nabigo ang pag-update ng server ACL",
     "roomSettingsFilteredOfTotalMembers": "{filtered} sa {total} miyembro",
@@ -3722,7 +1769,6 @@
     "roomSettingsForgetRoomConfirm": "Aalisin ba ang room na ito at tatanggalin sa listahan mo? Maaari kang sumali ulit mamaya sa pamamagitan ng imbitasyon o link.",
     "roomSettingsForgetRoomConfirmEncrypted": "Aalisin ba ang room na ito at tatanggalin sa listahan mo? Maaari kang sumali ulit mamaya sa pamamagitan ng imbitasyon o link. Naka-encrypt ang room na ito — baka hindi na mabawi ang mga nakalimutang mensahe.",
     "roomSettingsForgetRoomRemovesFromList": "Ang pagkalimot sa room ay tatanggalin ito sa listahan mo; maaari kang sumali ulit mamaya.",
-    "roomSettingsGoodNameHelpsFind": "Ang magandang pangalan ay tumutulong sa mga tao para mahanap ang room na ito.",
     "roomSettingsInviteByUserId": "Imbitahan gamit ang user ID",
     "roomSettingsInviteLinkCopied": "Nakopya ang invite link",
     "roomSettingsInviteUsingMatrixId": "Imbitahan gamit ang Matrix user ID, tulad ng @alice:example.org.",
@@ -3734,7 +1780,6 @@
     "roomSettingsMembersAreThePeople": "Ang mga miyembro ang mga tao sa room na ito.",
     "roomSettingsMembersUnavailableMessage": "Hindi na-load ang listahan ng miyembro. Baka may miyembro pa rin ang room na ito — subukan ulit.",
     "roomSettingsMembersOpenList": "Mga Miyembro ({count}) — buksan ang listahan ng miyembro",
-    "roomSettingsMembersSeeThisName": "Nakikita ng mga miyembro ang pangalang ito sa listahan ng room nila.",
     "roomSettingsMembershipKnocked": "kumatok",
     "roomSettingsMembershipLabel": "Pagiging miyembro: {status}",
     "roomSettingsMembershipLeft": "umalis",
@@ -3743,10 +1788,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Naka-encrypt ang mga mensahe — i-verify ang mga session para sa {count} miyembro.",
     "roomSettingsModerationToolsInMembersList": "Nasa listahan ng miyembro ang mga tool ng moderasyon.",
     "roomSettingsNameShownInRoomList": "Ang pangalang lumalabas sa listahan ng room mo",
-    "roomSettingsNamesShownInRoomList": "Ipinapakita ang mga pangalan sa listahan ng room",
     "roomSettingsNoAvailableSpaces": "Walang available na space — gumawa muna ng isa, o nasa lahat na ng space mo ang room na ito.",
     "roomSettingsNoServersBlocked": "Walang naka-block na server",
-    "roomSettingsNoTopicSetYet": "Wala pang itinakdang topic — magdagdag ng isa para ilarawan ang room.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Hindi naka-encrypt ang room na ito — mababasa ng kahit sino ang mga mensahe.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Naka-store sa device na ito ang mga setting ng notification.",
     "roomSettingsNotificationsMuted": "Naka-mute ang mga notification",
@@ -3759,25 +1802,18 @@
     "roomSettingsPermissionsInThisRoom": "Mga pahintulot sa room na ito",
     "roomSettingsPhotosAndVideosShared": "Mga larawan at video na nabahagi sa room na ito",
     "roomSettingsRemovesCachedMessages": "Tinatanggal ang cached na mga mensahe para sa room na ito sa device na ito",
-    "roomSettingsRenameToFindEasily": "Palitan ang pangalan para madaling mahanap ang mga room.",
     "roomSettingsResetEncryptionKeys": "I-reset ang mga encryption key",
     "roomSettingsResetEncryptionKeysConfirm": "Papalitan ba ang mga encryption key ng room na ito? Mananatiling mababasa ang mga lumang mensahe pero gagamit ng bagong key ang mga bago.",
     "roomSettingsRolesControlWhatMembersCanDo": "Kinokontrol ng mga tungkulin kung ano ang maaaring gawin ng mga miyembro.",
-    "roomSettingsRoomAddressOthersCanUse": "Address ng room na magagamit ng iba",
     "roomSettingsRoomIdLabel": "Room ID: {roomId}",
     "roomSettingsRoomLabel": "Room",
     "roomSettingsRoomName": "Pangalan ng Room",
     "roomSettingsRoomNameLabel": "Pangalan ng Room: {name}",
-    "roomSettingsRoomNameSaved": "Na-save ang pangalan ng room",
-    "roomSettingsRoomNameTooLong": "Baka tanggihan ng server ang mga pangalan ng room na mahigit 255 character.",
-    "roomSettingsSaveName": "I-save ang Pangalan",
-    "roomSettingsSaveTopic": "I-save ang Topic",
     "roomSettingsSearchFindsByNameOrId": "Naghahanap ang search ng mga miyembro gamit ang pangalan o user ID.",
     "roomSettingsSearchMembers": "Maghanap ng mga miyembro",
     "roomSettingsSearchMembersHint": "Maghanap ng mga miyembro…",
     "roomSettingsServerAcl": "Server ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 server ang naka-block} other{{count} server ang naka-block}}",
-    "roomSettingsSetATopicToDescribe": "Magtakda ng topic para ilarawan ang room",
     "roomSettingsShareLinkToInvite": "Ibahagi ang link na ito para mag-imbita ng mga tao sa room na ito.",
     "roomSettingsSilenceNotificationsForRoom": "Patahimikin ang mga notification para sa room na ito",
     "roomSettingsTapAvatarToChange": "Pindutin ang avatar para palitan ito",
@@ -3786,9 +1822,6 @@
     "roomSettingsTipLongPressAvatar": "Tip: pindutin nang matagal ang avatar para kopyahin ang user ID nila.",
     "roomSettingsTitle": "Mga Setting ng Room",
     "roomSettingsTopicLabel": "Topic",
-    "roomSettingsTopicSaved": "Na-save ang topic",
-    "roomSettingsTopicTooLong": "Baka tanggihan ang mga topic na mahigit 255 character.",
-    "roomSettingsTopicsHelpFind": "Tumutulong ang mga topic sa iba para mahanap ang room.",
     "roomSettingsTypeToConfirmPrefix": "I-type ang ",
     "roomSettingsTypeToConfirmSuffix": " para kumpirmahin:",
     "roomSettingsUnblock": "Alisin ang block",
@@ -3800,83 +1833,37 @@
     "roomSettingsYourRoleAdmin": "Ang tungkulin mo: Admin\nMaaari mong i-moderate: mga kontrol ng admin",
     "roomSettingsYourRoleMember": "Ang tungkulin mo: Miyembro\nMaaari mong i-moderate: pangunahing access",
     "roomSettingsYourRoleModerator": "Ang tungkulin mo: Moderator\nMaaari mong i-moderate: moderasyon ng mensahe",
-    "roomUpgradeDescription": "Muling gagawin ang chat gamit ang bagong bersyon ng room. Aabisuhan ang lahat ng kalahok na kailangan nilang lumipat sa bagong chat. Alamin pa ang mga bersyon ng room sa https://spec.matrix.org/latest/rooms/",
-    "roomVersion": "Bersyon ng room",
     "roomsInThisSpace": "Mga room sa space na ito",
     "rotate": "I-rotate",
     "rotate90Degrees": "I-rotate 90°",
-    "rotateLeft": "I-rotate pakaliwa",
-    "rotateRight": "I-rotate pakanan",
     "sampleMessage": "Halimbawang mensahe",
     "save": "I-save",
-    "saveAsFile": "I-save bilang file",
-    "saveChanges": "I-save ang mga pagbabago",
     "saveCurrentThemeToFileTooltip": "I-save ang kasalukuyan mong tema sa file",
     "saveCurrentThemeToJsonTooltip": "I-save ang kasalukuyang tema sa .json file",
     "saveFile": "I-save ang file",
     "savedCount": "Na-save ({count})",
     "savedStickersTooltip": "Mga sticker na na-save mo para sa mabilis na muling paggamit",
-    "scanQrCode": "I-scan ang QR code",
-    "screenSharingDetail": "Ibinabahagi mo ang iyong screen sa BareChat",
-    "screenSharingTitle": "pagbabahagi ng screen",
     "search": "Maghanap",
     "searchByEmojiOrName": "Maghanap gamit ang emoji o pangalan.",
-    "searchChatsRooms": "Maghanap ng #chat, @user...",
-    "searchForUsers": "Maghanap ng @user...",
-    "searchIn": "Maghanap sa chat \"{chat}\"...",
-    "searchMore": "Maghanap pa...",
-    "searchOrEnterHomeserverAddress": "Maghanap o maglagay ng address ng homeserver",
     "searchStickersHint": "Maghanap ng sticker...",
     "security": "Seguridad",
     "select": "Piliin",
     "send": "Ipadala",
-    "sendAMessage": "Magpadala ng mensahe",
     "sendAsIs": "Ipadala nang walang binago",
-    "sendAsText": "Ipadala bilang text",
-    "sendAudio": "Magpadala ng audio",
-    "sendCanceled": "Kinansela ang pagpapadala",
     "sendEdited": "Ipadala ang na-edit",
-    "sendFile": "Magpadala ng file",
-    "sendImage": "Magpadala ng larawan",
-    "sendImages": "Magpadala ng {count} larawan",
-    "sendMessages": "Magpadala ng mga mensahe",
     "sendReadReceipts": "Magpadala ng read receipt",
-    "sendReadReceiptsDescription": "Makikita ng ibang kalahok sa chat kung kailan mo nabasa ang isang mensahe.",
-    "sendRoomNotifications": "Magpadala ng mga @room na notification",
     "sendSavedSticker": "Magpadala ng na-save na sticker",
     "sendSticker": "Magpadala ng sticker",
     "sendStickerNamed": "Magpadala ng sticker: {name}",
-    "sendTypingNotificationsDescription": "Makikita ng ibang kalahok sa chat kapag nagta-type ka ng bagong mensahe.",
-    "sendVideo": "Magpadala ng video",
     "sender": "Nagpadala",
     "sending": "Ipinapadala",
-    "sendingAttachment": "Ipinapadala ang attachment...",
-    "sentAFile": "📁 Nagpadala si {username} ng file",
-    "sentAPicture": "🖼️ Nagpadala si {username} ng larawan",
-    "sentASticker": "😊 Nagpadala si {username} ng sticker",
-    "sentAVideo": "🎥 Nagpadala si {username} ng video",
-    "sentAnAudio": "🎤 Nagpadala si {username} ng audio",
-    "sentCallInformations": "Nagpadala si {senderName} ng impormasyon ng tawag",
-    "sentVoiceMessage": "🎙️ {duration} - Voice message mula kay {sender}",
-    "serverInformation": "Impormasyon ng server:",
-    "sessionLostBody": "Nawala ang session mo. Iulat ang error na ito sa mga developer sa {url}. Ang mensahe ng error ay: {error}",
-    "setAsCanonicalAlias": "Itakda bilang pangunahing alias",
-    "setChatDescription": "Itakda ang paglalarawan ng chat",
-    "setColorTheme": "Itakda ang tema ng kulay:",
     "setLowPriority": "Itakda ang mababang priyoridad",
     "setPowerLevel": "Itakda ang power level",
-    "setPowerLevelDescription": "Tinutukoy ng mga power level kung ano ang pinapahintulutang gawin ng miyembro sa room na ito at karaniwang mula 0 hanggang 100.",
-    "setStatus": "Itakda ang status",
-    "setUpCryptoIdentity": "I-setup ang Crypto Identity",
-    "setWallpaper": "Itakda ang wallpaper",
     "settingNotSet": "(hindi itinakda)",
     "settings": "Mga Setting",
     "settingsSpecificToThisDevice": "Mga setting na partikular sa device na ito.",
     "settingsStoredPerAccount": "Naka-store ang mga setting kada account",
     "share": "Ibahagi",
-    "shareInviteLink": "Ibahagi ang invite link",
-    "shareKeysWith": "Ibahagi ang mga key sa...",
-    "shareKeysWithDescription": "Aling mga device ang dapat pagkatiwalaan para mabasa ang mga mensahe mo sa mga naka-encrypt na chat?",
     "shareLocation": "Ibahagi ang lokasyon",
     "sharePackTooltip": "Ibahagi ang pack",
     "sharePhotoOrVideoToStory": "Magbahagi ng larawan o video sa story mo.",
@@ -3887,7 +1874,6 @@
     "shareTargetPageTitle": "Ibahagi sa...",
     "shareTargetSearchRoomsHint": "Maghanap ng mga room...",
     "shareTargetSendingProgress": "Ipinapadala kay {name}… ({sent}/{total})",
-    "sharedTheLocation": "Ibinahagi ni {username} ang lokasyon nila",
     "showHidePassword": "Ipakita/itago ang password",
     "showImageCaptions": "Ipakita ang mga caption ng larawan",
     "showImageCaptionsDescription": "Ipakita ang mga caption sa ilalim ng mga larawan sa mensahe",
@@ -3896,41 +1882,24 @@
     "showLinkPreviewsDescription": "Ipakita ang mayamang preview para sa mga link sa mensahe",
     "showMore": "Ipakita ang higit pa",
     "showOrHideVideoPlaybackControls": "Ipakita o itago ang mga kontrol sa pag-playback ng video",
-    "showThumbnailsInTimeline": "Ipakita ang mga thumbnail ng mga larawan at video",
     "showingMostRecent24": "Ipinapakita ang 24 pinakabago",
     "signIn": "Mag-sign in",
-    "signInGreeting": "May account ka na ba sa Matrix? Maligayang pagbabalik! Piliin ang homeserver mo at mag-sign in.",
-    "signUpGreeting": "Decentralized ang BareChat! Pumili ng server kung saan mo gustong gawin ang account mo at sige na!",
-    "signedDevice": "Naka-sign na device",
     "skip": "Laktawan",
     "skipAll": "Laktawan Lahat",
-    "skipChatBackup": "Laktawan ang backup ng chat",
-    "skipChatBackupWarning": "Sigurado ka ba? Kung hindi mo ie-enable ang chat backup, baka mawala ang access mo sa mga mensahe mo kung magpalit ka ng device.",
     "smallerLargerLabel": "Mas maliit — Mas malaki",
     "someChangesRequireRestart": "Ang ilang pagbabago ay nangangailangan ng pag-restart ng app",
-    "sorryThatsNotPossible": "Paumanhin... hindi posible iyon",
     "sound": "Tunog",
     "sourceCode": "Source code",
     "spaceAvatarTooltip": "Avatar ng space",
     "spaceContents": "Nilalaman ng space",
     "spaceContentsCount": "Nilalaman ng space ({joined}/{total} room)",
     "spaceIsEmpty": "Walang laman ang space na ito",
-    "spaceIsPublic": "Pampubliko ang space",
-    "spaceMemberOf": "Miyembro ng space na {spaces}",
-    "spaceMemberOfCanKnock": "Ang miyembro ng space na {spaces} ay maaaring kumatok",
-    "spaceName": "Pangalan ng space",
-    "startPoll": "Magsimula ng poll",
-    "startedACall": "Nagsimula ng tawag si {senderName}",
-    "startedKeyVerification": "Nagsimula si {sender} ng key verification",
     "stateOff": "pinatay",
     "stateOn": "buhay",
     "status": "Status",
-    "statusExampleMessage": "Kumusta ka ngayon?",
     "stickerCountLabel": "{count} sticker",
     "stickerLabel": "Sticker",
     "stickerLabelNamed": "Sticker: {name}",
-    "stickerPackName": "Pangalan ng sticker pack",
-    "stickerPackNameAlreadyExists": "Umiiral na ang pangalan ng sticker pack",
     "stickerPacksLabel": "Mga sticker pack",
     "stickerPacksStoredLocally": "Naka-store nang lokal ang mga sticker pack.",
     "stickerSent": "Naipadala ang sticker",
@@ -3943,10 +1912,6 @@
     "stickersTitleCount": "Mga Sticker ({count})",
     "stopViewerFromSeeingStory": "Itigil ba si {name} sa pagkikita ng story mo? Agad nitong babawiin ang access nila.",
     "storage": "Storage",
-    "storeInAndroidKeystore": "I-store sa Android KeyStore",
-    "storeInAppleKeyChain": "I-store sa Apple KeyChain",
-    "storeRecoveryKeyDescription": "Isulat ang recovery key mo para maibalik mo ang naka-encrypt mong mga mensahe at ang crypto identity mo.",
-    "storeSecurlyOnThisDevice": "I-store nang secure sa device na ito",
     "storiesAreTurnedOff": "Naka-off ang Stories",
     "storyPosted": "Naipost ang story",
     "storyVisibilityExplanation": "Ang mga taong idinagdag mo lang dito ang makakakita ng story mo. Walang awtomatikong ini-suggest.",
@@ -3955,17 +1920,10 @@
     "submit": "Isumite",
     "suggestedByAdminTooltip": "Iminungkahi ng admin ng space",
     "support": "Suporta",
-    "supportFluffyChat": "Suportahan ang BareChat",
-    "supportPage": "Pahina ng suporta",
     "swipeUpToSend": "Mag-swipe pataas para ipadala",
-    "synchronizingPleaseWait": "Nagsi-synchronize… Maghintay lang.",
-    "synchronizingPleaseWaitCounter": " Nagsi-synchronize… ({percentage}%)",
     "systemFollowsOSExplanation": "Sumusunod ang system sa OS mo; agad na nalalapat ang mga pagbabago sa bawat pahina.",
     "systemTheme": "System",
-    "tagName": "Pangalan ng tag",
-    "takeAPhoto": "Kumuha ng larawan",
     "takePhoto": "Kumuha ng Larawan",
-    "theProcessWasCanceled": "Nakansela ang proseso.",
     "themeExportedTo": "Na-export ang tema sa {path}",
     "themeFileLabel": "Theme file",
     "themeImported": "Na-import ang tema",
@@ -3974,10 +1932,8 @@
     "themeSavedAutomatically": "Awtomatikong na-save ang tema.",
     "themeSavedLocally": "Naka-save nang lokal ang tema mo.",
     "themeTitle": "Tema",
-    "thereAreCountUsersBlocked": "Sa ngayon, {count} user ang naka-block.",
     "theyDontMatch": "Hindi Sila Tugma",
     "theyMatch": "Tugma Sila",
-    "thisDevice": "Ang device na ito:",
     "thread": "Thread",
     "threadViewAppBarTitle": "{count, plural, =0{Thread} =1{Thread · 1 sagot} other{Thread · {count} sagot}}",
     "threadViewFailedToSend": "Nabigo ang pagpapadala: {error}",
@@ -3990,52 +1946,19 @@
     "tighterSpacingTooltip": "Mas masikip na spacing sa chat at listahan ng room",
     "time": "Oras",
     "today": "Ngayon",
-    "tooManyRequestsWarning": "Sobrang dami ng kahilingan. Subukan ulit mamaya!",
-    "tryAgain": "Subukan ulit",
-    "tryToSendAgain": "Subukan ulit ipadala",
     "turnOffMotionEffectsTooltip": "Patayin ang mga epekto ng galaw",
-    "unableToJoinChat": "Hindi makasali sa chat. Baka isinara na ng kabilang panig ang usapan.",
-    "unableToRegisterDeviceForFirebase": "Hindi marerehistro ang device para sa firebase cloud messaging.",
-    "unbanFromChat": "Alisin ang ban sa chat",
-    "unbanUserDescription": "Makakapasok ulit ang user sa chat kung susubukan nila.",
-    "unbannedUser": "Inalis ni {username} ang ban ni {targetName}",
-    "unblockDevice": "Alisin ang Block sa Device",
     "undo": "Bawiin",
-    "unencryptedMessage": "Hindi naka-encrypt na mensahe",
-    "unifiedPushDistributors": "Mga Unified Push distributor:",
     "unifiedPushProvider": "UnifiedPush provider",
-    "unknownDevice": "Hindi kilalang device",
-    "unknownEncryptionAlgorithm": "Hindi kilalang algorithm ng encryption",
-    "unknownEvent": "Hindi kilalang event '{type}'",
-    "unknownPushRule": "Hindi kilalang push rule '{rule}'",
     "unlock": "Alisin ang lock",
-    "unlockWithBiometrics": "Alisin ang lock gamit ang biometric authentication",
-    "unmuteChat": "Alisin ang mute sa chat",
     "unpin": "Alisin ang pin",
-    "unreadChatsInApp": "{appname}: {unread} hindi nabasang chat",
     "unreadCountLabel": "{count} hindi nabasa",
     "unreadMessagesInSpaceTooltip": "Mga hindi nabasang mensahe sa space na ito (kasama ang mga sub-room)",
-    "unsetLowPriority": "Alisin ang mababang priyoridad",
-    "unsignedDevice": "Hindi naka-sign na device",
     "unsuggestTooltip": "Alisin ang mungkahi",
-    "unsupportedAndroidVersion": "Hindi suportadong bersyon ng Android",
-    "unsupportedAndroidVersionLong": "Kailangan ng feature na ito ng mas bagong bersyon ng Android. Tingnan ang mga update o suporta ng Lineage OS.",
     "unverified": "Hindi na-verify",
-    "updateInstalled": "🎉 Na-install ang update {version}!",
     "uploading": "Ina-upload",
-    "useAppLock": "Gumamit ng app lock",
-    "useAsEmoji": "Gamitin bilang emoji",
-    "useAsSticker": "Gamitin bilang sticker",
     "useDarkThemeTooltip": "Gumamit ng dark theme",
     "useLightColorsTooltip": "Gumamit ng maliwanag na kulay",
     "user": "User",
-    "userAndOthersAreTyping": "Nagta-type sina {username} at {count} pang iba…",
-    "userAndUserAreTyping": "Nagta-type sina {username} at {username2}…",
-    "userIsTyping": "Nagta-type si {username}…",
-    "userLeftTheChat": "🚪 Umalis si {username} sa chat",
-    "userLevel": "{level} - User",
-    "userSentUnknownEvent": "Nagpadala si {username} ng {type} na event",
-    "userSettingsAccountIdTooltip": "Ang account ID mo",
     "userSettingsAddCustomField": "Magdagdag ng custom na field",
     "userSettingsAddOrSwitchAccounts": "Magdagdag o lumipat ng account",
     "userSettingsAppLockDisabledButPinError": "Naka-disable ang app lock, pero hindi na-clear ang lumang PIN: {error}",
@@ -4057,9 +1980,7 @@
     "userSettingsDeletingAccountPermanent": "Permanente ang pagbura ng account mo — tinatanggal ka nito sa homeserver nang buo, hindi tulad ng pag-logout.",
     "userSettingsDisable": "I-disable",
     "userSettingsDisableAppLockConfirm": "Matatanggal ang PIN mo. Maaari mong i-setup ulit ang app lock anumang oras.",
-    "userSettingsDisplayNameIsPublic": "Pampubliko ang display name.",
     "userSettingsDisplayNameLabel": "Display Name",
-    "userSettingsDisplayNamePublicInRooms": "Pampubliko ang display name mo sa mga room.",
     "userSettingsDisplayNameShownToMembers": "Ipinapakita ang display name mo sa mga miyembro ng room sa tabi ng mga mensahe mo.",
     "userSettingsDisplayNameTooLong": "Baka paikliin ng mga server ang display name na mahigit 30 character.",
     "userSettingsDisplayNameUpdated": "Na-update ang display name",
@@ -4083,7 +2004,6 @@
     "userSettingsLogoutConfirm": "Mag-sign out ba sa {account}?\nMaaari kang mag-sign in ulit gamit ang password mo.",
     "userSettingsManageAccountsSessions": "Pamahalaan ang mga account at session mo.",
     "userSettingsNewPasswordsDontMatch": "Hindi magkatugma ang mga bagong password",
-    "userSettingsOthersSeeThisName": "Nakikita ng iba ang pangalang ito sa mga room.",
     "userSettingsPassphrasesDoNotMatch": "Hindi magkatugma ang mga passphrase",
     "userSettingsPasswordAndAppLockTooltip": "Password at app lock",
     "userSettingsPasswordChanged": "Napalitan ang password",
@@ -4117,7 +2037,6 @@
     "userSettingsSyncStatusConnecting": "kumokonekta",
     "userSettingsSyncStatusLabel": "Status ng sync: {status}",
     "userSettingsSyncStatusNoBackend": "hindi available — kulang ang app ng native core nito",
-    "userSettingsSyncStatusOffline": "offline",
     "userSettingsSyncStatusReady": "handa na",
     "userSettingsSyncStatusTooltip": "Ang status ng koneksyon ng sync mo",
     "userSettingsTapAvatarToChange": "Pindutin ang avatar para palitan ito — nakikita sa tabi ng mga mensahe mo at sa mga listahan ng miyembro ng room, max 96×96 px.",
@@ -4131,75 +2050,30 @@
     "userSettingsYourDisplayNameHint": "Ang display name mo",
     "userSettingsYourProfilePicture": "Ang larawan ng profile mo",
     "userSettingsYourPublicProfile": "Ang pampublikong profile mo",
-    "userSpecificNotificationSettings": "Mga setting ng notification na partikular sa user",
     "users": "Mga User",
-    "usersMustKnock": "Kailangan munang kumatok ng mga user",
     "usingProviderForPush": "Gumagamit ng {provider} para sa mga push notification",
     "verified": "Na-verify",
-    "verifiedDevicesOnly": "Mga na-verify na device lang",
-    "verifyOtherDevice": "🔐 I-verify ang ibang device",
-    "verifyOtherDeviceDescription": "Kapag ni-verify mo ang ibang device, maaaring magpalitan ng key ang mga device na iyon, na nagpapataas ng pangkalahatang seguridad mo. 💪 Kapag nagsimula ka ng verification, may lalabas na popup sa app sa parehong device. Doon makikita mo ang serye ng emoji o numero na kailangan mong ikumpara sa isa't isa. Pinakamainam na hawak ang parehong device bago simulan ang verification. 🤳",
-    "verifyOtherUser": "🔐 I-verify ang ibang user",
-    "verifyOtherUserDescription": "Kung i-verify mo ang ibang user, masisiguro mong alam mo kung sino ang talagang kinakausap mo. 💪\n\nKapag nagsimula ka ng verification, makikita mo at ng ibang user ang isang popup sa app. Doon makikita mo ang serye ng emoji o numero na kailangan mong ikumpara sa isa't isa.\n\nAng pinakamainam na paraan ay magkita o magsimula ng video call. 👭",
     "verifyStart": "Simulan ang Verification",
-    "verifySuccess": "Matagumpay kang na-verify!",
-    "verifyTitle": "Vine-verify ang ibang account",
     "version": "Bersyon",
     "versionWithNumber": "Bersyon: {version}",
     "videoCall": "Video call",
-    "videoCallsBetaWarning": "Pakitandaan na kasalukuyang beta pa lang ang mga video call. Baka hindi sila gumana nang inaasahan o hindi man lang gumana sa lahat ng platform.",
     "videoReadyToPost": "Handa nang i-post ang video",
-    "visibilityOfTheChatHistory": "Visibility ng chat history",
-    "visibleForAllParticipants": "Nakikita ng lahat ng kalahok",
-    "visibleForEveryone": "Nakikita ng lahat",
     "voiceCall": "Voice call",
     "voiceMessage": "Voice message",
-    "waitingForKeys": "Naghihintay ng mga key... Panatilihing aktibo ang ibang device.",
-    "waitingForServer": "Naghihintay sa server...",
-    "waitingPartnerAcceptRequest": "Naghihintay na tanggapin ng partner ang kahilingan…",
-    "waitingPartnerEmoji": "Naghihintay na tanggapin ng partner ang emoji…",
-    "waitingPartnerNumbers": "Naghihintay na tanggapin ng partner ang mga numero…",
     "wallpaperAppliesImmediately": "Agad na nalalapat ang wallpaper at nananatiling itinakda sa mga restart.",
     "warning": "Babala!",
-    "wasDirectChatDisplayName": "Walang laman na chat (dating {oldDisplayName})",
-    "weSentYouAnEmail": "Nagpadala kami sa iyo ng email",
     "website": "Website",
     "whatsNewDismissTooltip": "I-dismiss ang Ano ang Bago",
     "whatsNewFeatureCount": "{count, plural, =1{1 bagong feature} other{{count} bagong feature}}",
     "whatsNewInThisVersion": "Bago sa bersyong ito",
-    "whoCanPerformWhichAction": "Sino ang maaaring gumawa ng aling aksyon",
     "whoCanViewMyStory": "Sino ang Maaaring Makakita ng Story Ko",
-    "whoIsAllowedToJoinThisGroup": "Sino ang pinapahintulutang sumali sa grupong ito",
-    "whyDoYouWantToReportThis": "Bakit mo gustong i-report ito?",
-    "whyIsThisMessageEncrypted": "Bakit hindi mabasa ang mensaheng ito?",
     "windowTheme": "Tema ng window",
     "windowThemeDescription": "Sundan ang mga kulay ng title bar ng system",
-    "withTheseAddressesRecoveryDescription": "Sa mga address na ito, maaari mong bawiin ang password mo.",
-    "writeAMessage": "Sumulat ng mensahe…",
-    "wrongPinEntered": "Maling pin ang inilagay! Subukan ulit sa {seconds} segundo...",
-    "wrongRecoveryKey": "Paumanhin... mukhang hindi ito ang tamang recovery key.",
     "yes": "Oo",
     "yesterday": "Kahapon",
     "you": "Ikaw",
-    "youAcceptedTheInvitation": "👍 Tinanggap mo ang imbitasyon",
-    "youAreNoLongerParticipatingInThisChat": "Hindi ka na kalahok sa chat na ito",
-    "youAreReadyToStart": "Handa ka nang magsimula!",
-    "youBannedUser": "Binawalan mo si {user}",
-    "youHaveBeenBannedFromThisChat": "Nabawalan ka sa chat na ito",
-    "youHaveKnocked": "Kumatok ka na",
-    "youHaveWithdrawnTheInvitationFor": "Binawi mo ang imbitasyon para kay {user}",
-    "youInvitedBy": "📩 Naimbitahan ka ni {user}",
-    "youInvitedUser": "📩 Inimbitahan mo si {user}",
-    "youJoinedTheChat": "Sumali ka sa chat",
-    "youKicked": "👞 Tinanggal mo si {user}",
-    "youKickedAndBanned": "🙅 Tinanggal at binawalan mo si {user}",
-    "youRejectedTheInvitation": "Tinanggihan mo ang imbitasyon",
-    "youUnbannedUser": "Inalis mo ang ban ni {user}",
-    "yourGlobalUserIdIs": "Ang global user-ID mo ay: ",
-    "yourPublicKey": "Ang public key mo",
     "chatViewWaitingToSend": "Naghihintay para ipadala…",
     "chatViewWaitingToSendTooltip": "Naghihintay ng koneksyon — awtomatikong ipapadala",
-    "chatViewYourMessageTooltip": "Ito ang mensahe mo.",
     "chatViewSenderIdCopiedMessage": "Nakopya ang Sender ID",
     "chatViewRedactedTag": "(na-redact)",
     "chatViewForwardedTooltip": "Na-forward ang mensaheng ito",
@@ -4215,8 +2089,6 @@
     "chatViewLiveLocationBadge": "LIVE NA LOKASYON",
     "chatViewSearchMatchTooltip": "Tugma sa paghahanap",
     "chatViewCopyPlainTextTooltip": "Kopyahin bilang plain text",
-    "chatViewReactionsChipsHintTooltip": "Pindutin ang chip para i-toggle · kaso-doble-pindutin ang bubble para mag-react",
-    "chatViewReactionsListLabel": "Mga Reaksyon",
     "chatViewTapReactionToToggleHint": "Pindutin ang reaksyon para i-toggle",
     "chatViewDoubleTapToReactHint": "I-double tap para mag-react",
     "chatViewEncryptedTooltip": "Naka-encrypt end-to-end ang mensaheng ito",
@@ -4226,13 +2098,10 @@
     "chatViewSelectedLabel": "Napili",
     "chatViewCopyMessageIdAction": "Kopyahin ang Message ID",
     "chatViewMessageIdCopiedMessage": "Nakopya ang Message ID",
-    "chatViewCopyPermalinkTooltip": "Kopyahin ang permalink",
     "chatViewEditedTag": "na-edit",
     "chatViewSendStatusTooltip": "Status ng pagpapadala",
     "chatViewSendingMessageTooltip": "Ipinapadala ang mensaheng ito...",
     "chatViewSendingLabel": "Ipinapadala...",
-    "chatViewSentDeliveredTooltip": "Naipadala at naihatid",
-    "chatViewDeliveredLabel": "Naihatid",
     "chatViewSwipeToHideHint": "Mag-swipe para itago",
     "chatViewTapToRetrySendingTooltip": "Pindutin para subukan ulit ipadala",
     "chatViewTapToSelectTextTooltip": "Pindutin para pumili ng text",
@@ -4338,7 +2207,6 @@
     "chatViewOpenImageTooltip": "Buksan ang larawan",
     "chatViewQuotedMediaTooltip": "Nakaquote na media",
     "chatViewOriginalMessageTooltip": "Orihinal na mensahe",
-    "chatViewQuotedTextCopiedMessage": "Nakopya ang nakaquote na text",
     "chatViewReadByLabel": "Nabasa ni",
     "chatViewNoReadReceiptsLabel": "Wala pang nakabasa sa mensaheng ito.",
     "chatViewDeliveredExplanationNote": "Walang hiwalay na estadong \"naihatid\" ang Matrix bukod sa pagtanggap ng homeserver sa mensahe (Naipadala, sa itaas) — mga pampublikong read receipt lang ang ipinapakita dito.",
@@ -4369,7 +2237,6 @@
     "chatViewHidePreviewLabel": "Itago ang preview",
     "chatViewReactPickerTooltip": "Binubuksan ang reaction picker — pumili ng emoji para magdagdag o magtanggal ng reaksyon",
     "chatViewCopyReplyTooltip": "Kinokopya ang mensaheng ito bilang naka-quote na sagot — i-paste ito sa composer para sumagot",
-    "chatListRefreshTooltip": "I-refresh",
     "chatListMarkAllReadTooltip": "Markahan lahat bilang nabasa",
     "chatListSwitchAccountTooltip": "Lumipat ng account",
     "chatListInvitesTooltip": "Mga Imbitasyon",
@@ -4377,13 +2244,9 @@
     "chatInputEmojiStickersTooltip": "Emoji at sticker",
     "chatInputStickersTooltip": "Mga Sticker",
     "chatInputAttachFileTooltip": "Maglakip ng file",
-    "chatInputRecordingReleaseTooltip": "Nagre-record — bitawan para ipadala",
-    "chatInputHoldRecordTooltip": "Pindutin nang matagal para mag-record ng voice message",
     "chatInputRecordVoiceTooltip": "Mag-record ng voice message",
     "chatInputPasteImageTooltip": "I-paste ang larawan mula sa clipboard",
     "chatViewCopyFilenameTooltip": "Kopyahin ang pangalan ng file",
-    "chatViewCopyMessageLinkTooltip2": "Kopyahin ang link sa mensaheng ito",
-    "chatViewCopyQuotedTextTooltip": "Kopyahin ang nakaquote na text",
     "settingLabelAllowErase": "Payagan ang pagbura / walang kasaysayan",
     "chatViewTickSentLabel": "Naipadala",
     "chatViewTickDeliveredLabel": "Naihatid sa kabilang panig",
@@ -4391,7 +2254,6 @@
     "chatViewDeletedBySenderLabel": "Binura ito ng nagpadala sa kanyang panig",
     "chatViewEditHistoryTitle": "Kasaysayan ng pag-edit",
     "chatViewEditHistoryOriginal": "Orihinal",
-    "chatViewEditHistoryTooltip": "Ipakita ang mga naunang bersyon ng mensaheng ito",
     "removeMetadata": "Alisin ang metadata",
     "mediaArchive": "Arkibo ng media",
     "mediaArchiveSize": "{size} ng ipinadala at natanggap na media ay permanenteng nakatago sa device na ito",

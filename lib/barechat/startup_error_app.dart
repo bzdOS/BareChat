@@ -2,23 +2,29 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show StartupErrorIds, StartupErrorKeys;
+import 'package:barechat/barechat/ui/utils.dart' show confirmDialog, withSemanticsId;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 // START_STARTUP_ERROR_APP
-// purpose: full-screen start-up failure with a retry button.
+// purpose: full-screen start-up failure with Retry and, when [onReset] is given, a confirmed "sign out and reset local data" way out.
 // intent: say what actually failed; a store-key failure is not a network failure.
-// input: onRetry, storeKeyUnavailable (selects the localized key message), locale (test override).
+// input: onRetry, onReset (wipes local data; null hides the button), storeKeyUnavailable (selects the localized key message), error (the failure's own message, shown under the generic title), locale (test override).
 // output: widget.
-// sideEffects: none.
+// sideEffects: [onReset] runs only after the user confirms the dialog.
 class StartupErrorApp extends StatelessWidget {
   final VoidCallback onRetry;
+  final Future<void> Function()? onReset;
   final bool storeKeyUnavailable;
+  final String? error;
   final Locale? locale;
   const StartupErrorApp({
     super.key,
     required this.onRetry,
+    this.onReset,
     this.storeKeyUnavailable = false,
+    this.error,
     this.locale,
   });
 
@@ -31,9 +37,13 @@ class StartupErrorApp extends StatelessWidget {
       supportedLocales: L10n.supportedLocales,
       home: Builder(
         builder: (context) {
+          final l10n = L10n.of(context);
           final text = storeKeyUnavailable
-              ? L10n.of(context).startupStoreKeyUnavailable
-              : 'Server unavailable / no network';
+              ? l10n.startupStoreKeyUnavailable
+              : l10n.startupErrorTitle;
+          final detail = error == null || error!.isEmpty || storeKeyUnavailable
+              ? null
+              : l10n.startupErrorDetails(error!);
           return Scaffold(
             body: Center(
               child: Padding(
@@ -42,16 +52,41 @@ class StartupErrorApp extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      storeKeyUnavailable ? Icons.lock_outline : Icons.wifi_off,
+                      storeKeyUnavailable ? Icons.lock_outline : Icons.error_outline,
                       size: 64,
                     ),
                     const SizedBox(height: 16),
-                    Text(text, textAlign: TextAlign.center),
-                    const SizedBox(height: 32),
-                    ElevatedButton(
-                      onPressed: onRetry,
-                      child: const Text('Retry'),
+                    withSemanticsId(
+                      StartupErrorIds.title,
+                      Text(text, key: StartupErrorKeys.title, textAlign: TextAlign.center),
                     ),
+                    if (detail != null) ...[
+                      const SizedBox(height: 12),
+                      withSemanticsId(
+                        StartupErrorIds.details,
+                        SelectableText(detail, key: StartupErrorKeys.details, textAlign: TextAlign.center),
+                      ),
+                    ],
+                    const SizedBox(height: 32),
+                    withSemanticsId(
+                      StartupErrorIds.retry,
+                      ElevatedButton(
+                        key: StartupErrorKeys.retry,
+                        onPressed: onRetry,
+                        child: Text(l10n.retry),
+                      ),
+                    ),
+                    if (onReset != null) ...[
+                      const SizedBox(height: 12),
+                      withSemanticsId(
+                        StartupErrorIds.reset,
+                        TextButton(
+                          key: StartupErrorKeys.reset,
+                          onPressed: () => _confirmAndReset(context),
+                          child: Text(l10n.startupResetButton),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -60,6 +95,28 @@ class StartupErrorApp extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+extension on StartupErrorApp {
+  /// Asks first; a reset failure is shown instead of swallowed.
+  Future<void> _confirmAndReset(BuildContext context) async {
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await confirmDialog(
+      context,
+      title: l10n.startupResetConfirmTitle,
+      message: l10n.startupResetConfirmMessage,
+      confirmLabel: l10n.reset,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+    );
+    if (!ok) return;
+    try {
+      await onReset!();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.startupResetFailed(e.toString()))));
+    }
   }
 }
 

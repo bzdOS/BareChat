@@ -308,12 +308,7 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
                     TimelineEventKind::Decrypted(d) => d.event.json().get().to_owned(),
                 };
                 let val: serde_json::Value = serde_json::from_str(&raw_str).unwrap_or(serde_json::Value::Null);
-                events.push(serde_json::json!({
-                    "type": val.get("type").and_then(|v| v.as_str()).unwrap_or(""),
-                    "sender": val.get("sender").and_then(|v| v.as_str()).unwrap_or(""),
-                    "body": val.get("content").and_then(|c| c.get("body")).and_then(|b| b.as_str()).unwrap_or(""),
-                    "event_id": val.get("event_id").and_then(|v| v.as_str()).unwrap_or(""),
-                }));
+                events.push(console_event_json(&val));
             }
             end_token = resp.end.clone().unwrap_or_default();
         }
@@ -329,6 +324,7 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
                                 "sender": v.get("sender_id").and_then(|x| x.as_str()).unwrap_or(""),
                                 "body": v.get("body").and_then(|x| x.as_str()).unwrap_or(""),
                                 "event_id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
+                                "redacted": v.get("redacted").and_then(|x| x.as_bool()).unwrap_or(false),
                             }));
                         }
                     }
@@ -346,6 +342,56 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
     Ok(())
 }
 
+/// One `timeline` event dict from a raw event JSON. `redacted` is true when the
+/// event carries `unsigned.redacted_because` (or a top-level `redacted_because`):
+/// a redacted encrypted event keeps type `m.room.encrypted` with emptied content
+/// and can never be decrypted, so readers must not count it as a decryption failure.
+fn console_event_json(val: &serde_json::Value) -> serde_json::Value {
+    let redacted = val.get("unsigned").and_then(|u| u.get("redacted_because")).is_some()
+        || val.get("redacted_because").is_some();
+    let mut ev = serde_json::json!({
+        "type": val.get("type").and_then(|v| v.as_str()).unwrap_or(""),
+        "sender": val.get("sender").and_then(|v| v.as_str()).unwrap_or(""),
+        "body": val.get("content").and_then(|c| c.get("body")).and_then(|b| b.as_str()).unwrap_or(""),
+        "event_id": val.get("event_id").and_then(|v| v.as_str()).unwrap_or(""),
+        "origin_server_ts": val.get("origin_server_ts").and_then(|v| v.as_u64()).unwrap_or(0),
+        "redacted": redacted,
+    });
+    // An encrypted event also names how it was encrypted (algorithm, sending
+    // device, megolm session id) so a reader that cannot decrypt it can say
+    // why. Never the ciphertext or the sender key.
+    if !redacted && val.get("type").and_then(|v| v.as_str()) == Some("m.room.encrypted") {
+        let c = val.get("content");
+        let field = |k: &str| c.and_then(|c| c.get(k)).and_then(|v| v.as_str()).unwrap_or("").to_owned();
+        ev["encrypted"] = serde_json::json!({
+            "algorithm": field("algorithm"),
+            "device_id": field("device_id"),
+            "session_id": field("session_id"),
+        });
+    }
+    ev
+}
+
+/// READ-ONLY commands (`rooms`, `view`): run with a read-only account (the
+/// server answers 403 to every write) and must never attempt a write or mark
+/// anything read. So, unlike `cmd_timeline`, they do NOT enable the send queue,
+/// do NOT respawn send tasks, do NOT call `refill_own_one_time_keys`, send no
+/// receipt / read marker / typing notice and never join. Exactly one
+/// `sync_once` plus GET /messages (and GET /state for `rooms`).
+async fn cmd_rooms(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    out(&barechat_core::console_rooms_json(&client, 50).await?);
+    Ok(())
+}
+
+async fn cmd_view(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    out(&barechat_core::console_view_json(&client, room_id, limit).await?);
+    Ok(())
+}
+
 async fn cmd_invite(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, invitee: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
@@ -357,6 +403,73 @@ async fn cmd_invite(hs: &str, user: &str, pass: &str, device_id: Option<&str>, r
     let uid = ruma::UserId::parse(invitee).map_err(|e| e.to_string())?;
     room.invite_user_by_id(&uid).await.map_err(|e| e.to_string())?;
     out(&serde_json::json!({"ok": true, "op": "invite", "room_id": room_id, "invitee": invitee}));
+    Ok(())
+}
+
+/// Empty reason means "no reason" (same rule as barechat_redact in the core).
+fn redact_reason(arg: Option<&str>) -> Option<&str> {
+    arg.filter(|r| !r.is_empty())
+}
+
+fn membership_str(state: matrix_sdk::RoomState) -> &'static str {
+    use matrix_sdk::RoomState;
+    match state {
+        RoomState::Joined => "join",
+        RoomState::Invited => "invite",
+        RoomState::Left => "leave",
+        RoomState::Knocked => "knock",
+        RoomState::Banned => "ban",
+    }
+}
+
+/// `encrypted` is null when the server's answer is still unknown.
+fn room_info_json(room_id: &str, encrypted: Option<bool>, joined: u64, invited: u64, name: Option<&str>, membership: &str) -> serde_json::Value {
+    serde_json::json!({
+        "ok": true, "op": "room-info", "room_id": room_id,
+        "encrypted": encrypted, "joined_members": joined, "invited_members": invited,
+        "name": name, "membership": membership,
+    })
+}
+
+async fn synced_room(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str) -> Result<matrix_sdk::Room, String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))
+}
+
+async fn cmd_redact(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, event_id: &str, reason: Option<&str>) -> Result<(), String> {
+    let room = synced_room(hs, user, pass, device_id, room_id).await?;
+    let eid = ruma::EventId::parse(event_id).map_err(|e| e.to_string())?;
+    let resp = room.redact(&eid, redact_reason(reason), None).await.map_err(|e| e.to_string())?;
+    out(&serde_json::json!({"ok": true, "op": "redact", "event_id": resp.event_id.to_string()}));
+    Ok(())
+}
+
+async fn cmd_leave(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str) -> Result<(), String> {
+    let room = synced_room(hs, user, pass, device_id, room_id).await?;
+    room.leave().await.map_err(|e| e.to_string())?;
+    out(&serde_json::json!({"ok": true, "op": "leave", "room_id": room_id}));
+    Ok(())
+}
+
+async fn cmd_forget(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str) -> Result<(), String> {
+    let room = synced_room(hs, user, pass, device_id, room_id).await?;
+    room.forget().await.map_err(|e| e.to_string())?;
+    out(&serde_json::json!({"ok": true, "op": "forget", "room_id": room_id}));
+    Ok(())
+}
+
+async fn cmd_room_info(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str) -> Result<(), String> {
+    use matrix_sdk::EncryptionState;
+    let room = synced_room(hs, user, pass, device_id, room_id).await?;
+    let encrypted = match room.latest_encryption_state().await {
+        Ok(EncryptionState::Encrypted) => Some(true),
+        Ok(EncryptionState::NotEncrypted) => Some(false),
+        _ => None,
+    };
+    let name = room.name();
+    out(&room_info_json(room_id, encrypted, room.joined_members_count(), room.invited_members_count(), name.as_deref(), membership_str(room.state())));
     Ok(())
 }
 
@@ -392,17 +505,116 @@ async fn cmd_e2ee(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> 
     Ok(())
 }
 
+/// Writes a secret to `path` with mode 600 (owner only), replacing any file.
+/// The value never goes to stdout or stderr.
+#[cfg(unix)]
+fn write_secret_file(path: &str, value: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true).create(true).truncate(true).mode(0o600)
+        .open(path).map_err(|_| "cannot write key file".to_string())?;
+    // A pre-existing file keeps its old mode with OpenOptions::mode; force 600.
+    {
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(std::fs::Permissions::from_mode(0o600)).map_err(|_| "cannot chmod key file".to_string())?;
+    }
+    f.write_all(value.as_bytes()).map_err(|_| "cannot write key file".to_string())
+}
+
+/// Without Unix modes the file is just created or truncated.
+#[cfg(not(unix))]
+fn write_secret_file(path: &str, value: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true).create(true).truncate(true)
+        .open(path).map_err(|_| "cannot write key file".to_string())?;
+    f.write_all(value.as_bytes()).map_err(|_| "cannot write key file".to_string())
+}
+
+/// What `ensure-backup` prints: the state, never the key. The key goes to a
+/// file only when this call created the storage.
+fn ensure_backup_report(core_json: &str, key_file: &str) -> Result<serde_json::Value, String> {
+    backup_report("ensure-backup", core_json, key_file)
+}
+
+/// What `reset-backup` prints: same shape as [`ensure_backup_report`] plus the
+/// core's `error_kind`; the new key goes to the file only.
+fn reset_backup_report(core_json: &str, key_file: &str) -> Result<serde_json::Value, String> {
+    backup_report("reset-backup", core_json, key_file)
+}
+
+fn backup_report(op: &str, core_json: &str, key_file: &str) -> Result<serde_json::Value, String> {
+    let v: serde_json::Value = serde_json::from_str(core_json).map_err(|_| "bad core json".to_string())?;
+    let state = v.get("state").and_then(|s| s.as_str()).unwrap_or("error").to_string();
+    let mut key_written = false;
+    if let Some(key) = v.get("recovery_key").and_then(|k| k.as_str()) {
+        write_secret_file(key_file, key)?;
+        key_written = true;
+    }
+    let ok = state == "created" || state == "enabled";
+    let mut o = serde_json::json!({"ok": ok, "op": op, "state": state, "key_written": key_written});
+    if let Some(e) = v.get("error").and_then(|e| e.as_str()) { o["error"] = serde_json::json!(scrub(e, "")); }
+    if let Some(k) = v.get("error_kind").and_then(|e| e.as_str()) { o["error_kind"] = serde_json::json!(k); }
+    Ok(o)
+}
+
+/// Same logic as `barechat_ensure_history_backup`, on the console's Client.
+async fn cmd_ensure_backup(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_file: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    let json = barechat_core::ensure_history_backup_for_client(&client).await;
+    out(&ensure_backup_report(&json, key_file)?);
+    Ok(())
+}
+
+/// Recovery key lost: deletes the account's old server backup and creates a new
+/// one (history only the old backup held is lost). The NEW key goes to the file.
+async fn cmd_reset_backup(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_file: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    let json = barechat_core::reset_history_backup_for_client(&client).await;
+    out(&reset_backup_report(&json, key_file)?);
+    Ok(())
+}
+
+/// Restore room keys from the server-side backup with the recovery key held in
+/// `key_arg` (`@FILE`, `-` for stdin, literal kept only for symmetry with the
+/// password slot).
+async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_arg: &str) -> Result<(), String> {
+    let key = resolve_secret(key_arg, &mut std::io::stdin().lock()).map_err(|e| e.replace("password", "recovery key"))?;
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    client.encryption().wait_for_e2ee_initialization_tasks().await;
+    match client.encryption().recovery().recover_and_fix_backup(&key).await {
+        Ok(()) => out(&serde_json::json!({"ok": true, "op": "recover-backup"})),
+        Err(e) => {
+            out(&serde_json::json!({"ok": false, "op": "recover-backup", "error": scrub(&e.to_string(), &key)}));
+            std::process::exit(1);
+        }
+    }
+    Ok(())
+}
+
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
+    eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
+    eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
+    eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
     eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
+    eprintln!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
     std::process::exit(2);
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
+    println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
+    println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
+    println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
     println!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
+    println!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
     std::process::exit(0);
 }
 
@@ -650,6 +862,75 @@ async fn probe_revoke(hs: &str, user: &str, pass: &str) -> Result<serde_json::Va
 mod tests {
     use super::*;
     #[test]
+    fn room_info_json_has_expected_keys() {
+        let v = room_info_json("!r:s", Some(true), 2, 1, Some("N"), "join");
+        assert_eq!(v["ok"], true);
+        assert_eq!(v["op"], "room-info");
+        assert_eq!(v["room_id"], "!r:s");
+        assert_eq!(v["encrypted"], true);
+        assert_eq!(v["joined_members"], 2);
+        assert_eq!(v["invited_members"], 1);
+        assert_eq!(v["name"], "N");
+        assert_eq!(v["membership"], "join");
+        let u = room_info_json("!r:s", None, 0, 0, None, "leave");
+        assert!(u["encrypted"].is_null() && u["name"].is_null());
+        assert_eq!(room_info_json("!r:s", Some(false), 0, 0, None, "join")["encrypted"], false);
+    }
+    #[test]
+    fn membership_names_are_matrix_membership_values() {
+        use matrix_sdk::RoomState;
+        assert_eq!(membership_str(RoomState::Joined), "join");
+        assert_eq!(membership_str(RoomState::Invited), "invite");
+        assert_eq!(membership_str(RoomState::Left), "leave");
+        assert_eq!(membership_str(RoomState::Knocked), "knock");
+        assert_eq!(membership_str(RoomState::Banned), "ban");
+    }
+    #[test]
+    fn redact_reason_empty_is_none() {
+        assert_eq!(redact_reason(None), None);
+        assert_eq!(redact_reason(Some("")), None);
+        assert_eq!(redact_reason(Some("spam")), Some("spam"));
+    }
+    #[test]
+    fn console_event_json_marks_redacted_encrypted() {
+        let redacted = serde_json::json!({
+            "type": "m.room.encrypted", "sender": "@a:s", "event_id": "$r", "content": {},
+            "unsigned": {"redacted_because": {"type": "m.room.redaction"}}
+        });
+        let v = console_event_json(&redacted);
+        assert_eq!(v["type"], "m.room.encrypted");
+        assert_eq!(v["event_id"], "$r");
+        assert_eq!(v["redacted"], true);
+        let top = serde_json::json!({"type": "m.room.encrypted", "redacted_because": {}});
+        assert_eq!(console_event_json(&top)["redacted"], true);
+        let normal = serde_json::json!({
+            "type": "m.room.encrypted", "sender": "@a:s", "event_id": "$n",
+            "content": {"algorithm": "m.megolm.v1.aes-sha2"}, "unsigned": {}
+        });
+        assert_eq!(console_event_json(&normal)["redacted"], false);
+        assert_eq!(console_event_json(&serde_json::Value::Null)["redacted"], false);
+    }
+    #[test]
+    fn console_event_json_passes_encrypted_detail_but_no_ciphertext() {
+        let enc = serde_json::json!({
+            "type": "m.room.encrypted", "sender": "@a:s", "event_id": "$u", "origin_server_ts": 1234,
+            "content": {"algorithm": "m.megolm.v1.aes-sha2", "device_id": "DEV1",
+                        "session_id": "sess0123456789", "sender_key": "SK", "ciphertext": "SECRETCT"}
+        });
+        let v = console_event_json(&enc);
+        assert_eq!(v["origin_server_ts"], 1234);
+        assert_eq!(v["encrypted"]["algorithm"], "m.megolm.v1.aes-sha2");
+        assert_eq!(v["encrypted"]["device_id"], "DEV1");
+        assert_eq!(v["encrypted"]["session_id"], "sess0123456789");
+        let text = v.to_string();
+        assert!(!text.contains("SECRETCT") && !text.contains("SK\""));
+        let msg = serde_json::json!({"type": "m.room.message", "content": {"body": "x"}});
+        assert!(console_event_json(&msg).get("encrypted").is_none());
+        let red = serde_json::json!({"type": "m.room.encrypted", "unsigned": {"redacted_because": {}},
+            "content": {"session_id": "s"}});
+        assert!(console_event_json(&red).get("encrypted").is_none());
+    }
+    #[test]
     fn secret_from_stdin() {
         let mut r = std::io::Cursor::new(b"hunter2\r\nrest".to_vec());
         assert_eq!(resolve_secret("-", &mut r).unwrap(), "hunter2");
@@ -679,6 +960,71 @@ mod tests {
         assert!(read_token_file(p.to_str().unwrap()).is_err());
         std::fs::remove_file(&p).unwrap();
         assert!(read_token_file("/nonexistent-dir-x/none").is_err());
+    }
+    #[test]
+    fn ensure_report_writes_key_to_file_and_never_prints_it() {
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+        let p = std::env::temp_dir().join(format!("bcc-key-{}", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let j = serde_json::json!({"state": "created", "recovery_key": "EsTc KEY1"}).to_string();
+        let r = ensure_backup_report(&j, p.to_str().unwrap()).unwrap();
+        assert_eq!(r["state"], "created");
+        assert_eq!(r["key_written"], true);
+        assert!(!r.to_string().contains("KEY1"), "key must not be in the printed report");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "EsTc KEY1");
+        #[cfg(unix)]
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        std::fs::remove_file(&p).unwrap();
+    }
+    #[test]
+    fn ensure_report_existing_file_is_tightened_and_other_states_write_nothing() {
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+        let p = std::env::temp_dir().join(format!("bcc-key2-{}", std::process::id()));
+        std::fs::write(&p, "old").unwrap();
+        #[cfg(unix)]
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_secret_file(p.to_str().unwrap(), "new").unwrap();
+        #[cfg(unix)]
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        std::fs::remove_file(&p).unwrap();
+        for (st, ok) in [("enabled", true), ("needs_recovery_key", false), ("unknown", false), ("error", false)] {
+            let j = serde_json::json!({"state": st}).to_string();
+            let r = ensure_backup_report(&j, "/nonexistent-dir-x/never").unwrap();
+            assert_eq!(r["ok"], ok, "{st}");
+            assert_eq!(r["key_written"], false);
+        }
+    }
+    #[test]
+    fn reset_report_writes_the_new_key_to_a_600_file_and_reports_errors_without_one() {
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+        let p = std::env::temp_dir().join(format!("bcc-reset-{}", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        let j = serde_json::json!({"state": "created", "recovery_key": "EsTc NEWKEY9"}).to_string();
+        let r = reset_backup_report(&j, p.to_str().unwrap()).unwrap();
+        assert_eq!(r["op"], "reset-backup");
+        assert_eq!(r["ok"], true);
+        assert_eq!(r["key_written"], true);
+        assert!(!r.to_string().contains("NEWKEY9"), "key must not be in the printed report");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "EsTc NEWKEY9");
+        #[cfg(unix)]
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        std::fs::remove_file(&p).unwrap();
+        let e = serde_json::json!({"state": "error", "error_kind": "delete_old_backup", "error": "boom"}).to_string();
+        let r = reset_backup_report(&e, "/nonexistent-dir-x/never").unwrap();
+        assert_eq!(r["ok"], false);
+        assert_eq!(r["error_kind"], "delete_old_backup");
+        assert_eq!(r["key_written"], false);
+    }
+    #[test]
+    fn recovery_key_from_file_first_line() {
+        let p = std::env::temp_dir().join(format!("bcc-rk-{}", std::process::id()));
+        std::fs::write(&p, "EsTc KEY2\n").unwrap();
+        let mut r = std::io::Cursor::new(Vec::new());
+        assert_eq!(resolve_secret(&format!("@{}", p.display()), &mut r).unwrap(), "EsTc KEY2");
+        std::fs::remove_file(&p).unwrap();
     }
     #[test]
     fn scrub_masks_and_truncates() {
@@ -745,6 +1091,10 @@ async fn main() {
         "react" => cmd_react(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), get(4, "key")).await,
         "invite" => cmd_invite(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "user-id")).await,
         "join" => cmd_join(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
+        "redact" => cmd_redact(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), pos.get(4).copied()).await,
+        "leave" => cmd_leave(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
+        "forget" => cmd_forget(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
+        "room-info" => cmd_room_info(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
         "sync" => {
             let since = pos.get(2).copied();
             cmd_sync(&hs, get(0, "user"), get(1, "pass"), device_id, since).await
@@ -752,6 +1102,11 @@ async fn main() {
         "timeline" => {
             let limit: u64 = pos.get(3).and_then(|s| s.parse().ok()).unwrap_or(10);
             cmd_timeline(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
+        }
+        "rooms" => cmd_rooms(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        "view" => {
+            let limit: u64 = pos.get(3).and_then(|s| s.parse().ok()).unwrap_or(50);
+            cmd_view(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
         }
         "first-sync" => {
             let t = std::time::Instant::now();
@@ -776,6 +1131,9 @@ async fn main() {
             let r = probe_revoke(&hs, get(0, "user"), get(1, "pass")).await;
             step_exit("revoke", t, r, get(1, "pass"))
         }
+        "ensure-backup" => cmd_ensure_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
+        "reset-backup" => cmd_reset_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key-file")).await,
+        "recover-backup" => cmd_recover_backup(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "key")).await,
         "e2ee-status" => cmd_e2ee(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         _ => usage(),
     };

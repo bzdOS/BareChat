@@ -35,6 +35,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:flutter/material.dart';
@@ -325,8 +326,8 @@ void main() {
       // maxScrollExtent reaches the far end, which was tuned against the
       // short collapsed bubbles of the old default. The default itself is
       // covered by message_preview_lines_default_test.dart.
-      await AppState().setDouble('previewLines', 2);
-      addTearDown(() => AppState().setDouble('previewLines', 8));
+      await AppState().setDouble(SettingKeys.previewLines, 2);
+      addTearDown(() => AppState().setDouble(SettingKeys.previewLines, 8));
       final controller = ScrollController();
       tester.view.physicalSize = const Size(600, 700);
       tester.view.devicePixelRatio = 1.0;

@@ -7,8 +7,10 @@
 #
 #   STAND_HOMESERVER=<base-url> tool/linux/snapshot_capture.sh <debug-bundle-dir>
 #
-# What it does: makes sure the capture account bc_lin_<SNAP_SUFFIX> exists
-# (scripts/stand_accounts.sh; the password lives only in the accounts file),
+# What it does: needs the capture account <SNAP_PREFIX>_<SNAP_SUFFIX> (default
+# bc_lin_snap1) to exist already in the accounts file (scripts/stand_accounts.sh;
+# the password lives only in the accounts file). This tool never registers an
+# account and stops at once when the account is missing. It then
 # creates its two rooms once (tool/linux/snapshot_rooms.py), starts the bundle on
 # a private 1280x800 Xvfb at device pixel ratio 1.0 under a bare window manager
 # (maximised, no decoration), with a gnome-keyring unlocked by an empty password
@@ -21,7 +23,8 @@
 #                         masked as https://matrix.example.org (SNAPSHOT_DISPLAY_URL) in what is written.
 #   STAND_ACCOUNTS_FILE   default /var/lib/barechat-stand/accounts.env
 #   STAND_TOOLS_DIR       where scripts/stand_accounts.sh lives (default: this repo)
-#   SNAP_SUFFIX           default snap1
+#   SNAP_SUFFIX           default snap1; the account must already exist
+#   SNAP_PREFIX           account name prefix, bc_[a-z]+ , default bc_lin
 #   SNAP_WORK             work dir, mode 700, default /var/tmp/barechat-snap
 #   SNAP_DISPLAY          X display number, default 77
 #   SNAP_OUT              output dir, default <repo>/ui-snapshots
@@ -35,7 +38,7 @@ bundle="$(cd "$1" && pwd)"; [ -x "$bundle/barechat.sh" ] || fail "no $bundle/bar
 : "${STAND_HOMESERVER:?STAND_HOMESERVER is not set}"
 export STAND_HOMESERVER
 export STAND_ACCOUNTS_FILE="${STAND_ACCOUNTS_FILE:-/var/lib/barechat-stand/accounts.env}"
-tools="${STAND_TOOLS_DIR:-$repo}"; suffix="${SNAP_SUFFIX:-snap1}"; user="bc_lin_$suffix"
+tools="${STAND_TOOLS_DIR:-$repo}"; suffix="${SNAP_SUFFIX:-snap1}"; prefix="${SNAP_PREFIX:-bc_lin}"; user="${prefix}_$suffix"
 work="${SNAP_WORK:-/var/tmp/barechat-snap}"; disp="${SNAP_DISPLAY:-77}"
 out="${SNAP_OUT:-$repo/ui-snapshots}"
 umask 077; mkdir -p "$work"; chmod 700 "$work"
@@ -43,8 +46,10 @@ log="$work/capture.log"; : > "$log"
 
 accts="$tools/scripts/stand_accounts.sh"
 [ -f "$accts" ] || fail "no $accts (set STAND_TOOLS_DIR)"
-bash "$accts" get "$suffix" >/dev/null 2>&1 || bash "$accts" register "$suffix" >>"$log" 2>&1 \
-  || fail "could not register $user (see $log)"
+[[ "$prefix" =~ ^bc_[a-z]+$ ]] || fail "SNAP_PREFIX must match bc_[a-z]+ (got $prefix)"
+export STAND_USER_PREFIX="${prefix}_"
+bash "$accts" get "$suffix" >/dev/null 2>&1 \
+  || fail "account $user is not in the accounts file; this tool does not register accounts, pass an existing SNAP_SUFFIX"
 bash "$accts" get "$suffix" --password | python3 "$here/snapshot_rooms.py" \
   "$STAND_HOMESERVER" "$user" "$work/rooms.json" >>"$log" 2>&1 || fail "rooms (see $log)"
 

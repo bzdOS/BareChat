@@ -11,31 +11,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} aceptó la invitación",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Cuenta",
     "@account": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} activó el cifrado de extremo a extremo",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Añadir dirección de correo",
-    "@addEmail": {
         "type": "String",
         "placeholders": {}
     },
@@ -49,27 +26,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} respondió a la llamada",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Cualquiera puede unirse",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "archive": "Archivo",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "¿Pueden los usuarios invitados unirse?",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -83,56 +41,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Para poder confirmar a la otra persona, ingrese su contraseña de almacenamiento segura o la clave de recuperación.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "¿Aceptar esta solicitud de verificación de {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "badServerLoginTypesException": "El servidor soporta los siguientes mecanismos para autenticación:\n{serverVersions}\npero esta aplicación sólo soporta:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Vetar del chat",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Vetado",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} vetó a {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Bloquear dispositivo",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -146,153 +56,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "Cambiar el nombre del dispositivo",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} cambió el icono del chat",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} cambió los permisos del chat",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} cambió su nombre visible a: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} cambió las reglas de acceso de visitantes",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} cambió las reglas de acceso de visitantes a: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} cambió la visibilidad del historial",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} cambió la visibilidad del historial a: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} cambió las reglas de ingreso",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} cambió las reglas de ingreso a {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} cambió su imagen de perfil",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} cambió el alias de la sala",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} cambió el enlace de invitación",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Cambiar la contraseña",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Cambiar el servidor",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Cambia tu estilo",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Cambiar el nombre del grupo",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "El cifrado se ha corrompido",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -306,44 +71,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Detalles del chat",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Conversaciones",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Elija una contraseña segura",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Borrar archivo",
     "close": "Cerrar",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "Por favor compare los emojis",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Por favor compare los números",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "El contacto ha sido invitado al grupo",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Copiado al portapapeles",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -351,20 +85,6 @@
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "Copiar al portapapeles",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "No se pudo descifrar el mensaje: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} participantes",
     "@countParticipants": {
@@ -380,39 +100,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬{username} creó el chat",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Actualmente activo",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Oscuro",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Se desactivará su cuenta de usuario. ¡La operación no se puede cancelar! ¿Está seguro?",
-    "@deactivateAccountWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -436,77 +125,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "displaynameHasBeenChanged": "El nombre visible ha cambiado",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Descargar archivo",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Editar nombre visible",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Editar alias de la sala",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "¡El emote ya existe!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "¡El atajo del emote es inválido!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Atajo de emote",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Chat vacío",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Habilitar paquete de emoticonos a nivel general",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Ya no podrá deshabilitar el cifrado. ¿Estás seguro?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encryption": "Cifrado",
     "@encryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptionNotEnabled": "El cifrado no está habilitado",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} terminó la llamada",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Introducir una dirección de correo electrónico",
-    "@enterAnEmailAddress": {
         "type": "String",
         "placeholders": {}
     },
@@ -515,56 +135,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Desde que se unió",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Desde la invitación",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Grupo",
     "@group": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupIsPublic": "El grupo es público",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "Grupo con {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Los visitantes están prohibidos",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Los visitantes pueden unirse",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} ha retirado la invitación para {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "Ayuda",
     "@help": {
@@ -581,72 +155,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "incorrectPassphraseOrKey": "Frase de contraseña o clave de recuperación incorrecta",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Invitar contacto",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Invitar contacto a {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Invitado",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩{username} invitó a {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Sólo usuarios invitados",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} te invitó a BareChat.\n1.Visita barechat.im e instala la app\n2. Regístrate o inicia sesión\n3. Abre el enlace de invitación:\n{link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "está escribiendo…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋{username} se unió al chat",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Unirse a la sala",
     "@joinRoom": {
@@ -665,58 +177,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅{username} echó y vetó a {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Echar del chat",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Última vez activo: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Abandonar",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Abandonó el chat",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Claro",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Mostrar {count} participantes más",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Cargando… Por favor espere.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -729,15 +196,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "Iniciar sesión en {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Cerrar sesión",
     "@logout": {
@@ -754,21 +212,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Silenciar chat",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "Nuevo mensaje en BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "¡Nueva solicitud de verificación!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "Siguiente",
     "@next": {
         "type": "String",
@@ -779,58 +222,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "noEmotesFound": "Ningún emote encontrado. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Sólo se puede activar el cifrado en cuanto la sala deja de ser de acceso público.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Parece que no tienes servicios de Firebase Cloud Messaging en tu dispositivo. Para recibir de todas formas notificaciones, recomendamos instalar ntfy. Con ntfy o cualquier proveedor Unified Push, puedes recibir notificaciones manteniendo seguridad de datos. Puedes descargar ntfy de la PlayStore o de F-Droid.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Sin autorización",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Ninguna sala encontrada…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "ok": "Ok",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "La copia de seguridad de la clave en línea está habilitada",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Ups, algo salió mal…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Abrir la aplicación para leer los mensajes",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Abrir cámara",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "contraseña o clave de recuperación",
-    "@passphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -839,33 +232,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "passwordHasBeenChanged": "La contraseña ha sido cambiada",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Pin",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Haga clic en el enlace del correo electrónico y luego continúe.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Por favor ingrese su contraseña",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Por favor ingrese su nombre de usuario",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Por favor, siga las instrucciones del sitio web y presione \"siguiente\".",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -879,41 +247,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} censuró un suceso",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "reject": "Rechazar",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} rechazó la invitación",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Eliminar",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Eliminar todos los otros dispositivos",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Eliminar la expulsión",
-    "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -922,107 +262,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "roomHasBeenUpgraded": "La sala ha subido de categoría",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Versión de sala",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "send": "Enviar",
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAMessage": "Enviar un mensaje",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Enviar audio",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Enviar un archivo",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Enviar una imagen",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Enviar video",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "{username} envió un archivo",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "{username} envió un audio",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "{username} envió una imagen",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "{username} envió un sticker",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "{username} envió un video",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} envió información de la llamada",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "Fijar alias principal",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setStatus": "Establecer estado",
-    "@setStatus": {
         "type": "String",
         "placeholders": {}
     },
@@ -1036,15 +277,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sharedTheLocation": "{username} compartió la ubicación",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "skip": "Omitir",
     "@skip": {
         "type": "String",
@@ -1052,20 +284,6 @@
     },
     "sourceCode": "Código fuente",
     "@sourceCode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName} comenzó una llamada",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "statusExampleMessage": "¿Cómo estás hoy?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1089,110 +307,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "tryToSendAgain": "Intentar enviar nuevamente",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} admitió a {targetName} nuevamente",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Desbloquear dispositivo",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Dispositivo desconocido",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Algoritmo de cifrado desconocido",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Evento desconocido '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Dejar de silenciar el chat",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Despinchar",
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} y {count} más están escribiendo…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} y {username2} están escribiendo…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} está escribiendo…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "{username} abandonó el chat",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} envió un evento {type}",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "verified": "Verificado",
     "@verified": {
@@ -1204,33 +322,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "¡Has verificado exitosamente!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Verificando la otra cuenta",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "Video llamada",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Visibilidad del historial del chat",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Visible para todos los participantes",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Visible para todo el mundo",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1239,38 +332,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Esperando a que el socio acepte la solicitud…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Esperando a que el socio acepte los emojis…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Esperando a que el socio acepte los números…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "¡Advertencia!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Te enviamos un correo electrónico",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Quién tiene permitido unirse al grupo",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Escribe un mensaje…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1284,31 +347,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Ya no estás participando en este chat",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Has sido vetado de este chat",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "autoplayImages": "Reproducir emoticonos y stickers animados automáticamente",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "addToSpace": "Agregar al espacio",
-    "cantOpenUri": "No puedo abrir el URI {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
     "all": "Todo",
     "@all": {
         "type": "String",
@@ -1319,11 +358,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "oneClientLoggedOut": "Se ha cerrado en la sesión de uno de sus clientes",
     "addAccount": "Añadir cuenta",
-    "editBundlesForAccount": "Editar paquetes para esta cuenta",
-    "addToBundle": "Agregar al paquete",
-    "bundleName": "Nombre del paquete",
     "saveFile": "Guardar el archivo",
     "@saveFile": {
         "type": "String",
@@ -1339,90 +374,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "synchronizingPleaseWait": "Sincronizando... por favor espere.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "He hecho clic en el enlace",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "directChats": "Chat directo",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Error al obtener la ubicación: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "noPasswordRecoveryDescription": "Aún no ha agregado una forma de recuperar su contraseña.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "numUsersTyping": "{count} usuarios están escribiendo…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "or": "O",
     "@or": {
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "El espacio es público",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandInvalid": "Comando inválido",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "passwordRecovery": "Recuperación de contraseña",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "security": "Seguridad",
     "@security": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBlockedServers": "Editar servidores bloqueado",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Configurar chat",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noConnectionToTheServer": "Sin conexión al servidor",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Tu clave pública",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordForgotten": "Contraseña olvidada",
-    "@passwordForgotten": {
         "type": "String",
         "placeholders": {}
     },
@@ -1451,16 +409,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "replaceRoomWithNewerVersion": "Reemplazar habitación con una versión más nueva",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "El contenido ha sido reportado a los administradores del servidor",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
     "groups": "Grupos",
     "@groups": {
         "type": "String",
@@ -1476,52 +424,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "locationPermissionDeniedNotice": "Permiso de ubicación denegado. Concédeles que puedan compartir tu ubicación.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Nivel de permiso predeterminado para nuevo usuarios",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "obtainingLocation": "Obteniendo ubicación…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "participant": "Participante",
     "@participant": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Enviar como texto",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "tooManyRequestsWarning": "Demasiadas solicitudes. ¡Por favor inténtelo más tarde!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Con esta dirección puede recuperar su contraseña.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_send": "Enviar texto",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "oopsPushError": "¡Ups! Desafortunadamente, se produjo un error al configurar las notificaciones push.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Quitar tu avatar",
-    "@removeYourAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1540,904 +444,78 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_ban": "Prohibir al usuario dado en esta sala",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_unban": "Des banear al usuario dado en esta sala",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandMissing": "{command} no es un comando.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "scanQrCode": "Escanear código QR",
-    "newChat": "Nuevo chat",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_join": "Únete a la sala indicada",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
     "sendOnEnter": "Enviar con enter",
     "changeYourAvatar": "Cambiar tu avatar",
     "@changeYourAvatar": {
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_me": "Descríbete",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_html": "Enviar texto con formato HTML",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Invitar al usuario indicado a esta sala",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_kick": "Eliminar el usuario indicado de esta sala",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
     "commandHint_leave": "Deja esta sala",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
-    },
-    "commandHint_myroomavatar": "Selecciona tu foto para esta sala (by mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "Establece tu nombre para mostrar para esta sala",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_op": "Establece el nivel de potencia del usuario dado (default: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_plain": "Enviar texto sin formato",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "Enviar respuesta como reacción",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "editRoomAvatar": "Editar avatar de sala",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Los servicios de ubicación están deshabilitado. Habilite para poder compartir su ubicación.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
     },
     "encrypted": "Encriptado",
     "@encrypted": {
         "type": "String",
         "placeholders": {}
     },
-    "noMatrixServer": "{server1} no es un servidor matrix, usar {server2} en su lugar?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
     "openInMaps": "Abrir en maps",
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
     },
-    "removeFromBundle": "Quitar de este paquete",
     "link": "Link",
-    "pleaseChooseAPasscode": "Elija un código de acceso",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Por favor ingrese su pin",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "redactMessage": "Censurar mensaje",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "Enviar mensajes",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Nombre del espacio",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Quién puede realizar qué acción",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "¿Por qué quieres denunciar esto?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unverified": "No verificado",
-    "commandHint_clearcache": "Limpiar cache",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
     "messageInfo": "Información del mensaje",
     "time": "Tiempo",
-    "repeatPassword": "Repite la contraseña",
     "removeFromSpace": "Eliminar del espacio",
-    "openGallery": "Abrir galería",
-    "commandHint_discardsession": "Descartar sesión",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
     "newSpace": "Nuevo espacio",
-    "commandHint_markasgroup": "Marcar como grupo",
-    "youRejectedTheInvitation": "Rechazaste la invitación",
     "users": "Usuarios",
-    "youInvitedBy": "📩 Has sido invitado por {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youAcceptedTheInvitation": "👍 Aceptaste la invitación",
-    "commandHint_cuddle": "Enviar un abrazo",
-    "supposedMxid": "Esto debería ser {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "importFromZipFile": "Importar de un archivo .zip",
-    "exportEmotePack": "Exportar paquete de emotes a .zip",
     "sendTypingNotifications": "Enviar notificaciones \"está escribiendo\"",
-    "importEmojis": "Importar emojis",
-    "confirmMatrixId": "Por favor confirma tu Matrix ID para borrar tu cuenta.",
-    "notAnImage": "El archivo no es una imagen.",
-    "commandHint_hug": "Mandar un abrazo",
-    "importNow": "Importar ahora",
-    "hugContent": "{senderName} te abraza",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "countFiles": "{count} archivos",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "reportUser": "Reportar usuario",
     "voiceCall": "Llamada de voz",
-    "reactedWith": "{sender} reaccionó con {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
     "markAsRead": "Marcar como leído",
     "replace": "Reemplazar",
-    "unsupportedAndroidVersionLong": "Esta característica requiere una versión más reciente de Android. Por favor, compruebe las actualizaciones o la compatibilidad de LineageOS.",
-    "storeSecurlyOnThisDevice": "Almacenar de forma segura en este dispositivo",
-    "screenSharingDetail": "Usted está compartiendo su pantalla en BareChat",
-    "unsupportedAndroidVersion": "Versión de Android no compatible",
-    "commandHint_create": "Crear un chat grupal vacío\nUse --no-encryption para deshabilitar el cifrado",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
     "user": "Usuario",
-    "tryAgain": "Inténtelo de nuevo",
-    "youKickedAndBanned": "🙅 Usted expulsó y prohibió el acceso a {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "messagesStyle": "Mensajes:",
-    "chatDescription": "Descripción del chat",
-    "storeInAppleKeyChain": "Almacenar en la KeyChain de Apple",
     "hydrate": "Restaurar desde fichero de copia de seguridad",
-    "invalidServerName": "Nombre del servidor no válido",
-    "chatPermissions": "Permisos del chat",
     "sender": "Remitente",
-    "storeInAndroidKeystore": "Almacenar en la KeyStore de Android",
-    "whyIsThisMessageEncrypted": "¿Por qué no se puede leer este mensaje?",
-    "setChatDescription": "Establecer descripción del chat",
-    "dehydrateWarning": "Esta acción no se puede deshacer. Asegúrese de que ha almacenado de forma segura el fichero de copia de seguridad.",
-    "redactedBy": "Censurado por {username}",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "videoCallsBetaWarning": "Tenga en cuenta que las videollamadas están actualmente en fase beta. Es posible que no funcionen como se espera o que no funcionen de ninguna manera en algunas plataformas.",
-    "optionalRedactReason": "(Opcional) Motivo para censurar este mensaje...",
-    "dehydrate": "Exportar sesión y limpiar dispositivo",
-    "experimentalVideoCalls": "Videollamadas experimentales",
-    "redactedByBecause": "Censurado por {username} porque: \"{reason}\"",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "Usted retiró la invitación a {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "confirmEventUnpin": "¿Seguro que quiere desfijar permanentemente el evento?",
-    "youInvitedUser": "📩 Usted invitó a {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessageDescription": "El mensaje será censurado para todas las personas participantes en la conversación. Esto no se puede deshacer.",
-    "doNotShowAgain": "No mostrar de nuevo",
-    "screenSharingTitle": "Compartir la pantalla",
-    "youBannedUser": "Usted prohibió el acceso a {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "foregroundServiceRunning": "Esta notificación aparece cuando el servicio en segundo plano se está ejecutando.",
-    "wasDirectChatDisplayName": "Chat vacío (era {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "noChatDescriptionYet": "No se ha creado una descripción del chat aún.",
-    "chatDescriptionHasBeenChanged": "Se ha cambiado la descripción del chat",
-    "youKicked": "👞 Usted expulsó a {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "shareInviteLink": "Compartir enlace de invitación",
-    "commandHint_markasdm": "Marcar como sala de mensajes directos para el ID de Matrix",
-    "emoteKeyboardNoRecents": "Los emotes usados recientemente aparecerán aquí...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youJoinedTheChat": "Usted se ha unido al chat",
-    "commandHint_dm": "Iniciar un chat directo\nUse --no-encryption para deshabilitar el cifrado",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "youUnbannedUser": "Usted volvió a permitir el acceso a {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "emojis": "Emojis",
-    "createGroup": "Crear grupo",
     "custom": "Personalizado",
-    "pinMessage": "Anclar a la sala",
-    "googlyEyesContent": "{senderName} te manda ojos saltones",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "{senderName} se acurruca contigo",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_googly": "Enviar unos ojos saltones",
-    "noChatsFoundHere": "No se han encontrado chats. Inicia un nuevo chat usando el botón de abajo. ⤵️",
     "space": "Espacio",
     "block": "Bloquear",
-    "blockListDescription": "Puedes bloquear usuarios que te estén molestando. No podrás recibir mensajes ni invitaciones de chat de los usuarios de tu lista de bloqueo.",
-    "aboutHomeserver": "Acerca de {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "unread": "No leídos",
-    "swipeRightToLeftToReply": "Desliza a la izquierda para responder",
-    "hideRedactedMessagesBody": "Si alguien elimina un mensaje, este mensaje ya no será visible en el chat.",
-    "hideInvalidOrUnknownMessageFormats": "Esconde formatos de mensajes inválidos o desconocidos",
-    "hideRedactedMessages": "Esconde mensajes eliminados",
-    "appLockDescription": "Bloquear la aplicación cuando no se use con código pin",
-    "accessAndVisibility": "Acceso y visibilidad",
-    "globalChatId": "ID de chat Global",
-    "accessAndVisibilityDescription": "A quién se le permite unirse a este chat y cómo se puede descubrir el chat.",
     "calls": "Llamadas",
-    "customEmojisAndStickers": "Emojis y stickers personalizados",
-    "customEmojisAndStickersBody": "Agrega o comparte emojis y stickers personalizados que se pueden utilizar en cualquier chat.",
-    "blockedUsers": "Usuarios bloqueados",
-    "blockUsername": "Ignorar nombre de usuario",
-    "noMoreChatsFound": "No se encontraron más chats...",
-    "placeCall": "Llamar",
-    "disableEncryptionWarning": "Por motivos de seguridad no es posible deshabilitar el cifrado en un chat si ha sido habilitado previamente.",
-    "setColorTheme": "Poner tema de color:",
-    "inviteGroupChat": "📨 Invitar a grupo",
-    "invalidInput": "¡Entrada no válida!",
-    "wrongPinEntered": "¡Pin erróneo! Vuelve a intenrarlo en {seconds} segundos...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "thisDevice": "Este dispositivo:",
-    "verifyOtherDevice": "🔐 Verificar otro dispositivo",
-    "chatPermissionsDescription": "Definir el nivel necesario para ciertas acciones en este chat. Los niveles 0, 50 y 100 habitualmente representan usuarios, moderadores y administradores, pero se puede establecer cualquier escala.",
-    "updateInstalled": "¡🎉 Actualización {version} instalada!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "changelog": "Cambios",
-    "sendCanceled": "Envío cancelado",
     "invite": "Invitar",
-    "searchIn": "Buscar en chat \"{chat}\"...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLogin": "Usar '{server}' para entrar",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Por la presente permites a la app y web compartir información sobre ti.",
-    "encryptThisChat": "Cifrar este chat",
     "select": "Elegir",
     "newPassword": "Nueva clave",
-    "nothingFound": "No se encontró nada...",
-    "openLinkInBrowser": "Abrir enlace en navegador",
-    "learnMore": "Aprender más",
-    "incomingMessages": "Mensajes entrantes",
-    "noOtherDevicesFound": "No se han encontrado otros dispositivos",
-    "generalNotificationSettings": "Ajustes de notificación generales",
-    "roomNotificationSettings": "Ajustes de notificación de salas",
-    "userSpecificNotificationSettings": "Ajustes de notificación por usuario",
-    "contentNotificationSettings": "Ajustes de notificación de contenido",
-    "otherNotificationSettings": "Otros ajustes de notificación",
-    "notificationRuleContainsUserName": "Contiene nombre de usuario",
-    "notificationRuleContainsUserNameDescription": "Notifica al usuario cuando un mensaje contiene su nombre de usuario.",
-    "notificationRuleMaster": "Silenciar todas las notificaciones",
-    "notificationRuleMasterDescription": "Anula todas las demás reglas y desactiva todas las notificaciones.",
-    "notificationRuleSuppressNotices": "Suprimir los mensajes automáticos",
-    "notificationRuleSuppressNoticesDescription": "Suprimir notificaciones de clientes automáticos, como bots.",
-    "notificationRuleInviteForMe": "Invitación para mí",
-    "notificationRuleInviteForMeDescription": "Notifica al usuario cuando se les invita a una sala.",
-    "notificationRuleMemberEvent": "Evento para miembros",
-    "notificationRuleMemberEventDescription": "Suprimir notificaciones de eventos para miembros.",
-    "notificationRuleIsUserMention": "Mención al usuario",
-    "notificationRuleIsUserMentionDescription": "Notifica al usuario cuando son mencionados directamente en un mensaje.",
-    "notificationRuleContainsDisplayName": "Contiene el nombre visible",
-    "notificationRuleContainsDisplayNameDescription": "Notifica al usuario cuando un mensaje contiene su nombre visible.",
-    "notificationRuleIsRoomMention": "Mención de sala",
-    "notificationRuleIsRoomMentionDescription": "Notifica al usuario cuando hay una mención de sala.",
-    "notificationRuleRoomnotif": "Notificación de sala",
-    "notificationRuleRoomnotifDescription": "Notifica al usuario cuando un mensaje contiene '@sala'.",
-    "notificationRuleTombstone": "Lápida",
-    "notificationRuleTombstoneDescription": "Notifica al usuario sobre mensajes de desactivación de sala.",
-    "notificationRuleReaction": "Reacción",
-    "notificationRuleReactionDescription": "Suprime notificaciones por reacciones.",
-    "notificationRuleRoomServerAcl": "ACL de servidor de sala",
-    "notificationRuleRoomServerAclDescription": "Suprime notificaciones de listas de control de acceso de servidores de sala.",
-    "notificationRuleSuppressEdits": "Suprimir ediciones",
-    "notificationRuleSuppressEditsDescription": "Suprime las notificaciones de mensajes editados.",
     "notificationRuleCall": "Llamar",
-    "notificationRuleCallDescription": "Notifica al usuario de llamadas.",
-    "notificationRuleEncryptedRoomOneToOne": "Sala cifrada uno a uno",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Notifica al usuario sobre mensajes en salas cifradas uno a uno.",
-    "notificationRuleRoomOneToOne": "Sala uno a uno",
-    "notificationRuleRoomOneToOneDescription": "Notifica al usuario sobre mensajes en salas uno a uno.",
-    "notificationRuleMessage": "Mensaje",
-    "notificationRuleMessageDescription": "Notifica al usuario sobre mensajes generales.",
     "notificationRuleEncrypted": "Cifrado",
-    "notificationRuleEncryptedDescription": "Notifica al usuario sobre mensajes en salas cifradas.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Notifica al usuario sobre eventos del componente de Jitsi.",
-    "notificationRuleServerAcl": "Suprimir eventos de ACL del servidor",
-    "notificationRuleServerAclDescription": "Suprime notificaciones de eventos de ACL del servidor.",
-    "unknownPushRule": "Regla de notificación desconocida '{rule}'",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "deletePushRuleCanNotBeUndone": "Si eliminas este ajuste de notificación, esto no se puede deshacer.",
     "more": "Más",
-    "groupCanBeFoundViaSearch": "Los grupos se pueden encontrar buscando",
-    "addChatOrSubSpace": "Añadir chat o sub espacio",
-    "sendRoomNotifications": "Mandar notificación @sala",
-    "changeTheChatPermissions": "Cambiar los permisos de chat",
-    "setWallpaper": "Poner fondo",
-    "sendImages": "Envío de la imagen {count}",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "usersMustKnock": "Los usuarios han de avisar",
-    "noOneCanJoin": "Nadie puede unirse",
-    "reopenChat": "Reabrir chat",
-    "fileIsTooBigForServer": "¡No se pudo mandar! El servidor solamente permite adjuntos de hasta {max}.",
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Saltar al último mensaje leído",
     "report": "informe",
     "readUpToHere": "Leer hasta aquí",
-    "formattedMessages": "Mensajes con formato",
-    "publicSpaces": "Espacios públicos",
-    "formattedMessagesDescription": "Mostrar contenido de mensaje enriquecido, como texto en negrita, usando markdown.",
-    "userLevel": "{level} - Usuario",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "completedKeyVerification": "{sender} completó la verificación de clave",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "sendingAttachment": "Enviando adjunto...",
     "compress": "Comprimir",
-    "pleaseFillOut": "Por favor, rellenar",
-    "newChatRequest": "📩 Nueva petición de chat",
-    "unbanUserDescription": "El usuario podrá entrar al chat de nuevo si lo intenta.",
-    "roomUpgradeDescription": "El chat se volverá a crear con la nueva versión de sala. Todos los participantes serán notificados de que tienen que cambiarse al nuevo chat. Puedes encontrar más información sobre versiones de salas en https://spec.matrix.org/latest/rooms/",
-    "makeAdminDescription": "Una vez hagas que este usuario sea admin, puede que no puedas deshacerlo porque tendrá los mismos permisos que tú.",
     "knocking": "Avisando",
-    "chatCanBeDiscoveredViaSearchOnServer": "El chat se puede descubrir buscando en {server}",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "searchChatsRooms": "Buscar #chats, @usuarios...",
-    "groupName": "Nombre de grupo",
-    "createGroupAndInviteUsers": "Crear un grupo e invitar usuarios",
-    "databaseMigrationTitle": "La base de datos está optimizada",
-    "searchForUsers": "Buscar @usuarios...",
     "gallery": "Galería",
     "files": "Archivos",
-    "initAppError": "Hubo un error al arrancar la app",
-    "sessionLostBody": "Se perdió tu sesión. Por favor, informa de este error a los desarrolladores en {url}. El mensaje de error es: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "unreadChatsInApp": "{appname}: {unread} chats no leídos",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "{sender} ha pedido verificación de clave",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "adminLevel": "{level} - Administrador",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "Cambiar los ajustes generales de chat",
-    "inviteOtherUsers": "Invitar a otros usuarios a este chat",
-    "calculatingFileSize": "Calculando tamaño de archivo...",
     "blur": "Difuminar:",
     "continueText": "Continuar",
     "opacity": "Opacidad:",
     "version": "Versión",
-    "serverInformation": "Información del servidor:",
     "website": "Web",
     "name": "Nombre",
-    "passwordRecoverySettings": "Ajustes de recuperación de clave",
-    "acceptedKeyVerification": "{sender} aceptó la verificación de clave",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "stickers": "Pegatinas",
-    "shareKeysWith": "Compartir claves con...",
-    "shareKeysWithDescription": "¿Qué dispositivos deben ser de confianza para que puedan leer tus mensajes en chats cifrados?",
-    "crossVerifiedDevicesIfEnabled": "Dispositivos verificados si están habilitados",
-    "allDevices": "Todos los dispositivos",
-    "crossVerifiedDevices": "Dispositivos verificados",
-    "verifiedDevicesOnly": "Solo dispositivos verificados",
-    "removeDevicesDescription": "Vas a salir en este dispositivo y ya no podrás recibir mensajes.",
-    "databaseMigrationBody": "Por favor espera. Esto llevará un momento.",
-    "pleaseEnterYourCurrentPassword": "Por favor, pon tu clave actual",
-    "pleaseChooseAStrongPassword": "Por favor, pon una clave fuerte",
-    "joinSpace": "Unirse al espacio",
-    "wrongRecoveryKey": "Lo siento... esta no parece ser la clave de recuperación correcta.",
-    "leaveEmptyToClearStatus": "Deja vacío para limpiar tu estado.",
-    "restoreSessionBody": "La app ahora trata de recuperar tu sesión de la copia de seguridad. Por favor, informa de este error a los desarrolladores en {url}. El mensaje de error es: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Mandar recibos de lectura",
-    "sendTypingNotificationsDescription": "Otros participantes en un chat pueden ver cuándo estás escribiendo un mensaje.",
-    "sendReadReceiptsDescription": "Otros participantes en un chat pueden ver cuándo has leído un mensaje.",
-    "verifyOtherUserDescription": "Si verificas a otro usuario, puedes estar seguro de a quién estás escribiendo realmente. 💪\n\nCuando empiezas una verificación, tú y el otro usuario veréis una ventana emergente en la app. En ella veréis una serie de emojiso números que tenéis que comparar.\n\nLa mejor forma de hacer esto es quedar o una videollamada. 👭",
-    "verifyOtherDeviceDescription": "Cuando verificas otro dispositivo, esos dispositivos pueden intercambiar claves, incrementando tu seguridad global. 💪 Cuando inicias una verificación, aparece una ventana en la app en ambos dispositivos. En ella, verás una serie de emojis o números que tienes que comparar. Es mejor tener ambos dispositivos a mano antes de empezar la verificación. 🤳",
-    "canceledKeyVerification": "{sender} canceló la verificación de clave",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_unignore": "No ignorar la ID de matrix dada",
-    "noDatabaseEncryption": "En esta plataforma no hay cifrado de base de datos",
-    "startedKeyVerification": "{sender} ha comenzado verificación de clave",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "discover": "Descubrir",
-    "thereAreCountUsersBlocked": "Ahora mismo, hay {count} usuarios bloqueados.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "commandHint_ignore": "Ignorar la ID de matrix dada",
     "jump": "Saltar",
-    "commandHint_sendraw": "Mandar json pelado",
-    "kickUserDescription": "Se expulsa al usuario del chat, pero no se le prohíbe volver a entrar. En chats públicos, el usuario podrá volver a entrar en cualquier momento.",
-    "fileHasBeenSavedAt": "Archivo guardado en {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "markAsUnread": "Marcar no leído",
-    "changeTheDescriptionOfTheGroup": "Cambiar la descripción del chat",
-    "sorryThatsNotPossible": "Lo siento... eso no es posible",
-    "publicChatAddresses": "Dirección de chat pública",
-    "createNewAddress": "Crear nueva dirección",
-    "boldText": "Texto en negrita",
-    "italicText": "Texto en cursiva",
     "strikeThrough": "Tachado",
-    "searchMore": "Buscar más...",
     "knock": "Aviso",
-    "newSpaceDescription": "Los espacios permiten consolidar los chats y montar comunidades privadas o públicas.",
-    "pleaseEnterANumber": "Por favor pon un número mayor que 0",
-    "archiveRoomDescription": "El chat se moverá al archivo. Otros usuarios podrán ver que has abandonado el chat.",
     "pushNotificationsNotAvailable": "No están disponibles las notificaciones emergentes",
-    "passwordsDoNotMatch": "Las claves no coinciden",
-    "passwordIsWrong": "La clave que has puesto es incorrecta",
-    "verifyOtherUser": "🔐 Verificar a otro usuario",
-    "isReadyForKeyVerification": "{sender} está preparado para verificación de clave",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "goToSpace": "Ir al espacio: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "oneOfYourDevicesIsNotVerified": "Uno de tus dispositivos no está verificado",
-    "noticeChatBackupDeviceVerification": "Nota: Cuando conectas todos tus dispositivos a la copia de seguridad del chat, son verificados automáticamente.",
-    "manageAccount": "Gestionar cuenta",
-    "contactServerAdmin": "Contactar con el administrador del servidor",
-    "contactServerSecurity": "Contactar con seguridad del servidor",
-    "supportPage": "Página de atención",
-    "invalidUrl": "Url incorrecto",
-    "addLink": "Añadir enlace",
-    "unableToJoinChat": "No se puede entrar al chat. Puede que la otra parte ya haya cerrado la conversación.",
-    "waitingForServer": "Esperando al servidor...",
-    "synchronizingPleaseWaitCounter": " Sincronizando… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "reportErrorDescription": "😭 Oh, no. Algo ha salido mal. Si quieres, puedes informar de este fallo a los desarrolladores.",
-    "hasKnocked": "🚪 {user} ha avisado",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "noBackupWarning": "¡Cuidado! Si no se habilita la copia de seguridad del chat, perderás acceso a tus mensajes cifrados. Se recomienda encarecidamente habilitar la copia de seguridad del chat antes de salir.",
-    "yourGlobalUserIdIs": "Tu id de usuario global es: ",
-    "noKeyForThisMessage": "Esto puede ocurrir si el mensaje se envió antes de que entraras en tu cuenta en este dispositivo.\n\nTambién puede que el remitente haya bloqueado tu dispositivo o haya fallado algo en la conexión a Internet.\n\n¿Puedes leer el mensaje en otra sesión? Entonces, ¡puedes transferir el mensaje desde allí! Ve a Ajustes > Dispositivos y asegúrate de que tus dispositivos se han verificado mutuamente. Cuando abras la sala la próxima vez y ambas sesiones estén en primer plano, las claves se transmitirán automáticamente.\n\n¿No quieres perder las claves al salir o al cambiar de dispositivo? Asegúrate de que has habilitado la copia de seguridad del chat en los ajustes.",
-    "banUserDescription": "Se expulsará al usuario del chat y no podrá volver a entrar hasta que se le permita.",
-    "loginWithMatrixId": "Entrar con un ID de Matrix",
-    "changeTheCanonicalRoomAlias": "Cambiar la dirección pública principal de chat",
-    "noContactInformationProvided": "El servidor no suministra ninguna información de contacto válida",
-    "noUsersFoundWithQuery": "Desgraciadamente, no se encontró ningún usuario con \"{query}\". Por favor, revisa si cometiste un error.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheVisibilityOfChatHistory": "Cambiar la visibilidad de la historia de chat",
-    "doesNotSeemToBeAValidHomeserver": "No parece ser un homeserver compatible. ¿URL equivocada?",
-    "moderatorLevel": "{level} - Moderador",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "open": "Abrir",
     "previous": "Anterior",
-    "otherPartyNotLoggedIn": "La otra parte ahora mismo no está conectada y por tanto ¡no puede recibir mensajes!",
-    "takeAPhoto": "Tomar foto",
-    "recordAVideo": "Grabar video",
-    "optionalMessage": "(Opcional) mensaje...",
-    "notSupportedOnThisDevice": "No es compatible con este dispositivo",
-    "enterNewChat": "Ingresar a nuevo chat",
-    "pleaseWaitUntilInvited": "Por favor espera, hasta que alguien del chat te invite.",
-    "commandHint_roomupgrade": "Actualizar este chat a la versión de chat asignada",
-    "checkList": "Lista de tareas",
-    "countInvited": "{count} invitado",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sentVoiceMessage": "🎙️ {duration} - Mensaje de voz de {sender}",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_logout": "Salir del dispositivo actual",
-    "commandHint_logoutall": "Salir de todos los dispositivos activos",
-    "displayNavigationRail": "Mostrar carril de navegación en móvil",
     "approve": "Aprobar",
-    "youHaveKnocked": "Has sido expulsado",
-    "customReaction": "Reacción personalizada",
-    "moreEvents": "Más eventos",
-    "declineInvitation": "Rechazar invitación",
-    "changedTheChatDescription": "{username} ha cambiado la descripción del chat",
-    "changedTheChatName": "{username} ha cambiado el nombre del chat",
     "noMessagesYet": "Sin mensajes",
-    "longPressToRecordVoiceMessage": "Deja presionado para grabar un mensaje.",
     "pause": "Pausa",
     "resume": "Continuar",
-    "removeFromSpaceDescription": "El chat sera removido del espacio pero continuara apareciendo en tu lista de chats.",
-    "countChats": "{chats} chats",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "startPoll": "Iniciar encuesta",
-    "endPoll": "Finalizar encuesta",
-    "answersVisible": "Respuestas visibles",
-    "spaceMemberOf": "Espacio miembro de {spaces}",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceMemberOfCanKnock": "Miembros del espacio de {spaces} pueden llamar",
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "pollQuestion": "Pregunta de encuesta",
-    "answerOption": "Respuesta",
-    "addAnswerOption": "Añadir respuesta",
-    "allowMultipleAnswers": "Permitir varias respuestas",
-    "pollHasBeenEnded": "La encuesta ha terminado",
     "countVotes": "{count, plural, =1{Un voto} other{{count} votos}}",
     "@countVotes": {
         "type": "int",
@@ -2447,8 +525,6 @@
             }
         }
     },
-    "answersWillBeVisibleWhenPollHasEnded": "Las respuestas serán visibles cuando termine la encuesta",
-    "replyInThread": "Contestar en el hilo",
     "countReplies": "{count, plural, =1{One reply} other{{count} replies}}",
     "@countReplies": {
         "type": "int",
@@ -2459,31 +535,7 @@
         }
     },
     "thread": "Hilo",
-    "backToMainChat": "Volver al chat pricipal",
-    "saveChanges": "Guardar cambios",
-    "createSticker": "Crear sticker o emoticono",
-    "useAsSticker": "Usar como sticker",
-    "useAsEmoji": "Usar como emoticono",
-    "stickerPackNameAlreadyExists": "El nombre del paquete de stickers ya existe",
-    "newStickerPack": "Nuevo paquete de stickers",
-    "stickerPackName": "Nombre del paquete de stickers",
     "attribution": "Atribución",
-    "skipChatBackup": "Omitir copia de seguridad del chat",
-    "skipChatBackupWarning": "¿Estás seguro? Sin habilitar la copia de seguridad del chat puedes perder el acceso a tus mensajes si cambias de dispositivo.",
-    "noMoreResultsFound": "No se han encontrado más resultados",
-    "chatSearchedUntil": "Chat buscado hasta {time}",
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "federationBaseUrl": "URL de la Federación Base",
-    "clientWellKnownInformation": "Información conocida del cliente:",
-    "baseUrl": "URL Base",
-    "identityServer": "Identidad del Servidor:",
     "versionWithNumber": "Versión: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2494,75 +546,23 @@
         }
     },
     "logs": "Registros",
-    "advancedConfigs": "Configuración avanzada",
-    "advancedConfigurations": "Configuraciones Avanzadas",
     "signIn": "Iniciar sesión",
-    "createNewAccount": "Crear nueva cuenta",
-    "signUpGreeting": "¡BareChat está descentralizado! ¡Selecciona un servidor donde quieres crear tu cuenta y sigamos!",
-    "signInGreeting": "¿Ya tienes una cuenta en Matrix? ¡Bienvenido de nuevo! Selecciona tu servidor e inicia sesión.",
-    "theProcessWasCanceled": "El proceso se ha cancelado.",
     "join": "Unirse",
-    "searchOrEnterHomeserverAddress": "Buscar o pon la dirección de tu servidor local",
-    "matrixId": "Matrix ID",
     "setPowerLevel": "Establecer nivel de poder",
     "makeModerator": "Convertir en Moderador",
     "makeAdmin": "Convertir en administrador",
-    "removeModeratorRights": "Remover derechos de moderador",
-    "removeAdminRights": "Remover derechos de administrador",
     "powerLevel": "Nivel de Poder",
-    "setPowerLevelDescription": "El nivel de poder define el nivel de acciones de un miembro, usualmente esta en el rango entre 0 a 100.",
     "owner": "Dueño",
     "mute": "Silenciar",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "createNewChat": "Crear nuevo chat",
     "reset": "Resetear",
-    "supportFluffyChat": "Apoyar BareChat",
     "support": "Apoyar",
     "setLowPriority": "Colocar baja prioridad",
-    "unsetLowPriority": "Desactivar baja prioridad",
-    "playSoundOnNotification": "Sonido en notificación",
-    "addTag": "Agregar etiqueta",
-    "removeTag": "Remover etiqueta",
-    "tagName": "Nombre de etiqueta",
-    "createNewTag": "Crear nueva etiqueta",
-    "discardEdits": "Tienes cambios sin guardar ¿Quieres descartarlos?",
-    "@discardEdits": {
-        "type": "String",
-        "placeholders": {}
-    },
     "showMore": "Mostrar más",
     "showLess": "Mostrar menos",
-    "hideRoomsInSpaces": "Esconder salas que estén en un espacio",
-    "possibleByYou": "Esta versión sólo fue posible gracias a tu apoyo. BareChat sigue siendo gratis, de código abierto y totalmente impulsado por la comunidad.",
-    "showThumbnailsInTimeline": "Mostrar miniaturas de imágenes y videos",
-    "appSubtitle": "Comunicación [matrix] Segura",
-    "appDescription": "Comunicación cifrada a través de la red descentralizada [matrix] de una manera fácil y accesible para todos.",
-    "interactiveVerification": "Verificación interactiva",
-    "interactiveVerificationDescription": "Si se encuentran cerca o se comunican por una vía segura pueden verificar todos los dispositivos a la vez comparando números de seguridad o emojis.",
-    "countUnverifiedDevices": "{count} dispositivos sin verificar en el chat.",
-    "@countUnverifiedDevices": {
-        "type": "int",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "encryptedMessage": "Mensaje encriptado",
-    "unencryptedMessage": "Mensaje des-encriptado",
-    "messageCanOnlyBeReadByUser": "Tu mensaje esta encriptado punto a punto y solo puede ser leído por este usuario:",
-    "messageCanOnlyBeReadByUsers": "Tu mensaje esta encriptado punto a punto y solo puede ser leído por estos usuarios:",
-    "publicKey": "Llave Pública: {key}",
-    "@publicKey": {
-        "type": "String",
-        "placeholders": {
-            "key": {
-                "type": "String"
-            }
-        }
-    },
     "justNow": "ahora mismo",
     "minutesAgo": "{count, plural, =1{hace {count} min} other{hace {count} min}}",
     "hoursAgo": "{count, plural, =1{hace {count} h} other{hace {count} h}}",
@@ -2764,7 +764,6 @@
     "backupWordsInKeyTooltip": "Palabras en tu clave",
     "backupYourRecoveryKeyTitle": "Tu clave de recuperación",
     "basedOnFluffyChat": "Basado en FluffyChat",
-    "biometricsDescription": "Con la autenticación biométrica puedes desbloquear la aplicación con tu cara o tu huella dactilar. Las capacidades dependen de tu dispositivo.",
     "bridgeNameBridgedAccount": "Cuenta puenteada por {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} parece una cuenta puenteada por {bridge}, no una persona. ¿Añadirla igualmente como espectador de la historia?",
     "bridgedAccountTitle": "Cuenta puenteada",
@@ -2788,7 +787,6 @@
     "bugReportTitleFieldHint": "Resumen breve del problema",
     "bugReportTitleFieldLabel": "Título",
     "bugReportVersionAndPlatform": "Versión de la app {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Esta compilación no admite firebase cloud messaging.",
     "calculatingEllipsis": "Calculando…",
     "callScreenAcceptCall": "Aceptar llamada",
     "callScreenCallDuration": "Duración de la llamada: {duration}",
@@ -2813,17 +811,13 @@
     "chatBackgroundColorTooltip": "Fondo del chat: #{hex}",
     "chatBackgroundTintExplanation": "El fondo del chat colorea el área de mensajes detrás de las burbujas.",
     "chatBackgroundTitle": "Fondo del chat",
-    "chatListAddAccountsHint": "Añade cuentas en Ajustes",
     "chatListAllCaughtUp": "Todo al día",
     "chatListAllMarkedAsRead": "Todo marcado como leído",
     "chatListArchivedBadge": "Archivado",
     "chatListArchivedTooltip": "El chat está archivado",
     "chatListBrowseRoomsMenuItem": "Explorar salas",
-    "chatListClearFiltersTooltip": "Borrar filtros",
-    "chatListFavouritesPinnedHint": "Los favoritos se fijan en la parte superior",
     "chatListFavouriteTooltip": "Favorito",
     "chatListHideEmptyLabel": "Ocultar vacíos",
-    "chatListHideEmptyTooltip": "Ocultar espacios vacíos silenciosos",
     "chatListInvitesAttentionHint": "Las invitaciones necesitan tu atención",
     "chatListInvitesWaitingTooltip": "Salas esperando tu respuesta",
     "chatListJoinRoomButton": "Unirse a una sala",
@@ -2833,7 +827,6 @@
     "chatListLastSuccessfulSyncTooltip": "Última sincronización exitosa",
     "chatListLowPrioritySubtitle": "Ocultar esta sala cuando \"Ocultar baja prioridad\" esté activado",
     "chatListManualOrderLabel": "Orden manual",
-    "chatListManualOrderTooltip": "Arrastra las salas para establecer un orden personalizado",
     "chatListMarkedUnreadTooltip": "Marcado como no leído",
     "chatListMentionedTooltip": "Se te mencionó",
     "chatListMentionsHighlightedHint": "Las menciones se resaltan",
@@ -2874,10 +867,7 @@
     "chatListSyncNowMenuItem": "Sincronizar ahora",
     "chatListTryDifferentSearchHint": "Prueba una búsqueda diferente, o comprueba tus filtros.",
     "chatListTypeNameHint": "Escribe un nombre o ID de Matrix para buscar",
-    "chatListUnreadFirstHint": "No leídos primero",
-    "chatListUnreadMarkedBelowHint": "Los chats no leídos se marcan abajo.",
     "chatListUnreadMessagesTooltip": "Mensajes no leídos",
-    "chatListUnreadRoomsCountTooltip": "Recuento de salas no leídas",
     "chatListUseMatrixIdDirectly": "Usar este ID de Matrix directamente",
     "chatListYourConversationsTooltip": "Tus conversaciones",
     "chatViewAddAnswer": "Añadir respuesta",
@@ -2893,7 +883,6 @@
     "chatViewCannotBeUndone": "Esto no se puede deshacer.",
     "chatViewCharacterLimitReached": "Límite de caracteres alcanzado",
     "chatViewCharsCount": "{count} caracteres",
-    "chatViewClearUnreadMarkTooltip": "Borrar marca de no leído",
     "chatViewCmdAliasDesc": "Crear un alias de comando",
     "chatViewCmdBanDesc": "Prohibir el acceso a un usuario",
     "chatViewCmdForgetDesc": "Salir y olvidar esta sala",
@@ -2916,9 +905,6 @@
     "chatViewCompactModeOff": "Modo compacto desactivado",
     "chatViewCompactModeOn": "Modo compacto activado",
     "chatViewCompactSpacingItem": "Espaciado compacto de mensajes",
-    "chatViewCompressAndSend": "Comprimir y enviar",
-    "chatViewCompressImagesBody": "Has seleccionado {count} imágenes. Comprimir reduce su tamaño de archivo para una subida más rápida — los originales en tu dispositivo no se modifican.",
-    "chatViewCompressImagesTitle": "¿Comprimir imágenes?",
     "chatViewConfigureRoomTooltip": "Configurar esta sala",
     "chatViewContentJsonLabel": "Contenido (objeto JSON)",
     "chatViewContentMustBeJsonObject": "El contenido debe ser un objeto JSON",
@@ -2938,7 +924,6 @@
     "chatViewCouldNotExportContact": "No se pudo exportar este contacto",
     "chatViewCouldNotOpenJitsi": "No se pudo abrir Jitsi",
     "chatViewCreatePollTitle": "Crear encuesta",
-    "chatViewCryptoNotE2ee": "no cifrado de extremo a extremo",
     "chatViewCustomStateEventDesc": "Función avanzada/de desarrollador. Envía un evento de estado sin procesar de Matrix a esta sala — otros clientes también lo recibirán. Requiere un nivel de poder suficiente en esta sala.",
     "chatViewCustomStateEventSent": "Evento de estado personalizado enviado",
     "chatViewCustomStateEventTooltip": "Avanzado: enviar un evento de estado personalizado de Matrix a esta sala",
@@ -2957,13 +942,11 @@
     "chatViewEditingCaption": "Editando pie de foto",
     "chatViewEditingLabel": "Editando",
     "chatViewEmptyRoomShapeGroup": "Esta sala tiene {count, plural, =1{1 miembro} other{{count} miembros}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter para enviar",
     "chatViewEventCopied": "Evento copiado",
     "chatViewEventIdCopied": "ID del evento copiado",
     "chatViewEventTypeLabel": "Tipo de evento",
     "chatViewEventTypeRequired": "Se requiere el tipo de evento",
-    "chatViewExitSelectionTooltip": "Salir de la selección (Esc)",
     "chatViewExpandHeaderTooltip": "Expandir encabezado (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E para exportar el chat",
     "chatViewExportChatItem": "Exportar chat",
@@ -2986,12 +969,9 @@
     "chatViewInviteSomeoneToJoin": "Invitar a alguien a unirse",
     "chatViewInvitedUser": "{user} invitado",
     "chatViewJoinedRoom": "Te uniste a {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Uniéndose…",
     "chatViewJumpFirstMessageOfDayTooltip": "Toca para saltar al primer mensaje de {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Toca para saltar al primer mensaje de hoy · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Saltar al primero no leído · Ctrl+Shift+G siguiente no leído · Ctrl+Alt+Shift+G anterior no leído",
-    "chatViewJumpFirstUnreadTooltip": "Saltar al primero no leído (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Saltar a la sala más recientemente activa · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Saltar al más reciente (Ctrl+Fin)",
     "chatViewKickUserTitle": "Expulsar usuario",
     "chatViewKickedUser": "{user} expulsado",
@@ -3013,23 +993,16 @@
     "chatViewLabelLiveLocation": "Ubicación en vivo",
     "chatViewLabelStopSharing": "Dejar de compartir",
     "chatViewLabelUploadFailed": "Error al subir",
-    "chatViewLastActivityDays": "Última actividad · hace {count, plural, =1{1 día} other{{count} días}}",
-    "chatViewLastActivityHours": "Última actividad · hace {count, plural, =1{1 h} other{{count} h}}",
-    "chatViewLastActivityJustNow": "Última actividad justo ahora",
-    "chatViewLastActivityMinutes": "Última actividad · hace {count, plural, =1{1 min} other{{count} min}}",
     "chatViewLatitudeLabel": "Latitud",
     "chatViewLeaveRoomTitle": "Salir de la sala",
-    "chatViewLeftRoomLabel": "Sala abandonada",
     "chatViewLeftRoomRejoinToSendMessages": "Saliste de esta sala — vuelve a unirte para enviar mensajes",
     "chatViewLeftRoomRejoinToSendTooltip": "Saliste de esta sala — vuelve a unirte para enviar",
-    "chatViewLeftRoomTooltip": "Saliste de esta sala",
     "chatViewLiveLocationDisclosure": "Esto comparte repetidamente tus coordenadas exactas como mensajes normales en esta sala — visible para todos aquí y almacenado en el homeserver — hasta que dejes de compartir o termine la duración. Abrir una posición compartida más tarde envía las coordenadas a OpenStreetMap (un servicio de terceros) para mostrar el mapa.",
     "chatViewLoadEarlier": "Cargar anteriores",
     "chatViewLoadMoreHistoryTooltip": "Cargar más historial",
     "chatViewLoadingEarlier": "Cargando anteriores…",
     "chatViewLongitudeLabel": "Longitud",
     "chatViewManage": "Gestionar",
-    "chatViewManuallyMarkedUnreadTooltip": "Marcado manualmente como no leído · toca para borrar",
     "chatViewMarkAllReadTooltip": "Marcar todo como leído",
     "chatViewMarkUnreadCtrlItem": "Marcar como no leído (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Marcado como leído",
@@ -3049,8 +1022,6 @@
     "chatViewMentionsOnlyItem": "Solo menciones",
     "chatViewMentionsOnlyOff": "Solo menciones desactivado",
     "chatViewMentionsOnlyOn": "Solo menciones activado",
-    "chatViewMentionsSearchLabel": "{count} menciones — buscar mensajes que te mencionan",
-    "chatViewMentionsSearchTooltip": "Buscar mensajes que te mencionan",
     "chatViewMessageBeingSentTooltip": "Tu mensaje se está enviando",
     "chatViewMessageCopied": "Mensaje copiado",
     "chatViewMessageLengthTooltip": "Longitud del mensaje",
@@ -3058,25 +1029,16 @@
     "chatViewMessageSent": "Mensaje enviado",
     "chatViewMessageVeryLong": "El mensaje es muy largo",
     "chatViewMessageWillSend": "El mensaje se enviará {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 mensaje en esta sala} other{{count} mensajes en esta sala}}",
     "chatViewMessagesLoadAutomatically": "Los mensajes se cargan automáticamente al desplazarte",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 mensaje hoy} other{{count} mensajes hoy}} · Escribe un mensaje, o / para comandos",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 mensaje ayer} other{{count} mensajes ayer}}",
     "chatViewMostActivePrefix": "Más activo: {parts}",
-    "chatViewMostReactionsOn": "· más en {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 msj} other{{count} msjs}}",
     "chatViewMuteItem": "Silenciar (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Silenciar esta sala",
-    "chatViewMutedLabel": "Silenciado — toca para reactivar",
-    "chatViewMutedTooltip": "Silenciado · toca para reactivar (Ctrl+Shift+M)",
     "chatViewNewBadge": "Nuevo",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 mensaje nuevo} other{{count} mensajes nuevos}}",
-    "chatViewNewerRoomHint": "{name} tiene actividad más reciente · toca para saltar · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Más reciente (Ctrl+Fin)",
     "chatViewNewestTooltipBase": "Volver al más reciente · Saltar al último (Ctrl+Fin) · Sala: {room}",
     "chatViewNewestTooltipSuffix": " · más reciente: {sender}",
     "chatViewNextMatchTooltip": "Siguiente coincidencia",
-    "chatViewNextUnreadTooltip": "Siguiente no leído (Ctrl+Shift+G)",
     "chatViewNickSet": "Apodo establecido a {nick}",
     "chatViewNoAliasesDefined": "No hay alias definidos. Uso: /alias nombre comando",
     "chatViewNoMatches": "Sin coincidencias",
@@ -3095,8 +1057,6 @@
     "chatViewOpenedNewestRoom": "Sala más reciente abierta: {name}",
     "chatViewOpenedPrivateChat": "Chat privado abierto",
     "chatViewOpeningContactCard": "Abriendo tarjeta de contacto para importar…",
-    "chatViewOpeningMarksReadTooltip": "Abrir este chat lo marca como leído ({count} no leídos)",
-    "chatViewOrTryRoomDirectory": "O prueba el directorio de salas",
     "chatViewPeopleInRoomTooltip": "Personas en esta sala",
     "chatViewPermalinkCopied": "Enlace permanente copiado",
     "chatViewPhotosCount": "{count, plural, =1{1 foto} other{{count} fotos}}",
@@ -3106,22 +1066,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 mensaje fijado} other{{count} mensajes fijados}}",
     "chatViewPinnedMessagesTitle": "Mensajes fijados",
     "chatViewPreviousMatchTooltip": "Coincidencia anterior",
-    "chatViewPrivateChatTooltip": "Chat privado",
     "chatViewProfileItem": "Perfil",
     "chatViewQuestionLabel": "Pregunta",
     "chatViewQuestionRequired": "Se requiere la pregunta",
     "chatViewQuoteSelectedTooltip": "Citar selección",
     "chatViewQuoteSet": "Cita establecida",
     "chatViewReactionsCount": "{count, plural, =1{1 reacción} other{{count} reacciones}}",
-    "chatViewReactionsLabel": "{summary} — toca para saltar al mensaje con más reacciones",
-    "chatViewReactionsTooltip": "Reacciones en la línea de tiempo cargada · toca para saltar al mensaje con más reacciones",
     "chatViewReadReceiptsOff": "Confirmaciones de lectura desactivadas",
     "chatViewReadReceiptsOn": "Confirmaciones de lectura activadas",
     "chatViewReadUpToHereLabel": "Leíste hasta aquí — saltar al primero no leído",
     "chatViewReadUpToHereTooltip": "Leíste hasta aquí",
     "chatViewRecordingStatus": "Grabando · {label} · suelta el micrófono para enviar",
     "chatViewRecordingVoiceMessageTooltip": "Grabando un mensaje de voz",
-    "chatViewRefreshMessagesTooltip": "Actualizar mensajes (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Volver a unirse a la sala",
     "chatViewRejoinedRoom": "Te volviste a unir a la sala",
     "chatViewRejoiningRoomEllipsis": "Volviendo a unirse a la sala…",
@@ -3148,7 +1104,6 @@
     "chatViewRoomPrefixed": "Sala: {name}",
     "chatViewRoomRenamed": "Sala renombrada",
     "chatViewRoomSettingsLabel": "Ajustes de la sala: {name}",
-    "chatViewRoomSettingsTooltip": "Ir a los ajustes de la sala\nID de la sala: {roomId}",
     "chatViewRoomTopicLabel": "Tema de la sala: {topic} — toca para ver el tema completo",
     "chatViewRoomUnmuted": "Sala reactivada",
     "chatViewSaveToContacts": "Guardar en Contactos",
@@ -3157,7 +1112,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 mensaje programado para enviar más tarde} other{{count} mensajes programados para enviar más tarde}}",
     "chatViewScheduledMessagesTitle": "Mensajes programados",
     "chatViewScrollDownForNewer": "Desplázate hacia abajo para ver mensajes más recientes",
-    "chatViewScrollNewLoaded": "● {count} nuevos · {total} cargados",
     "chatViewScrollNewOnly": "● nuevo",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Búsqueda borrada",
@@ -3167,7 +1121,6 @@
     "chatViewSearchMessagesTooltip2": "Buscar mensajes",
     "chatViewSearchResultBadge": "Resultado de búsqueda",
     "chatViewSearchThisChatTooltip": "Buscar en este chat",
-    "chatViewSearchingLabel": "Buscando",
     "chatViewSearchingLoadedCount": "Buscando en {count} mensajes cargados.",
     "chatViewSearchingMatchOf": "Buscando {index} de {total} coincidencias",
     "chatViewSelectMessagesTooltip": "Seleccionar mensajes",
@@ -3177,7 +1130,6 @@
     "chatViewSendLaterPickTime": "Enviar más tarde — elige una hora",
     "chatViewSendMessageTooltip": "Enviar mensaje",
     "chatViewSendMessagesTo": "{count, plural, =1{¿Enviar 1 mensaje a \"{name}\"?} other{¿Enviar {count} mensajes a \"{name}\"?}}",
-    "chatViewSendOriginal": "Enviar original",
     "chatViewSendingDisabledOffline": "Envío deshabilitado · sin conexión",
     "chatViewSendingEllipsis": "Enviando…",
     "chatViewSendsAt": "Se envía {time}",
@@ -3213,7 +1165,6 @@
     "chatViewShortcutPreviousMention": "Mensaje anterior que te menciona",
     "chatViewShortcutPreviousUnread": "Anterior no leído",
     "chatViewShortcutRejoinLeftRoom": "Volver a unirse a una sala abandonada",
-    "chatViewShortcutReloadMessages": "Recargar mensajes",
     "chatViewShortcutReplyNewest": "Responder al mensaje más reciente",
     "chatViewShortcutSearchChat": "Buscar en este chat",
     "chatViewShortcutSelectAll": "Seleccionar todos los mensajes",
@@ -3229,8 +1180,6 @@
     "chatViewShowUnencryptedWarningItem": "Mostrar advertencia de no cifrado",
     "chatViewSlashCommandsHint": "Comandos de barra: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Comandos de barra",
-    "chatViewSomeone": "alguien",
-    "chatViewSpaceChatTooltip": "Este es el chat propio de un espacio, no una sala de miembros",
     "chatViewSpacesTooltip": "Espacios",
     "chatViewStartGroupVideoCallTitle": "¿Iniciar una videollamada grupal?",
     "chatViewStartVideoCallMessage": "¿Iniciar una videollamada con los miembros de la sala?",
@@ -3242,18 +1191,14 @@
     "chatViewSyncedJustNow": "Sincronizado justo ahora",
     "chatViewTapToSelectHint": "Toca los mensajes para seleccionarlos. Usa la barra de herramientas para actuar.",
     "chatViewTapToViewFullTopic": "Toca para ver el tema completo",
-    "chatViewTimeSinceNewestTooltip": "Tiempo desde el mensaje más reciente",
     "chatViewTimestampsAlwaysShown": "Marcas de tiempo siempre visibles",
     "chatViewTimestampsHiddenUntilTapped": "Marcas de tiempo ocultas hasta tocar",
     "chatViewTombstoneFallback": "Esta sala ha sido reemplazada por una sala nueva.",
     "chatViewTombstoneTooltip": "Esta sala se ha actualizado a una nueva versión",
-    "chatViewTopSendersLabel": "{summary} — toca para saltar al mensaje más reciente del remitente principal",
-    "chatViewTopSendersTooltip": "Principales remitentes entre los mensajes cargados · toca (o Ctrl+Shift+Y) para saltar al mensaje más reciente del remitente más activo",
     "chatViewTopicCopied": "Tema copiado",
     "chatViewTopicUpdated": "Tema actualizado",
     "chatViewTryFewerWords": "Prueba con menos palabras o diferentes.",
     "chatViewTypeMessageBelowHint": "Escribe un mensaje abajo · Ctrl+F para buscar",
-    "chatViewTypeMessageOrCommandHint": "Escribe un mensaje, o / para comandos",
     "chatViewTypeMessageTooltip": "Escribe un mensaje",
     "chatViewTypingEllipsis": "Escribiendo…",
     "chatViewTypingIndicator": "{names} escribiendo",
@@ -3269,8 +1214,6 @@
     "chatViewUnmuteItem": "Reactivar sonido",
     "chatViewUnpinned": "Desfijado",
     "chatViewUnreadCountSuffix": " · {count} no leídos",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 mensaje no leído} other{{count} mensajes no leídos}} --",
-    "chatViewUnreadFlagCleared": "Marca de no leído borrada",
     "chatViewUnreadMatchesHint": "{unread} de {total} coincidencias no están leídas · primero no leído: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Mensajes no leídos abajo",
     "chatViewUnsupportedMessageType": "Tipo de mensaje no compatible",
@@ -3284,7 +1227,6 @@
     "chatViewViewPinnedMessagesTooltip": "Ver mensajes fijados (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Ver fuente",
     "chatViewVoiceNotSupported": "Grabación de voz no compatible en esta plataforma",
-    "cameraNotSupportedOnThisPlatform": "Cámara no compatible en esta plataforma",
     "cameraCaptureFailed": "No se pudo abrir la cámara",
     "chatViewVoicesCount": "{count, plural, =1{1 nota de voz} other{{count} notas de voz}}",
     "chatWallpaperTitle": "Fondo de pantalla del chat",
@@ -3318,7 +1260,6 @@
     "colorRed": "Rojo",
     "colorTeal": "Verde azulado",
     "compactModeLabel": "Modo compacto",
-    "couldNotBeSent": "No se pudo enviar",
     "couldNotPrepareStoryRoom": "No se pudo preparar tu sala de historias",
     "couldNotReadSelectedFile": "No se pudo leer el archivo seleccionado",
     "createNewRoomInSpaceTooltip": "Crear una nueva sala en este espacio",
@@ -3335,7 +1276,6 @@
     "deleteThisEmojiMessage": "Esto lo elimina del paquete para todos en la sala. No reaparecerá en futuras sincronizaciones.",
     "deleteThisEmojiTitle": "¿Eliminar este emoji?",
     "desktopSettings": "Ajustes de escritorio",
-    "deviceIdentityKey": "Clave de identidad del dispositivo",
     "devicesAcceptVerificationLabel": "Aceptar verificación",
     "devicesAccessTokenCopiedMessage": "Token de acceso copiado",
     "devicesAccessTokenUnavailable": "Token de acceso no disponible",
@@ -3480,8 +1420,6 @@
     "devicesWhyVerifyTitle": "¿Por qué verificar?",
     "devicesYourAccessTokenTitle": "Tu token de acceso",
     "disableAppLock": "Deshabilitar bloqueo de la aplicación",
-    "disableAppLockAreYouSure": "¿Seguro que quieres deshabilitar el bloqueo de la aplicación?",
-    "disableBiometrics": "Deshabilitar autenticación biométrica",
     "discardEditsAndSendOriginal": "Descartar ediciones y enviar original",
     "done": "Hecho",
     "downloadHistoryEmptyExplanation": "Los archivos que guardas de los chats (imágenes, vídeos, documentos) aparecen aquí para que puedas encontrarlos y reabrirlos más tarde.",
@@ -3491,10 +1429,8 @@
     "editImage": "Editar imagen",
     "edited": "(editado)",
     "emojiDeletedFromPack": "Emoji eliminado del paquete",
-    "enableBiometrics": "Habilitar autenticación biométrica",
     "enableStoriesInSettingsToPost": "Habilita las Historias en Ajustes para publicar una.",
     "encrypting": "Cifrando",
-    "eraser": "Borrador",
     "errorWithMessage": "Error: {error}",
     "excludeAll": "Excluir todos",
     "excludeBridgedAccountTooltip": "Excluir cuenta puenteada",
@@ -3524,8 +1460,6 @@
     "fontSizeAffectsReadability": "El tamaño de fuente afecta a la legibilidad en pantallas más pequeñas.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "La vista previa del tamaño de fuente muestra mensajes.",
-    "forwardCountMessages": "¿Reenviar {count, plural, =1{un mensaje} other{{count} mensajes}}?",
-    "generatingThumbnail": "Generando miniatura",
     "highlightColorTooltip": "Color de resaltado",
     "imagePreviewCopyUrl": "Copiar URL",
     "imagePreviewFailedToLoad": "Error al cargar la imagen",
@@ -3555,7 +1489,6 @@
     "joined": "Unido",
     "joinedSomeRoomsFailedMessage": "Te uniste a {joined} de {total} salas — algunas fallaron",
     "joiningRoomsProgress": "Uniéndose a {count} salas...",
-    "knownSince": "Conocido desde: {date}",
     "lessMotionInUI": "Menos movimiento en la interfaz",
     "loadImagesAutomaticallyTooltip": "Cargar imágenes automáticamente",
     "loadThemeFromJsonTooltip": "Cargar un tema desde un archivo .json",
@@ -3567,10 +1500,7 @@
     "loginAlreadyHaveAccount": "¿Ya tienes una cuenta? Iniciar sesión",
     "loginAppBarTitle": "Inicio de sesión de BareChat",
     "loginAppTooltip": "BareChat — una aplicación de chat de Matrix",
-    "loginAskServerAdmin": "¿Olvidaste tu contraseña? Pregunta al administrador de tu servidor.",
-    "loginCapsLockWarning": "Comprueba que Bloq Mayús esté desactivado antes de iniciar sesión.",
     "loginCheckEmailForResetLink": "Revisa tu correo para ver el enlace de restablecimiento y luego vuelve aquí.",
-    "loginCheckInboxResetLink": "Si te registraste con correo electrónico, revisa tu bandeja de entrada para ver el enlace de restablecimiento.",
     "loginCheckInboxVerifyLink": "Revisa tu bandeja de entrada y haz clic en el enlace de verificación, luego toca Registrarse.",
     "loginChooseASessionFile": "Elige un archivo de sesión",
     "loginChooseSessionFile": "Elegir archivo de sesión",
@@ -3578,7 +1508,6 @@
     "loginCountryExampleHint": "ES",
     "loginCountryLabel": "País",
     "loginCreateAccountButton": "Crear cuenta",
-    "loginDataStaysOnHomeserver": "Tus datos permanecen en tu homeserver.",
     "loginDeviceIdOptionalLabel": "ID del dispositivo (opcional)",
     "loginDismissErrorTooltip": "Descartar error",
     "loginDisplayNameHint": "por ejemplo, Juan Pérez",
@@ -3601,13 +1530,9 @@
     "loginForgotPasswordTitle": "¿Olvidaste tu contraseña?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Homeserver",
-    "loginHomeserverHostsAccount": "Tu homeserver aloja tu cuenta — es tu servidor de Matrix.",
     "loginImportButton": "Importar",
     "loginImportSessionFile": "Importar archivo de sesión",
-    "loginKeepSessionTooltip": "Mantener tu sesión en este dispositivo",
     "loginMatrixIdHint": "@usuario:servidor",
-    "loginMatrixIdTooltip": "Tu ID de Matrix, como @alicia:servidor",
-    "loginNewToMatrix": "¿Nuevo en Matrix? Regístrate primero en tu homeserver.",
     "loginNoAccountRegister": "¿Sin cuenta? Regístrate",
     "loginNoLocalStoragePath": "No hay ninguna ruta de almacenamiento local disponible",
     "loginOpenInBrowser": "Abrir en el navegador",
@@ -3617,16 +1542,12 @@
     "loginPasswordResetHelpTooltip": "Ayuda para restablecer la contraseña",
     "loginPasswordResetSuccess": "Contraseña restablecida. Inicia sesión con tu nueva contraseña.",
     "loginPasswordSentTooltip": "Tu contraseña solo se envía a tu homeserver",
-    "loginPasswordStaysDevice": "Tu contraseña permanece en este dispositivo — usa un gestor de contraseñas para mayor comodidad.",
     "loginPasswordsDontMatch": "Las contraseñas no coinciden",
     "loginPhoneNumberLabel": "Número de teléfono",
     "loginPhoneSignupLabel": "Regístrate con un número de teléfono en lugar de un nombre de usuario",
-    "loginPressEnterToSignIn": "Pulsa Enter para iniciar sesión.",
     "loginRegisterUnsupportedStage": "Este homeserver necesita más información para registrarse de la que BareChat admite todavía.",
-    "loginRegistrationMayBeDisabled": "El registro puede estar deshabilitado en algunos homeservers.",
     "loginRegistrationTokenLabel": "Token de registro (si tu servidor requiere uno)",
     "loginRegistrationTokenRequired": "Este homeserver requiere un token de registro — introduce uno arriba e inténtalo de nuevo.",
-    "loginRememberLastServer": "Recordamos el último servidor que usaste",
     "loginRequestSmsCodeAboveRetry": "Solicita el código de verificación SMS de arriba e inténtalo de nuevo.",
     "loginRequestSmsCodeFirst": "Solicita e introduce primero el código de verificación SMS",
     "loginResendCode": "Reenviar código",
@@ -3634,13 +1555,10 @@
     "loginRestoreSessionTooltip": "Restaurar una sesión exportada desde otro dispositivo",
     "loginSendResetEmail": "Enviar correo de restablecimiento",
     "loginSendVerificationCode": "Enviar código de verificación",
-    "loginServerAddressHint": "La dirección del servidor suele ser el dominio, como matrix.org.",
     "loginServerAddressTooltip": "La dirección de tu servidor Matrix",
     "loginServerErrorHint": "Vuelve a comprobar la dirección del servidor y tu contraseña. Los problemas de conexión suelen ser temporales.",
-    "loginServerLabel": "Servidor",
     "loginServerNeedsScheme": "Esto parece una dirección sin procesar, no un nombre de servidor. Añade http:// o https:// para indicar cuál quieres decir — BareChat no adivinará, ya que adivinar mal podría significar conectarse de forma insegura sin avisar.",
     "loginSessionTokenAvailableHint": "También puedes iniciar sesión con un token de sesión si tu homeserver lo admite.",
-    "loginSessionTokenStored": "Iniciar sesión almacena un token de sesión en este dispositivo.",
     "loginSetNewPassword": "Establecer nueva contraseña",
     "loginSignInAccountTooltip": "Iniciar sesión en tu cuenta",
     "loginSignInToBareChat": "Iniciar sesión en BareChat",
@@ -3648,13 +1566,8 @@
     "loginSignInWithSsoHost": "Iniciar sesión con SSO ({host})",
     "loginSignInWithSsoTooltip": "Iniciar sesión con SSO",
     "loginSsoOpensInBrowser": "SSO se abre en tu navegador para autenticar.",
-    "loginStaySignedIn": "Mantener sesión iniciada",
-    "loginStaySignedInKeepsSession": "Mantener sesión iniciada conserva tu sesión para que no tengas que volver a iniciar sesión.",
-    "loginTagline": "Funciona con cualquier cuenta de Matrix, con inicio de sesión seguro.",
-    "loginTapServerToFill": "Toca un servidor para completarlo.",
     "loginUserIdLabel": "ID de usuario",
     "loginUsernameFieldLabel": "Nombre de usuario",
-    "loginUsernameIsMatrixId": "Tu nombre de usuario es tu ID de Matrix.",
     "loginUsernameNoSpaces": "El nombre de usuario no puede contener espacios",
     "loginVerificationCodeLabel": "Código de verificación",
     "loginVerificationNotCompleted": "Verificación no completada.",
@@ -3662,7 +1575,6 @@
     "loginVerifyEmailAboveRetry": "Introduce y verifica tu correo electrónico arriba, luego inténtalo de nuevo.",
     "loginVerifyEmailButton": "Verificar correo electrónico",
     "loginVerifyingServer": "Verificando servidor…",
-    "loginWelcomeTooltip": "Bienvenido a BareChat",
     "longPressSavedToRemove": "Mantén pulsado un sticker guardado para eliminarlo",
     "manageImportedPacksTooltip": "Gestionar paquetes importados",
     "manageStickerPacksTitle": "Gestionar paquetes de stickers",
@@ -3730,18 +1642,13 @@
     "memberListVerifyDevices": "Verificar dispositivos",
     "messageFontSize": "Tamaño de fuente de los mensajes",
     "messageFontSizeInPixelsTooltip": "Tamaño de fuente de los mensajes en píxeles",
-    "messageNotDecryptable": "Mensaje no descifrable",
     "messagePreviewLines": "Líneas de vista previa de mensajes",
     "mirror": "Reflejar",
     "nameThisStickerPack": "Nombra este paquete de stickers",
-    "newPassphrase": "Nueva frase de contraseña",
-    "newPassphraseDescription": "BareChat usa cifrado de extremo a extremo. Para no perder tus mensajes, elige una frase de contraseña fuerte para proteger tu identidad criptográfica y tu copia de seguridad de mensajes cifrados.",
     "newStory": "Nueva historia",
     "noAppAvailableToOpenFile": "No hay ninguna aplicación disponible para abrir este archivo",
-    "noCurve25519KeyFound": "No se encontró ninguna clave curve25519",
     "noImportableFilesFound": "No se encontraron archivos importables",
     "noImportedPacksYet": "Aún no hay paquetes importados.",
-    "noKeysTransmitted": "No se transmitió ninguna clave. Inténtalo de nuevo.",
     "noOneCanSeeYourStoryYet": "Aún nadie puede ver tu historia. Añade un espectador abajo.",
     "noOtherRoomsAvailableToAdd": "No hay otras salas disponibles para añadir",
     "noProviderSelectedAutoPicked": "Ninguno seleccionado — se elegirá automáticamente en el próximo inicio de sesión",
@@ -3750,7 +1657,6 @@
     "noStickersFound": "No se encontraron stickers",
     "noStickersYetHint": "Aún no hay stickers — importa un paquete de stickers o usa el selector de emojis.",
     "noUnifiedPushProviderFound": "No se encontró ningún proveedor de UnifiedPush en este dispositivo (por ejemplo, ntfy, Gotify).",
-    "noUserKeyFound": "No se encontró ninguna clave de usuario",
     "noWallpaperUsingBackgroundTint": "Sin fondo de pantalla — usando el color de fondo de arriba",
     "notAValidThemeFile": "No es un archivo de tema de BareChat válido: {message}",
     "notJoined": "No unido",
@@ -3774,11 +1680,6 @@
     "packNameLabel": "Nombre del paquete",
     "packsHave1To20Stickers": "Los paquetes tienen de 1 a 20 stickers.",
     "packsHaveUpTo20Stickers": "Los paquetes tienen hasta 20 stickers.",
-    "passphraseLengthRequirement": "Al menos 12 caracteres de longitud.",
-    "passphraseNumberRequirement": "Contiene un número.",
-    "passphraseSpecialCharactersRequirement": "Contiene caracteres especiales.",
-    "passphraseUpperAndLowerCaseRequirement": "Contiene caracteres en mayúsculas y minúsculas.",
-    "passphrasesMatch": "Las frases de contraseña coinciden",
     "personalizeHowBareChatLooks": "Personaliza cómo se ve BareChat.",
     "personalizeYourLook": "Personaliza tu aspecto",
     "pickAccentColorExplanation": "Elige un color de acento para las burbujas de chat y los resaltados.",
@@ -3786,7 +1687,6 @@
     "play": "Reproducir",
     "playMediaAutomaticallyTooltip": "Reproducir contenido multimedia automáticamente",
     "pleaseChooseImageForWallpaper": "Elige un archivo de imagen para el fondo de pantalla",
-    "pleaseEnter6Digits": "Introduce 6 dígitos para habilitar el bloqueo de la aplicación.",
     "postAction": "Publicar",
     "previewImagesLoadFaster": "Las imágenes de vista previa se cargan más rápido.",
     "previewLabel": "Vista previa",
@@ -3813,26 +1713,18 @@
     "removeViewer": "Quitar espectador",
     "removeWallpaperLabel": "Quitar fondo de pantalla",
     "removedFromSpace": "Quitado del espacio",
-    "repeatPassphrase": "Repetir frase de contraseña",
     "replyToStory": "Responder a la historia",
     "reportDesktopIssue": "Informar de un problema de escritorio",
     "reportIssueDescription": "Describe un problema — sin límite de longitud",
     "requiresSpaceMembershipTooltip": "Requiere ser miembro de un espacio para unirse",
     "resetAccentColorToDefaultSemantics": "Restablecer color de acento predeterminado",
-    "resetAccount": "Restablecer cuenta",
-    "resetAccountWarning": "Cuando restablezcas tu cuenta, perderás el acceso a tus mensajes antiguos para siempre. Todos tus dispositivos actuales deberán verificarse de nuevo. Realiza esta acción solo cuando no tengas otros dispositivos para verificar tu sesión y hayas perdido tu clave de recuperación y frase de contraseña.",
     "resetChatBackgroundToDefault": "Restablecer fondo de chat predeterminado",
-    "resetCryptoIdentity": "Restablecer identidad criptográfica",
-    "resetPin": "Restablecer pin",
     "resetRecoveryKey": "Restablecer clave de recuperación",
     "resetThemeConfirmMessage": "¿Restablecer todos los ajustes de tema a sus valores predeterminados?",
     "resetThemeTitle": "Restablecer tema",
     "resetToDefaultAccentColorTooltip": "Restablecer al color de acento predeterminado",
     "resetToDefaultButton": "Restablecer al valor predeterminado",
     "restartToApplyChanges": "Reinicia BareChat para aplicar los cambios",
-    "restoreBootstrapDevicesDescription": "Elige uno de tus otros dispositivos para verificar esta sesión:",
-    "restoreBootstrapEmptyDevicesDescription": "Introduce tu frase de contraseña o clave de recuperación para verificar este dispositivo y obtener acceso a tu copia de seguridad de mensajes cifrados.",
-    "restoreCryptoIdentity": "Restaurar identidad criptográfica",
     "retry": "Reintentar",
     "roomCreatedInSpace": "Sala \"{name}\" creada en este espacio",
     "roomDirectoryAllJoined": "Ya te has unido a todas las salas aquí",
@@ -3901,8 +1793,6 @@
     "roomSettingsCanonicalAddress": "Dirección canónica",
     "roomSettingsChangeAvatar": "Cambiar avatar",
     "roomSettingsChangeRoomAvatar": "Cambiar avatar de la sala",
-    "roomSettingsChangesApplyOnSave": "Los cambios de nombre y tema se aplican cuando tocas Guardar.",
-    "roomSettingsCharactersLeft": "Caracteres restantes",
     "roomSettingsClearAllMessages": "Borrar todos los mensajes",
     "roomSettingsClearEntireRoomMessages": "Borrar todos los mensajes de la sala",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redacta permanentemente cada mensaje que puedas eliminar, en todo el historial de esta sala, para todos los miembros. No se puede deshacer.",
@@ -3913,7 +1803,6 @@
     "roomSettingsClearRoomMessages": "Borrar mensajes de la sala",
     "roomSettingsClearingRoomMessages": "Borrando mensajes de la sala",
     "roomSettingsCopyInviteLink": "Copiar enlace de invitación",
-    "roomSettingsCopyTheRoomAlias": "Copiar el alias de la sala",
     "roomSettingsCopyTheRoomName": "Copiar el nombre de la sala",
     "roomSettingsDefaultSound": "Sonido predeterminado",
     "roomSettingsDetails": "Detalles",
@@ -3933,8 +1822,6 @@
     "roomSettingsFailedToForget": "Error al olvidar",
     "roomSettingsFailedToResetKeys": "Error al restablecer las claves",
     "roomSettingsFailedToSetAvatar": "Error al establecer el avatar",
-    "roomSettingsFailedToSetName": "Error al establecer el nombre",
-    "roomSettingsFailedToSetTopic": "Error al establecer el tema",
     "roomSettingsFailedToUpdate": "Error al actualizar",
     "roomSettingsFailedToUpdateServerAcl": "Error al actualizar el ACL del servidor",
     "roomSettingsFilteredOfTotalMembers": "{filtered} de {total} miembros",
@@ -3943,7 +1830,6 @@
     "roomSettingsForgetRoomConfirm": "¿Salir de esta sala y quitarla de tu lista? Puedes volver a unirte más tarde mediante una invitación o enlace.",
     "roomSettingsForgetRoomConfirmEncrypted": "¿Salir de esta sala y quitarla de tu lista? Puedes volver a unirte más tarde mediante una invitación o enlace. Esta sala está cifrada — los mensajes olvidados pueden no ser recuperables.",
     "roomSettingsForgetRoomRemovesFromList": "Olvidar la sala la quita de tu lista; puedes volver a unirte más tarde.",
-    "roomSettingsGoodNameHelpsFind": "Un buen nombre ayuda a la gente a encontrar esta sala.",
     "roomSettingsInviteByUserId": "Invitar por ID de usuario",
     "roomSettingsInviteLinkCopied": "Enlace de invitación copiado",
     "roomSettingsInviteUsingMatrixId": "Invita usando un ID de usuario de Matrix, como @alicia:ejemplo.org.",
@@ -3955,7 +1841,6 @@
     "roomSettingsMembersAreThePeople": "Los miembros son las personas en esta sala.",
     "roomSettingsMembersUnavailableMessage": "No se pudo cargar la lista de miembros. Esta sala puede seguir teniendo miembros — inténtalo de nuevo.",
     "roomSettingsMembersOpenList": "Miembros ({count}) — abrir lista de miembros",
-    "roomSettingsMembersSeeThisName": "Los miembros ven este nombre en su lista de salas.",
     "roomSettingsMembershipKnocked": "llamó",
     "roomSettingsMembershipLabel": "Membresía: {status}",
     "roomSettingsMembershipLeft": "salió",
@@ -3964,10 +1849,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Los mensajes están cifrados — verifica las sesiones de {count} miembros.",
     "roomSettingsModerationToolsInMembersList": "Las herramientas de moderación están en la lista de miembros.",
     "roomSettingsNameShownInRoomList": "El nombre que se muestra en tu lista de salas",
-    "roomSettingsNamesShownInRoomList": "Los nombres se muestran en la lista de salas",
     "roomSettingsNoAvailableSpaces": "No hay espacios disponibles — crea uno primero, o esta sala ya está en todos tus espacios.",
     "roomSettingsNoServersBlocked": "Ningún servidor bloqueado",
-    "roomSettingsNoTopicSetYet": "Aún no hay tema establecido — añade uno para describir la sala.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Esta sala no está cifrada — cualquiera puede leer los mensajes.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Los ajustes de notificación se almacenan en este dispositivo.",
     "roomSettingsNotificationsMuted": "Notificaciones silenciadas",
@@ -3980,25 +1863,18 @@
     "roomSettingsPermissionsInThisRoom": "Permisos en esta sala",
     "roomSettingsPhotosAndVideosShared": "Fotos y vídeos compartidos en esta sala",
     "roomSettingsRemovesCachedMessages": "Elimina los mensajes en caché de esta sala en este dispositivo",
-    "roomSettingsRenameToFindEasily": "Renombra para encontrar salas fácilmente.",
     "roomSettingsResetEncryptionKeys": "Restablecer claves de cifrado",
     "roomSettingsResetEncryptionKeysConfirm": "¿Rotar las claves de cifrado de esta sala? Los mensajes antiguos siguen siendo legibles, pero los nuevos usan claves nuevas.",
     "roomSettingsRolesControlWhatMembersCanDo": "Los roles controlan lo que pueden hacer los miembros.",
-    "roomSettingsRoomAddressOthersCanUse": "Dirección de la sala que otros pueden usar",
     "roomSettingsRoomIdLabel": "ID de la sala: {roomId}",
     "roomSettingsRoomLabel": "Sala",
     "roomSettingsRoomName": "Nombre de la sala",
     "roomSettingsRoomNameLabel": "Nombre de la sala: {name}",
-    "roomSettingsRoomNameSaved": "Nombre de la sala guardado",
-    "roomSettingsRoomNameTooLong": "Los nombres de sala de más de 255 caracteres pueden ser rechazados por el servidor.",
-    "roomSettingsSaveName": "Guardar nombre",
-    "roomSettingsSaveTopic": "Guardar tema",
     "roomSettingsSearchFindsByNameOrId": "La búsqueda encuentra miembros por nombre o ID de usuario.",
     "roomSettingsSearchMembers": "Buscar miembros",
     "roomSettingsSearchMembersHint": "Buscar miembros…",
     "roomSettingsServerAcl": "ACL del servidor",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 servidor bloqueado} other{{count} servidores bloqueados}}",
-    "roomSettingsSetATopicToDescribe": "Establece un tema para describir la sala",
     "roomSettingsShareLinkToInvite": "Comparte este enlace para invitar a personas a esta sala.",
     "roomSettingsSilenceNotificationsForRoom": "Silenciar notificaciones para esta sala",
     "roomSettingsTapAvatarToChange": "Toca el avatar para cambiarlo",
@@ -4007,9 +1883,6 @@
     "roomSettingsTipLongPressAvatar": "Consejo: mantén pulsado un avatar para copiar su ID de usuario.",
     "roomSettingsTitle": "Ajustes de la sala",
     "roomSettingsTopicLabel": "Tema",
-    "roomSettingsTopicSaved": "Tema guardado",
-    "roomSettingsTopicTooLong": "Los temas de más de 255 caracteres pueden ser rechazados.",
-    "roomSettingsTopicsHelpFind": "Los temas ayudan a otros a encontrar la sala.",
     "roomSettingsTypeToConfirmPrefix": "Escribe ",
     "roomSettingsTypeToConfirmSuffix": " para confirmar:",
     "roomSettingsUnblock": "Desbloquear",
@@ -4024,11 +1897,8 @@
     "roomsInThisSpace": "Salas en este espacio",
     "rotate": "Girar",
     "rotate90Degrees": "Girar 90°",
-    "rotateLeft": "Girar a la izquierda",
-    "rotateRight": "Girar a la derecha",
     "sampleMessage": "Mensaje de ejemplo",
     "save": "Guardar",
-    "saveAsFile": "Guardar como archivo",
     "saveCurrentThemeToFileTooltip": "Guarda tu tema actual en un archivo",
     "saveCurrentThemeToJsonTooltip": "Guarda el tema actual en un archivo .json",
     "savedCount": "Guardados ({count})",
@@ -4041,7 +1911,6 @@
     "sendSticker": "Enviar sticker",
     "sendStickerNamed": "Enviar sticker: {name}",
     "sending": "Enviando",
-    "setUpCryptoIdentity": "Configurar identidad criptográfica",
     "settingNotSet": "(no establecido)",
     "settingsSpecificToThisDevice": "Ajustes específicos de este dispositivo.",
     "settingsStoredPerAccount": "Los ajustes se almacenan por cuenta",
@@ -4061,7 +1930,6 @@
     "showLinkPreviewsDescription": "Mostrar vistas previas enriquecidas para enlaces en los mensajes",
     "showOrHideVideoPlaybackControls": "Mostrar u ocultar los controles de reproducción de vídeo",
     "showingMostRecent24": "Mostrando los 24 más recientes",
-    "signedDevice": "Dispositivo firmado",
     "skipAll": "Omitir todo",
     "smallerLargerLabel": "Más pequeño — Más grande",
     "someChangesRequireRestart": "Algunos cambios requieren reiniciar la aplicación",
@@ -4086,7 +1954,6 @@
     "stickersTitleCount": "Stickers ({count})",
     "stopViewerFromSeeingStory": "¿Impedir que {name} vea tu historia? Esto revoca su acceso inmediatamente.",
     "storage": "Almacenamiento",
-    "storeRecoveryKeyDescription": "Anota tu clave de recuperación para poder restaurar tus mensajes cifrados y tu identidad criptográfica.",
     "storiesAreTurnedOff": "Las historias están desactivadas",
     "storyPosted": "Historia publicada",
     "storyVisibilityExplanation": "Solo las personas que añadas explícitamente aquí pueden ver tu historia. No se sugiere a nadie automáticamente.",
@@ -4114,21 +1981,15 @@
     "tighterSpacingTooltip": "Espaciado más compacto en el chat y la lista de salas",
     "today": "Hoy",
     "turnOffMotionEffectsTooltip": "Desactivar efectos de movimiento",
-    "unableToRegisterDeviceForFirebase": "No se pudo registrar el dispositivo para firebase cloud messaging.",
     "undo": "Deshacer",
-    "unifiedPushDistributors": "Distribuidores de Unified Push:",
     "unifiedPushProvider": "Proveedor de UnifiedPush",
     "unlock": "Desbloquear",
-    "unlockWithBiometrics": "Desbloquear con autenticación biométrica",
     "unreadCountLabel": "{count} no leídos",
     "unreadMessagesInSpaceTooltip": "Mensajes no leídos en este espacio (incluidas las subsalas)",
-    "unsignedDevice": "Dispositivo sin firmar",
     "unsuggestTooltip": "Quitar sugerencia",
     "uploading": "Subiendo",
-    "useAppLock": "Usar bloqueo de la aplicación",
     "useDarkThemeTooltip": "Usar tema oscuro",
     "useLightColorsTooltip": "Usar colores claros",
-    "userSettingsAccountIdTooltip": "Tu ID de cuenta",
     "userSettingsAddCustomField": "Añadir campo personalizado",
     "userSettingsAddOrSwitchAccounts": "Añadir o cambiar de cuenta",
     "userSettingsAppLockDisabledButPinError": "Bloqueo de la aplicación deshabilitado, pero no se pudo borrar el PIN anterior: {error}",
@@ -4150,9 +2011,7 @@
     "userSettingsDeletingAccountPermanent": "Eliminar tu cuenta es permanente — te elimina por completo del homeserver, a diferencia de cerrar sesión.",
     "userSettingsDisable": "Deshabilitar",
     "userSettingsDisableAppLockConfirm": "Se eliminará tu PIN. Puedes volver a configurar el bloqueo de la aplicación en cualquier momento.",
-    "userSettingsDisplayNameIsPublic": "El nombre para mostrar es público.",
     "userSettingsDisplayNameLabel": "Nombre para mostrar",
-    "userSettingsDisplayNamePublicInRooms": "Tu nombre para mostrar es público en las salas.",
     "userSettingsDisplayNameShownToMembers": "Tu nombre para mostrar se muestra a los miembros de la sala junto a tus mensajes.",
     "userSettingsDisplayNameTooLong": "Los servidores pueden acortar los nombres para mostrar de más de 30 caracteres.",
     "userSettingsDisplayNameUpdated": "Nombre para mostrar actualizado",
@@ -4176,7 +2035,6 @@
     "userSettingsLogoutConfirm": "¿Cerrar sesión de {account}?\nPuedes volver a iniciar sesión con tu contraseña.",
     "userSettingsManageAccountsSessions": "Gestiona tus cuentas y sesiones.",
     "userSettingsNewPasswordsDontMatch": "Las nuevas contraseñas no coinciden",
-    "userSettingsOthersSeeThisName": "Otros ven este nombre en las salas.",
     "userSettingsPassphrasesDoNotMatch": "Las frases de contraseña no coinciden",
     "userSettingsPasswordAndAppLockTooltip": "Contraseña y bloqueo de la aplicación",
     "userSettingsPasswordChanged": "Contraseña cambiada",
@@ -4210,7 +2068,6 @@
     "userSettingsSyncStatusConnecting": "conectando",
     "userSettingsSyncStatusLabel": "Estado de sincronización: {status}",
     "userSettingsSyncStatusNoBackend": "no disponible — a la aplicación le falta su núcleo nativo",
-    "userSettingsSyncStatusOffline": "sin conexión",
     "userSettingsSyncStatusReady": "listo",
     "userSettingsSyncStatusTooltip": "El estado de tu conexión de sincronización",
     "userSettingsTapAvatarToChange": "Toca el avatar para cambiarlo — se muestra junto a tus mensajes y en las listas de miembros de la sala, máx. 96×96 px.",
@@ -4226,7 +2083,6 @@
     "userSettingsYourPublicProfile": "Tu perfil público",
     "usingProviderForPush": "Usando {provider} para notificaciones push",
     "videoReadyToPost": "Vídeo listo para publicar",
-    "waitingForKeys": "Esperando claves... Mantén el otro dispositivo activo.",
     "wallpaperAppliesImmediately": "El fondo de pantalla se aplica inmediatamente y permanece establecido tras los reinicios.",
     "whatsNewDismissTooltip": "Descartar Novedades",
     "whatsNewFeatureCount": "{count, plural, =1{1 función nueva} other{{count} funciones nuevas}}",
@@ -4235,10 +2091,8 @@
     "windowTheme": "Tema de ventana",
     "windowThemeDescription": "Seguir los colores de la barra de título del sistema",
     "yesterday": "Ayer",
-    "youAreReadyToStart": "¡Estás listo para empezar!",
     "chatViewWaitingToSend": "Esperando para enviar…",
     "chatViewWaitingToSendTooltip": "Esperando una conexión — se enviará automáticamente",
-    "chatViewYourMessageTooltip": "Este es tu mensaje.",
     "chatViewSenderIdCopiedMessage": "ID del remitente copiado",
     "chatViewRedactedTag": "(redactado)",
     "chatViewForwardedTooltip": "Este mensaje fue reenviado",
@@ -4254,8 +2108,6 @@
     "chatViewLiveLocationBadge": "UBICACIÓN EN VIVO",
     "chatViewSearchMatchTooltip": "Coincidencia de búsqueda",
     "chatViewCopyPlainTextTooltip": "Copiar texto plano",
-    "chatViewReactionsChipsHintTooltip": "Toca un chip para alternar · doble toque en la burbuja para reaccionar",
-    "chatViewReactionsListLabel": "Reacciones",
     "chatViewTapReactionToToggleHint": "Toca una reacción para alternar",
     "chatViewDoubleTapToReactHint": "Doble toque para reaccionar",
     "chatViewEncryptedTooltip": "Este mensaje está cifrado de extremo a extremo",
@@ -4265,13 +2117,10 @@
     "chatViewSelectedLabel": "Seleccionado",
     "chatViewCopyMessageIdAction": "Copiar ID del mensaje",
     "chatViewMessageIdCopiedMessage": "ID del mensaje copiado",
-    "chatViewCopyPermalinkTooltip": "Copiar enlace permanente",
     "chatViewEditedTag": "editado",
     "chatViewSendStatusTooltip": "Estado de envío",
     "chatViewSendingMessageTooltip": "Este mensaje se está enviando...",
     "chatViewSendingLabel": "Enviando...",
-    "chatViewSentDeliveredTooltip": "Enviado y entregado",
-    "chatViewDeliveredLabel": "Entregado",
     "chatViewSwipeToHideHint": "Desliza para ocultar",
     "chatViewTapToRetrySendingTooltip": "Toca para reintentar el envío",
     "chatViewTapToSelectTextTooltip": "Toca para seleccionar texto",
@@ -4377,7 +2226,6 @@
     "chatViewOpenImageTooltip": "Abrir imagen",
     "chatViewQuotedMediaTooltip": "Contenido multimedia citado",
     "chatViewOriginalMessageTooltip": "Mensaje original",
-    "chatViewQuotedTextCopiedMessage": "Texto citado copiado",
     "chatViewReadByLabel": "Leído por",
     "chatViewNoReadReceiptsLabel": "Nadie ha leído este mensaje todavía.",
     "chatViewDeliveredExplanationNote": "Matrix no tiene un estado \"entregado\" separado más allá de que el homeserver acepte el mensaje (Enviado, arriba) — aquí solo se muestran las confirmaciones de lectura públicas.",
@@ -4408,7 +2256,6 @@
     "chatViewHidePreviewLabel": "Ocultar vista previa",
     "chatViewReactPickerTooltip": "Abre el selector de reacciones — elige un emoji para añadir o quitar una reacción",
     "chatViewCopyReplyTooltip": "Copia este mensaje como una respuesta citada — pégala en el editor para responder",
-    "chatListRefreshTooltip": "Actualizar",
     "chatListMarkAllReadTooltip": "Marcar todo como leído",
     "chatListSwitchAccountTooltip": "Cambiar de cuenta",
     "chatListInvitesTooltip": "Invitaciones",
@@ -4416,13 +2263,9 @@
     "chatInputEmojiStickersTooltip": "Emoji y stickers",
     "chatInputStickersTooltip": "Stickers",
     "chatInputAttachFileTooltip": "Adjuntar un archivo",
-    "chatInputRecordingReleaseTooltip": "Grabando — suelta para enviar",
-    "chatInputHoldRecordTooltip": "Mantén pulsado para grabar un mensaje de voz",
     "chatInputRecordVoiceTooltip": "Grabar mensaje de voz",
     "chatInputPasteImageTooltip": "Pegar imagen desde el portapapeles",
     "chatViewCopyFilenameTooltip": "Copiar nombre de archivo",
-    "chatViewCopyMessageLinkTooltip2": "Copiar enlace a este mensaje",
-    "chatViewCopyQuotedTextTooltip": "Copiar texto citado",
     "settingLabelAllowErase": "Permitir borrado / sin historial",
     "chatViewTickSentLabel": "Enviado",
     "chatViewTickDeliveredLabel": "Entregado al destinatario",
@@ -4430,7 +2273,6 @@
     "chatViewDeletedBySenderLabel": "El remitente lo eliminó de su lado",
     "chatViewEditHistoryTitle": "Historial de ediciones",
     "chatViewEditHistoryOriginal": "Original",
-    "chatViewEditHistoryTooltip": "Mostrar versiones anteriores del mensaje",
     "removeMetadata": "Eliminar metadatos",
     "mediaArchive": "Archivo multimedia",
     "mediaArchiveSize": "{size} de contenido enviado y recibido se conserva de forma permanente en este dispositivo",

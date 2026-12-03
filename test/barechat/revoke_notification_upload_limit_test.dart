@@ -7,9 +7,12 @@ import 'dart:io';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 import 'package:barechat/barechat/features/temp_cleanup.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
+import 'notification_l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,7 +21,12 @@ class _FakeBackend implements MatrixBackend {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _PollBackend implements MatrixBackend {
+class _PollBackend implements MatrixBackend, EventNotifyActionsSource {
+  /// The account's default push rules: every event notifies.
+  @override
+  Future<EventNotifyActions> eventNotifyActions(String roomId, String eventId) async =>
+      const EventNotifyActions(notify: true, highlight: false);
+
   final List<BCSyncResult?> results;
   int i = 0;
   _PollBackend(this.results);
@@ -41,11 +49,12 @@ class _PollBackend implements MatrixBackend {
 }
 
 void main() {
+  setUpAll(loadEnL10n);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await AppState().setBool('showContent', true);
+    await AppState().setBool(SettingKeys.showContent, true);
   });
 
   test('redaction of a notified event removes its line; last line gone '
@@ -67,6 +76,7 @@ void main() {
       room.id,
       conversationTitle: 'G',
       isGroup: true,
+      l10n: enL10n,
     );
     expect(style!.messages!.map((m) => m.text), ['two']);
     expect(useCase.lastPostedBodyForTest, 'a: two');
@@ -77,54 +87,72 @@ void main() {
       room.id,
       conversationTitle: 'G',
       isGroup: true,
+      l10n: enL10n,
     );
     expect(style, isNull);
   });
 
-  test('sync: message notifies, next sync with its redaction drops the line',
-      () async {
-    final ev = BCEvent(
-      'e1',
-      senderId: '@other:example.org',
-      body: 'hello',
-      eventType: 'm.room.message',
-    );
-    final redaction = BCEvent(
-      'r1',
-      senderId: '@other:example.org',
-      eventType: 'm.room.redaction',
-      content: {'redacts': 'e1'},
-    );
-    BCRoom room(List<BCEvent> n) => BCRoom(
-      '!r:l',
-      name: 'r',
-      hasNewMessages: true,
-      latestEvent: ev,
-      newEvents: n,
-    );
-    await AppState().setBool('notifyGroupRooms', true);
-    await AppState().setBool('notifyFirstUnreadOnly', false);
-    final uc = SyncUseCase(
-      _PollBackend([
-        BCSyncResult('b1', rooms: [room([ev])]),
-        BCSyncResult('b2', rooms: [room([redaction])]),
-      ]),
-    );
-    await uc.initNotifications();
-    String lines() =>
-        uc
-            .messagingStyleFor('!r:l', conversationTitle: 'r', isGroup: false)
-            ?.messages
-            ?.map((m) => m.text)
-            .join('|') ??
-        'none';
-    final seen = <String>[];
-    final two = uc.onSync.take(2).map((_) => seen.add(lines())).toList();
-    uc.start();
-    await two.timeout(const Duration(seconds: 8));
-    uc.stop();
-    expect(seen, ['hello', 'none']);
-  });
+  test(
+    'sync: message notifies, next sync with its redaction drops the line',
+    () async {
+      final ev = BCEvent(
+        'e1',
+        senderId: '@other:example.org',
+        body: 'hello',
+        eventType: 'm.room.message',
+      );
+      final redaction = BCEvent(
+        'r1',
+        senderId: '@other:example.org',
+        eventType: 'm.room.redaction',
+        content: {'redacts': 'e1'},
+      );
+      BCRoom room(List<BCEvent> n) => BCRoom(
+        '!r:l',
+        name: 'r',
+        hasNewMessages: true,
+        latestEvent: ev,
+        newEvents: n,
+      );
+      await AppState().setBool(SettingKeys.notifyGroupRooms, true);
+      await AppState().setBool(SettingKeys.notifyFirstUnreadOnly, false);
+      final uc = SyncUseCase(
+        _PollBackend([
+          BCSyncResult(
+            'b1',
+            rooms: [
+              room([ev]),
+            ],
+          ),
+          BCSyncResult(
+            'b2',
+            rooms: [
+              room([redaction]),
+            ],
+          ),
+        ]),
+      );
+      await uc.initNotifications();
+      String lines() =>
+          uc
+              .messagingStyleFor(
+                '!r:l',
+                conversationTitle: 'r',
+                isGroup: false,
+                l10n: enL10n,
+              )
+              ?.messages
+              ?.map((m) => m.text)
+              .join('|') ??
+          'none';
+      final seen = <String>[];
+      final two = uc.onSync.take(2).map((_) => seen.add(lines())).toList();
+      uc.start();
+      await two.timeout(const Duration(seconds: 8));
+      uc.stop();
+      expect(seen, ['hello', 'none']);
+    },
+  );
 
   test('server m.upload.size caps the limit when smaller, never raises it', () {
     const mb = 1024 * 1024;

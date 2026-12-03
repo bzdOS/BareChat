@@ -33,7 +33,11 @@
 /// * `POST /activate`  — body `{"label": "&lt;substring&gt;"}`; finds the
 ///                       smallest-area actionable node whose label
 ///                       contains the substring and performs
-///                       `SemanticsAction.tap` (or `longPress`).
+///                       `SemanticsAction.tap` (or `longPress`). An optional
+///                       `"action": "tap" | "longPress"` asks for that one:
+///                       only nodes that expose it count, so a node with
+///                       both (a message bubble, whose long press opens its
+///                       menu) can be long-pressed instead of tapped.
 /// * `POST /scroll`    — body `{"id": int, "action": "scrollUp" |
 ///                       "scrollDown" | "scrollLeft" | "scrollRight" }`;
 ///                       same semantics-id semantics as the VM Service
@@ -197,30 +201,18 @@ class DevInspectServer {
       }, status: HttpStatus.methodNotAllowed);
       return;
     }
-    final boundary = _findScreenshotBoundary();
-    if (boundary == null) {
+    final renderViews = RendererBinding.instance.renderViews;
+    final rootView = renderViews.isEmpty ? null : renderViews.first;
+    final image = await captureScreenshotImage(
+      captureRoot: rootLayerCapture(rootView),
+      captureBoundary: boundaryCapture(_findScreenshotBoundary(), rootView),
+      log: (event) => bcDebug('inspectServer', event),
+    );
+    if (image == null) {
       await _replyJson(req, {
         'error': 'no render view/boundary available for screenshot',
       }, status: HttpStatus.serviceUnavailable);
       return;
-    }
-    final view = RendererBinding.instance.renderViews.isEmpty
-        ? null
-        : RendererBinding.instance.renderViews.first.flutterView;
-    final pixelRatio = view?.devicePixelRatio ?? 1.0;
-    // The first RepaintBoundary under the view is the bottom page only:
-    // dialogs, side panels and bottom sheets live in later overlay entries
-    // and came out as blank areas. The render view's own root layer holds
-    // the whole composited frame, so capture that; its transform already
-    // scales logical to physical pixels, hence physical bounds at ratio 1.
-    final rootView = RendererBinding.instance.renderViews.first;
-    // ignore: invalid_use_of_protected_member
-    final rootLayer = rootView.layer;
-    final ui.Image image;
-    if (rootLayer is OffsetLayer && view != null) {
-      image = await rootLayer.toImage(Offset.zero & view.physicalSize);
-    } else {
-      image = await boundary.toImage(pixelRatio: pixelRatio);
     }
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     if (data == null) {
@@ -237,6 +229,53 @@ class DevInspectServer {
     await resp.close();
   }
 
+  /// Captures the whole composited frame of [view] (dialogs, side panels and
+  /// bottom sheets included), or returns null when the view has no root layer
+  /// yet. The root layer's transform already scales logical to physical
+  /// pixels, hence physical bounds at ratio 1.
+  @visibleForTesting
+  static Future<ui.Image> Function()? rootLayerCapture(RenderView? view) {
+    if (view == null) return null;
+    // ignore: invalid_use_of_protected_member
+    final layer = view.layer;
+    if (layer is! OffsetLayer) return null;
+    final size = view.flutterView.physicalSize;
+    return () => layer.toImage(Offset.zero & size);
+  }
+
+  /// Captures the first repaint boundary under the view: the bottom page
+  /// only. Null when there is none.
+  @visibleForTesting
+  static Future<ui.Image> Function()? boundaryCapture(
+    RenderRepaintBoundary? boundary,
+    RenderView? view,
+  ) {
+    if (boundary == null) return null;
+    final pixelRatio = view?.flutterView.devicePixelRatio ?? 1.0;
+    return () => boundary.toImage(pixelRatio: pixelRatio);
+  }
+
+  /// Picks the screenshot source. The root layer is tried first because the
+  /// first RepaintBoundary is the bottom page only. If it is missing or
+  /// throws, the reason is logged and the boundary is used. Null when neither
+  /// source exists. Inputs are injected so tests need no real server.
+  @visibleForTesting
+  static Future<ui.Image?> captureScreenshotImage({
+    required Future<ui.Image> Function()? captureRoot,
+    required Future<ui.Image> Function()? captureBoundary,
+    required void Function(Map<String, Object?> event) log,
+  }) async {
+    if (captureRoot != null) {
+      try {
+        return await captureRoot();
+      } catch (e) {
+        log({'event': 'screenshotRootFailed', 'error': '$e'});
+      }
+    }
+    if (captureBoundary == null) return null;
+    return captureBoundary();
+  }
+
   static RenderRepaintBoundary? _findScreenshotBoundary() {
     final views = RendererBinding.instance.renderViews;
     if (views.isEmpty) return null;
@@ -249,6 +288,7 @@ class DevInspectServer {
       }
       child.visitChildren(visit);
     }
+
     visit(views.first);
     return found;
   }
@@ -267,6 +307,15 @@ class DevInspectServer {
 
   // ------------------------------------------------------------------ /activate
 
+  /// The semantics action a caller of `/activate` asked for by name, or null
+  /// when the name is neither `tap` nor `longPress`.
+  @visibleForTesting
+  static SemanticsAction? parseActivateAction(String name) => switch (name) {
+    'tap' => SemanticsAction.tap,
+    'longPress' => SemanticsAction.longPress,
+    _ => null,
+  };
+
   static Future<void> _handleActivate(HttpRequest req) async {
     if (req.method != 'POST') {
       await _replyJson(req, {
@@ -279,6 +328,14 @@ class DevInspectServer {
     if (pattern.isEmpty) {
       await _replyJson(req, {
         'error': 'missing required field "label"',
+      }, status: HttpStatus.badRequest);
+      return;
+    }
+    final requested = (body['action'] ?? '').toString();
+    final wanted = requested.isEmpty ? null : parseActivateAction(requested);
+    if (requested.isNotEmpty && wanted == null) {
+      await _replyJson(req, {
+        'error': 'action must be "tap" or "longPress", got "$requested"',
       }, status: HttpStatus.badRequest);
       return;
     }
@@ -314,6 +371,7 @@ class DevInspectServer {
 
     SemanticsAction? actionFor(SemanticsNode n) {
       final d = n.getSemanticsData();
+      if (wanted != null) return d.hasAction(wanted) ? wanted : null;
       if (d.hasAction(SemanticsAction.tap)) return SemanticsAction.tap;
       if (d.hasAction(SemanticsAction.longPress))
         return SemanticsAction.longPress;

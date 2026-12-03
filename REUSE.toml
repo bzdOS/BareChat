@@ -294,3 +294,216 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+# Project-owned files that cannot carry an inline header: screenshots and
+# captures, UI XML dumps, JSON audit records, notes, one-off scripts and tests
+# that predate the header rule. Listed by path so that a new
+# unannotated file still fails `reuse lint` instead of being swallowed.
+[[annotations]]
+path = [
+    ".artifacts/chat-header-slim/**",
+    "requirements/audit/e2ee-phaseA/**",
+    "scripts/testdata/**",
+    "tool/linux/**",
+    "tool/windows/testdata/**",
+    "tool/android_scenario/testdata/**",
+    "tool/scenario/generated/**",
+    "tool/prod_probe/**",
+    "tool/push_build/**",
+    "ui-snapshots/**",
+    ".claude/agents/barechat-coder.md",
+    ".claude/settings.json",
+    "docs/RELEASE-NOTES-v1.0.1-draft.md",
+    "docs/UPSTREAM-ISSUE-webcrypto-16kb-page-size.md",
+    "docs/d5-runbook.md",
+    "docs/n15-flutter-bootstrap-branch.md",
+    "docs/n16-stamp-gate-analysis.md",
+    "docs/n17-snapshot-bootstrap-green.md",
+    "docs/n18-flutter-tools-offline-warmup.md",
+    "docs/n21-d5-preflight.md",
+    "docs/n22-d5-dry-run.md",
+    "docs/n23-d5-space-preflight.md",
+    "docs/settings-route-runbook.md",
+    "docs/store-play-inventory.md",
+    "native/barechat_core/Cargo.lock",
+    "native/barechat_core/tests/fixtures/unread_fixture.json",
+    "native/barechat_core/tests/outbox_sync_write.rs",
+    "native/barechat_core/tests/unread_fixture.rs",
+    "requirements/map/misc_small.xml",
+    "requirements/map/moderation.xml",
+    "requirements/map/push_notifications.xml",
+    "requirements/map/search_filter.xml",
+    "requirements/map/ui_theme.xml",
+    "requirements/t22-coverage.md",
+    "scripts/android_firstlaunch_loop.sh",
+    "scripts/android_firstlaunch_parse.sh",
+    "scripts/core-ndk-version",
+    "scripts/core-rustc-version",
+    "scripts/deb-in-container.sh",
+    "scripts/repro593.sh",
+    "scripts/selftest_no_private_vendor.sh",
+    "scripts/test_android_firstlaunch_parse.py",
+    "scripts/test_check_frame_content.py",
+    "scripts/test_deb_in_container.py",
+    "test/barechat/agent_client_test.dart",
+    "test/barechat/agent_hub_runner_test.dart",
+    "test/barechat/agent_hub_widget_test.dart",
+    "test/barechat/agent_store_test.dart",
+    "test/barechat/agent_tools_test.dart",
+    "test/barechat/agent_widget_test.dart",
+    "test/barechat/avatar_initial_and_alignment_test.dart",
+    "test/barechat/chat_list_focus_traversal_test.dart",
+    "test/barechat/chat_list_preview_reaction_redaction_test.dart",
+    "test/barechat/chat_list_preview_sender_displayname_test.dart",
+    "test/barechat/chat_view_offline_banner_real_loss_test.dart",
+    "test/barechat/chat_view_swipe_room_switch_test.dart",
+    "test/barechat/delivery_erase_edit_history_test.dart",
+    "test/barechat/displayname_disambiguate_test.dart",
+    "test/barechat/expandable_text_l10n_test.dart",
+    "test/barechat/message_bubble_lock_semantics_test.dart",
+    "test/barechat/message_bubble_sender_displayname_test.dart",
+    "test/barechat/own_vs_peer_erase_rule_test.dart",
+    "test/barechat/reply_quote_header_narrow_test.dart",
+    "test/barechat/reply_quote_sender_displayname_test.dart",
+    "test/barechat/sync_sender_names_not_blocking_poll_test.dart",
+    "test/barechat/user_settings_sync_status_honest_test.dart",
+    "test/barechat/video_preview_error_surface_test.dart",
+    "tool/android_scenario/test_run_plan.py",
+    "tool/console/durability_kill_send.sh",
+    "tool/console/scenarios_run_20260929.txt",
+    "tool/dur_kill_send.dart",
+    "tool/dur_offline.dart",
+    "tool/dur_sender.dart",
+    "tool/login_bob_store.dart",
+    "tool/login_for_bob.dart",
+    "tool/login_fresh.dart",
+    "tool/release/history-clean-dryrun.sh",
+    "tool/scenarios/outbox_crash_once.sh",
+    "tool/showcase/showcase.json",
+    "tool/sw_audit.ps1",
+    "tool/tap_signin.dart",
+    "tool/test_backup_e2e.dart",
+    "tool/test_backup_min.dart",
+    "tool/test_backup_restore.dart",
+    "tool/test_cold_start.dart",
+    "tool/test_durability.dart",
+    "tool/test_restore_only.dart",
+    "tool/test_sigkill_send.dart",
+    "tools/sema-adopted-dirs.txt",
+    "flatpak/vendor/cargokit-tool-sources.json",
+    "lib/barechat/domain/core_error_kind.dart",
+    "lib/barechat/domain/room_json_keys.dart",
+    "lib/barechat/domain/startup_progress.dart",
+    "lib/barechat/ui/widgets/startup_progress_label.dart",
+    "scripts/l10n_unused_keys_allowlist.txt",
+    "scripts/check_generated.sh",
+    "scripts/smoke.sh",
+    "test/barechat/startup_progress_label_test.dart",
+    "test/barechat/sync_state_session_end_test.dart",
+    "tool/console/READONLY-VIEW.md"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Vendored Rust crates (native/vendor, unpacked from crates.io). The licence is
+# the one each crate's Cargo.toml declares; the copyright line is its authors
+# entry. VENDOR-PATCH.md is BareChat's own note and is overridden below.
+[[annotations]]
+path = [
+    "native/vendor/matrix-sdk-0.18.0/**",
+    "native/vendor/matrix-sdk-crypto-0.18.0/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Damir Jelić <poljar@termina.org.uk>"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "native/vendor/deadpool-sync-0.2.0/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Michael P. Jung <michael.jung@terreon.de>"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+# Local forks of Flutter plugins, licence per each package's own LICENSE file.
+[[annotations]]
+path = [
+    "third_party/flutter_onnxruntime/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2025 MASIC AI"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+    "third_party/receive_sharing_intent/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "receive_sharing_intent contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "native/vendor/*/VENDOR-PATCH.md",
+    "third_party/flutter_onnxruntime/PATCH.md",
+    "third_party/receive_sharing_intent/PATCH.md"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+
+[[annotations]]
+path = [
+    "docs/lib-rs-split-plan.md",
+    "native/barechat_core/ffi_surface.txt"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Binary archives vendored for the offline Flatpak build. Each keeps the
+# upstream licence found inside the archive (see flatpak/im.barechat.BareChat.yml).
+# Rust toolchain components: LICENSE-APACHE and LICENSE-MIT in the archive
+# (the toolchain also bundles third-party components listed in its
+# LICENSE-THIRD-PARTY, which travels inside the archives).
+[[annotations]]
+path = [
+    "flatpak/vendor/cargo-1.98.0-x86_64-unknown-linux-gnu.tar.xz",
+    "flatpak/vendor/rustc-1.98.0-x86_64-unknown-linux-gnu.tar.xz",
+    "flatpak/vendor/rust-std-1.98.0-x86_64-unknown-linux-gnu.tar.xz"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "The Rust Project Developers"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+# libsecret 0.20.5: COPYING in the tarball is the LGPL-2.1; source headers say
+# "version 2.1 of the licence or (at your option) any later version".
+[[annotations]]
+path = "flatpak/vendor/libsecret-0.20.5.tar.xz"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Red Hat Inc. and the libsecret contributors"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+# libwebrtc prebuilt for flutter_webrtc: the zip's own LICENSE is MIT (wrapper);
+# the WebRTC code it is built from is BSD-3-Clause upstream.
+[[annotations]]
+path = "flatpak/vendor/libwebrtc-linux-x64-release.zip"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2019 Hubei Jiezhiyun Technology Co., Ltd (flutter-webrtc libwebrtc prebuilt)", "The WebRTC project authors"]
+SPDX-License-Identifier = "MIT AND BSD-3-Clause"
+
+# ONNX Runtime 1.22.0 prebuilt: the tarball's LICENSE is the MIT licence.
+[[annotations]]
+path = "flatpak/vendor/onnxruntime-linux-x64-1.22.0.tgz"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-License-Identifier = "MIT"
+
+# super_native_extensions 0.9.1 precompiled library and its signature
+# (pub package licence: MIT, Superlist / Matej Knopp).
+[[annotations]]
+path = "flatpak/vendor/precompiled-e150673d77a4fd6654b60843c3cbb22d.tar.xz"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2022 Superlist, Matej Knopp and the contributors"
+SPDX-License-Identifier = "MIT"
