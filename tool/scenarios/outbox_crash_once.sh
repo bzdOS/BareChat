@@ -16,15 +16,24 @@ BIN="${BC_CONSOLE_BIN:-native/barechat_core/target/debug/bc_console}"
 [[ -x "$BIN" ]] || { echo "build first"; exit 2; }
 
 STAMP="$(date +%H%M%S)"
-SENDER="crash_${STAMP}_s"
-RECV="crash_${STAMP}_r"
-PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
-printf '%s\n' "TmpPass-${STAMP}-x" > "$PWFILE"
-PASS="@$PWFILE"   # console reads the password from this file; never on argv
-DEVICE="CRASH1"
+# Fixed existing account pair; this script never registers accounts (owner rule:
+# no new accounts on the stand). Per-run isolation: fresh room and fresh device id.
+: "${WL_USER_A:?WL_USER_A is not set: suffix of the existing account for side A (this script never registers)}"
+: "${WL_USER_B:?WL_USER_B is not set: suffix of the existing account for side B (this script never registers)}"
+export STAND_HOMESERVER="$BARECHAT_HS"
+[ -z "${WL_ACCOUNTS:-}" ] || export STAND_ACCOUNTS_FILE="$WL_ACCOUNTS"
+ACCOUNTS_CMD="${WL_ACCOUNTS_CMD:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/stand_accounts.sh}"
+SENDER="$("$ACCOUNTS_CMD" get "$WL_USER_A")" || { echo "cannot look up $WL_USER_A" >&2; exit 2; }
+RECV="$("$ACCOUNTS_CMD" get "$WL_USER_B")" || { echo "cannot look up $WL_USER_B" >&2; exit 2; }
+# Passwords go to 600 files and reach the console as @FILE; never argv, never printed.
+PWFILE="$(mktemp)"; PWFILE_B="$(mktemp)"; chmod 600 "$PWFILE" "$PWFILE_B"
+"$ACCOUNTS_CMD" get "$WL_USER_A" --password > "$PWFILE" || { echo "cannot read password of $WL_USER_A" >&2; exit 2; }
+"$ACCOUNTS_CMD" get "$WL_USER_B" --password > "$PWFILE_B" || { echo "cannot read password of $WL_USER_B" >&2; exit 2; }
+PASS="@$PWFILE"; PASSB="@$PWFILE_B"
+DEVICE="CRASH${STAMP}"
 BASE_DB="${TMPDIR:-/tmp}/bc_crash_${STAMP}"
 rm -rf "$BASE_DB"; mkdir -p "$BASE_DB"
-trap 'rm -rf "$BASE_DB"; rm -f "$PWFILE"' EXIT
+trap 'rm -rf "$BASE_DB"; rm -f "$PWFILE" "$PWFILE_B"' EXIT
 
 run_as() {
   local user="$1"; shift
@@ -53,17 +62,13 @@ except Exception:
 PY
 }
 
-# register
-run_as "$SENDER" register "$SENDER" "$PASS" --device-id "$DEVICE" >/dev/null 2>&1 || true
-run_as "$RECV" register "$RECV" "$PASS" --device-id "$DEVICE" >/dev/null 2>&1 || true
-
 # create room
 ROOM_JSON="$(run_as "$SENDER" create-room "$SENDER" "$PASS" --device-id "$DEVICE" "crash $STAMP")"
 ROOM_ID="$(echo "$ROOM_JSON" | json_get '["room_id"]')"
 SENDER_ID="$(run_as "$SENDER" login "$SENDER" "$PASS" --device-id "$DEVICE" | json_get '["session"]["user_id"]')"
-run_as "$RECV" login "$RECV" "$PASS" --device-id "$DEVICE" >/dev/null 2>&1
-run_as "$SENDER" invite "$SENDER" "$PASS" --device-id "$DEVICE" "$ROOM_ID" "@${RECV}:localhost" >/dev/null 2>&1
-run_as "$RECV" join "$RECV" "$PASS" --device-id "$DEVICE" "$ROOM_ID" >/dev/null 2>&1
+RECV_ID="$(run_as "$RECV" login "$RECV" "$PASSB" --device-id "$DEVICE" | json_get '["session"]["user_id"]')"
+run_as "$SENDER" invite "$SENDER" "$PASS" --device-id "$DEVICE" "$ROOM_ID" "$RECV_ID" >/dev/null 2>&1
+run_as "$RECV" join "$RECV" "$PASSB" --device-id "$DEVICE" "$ROOM_ID" >/dev/null 2>&1
 
 TEXT="crash-once marker $STAMP"
 
@@ -141,7 +146,7 @@ export BARECHAT_DB_PATH="${BASE_DB}/${RECV}"
 export BARECHAT_STORE_KEY="$(python3 -c "import hashlib, base64; print(base64.b64encode(hashlib.sha256(b'crash-$RECV').digest()[:32]).decode())")"
 SERVER_COUNT=0
 for _try in $(seq 1 30); do
-  SERVER_COUNT=$(env BARECHAT_HS="$BARECHAT_HS" "$BIN" timeline "$RECV" "$PASS" --device-id "$DEVICE" "$ROOM_ID" 50 2>/dev/null | python3 -c 'import json,sys; lines=[l for l in sys.stdin if l.strip().startswith("{")]; d=json.loads(lines[-1]) if lines else {}; print(sum(1 for e in d.get("events",[]) if e.get("body")=="'"$TEXT"'"))')
+  SERVER_COUNT=$(env BARECHAT_HS="$BARECHAT_HS" "$BIN" timeline "$RECV" "$PASSB" --device-id "$DEVICE" "$ROOM_ID" 50 2>/dev/null | python3 -c 'import json,sys; lines=[l for l in sys.stdin if l.strip().startswith("{")]; d=json.loads(lines[-1]) if lines else {}; print(sum(1 for e in d.get("events",[]) if e.get("body")=="'"$TEXT"'"))')
   [[ "$SERVER_COUNT" == "1" ]] && break
   sleep 2
 done

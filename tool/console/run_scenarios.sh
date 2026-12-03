@@ -29,12 +29,22 @@ if [[ ! -x "$BIN" ]]; then
 fi
 
 STAMP="$(date +%H%M%S)"
-USER="bc_console_${STAMP}"
-PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
-printf '%s\n' "TmpPass-$(date +%s)-x" > "$PWFILE"
-PASS="@$PWFILE"   # console reads the password from this file; never on argv
-trap 'rm -f "$PWFILE"' EXIT
-DEVICE="CONSOLE1"
+# Fixed existing account pair; this script never registers accounts (owner rule:
+# no new accounts on the stand). Per-run isolation: fresh room and fresh device id.
+: "${WL_USER_A:?WL_USER_A is not set: suffix of the existing account for side A (this script never registers)}"
+: "${WL_USER_B:?WL_USER_B is not set: suffix of the existing account for side B (this script never registers)}"
+export STAND_HOMESERVER="$BARECHAT_HS"
+[ -z "${WL_ACCOUNTS:-}" ] || export STAND_ACCOUNTS_FILE="$WL_ACCOUNTS"
+ACCOUNTS_CMD="${WL_ACCOUNTS_CMD:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/stand_accounts.sh}"
+USER="$("$ACCOUNTS_CMD" get "$WL_USER_A")" || { echo "cannot look up $WL_USER_A" >&2; exit 2; }
+USERB="$("$ACCOUNTS_CMD" get "$WL_USER_B")" || { echo "cannot look up $WL_USER_B" >&2; exit 2; }
+# Passwords go to 600 files and reach the console as @FILE; never argv, never printed.
+PWFILE="$(mktemp)"; PWFILE_B="$(mktemp)"; chmod 600 "$PWFILE" "$PWFILE_B"
+"$ACCOUNTS_CMD" get "$WL_USER_A" --password > "$PWFILE" || { echo "cannot read password of $WL_USER_A" >&2; exit 2; }
+"$ACCOUNTS_CMD" get "$WL_USER_B" --password > "$PWFILE_B" || { echo "cannot read password of $WL_USER_B" >&2; exit 2; }
+PASS="@$PWFILE"; PASSB="@$PWFILE_B"
+trap 'rm -f "$PWFILE" "$PWFILE_B"' EXIT
+DEVICE="CONSOLE${STAMP}"
 ROOM="console $STAMP"
 BASE_DB_DIR="${BARECHAT_BASE_DB_DIR:-/tmp/bc_console_stores}"
 rm -rf "$BASE_DB_DIR"
@@ -96,10 +106,6 @@ print(d'"$1"')'
 say "S0 versions: $BARECHAT_HS"
 run_as "$USER" versions
 
-say "S1 register $USER"
-run_as "$USER" register "$USER" "$PASS" --device-id "$DEVICE" || {
-  echo "register failed (user may exist) — continuing to login"; }
-
 say "S2 login $USER"
 run_as "$USER" login "$USER" "$PASS" --device-id "$DEVICE"
 
@@ -120,53 +126,49 @@ run_as "$USER" timeline "$USER" "$PASS" --device-id "$DEVICE" "$ROOM_ID" 10
 say "S7 e2ee-status"
 run_as "$USER" e2ee-status "$USER" "$PASS" --device-id "$DEVICE"
 
-say "S8 two-user receive (plain room): register $USER-b, create, invite, join, send, read"
-USERB="${USER}_b"
-run_as "$USERB" register "$USERB" "$PASS" --device-id "$DEVICE"
-BROOM_JSON="$(run_as "$USERB" create-room "$USERB" "$PASS" --device-id "$DEVICE" "plain $STAMP")"
+say "S8 two-user receive (plain room): fixed pair, create, invite, join, send, read"
+BROOM_JSON="$(run_as "$USERB" create-room "$USERB" "$PASSB" --device-id "$DEVICE" "plain $STAMP")"
 echo "$BROOM_JSON"
 BROOM_ID="$(echo "$BROOM_JSON" | json_get '["room_id"]')"
 USERA_JSON="$(run_as "$USER" login "$USER" "$PASS" --device-id "$DEVICE")"
 echo "$USERA_JSON"
 USERA_ID="$(echo "$USERA_JSON" | json_get "[\"session\"][\"user_id\"]")"
-run_as "$USERB" invite "$USERB" "$PASS" --device-id "$DEVICE" "$BROOM_ID" "$USERA_ID"
+run_as "$USERB" invite "$USERB" "$PASSB" --device-id "$DEVICE" "$BROOM_ID" "$USERA_ID"
 run_as "$USER" join "$USER" "$PASS" --device-id "$DEVICE" "$BROOM_ID"
 run_as "$USER" send "$USER" "$PASS" --device-id "$DEVICE" "$BROOM_ID" "ping from A $STAMP"
-run_as "$USERB" timeline "$USERB" "$PASS" --device-id "$DEVICE" "$BROOM_ID" 10
+run_as "$USERB" timeline "$USERB" "$PASSB" --device-id "$DEVICE" "$BROOM_ID" 10
 
 say "S9 two-user ENCRYPTED read: A creates --encrypt, B joins, A sends, B decrypts"
-USEREA="${USER}_ea"
-USEREB="${USER}_eb"
-run_as "$USEREA" register "$USEREA" "$PASS" --device-id "$DEVICE"
-run_as "$USEREB" register "$USEREB" "$PASS" --device-id "$DEVICE"
+USEREA="$USER"    # same fixed pair, fresh encrypted room
+USEREB="$USERB"
 EROOM_JSON="$(run_as "$USEREA" create-room "$USEREA" "$PASS" --device-id "$DEVICE" "secret $STAMP" --encrypt)"
 echo "$EROOM_JSON"
 EROOM_ID="$(echo "$EROOM_JSON" | json_get '["room_id"]')"
-EBA_JSON="$(run_as "$USEREB" login "$USEREB" "$PASS" --device-id "$DEVICE")"
+EBA_JSON="$(run_as "$USEREB" login "$USEREB" "$PASSB" --device-id "$DEVICE")"
 echo "$EBA_JSON"
 EBA_ID="$(echo "$EBA_JSON" | json_get "[\"session\"][\"user_id\"]")"
 run_as "$USEREA" invite "$USEREA" "$PASS" --device-id "$DEVICE" "$EROOM_ID" "$EBA_ID"
-run_as "$USEREB" join "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID"
+run_as "$USEREB" join "$USEREB" "$PASSB" --device-id "$DEVICE" "$EROOM_ID"
 say "S9a B sync (upload keys, learn room)"
-run_as "$USEREB" sync "$USEREB" "$PASS" --device-id "$DEVICE"
+run_as "$USEREB" sync "$USEREB" "$PASSB" --device-id "$DEVICE"
 say "S9b A sync (learn B joined)"
 run_as "$USEREA" sync "$USEREA" "$PASS" --device-id "$DEVICE"
 say "S9c A sends secret"
 run_as "$USEREA" send "$USEREA" "$PASS" --device-id "$DEVICE" "$EROOM_ID" "secret from A $STAMP"
 say "S9d B reads (expect decrypted body)"
-run_as "$USEREB" timeline "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID" 10
+run_as "$USEREB" timeline "$USEREB" "$PASSB" --device-id "$DEVICE" "$EROOM_ID" 10
 
 say "S10 E2EE key persistence across restart: A sends while B down, B restarts and decrypts new message"
 say "S10a A sends another secret while B is 'down' (no B process running)"
 run_as "$USEREA" send "$USEREA" "$PASS" --device-id "$DEVICE" "$EROOM_ID" "secret from A after B restart $STAMP"
 say "S10b B restarts (new process, same store) and syncs"
-run_as "$USEREB" sync "$USEREB" "$PASS" --device-id "$DEVICE"
+run_as "$USEREB" sync "$USEREB" "$PASSB" --device-id "$DEVICE"
 say "S10c B reads (expect decrypted body from store, no new key exchange)"
-run_as "$USEREB" timeline "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID" 10
+run_as "$USEREB" timeline "$USEREB" "$PASSB" --device-id "$DEVICE" "$EROOM_ID" 10
 
 cat <<EOF
 ---
-repeat: re-run this script (new user each run, STAMP-derived).
+repeat: re-run this script (fixed account pair; fresh room and device id each run).
 cleanup: none needed server-side (light traffic); local state: none (in-memory store).
 EOF
 

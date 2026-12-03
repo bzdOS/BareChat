@@ -39,6 +39,16 @@
 set -u
 set -o pipefail
 
+# Registration-then-first-sync needs a brand-new account. Owner rule: no new
+# accounts are ever registered on the stand, so this probe cannot run there.
+# It runs only against a throwaway homeserver, and only on explicit opt-in.
+if [ "${REG_SYNC_THROWAWAY_HS:-}" != 1 ]; then
+  echo "SKIP: repro-reg-sync-stall needs a brand-new account (registration then first sync)," >&2
+  echo "SKIP: which is never allowed on the stand. It needs a throwaway homeserver;" >&2
+  echo "SKIP: set REG_SYNC_THROWAWAY_HS=1 and point BARECHAT_HS at one to run it." >&2
+  exit 77
+fi
+
 : "${BARECHAT_HS:?set BARECHAT_HS, e.g. export BARECHAT_HS=http://127.0.0.1:PORT}"
 
 BIN="${1:-${BC_CONSOLE_BIN:-native/barechat_core/target/debug/bc_console}}"
@@ -57,7 +67,7 @@ USER="bc_reg_${STAMP}"
 PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
 printf '%s\n' "TmpPass-$(date +%s)-x" > "$PWFILE"
 PASS="@$PWFILE"   # console reads the password from this file; never on argv
-DEVICE="REGSYNC1"
+DEVICE="REGSYNC${STAMP}"
 STORE="${TMPDIR:-/var/tmp}/reg-sync-stores-${STAMP}"
 # Per-step budget. A step that outlives it is a stall, not slowness: the app
 # gives the same call no more than 30s (login.dart's register guard and the
