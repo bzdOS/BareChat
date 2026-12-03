@@ -1,0 +1,225 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+// ERRCODE_KIND_BEGIN
+/// Classifies a failure by the Matrix error code (or the word `timeout`) in its
+/// text, for the `"kind"` field of the `barechat_job_poll` and
+/// `barechat_sync_poll` error JSON. Names are the `error_kinds:` of
+/// ffi_spec.yaml (Dart: `CoreErrorKind`); `None` means "not classified" and
+/// Dart then reads the text. Rule for rule what `friendlyError`
+/// (lib/barechat/ui/utils.dart) matched before: error codes are case-sensitive,
+/// they win over `timeout`, and only the exact word `timeout` counts.
+pub(crate) fn errcode_kind(msg: &str) -> Option<&'static str> {
+    if msg.starts_with(POINTED_TO_PREFIX) {
+        return Some("discovered_homeserver_failed");
+    }
+    if http_5xx_status(msg).is_some() {
+        return Some("server_error");
+    }
+    if msg.contains("M_FORBIDDEN") {
+        return Some(if msg.to_lowercase().contains("wrong password") {
+            "wrong_password"
+        } else {
+            "forbidden"
+        });
+    }
+    if msg.contains("M_UNKNOWN_TOKEN") {
+        return Some("session_expired");
+    }
+    if msg.contains("M_UNRECOGNIZED") {
+        return Some("unrecognized");
+    }
+    if msg.contains("M_NOT_FOUND") {
+        return Some("not_found");
+    }
+    if msg.contains("M_LIMIT_EXCEEDED") {
+        return Some("limit_exceeded");
+    }
+    if msg.contains("M_USER_IN_USE") {
+        return Some("user_in_use");
+    }
+    if msg.contains("timeout") {
+        return Some("timeout");
+    }
+    None
+}
+
+#[cfg(test)]
+mod errcode_kind_tests {
+    use super::errcode_kind;
+
+    #[test]
+    fn each_errcode_has_its_kind() {
+        for (m, k) in [
+            ("M_UNKNOWN_TOKEN: Unknown token", "session_expired"),
+            ("M_UNRECOGNIZED: Unrecognized request", "unrecognized"),
+            ("M_NOT_FOUND: Room not found", "not_found"),
+            ("M_LIMIT_EXCEEDED: Too many requests", "limit_exceeded"),
+            ("M_USER_IN_USE: User ID already taken", "user_in_use"),
+        ] {
+            assert_eq!(errcode_kind(m), Some(k), "{m}");
+        }
+    }
+
+    #[test]
+    fn forbidden_is_wrong_password_only_when_the_text_says_so() {
+        assert_eq!(errcode_kind("M_FORBIDDEN: Wrong password"), Some("wrong_password"));
+        assert_eq!(errcode_kind("M_FORBIDDEN: You do not have permission"), Some("forbidden"));
+    }
+
+    #[test]
+    fn timeout_is_the_exact_word_and_errcodes_win() {
+        assert_eq!(errcode_kind("request timeout after 30s"), Some("timeout"));
+        // "timed out" was never matched by friendlyError; it stays unclassified
+        assert_eq!(errcode_kind("operation timed out"), None);
+        assert_eq!(errcode_kind("M_NOT_FOUND: gone (timeout)"), Some("not_found"));
+    }
+
+    #[test]
+    fn error_codes_are_case_sensitive_and_unknown_text_is_unclassified() {
+        assert_eq!(errcode_kind("m_forbidden"), None);
+        assert_eq!(errcode_kind("M_WEIRD: quorum loss"), None);
+    }
+}
+// ERRCODE_KIND_END
+
+/// The `{"error": ..., "kind"?: ...}` JSON of a job or sync poll failure,
+/// serde-encoded so quotes and backslashes in the text cannot break it.
+pub(crate) fn error_payload(e: &str) -> String {
+    let mut payload = serde_json::json!({"error": e});
+    if let Some(kind) = errcode_kind(e) {
+        payload["kind"] = serde_json::Value::from(kind);
+    }
+    payload.to_string()
+}
+
+#[cfg(test)]
+mod error_payload_tests {
+    use super::error_payload;
+
+    #[test]
+    fn error_payload_is_valid_json_with_the_kind_only_when_classified() {
+        let p: serde_json::Value =
+            serde_json::from_str(&error_payload("M_NOT_FOUND: a \"quoted\" \\ room")).unwrap();
+        assert_eq!(p["error"], "M_NOT_FOUND: a \"quoted\" \\ room");
+        assert_eq!(p["kind"], "not_found");
+        let q: serde_json::Value = serde_json::from_str(&error_payload("boom")).unwrap();
+        assert_eq!(q["error"], "boom");
+        assert!(q.get("kind").is_none());
+    }
+}
+
+/// Classifies a login/register failure for the `"kind"` field of the
+/// `barechat_auth_poll` error JSON. The names are the `error_kinds:` of
+/// ffi_spec.yaml (Dart: `CoreErrorKind`); `None` means "not classified", and
+/// Dart then falls back to reading the text. This is the one place that reads
+/// the SDK's error text for it; it mirrors what `loginErrorText`
+/// (lib/barechat/ui/utils.dart) matched before, rule for rule.
+pub(crate) fn auth_error_kind(msg: &str) -> Option<&'static str> {
+    let lower = msg.to_lowercase();
+    if lower.contains("m_forbidden") {
+        if lower.contains("wrong password") {
+            return Some("wrong_password");
+        }
+        if lower.contains("invalid password")
+            || lower.contains("invalid username or password")
+            || lower.contains("invalid credentials")
+        {
+            return Some("bad_credentials");
+        }
+        return Some("forbidden");
+    }
+    if lower.contains("m_unknown_token") {
+        return Some("session_expired");
+    }
+    if http_5xx_status(msg).is_some() {
+        return Some("server_error");
+    }
+    let timed_out = lower.contains("timeout") || lower.contains("timed out");
+    // A connect-phase timeout means the address never answered at all; the
+    // native bound's own "Timed out contacting the homeserver" is the other one.
+    let connect_phase = lower.contains("connect") && !lower.contains("contacting");
+    if timed_out && connect_phase {
+        return Some("unreachable");
+    }
+    if timed_out {
+        return Some("timeout");
+    }
+    if lower.contains("connection refused")
+        || lower.contains("connect error")
+        || lower.contains("dns error")
+        || lower.contains("network is unreachable")
+        || lower.contains("failed to lookup address")
+    {
+        return Some("unreachable");
+    }
+    None
+}
+
+#[cfg(test)]
+mod auth_error_kind_tests {
+    use super::auth_error_kind;
+
+    #[test]
+    fn wrong_password_is_named_only_when_the_text_says_so() {
+        assert_eq!(auth_error_kind("M_FORBIDDEN: Wrong password"), Some("wrong_password"));
+    }
+
+    #[test]
+    fn credential_refusals_blame_neither_user_nor_password() {
+        for m in [
+            "M_FORBIDDEN: Invalid username or password",
+            "M_FORBIDDEN: invalid password",
+            "M_FORBIDDEN: Invalid credentials",
+        ] {
+            assert_eq!(auth_error_kind(m), Some("bad_credentials"), "{m}");
+        }
+    }
+
+    #[test]
+    fn any_other_forbidden_is_plain_forbidden() {
+        assert_eq!(auth_error_kind("M_FORBIDDEN: Registration is disabled"), Some("forbidden"));
+    }
+
+    #[test]
+    fn unknown_token_is_session_expired() {
+        assert_eq!(auth_error_kind("M_UNKNOWN_TOKEN: Unknown token"), Some("session_expired"));
+    }
+
+    #[test]
+    fn the_native_bound_is_a_timeout_not_unreachable() {
+        // "contacting" is what keeps the word "connect" in it from reading as
+        // a connect-phase failure.
+        assert_eq!(
+            auth_error_kind("Timed out contacting the homeserver — check your connection and try again"),
+            Some("timeout")
+        );
+    }
+
+    #[test]
+    fn a_connect_phase_timeout_is_unreachable() {
+        assert_eq!(
+            auth_error_kind("error trying to connect: operation timed out"),
+            Some("unreachable")
+        );
+    }
+
+    #[test]
+    fn refused_and_dns_failures_are_unreachable() {
+        for m in [
+            "error sending request: Connection refused (os error 111)",
+            "error trying to connect: dns error: failed to lookup address information",
+            "Network is unreachable (os error 101)",
+        ] {
+            assert_eq!(auth_error_kind(m), Some("unreachable"), "{m}");
+        }
+    }
+
+    #[test]
+    fn an_unanticipated_error_is_not_classified() {
+        assert_eq!(auth_error_kind("M_WEIRD: quorum loss on node-7"), None);
+    }
+}

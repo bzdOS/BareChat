@@ -1,0 +1,686 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+/// Backup-download strategy for freshly-built clients: OneShot means a
+/// successful `recovery().recover()` (REQ-MISC-013) also downloads every
+/// historic room key from the server-side backup, not just the backup
+/// decryption key itself — otherwise restored messages stay undecryptable.
+/// Documented tradeoff (matrix-sdk's own doc comment on this, backups/mod.rs):
+/// this does not paginate and can be slow for accounts with very large
+/// encrypted history. Acceptable for BareChat's scale.
+pub fn encryption_settings() -> EncryptionSettings {
+    EncryptionSettings {
+        backup_download_strategy: BackupDownloadStrategy::OneShot,
+        ..Default::default()
+    }
+}
+
+/// How long a member's device list is trusted before a send re-queries it.
+/// The homeserver never delivers device_lists.changed (measured), so a new
+/// device of a member can only be found by asking. 60 s keeps the cost to at
+/// most one /keys/query per member per minute of sending, while a freshly
+/// signed-in device is picked up by the next send after a minute at worst.
+/// Upper bound for the whole per-send refresh (all members together).
+pub const RECIPIENT_REFRESH_BUDGET: Duration = Duration::from_secs(5);
+
+pub const RECIPIENT_QUERY_TTL: Duration = Duration::from_secs(60);
+
+/// Last live /keys/query per member (process-wide), used with
+/// `recipient_query_due`. Absent = never queried in this process.
+pub(crate) static RECIPIENT_LAST_QUERY: Mutex<Option<HashMap<String, std::time::Instant>>> = Mutex::new(None);
+
+/// Pure freshness decision: query when never queried or the last query is at
+/// least `ttl` old. `now` is injected so tests do not sleep.
+pub fn recipient_query_due(
+    last: Option<std::time::Instant>,
+    now: std::time::Instant,
+    ttl: Duration,
+) -> bool {
+    match last {
+        None => true,
+        Some(t) => now.saturating_duration_since(t) >= ttl,
+    }
+}
+
+/// Forget when `user_id` was last queried so the next encrypted send
+/// re-queries it (call after a membership event of that user).
+pub fn mark_recipient_stale(user_id: &str) {
+    if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
+        if let Some(m) = g.as_mut() {
+            m.remove(user_id);
+        }
+    }
+}
+
+/// REQ-E2EE-016 fix: closes the race that made `/keys/claim` never fire for
+/// a just-joined room member.
+///
+/// Root cause (confirmed live against a real homeserver with two independent
+/// processes, see `e2ee_rootcause_diagnostic` below): matrix-sdk-base's
+/// `share_room_key` picks recipients from the LOCAL state store's room
+/// membership (client.rs:1021, `RoomMemberships::JOIN`/`ACTIVE` depending on
+/// history visibility) — that part is always fresh, since it's populated by
+/// ordinary `/sync` processing. But matrix-sdk-crypto's DEVICE list for a
+/// member is only populated by a `/keys/query` round-trip, which is only
+/// EVER triggered by `OlmMachine::update_tracked_users` being called for
+/// that member, which itself only happens as a side effect of processing a
+/// `/sync` response that shows their membership as newly changed (see
+/// `matrix-sdk-base-0.18.0/src/response_processors/e2ee/tracked_users.rs`).
+/// If the sender's client already knew about the member (e.g. they were
+/// invited when the room was created, so `RoomMemberships::ACTIVE` already
+/// includes them) but never separately synced past the moment they actually
+/// JOINED and uploaded their own device keys, that member is never marked
+/// for tracking, `/keys/query` never fires, the device list for them stays
+/// empty, and `Room::preshare_room_key`'s own `client.claim_one_time_keys`
+/// call has zero devices to claim against — `share_room_key` logs "doesn't
+/// need to be shared with anyone" and marks the (undeliverable) session
+/// shared. No error anywhere; the send "succeeds". This is exactly the
+/// silent zero-recipient failure this project's two-party audit caught.
+///
+/// The fix: immediately before sending into an encrypted room, force a live
+/// `/keys/query` for each other member whose last successful live query in
+/// this process is older than `RECIPIENT_QUERY_TTL` (60 s) or missing, via
+/// the public `Encryption::request_user_identity` API (encryption/mod.rs:1252
+/// in matrix-sdk-0.18.0 — a genuine synchronous round-trip, not a queued
+/// background request). A member event for a user (`mark_recipient_stale`)
+/// drops that user's record so their next send re-queries at once.
+///
+/// WHY NOT RELY ON SYNC: the homeserver never delivers device_lists.changed
+/// (measured), so neither a peer re-minting its store under the same device
+/// id nor a member signing in on a NEW device is ever announced; asking is
+/// the only way to learn it. The TTL bounds the cost to at most one query
+/// per member per minute of sending (never per message). Once a new device
+/// is known, the next room-key share includes it with no session rotation:
+/// the SDK tracks share state per device and shares to every device still
+/// `NotShared` (matrix-sdk-crypto group_sessions/mod.rs).
+///
+/// The whole refresh is bounded by `RECIPIENT_REFRESH_BUDGET` so an offline
+/// or slow server cannot stall a send; on timeout or failure the send goes
+/// ahead with the devices already known and the failed member is retried on
+/// the next send (the record is stamped only on success).
+///
+/// A batched form (one `/keys/query` for all due members, via
+/// `OlmMachine::query_keys_for_users`) was considered and rejected: it needs
+/// `Encryption::olm_machine()`, which is `pub(crate)` in matrix-sdk-0.18.0,
+/// and the only public accessor is `_for_testing`. Per-member calls remain.
+///
+/// Verified live (two independent processes, two independent accounts,
+/// real disposable Synapse) both ways: reproduced the zero-`/keys/claim`,
+/// zero-decrypt failure with this call removed, and confirmed `/keys/claim`
+/// fires and the recipient decrypts real plaintext with it in place — see
+/// `native/barechat_core/examples/racefix_{alice,bob}.rs` and this file's
+/// own `e2ee_rootcause_diagnostic` test module.
+/// REQ-CHAT-064/065 regression, found and fixed by this pass's own
+/// verification rerun (not by inspection): this used to call
+/// `room.latest_encryption_state().await` first, which internally calls
+/// `Room::request_encryption_state` (the vendored matrix-sdk 0.18.0 crate,
+/// src/room/mod.rs) — that function does a REAL, AWAITED
+/// `GET /rooms/{id}/state/m.room.encryption` network round trip whenever the
+/// room's encryption state hasn't been explicitly marked "synced" yet (its
+/// own `is_unknown()` gate), which is true for any UNENCRYPTED room that has
+/// never had that specific state key requested — an ordinary full `/sync`
+/// response never sets that flag for a room with no `m.room.encryption`
+/// event at all (matrix-sdk-base-0.18.0's `RoomInfo::handle_state_event`
+/// only marks it synced when an encryption event IS present). Concretely:
+/// re-running `kill_mid_send_survives_and_is_recoverable` (REQ-CHAT-065's
+/// own regression test) after REQ-E2EE-016 added this call FAILED — the
+/// child process hung inside this network call (through the test's
+/// `StallProxy`, which never responds) before `RoomSendQueue::send_raw`/
+/// `send_attachment` ever got to durably persist anything, so a kill during
+/// that hang lost the message outright, exactly the defect REQ-CHAT-065
+/// fixed. Root-caused with `eprintln!` instrumentation bisecting each
+/// `.await` point in `barechat_send_message`/`barechat_send_media`, not
+/// guessed. Fixed by using the LOCAL-ONLY, synchronous
+/// `room.encryption_state()` (no network, ever) instead: an `Unknown` state
+/// degrades to "treat as not encrypted for this prefetch", which only
+/// skips this function's own best-effort device-freshness nudge for a room
+/// whose encryption state this client has never observed — it does not
+/// skip encryption itself (the send queue's own crypto machinery still runs
+/// at actual send time with whatever devices are known then), and it can
+/// never block the durable-write-before-network step that matters for
+/// REQ-CHAT-064/065. Re-verified: both `kill_mid_send_survives_and_is_
+/// recoverable` and this fix's own new `media_kill_mid_upload_survives_and_
+/// is_recoverable` pass after this change.
+pub async fn ensure_recipient_devices_fresh(room: &Room) {
+    let encrypted = room.encryption_state().is_encrypted();
+    if !encrypted {
+        return;
+    }
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
+    // Re-query each recipient whose last live query is older than
+    // RECIPIENT_QUERY_TTL (or never happened). The stand never delivers
+    // device_lists.changed (measured), so both a re-minted store under the
+    // same device id and a brand-new device of a member are only learnable
+    // by asking. Once a new device is known, the outbound session shares
+    // the room key with it on the next send without rotation: the SDK
+    // tracks the share state per device and shares to every device that is
+    // NotShared (matrix-sdk-crypto group_sessions/mod.rs).
+    let refresh = async {
+    let members = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default();
+    for member in members {
+        if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        let key = member.to_string();
+        let now = std::time::Instant::now();
+        let last = RECIPIENT_LAST_QUERY
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().and_then(|m| m.get(&key).copied()));
+        if !recipient_query_due(last, now, RECIPIENT_QUERY_TTL) {
+            continue;
+        }
+        // Best-effort: a failure must not block the send; stamp only on
+        // success so a failed query is retried on the next send.
+        if client.encryption().request_user_identity(&member).await.is_ok() {
+            if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
+                g.get_or_insert_with(HashMap::new).insert(key, std::time::Instant::now());
+            }
+        }
+    }
+    };
+    // Never stall a send on these queries; on timeout proceed with what is known.
+    let _ = tokio::time::timeout(RECIPIENT_REFRESH_BUDGET, refresh).await;
+}
+
+/// REQ-E2EE-003 (room-key_withheld_no_olm defect): keep THIS device's
+/// one-time-key pool refilled on homeservers that never volunteer the count.
+///
+/// Root cause this serves (measured, attempt trail in the hub task): the
+/// machine refills its pool only when it learns the server-side count is low,
+/// and its only intakes are the `/sync` `device_one_time_keys_count` field
+/// and a `/keys/upload` response. This project's stand returns
+/// `device_one_time_keys_count: {}` in `/sync` (measured 29.11) — and the
+/// spec does not require the field there at all — so after ~50 `/keys/claim`
+/// round-trips have drained the pool, the machine's stale-high
+/// `uploaded_key_count` never learns anything changed, generation stops, no
+/// upload is ever queued again, and every new Olm session attempt from other
+/// devices lands as `m.room_key.withheld` / `m.no_olm` ("one-time keys
+/// exhausted or absent"). All red E2EE runs since 23:20Z 28.11 are exactly
+/// this state.
+///
+/// The heal, per the accepted design, is client-side and best-effort (never
+/// blocks, never errors the caller):
+///
+/// 1. SPEC SOURCE: POST an empty-body `/keys/upload` — the spec REQUIRES the
+///    server to answer it with the current `one_time_key_counts`, and the
+///    empty body mutates nothing. A count that carries `signed_curve25519` is
+///    handed to the machine through the vendored matrix-sdk-crypto
+///    `OlmMachine::set_one_time_key_counts` (see that crate's
+///    VENDOR-PATCH.md); if the count is below the machine's own batch size it
+///    regenerates immediately, and the fresh keys go out through the ordinary
+///    `outgoing_requests()` path.
+/// 2. FALLBACK: a server that returns no `signed_curve25519` count there may
+///    still expose one in a `/keys/query` response field the spec does not
+///    define — same shape as the upload response's field. (Per the accepted
+///    design note; the exact field a non-compliant homeserver uses still
+///    needs one live check against that server — both plausible spellings are
+///    read, see `otk_count_via_keys_query`.)
+/// 3. LAST RESORT, measured: this project's OWN stand returns the
+///    `one_time_key_counts` FIELD but always as an EMPTY map — in the upload
+///    response AND in `/keys/query` (both measured 29.11 with a drained
+///    device). No usable count exists anywhere on such a server, so feeding
+///    `set_one_time_key_counts` is impossible; instead
+///    `OlmMachine::stage_one_time_key_batch` (same vendor patch) stages ONE
+///    batch of fresh keys without touching the machine's bookkeeping, so the
+///    pool leaves the dead state and grows by at most one batch per call.
+///    Throttled to one call per hour per device (per-process state): a
+///    compliant server never hits this path at all once it reports any real
+///    count, and a silent one sees bounded growth (≤1 batch/hour/device).
+///
+/// WHERE CALLED: after every successful sync round (both FFI sync paths) and
+/// after every `bc_console` sync round, which is "after login and before any
+/// encrypted send" in practice: the send path itself never polls (zero added
+/// send latency), because the sender's OWN pool is irrelevant to its own send
+/// — what the send needs is the RECIPIENTS' pools, which their clients
+/// refill on their own sync rounds. A staged/count-driven batch rides the
+/// very sync round that follows (the function runs a short extra sync itself
+/// only when a batch is actually pending, so the steady state costs exactly
+/// one small POST per sync round and nothing else).
+///
+/// RED CHECK (offline test, this file): `otk_pool_refills_from_server_count`
+/// asserts the dead state stays dead without this call and heals with it.
+/// Without the vendor patch the call compiles but the machine has no intake
+/// for an externally fetched count — to reproduce red, revert
+/// `native/vendor/matrix-sdk-crypto-0.18.0/src/machine/mod.rs` to the
+/// registry copy and early-return the body of this function (the test then
+/// fails at its "upload observed" assertion; that two-step flip is the
+/// documented red/green procedure).
+pub async fn refill_own_one_time_keys(client: &Client) {
+    // Scope the machine read-guard tightly: everything below awaits network
+    // I/O, and nothing in this function needs the machine while a sync runs
+    // (sync itself takes the machine through its own paths).
+    let must_flush = {
+        let guard = client.olm_machine().await;
+        let Some(machine) = guard.as_ref() else {
+            // Pre-first-sync: the machine (and its crypto store) does not
+            // exist yet, so there is no pool to refill and nothing to feed.
+            return;
+        };
+
+        // 1) Spec source. `Request::new()` is the all-empty upload: no
+        //    device keys, no one-time keys, no fallback keys.
+        let poll = match client
+            .send(ruma::api::client::keys::upload_keys::v3::Request::new())
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!("otk-refill: /keys/upload poll failed: {e}");
+                return;
+            }
+        };
+        let mut counts = poll.one_time_key_counts;
+        if !counts.contains_key(&ruma::OneTimeKeyAlgorithm::SignedCurve25519) {
+            // 2) Non-standard fallback: the same count via /keys/query.
+            if let Some(queried) = otk_count_via_keys_query(client).await {
+                counts = queried;
+            }
+        }
+        if let Some(map) = counts
+            .contains_key(&ruma::OneTimeKeyAlgorithm::SignedCurve25519)
+            .then_some(counts)
+        {
+            // A count below the machine's batch size makes it regenerate
+            // right away; the fresh keys then need to leave through an
+            // ordinary sync round. This function flushes itself (see
+            // `must_flush` below), because a one-shot `bc_console` process
+            // may not get another round.
+            feed_count_and_has_pending(machine, &map).await
+        } else {
+            // 3) Silent server (measured on this project's stand 29.11: the
+            //    `one_time_key_counts` field is present but EMPTY in both
+            //    the upload response and /keys/query). Stage one batch,
+            //    bounded by the per-device throttle; anything else would
+            //    falsify the machine's bookkeeping or grow the pool
+            //    unboundedly. The staged batch must leave with this same
+            //    call, so a flush is always required.
+            if !otk_force_stage_allowed(machine) {
+                return;
+            }
+            if let Err(e) = machine.stage_one_time_key_batch().await {
+                tracing::warn!("otk-refill: staging a one-time-key batch failed: {e}");
+                return;
+            }
+            true
+        }
+    };
+    if must_flush {
+        let _ = client
+            .sync_once(SyncSettings::default().timeout(Duration::from_secs(2)))
+            .await;
+    }
+}
+
+/// Feed the machine a count fetched out-of-band and report whether a
+/// one-time-key upload is now pending (i.e. the machine regenerated a batch
+/// because the count is below its own batch size).
+pub(crate) async fn feed_count_and_has_pending(
+    machine: &matrix_sdk_crypto::OlmMachine,
+    counts: &std::collections::BTreeMap<ruma::OneTimeKeyAlgorithm, ruma::UInt>,
+) -> bool {
+    if let Err(e) = machine.set_one_time_key_counts(counts).await {
+        tracing::warn!("otk-refill: feeding the fetched count failed: {e}");
+        return false;
+    }
+    machine
+        .outgoing_requests()
+        .await
+        .map(|reqs| {
+            reqs.iter().any(|r| matches!(
+                r.request(),
+                matrix_sdk_crypto::types::requests::AnyOutgoingRequest::KeysUpload(_)
+            ))
+        })
+        .unwrap_or(false)
+}
+
+/// Raw fallback reader for a NON-STANDARD one-time-key count field in a
+/// `/keys/query` response (the spec defines no such field). Reads the root
+/// `one_time_key_counts` — or the `device_one_time_key_counts` spelling some
+/// homeservers use, matching the `/sync` field name — and extracts the
+/// `signed_curve25519` entry. Anything else (missing field, empty map, unparsable
+/// number) is `None`: this server exposes no usable count, and the caller's
+/// last resort takes over. Plain reqwest + session token rather than a typed
+/// ruma request because a typed response would DROP the non-standard field
+/// during deserialization.
+pub(crate) async fn otk_count_via_keys_query(
+    client: &Client,
+) -> Option<std::collections::BTreeMap<ruma::OneTimeKeyAlgorithm, ruma::UInt>> {
+    let token = client.access_token()?;
+    let user = client.user_id()?;
+    let url = client.homeserver().join("_matrix/client/v3/keys/query").ok()?;
+    let http = reqwest::Client::builder().user_agent(USER_AGENT).build().ok()?;
+    let resp = http
+        .post(url)
+        .bearer_auth(token)
+        .json(&serde_json::json!({
+            "device_keys": { (user.to_string()): [] }
+        }))
+        .send()
+        .await
+        .ok()?;
+    let val: serde_json::Value = resp.json().await.ok()?;
+    let counts = val
+        .get("one_time_key_counts")
+        .or_else(|| val.get("device_one_time_key_counts"))?;
+    let n = counts.get("signed_curve25519")?.as_u64()?;
+    let mut out = std::collections::BTreeMap::new();
+    out.insert(
+        ruma::OneTimeKeyAlgorithm::SignedCurve25519,
+        ruma::UInt::try_from(n).ok()?,
+    );
+    Some(out)
+}
+
+/// Per-device, per-process throttle for the silent-server last resort:
+/// at most one staged batch per hour per device. In-process state only —
+/// each one-shot `bc_console` process starts fresh, which is exactly right:
+/// a console command MAY re-stage once (the pool heals within one command),
+/// while a long-lived app loop cannot grow the server pool faster than one
+/// batch per hour per device.
+pub(crate) static OTK_FORCE_LAST: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+pub(crate) const OTK_FORCE_MIN_INTERVAL: Duration = Duration::from_secs(3600);
+
+pub(crate) fn otk_force_stage_allowed(machine: &matrix_sdk_crypto::OlmMachine) -> bool {
+    let key = format!("{}@{}", machine.user_id(), machine.device_id());
+    let map = &*OTK_FORCE_LAST;
+    let mut guard = map.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    match guard.get(&key) {
+        Some(t) if t.elapsed() < OTK_FORCE_MIN_INTERVAL => false,
+        _ => {
+            guard.insert(key, std::time::Instant::now());
+            true
+        }
+    }
+}
+
+/// REQ-E2EE-021/024: outcome of checking, immediately after
+/// `ensure_recipient_devices_fresh` has refreshed any stale member's
+/// device list, whether an encrypted room's OTHER active members (anyone but
+/// the sender) have a single device to encrypt for.
+///
+/// This is the distinction the requirement is explicit about: a send that
+/// reaches zero *recipients* is a failure (nobody else can ever read it —
+/// exactly the silent-success bug REQ-E2EE-016 root-caused and REQ-E2EE-024
+/// catalogued two live ways to reach), but a room where the sender is
+/// genuinely the only active member (a private notes-to-self room, or a
+/// freshly-created room nobody has been invited to yet) has zero OTHER
+/// recipients by design and must never be reported as an error.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum RecipientDeviceCheck {
+    /// Not an encrypted room — nothing to check, never a failure.
+    NotEncrypted,
+    /// No other ACTIVE (joined or invited) member besides the sender.
+    /// Legitimate; never treated as an error.
+    NoOtherMembers,
+    /// At least one other active member has at least one known device —
+    /// the send has somewhere real to go.
+    HasRecipients,
+    /// At least one other active member exists, but the TOTAL known-device
+    /// count across all of them is zero: the message that follows would be
+    /// encrypted for nobody but the sender's own other devices, decryptable
+    /// by no one else in the room.
+    ZeroRecipients,
+}
+
+/// User-facing-adjacent (surfaced via the FFI error contract, see
+/// `send_text_message_checked`) marker string for the zero-recipients
+/// failure. Kept as a single named constant so the Dart-side
+/// `MessageQueuedException`-style narrowing this project favors (see
+/// `sendMessage`'s own doc comment in rust_sdk_backend.dart) has one exact
+/// string to match on, should a future pass want a distinct UI treatment
+/// instead of the generic failed-send state this fix already gets for free
+/// via `BCEventStatus.error` (chat_controller.dart's existing `catch (e)` in
+/// `sendText` already marks any non-`MessageQueuedException` failure this
+/// way — no new UI code needed for this to become visible).
+pub(crate) const ZERO_RECIPIENT_DEVICES_ERROR: &str =
+    "zero_recipient_devices: this message could not be shared with any other member's device in this room";
+
+/// Counts, for every ACTIVE member of `room` other than its own client, how
+/// many devices are known locally right now — meant to be called AFTER
+/// `ensure_recipient_devices_fresh(room)` has already queried
+/// every member whose device list was older than the freshness TTL, so a
+/// zero total here reflects the server's real answer, not merely a sync
+/// timing gap this same call could have closed.
+pub(crate) async fn check_recipient_devices(room: &Room) -> RecipientDeviceCheck {
+    if !room.encryption_state().is_encrypted() {
+        return RecipientDeviceCheck::NotEncrypted;
+    }
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
+    let members = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default();
+    let mut saw_other_member = false;
+    let mut total_devices: usize = 0;
+    for member in members {
+        if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        saw_other_member = true;
+        total_devices += client
+            .encryption()
+            .get_user_devices(&member)
+            .await
+            .map(|d| d.devices().count())
+            .unwrap_or(0);
+    }
+    if !saw_other_member {
+        RecipientDeviceCheck::NoOtherMembers
+    } else if total_devices == 0 {
+        RecipientDeviceCheck::ZeroRecipients
+    } else {
+        RecipientDeviceCheck::HasRecipients
+    }
+}
+
+/// REQ-E2EE-025 (send-side): parallel to `ZERO_RECIPIENT_DEVICES_ERROR`
+/// above, for the narrower case that requirement is specifically about — a
+/// device whose `device_keys` ARE published (so `check_recipient_devices`
+/// correctly counts it as a known recipient and the `ZeroRecipients` guard
+/// above never fires) but whose one-time keys are exhausted or absent, so
+/// `Room::preshare_room_key`'s own `client.claim_one_time_keys` call (this
+/// file's own doc comment on `ensure_recipient_devices_fresh` already traces
+/// this call chain) comes back empty for it. matrix-sdk does not error the
+/// send when this happens: the vendored matrix-sdk-crypto-0.18.0 crate's own
+/// `session_manager/group_sessions/mod.rs` turns a device it could not
+/// establish an Olm session for into `MaybeEncryptedRoomKey::MissingSession`,
+/// which becomes an `m.room_key.withheld` to-device message carrying the
+/// `m.no_olm` code instead of a failure — the outer send proceeds and
+/// resolves as ordinary success once the real (undecipherable-by-that-
+/// device) event lands. A device being KNOWN is not the same fact as a
+/// device being CLAIMABLE; this is the check that tells the two apart.
+pub(crate) const NO_OLM_WITHHELD_DEVICES_ERROR: &str =
+    "room_key_withheld_no_olm: the room key could not actually be delivered to any known recipient device (one-time keys exhausted or absent)";
+
+/// REQ-E2EE-025: every `(user, device)` pair `check_recipient_devices` would
+/// count as a known recipient for `room` right now — i.e. every device of
+/// every ACTIVE member other than the sender. Meant to be snapshotted
+/// immediately before a send so its `was_withheld_code_sent` flags (see
+/// `no_olm_withheld_flags`) can be diffed against the same list read again
+/// immediately after — see `all_known_devices_newly_went_no_olm`'s own doc
+/// comment for why a single post-send read alone is not enough.
+pub(crate) async fn known_recipient_devices(room: &Room) -> Vec<(OwnedUserId, ruma::OwnedDeviceId)> {
+    if !room.encryption_state().is_encrypted() {
+        return Vec::new();
+    }
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
+    let members = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for member in members {
+        if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        if let Ok(devices) = client.encryption().get_user_devices(&member).await {
+            for d in devices.devices() {
+                out.push((member.clone(), d.device_id().to_owned()));
+            }
+        }
+    }
+    out
+}
+
+/// REQ-E2EE-025: reads, for each `(user, device)` pair in `devices`, whether
+/// matrix-sdk-crypto's own `Device::was_withheld_code_sent` (identities/
+/// device.rs in the vendored matrix-sdk-crypto-0.18.0 crate — "Returns true
+/// if the `m.no_olm` withheld code was already sent to this device") is
+/// currently true. This is the one genuinely PUBLIC (non-`_for_testing`)
+/// matrix-sdk-crypto API that reveals a device was excluded from a room-key
+/// share for lack of a claimable one-time key: `is_withheld_to` in the
+/// vendored crate's `session_manager/group_sessions/mod.rs` gates
+/// specifically on this flag for the `NoOlm` withheld code and nothing
+/// else, so it can't be confused with an unrelated withheld reason (e.g. a
+/// locally blacklisted device — a deliberate exclusion, not this
+/// requirement's silent-failure case). A device this can't re-read (e.g. it
+/// vanished from the local store between calls) reads as `false` — the safe
+/// direction, since this function's only caller uses `true` to WITHHOLD an
+/// ordinary-success report, never the reverse.
+pub(crate) async fn no_olm_withheld_flags(room: &Room, devices: &[(OwnedUserId, ruma::OwnedDeviceId)]) -> Vec<bool> {
+    let client = room.client();
+    let mut out = Vec::with_capacity(devices.len());
+    for (user, device_id) in devices {
+        let withheld = client
+            .encryption()
+            .get_user_devices(user)
+            .await
+            .ok()
+            .and_then(|ud| ud.get(device_id))
+            .map(|d| d.was_withheld_code_sent())
+            .unwrap_or(false);
+        out.push(withheld);
+    }
+    out
+}
+
+/// REQ-E2EE-025: true only when EVERY device in the snapshot went from "no
+/// `m.no_olm` code sent yet" to "one has now been sent" as a direct,
+/// unambiguous effect of the send that just happened — i.e. the room key
+/// this send depended on reached literally nobody, despite
+/// `check_recipient_devices` (correctly, by its own definition) having
+/// counted every one of them as a known recipient beforehand.
+///
+/// Deliberately conservative in two ways, both chosen to keep this
+/// false-positive-free rather than complete — an incomplete-but-correct
+/// check is what this requirement asks for when the complete alternative
+/// needs matrix-sdk internals this crate cannot reach without vendoring the
+/// crate (see this requirement's own audit gap text):
+///   - `pre` empty (nothing to check, e.g. `NoOtherMembers`) => false, never
+///     blocks a send with no other members.
+///   - ANY device whose flag was ALREADY true BEFORE this send (a stale
+///     no_olm from some earlier message) makes the whole check `false` for
+///     THIS send: `was_withheld_code_sent` is a sticky latch that is never
+///     cleared even once a later claim succeeds (confirmed by reading the
+///     whole vendored crate for a reset call on it — there is none), so a
+///     post-send read alone cannot tell "still failing" apart from "fixed
+///     itself, but the flag never got cleared". Treating a stale flag as
+///     proof of THIS send's failure would itself be exactly the kind of
+///     false positive this project treats as seriously as a false negative
+///     — so this deliberately under-detects rather than risk that.
+pub(crate) fn all_known_devices_newly_went_no_olm(pre: &[bool], post: &[bool]) -> bool {
+    !pre.is_empty()
+        && pre.len() == post.len()
+        && pre.iter().zip(post.iter()).all(|(was_withheld, is_withheld)| !was_withheld && *is_withheld)
+}
+
+/// REQ-E2EE-026: the live, non-stale answer to "can a room key currently reach
+/// `(user, device_id)`" — does an Olm session for that device's Curve25519
+/// sender key currently exist in the crypto store?
+///
+/// This is the discriminator REQ-E2EE-025's sticky-latch diff cannot be: the
+/// latch (`Device::was_withheld_code_sent`, read by `no_olm_withheld_flags`)
+/// never resets, so a device that recovered (its one-time keys replenished and
+/// a session since established) still reads `true`, and a device that is
+/// STILL unreachable also reads `true` — the diff deliberately treats that as
+/// ambiguous rather than risk a false positive. Session existence separates
+/// the two cases without any staleness: a session exists if and only if a room
+/// key can actually be encrypted to this device right now.
+///
+/// Reached through the vendored matrix-sdk(-crypto) 0.18.0 crates' two-word
+/// pub patch (see native/vendor/*/VENDOR-PATCH.md): `Encryption::olm_machine`
+/// (matrix-sdk) and `Store::get_sessions` (matrix-sdk-crypto) are `pub` for
+/// exactly this read. `get_sessions` is a pure store read — no network, no
+/// side effects, no one-time-key consumption.
+///
+/// Reads `false` (the safe direction, same convention as
+/// `no_olm_withheld_flags`) whenever the fact cannot be established: the
+/// device vanished from the local store, publishes no Curve25519 key, the
+/// OlmMachine is absent, or the store read itself fails. Callers use `false`
+/// only to WITHHOLD an ordinary-success report, never the reverse.
+pub(crate) async fn olm_session_exists(
+    room: &Room,
+    user: &OwnedUserId,
+    device_id: &ruma::OwnedDeviceId,
+) -> bool {
+    let client = room.client();
+    let Some(device) = client
+        .encryption()
+        .get_user_devices(user)
+        .await
+        .ok()
+        .and_then(|ud| ud.get(device_id))
+    else {
+        return false;
+    };
+    let Some(sender_key) = device.curve25519_key() else {
+        return false;
+    };
+    let olm_guard = client.olm_machine().await;
+    let Some(olm) = olm_guard.as_ref() else {
+        return false;
+    };
+    match olm.store().get_sessions(&sender_key.to_base64()).await {
+        Ok(Some(sessions)) => !sessions.lock().await.is_empty(),
+        _ => false,
+    }
+}
+
+/// REQ-E2EE-026: the send-time decision, split out as a pure function of the
+/// per-device booleans so it can be falsified without a homeserver — the same
+/// reason `all_known_devices_newly_went_no_olm` is a pure function. Both
+/// vectors are parallel over the SAME `known_recipient_devices` snapshot
+/// (`withheld` = the pre-send `m.no_olm` latch read by `no_olm_withheld_flags`,
+/// `has_session` = `olm_session_exists`), which is what makes an index-wise
+/// pairing sound.
+///
+/// `true` = withhold the ordinary-success report for this send: some known
+/// recipient device carries the sticky no-olm latch AND has no Olm session,
+/// so this send's room key demonstrably reached nobody on that device. The
+/// latch is what scopes the check to devices that have already withheld a key
+/// at least once; without it, a device that simply has no session yet (a
+/// brand-new device whose first room key has not been claimed, or one this
+/// client has never spoken to) would be reported as a failure, which would be
+/// a false positive on an ordinary successful send.
+///
+/// Deliberately `false` (ordinary success) in every ambiguous case, matching
+/// `all_known_devices_newly_went_no_olm`'s direction:
+///   - empty `withheld` (nothing to check) => false;
+///   - length mismatch (the vectors cannot be trusted to pair up) => false;
+///   - a latched device that DOES have a session => false — it recovered, and
+///     flagging it is exactly the false positive this requirement exists to
+///     avoid.
+pub(crate) fn withheld_device_without_olm_session(withheld: &[bool], has_session: &[bool]) -> bool {
+    !withheld.is_empty()
+        && withheld.len() == has_session.len()
+        && withheld
+            .iter()
+            .zip(has_session.iter())
+            .any(|(was_withheld, session)| *was_withheld && !*session)
+}

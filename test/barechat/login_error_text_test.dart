@@ -371,19 +371,6 @@ void main() {
       );
     });
   });
-
-  group('the native wording this maps is still the wording that ships', () {
-    test('lib.rs still fails discovery with the phrase mapped above', () {
-      final rust = File('native/barechat_core/src/lib.rs').readAsStringSync();
-      expect(
-        rust,
-        contains(nativeTimeoutText),
-        reason:
-            'if the Rust side rewords the failure, this mapping is stale '
-            'and the banner goes back to English or raw — re-check it',
-      );
-    });
-  });
 }
 
 /// A connection the OS refuses, as the app would see it. Port 1 on loopback

@@ -70,7 +70,7 @@ def annotations_for(req_id):
     """How many `covers: <REQ-ID>` annotations actually exist in the tree."""
     n = 0
     for pattern in ('test/**/*.dart', 'integration_test/**/*.dart',
-                    'native/barechat_core/src/lib.rs', 'tool/*.dart'):
+                    'native/barechat_core/src/*.rs', 'tool/*.dart'):
         for path in glob.glob(pattern, recursive=True):
             try:
                 src = open(path, encoding='utf-8', errors='ignore').read()

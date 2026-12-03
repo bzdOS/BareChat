@@ -1,0 +1,939 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+/// Listen to the SDK's own decryption reports and queue every event the
+/// redecryptor resolved, so a reaction (or message) that arrived undecrypted
+/// is delivered to Dart once its key shows up. /sync never repeats such an
+/// event, so `new_events` built from the response alone would miss it.
+pub(crate) fn spawn_redecrypt_listener(bc: &mut BareChatClient, client: Client) {
+    if let Some(task) = bc.redecrypt_task.take() { task.abort(); }
+    let buf = bc.redecrypted.clone();
+    bc.redecrypt_task = Some(bc.rt.spawn(async move {
+        use futures_util::StreamExt;
+        // the stream borrows the EventCache handle, so subscribe inside the task
+        let event_cache = client.event_cache();
+        let mut reports = Box::pin(event_cache.subscribe_to_decryption_reports());
+        while let Some(report) = reports.next().await {
+            let Ok(matrix_sdk::event_cache::RedecryptorReport::ResolvedUtds { room_id, events }) = report else { continue };
+            let Some(room) = client.get_room(&room_id) else { continue };
+            let Ok((cache, _h)) = room.event_cache().await else { continue };
+            for event_id in events {
+                if let Ok(Some(ev)) = cache.find_event(&event_id).await {
+                    if let Some(j) = timeline_event_to_json(&ev) {
+                        if let Ok(mut b) = buf.lock() { b.push((room_id.to_string(), j)); }
+                    }
+                }
+            }
+        }
+    }));
+}
+
+/// Append queued redecrypted events for `room_id` to a room's `new_events`.
+pub(crate) fn drain_redecrypted(buf: &Mutex<Vec<(String, serde_json::Value)>>, room_id: &str, out: &mut Vec<serde_json::Value>) {
+    if let Ok(mut b) = buf.lock() {
+        let (mine, rest): (Vec<_>, Vec<_>) = b.drain(..).partition(|(r, _)| r == room_id);
+        *b = rest;
+        out.extend(mine.into_iter().map(|(_, j)| j));
+    }
+}
+
+// ──────────────── sync ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync(
+    handle: *mut BareChatClient,
+    since: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let s = if since.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, since).to_owned()) };
+
+    if bc.redecrypt_task.is_none() {
+        if let Some(c) = bc.client.clone() { spawn_redecrypt_listener(bc, c); }
+    }
+    let redecrypted = bc.redecrypted.clone();
+    match &bc.client {
+        Some(client) => bc.rt.block_on(async {
+                // SyncSettings::default() long-polls for 30s when there's
+                // nothing new (matrix-sdk-0.18.0's DEFAULT_SYNC_TIMEOUT) — the
+                // right choice for the continuous background loop
+                // (barechat_sync_start), which is meant to sit in its own
+                // task and wait efficiently. This function is the OTHER
+                // sync primitive: a raw one-shot call with no production
+                // call site (only test/tool scripts use it, in tight
+                // poll-and-retry loops — see tool/e2e_server_check.dart).
+                // Long-polling here means every "nothing new yet" iteration
+                // of such a loop costs a real 30s, turning a 20-iteration
+                // retry into up to 10 minutes. A short timeout keeps the
+                // one-shot/poll-loop semantics this function's callers
+                // actually rely on, without touching the continuous loop.
+                let settings = match &s {
+                    Some(token) => SyncSettings::default().token(token.clone())
+                        .timeout(Duration::from_secs(2)),
+                    None => SyncSettings::default().timeout(Duration::from_secs(2)),
+                };
+                let response = client.sync_once(settings).await;
+                match response {
+                    Ok(resp) => {
+                        // REQ-E2EE-003: every successful sync round is a chance
+                        // to keep the one-time-key pool refilled (see the
+                        // function's own doc comment for why the send path
+                        // cannot do this instead).
+                        refill_own_one_time_keys(client).await;
+                        let next_batch = resp.next_batch.clone();
+                        let mut rooms = Vec::new();
+                        for (room_id, update) in &resp.rooms.joined {
+                            if let Some(room) = client.get_room(room_id) {
+                let mut room_json = room_to_json_async(&client, &room).await;
+                                room_json["membership"] = serde_json::json!("join");
+                                if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
+                                room_json["is_encrypted"] = serde_json::json!(flag);
+                            }
+                            let typing_ids = typing_user_ids_excluding_self(
+                                update.ephemeral.iter().filter_map(|raw| raw.deserialize_as::<serde_json::Value>().ok()),
+                                client.user_id().map(|u| u.as_str()),
+                            );
+                            room_json["typing_user_ids"] = serde_json::json!(typing_ids);
+                            let mut new_events_json: Vec<serde_json::Value> =
+                                update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
+                            drain_redecrypted(&redecrypted, room_id.as_str(), &mut new_events_json);
+                            room_json["new_events"] = serde_json::json!(new_events_json);
+
+                            // REQ-CHAT-001: update latest_event from the sync
+                            // timeline delta. room_to_json()'s latest_event comes
+                            // from matrix-sdk's room.latest_event() cache (which
+                            // is lazy/empty until listen_to_room seeds it), NOT
+                            // from this tick's actual timeline events — so a fresh
+                            // single-shot sync (barechat_sync) leaves every room's
+                            // preview showing "Say hi! No messages yet" even though
+                            // the timeline delta carried real messages. Use the
+                            // last timeline event whenever it's at least as fresh
+                            // as whatever room_to_json already supplied.
+                            // UNREAD-COUNT FIX: matrix-sdk returns 0
+                            // unread when no read receipt is present. Fall back to
+                            // counting this tick's timeline events from others.
+                            // The fallback runs BEFORE the merge so the store sees the
+                            // post-fallback raw value (see finish_unread).
+                            let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
+                            finish_unread(&bc.unread, room_id.as_str(), &mut room_json, &new_events_json, &self_id, true);
+
+                            if let Some(last) = preview_event_from_delta(&new_events_json) {
+                                let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
+                                let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
+                                if last_ts >= existing_ts {
+                                    room_json["latest_event"] = preview_event_value(&last);
+                                    room_json["latest_event_time"] = serde_json::json!(last_ts);
+                                }
+                            }
+                            // The server says "this timeline is a tail, the rest
+                            // starts at prev_batch" — and that pair was being
+                            // dropped here, so the Dart side could never tell a
+                            // capped sync from a complete one and the room
+                            // showed the tail as if it were the whole history.
+                            // matrix-sdk already parsed both off the sync
+                            // response; they just never left this function.
+                            room_json["limited"] = serde_json::json!(update.timeline.limited);
+                            room_json["prev_batch"] = match &update.timeline.prev_batch {
+                                Some(token) => serde_json::json!(token),
+                                None => serde_json::Value::Null,
+                            };
+                            rooms.push(room_json);
+                        }
+                    }
+
+                    for (room_id, _update) in &resp.rooms.invited {
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("invite");
+                            rooms.push(room_json);
+                        }
+                    }
+
+                    for (room_id, _update) in &resp.rooms.left {
+                        evict_unread(&bc.unread, room_id.as_str());
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("leave");
+                            rooms.push(room_json);
+                        }
+                    }
+
+                    flush_outbox(bc, &client).await;
+                    to_c_string(&serde_json::json!({
+                        "next_batch": next_batch,
+                        "rooms": rooms,
+                    }).to_string())
+                }
+                Err(e) => to_c_string(&format!(r#"{{"error":"{}"}}"#, e)),
+            }}),
+        None => to_c_string(r#"{"error":"not logged in"}"#),
+    }
+}
+
+// ──────────────── background sync loop ────────────────
+
+/// Server-side long-poll timeout of the background sync loop. Set explicitly
+/// (it equals matrix-sdk's default) because the loop no longer sleeps after a
+/// successful response: this timeout is what keeps it from spinning.
+pub(crate) const SYNC_LONG_POLL: Duration = Duration::from_secs(30);
+
+// START_SYNC_ROUND_BUDGET
+/// purpose: Wallclock ceiling for ONE background sync round, long-poll
+///   included. matrix-sdk's own timeout inside `sync_once` only bounds the
+///   server's hold on an OPEN request; on a blackholed route (wifi dropped
+///   mid-round) no response ever arrives, nothing inside the SDK fires, and
+///   an unbounded round holds the loop past any recovery window the offline
+///   banner implies. A round that trips the budget is reported like any
+///   other failed round (offline state, backoff).
+/// input: none
+/// output: none
+/// sideEffects: none
+// END_SYNC_ROUND_BUDGET
+pub(crate) const SYNC_ROUND_BUDGET: Duration = Duration::from_secs(60);
+
+// START_SYNC_PROBE_TIMINGS
+/// purpose: Cadence and per-attempt connect timeout of the reachability
+///   probe that cuts the backoff sleep. Two seconds each: a probe cycle
+///   never delays resuming past the backoff delay itself, and a route that
+///   came back is found within one probe cycle.
+/// input: none
+/// output: none
+/// sideEffects: none
+// END_SYNC_PROBE_TIMINGS
+pub(crate) const SYNC_PROBE_INTERVAL: Duration = Duration::from_secs(2);
+pub(crate) const SYNC_PROBE_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Timeline events per room asked for by the first (token-less) sync. One is
+/// enough for the list preview (the latest event); the rest is back-paginated.
+pub(crate) const FIRST_SYNC_TIMELINE_LIMIT: u32 = 1;
+
+/// Filter for the first sync only: small per-room timeline and lazy-loaded
+/// members, so an account with many rooms is not returned whole.
+pub(crate) fn first_sync_filter() -> matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter {
+    use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions, RoomEventFilter, RoomFilter};
+    use matrix_sdk::ruma::UInt;
+    let mut timeline = RoomEventFilter::default();
+    timeline.limit = Some(UInt::from(FIRST_SYNC_TIMELINE_LIMIT));
+    timeline.lazy_load_options = LazyLoadOptions::Enabled { include_redundant_members: false };
+    let mut state = RoomEventFilter::default();
+    state.lazy_load_options = LazyLoadOptions::Enabled { include_redundant_members: false };
+    let mut room = RoomFilter::default();
+    room.timeline = timeline;
+    room.state = state;
+    let mut def = FilterDefinition::default();
+    def.room = room;
+    def.into()
+}
+
+/// Settings for one sync tick: a token continues as before; no token is the
+/// first sync and carries `first_sync_filter()`.
+pub(crate) fn sync_settings_for(token: Option<&str>) -> SyncSettings {
+    let base = SyncSettings::default().timeout(SYNC_LONG_POLL);
+    match (token, sync_filter_for(token)) {
+        (Some(t), _) => base.token(t.to_owned()),
+        (None, Some(f)) => base.filter(f),
+        (None, None) => base,
+    }
+}
+
+/// The filter a sync tick carries: only the first (token-less) one.
+pub(crate) fn sync_filter_for(token: Option<&str>) -> Option<matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter> {
+    if token.is_none() { Some(first_sync_filter()) } else { None }
+}
+
+// START_SYNC_BACKOFF_SCHEDULE
+/// purpose: The sync loop's failure backoff in one testable place: the
+///   schedule 5s → 10s → 20s → 40s → 60s, then 60s forever. The loop starts
+///   each round at 5s and doubles here after every failed round; a success
+///   resets to 5s at the next round's start.
+/// input: current: Duration - the delay the just-failed round slept with.
+/// output: Duration - the delay for the next failure round.
+/// sideEffects: none
+// END_SYNC_BACKOFF_SCHEDULE
+pub(crate) fn next_backoff_delay(current: Duration) -> Duration {
+    match current.as_secs() {
+        d if d < 60 => Duration::from_secs((d * 2).min(60)),
+        _ => Duration::from_secs(60),
+    }
+}
+
+// START_SYNC_BACKOFF_NUDGE
+/// purpose: Sleep one backoff step, but wake early the moment the homeserver
+///   accepts a TCP connection again. Android restores package networking
+///   without telling the app, and the loop used to wait out the whole
+///   backoff (up to 60s) even after connectivity returned — the peer's
+///   offline message then arrives only after that sleep, past the recovery
+///   window. A TCP connect to the homeserver is the cheapest signal that
+///   the route is back; re-resolving the host on every probe follows a
+///   network switch to a new address. Without a probe target the wait is a
+///   plain sleep. A true return only NUDGES — the next round still has to
+///   succeed for the loop to believe it is online.
+/// input: delay: Duration - the backoff step to sleep.
+///   target: &Option<(String, u16)> - homeserver host and port to probe.
+/// output: bool - true when a successful probe cut the sleep short.
+/// sideEffects: outbound TCP connections to the homeserver, one per probe.
+// END_SYNC_BACKOFF_NUDGE
+pub(crate) async fn wait_backoff_with_reachability_probe(
+    delay: Duration,
+    target: &Option<(String, u16)>,
+    probe_down: &mut bool,
+) -> bool {
+    let Some((host, port)) = target else {
+        tokio::time::sleep(delay).await;
+        return false;
+    };
+    let deadline = tokio::time::Instant::now() + delay;
+    loop {
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return false;
+        }
+        // One probe per cycle, then a sleep of at least the probe interval:
+        // the loop can never spin, whatever the probe answers.
+        let probe = tokio::time::timeout(
+            SYNC_PROBE_CONNECT_TIMEOUT,
+            tokio::net::TcpStream::connect((host.as_str(), *port)),
+        )
+        .await;
+        if matches!(probe, Ok(Ok(_))) {
+            if *probe_down {
+                // Unreachable -> reachable transition: the route came back.
+                *probe_down = false;
+                return true;
+            }
+        } else {
+            *probe_down = true;
+        }
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return false;
+        }
+        tokio::time::sleep(SYNC_PROBE_INTERVAL.min(deadline - now)).await;
+    }
+}
+
+// START_SYNC_FAILED_ROUND_WAIT
+/// purpose: The one wait a failed sync round performs. A round the server
+///   answered with any HTTP status (matrix error or a proxy's 502 html)
+///   proves the route is alive: plain sleep, no probe. Only a round with
+///   no answer at all may be cut short, and only by an unreachable ->
+///   reachable probe transition.
+/// input: delay, probe target, whether the server answered, probe state.
+/// output: bool - true when the probe cut the sleep short.
+/// sideEffects: outbound TCP probes only when the server did not answer.
+// END_SYNC_FAILED_ROUND_WAIT
+/// Test-only record, per homeserver port, of (backoff waits entered, failed
+/// rounds that justify one), so a test can prove a successful round never
+/// entered the backoff wait.
+#[cfg(test)]
+pub(crate) static BACKOFF_WAITS: std::sync::Mutex<std::collections::BTreeMap<u16, (u32, u32)>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub(crate) async fn failed_round_wait(
+    delay: Duration,
+    target: &Option<(String, u16)>,
+    server_answered: bool,
+    probe_down: &mut bool,
+) -> bool {
+    #[cfg(test)]
+    if let Some((_, port)) = target {
+        BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).0 += 1;
+    }
+    if server_answered {
+        tokio::time::sleep(delay).await;
+        return false;
+    }
+    wait_backoff_with_reachability_probe(delay, target, probe_down).await
+}
+
+// START_CRYPTO_FLUSHER
+/// purpose: Sends the pending outgoing E2EE requests (device keys, one-time
+///   keys, key queries, key backup) from a background task so a sync round
+///   never waits for them. `Client::sync_once` awaits those requests before
+///   and after the `/sync` call, each with its own request timeout, which on
+///   a slow route held an already-processed room list behind crypto round
+///   trips. matrix-sdk's own sliding sync sends them concurrently for the
+///   same reason.
+/// input: the client.
+/// output: none; `kick` returns at once.
+/// sideEffects: at most one flush task runs at a time; a kick that arrives
+///   while it runs makes it go around once more, so a request produced during
+///   a flush is never left waiting for the next round. Dropping the value
+///   aborts a running flush.
+// END_CRYPTO_FLUSHER
+pub(crate) struct CryptoFlusher {
+    pub(crate) client: Client,
+    pub(crate) running: Arc<AtomicBool>,
+    pub(crate) rerun: Arc<AtomicBool>,
+    pub(crate) handle: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+impl CryptoFlusher {
+    pub(crate) fn new(client: Client) -> Self {
+        Self {
+            client,
+            running: Arc::new(AtomicBool::new(false)),
+            rerun: Arc::new(AtomicBool::new(false)),
+            handle: Mutex::new(None),
+        }
+    }
+
+    pub(crate) fn kick(&self) {
+        self.rerun.store(true, Ordering::SeqCst);
+        if self.running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let client = self.client.clone();
+        let running = self.running.clone();
+        let rerun = self.rerun.clone();
+        let task = tokio::spawn(async move {
+            loop {
+                rerun.store(false, Ordering::SeqCst);
+                if let Err(e) = client.send_outgoing_requests().await {
+                    tracing::warn!("crypto-flush: outgoing E2EE requests failed: {e}");
+                }
+                if rerun.load(Ordering::SeqCst) {
+                    continue;
+                }
+                running.store(false, Ordering::SeqCst);
+                // A kick between the check above and the store saw
+                // `running` and returned: take the flag back and go again.
+                if rerun.load(Ordering::SeqCst)
+                    && running
+                        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                        .is_ok()
+                {
+                    continue;
+                }
+                break;
+            }
+        });
+        *self.handle.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
+    }
+}
+
+impl Drop for CryptoFlusher {
+    fn drop(&mut self) {
+        if let Some(task) = self.handle.lock().unwrap_or_else(|p| p.into_inner()).take() {
+            task.abort();
+        }
+    }
+}
+
+/// Start (or restart) the background sync loop. Non-blocking — returns
+/// immediately; results are polled via barechat_sync_poll.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const c_char) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => { set_err(bc, "not logged in"); return -1 } };
+    let since_opt = if since.is_null() || ffi_core::cstr_arg!(bc, since).is_empty() {
+        None
+    } else {
+        Some(ffi_core::cstr_arg!(bc, since).to_owned())
+    };
+    let state = bc.sync.clone();
+    let session_ended = bc.session_ended.clone();
+    spawn_redecrypt_listener(bc, client.clone());
+    let redecrypted = bc.redecrypted.clone();
+    let unread = bc.unread.clone();
+    if let Some(task) = bc.sync_task.take() { task.abort(); }
+    let task = bc.rt.spawn(async move {
+        // REQ-PUSH-008: `Client::latest_events()`'s `listen_to_room` below only
+        // ever gets fed real data if the `EventCache` is actually subscribed to
+        // sync responses first — matrix-sdk's own doc comment: "Starts
+        // subscribing the EventCache to sync responses, if not done before."
+        // Nothing in this app ever called this before this fix, so
+        // `Room::latest_event()` (and therefore every notification this app
+        // shows, for every account) silently never had real data to compute
+        // from. Idempotent/cheap to call every time sync (re)starts (e.g. on
+        // an account switch, which spawns a fresh sync task on the SAME
+        // client) — matrix-sdk's own doc comment guarantees a no-op if
+        // already subscribed.
+        let _ = client.event_cache().subscribe();
+        // REQ-CHAT-064: reachability probe target for the backoff nudge in
+        // the failure path below. Computed once per sync (re)start; a None
+        // target (no usable host/port) degrades the wait to a plain sleep.
+        let homeserver = client.homeserver().clone();
+        let probe_target = homeserver.host_str().and_then(|host| {
+            homeserver
+                .port_or_known_default()
+                .map(|port| (host.to_owned(), port))
+        });
+        let mut next = since_opt;
+        // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
+        let mut delay = Duration::from_secs(5);
+        let mut probe_down = false;
+        let crypto_flusher = CryptoFlusher::new(client.clone());
+        let mut round_no: u64 = 0;
+        loop {
+            let settings = sync_settings_for(next.as_deref());
+            let round_started = std::time::Instant::now();
+            let first_round = round_no == 0;
+            round_no += 1;
+            tracing::info!(
+                "sync round start first={first_round} round={round_no} token={}",
+                if next.is_some() { "some" } else { "none" }
+            );
+            // Requests left over from before this round (a fresh login's
+            // device keys, a closed client) go out beside the round, not
+            // before it.
+            crypto_flusher.kick();
+            // Hard wallclock bound on one round: the long-poll timeout inside
+            // sync_once only fires while the connection stays OPEN — on a
+            // blackholed route nothing ever answers, and without this bound a
+            // single dead round holds the loop past any recovery window.
+            startup_progress_update(|p| p.sync_round_started());
+            let resp =
+                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
+            // START_SYNC_BACKOFF_PROBE_GATE
+            // purpose: Whether the round's backoff wait may be cut short by
+            //   the reachability probe. Only a round the server never
+            //   answered (connect/timeout/reset, blackholed round) may be
+            //   nudged — REQ-CHAT-064 is about a route that came back. A
+            //   round the server DID answer with a status error (4xx/5xx)
+            //   proves the route is already up: probing a live server every
+            //   probe cycle would hammer it and skip the backoff the
+            //   schedule exists for, so that wait stays a plain sleep.
+            //   Defaults to true: a round that timed out inside
+            //   SYNC_ROUND_BUDGET never got an answer, which is exactly the
+            //   blackhole the nudge exists for.
+            // input: transport-failure flag of this round, set in the match.
+            // output: none
+            // sideEffects: none here; outbound probes only in the wait.
+            // END_SYNC_BACKOFF_PROBE_GATE
+            let mut server_answered = false;
+            let mut payload: Option<String> = None;
+            let mut nb: Option<String> = None;
+            let mut refill_pending = false;
+            let round_outcome = match &resp {
+                Ok(Ok(_)) => "ok",
+                Ok(Err(_)) => "error",
+                Err(_) => "timeout",
+            };
+            match resp {
+                Ok(Ok(resp)) => {
+                    delay = Duration::from_secs(5);
+                    startup_progress_update(|p| { p.first_sync_done(); p.sync_round_ok(); });
+                    // REQ-E2EE-003: keep the one-time-key pool refilled on
+                    // every successful sync round (see refill_own_one_time_keys'
+                    // own doc comment; the background loop is the app's steady
+                    // state, so this is where a long-lived session heals its
+                    // pool).
+                    // It runs after the payload is published (below): its
+                    // /keys/upload poll has its own network timeout and must
+                    // not hold the room list.
+                    refill_pending = true;
+                    nb = Some(resp.next_batch.clone());
+                    // The response may have produced new crypto requests
+                    // (key queries for new devices, key backup).
+                    crypto_flusher.kick();
+                    // REQ-CHAT-064 fix: a successful sync tick is this app's
+                    // own "we're online" signal. matrix-sdk's SendQueue does
+                    // NOT auto-detect reconnection on its own — its own doc
+                    // comment: a room whose queue disabled itself after a
+                    // send error "must be manually re-enabled by the
+                    // caller (e.g. after network is back)". Without this,
+                    // a message queued while offline would stay wedged
+                    // forever even once connectivity returned, reproducing
+                    // exactly the "resend never happens" half of REQ-CHAT-064.
+                    // `SendQueue::set_enabled(true)` is cheap and idempotent
+                    // when already enabled (matrix-sdk-0.18.0
+                    // send_queue/mod.rs: re-enables every known room's local
+                    // queue and reloads any room with unsent requests from
+                    // the persisted store), so calling it on every tick is
+                    // safe.
+                    client.send_queue().set_enabled(true).await;
+                    let mut rooms: Vec<serde_json::Value> = Vec::new();
+                    for (room_id, update) in &resp.rooms.joined {
+                        if let Some(room) = client.get_room(room_id) {
+                            // REQ-PUSH-008: matrix-sdk 0.18's `Room::latest_event()` (read
+                            // inside `room_to_json_async` below, and the sole source of
+                            // `BCRoom.latestEvent` on the Dart side, which
+                            // SyncUseCase._poll's entire notification-triggering logic
+                            // gates on) is LAZY — it stays `LatestEventValue::None`
+                            // forever unless `Client::latest_events().listen_to_room(...)`
+                            // has been called for that room at least once (see
+                            // matrix-sdk's own `latest_events` module doc comment: "until
+                            // `listen_to_room` is called... no latest event will ever be
+                            // computed"). Nothing here ever called it before this fix — a
+                            // real, pre-existing gap discovered while verifying
+                            // REQ-PUSH-008's background-account sync path live against a
+                            // real homeserver (a fake/mocked backend in the Dart unit
+                            // tests, and tool/e2e_server_check.dart's raw-FFI-only checks,
+                            // both bypass this Dart-level notification gate entirely, so
+                            // neither ever exercised it). Idempotent and cheap once a room
+                            // is already registered — safe to call on every poll.
+                            let _ = client.latest_events().await.listen_to_room(room_id).await;
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("join");
+                            if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
+                                room_json["is_encrypted"] = serde_json::json!(flag);
+                            }
+                            let typing_ids = typing_user_ids_excluding_self(
+                                update.ephemeral.iter().filter_map(|raw| raw.deserialize_as::<serde_json::Value>().ok()),
+                                client.user_id().map(|u| u.as_str()),
+                            );
+                            room_json["typing_user_ids"] = serde_json::json!(typing_ids);
+                            let mut new_events_json: Vec<serde_json::Value> =
+                                update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
+                            drain_redecrypted(&redecrypted, room_id.as_str(), &mut new_events_json);
+                            // REQ-PUSH-008: `listen_to_room` above reliably seeds
+                            // `latest_event` ONCE (via matrix-sdk's own "was None,
+                            // recompute now" catch-up path), but was observed live
+                            // (against a real homeserver, two concurrently-syncing
+                            // accounts) to then get stuck on that first value —
+                            // matrix-sdk's reactive recomputation on later
+                            // `sync_once()` rounds did not reliably fire again in
+                            // this app's manual poll-loop usage pattern. Rather than
+                            // depend further on that internal, event-driven
+                            // mechanism, fall back to whatever this poll's OWN
+                            // timeline delta actually contains (already proven
+                            // reliable — it's the same data `new_events` below is
+                            // built from) whenever it's at least as fresh as
+                            // `room.latest_event()`'s value, so a genuinely new
+                            // message is never silently missed by the one field
+                            // SyncUseCase._poll()'s entire notification-triggering
+                            // logic (and the chat list's own preview text,
+                            // chat_list_item.dart) actually reads.
+                            if let Some(last) = preview_event_from_delta(&new_events_json) {
+                                let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
+                                let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
+                                if last_ts >= existing_ts {
+                                    room_json["latest_event"] = preview_event_value(&last);
+                                    room_json["latest_event_time"] = serde_json::json!(last_ts);
+                                }
+                            }
+                            room_json["new_events"] = serde_json::json!(new_events_json);
+                            // Merge into the core store WITHOUT the 0/0 fallback: the
+                            // production loop never had it (barechat_sync only).
+                            finish_unread(&unread, room_id.as_str(), &mut room_json, &new_events_json, "", false);
+
+                            // The server says "this timeline is a tail, the rest
+                            // starts at prev_batch" — and that pair was being
+                            // dropped here, so the Dart side could never tell a
+                            // capped sync from a complete one and the room
+                            // showed the tail as if it were the whole history.
+                            // matrix-sdk already parsed both off the sync
+                            // response; they just never left this function.
+                            room_json["limited"] = serde_json::json!(update.timeline.limited);
+                            room_json["prev_batch"] = match &update.timeline.prev_batch {
+                                Some(token) => serde_json::json!(token),
+                                None => serde_json::Value::Null,
+                            };
+                            rooms.push(room_json);
+                        }
+                    }
+                    for (room_id, _update) in &resp.rooms.invited {
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("invite");
+                            rooms.push(room_json);
+                        }
+                    }
+                    for (room_id, _update) in &resp.rooms.left {
+                        evict_unread(&unread, room_id.as_str());
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("leave");
+                            rooms.push(room_json);
+                        }
+                    }
+                    payload = Some(serde_json::json!({
+                        "next_batch": resp.next_batch,
+                        "rooms": rooms,
+                    }).to_string());
+                }
+                Ok(Err(e)) => {
+                    let ended = error_kind_ends_session(e.client_api_error_kind());
+                    // REQ-CHAT-064: the server DID answer this round — the
+                    // route is up, so the backoff holds and the probe must
+                    // not cut it (see the probe gate above).
+                    server_answered = e.as_ruma_api_error().is_some();
+                    {
+                        let mut st = state.lock().unwrap();
+                        st.error = Some(e.to_string());
+                    }
+                    startup_progress_update(|p| p.sync_round_failed(&e.to_string()));
+                    if ended {
+                        tracing::info!(
+                            "sync round end first={first_round} round={round_no} outcome=session_ended ms={}",
+                            round_started.elapsed().as_millis()
+                        );
+                        // The server revoked the token for good: flag it for
+                        // Dart (barechat_session_ended) and stop retrying.
+                        session_ended.store(true, Ordering::SeqCst);
+                        startup_progress_update(|p| p.sync_session_ended());
+                        break;
+                    }
+                }
+                Err(_elapsed) => {
+                    // REQ-CHAT-064: the round outlived SYNC_ROUND_BUDGET — the
+                    // route is blackholed (the long-poll timeout inside
+                    // sync_once only runs while the connection is open).
+                    // Report offline like any failed round; the backoff path
+                    // below and its reachability probe take it from here.
+                    {
+                        let mut st = state.lock().unwrap();
+                        st.error =
+                            Some("sync round timed out; network unreachable".to_string());
+                    }
+                    startup_progress_update(|p| p.sync_round_failed("sync round timed out; network unreachable"));
+                }
+            }
+            if let (Some(p), Some(n)) = (payload, nb) {
+                next = Some(n.clone());
+                tracing::info!(
+                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}",
+                    round_started.elapsed().as_millis()
+                );
+                {
+                    let mut st = state.lock().unwrap();
+                    st.result = Some(p);
+                    st.next_batch = Some(n);
+                }
+                // Success: the long-poll above already waited for events on
+                // the server, so go straight to the next one — no sleep. The
+                // result slot holds ONE payload, so before overwriting it
+                // let the consumer (barechat_sync_poll) take this one, but
+                // for at most 5s. That keeps new_events from being lost when
+                // two responses arrive within one Dart poll interval, and
+                // bounds the request rate if a server ever answers
+                // instantly.
+                let mut waited = Duration::ZERO;
+                while waited < Duration::from_secs(5) && state.lock().unwrap().result.is_some() {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    waited += Duration::from_millis(50);
+                }
+                if refill_pending {
+                    // Keys first, as before: the flush above may still be
+                    // uploading this device's keys, and the refill polls the
+                    // same endpoint. Calls are serialised inside the SDK.
+                    let _ = client.send_outgoing_requests().await;
+                    refill_own_one_time_keys(&client).await;
+                }
+            } else {
+                tracing::info!(
+                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}",
+                    round_started.elapsed().as_millis()
+                );
+                // Failure: back off 5s -> 10s -> ... -> 60s, but cut the sleep
+                // the moment the homeserver answers a TCP connection again —
+                // only after a round that died without an answer
+                // (REQ-CHAT-064: connectivity coming back must not wait out
+                // the whole backoff before the next round even starts; a
+                // status error already proves the route is up, so the
+                // backoff holds — see the probe gate above).
+                #[cfg(test)]
+                if let Some((_, port)) = &probe_target {
+                    BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).1 += 1;
+                }
+                failed_round_wait(delay, &probe_target, server_answered, &mut probe_down).await;
+                delay = next_backoff_delay(delay);
+            }
+        }
+    });
+    bc.sync_task = Some(task);
+    0
+}
+
+/// Poll the background sync loop. Returns JSON, or empty string if no result
+/// is ready yet. The result slot is cleared after reading.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let mut st = match bc.sync.lock() {
+        Ok(s) => s,
+        Err(_) => return to_c_string(r#"{"error":"sync lock poisoned"}"#),
+    };
+    if let Some(e) = st.error.take() {
+        return to_c_string(&error_payload(&e));
+    }
+    match st.result.take() {
+        Some(p) => to_c_string(&p),
+        None => to_c_string("{}"),
+    }
+}
+
+// START_SYNC_BACKOFF_NUDGE_TEST
+/// purpose: Pin the two behaviors that make the sync loop recover promptly
+///   after connectivity returns: the backoff schedule, and the reachability
+///   probe that cuts the backoff sleep. Loopback-only: a listening socket
+///   stands in for the homeserver and a refused loopback port for a dead
+///   route, so the tests prove the real timing properties without any
+///   network or server.
+/// input: none
+/// output: none
+/// sideEffects: binds a loopback listener in one test.
+// END_SYNC_BACKOFF_NUDGE_TEST
+#[cfg(test)]
+mod sync_backoff_nudge_tests {
+    use super::*;
+
+    #[test]
+    fn backoff_schedule_doubles_and_caps_at_60s() {
+        let mut d = Duration::from_secs(5);
+        for expected_secs in [10u64, 20, 40, 60, 60, 60] {
+            d = next_backoff_delay(d);
+            assert_eq!(d, Duration::from_secs(expected_secs));
+        }
+    }
+
+    #[test]
+    fn round_budget_exceeds_server_long_poll() {
+        // A healthy round must never trip SYNC_ROUND_BUDGET: the server may
+        // hold the long-poll open for SYNC_LONG_POLL, plus TLS and a slow
+        // round trip on top. This lock fails loudly if anyone shrinks either
+        // constant into an overlap.
+        assert!(SYNC_ROUND_BUDGET >= SYNC_LONG_POLL + Duration::from_secs(15));
+    }
+
+    #[tokio::test]
+    async fn probe_cuts_backoff_sleep_when_homeserver_accepts() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let target = Some((addr.ip().to_string(), addr.port()));
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_secs(30), &target, &mut true).await;
+        assert!(nudged, "a listening homeserver must nudge the wait");
+        // The whole point: the wait did NOT run out its full 30s delay.
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "probe must cut the sleep, took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[tokio::test]
+    async fn probe_sleeps_full_delay_when_homeserver_refuses() {
+        // Loopback port 1: nothing listens there, the kernel refuses the
+        // connect immediately — the deterministic stand-in for a route that
+        // is up but the server absent.
+        let target = Some(("127.0.0.1".to_owned(), 1u16));
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_millis(300), &target, &mut false).await;
+        assert!(!nudged, "a refused port must not count as reachable");
+        assert!(
+            started.elapsed() >= Duration::from_millis(300),
+            "wait must not return before its delay, took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[tokio::test]
+    async fn probe_wakes_only_on_unreachable_to_reachable_transition() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let target = Some((addr.ip().to_string(), addr.port()));
+        // Reachable all along (never seen down): no early wake, full delay.
+        let started = std::time::Instant::now();
+        let mut down = false;
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_millis(500), &target, &mut down).await;
+        assert!(!nudged);
+        assert!(started.elapsed() >= Duration::from_millis(500));
+    }
+
+    /// A proxy that answers every request with 502 text/html: the sync loop
+    /// must keep its backoff, not spin.
+    #[tokio::test]
+    async fn sync_against_502_html_proxy_does_not_hot_loop() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let body = "<html>Bad Gateway</html>";
+                    let resp = format!(
+                        "HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        let client = matrix_sdk::Client::builder()
+            .homeserver_url(format!("http://{addr}"))
+            .request_config(matrix_sdk::config::RequestConfig::new().disable_retry())
+            .build()
+            .await
+            .unwrap();
+        let target = Some((addr.ip().to_string(), addr.port()));
+        let mut delay = Duration::from_secs(5);
+        let mut probe_down = false;
+        let mut rounds = 0u32;
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(10) {
+            let resp = tokio::time::timeout(
+                Duration::from_secs(5),
+                client.sync_once(sync_settings_for(None)),
+            )
+            .await;
+            let Ok(Err(e)) = resp else { panic!("expected an HTTP error round, got {resp:?}") };
+            rounds += 1;
+            let answered = e.as_ruma_api_error().is_some();
+            let remaining = Duration::from_secs(10).saturating_sub(started.elapsed());
+            let _ = tokio::time::timeout(
+                remaining,
+                failed_round_wait(delay, &target, answered, &mut probe_down),
+            )
+            .await;
+            delay = next_backoff_delay(delay);
+        }
+        assert!(rounds <= 3, "502 html proxy drove {rounds} sync rounds in 10s");
+    }
+
+    #[tokio::test]
+    async fn probe_without_target_is_a_plain_sleep() {
+        let started = std::time::Instant::now();
+        let nudged =
+            wait_backoff_with_reachability_probe(Duration::from_millis(100), &None, &mut false).await;
+        assert!(!nudged);
+        assert!(started.elapsed() >= Duration::from_millis(100));
+    }
+}
+
+// ──────────────── generic async job poll ────────────────
+
+/// Poll the result of a background async job started via spawn_async_job.
+/// Returns the JSON result, or `{"error":"..."}` on failure, or `{}` while
+/// the job is still running. The result or error is taken (moved out of the job
+/// state) by the first poll that sees it, so a second poll of the same op gives
+/// `{}` again; the slot itself stays in `bc.jobs` until a new job with the same
+/// op name replaces it.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_char) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let slot = match bc.jobs.lock() {
+        Ok(jobs) => jobs.get(&op_name).map(|s| s.state.clone()),
+        Err(_) => return to_c_string(r#"{"error":"jobs lock poisoned"}"#),
+    };
+    let Some(state) = slot else {
+        return to_c_string(r#"{"error":"no such job"}"#);
+    };
+    let mut st = match state.lock() {
+        Ok(s) => s,
+        Err(_) => return to_c_string(r#"{"error":"job state poisoned"}"#),
+    };
+    if let Some(e) = st.error.take() {
+        // serde_json-encoded (not the naive `format!` this used before) so an
+        // error message containing a literal quote or backslash — e.g.
+        // describe_build_error's TLS/discovery diagnostics (REQ-AUTH-008/018),
+        // which concatenate a whole std::error::Error::source() chain —
+        // can't produce invalid JSON that jsonDecode() chokes on.
+        return to_c_string(&error_payload(&e));
+    }
+    match st.result.take() {
+        Some(p) => to_c_string(&p),
+        None => to_c_string("{}"),
+    }
+}

@@ -1,0 +1,307 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+/// Report what kind of store already exists at `db_path`, so the caller can
+/// pick the right `barechat_init` arguments instead of guessing.
+///
+/// Returns JSON: `{"exists": bool, "encrypted": bool, "needs_migration": bool}`
+///
+///   * `{exists: false}` — nothing here yet. Generate a key and pass it;
+///     the store is created encrypted.
+///   * `{exists: true, encrypted: true}` — pass the key that created it.
+///     Passing none (or the wrong one) fails to open, loudly.
+///   * `{exists: true, encrypted: false, needs_migration: true}` — a store
+///     from a build that predates at-rest encryption. It CANNOT be upgraded
+///     in place: matrix-sdk's `get_or_create_store_cipher` would find no
+///     cipher row, create one, and then hash keys and encrypt values that
+///     every existing row was written without — silently orphaning the lot.
+///     The caller must decide (discard and re-login, or keep it unencrypted
+///     for now) — which is a user-visible choice about losing local history
+///     and the device's crypto identity, not something to do behind their
+///     back.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_store_state(db_path: *const c_char) -> *mut c_char {
+    let path = if db_path.is_null() { "" } else { unsafe { cstr(db_path) } };
+    if path.is_empty() {
+        return to_c_string(
+            &serde_json::json!({"exists": false, "encrypted": false, "needs_migration": false})
+                .to_string(),
+        );
+    }
+    let (exists, encrypted) = store_state(path);
+    to_c_string(
+        &serde_json::json!({
+            "exists": exists,
+            "encrypted": encrypted,
+            "needs_migration": exists && !encrypted,
+        })
+        .to_string(),
+    )
+}
+
+/// REQ-AUTH-XXX (relogin-after-logout): the on-disk matrix-sdk store at
+/// [db_path] is a sqlite *directory* (state, crypto, event-cache, media —
+/// one `.sql` file each, plus `-shm`/`-wal` siblings) plus the at-rest
+/// encryption marker we wrote in [write_store_marker]. When the user
+/// logs out and signs into a DIFFERENT account on the same install,
+/// re-using the same store would carry the previous account's crypto
+/// identity (user_id + device_id) forward, and matrix-rust-sdk's open
+/// would fail with "the account in the store doesn't match the account in
+/// the constructor" — every relogin test on a shared device
+/// (REQ-E2EE-016/REQ-AUTH-006) hit that exact error. This helper removes
+/// every file the store is known to consist of so a fresh login can
+/// re-create the directory from scratch with the new account's identity.
+///
+/// Returns 0 on success, 1 if [db_path] was empty/NULL (treated as a
+/// no-op — wiping "nothing" is not an error, only wiping the wrong thing
+/// would be). Files that are missing or unreadable individually are
+/// ignored — the whole point is "best-effort, leave nothing behind that
+/// could still match the previous account".
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_wipe_store(db_path: *const c_char) -> i32 {
+    let path = if db_path.is_null() { "" } else { unsafe { cstr(db_path) } };
+    if path.is_empty() {
+        return 1;
+    }
+    let dir = Path::new(path);
+    if dir.is_dir() {
+        // Walk top-level only: matrix-sdk only writes into the immediate
+        // store directory, so anything nested is either a sibling store
+        // (different account) we must NOT touch, or a log/temp file from
+        // a crashed previous open that we should. Removing the whole tree
+        // recursively would also clobber the per-userId split BareChat
+        // uses for multi-account installs (account_manager.dart's
+        // _dbFor), so this is intentionally shallow.
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                let _ = if p.is_dir() {
+                    std::fs::remove_dir_all(&p)
+                } else {
+                    std::fs::remove_file(&p)
+                };
+            }
+        }
+        // Remove the now-empty store directory itself so the next open
+        // re-creates it cleanly. Ignore NotFound / NotADirectory here:
+        // a concurrent logout that already removed it is a success, not
+        // a failure.
+        let _ = std::fs::remove_dir(dir);
+    } else if dir.is_file() {
+        let _ = std::fs::remove_file(dir);
+    }
+    // Stale encryption marker, if it lived outside the directory we just
+    // removed, has to go too: see write_store_marker for the exact
+    // path-derivation rule.
+    let marker = store_marker_path(path);
+    let _ = std::fs::remove_file(&marker);
+    0
+}
+
+/// `store_key`: base64 of 32 random bytes that encrypt this store at rest, or
+/// empty/NULL for an unencrypted store. See [decode_store_key] for why it is
+/// a key rather than a passphrase, and [store_state] +
+/// `barechat_store_state` for how a caller learns whether an existing store
+/// expects one — passing a key to a store that was created without one would
+/// orphan every row already in it, so the decision belongs to the caller,
+/// before this call, not to a silent fallback in here.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_init(
+    db_path: *const c_char,
+    store_key: *const c_char,
+) -> *mut BareChatClient {
+    init_logging();
+    let rt = Runtime::new().expect("tokio runtime");
+    let mut path_opt: Option<String> = None;
+    let store_key = if store_key.is_null() {
+        None
+    } else {
+        decode_store_key(unsafe { cstr(store_key) })
+    };
+    let verification: Arc<Mutex<VerificationState>> = Arc::new(Mutex::new(VerificationState::default()));
+    let client = if !db_path.is_null() {
+        let path = unsafe { cstr(db_path) }.to_owned();
+        if !path.is_empty() {
+            path_opt = Some(path.clone());
+            let saved = match load_session_diag(&path, store_key.as_ref()) {
+                Ok(s) => Some(s),
+                Err(line) => {
+                    tracing::warn!("{line}");
+                    None
+                }
+            };
+            let verification = verification.clone();
+            rt.block_on(async {
+                let mut builder = attach_store(
+                    Client::builder()
+                        .user_agent(USER_AGENT) // FC #912
+                        .with_encryption_settings(encryption_settings()),
+                    &path,
+                    store_key.as_ref(),
+                )
+                    // REQ-AUTH-013: a restored session may itself carry a
+                    // refresh token from an earlier real login (see
+                    // barechat_login/make_client) — without this, a token
+                    // that expires after a restart would never auto-refresh
+                    // at all, only ever have re-refreshed during the
+                    // ORIGINAL run that logged in. See spawn_session_listener
+                    // (called below, after this client is attached to the
+                    // handle) for the other half: re-persisting whatever
+                    // rotates from here on.
+                    .handle_refresh_tokens();
+                builder = match &saved {
+                    // A previous login is on disk: point the builder at its
+                    // real homeserver so build() doesn't have to discover one
+                    // (the "localhost" fallback below isn't a real server).
+                    Some(s) => builder.homeserver_url(&s.homeserver),
+                    None => return None, // no saved session; skip client build (avoids localhost well-known)
+                };
+                let client = match builder.build().await {
+                    Ok(c) => c,
+                    Err(e) => {
+                        tracing::warn!("{}", restore_build_failure_line(&path, &e));
+                        return None;
+                    }
+                };
+                // REQ-E2EE-007: see make_client's doc comment on this same
+                // call — this is the OTHER real-Client construction path
+                // (a restart with an already-saved session), so it needs
+                // its own copy of the same one-time enablement.
+                // Restore the previously persisted login, if any, so the app
+                // doesn't force a re-login on every restart.
+                if let Some(saved) = saved {
+                    match client.restore_session(saved.session).await {
+                        Ok(()) => tracing::info!("restore: ok path={}", session_file(&path).display()),
+                        Err(e) => tracing::warn!(
+                            "restore: client restore failed path={} error={e}",
+                            session_file(&path).display()
+                        ),
+                    }
+                }
+                // Subscribe only AFTER the session is restored: subscribing
+                // starts the SDK's redecryptor, which needs the OlmMachine
+                // (created by restore_session) at that moment, and gives up
+                // for good if there is none, so a late room key would never
+                // re-decrypt an event that arrived undecrypted.
+                let _ = client.event_cache().subscribe();
+                // REQ-CHAT-064/065: see make_client's doc comment on this
+                // same call — this is the OTHER real-Client construction
+                // path (a restart with an already-saved session), so it
+                // needs its own copy of the same one-time enablement. This
+                // is the exact call that resumes any message that was
+                // durably queued (see barechat_send_message) but never
+                // finished sending before the process died or went offline
+                // — `SendQueue::set_enabled(true)` also reloads every room
+                // with unsent persisted requests and respawns their sending
+                // tasks (matrix-sdk-0.18.0 send_queue/mod.rs,
+                // `respawn_tasks_for_rooms_with_unsent_requests`), which is
+                // the actual fix for REQ-CHAT-065's "lost on relaunch" half.
+                client.send_queue().set_enabled(true).await;
+                register_media_redaction_handler(&client, Some(path.as_str()), store_key);
+                // REQ-E2EE-001: catch incoming SAS verification requests from
+                // other devices — see register_verification_handler.
+                register_verification_handler(&client, verification);
+                Some(client)
+            })
+        } else { None }
+    } else { None };
+    if let Some(p) = &path_opt {
+        // Decrypted-media at-rest hygiene: plaintext working copies never
+        // survive a restart, and legacy plaintext cache files (names that are
+        // not a 64-hex blob name) are removed.
+        remove_all_files(&Path::new(p).join("media_plain"));
+        remove_legacy_plain_cache(&Path::new(p).join("media_cache"));
+    }
+    let raw = Box::into_raw(Box::new(BareChatClient {
+        rt,
+        client,
+        db_path: path_opt,
+        store_key,
+        last_error: Default::default(),
+        sync: Arc::new(Mutex::new(SyncState { next_batch: None, result: None, error: None })),
+        sync_task: None,
+        redecrypted: Arc::new(Mutex::new(Vec::new())),
+        redecrypt_task: None,
+        jobs: Mutex::new(HashMap::new()),
+        auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
+        auth_task: None,
+        session_listener_task: None,
+        session_ended: Arc::new(AtomicBool::new(false)),
+        notification_settings: Default::default(),
+        media_upload_limit: Default::default(),
+        unread: Default::default(),
+        verification,
+        destroyed: AtomicBool::new(false),
+    }));
+    // REQ-AUTH-013: if a session was just restored above (and it carries a
+    // refresh token), start persisting whatever it rotates to from here on
+    // — see spawn_session_listener's doc comment. No-op (returns
+    // immediately) if `client` above is None, e.g. no db_path or nothing
+    // saved yet.
+    spawn_session_listener(unsafe { &mut *raw });
+    raw
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
+    if handle.is_null() { return; }
+    // REQ-FFI-001: idempotency guard + catch_unwind at the FFI boundary.
+    //
+    // Two things that used to crash here (tombstone report and repro
+    // logcat from the logout crash — both 81-frame backtraces ending in
+    // barechat_destroy+1478, SIGABRT):
+    //
+    // 1. Double-free: Dart called _destroy(_handle) twice on the same
+    //    pointer (dispose() racing a deferred destroy during wipeStore).
+    //    The destroyed flag makes the second call a no-op — the Box is
+    //    freed exactly once.
+    //
+    // 2. Panic crossing the FFI boundary: dropping the matrix-sdk Client
+    //    inside block_on can panic (deadpool-sync "Task has been cancelled"
+    //    at sqlite-pool teardown — see Cargo.toml's vendored patch note).
+    //    A panic in an extern "C" fn calls abort() → SIGABRT → process death
+    //    mid-logout. catch_unwind contains it to a Rust-level error instead.
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let bc = unsafe { &mut *handle };
+        if bc.destroyed.swap(true, Ordering::SeqCst) { return; }
+        // Take the client out while the runtime is alive: dropping Client
+        // closes its sqlite/crypto-store connections, which needs a live
+        // reactor — if it stayed in the struct, field-drop order (rt before
+        // client) would shut the runtime down first and client's drop would
+        // panic ("no reactor running").
+        let client = bc.client.take();
+        // Stop background work so nothing writes to the handle after free.
+        if let Some(task) = bc.sync_task.take() { task.abort(); }
+        if let Some(task) = bc.redecrypt_task.take() { task.abort(); }
+        if let Some(task) = bc.auth_task.take() { task.abort(); }
+        if let Some(task) = bc.session_listener_task.take() { task.abort(); }
+        if let Ok(mut jobs) = bc.jobs.lock() {
+            for (_, slot) in jobs.drain() { slot.task.abort(); }
+        }
+        // Every other field that owns a clone of the Client (or of its
+        // store handle) must go down inside the runtime together with
+        // `client`: the sqlite pool is only torn down cleanly while a
+        // reactor is running, and the LAST Arc<ClientInner> is whichever
+        // clone dies last. A clone left in a field would be dropped by the
+        // Box drop below, outside block_on, and a panic during that drop
+        // is a panic-in-cleanup, which aborts and which catch_unwind cannot
+        // catch.
+        let notification_settings = bc.notification_settings.get_mut().unwrap_or_else(|p| p.into_inner()).take();
+        let auth_client = bc.auth.lock().ok().and_then(|mut a| a.client.take());
+        let verification_state = bc.verification.lock().ok().map(|mut v| {
+            (std::mem::take(&mut v.incoming), v.flow.take())
+        });
+        bc.rt.block_on(async move {
+            drop(notification_settings);
+            drop(auth_client);
+            drop(verification_state);
+            drop(client);
+        });
+        // Free the owning Box. Safe: destroyed flag guarantees this runs
+        // at most once, and handle is the sole owning pointer.
+        unsafe { drop(Box::from_raw(handle)); }
+    }));
+}

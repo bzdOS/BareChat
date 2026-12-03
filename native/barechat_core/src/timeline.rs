@@ -1,0 +1,672 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use super::*;
+
+// ──────────────── messages ────────────────
+
+/// REQ-MISC-026: given the JSON-converted events already read back from
+/// matrix-sdk's `RoomEventCache` (as a fallback after a live `/messages`
+/// call has already failed), decide what `barechat_get_messages` should
+/// return.
+///
+/// Kept as its own small, network-free function — deliberately, so this
+/// one decision (an empty cache must NOT be reported as a successful empty
+/// room) has a real, fast unit test. Everything upstream of this function's
+/// input (constructing a `Client`/`Room`, making the live call actually
+/// fail, populating and reading the real `RoomEventCache`) needs a live
+/// matrix-sdk `Client` talking to a real (or at least reachable) homeserver
+/// and cannot be exercised here — this crate has no mock-homeserver
+/// dependency (grepped Cargo.toml: no wiremock/mockito), and every other
+/// network-shaped test in this file runs against one. See this function's
+/// own `#[cfg(test)]` module for exactly what a live check still needs to
+/// prove that this alone cannot.
+///
+/// Returns `Some(response_json)` when the cache actually has something to
+/// show (a genuine cache hit, `"fromCache": true`). Returns `None` when the
+/// cache is empty, which the caller must treat as "fall through to the
+/// original live error" — NOT as license to fabricate a successful empty
+/// timeline. The two are easy to conflate (a follow-up pass once did,
+/// see git history at this line) but they are not the same fact: this
+/// function only ever runs after the live call already failed, so an empty
+/// cache here means "we don't know whether the room has messages", not
+/// "the room has no messages". Reporting the former as the latter is a
+/// silent lie the user has no way to detect.
+pub(crate) fn cache_fallback_response(cached_events: &[serde_json::Value]) -> Option<String> {
+    if cached_events.is_empty() {
+        return None;
+    }
+    Some(serde_json::json!({
+        "events": cached_events, "end": "", "start": "",
+        "fromCache": true,
+    }).to_string())
+}
+
+#[cfg(test)]
+mod cache_fallback_tests {
+    use super::*;
+
+    /// Falsifies the bug this function exists to prevent: an empty cache
+    /// must not be reported as a successful (if empty) load. Before the fix
+    /// (see `barechat_get_messages`'s call site, and c7a09d67b in git
+    /// history), this exact input produced `Ok(json!({"events": [],
+    /// "end": "", "start": "", "fromCache": true}))` — a fabricated
+    /// success — instead of `None` (fall through to the real error).
+    #[test]
+    fn empty_cache_does_not_fabricate_a_successful_empty_room() {
+        assert_eq!(cache_fallback_response(&[]), None);
+    }
+
+    /// The actual fallback this requirement asks for: a non-empty cache
+    /// read after a live failure DOES surface its content, tagged so the
+    /// caller (and, via `BCMessagesResult.fromCache`, the UI) can tell it
+    /// apart from an ordinary live load.
+    #[test]
+    fn non_empty_cache_is_surfaced_and_tagged_from_cache() {
+        let cached = vec![serde_json::json!({"id": "$evt1", "body": "hello from before offline"})];
+        let resp = cache_fallback_response(&cached).expect("non-empty cache must be surfaced");
+        let parsed: serde_json::Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(parsed["fromCache"], serde_json::json!(true));
+        assert_eq!(parsed["events"], serde_json::json!(cached));
+        assert_eq!(parsed["end"], serde_json::json!(""));
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_messages(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    from: *const c_char,
+    limit: i32,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let from_str = if from.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, from).to_owned() };
+    let lim = limit.max(1).min(100) as u64;
+
+    let room_id = match RoomId::parse(&rid) {
+        Ok(id) => id,
+        Err(_) => { set_err(bc, "invalid room_id"); return -1; }
+    };
+
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "messages", async move {
+        // REQ-E2EE-007: routed through matrix-sdk's own `Room::messages()`
+        // (matrix-sdk-0.18.0 src/room/mod.rs) instead of a raw
+        // `client.send(get_message_events::v3::Request)` + this function's
+        // own hand-rolled decrypt-if-encrypted heuristic (the REQ-E2EE-003
+        // fix this doc comment used to describe). Two real, independently
+        // verified effects, not just a refactor:
+        //
+        // (1) Decryption now goes through the SDK's own `try_decrypt_event`
+        //     (push-context aware) via `timeline_event_to_json` — the exact
+        //     same conversion this file already uses for live-synced
+        //     events — instead of the old bespoke "is the outer envelope
+        //     m.room.encrypted, and not redacted?" check. History-load and
+        //     live-sync now share one decrypt/serialize path instead of two
+        //     subtly different ones.
+        // (2) `Room::messages()` also calls `cache.save_events(...)` as a
+        //     side effect (see its own doc comment / source): every
+        //     historical message this app loads now genuinely populates
+        //     matrix-sdk's real per-room `RoomEventCache` — previously
+        //     nothing in this codebase ever wrote to or read from it
+        //     (grepped for "event_cache()": no hits, before this pass).
+        //     That's what makes `barechat_clear_message_cache` (below) —
+        //     backed by the real `RoomEventCache::clear()` purge API — a
+        //     real purge of real, app-populated state now, rather than a
+        //     no-op call against a store nothing ever touched.
+        //
+        // Deliberately NOT switched to a cache-read-first design (e.g.
+        // serving straight from `RoomEventCache::events()` on a fresh
+        // `from`-empty load and skipping the network entirely): matrix-sdk
+        // 0.18.0's public `RoomEventCache`/`RoomPagination` API is built
+        // around a SINGLE shared per-room back-pagination cursor (see
+        // `RoomEventCache::pagination()` — its only entry points are
+        // `run_backwards_once`/`run_backwards_until`, with no public way to
+        // read out a raw resume token), whereas this app drives
+        // *independent, concurrent* pagination walks over the very same
+        // room's history from more than one screen at once — e.g.
+        // ChatController's own `nextToken` walk (chat_controller.dart) and
+        // media_library.dart's separate `_nextToken` walk, which can both
+        // be live for the same room simultaneously. Routing pagination
+        // through the shared cursor would make those walks steal each
+        // other's pages; serving a "cache hit" page without a real
+        // continuation token would either lie about `hasMore` (claiming no
+        // more history when more may exist — a real, silent pagination
+        // regression) or require reaching into matrix-sdk internals this
+        // crate has no access to. So every call here — first page or a
+        // later page via an explicit `from` token — still does one real,
+        // stateless `/messages`-equivalent fetch, exactly like before;
+        // the only change is what performs and post-processes that fetch.
+        let room = client.get_room(&room_id);
+        match room {
+            Some(room) => {
+                let is_first_page = from_str.is_empty();
+                let mut options = MessagesOptions::backward();
+                if !is_first_page { options.from = Some(from_str); }
+                options.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
+                let response = match room.messages(options).await {
+                    Ok(r) => r,
+                    Err(e) => {
+                        // REQ-MISC-026: on a cold start without network, the
+                        // live /messages fetch fails. Fall back to the event
+                        // cache (populated by earlier successful syncs) so the
+                        // user can still read their local history. Only for
+                        // the first page — paginated loads (from != "")
+                        // legitimately need the server's continuation token.
+                        //
+                        // Deliberately gated on `!events.is_empty()` (restored
+                        // here — a follow-up pass, REDACTED-81c/c7a09d67b, had
+                        // dropped this check on the theory that an empty
+                        // cache on a genuine cold-start-before-first-sync is
+                        // indistinguishable from "no messages yet" and can
+                        // just render a quiet empty room). That theory is the
+                        // exact failure mode REQ-MISC-026 exists to rule out:
+                        // this branch only runs when the LIVE call already
+                        // failed, so "cache is also empty" does not mean "the
+                        // room has no messages" — it means "we don't know
+                        // whether it does", because we have neither a live
+                        // answer nor a cached one. Returning a fabricated
+                        // `Ok` with an empty `events` array here would render
+                        // as a silent, confident "no messages here", when the
+                        // honest state is "could not load". Falling through
+                        // to `Err(e)` keeps the existing (and correct)
+                        // "Couldn't load messages" + Retry UI for that case,
+                        // and only short-circuits into a cache hit when the
+                        // cache actually has something to show.
+                        if is_first_page {
+                            if let Ok((cache, _handles)) = room.event_cache().await {
+                                if let Ok(events) = cache.events().await {
+                                    let jsons: Vec<serde_json::Value> = events.iter()
+                                        .filter_map(|e| timeline_event_to_json(e))
+                                        .collect();
+                                    if let Some(resp) = cache_fallback_response(&jsons) {
+                                        return Ok(resp);
+                                    }
+                                }
+                            }
+                        }
+                        return Err(e.to_string());
+                    }
+                };
+                let events: Vec<serde_json::Value> = response.chunk.iter()
+                    .filter_map(timeline_event_to_json)
+                    .collect();
+                // `chunk_len` next to `events` is what makes one run
+                // conclusive instead of a guess: 0 against 8 means the SDK
+                // handed us an empty page, a shortfall means this conversion
+                // dropped something. Those need different fixes, and without
+                // the number the two look identical from the UI — a room with
+                // no messages and no error.
+                Ok(serde_json::json!({
+                    "events": events, "chunk_len": response.chunk.len(),
+                    "end": response.end.as_deref().unwrap_or(""), "start": response.start,
+                }).to_string())
+            }
+            None => {
+                // Fallback for the (rare/theoretical) case where the local
+                // client hasn't created a `Room` object for this id at all
+                // — `Room::messages()` needs one; the raw ruma call
+                // doesn't. Unchanged from this function's previous
+                // implementation for exactly this sub-case: no EventCache
+                // involvement, no decryption (there's no Room to decrypt
+                // with), so a room_id the local client doesn't know about
+                // degrades to the same raw/undecrypted content it always
+                // did rather than a hard failure.
+                let mut req = get_message_events::v3::Request::new(
+                    room_id.to_owned(), Direction::Backward,
+                );
+                req.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
+                if !from_str.is_empty() { req.from = Some(from_str); }
+                let response = client.send(req).await.map_err(|e| e.to_string())?;
+                let events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
+                    let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
+                    let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
+                    raw_timeline_to_json(raw.json().get(), &event_id, &sender)
+                }).collect();
+                Ok(serde_json::json!({
+                    "events": events, "end": response.end.as_deref().unwrap_or(""), "start": response.start,
+                }).to_string())
+            }
+        }
+    })
+}
+
+/// REQ-E2EE-007: a REAL local-cache purge for one room, replacing
+/// room_settings.dart's previous no-op "Local cache is managed
+/// automatically; there is no manual purge" SnackBar. Backed by
+/// matrix-sdk's own `RoomEventCache::clear()` (matrix-sdk-0.18.0
+/// src/event_cache/caches/room/mod.rs) — the real, room-scoped purge API;
+/// the client-wide sibling `Client::event_cache().clear_all_rooms()` also
+/// exists, but this UI action is scoped to the one room whose settings the
+/// user has open, not every room in the app, so the room-scoped call is the
+/// better fit. Requires `EventCache::subscribe()` to already have been
+/// called on this client (see make_client/barechat_init's doc comments) —
+/// without it, `room.event_cache()` fails with `NotSubscribedYet` and this
+/// reports a real error rather than silently no-op'ing.
+///
+/// This deletes real, previously-populated state: every historical message
+/// `barechat_get_messages` (above) has fetched via `Room::messages()` for
+/// this room was, as a side effect, saved into this exact per-room cache.
+/// It has no effect on this app's ability to keep displaying messages
+/// correctly, by design — `barechat_get_messages` never reads from this
+/// cache (see its own doc comment for why), so a clear-then-reload cycle
+/// always shows the same correct, freshly-fetched, correctly-decrypted
+/// content a reload without a clear would; decryption itself depends only
+/// on the separate Olm/Megolm crypto store (untouched by this call), never
+/// on anything this function purges.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_clear_message_cache(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let result: Result<(), String> = bc.rt.block_on(async {
+        let (cache, _handles) = room.event_cache().await.map_err(|e| e.to_string())?;
+        cache.clear().await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(()) => 0,
+        Err(e) => { set_err(bc, e); -1 }
+    }
+}
+
+// ──────────────── events (send / react / redact / edit / reply) ────────────────
+
+/// Sends [json_content] as a real `m.room.message` timeline event, meant to
+/// genuinely accept arbitrary JSON content (every caller relies on this —
+/// e.g. ChatController.sendText's `io.barechat.self_destruct` field,
+/// REQ-E2EE-010, and forwardedContentFor's media/file/location passthrough).
+///
+/// REQ-E2EE-010 (found via a live e2e wire check, not code inspection —
+/// tool/e2e_server_check.dart's "self-destructing reply decrypts with its
+/// expiry field intact" — that this function used to fail): this used to
+/// deserialize [json_content] into a strictly-typed
+/// `RoomMessageEventContent` (`msgtype`/`m.relates_to`/`m.mentions` only —
+/// no "extra fields" bag anywhere in Ruma's struct — see
+/// ruma-events-0.34.0's room/message.rs) and re-serialize THAT for sending,
+/// which silently DROPPED any custom top-level field that isn't one of
+/// Ruma's own known `m.room.message` fields before the event ever reached
+/// the server — despite every caller in this codebase, including this
+/// function's own historical design intent, assuming "arbitrary JSON
+/// content" meant exactly that. A self-destruct message's `expires_at`
+/// field was therefore never actually sent to the homeserver at all; it
+/// only ever appeared to work because the SENDER's own optimistic local UI
+/// update (chat_controller.dart) is built straight from the outgoing JSON,
+/// not from anything echoed back by the server, so the bug was invisible
+/// without a live wire-level check.
+///
+/// Fixed by sending via `Room::send_raw` (the same call
+/// `barechat_send_call_event`/the poll-response sender already use for
+/// other non-standard event content) instead of re-serializing a typed
+/// struct — `send_raw` still runs the content through the SAME Megolm
+/// encryption path for an encrypted room (see `barechat_send_call_event`'s
+/// doc comment: it checks `latest_encryption_state().is_encrypted()` for
+/// ANY message-like event type, not just chat messages), just without
+/// dropping fields Ruma's typed content struct doesn't know about. `body`/
+/// `msgtype` are defaulted only when genuinely absent (rather than
+/// rejecting the send), matching this function's original fallback intent
+/// for malformed input without discarding an otherwise-valid custom field
+/// alongside it the way the old plain-text fallback did.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_message(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let json = ffi_core::cstr_arg!(bc, json_content);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+
+    let room = match room_or_string(bc, &rid) {
+        Ok(r) => r, Err(e) => return e,
+    };
+
+    let val = match normalize_send_content(json) {
+        Ok(v) => v, Err(e) => return err_json(e),
+    };
+
+    // REQ-CHAT-064/065: route through matrix-sdk's own persisted SendQueue
+    // (`Room::send_queue()`) instead of a direct, one-shot `Room::send_raw()`
+    // call. This was the root cause of both defects, established by reading
+    // the vendored crate source (matrix-sdk-0.18.0's
+    // `send_queue/mod.rs`): `RoomSendQueue::send_raw`'s FIRST step is an
+    // awaited `state_store().save_send_queue_request(...)` write, durable on
+    // disk, before any network attempt starts — so a process kill
+    // immediately after that write returns no longer loses the message
+    // outright (REQ-CHAT-065), and a message that fails while offline stays
+    // in the persisted queue instead of vanishing when the room is
+    // reopened, ready to be retried once the queue is re-enabled (see the
+    // sync loop's own `send_queue().set_enabled(true)` call — REQ-CHAT-064;
+    // matrix-sdk's own doc comment: a wedged room queue "must be manually
+    // re-enabled by the caller", nothing auto-detects reconnection).
+    //
+    // The bounded wait below preserves this function's existing contract
+    // (event id on confirmed success, an error string on genuine,
+    // non-recoverable failure) for the common case, while a message that's
+    // merely durably queued — still trying, or waiting to retry after a
+    // recoverable/network error — is reported as such via the `"queued"`
+    // JSON shape rather than as a plain error, so callers can tell "not
+    // confirmed yet" apart from "given up" (see barechat_get_pending_sends,
+    // which is how a caller re-discovers a queued message after reopening
+    // the room or restarting the app, since it's no longer relying on this
+    // call's return value alone).
+    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked_with_outbox(bc.db_path.as_deref(), bc.store_key.as_ref(), &room, val));
+
+
+    match result {
+        Ok(SendOutcome::Sent(event_id)) => ok_json(&event_id),
+        Ok(SendOutcome::Queued(txn_id)) => to_c_string(&serde_json::json!({
+            "queued": true,
+            "local_id": txn_id,
+        }).to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// Parse the caller's JSON and default `msgtype`/`body` only when absent,
+/// shared by the blocking `barechat_send_message` and the job-based
+/// `barechat_send_message_start`.
+pub(crate) fn normalize_send_content(json: &str) -> Result<serde_json::Value, &'static str> {
+    let mut val: serde_json::Value = serde_json::from_str(json).map_err(|_| "invalid JSON")?;
+    match val.as_object_mut() {
+        Some(obj) => {
+            obj.entry("msgtype").or_insert_with(|| serde_json::Value::String("m.text".to_string()));
+            obj.entry("body").or_insert_with(|| serde_json::Value::String(String::new()));
+        }
+        None => { val = serde_json::json!({"body": "", "msgtype": "m.text"}); }
+    }
+    Ok(val)
+}
+
+/// Non-blocking twin of `barechat_send_message`: returns 0 at once and runs
+/// the same bounded-wait send (`send_text_message_checked_with_outbox`, up to
+/// 20 s for the server's confirmation) as an async job under the caller's
+/// `op` name, polled with `barechat_job_poll(handle, op)`. The result is the
+/// same JSON `barechat_send_message` returns (`{"event_id"}` or
+/// `{"queued":true,"local_id"}`); a hard failure arrives as a job error. The
+/// blocking variant parks the calling thread for the whole wait, which on the
+/// Dart UI isolate freezes the app. `op` must be unique per send, since a job
+/// slot with the same name is replaced (and its task aborted).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_message_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let json = ffi_core::cstr_arg!(bc, json_content);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let room = match RoomId::parse(&rid) {
+        Ok(r) => match bc.client.as_ref().and_then(|c| c.get_room(&r)) {
+            Some(room) => room,
+            None => { set_err(bc, "room not found"); return -1; }
+        },
+        Err(_) => { set_err(bc, "invalid room id"); return -1; }
+    };
+    let val = match normalize_send_content(json) {
+        Ok(v) => v,
+        Err(e) => { set_err(bc, e); return -1; }
+    };
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    spawn_async_job(bc, &op_name, async move {
+        match send_text_message_checked_with_outbox(db_path.as_deref(), store_key.as_ref(), &room, val).await? {
+            SendOutcome::Sent(event_id) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
+            SendOutcome::Queued(txn_id) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
+        }
+    })
+}
+
+/// The actual body of `barechat_send_message`, factored out of the `extern
+/// "C"` shell so it can be called directly (with a real `Room`, no FFI/raw
+/// pointers, no nested `bc.rt.block_on` inside an already-async test) from
+/// this crate's own tests — see `zero_recipient_send` below, which exercises
+/// the REQ-E2EE-021/024 zero-recipient-devices guard this function adds, and
+/// `e2ee_no_olm_withheld` further below, which exercises the REQ-E2EE-025
+/// known-but-unclaimable-device check this function ALSO adds: a device can
+/// pass the zero-recipients guard (its `device_keys` are published, so it is
+/// a genuine known recipient) and still never actually receive the room key
+/// if its one-time keys are exhausted or absent. Note this second check can
+/// only run AFTER the underlying event has already gone out (matrix-sdk's
+/// own `preshare_room_key` — see `NO_OLM_WITHHELD_DEVICES_ERROR`'s own doc
+/// comment — runs and gives up on a device long before this function ever
+/// sees a result), unlike the pre-send `ZeroRecipients` guard: there is no
+/// way to know a device will turn out unclaimable before actually trying, so
+/// this reports the failure after the fact rather than blocking the send —
+/// same as any other real send failure this function already reports this
+/// way (a `SendError` from the queue below), not a new failure shape.
+pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>) -> Result<SendOutcome, String> {
+    // REQ-E2EE-016: make sure every recipient's device list is known
+    // BEFORE the request is queued. Tracking a user is persistent, so
+    // the queue still has the devices when it actually encrypts and
+    // sends, which may be much later than this call.
+    ensure_recipient_devices_fresh(room).await;
+
+    // REQ-E2EE-021/024: a room with other active members but a confirmed
+    // zero total known devices among them is not a "send succeeded" —
+    // nobody but the sender's own other devices could ever decrypt it. Only
+    // `ZeroRecipients` blocks; `NoOtherMembers` (a room where the sender is
+    // genuinely alone) is deliberately NOT an error — see
+    // `RecipientDeviceCheck`'s own doc comment.
+    if check_recipient_devices(room).await == RecipientDeviceCheck::ZeroRecipients {
+        return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
+    }
+
+    // REQ-E2EE-025: snapshot known devices' `m.no_olm` withheld-code flags
+    // BEFORE queuing the send, so the same read taken again after can be
+    // DIFFED rather than read in isolation — see
+    // `all_known_devices_newly_went_no_olm`'s own doc comment for why the
+    // diff, not a single post-send read, is what makes this
+    // false-positive-free.
+    let known_devices = known_recipient_devices(room).await;
+    let pre_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
+
+    let queue = room.send_queue();
+    let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
+
+    let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
+        ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
+    let supplied_txn_id = txn_id.clone();
+    let _send_handle = queue.send_raw_with_txn(raw, "m.room.message".to_string(), txn_id).await
+        .map_err(|e| e.to_string())?;
+    // `SendHandle` doesn't expose its own transaction id publicly; the
+    // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
+    // it — `updates` was subscribed BEFORE calling `send_raw` above, so
+    // this can't be missed.
+    // When the caller supplied the transaction id it is already known, and
+    // must be used as is: the room's update channel is shared by every send
+    // in flight, so the first `NewLocalEvent` seen here may belong to a
+    // concurrent send, and waiting on that one would report another
+    // message's confirmation.
+    let txn_id = match supplied_txn_id {
+        Some(t) => t,
+        None => loop {
+            match updates.recv().await {
+                Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
+                Ok(_) => continue,
+                Err(_) => return Err("failed to observe the queued send".to_string()),
+            }
+        },
+    };
+
+    // Bounded wait for the queued request to resolve, so a healthy
+    // network still gets a real event id back synchronously, same as
+    // before this fix.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Ok(SendOutcome::Queued(txn_id.to_string()));
+        }
+        match tokio::time::timeout(remaining, updates.recv()).await {
+            Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
+                if transaction_id == txn_id =>
+            {
+                // REQ-E2EE-025: the event itself is confirmed sent, but that
+                // is exactly the fact this requirement says is not enough —
+                // re-read the same devices' withheld flags now that
+                // matrix-sdk's own `preshare_room_key` has had its one
+                // chance to run, and diff against the pre-send snapshot.
+                let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
+                if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
+                    return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+                }
+                // REQ-E2EE-026: the diff above cannot see the REPEATED case —
+                // a device whose latch was already `true` before this send
+                // (stale from an earlier message) is deliberately treated as
+                // ambiguous there. Ask the one live, non-stale question the
+                // latch cannot answer: does an Olm session for that device
+                // exist RIGHT NOW? No session means this send's room key
+                // reached nobody, exactly the silent failure this requirement
+                // is about — report it, do not call it ordinary success.
+                let mut post_send_sessions = Vec::with_capacity(known_devices.len());
+                for (user, device_id) in known_devices.iter() {
+                    post_send_sessions.push(olm_session_exists(room, user, device_id).await);
+                }
+                if withheld_device_without_olm_session(&pre_send_withheld, &post_send_sessions) {
+                    return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+                }
+                return Ok(SendOutcome::Sent(event_id.to_string()));
+            }
+            Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
+                if transaction_id == txn_id =>
+            {
+                if is_recoverable {
+                    // Not abandoned: still durably queued, will be
+                    // retried once the queue is re-enabled (reconnect).
+                    return Ok(SendOutcome::Queued(txn_id.to_string()));
+                }
+                return Err(error.to_string());
+            }
+            // An update for some other in-flight request in this room —
+            // keep waiting for ours.
+            Ok(Ok(_)) => continue,
+            // Broadcast channel lagged/closed: the request is still
+            // durably queued regardless: report it as queued rather
+            // than guessing at a failure that may not have happened.
+            Ok(Err(_)) => return Ok(SendOutcome::Queued(txn_id.to_string())),
+            Err(_) => return Ok(SendOutcome::Queued(txn_id.to_string())),
+        }
+    }
+}
+
+/// Send with a synchronous outbox record. `key` is the store's at-rest key:
+/// the outbox body is stored encrypted when one is in play, plaintext
+/// otherwise (see [outbox_insert_with_key]).
+pub async fn send_text_message_checked_with_outbox(
+    db_path: Option<&str>,
+    key: Option<&[u8; 32]>,
+    room: &Room,
+    val: serde_json::Value,
+) -> Result<SendOutcome, String> {
+    let txn_owned = ruma_common::TransactionId::new().to_owned();
+    let txn_str = txn_owned.to_string();
+    if let Some(db) = db_path {
+        let _ = outbox_insert_with_key(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key);
+    }
+    let res = send_text_message_checked(room, val, Some(txn_owned)).await;
+    if let Ok(SendOutcome::Sent(_)) = &res {
+        if let Some(db) = db_path {
+            let _ = outbox_delete(db, &txn_str);
+        }
+    }
+    // Queued: the request is already persisted in matrix-sdk's send queue,
+    // which delivers this exact transaction by itself once re-enabled. The
+    // outbox row exists only to cover the window before the queue accepted
+    // the send; keeping it would let [flush_outbox] enqueue a second copy
+    // after the queue has already delivered the first.
+    if let (Ok(SendOutcome::Queued(_)), Some(db)) = (&res, db_path) {
+        let _ = outbox_delete(db, &txn_str);
+    }
+    res
+}
+
+
+/// Outcome of a durably-queued send, once the bounded wait in
+/// `barechat_send_message` resolves (or times out). See that function's own
+/// doc comment for the reasoning.
+#[derive(Debug)]
+pub enum SendOutcome {
+    /// Confirmed sent — carries the real server event id.
+    Sent(String),
+    /// Durably persisted to matrix-sdk's send-queue store, but not (yet)
+    /// confirmed sent — either still trying, or waiting to be retried after
+    /// a recoverable error. Carries the local transaction id, which
+    /// `barechat_get_pending_sends` can use to find/relate this same
+    /// request again later (e.g. after the room is reopened or the app is
+    /// restarted).
+    Queued(String),
+}
+
+/// REQ-CHAT-064/065: list every message-like send for `room_id` that
+/// matrix-sdk's SendQueue still has durably persisted but not yet
+/// confirmed sent — i.e. exactly the messages that `barechat_send_message`
+/// reported back as `{"queued": true, ...}`, still sitting there. Without
+/// this, a still-pending message was only ever visible via that one
+/// original call's return value; reopening the room (which reloads the
+/// timeline from the server's own history) had no way to find it again and
+/// silently dropped it from the UI — the exact "navigate away and back
+/// makes it vanish" half of REQ-CHAT-064's live finding. The Dart layer is
+/// expected to call this once when a room is opened (and again on each sync
+/// tick) to reconcile its local timeline against what's actually still
+/// queued.
+///
+/// Returns a JSON array of `{"transaction_id","body","msgtype","wedged",
+/// "created_at_ms"}`. Media/voice sends (`barechat_send_media`, below) also
+/// land here for free: `RoomSendQueue::send_attachment` pushes the exact
+/// same `LocalEchoContent::Event` shape a text send does (see the vendored
+/// matrix-sdk 0.18.0 crate, src/send_queue/upload.rs — its content is a real
+/// `m.image`/`m.video`/`m.audio`/`m.file` `body`/`msgtype`, not a distinct
+/// variant), so this function's existing generic body/msgtype extraction
+/// already covers it without any change here. Anything whose content has no
+/// plain `body`/`msgtype` at all (reactions/redactions) is still skipped.
+/// `wedged: true` means the request failed with a non-recoverable error and
+/// will NOT be automatically retried (matches `barechat_send_message`
+/// returning a real error for that case) — included here too so a message
+/// that was already durably queued when the app restarted, and only THEN
+/// found to be unrecoverable, doesn't just disappear either.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_pending_sends(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) {
+        Ok(r) => r, Err(e) => return e,
+    };
+
+    let result: Result<Vec<serde_json::Value>, String> = bc.rt.block_on(async {
+        let (echoes, _updates) = room.send_queue().subscribe().await.map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for echo in echoes {
+            let LocalEchoContent::Event { serialized_event, send_handle, send_error } = echo.content else {
+                continue; // reactions/redactions/media — out of scope here
+            };
+            let (raw, _event_type) = serialized_event.raw();
+            let Ok(val) = raw.deserialize_as::<serde_json::Value>() else { continue };
+            let body = val.get("body").and_then(|b| b.as_str()).unwrap_or("").to_string();
+            let msgtype = val.get("msgtype").and_then(|b| b.as_str()).unwrap_or("m.text").to_string();
+            out.push(serde_json::json!({
+                "transaction_id": echo.transaction_id.to_string(),
+                "body": body,
+                "msgtype": msgtype,
+                "wedged": send_error.is_some(),
+                "created_at_ms": send_handle.created_at.get(),
+            }));
+        }
+        Ok(out)
+    });
+
+    match result {
+        Ok(list) => to_c_string(&serde_json::Value::Array(list).to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}

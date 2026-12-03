@@ -64,10 +64,10 @@ fi
 # The number under test, read out of the source rather than repeated here.
 # A probe that asserts against its own copy of the constant proves nothing the
 # day somebody edits one of the two.
-BOUND_SECS="$(sed -n 's/^const PROFILE_FETCH_TIMEOUT: Duration = Duration::from_secs(\([0-9]*\)).*/\1/p' \
-  native/barechat_core/src/lib.rs | head -1)"
+BOUND_SECS="$(sed -n 's/^\(pub(crate) \)\{0,1\}const PROFILE_FETCH_TIMEOUT: Duration = Duration::from_secs(\([0-9]*\)).*/\2/p' \
+  native/barechat_core/src/account.rs | head -1)"
 if [[ -z "$BOUND_SECS" ]]; then
-  echo "could not read PROFILE_FETCH_TIMEOUT from native/barechat_core/src/lib.rs" >&2
+  echo "could not read PROFILE_FETCH_TIMEOUT from native/barechat_core/src/account.rs" >&2
   exit 3
 fi
 
