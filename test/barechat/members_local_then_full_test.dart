@@ -3,16 +3,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // The @mention list and the profile sheet show the local member list at once
-// and the full list after it. chat_view.dart is too large to pump here, so
-// this tests the shared helper both call, plus a source guard that both do.
-import 'dart:io';
+// and the full list after it: the shared helper is tested directly, and the
+// real chat view's profile sheet is pumped with a slow full read.
+import 'dart:async';
 
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/l10n/l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'b3_chat_view_harness.dart';
 
 class _Backend extends MockMatrixBackend implements LocalMembersSource {
   final events = <String>[];
@@ -31,6 +36,13 @@ class _Backend extends MockMatrixBackend implements LocalMembersSource {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await initializeDateFormatting();
+    await BareChatBackend().init();
+  });
+
   test('local result is delivered before the full one, and both arrive', () async {
     final b = _Backend();
     final seen = <int>[];
@@ -56,12 +68,34 @@ void main() {
     expect(seen, [1]);
   });
 
-  test('source guard: mentions and profile sheet use the helper', () {
-    final src = File('lib/barechat/ui/chat_view.dart').readAsStringSync();
-    final calls = RegExp(r'await readMembersLocalThenFull\(').allMatches(src).length;
-    expect(calls, 2, reason: '_loadMentions + _ProfileSheet');
-    final start = src.indexOf('Future<void> _loadMentions(');
-    final body = src.substring(start, src.indexOf('REQ-ROOM-012: leading icon', start));
-    expect(body.contains('readMembersLocalThenFull('), isTrue);
+  testWidgets('the profile sheet shows the local member at once, before the '
+      'full read answers, then takes the full list', (tester) async {
+    final full = Completer<List<BCUser>>();
+    final backend = B3ChatBackend(
+      membersLocal: (_) async => [
+        BCUser('@bob:localhost', displayName: 'Bob from local'),
+      ],
+      members: (_) => full.future,
+    );
+    await pumpB3ChatView(tester, backend);
+    final localBefore = backend.localCalls;
+    final fullBefore = backend.fullCalls;
+
+    await tester.tap(find.byTooltip(
+      L10nEn().chatViewAvatarTapToViewProfile('Bob'),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(backend.localCalls, localBefore + 1);
+    expect(backend.fullCalls, fullBefore + 1);
+    expect(full.isCompleted, isFalse, reason: 'the full read is still pending');
+    expect(find.text('Bob from local'), findsOneWidget,
+        reason: 'the sheet renders from the local list alone');
+
+    full.complete([BCUser('@bob:localhost', displayName: 'Bob from full')]);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Bob from full'), findsOneWidget);
+    expect(find.text('Bob from local'), findsNothing);
   });
 }

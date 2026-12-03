@@ -2,8 +2,6 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:io';
-
 import 'package:barechat/barechat/backend/single_slot_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,6 +39,8 @@ Future<String> _read(_OneSlotCore core, String room) async {
   throw StateError('timed out');
 }
 
+// That RustSdkBackend.getMessages hands its work to the gate is a static guard
+// in static_guards_backend_test.dart (fixed_job_slot_gate group).
 void main() {
   test('control: without the gate an overlapping read returns another room', () async {
     final core = _OneSlotCore();
@@ -69,14 +69,5 @@ void main() {
     final good = gate.run(() async => 'ok');
     await expectLater(bad, throwsStateError);
     expect(await good, 'ok');
-  });
-
-  test('RustSdkBackend.getMessages runs through the gate', () {
-    final src = File('lib/barechat/backend/rust_sdk_backend.dart')
-        .readAsStringSync();
-    final at = src.indexOf('Future<BCMessagesResult> getMessages(');
-    expect(at, greaterThan(0));
-    final body = src.substring(at, at + 400);
-    expect(body, contains('_messagesGate.run('));
   });
 }
