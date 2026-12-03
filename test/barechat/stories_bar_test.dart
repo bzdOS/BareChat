@@ -10,6 +10,7 @@
 // with fake data shaped exactly like the documented backend contract —
 // nothing here touches the real backend or FFI.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -61,12 +62,12 @@ void main() {
     // storiesEnabled isn't in kSettings yet (REQ-MISC-018's settings UI is a
     // sibling block's job) — AppState().setBool works for any key
     // regardless, so tests can flip the gate without waiting for that.
-    await AppState().setBool('storiesEnabled', true);
+    await AppState().setBool(SettingKeys.storiesEnabled, true);
   });
 
   group('visibility gate', () {
     testWidgets('renders nothing when storiesEnabled is off', (tester) async {
-      await AppState().setBool('storiesEnabled', false);
+      await AppState().setBool(SettingKeys.storiesEnabled, false);
       await tester.pumpWidget(
         harness(
           StoriesBar(

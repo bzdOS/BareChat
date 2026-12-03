@@ -9,12 +9,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="homeserver" kind="text-field" semantics-id="login.homeserver" key="login_homeserver_field" l10n-key="loginHomeserverFieldLabel"/>
     <widget id="username" kind="text-field" semantics-id="login.username" key="login_username_field" l10n-key="loginUsernameFieldLabel"/>
     <widget id="password" kind="text-field" semantics-id="login.password" key="login_password_field" l10n-key="password"/>
-    <widget id="stay-signed-in" kind="toggle" semantics-id="login.stay-signed-in" l10n-key="loginStaySignedIn"/>
     <widget id="sign-in" kind="button" semantics-id="login.sign-in" key="login_sign_in_button" l10n-key="signIn"/>
     <widget id="forgot-password" kind="link" semantics-id="login.forgot-password" l10n-key="loginForgotPasswordTitle"/>
     <widget id="register" kind="link" semantics-id="login.register" l10n-key="loginNoAccountRegister"/>
     <widget id="error" kind="text" semantics-id="login.error"/>
     <widget id="logo" kind="image" semantics-id="login.logo" key="login_logo"/>
+    <widget id="add-account-close" kind="button" semantics-id="login.add-account-close" key="login_add_account_close" l10n-key="close"/>
+    <widget id="add-account-note" kind="text" semantics-id="login.add-account-note" key="login_add_account_note" l10n-key="loginAddAccountStaysNote"/>
     <widget id="sign-in-focus-ring" kind="button" semantics-id="login.sign-in-focus-ring" key="login_sign_in_focus_ring"/>
     <widget id="connection-note" kind="text" semantics-id="login.connection-note" key="login_connection_note"/>
     <widget id="connection-warning" kind="text" semantics-id="login.connection-warning" key="login_connection_warning"/>
@@ -120,9 +121,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   <!-- the shared confirmDialog helper's two buttons (lib/barechat/ui/utils.dart) -->
+  <screen id="startup-error">
+    <widget id="title" kind="text" semantics-id="startup-error.title" key="startup_error_title" l10n-key="startupErrorTitle"/>
+    <widget id="details" kind="text" semantics-id="startup-error.details" key="startup_error_details"/>
+    <widget id="retry" kind="button" semantics-id="startup-error.retry" key="startup_error_retry_button" l10n-key="retry"/>
+    <widget id="reset" kind="button" semantics-id="startup-error.reset" key="startup_error_reset_button" l10n-key="startupResetButton"/>
+  </screen>
+
   <screen id="dialog">
     <widget id="confirm" kind="button" semantics-id="dialog.confirm"/>
     <widget id="cancel" kind="button" semantics-id="dialog.cancel"/>
+    <widget id="new-group-encrypt-switch" kind="toggle" semantics-id="dialog.new-group-encrypt-switch" key="newGroupEncryptSwitch" l10n-key="newGroupEncryptLabel"/>
   </screen>
 
   <frame id="01-start-a" screen="login"/>
@@ -169,6 +178,25 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-confirm-question" action="expect-text" l10n-key="areYouSureYouWantToLogout" platforms="headless"/>
     <step id="confirm-logout" action="tap" semantics-id="dialog.confirm" platforms="headless"/>
     <step id="expect-login-screen" action="expect-present" semantics-id="login.sign-in" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless open-room scenario: from the chat list tap the room row; the chat opens with its
+       message list, and a message the stub backend serves is in a bubble. Run by the generic widget
+       test (test/barechat/schema_scenarios_test.dart); expect-text with a value compares that literal. -->
+  <scenario id="open-room">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-message-list" action="expect-present" semantics-id="chat.message-list" platforms="headless"/>
+    <step id="expect-stub-message" action="expect-text" semantics-id="chat.message-bubble" value="body number 0" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless send-message scenario: from the chat list open the room, type a text into the
+       composer field, tap the send button; the stub backend takes the text and the message list
+       shows it as a bubble. Run by the generic widget test (test/barechat/schema_scenarios_test.dart). -->
+  <scenario id="send-message">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="hello headless" platforms="headless"/>
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless"/>
   </scenario>
 
   <persona id="anna" display-name="Анна Соколова"/>

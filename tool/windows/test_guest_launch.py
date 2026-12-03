@@ -309,6 +309,66 @@ def test_all_black_frame_is_reported_not_an_exception(monkeypatch, capsys):
     assert "raised" not in out and "EXCEPTION" not in out
 
 
+def _capture_verdict(monkeypatch, capsys, black, locked, lockapp=None):
+    sha = __import__("hashlib").sha256(b"png").hexdigest()
+    report = ("pid=1\nalive=1\nsession=1\nhwnd=100\nframe_size=10x10\n"
+              f"frame_black={black}\n"
+              + ("" if locked is None else f"locked={locked}\n")
+              + ("" if lockapp is None else f"lockapp={lockapp}\n")
+              + "frame_sha256=" + sha + "\nEND\n")
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(G, "guest_ps", lambda script, timeout=1800: (0, ""))
+    monkeypatch.setattr(G, "guest_read",
+                        lambda p: b"png" if p.endswith("frame.png") else report.encode())
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null",
+                        "--run-as", "D\\u"])
+    with pytest.raises(SystemExit) as e:
+        L.main()
+    return e.value.code, capsys.readouterr().out
+
+
+def test_black_frame_with_locked_session_is_environment_not_app_fail(monkeypatch, capsys):
+    code, out = _capture_verdict(monkeypatch, capsys, 1, 1)
+    assert code == 1
+    assert ("ENVIRONMENT: guest session locked at capture (LogonUI in "
+            "session 1); the app was not judged") in out
+    assert "ALL BLACK" not in out.splitlines()[-1]
+
+
+def test_black_frame_with_lockapp_lock_screen_is_environment(monkeypatch, capsys):
+    # the clock lock screen is LockApp.exe, with no LogonUI process at all
+    code, out = _capture_verdict(monkeypatch, capsys, 1, 0, lockapp=1)
+    assert code == 1 and "ENVIRONMENT: guest session locked at capture" in out
+
+
+def test_black_frame_with_open_session_stays_app_fail(monkeypatch, capsys):
+    code, out = _capture_verdict(monkeypatch, capsys, 1, 0)
+    assert code == 1
+    assert "ENVIRONMENT" not in out and "ALL BLACK" in out.splitlines()[-1]
+
+
+def test_black_frame_without_lock_field_stays_app_fail(monkeypatch, capsys):
+    code, out = _capture_verdict(monkeypatch, capsys, 1, None)
+    assert code == 1 and "ENVIRONMENT" not in out and "ALL BLACK" in out
+
+
+def test_lit_frame_with_locked_session_is_still_ok(monkeypatch, capsys):
+    code, out = _capture_verdict(monkeypatch, capsys, 0, 1)
+    assert code == 0 and "ENVIRONMENT" not in out
+
+
+def test_launch_script_reports_lock_state_after_capture():
+    s = L.LAUNCH
+    assert "Rep ('locked=' + @(Get-Process LogonUI" in s
+    assert "SessionId -eq 1" in s
+    assert "Rep ('lockapp=' + @(Get-Process LockApp" in s
+    assert s.index("frame_error=timeout") < s.index("Rep ('locked='")
+
+
 def _launch_without_session_line(monkeypatch, capsys, answers):
     sha = __import__("hashlib").sha256(b"png").hexdigest()
     report = ("pid=12072\nalive=1\nhwnd=100\nframe_size=10x10\n"

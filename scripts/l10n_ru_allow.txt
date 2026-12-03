@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Template keys that intl_ru.arb does not translate yet. One key per line.
+# check_l10n_coverage.py fails on any other missing ru key. Remove a line
+# when the key gets its ru string; never add one for new work.

@@ -285,26 +285,24 @@ chk "flag on: ancestor branch deleted" "$(has_branch task/merged2)" no
 chk "flag on: name and full sha are logged before the deletion" "$(grep -c "BRANCH delete task/merged2 $M2 " "$L2")" 1
 chk "flag on: non-ancestor branch stays" "$(has_branch task/ahead2)" yes
 chk "flag on: verdict still recorded (the master tip, as branch master)" "$(grep -c "$M2.master.OK" "$J2")" 1
-# a rejected delete does not fail the tick and is not retried
-printf '#!/bin/sh\nwhile read o n r; do [ "$n" = 0000000000000000000000000000000000000000 ] && { echo "no deletes here" >&2; exit 1; }; done\nexit 0\n' > "$C2/hooks/pre-receive"; chmod +x "$C2/hooks/pre-receive"
+# a failed delete does not fail the tick and is not retried (a stale lock on the ref makes update-ref fail)
 g2 commit -q --allow-empty -m m3; M3="$(g2 rev-parse HEAD)"; g2 push -q "$C2" HEAD:refs/heads/master; g2 push -q "$C2" HEAD:refs/heads/task/merged3
-run2 PB_DELETE_MERGED=1; chk "rejected delete: tick rc 0" "$?" 0
-chk "rejected delete: branch still there" "$(has_branch task/merged3)" yes
-chk "rejected delete: verdict recorded (the master tip, as branch master)" "$(grep -c "$M3.master.OK" "$J2")" 1
-chk "rejected delete: logged" "$(grep -c 'BRANCH delete of task/merged3 rejected' "$L2")" 1
+LK="$(git -C "$C2" rev-parse --git-path refs/heads/task/merged3.lock)"; case "$LK" in /*) ;; *) LK="$C2/$LK";; esac; : > "$LK"
+run2 PB_DELETE_MERGED=1; chk "failed delete: tick rc 0" "$?" 0
+chk "failed delete: branch still there" "$(has_branch task/merged3)" yes
+chk "failed delete: verdict recorded (the master tip, as branch master)" "$(grep -c "$M3.master.OK" "$J2")" 1
+chk "failed delete: logged" "$(grep -c 'BRANCH delete of task/merged3 rejected' "$L2")" 1
 run2 PB_DELETE_MERGED=1
-chk "rejected delete: no retry" "$(grep -c 'BRANCH delete of task/merged3 rejected' "$L2")" 1
-rm -f "$C2/hooks/pre-receive"
-# the branch's own worktree: only a merged, clean one goes; the rest are held
+chk "failed delete: no retry" "$(grep -c 'BRANCH delete of task/merged3 rejected' "$L2")" 1
+rm -f "$LK"
+# worktrees: a master-only tick never removes a worktree directory, with or without the old tree variables
 git -C "$C2" worktree add -q -b task/wtm "$TR/lead-x/wt-m" master
 git -C "$C2" worktree add -q -b task/wtd "$TR/lead-x/wt-d" master
 git -C "$TR/lead-x/wt-d" -c user.email=t@t -c user.name=t commit -q --allow-empty -m unmerged-work
-git -C "$C2" worktree add -q -b task/wtp "$TR/lead-x/wt-p" master
-run2 PB_TREES_ROOT="$TR" PB_TREES_ROLES=lead-x PB_TREES_PROTECT="$TR/lead-x/wt-p"
-# after_ok looks for the worktree of the branch that was built; only master is built now and no
-# worktree has master checked out, so the trees step has nothing to act on: no tree is touched
-# and no TREES line is logged (the per-branch merged/unmerged/protected cases are unreachable)
-chk "tree: master owns no worktree, so no tree is removed and no TREES line is logged" "$([ -d "$TR/lead-x/wt-m" ] && [ -d "$TR/lead-x/wt-d" ] && [ -d "$TR/lead-x/wt-p" ] && [ -d "$TR/lead-x/wt-n" ] && echo yes || echo no)/$(grep -c 'TREES' "$L2")" yes/0
+run2 PB_DELETE_MERGED=1 PB_TREES_ROOT="$TR" PB_TREES_ROLES=lead-x
+chk "tree: no worktree directory is removed and no TREES line is logged" "$([ -d "$TR/lead-x/wt-m" ] && [ -d "$TR/lead-x/wt-d" ] && [ -d "$TR/lead-x/wt-n" ] && echo yes || echo no)/$(grep -c 'TREES' "$L2")" yes/0
+chk "tree: merged branch checked out in a worktree is kept" "$(has_branch task/wtm)/$(has_branch task/wtn)" yes/yes
+chk "tree: checked-out branch is never planned for deletion" "$(grep -cE 'BRANCH delete task/wt[mnd] ' "$L2")" 0
 # bundles: the older build goes, the newest OK stays
 g2 commit -q --allow-empty -m b1; B1="$(g2 rev-parse HEAD)"; g2 push -q "$C2" HEAD:refs/heads/master; g2 push -q "$C2" HEAD:refs/heads/task/bund1
 printf '2020-01-01T00:00:00Z\t%s\ttask/ancient\tOK\t1\tt\trc=0\n' "1111111122222222333333334444444455555555" >> "$J2"
@@ -319,41 +317,19 @@ chk "bundles: newest OK stays" "$([ -d "$BU/${B2:0:8}" ] && echo yes || echo no)
 chk "bundles: older builds removed" "$([ -d "$BU/11111111" ] || [ -d "$BU/${B1:0:8}" ] && echo yes || echo no)" no
 chk "bundles: release-1.0.1 and *-store stay" "$([ -d "$BU/release-1.0.1" ] && [ -d "$BU/old-store" ] && echo yes || echo no)" yes
 
-# ---- a branch not in master: only with a closed task and a merged sibling of the same -p<number> ----
-printf '#!/bin/sh\ncase "${STUB_HUB:-closed}" in closed) echo "#$1 [barechat] done · t";; open) echo "#$1 [barechat] open · t";; garbage) echo nonsense;; fail) echo down >&2; exit 1;; esac\n' > "$T/hubstub.sh"; chmod +x "$T/hubstub.sh"
-g2 commit -q --allow-empty -m m4; g2 push -q "$C2" HEAD:refs/heads/master; g2 push -q "$C2" HEAD:refs/heads/task/q-2-p201
-g2 commit -q --allow-empty -m u1
-for b in q-p201 nm-p202 solo; do g2 push -q "$C2" "HEAD:refs/heads/task/$b"; done
-run2
-dry() { env PB_CANON="$C2" PB_STATE="$S2D" PB_TASK_PREFIX=pre- "$@" bash "$SCRIPT" --branch-dry-run; }
-HUB="PB_TASK_STATUS_CMD=$T/hubstub.sh"
-chk "rule: closed task with merged sibling -> delete" "$(dry "$HUB" STUB_HUB=closed | grep -c '^would delete task/q-p201 [0-9a-f]*: task pre-201 is done')" 1
-chk "rule: merged branch -> delete" "$(dry "$HUB" | grep -c '^would delete task/q-2-p201 [0-9a-f]*: tip')" 1
-chk "rule: open task holds" "$(dry "$HUB" STUB_HUB=open | grep -c '^kept task/q-p201: .*is open')" 1
-chk "rule: no merged sibling holds" "$(dry "$HUB" STUB_HUB=closed | grep -c '^kept task/nm-p202: .*no branch of task p202 is in master')" 1
-chk "rule: no suffix holds" "$(dry "$HUB" STUB_HUB=closed | grep -c '^kept task/solo: .*no -p<number> suffix')" 1
-chk "rule: hub down holds" "$(dry "$HUB" STUB_HUB=fail | grep -c '^kept task/q-p201: .*hub unavailable')" 1
-chk "rule: unparsed status holds" "$(dry "$HUB" STUB_HUB=garbage | grep -c '^kept task/q-p201: .*not parsed')" 1
-chk "rule: no status command holds" "$(dry | grep -c '^kept task/q-p201: .*not set')" 1
+# ---- the rule: only a branch whose tip is in master and that no worktree holds ----
+for b in q-p201 solo; do g2 push -q "$C2" "HEAD:refs/heads/task/$b"; done
+g2 commit -q --allow-empty -m u1; g2 push -q "$C2" HEAD:refs/heads/task/nm-p202   # ahead of master
+dry() { env PB_CANON="$C2" PB_STATE="$S2D" "$@" bash "$SCRIPT" --branch-dry-run; }
+chk "rule: merged branch -> delete" "$(dry | grep -c '^would delete task/q-p201 [0-9a-f]*: tip')" 1
+chk "rule: branch ahead of master is kept" "$(dry | grep -c '^kept task/nm-p202: not in master')" 1
+chk "rule: no status command or hub is consulted (closed-task variables change nothing)" "$(dry PB_TASK_PREFIX=pre- PB_TASK_STATUS_CMD=/nonexistent | grep -c '^kept task/nm-p202: not in master$')" 1
+chk "rule: merged branch checked out in a worktree is kept" "$(dry | grep -c '^kept task/wtm: checked out in a worktree')" 1
 chk "rule: dry run deletes nothing" "$(has_branch task/q-p201)" yes
-# end to end with the flag
-pair() { # number: a merged -2 branch and an unmerged first branch of one task
-  g2 commit -q --allow-empty -m "pm$1"; g2 push -q "$C2" HEAD:refs/heads/master; g2 push -q "$C2" "HEAD:refs/heads/task/x-2-p$1"
-  g2 commit -q --allow-empty -m "pu$1"; g2 push -q "$C2" "HEAD:refs/heads/task/x-p$1"
-}
-pair 301
-run2 PB_DELETE_MERGED=1 PB_TASK_PREFIX=pre- "$HUB" STUB_HUB=open
-chk "flag on, task open: only the merged branch goes" "$(has_branch task/x-2-p301)/$(has_branch task/x-p301)" no/yes
-pair 302
-run2 PB_DELETE_MERGED=1 PB_TASK_PREFIX=pre- "$HUB" STUB_HUB=closed
-chk "flag on, task closed: merged and unmerged first branch go in one step" "$(has_branch task/x-2-p302)/$(has_branch task/x-p302)" no/no
-chk "closed task: both logged with a full sha" "$(grep -cE 'BRANCH delete task/x(-2)?-p302 [0-9a-f]{40} ' "$L2")" 2
-chk "hub down: unmerged stays" "$(pair 303; run2 PB_DELETE_MERGED=1 PB_TASK_PREFIX=pre- "$HUB" STUB_HUB=fail; has_branch task/x-p303)" yes
-chk "unparsed status: unmerged stays" "$(pair 304; run2 PB_DELETE_MERGED=1 PB_TASK_PREFIX=pre- "$HUB" STUB_HUB=garbage; has_branch task/x-p304)" yes
-# without the flag the same situation deletes nothing
-pair 305
-run2 PB_TASK_PREFIX=pre- "$HUB" STUB_HUB=closed
-chk "flag off, task closed: both stay" "$(has_branch task/x-2-p305)/$(has_branch task/x-p305)" yes/yes
+# a branch ahead of master is never deleted by a real tick, even with every flag on
+run2 PB_DELETE_MERGED=1 PB_TASK_PREFIX=pre- PB_TASK_STATUS_CMD="$T/nonexistent"
+chk "flag on: ahead branch stays, merged unchecked-out branch goes" "$(has_branch task/nm-p202)/$(has_branch task/q-p201)" yes/no
+chk "flag on: worktree branches stay" "$(has_branch task/wtm)/$(has_branch task/wtd)/$(has_branch task/wtn)" yes/yes/yes
 # the limit: at most PB_DELETE_LIMIT per tick, the rest on the next tick
 for i in 1 2 3 4 5; do git -C "$C2" update-ref "refs/heads/task/lim$i" "$(git -C "$C2" rev-parse refs/heads/master)"; done
 nb="$(grep -c 'BRANCH delete task/' "$L2")"

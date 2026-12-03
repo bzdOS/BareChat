@@ -65,3 +65,27 @@ the same encrypt path as every other event (`Room::send` and `Room::send_raw`
 share it). Receiving needed no change: the SDK decrypts `m.room.encrypted`
 generically and plaintext reactions from other clients are still delivered.
 Checked by `scripts/e2ee_reaction_probe.sh` (REQ-E2EE-003).
+
+## Sync without the outgoing E2EE requests
+
+`Client::sync_once` awaits `send_outgoing_requests()` before and after the
+`/sync` round trip (keys upload, keys query, key backup), each request with
+its own timeout. The processed sync response is therefore held behind crypto
+round trips: on a slow route a fresh login showed an empty chat list for the
+whole time the first keys upload and keys query took to time out.
+
+The patch, `src/client/mod.rs` and `src/encryption/mod.rs`:
+
+- `Client::sync_once` is now a wrapper over a private `sync_once_impl` with
+  the same body; behaviour is unchanged.
+- New `Client::sync_once_without_outgoing_requests`: the same call without the
+  two flushes. The caller flushes with `Client::send_outgoing_requests`, which
+  goes from `pub(crate)` to `pub`. The SDK's own sliding sync already sends the
+  E2EE requests concurrently with its sync request for the same reason.
+- `send_outgoing_requests` takes a lock (`EncryptionData::outgoing_requests_lock`)
+  so a background flush and a flush inside `sync_once` never send the same
+  request twice (the machine hands a request out until it is marked sent).
+
+There is no SDK setting or public hook that skips the flush: the pre-sync call
+sits in front of the `/sync` request itself, so an event handler or
+`subscribe_to_all_room_updates` could not help the first round.

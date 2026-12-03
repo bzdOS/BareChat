@@ -89,6 +89,21 @@
     }
   }
 
+  /// REQ-CHAT-045: see MatrixBackend.resolveMentions. Pure core call: no
+  /// handle, so it works whatever the session state.
+  @override
+  Future<Map<String, dynamic>> resolveMentions(String text, List<BCUser> members) async {
+    final t = _toUtf8(text);
+    final m = _toUtf8(jsonEncode([
+      for (final u in members) {'user_id': u.userId, 'display_name': u.displayName},
+    ]));
+    try {
+      final ptr = _resolveMentions(t, m);
+      if (ptr == nullptr) throw Exception('resolve mentions failed');
+      return decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
+    } finally { malloc.free(t); malloc.free(m); }
+  }
+
   @override
   Future<BCSyncResult> sync({String? since}) async {
     _check();
@@ -368,17 +383,173 @@
     }
   }
   @override Future<List<BCDevice>> getDevices(String userId) async {
-    _check(); final u = _toUtf8(userId);
-    try { final ptr = _getDevices(_handle, u); final json = _fromUtf8(ptr); final data = decodeCoreJson(json);
-      if (data is List) return data.map((d) => BCDevice.fromJson(d as Map<String, dynamic>)).toList();
-      return [];
-    } finally { malloc.free(u); }
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_get_devices', address, [userId]));
+    final data = decodeCoreJson(json);
+    if (data is List) return data.map((d) => BCDevice.fromJson(d as Map<String, dynamic>)).toList();
+    return [];
   }
+  /// purpose: The account's push-rule verdict for one event, evaluated by the
+  ///   core on a background isolate (it may fetch the event). Throws
+  ///   [CoreError] when the core answers with an error.
+  @override
+  Future<EventNotifyActions> eventNotifyActions(String roomId, String eventId) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_event_notify_actions', address, [roomId, eventId]));
+    final r = EventNotifyActions.fromJson(decodeCoreJson(json));
+    if (r == null) throw Exception('event_notify_actions: unreadable answer');
+    return r;
+  }
+  /// A `String f(handle, args...)` core call off the UI isolate: the core's
+  /// answer, '' for a null pointer. Static, so the isolate message carries
+  /// no `this` and no DynamicLibrary (see [_stringCallIsolate]).
+  static Future<String> _stringArgsIsolate(
+          String symbol, int address, List<String> args) =>
+      Isolate.run(
+          () => _stringCallArgsInIsolate(address, symbol, args) ?? '');
+
+  /// An `int f(handle, args...)` core call (0 is success) off the UI isolate,
+  /// with the core's last-error text, read on the same isolate right after the
+  /// call and only when the code is not zero. Result `[code, error]`. An
+  /// argument is a [String] (passed as a C string) or an [int] (passed as a C
+  /// int); the shape of the list picks the native signature.
+  static Future<List<String>> _i32ArgsIsolate(
+          String symbol, int address, List<Object> args) =>
+      Isolate.run(() => _i32ArgsInIsolate(symbol, address, args));
+
+  static List<String> _i32ArgsInIsolate(
+      String symbol, int handleAddress, List<Object> args) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final handle = Pointer<Void>.fromAddress(handleAddress);
+    final shape = args.map((a) => a is int ? 'i' : 's').join();
+    final ptrs = [
+      for (final a in args)
+        if (a is String) a.toNativeUtf8(allocator: malloc)
+    ];
+    try {
+      final int rc;
+      switch (shape) {
+        case '':
+          rc = lib.lookupFunction<_EnableBackupC, _EnableBackupDart>(symbol)(
+              handle);
+        case 's':
+          rc = lib.lookupFunction<_DeleteDeviceC, _DeleteDeviceDart>(symbol)(
+              handle, ptrs[0]);
+        case 'ss':
+          rc = lib.lookupFunction<_RenameDeviceC, _RenameDeviceDart>(symbol)(
+              handle, ptrs[0], ptrs[1]);
+        case 'ssss':
+          rc = lib.lookupFunction<_ConfirmPasswordResetC,
+              _ConfirmPasswordResetDart>(symbol)(
+              handle, ptrs[0], ptrs[1], ptrs[2], ptrs[3]);
+        case 'si':
+          rc = lib.lookupFunction<_SetRoomFavouriteC, _SetRoomFavouriteDart>(
+              symbol)(handle, ptrs[0], args[1] as int);
+        case 'ssi':
+          rc = lib.lookupFunction<_SetUserPowerLevelC, _SetUserPowerLevelDart>(
+              symbol)(handle, ptrs[0], ptrs[1], args[2] as int);
+        case 'sii':
+          rc = lib.lookupFunction<_UnmuteRoomC, _UnmuteRoomDart>(symbol)(
+              handle, ptrs[0], args[1] as int, args[2] as int);
+        default:
+          throw ArgumentError('unsupported shape "$shape"');
+      }
+      var error = '';
+      if (rc != 0) {
+        try {
+          // Best effort, like _lastFfiError: a failure here costs the detail
+          // of the message, never the refusal itself.
+          final lastError = lib.lookupFunction<_LastErrorC, _LastErrorDart>(
+              'barechat_last_error');
+          final freeString = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+              'barechat_free_string');
+          final ptr = lastError(handle);
+          if (ptr != nullptr) {
+            error = ptr.toDartString();
+            freeString(ptr);
+          }
+        } catch (_) {}
+      }
+      return <String>['$rc', error];
+    } finally {
+      for (final p in ptrs) {
+        malloc.free(p);
+      }
+    }
+  }
+
+  /// The core's last-error text for [handle], read on the isolate that made
+  /// the call. Best effort, like _lastFfiError: a failure here costs the
+  /// detail of the message, never the refusal itself. '' when there is none.
+  static String _readLastErrorInIsolate(DynamicLibrary lib, Pointer<Void> handle) {
+    try {
+      final lastError =
+          lib.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
+      final freeString = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+          'barechat_free_string');
+      final ptr = lastError(handle);
+      if (ptr == nullptr) return '';
+      final error = ptr.toDartString();
+      freeString(ptr);
+      return error;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// [_lastFfiError]'s wording for an error text already read on the
+  /// background isolate.
+  String _isolateError(String action, String raw) =>
+      raw.isEmpty ? '$action failed' : '$action failed: $raw';
+
+  /// Key backup state and enabling it: both wait on the server inside the core.
+  @override
+  Future<String> backupState() async {
+    _check();
+    final address = _handle.address;
+    return _guardedOffIsolate(
+        () => _stringArgsIsolate('barechat_backup_state', address, const []));
+  }
+
+  @override
+  Future<void> enableBackup() async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(
+        () => _i32ArgsIsolate('barechat_enable_backup', address, const []));
+    if (r[0] != '0') throw Exception('Backup enable failed');
+  }
+
+  @override
+  Future<void> deleteDeviceWithPassword(String deviceId, String password) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_delete_device_with_password', address, [deviceId, password]));
+    if (r[0] != '0') throw Exception(_isolateError('Delete device', r[1]));
+  }
+
+  @override
+  Future<void> renameDevice(String deviceId, String displayName) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_rename_device', address, [deviceId, displayName]));
+    if (r[0] != '0') throw Exception(_isolateError('Rename device', r[1]));
+  }
+  /// The server is asked for its SSO redirect inside the core: off the UI isolate.
   @override Future<String> getSsoUrl(String homeserver, String redirectUrl) async {
-    _check(); final h = _toUtf8(homeserver); final u = _toUtf8(redirectUrl);
-    try { final ptr = _getSsoUrl(_handle, h, u); final s = _fromUtf8(ptr);
-      if (s.contains('error')) throw Exception(s); return s; }
-    finally { malloc.free(h); malloc.free(u); }
+    _check();
+    final address = _handle.address;
+    final s = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_get_sso_url', address, [homeserver, redirectUrl]));
+    if (s.contains('error')) throw Exception(s);
+    return s;
   }
   @override Future<void> loginWithToken(String homeserver, String loginToken) async {
     _check(); final h = _toUtf8(homeserver); final t = _toUtf8(loginToken);
@@ -604,6 +775,19 @@
     return data['event_id']?.toString();
   }
 
+  // local-history: see MatrixBackend.getReadUpTo.
+  @override
+  Future<Map<String, dynamic>> getReadUpTo(String roomId) async {
+    _check();
+    // Reads the room's receipts and event cache inside block_on: off the UI
+    // isolate, so a busy store never holds a frame.
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_get_read_up_to', address, [roomId]));
+    if (json.isEmpty) throw Exception('read up to failed');
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
   // REQ-CHAT-013: per-recipient read receipts for a "Message Info" sheet.
   @override
   Future<List<Map<String, dynamic>>> getReceipts(String roomId, String eventId) async {
@@ -650,6 +834,9 @@
         case 2:
           out = lib.lookupFunction<_GetReceiptsC, _GetReceiptsDart>(symbol)(
               handle, ptrs[0], ptrs[1]);
+        case 3:
+          out = lib.lookupFunction<_GetThreadRelationsC, _GetThreadRelationsDart>(
+              symbol)(handle, ptrs[0], ptrs[1], ptrs[2]);
         default:
           throw ArgumentError('unsupported arity ${args.length}');
       }
@@ -664,19 +851,72 @@
     }
   }
 
+  /// The replies of a thread root from the server (relations endpoint, rel
+  /// type m.thread), one page. [from] is the previous page's `next_batch`.
+  /// Run off the UI isolate: the core waits on the server. A core error
+  /// (`{"error": ...}`) throws.
+  @override
+  Future<BCThreadPage> getThreadRelations(String roomId, String threadRootId,
+      {String? from}) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_get_thread_relations', address, [roomId, threadRootId, from ?? '']));
+    final data = decodeCoreJson(json);
+    return BCThreadPage.fromJson(data is Map<String, dynamic> ? data : const {});
+  }
+
+  /// A threaded read receipt: the user has read the thread rooted at
+  /// [threadRootId] up to [eventId]. The core sends it to the server inside
+  /// the call, so it runs off the UI isolate. A failure throws.
+  @override
+  Future<void> markThreadRead(
+      String roomId, String threadRootId, String eventId) async {
+    _check();
+    final r = await _i32OffUi(
+        'barechat_mark_thread_read', [roomId, threadRootId, eventId]);
+    if (r[0] != '0') throw Exception(_isolateError('MarkThreadRead', r[1]));
+  }
+
+  /// Read receipts of [eventId] within one thread ([threadId] is `main` or a
+  /// thread root event id), from the local store. Data only.
+  @override
+  Future<List<BCThreadReceipt>> getThreadReceipts(
+      String roomId, String threadId, String eventId) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_get_thread_receipts', address, [roomId, threadId, eventId]));
+    final data = decodeCoreJson(json);
+    if (data is! List) return const [];
+    return data
+        .map((r) => BCThreadReceipt.fromJson(r as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// A space's hierarchy from the server (joined and unjoined children), one
+  /// page; off the UI isolate. [from] is the previous page's `next_batch`.
+  @override
+  Future<BCHierarchyPage> getSpaceHierarchy(String spaceId, {String? from}) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_get_space_hierarchy', address, [spaceId, from ?? '']));
+    final data = decodeCoreJson(json);
+    return BCHierarchyPage.fromJson(data is Map<String, dynamic> ? data : const {});
+  }
+
   // REQ-CHAT-060: a user's last-known presence (local store, no network
   // round trip). Returns null when nothing has ever been observed.
   @override
   Future<Map<String, dynamic>?> getPresence(String userId) async {
     _check();
-    final u = _toUtf8(userId);
-    try {
-      final ptr = _getPresence(_handle, u);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.isEmpty || (data['presence']?.toString() ?? '').isEmpty) return null;
-      return data;
-    } finally { malloc.free(u); }
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_get_presence', address, [userId]));
+    final data = jsonDecode(json) as Map<String, dynamic>;
+    if (data.isEmpty || (data['presence']?.toString() ?? '').isEmpty) return null;
+    return data;
   }
   // REQ-E2EE-009: the homeserver may require User-Interactive Auth (a
   // password) to delete a device — barechat_delete_device (lib.rs) sets the
@@ -686,15 +926,14 @@
   // homeserver enforcing UIA here, with no way to retry).
   @override Future<void> deleteDevice(String deviceId) async {
     _check();
-    final d = _toUtf8(deviceId);
-    try {
-      final res = _deleteDevice(_handle, d);
-      if (res != 0) {
-        final err = _lastFfiError('Delete device');
-        if (err.contains('UIA_REQUIRED')) throw const UiaRequiredException();
-        throw Exception(err);
-      }
-    } finally { malloc.free(d); }
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(
+        () => _i32ArgsIsolate('barechat_delete_device', address, [deviceId]));
+    if (r[0] != '0') {
+      final err = _isolateError('Delete device', r[1]);
+      if (err.contains('UIA_REQUIRED')) throw const UiaRequiredException();
+      throw Exception(err);
+    }
   }
   /// purpose: Startup progress from the core (stage, rooms probed so far);
   ///   the none value when the library predates it or the call fails.
@@ -714,12 +953,64 @@
   /// account has none. Returns the decoded core JSON: `state` is `created`
   /// (then `recovery_key` is present, once), `enabled`, `needs_recovery_key`
   /// (enter the key via [recoverBackup]) or `unknown`; a core failure throws.
+  @override
   Future<Map<String, dynamic>> ensureHistoryBackup() async {
     _check();
-    final ptr = _ensureHistoryBackup(_handle);
-    if (ptr == nullptr) throw Exception('ensure history backup failed');
-    final data = decodeCoreJson(_fromUtf8(ptr)) as Map<String, dynamic>;
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_ensure_history_backup', address, const []));
+    if (json.isEmpty) throw Exception('ensure history backup failed');
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
     return data;
+  }
+
+  /// Resets the key backup after the recovery key was lost: the old server
+  /// backup is deleted (history only it held is gone) and a fresh backup plus
+  /// recovery key is created. Returns the decoded core JSON: `state` is
+  /// `created` (with the NEW `recovery_key`, once) or `error` (with
+  /// `error_kind`); an empty core answer throws.
+  @override
+  Future<Map<String, dynamic>> resetHistoryBackup() async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_reset_history_backup', address, const []));
+    if (json.isEmpty) throw Exception('reset history backup failed');
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    return data;
+  }
+
+  /// Enabling recovery waits on the server inside the core; off the UI isolate
+  /// like [backupState]. Null when the core answered nothing.
+  @override
+  Future<String?> getRecoveryKey() async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(
+        () => _stringArgsIsolate('barechat_get_recovery_key', address, const []));
+    if (json.isEmpty) return null;
+    final data = decodeCoreJson(json) as Map<String, dynamic>;
+    return data['recovery_key']?.toString();
+  }
+
+  /// The ignore list is read from and written to the server's account data
+  /// inside the core: off the UI isolate.
+  @override
+  Future<void> ignoreUser(String userId) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(
+        () => _i32ArgsIsolate('barechat_ignore_user', address, [userId]));
+    if (r[0] != '0') throw Exception('Ignore failed');
+  }
+
+  @override
+  Future<void> unignoreUser(String userId) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(
+        () => _i32ArgsIsolate('barechat_unignore_user', address, [userId]));
+    if (r[0] != '0') throw Exception('Unignore failed');
   }
 
   /// purpose: The account's ignored user ids, a fresh server fetch run as a job
@@ -775,17 +1066,89 @@
     } finally { malloc.free(d); malloc.free(e); malloc.free(p); malloc.free(k); }
   }
   @override Future<String?> getProfileField(String key) async {
-    _check(); final k = _toUtf8(key);
-    try {
-      final ptr = _getProfileField(_handle, k);
-      final value = _fromUtf8(ptr);
-      if (value.isNotEmpty) return value;
-      final err = _lastFfiError('getProfileField');
-      // Empty result only means "field not set" — throw only if Rust
-      // recorded a real error (same convention as getOwnDisplayName).
-      if (err != 'getProfileField failed') throw Exception(err);
-      return null;
-    } finally { malloc.free(k); }
+    _check();
+    final address = _handle.address;
+    // [value, error]: the error text is read on the background isolate, right
+    // after the call, and only for an empty value.
+    final r = await _guardedOffIsolate(() => _getProfileFieldIsolate(address, key));
+    if (r[0].isNotEmpty) return r[0];
+    final err = _isolateError('getProfileField', r[1]);
+    // Empty result only means "field not set" — throw only if Rust
+    // recorded a real error (same convention as getOwnDisplayName).
+    if (err != 'getProfileField failed') throw Exception(err);
+    return null;
+  }
+  static Future<List<String>> _getProfileFieldIsolate(int address, String key) =>
+      Isolate.run(() {
+        final value = _stringCallArgsInIsolate(
+                address, 'barechat_get_profile_field', [key]) ??
+            '';
+        if (value.isNotEmpty) return <String>[value, ''];
+        final lib = _tryLoadLibrary();
+        final error = lib == null
+            ? ''
+            : _readLastErrorInIsolate(lib, Pointer<Void>.fromAddress(address));
+        return <String>['', error];
+      });
+  /// Account-profile writes: the server is asked inside the core, off the UI
+  /// isolate.
+  @override
+  Future<void> setProfileField(String key, String value) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_set_profile_field', address, [key, value]));
+    if (r[0] != '0') throw Exception(_isolateError('Set profile field', r[1]));
+  }
+  @override
+  Future<void> deleteProfileField(String key) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() =>
+        _i32ArgsIsolate('barechat_delete_profile_field', address, [key]));
+    if (r[0] != '0') throw Exception(_isolateError('Delete profile field', r[1]));
+  }
+  @override
+  Future<Map<String, dynamic>> crossSigningStatus() async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_cross_signing_status', address, const []));
+    return decodeCoreJson(json) as Map<String, dynamic>;
+  }
+  /// Password reset and third-party-id verification talk to the homeserver (or
+  /// an identity server) inside the core: off the UI isolate.
+  @override
+  Future<void> confirmPasswordReset(
+      String homeserver, String sid, String clientSecret, String newPassword) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_confirm_password_reset',
+        address,
+        [homeserver, sid, clientSecret, newPassword]));
+    if (r[0] != '0') throw Exception(_isolateError('Confirm password reset', r[1]));
+  }
+  @override
+  Future<void> submitVerificationToken(
+      String submitUrl, String sid, String clientSecret, String token) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_submit_verification_token',
+        address,
+        [submitUrl, sid, clientSecret, token]));
+    if (r[0] != '0') throw Exception(_isolateError('Verify code', r[1]));
+  }
+  /// Local state-store write (no server), run off the UI isolate for the same
+  /// reason as the calls above: the core holds the handle's runtime while it runs.
+  @override
+  Future<void> markStorySeen(String roomId, String eventId) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_mark_story_seen', address, [roomId, eventId]));
+    if (r[0] != '0') throw Exception(_isolateError('MarkStorySeen', r[1]));
   }
   @override Future<List<Map<String, String>>> listCustomProfileFields() async {
     _check();
@@ -813,14 +1176,22 @@
   }
   @override Future<void> bootstrapCrossSigning() async {
     _check();
-    final result = _bootstrapCrossSigning(_handle);
-    if (result != 0) {
-      final err = _lastFfiError('Bootstrap cross-signing');
+    // Uploads the cross-signing keys to the server inside block_on: off the UI
+    // isolate. The error text is read on that isolate.
+    final r = await _i32OffUi('barechat_bootstrap_cross_signing', const []);
+    if (r[0] != '0') {
       // Sentinel set by Rust (native/barechat_core/src/lib.rs, UIA_REQUIRED)
       // when the homeserver requires a password for this call — REQ-AUTH-026.
-      if (err.contains('UIA_REQUIRED')) throw const UiaRequiredException();
-      throw Exception(err);
+      if (r[1].contains('UIA_REQUIRED')) throw const UiaRequiredException();
+      throw Exception(_isolateError('Bootstrap cross-signing', r[1]));
     }
+  }
+  @override
+  Future<void> bootstrapCrossSigningWithPassword(String password) async {
+    _check();
+    final r = await _i32OffUi(
+        'barechat_bootstrap_cross_signing_with_password', [password]);
+    if (r[0] != '0') throw Exception(_isolateError('Bootstrap cross-signing', r[1]));
   }
   @override Future<void> recoverBackup(String recoveryKey) async {
     _check(); final k = _toUtf8(recoveryKey);
@@ -831,19 +1202,180 @@
     await _awaitJob('recover_backup', action: 'RecoverBackup');
   }
   @override Future<String?> getRoomNotificationMode(String roomId) async {
-    _check(); final r = _toUtf8(roomId);
-    try { final ptr = _getRoomNotificationMode(_handle, r); if (ptr == nullptr) return null; final s = _fromUtf8(ptr); final data = jsonDecode(s) as Map<String, dynamic>; return data['mode'] as String?; }
-    finally { malloc.free(r); }
+    _check();
+    // The first call builds the push-rule settings (may reach the server): off
+    // the UI isolate.
+    final address = _handle.address;
+    final s = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_get_room_notification_mode', address, [roomId]));
+    if (s.isEmpty) return null;
+    final data = jsonDecode(s) as Map<String, dynamic>;
+    return data['mode'] as String?;
+  }
+  /// The room's still-pending local echoes, read by the core inside block_on:
+  /// off the UI isolate. An error answer is the documented empty list.
+  @override
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() =>
+        _stringArgsIsolate('barechat_get_pending_sends', address, [roomId]));
+    final data = jsonDecode(json);
+    if (data is List) return data.cast<Map<String, dynamic>>();
+    return const [];
+  }
+  /// A `int f(handle, args...)` core call (0 is success) off the UI isolate,
+  /// under the dispose guard. Result `[code, error]`, the error read on the
+  /// isolate that made the call (see [_i32ArgsIsolate]).
+  Future<List<String>> _i32OffUi(String symbol, List<Object> args) {
+    final address = _handle.address;
+    return _guardedOffIsolate(() => _i32ArgsIsolate(symbol, address, args));
   }
   @override Future<void> setRoomNotificationMode(String roomId, String mode) async {
-    _check(); final r = _toUtf8(roomId); final m = mode == 'mute' ? 2 : (mode == 'mentions' ? 1 : 0);
-    try { final result = _setRoomNotificationMode(_handle, r, m); if (result != 0) throw Exception(_lastFfiError('SetRoomNotificationMode')); }
-    finally { malloc.free(r); }
+    _check(); final m = mode == 'mute' ? 2 : (mode == 'mentions' ? 1 : 0);
+    // Writes a push rule on the server: off the UI isolate.
+    final r = await _i32OffUi('barechat_set_room_notification_mode', [roomId, m]);
+    if (r[0] != '0') throw Exception(_isolateError('SetRoomNotificationMode', r[1]));
+  }
+  @override
+  Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne) async {
+    _check();
+    final r = await _i32OffUi('barechat_unmute_room',
+        [roomId, isEncrypted ? 1 : 0, isOneToOne ? 1 : 0]);
+    if (r[0] != '0') throw Exception(_isolateError('UnmuteRoom', r[1]));
+  }
+  /// Room tags are account-data writes on the server: off the UI isolate.
+  @override
+  Future<void> setRoomFavourite(String roomId, bool isFavourite) async {
+    _check();
+    final r = await _i32OffUi('barechat_set_room_favourite', [roomId, isFavourite ? 1 : 0]);
+    if (r[0] != '0') throw Exception(_isolateError('SetRoomFavourite', r[1]));
+  }
+  @override
+  Future<void> setRoomLowPriority(String roomId, bool isLowPriority) async {
+    _check();
+    final r = await _i32OffUi('barechat_set_room_low_priority', [roomId, isLowPriority ? 1 : 0]);
+    if (r[0] != '0') throw Exception(_isolateError('SetRoomLowPriority', r[1]));
+  }
+  /// A power-level change is a state event sent to the server: off the UI
+  /// isolate.
+  @override
+  Future<void> setPowerLevel(String roomId, String userId, int level) async {
+    _check();
+    final r = await _i32OffUi('barechat_set_user_power_level', [roomId, userId, level]);
+    if (r[0] != '0') throw Exception('Set power level failed');
+  }
+  /// The avatar bytes were uploaded by the job-polled [uploadMediaForRoom] /
+  /// [uploadMedia]; these two only write the resulting mxc URL (room state,
+  /// profile plus every joined room's member event) and wait on the server.
+  @override
+  Future<void> setAvatar(String roomId, String mxcUrl) async {
+    _check();
+    final r = await _i32OffUi('barechat_set_room_avatar', [roomId, mxcUrl]);
+    if (r[0] != '0') throw Exception('Set avatar failed');
+  }
+  @override
+  Future<void> setOwnAvatar(String mxcUrl) async {
+    _check();
+    final r = await _i32OffUi('barechat_set_own_avatar', [mxcUrl]);
+    if (r[0] != '0') throw Exception('Set own avatar failed');
+  }
+  @override
+  Future<void> deactivateAccount(String password) async {
+    _check();
+    final r = await _i32OffUi('barechat_deactivate_account', [password]);
+    if (r[0] != '0') throw Exception(_isolateError('Delete account', r[1]));
+  }
+  // Device verification. The flow lives in the core, keyed by the handle, so
+  // the calls reach it from a short-lived isolate exactly as from the UI one.
+  // They run one after another (a status poll never overlaps a confirm), and a
+  // status poll that arrives while one is already running shares its answer.
+  final SingleSlotGate _verificationGate = SingleSlotGate();
+  Future<Map<String, dynamic>>? _verificationStatusInFlight;
+  @override
+  Future<void> verifyDevice(String userId, String deviceId) async {
+    _check();
+    final r = await _verificationGate
+        .run(() => _i32OffUi('barechat_verify_device', [userId, deviceId]));
+    if (r[0] != '0') throw Exception('Verification failed');
+  }
+  @override
+  Future<void> verificationStart(String userId, String deviceId) async {
+    _check();
+    final r = await _verificationGate
+        .run(() => _i32OffUi('barechat_verification_start', [userId, deviceId]));
+    if (r[0] != '0') throw Exception(_isolateError('Start verification', r[1]));
+  }
+  @override
+  Future<void> verificationAccept(String userId, String flowId) async {
+    _check();
+    final r = await _verificationGate
+        .run(() => _i32OffUi('barechat_verification_accept', [userId, flowId]));
+    if (r[0] != '0') throw Exception(_isolateError('Accept verification', r[1]));
+  }
+  @override
+  Future<Map<String, dynamic>> verificationStatus() async {
+    _check();
+    return _verificationStatusInFlight ??= _verificationGate.run(() async {
+      final address = _handle.address;
+      final json = await _guardedOffIsolate(() =>
+          _stringArgsIsolate('barechat_verification_status', address, const []));
+      return decodeCoreJson(json) as Map<String, dynamic>;
+    }).whenComplete(() => _verificationStatusInFlight = null);
+  }
+  @override
+  Future<void> verificationConfirm() async {
+    _check();
+    final r = await _verificationGate
+        .run(() => _i32OffUi('barechat_verification_confirm', const []));
+    if (r[0] != '0') throw Exception(_isolateError('Confirm verification', r[1]));
+  }
+  @override
+  Future<void> verificationMismatch() async {
+    _check();
+    final r = await _verificationGate
+        .run(() => _i32OffUi('barechat_verification_mismatch', const []));
+    if (r[0] != '0') throw Exception(_isolateError('Verification', r[1]));
+  }
+  @override
+  Future<void> verificationCancel() async {
+    _check();
+    final r = await _verificationGate
+        .run(() => _i32OffUi('barechat_verification_cancel', const []));
+    if (r[0] != '0') throw Exception(_isolateError('Cancel verification', r[1]));
   }
   @override Future<List<BCSearchResult>> searchMessages(String query) async {
-    _check(); final q = _toUtf8(query);
-    try { final ptr = _searchMessages(_handle, q, 20); if (ptr == nullptr) return []; final s = _fromUtf8(ptr); final data = jsonDecode(s); if (data is Map && data['error'] != null) throw Exception(data['error']); final list = (data as List?) ?? []; return list.map((e) => BCSearchResult.fromJson(e as Map<String, dynamic>)).toList(); }
-    finally { malloc.free(q); }
+    _check();
+    final address = _handle.address;
+    final s = await _guardedOffIsolate(() => _searchMessagesIsolate(address, query));
+    if (s == null) return [];
+    final data = jsonDecode(s);
+    if (data is Map && data['error'] != null) throw Exception(data['error']);
+    final list = (data as List?) ?? [];
+    return list.map((e) => BCSearchResult.fromJson(e as Map<String, dynamic>)).toList();
+  }
+  /// The server-side search runs inside the core (limit 20): off the UI
+  /// isolate. Static, so the isolate message carries no `this`. Null when the
+  /// core returns null.
+  static Future<String?> _searchMessagesIsolate(int address, String query) =>
+      Isolate.run(() => _searchMessagesInIsolate(address, query));
+  static String? _searchMessagesInIsolate(int handleAddress, String query) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final q = query.toNativeUtf8(allocator: malloc);
+    try {
+      final out = lib.lookupFunction<_SearchMessagesC, _SearchMessagesDart>(
+          'barechat_search_messages')(
+          Pointer<Void>.fromAddress(handleAddress), q, 20);
+      if (out == nullptr) return null;
+      final s = out.toDartString();
+      freeString(out);
+      return s;
+    } finally {
+      malloc.free(q);
+    }
   }
 
   // ── Stories (REQ-CHAT-016 / REQ-MISC-018) — see matrix_backend.dart's doc
@@ -886,7 +1418,10 @@
     return result['event_id']?.toString();
   }
 
-  @override Future<void> inviteStoryViewer(String userId) async {
+  @override Future<void> inviteStoryViewer(String userId) =>
+      _storyViewerInviteGate.run(() => _inviteStoryViewerOnce(userId));
+
+  Future<void> _inviteStoryViewerOnce(String userId) async {
     _check();
     final u = _toUtf8(userId);
     try {
@@ -896,7 +1431,10 @@
     await _awaitJob('invite_story_viewer', action: 'InviteStoryViewer');
   }
 
-  @override Future<void> removeStoryViewer(String userId) async {
+  @override Future<void> removeStoryViewer(String userId) =>
+      _storyViewerRemoveGate.run(() => _removeStoryViewerOnce(userId));
+
+  Future<void> _removeStoryViewerOnce(String userId) async {
     _check();
     final u = _toUtf8(userId);
     try {
@@ -906,7 +1444,10 @@
     await _awaitJob('remove_story_viewer', action: 'RemoveStoryViewer');
   }
 
-  @override Future<List<Map<String, dynamic>>> listStoryViewers() async {
+  @override Future<List<Map<String, dynamic>>> listStoryViewers() =>
+      _storyViewersListGate.run(_listStoryViewersOnce);
+
+  Future<List<Map<String, dynamic>>> _listStoryViewersOnce() async {
     _check();
     final start = _listStoryViewers(_handle);
     if (start != 0) throw Exception(_lastFfiError('ListStoryViewers'));
@@ -924,7 +1465,10 @@
     return list.cast<Map<String, dynamic>>();
   }
 
-  @override Future<List<Map<String, dynamic>>> getStoryItems(String roomId) async {
+  @override Future<List<Map<String, dynamic>>> getStoryItems(String roomId) =>
+      _storyItemsGate.run(() => _getStoryItemsOnce(roomId));
+
+  Future<List<Map<String, dynamic>>> _getStoryItemsOnce(String roomId) async {
     _check();
     final r = _toUtf8(roomId);
     try {
@@ -937,6 +1481,57 @@
   }
 
 
+
+  // Room actions that change something on the server: the core waits for the
+  // answer inside the call, so they run off the UI isolate.
+  @override
+  Future<void> setRoomName(String roomId, String name) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_set_room_name', roomId, name,
+        failure: 'Set room name failed');
+  }
+
+  @override
+  Future<void> setRoomTopic(String roomId, String topic) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_set_room_topic', roomId, topic,
+        failure: 'Set room topic failed');
+  }
+
+  @override
+  Future<void> pinEvent(String roomId, String eventId) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_pin_event', roomId, eventId,
+        failure: 'PinEvent failed', coreDetail: true);
+  }
+
+  @override
+  Future<void> unpinEvent(String roomId, String eventId) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_unpin_event', roomId, eventId,
+        failure: 'UnpinEvent failed', coreDetail: true);
+  }
+
+  @override
+  Future<void> inviteUser(String roomId, String userId) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_invite_user', roomId, userId,
+        failure: 'Invite failed');
+  }
+
+  @override
+  Future<void> unbanUser(String roomId, String userId) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_unban_user', roomId, userId,
+        failure: 'Unban failed');
+  }
+
+  @override
+  Future<void> deleteStory(String roomId, String eventId) async {
+    _check();
+    await _roomStrCheckedOffUi('barechat_delete_story', roomId, eventId,
+        failure: 'DeleteStory failed', coreDetail: true);
+  }
 
   // __AUTO_METHODS__
 
@@ -1078,8 +1673,18 @@
 
   /// A core call of the shape `int f(handle, str, str)` on a short-lived
   /// isolate, under the dispose guard, timed as `bg:<name>`. Like
-  /// [_stringCallOffUi], the isolate is spawned by a static helper.
-  Future<void> _roomStrCallOffUi(String symbol, String first, String second) {
+  /// [_stringCallOffUi], the isolate is spawned by a static helper. For the
+  /// calls whose result nobody reads (a receipt, a typing notice).
+  Future<void> _roomStrCallOffUi(
+      String symbol, String first, String second) async {
+    await _roomStrResultOffUi(symbol, first, second);
+  }
+
+  /// The same call, with what the core answered: `[code, error]`, where the
+  /// error text is the core's last error and is read only when the code is not
+  /// zero (on this isolate, right after the call, so nothing can overwrite it).
+  Future<List<String>> _roomStrResultOffUi(
+      String symbol, String first, String second) {
     final address = _handle.address;
     return PerfTrace.background(
       symbol.replaceFirst('barechat_', ''),
@@ -1089,19 +1694,58 @@
     );
   }
 
-  static Future<void> _roomStrCallIsolate(
+  /// A room action that changes something on the server (rename, topic, pin,
+  /// invite, unban, delete a story). The core makes the request inside the
+  /// call and waits for the answer, so on the UI isolate a slow or unreachable
+  /// server held the whole app for the 30 s network timeout; here only the
+  /// caller waits. A refusal throws exactly as it did before: [failure] is the
+  /// message, with the core's own error appended when [coreDetail] is set.
+  Future<void> _roomStrCheckedOffUi(
+    String symbol,
+    String first,
+    String second, {
+    required String failure,
+    bool coreDetail = false,
+  }) async {
+    final out = await _roomStrResultOffUi(symbol, first, second);
+    if (out[0] != '0') {
+      throw Exception(coreDetail && out[1].isNotEmpty
+          ? '$failure: ${out[1]}'
+          : failure);
+    }
+  }
+
+  static Future<List<String>> _roomStrCallIsolate(
           String symbol, int address, String first, String second) =>
       Isolate.run(() => _roomStrCallInIsolate(symbol, address, first, second));
 
-  static void _roomStrCallInIsolate(
+  static List<String> _roomStrCallInIsolate(
       String symbol, int handleAddress, String first, String second) {
     final lib = _tryLoadLibrary();
     if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
     final call = lib.lookupFunction<_MarkReadC, _MarkReadDart>(symbol);
+    final handle = Pointer<Void>.fromAddress(handleAddress);
     final a = first.toNativeUtf8(allocator: malloc);
     final b = second.toNativeUtf8(allocator: malloc);
     try {
-      call(Pointer<Void>.fromAddress(handleAddress), a, b);
+      final rc = call(handle, a, b);
+      var error = '';
+      if (rc != 0) {
+        try {
+          // Best effort, like _lastFfiError: a failure here costs the detail
+          // of the message, never the refusal itself.
+          final lastError = lib.lookupFunction<_LastErrorC, _LastErrorDart>(
+              'barechat_last_error');
+          final freeString = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+              'barechat_free_string');
+          final ptr = lastError(handle);
+          if (ptr != nullptr) {
+            error = ptr.toDartString();
+            freeString(ptr);
+          }
+        } catch (_) {}
+      }
+      return <String>['$rc', error];
     } finally {
       malloc.free(a);
       malloc.free(b);
@@ -1163,6 +1807,7 @@
       avatarUrl: m['avatar_url']?.toString(),
       membership: m['membership']?.toString(),
       powerLevel: (m['power_level'] as num?)?.toInt(),
+      disambiguatedName: m['disambiguated_name']?.toString(),
     )).toList();
   }
 
@@ -1194,7 +1839,10 @@
   /// cache read like getMembers' `members_no_sync`), so the UI never blocks
   /// on it.
   @override
-  Future<List<BCUser>> searchUserDirectory(String query, {int limit = 10}) async {
+  Future<List<BCUser>> searchUserDirectory(String query, {int limit = 10}) =>
+      _searchUsersGate.run(() => _searchUserDirectoryOnce(query, limit: limit));
+
+  Future<List<BCUser>> _searchUserDirectoryOnce(String query, {int limit = 10}) async {
     _check();
     final q = _toUtf8(query);
     try {
@@ -1210,8 +1858,33 @@
     )).toList();
   }
 
+  /// The core's job slot for a history read is the single name `messages`
+  /// (no room in it): a second start replaces the first and both pollers read
+  /// whatever is in the slot. Reads are therefore run strictly one after the
+  /// other, so a chat open on room A can never be handed room B's page (the
+  /// chat-list preview fetch reads other rooms at the same time).
+  final SingleSlotGate _messagesGate = SingleSlotGate();
+
+  /// One gate per fixed job-slot name that two calls can reach at the same
+  /// time (the slot name carries no room, user or file). Each start+poll pair
+  /// runs through its name's gate, so a later call never replaces the slot an
+  /// earlier call is still polling and neither is handed the other's result.
+  /// `upload` is shared by [uploadMedia] and [uploadMediaForRoom].
+  final SingleSlotGate _searchUsersGate = SingleSlotGate();
+  final SingleSlotGate _createRoomGate = SingleSlotGate();
+  final SingleSlotGate _createSpaceGate = SingleSlotGate();
+  final SingleSlotGate _uploadGate = SingleSlotGate();
+  final SingleSlotGate _prepareStickerGate = SingleSlotGate();
+  final SingleSlotGate _storyItemsGate = SingleSlotGate();
+  final SingleSlotGate _storyViewersListGate = SingleSlotGate();
+  final SingleSlotGate _storyViewerInviteGate = SingleSlotGate();
+  final SingleSlotGate _storyViewerRemoveGate = SingleSlotGate();
+
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async {
+  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) =>
+      _messagesGate.run(() => _getMessagesOnce(roomId, from: from, limit: limit));
+
+  Future<BCMessagesResult> _getMessagesOnce(String roomId, {String? from, int limit = 30}) async {
     _check();
     final r = _toUtf8(roomId);
     final f = from != null ? _toUtf8(from) : nullptr;
@@ -1263,7 +1936,10 @@
   }
 
   @override
-  Future<String?> createRoom({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds}) async {
+  Future<String?> createRoom({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds, bool? encrypt}) =>
+      _createRoomGate.run(() => _createRoomOnce(name: name, topic: topic, isDm: isDm, inviteUserIds: inviteUserIds, encrypt: encrypt));
+
+  Future<String?> _createRoomOnce({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds, bool? encrypt}) async {
     _check();
     final n = name != null ? _toUtf8(name) : nullptr;
     final t = topic != null ? _toUtf8(topic) : nullptr;
@@ -1273,9 +1949,10 @@
     // not AppState) using the exact same key/default settings.xml declares
     // for `encryptNewRoomsByDefault`, so a user's toggle takes effect on the
     // very next room they create without this file needing to know about
-    // AppState's in-memory settings cache at all.
+    // AppState's in-memory settings cache at all. An explicit [encrypt]
+    // (the New Group dialog's toggle) wins over the stored default.
     final prefs = await SharedPreferences.getInstance();
-    final encryptByDefault = prefs.getBool('encryptNewRoomsByDefault') ?? false;
+    final encryptByDefault = encrypt ?? prefs.getBool('encryptNewRoomsByDefault') ?? false;
     try {
       final start = _createRoom(_handle, n ?? nullptr, t ?? nullptr, isDm ? 1 : 0, invites ?? nullptr, encryptByDefault ? 1 : 0);
       if (start != 0) throw Exception(_lastFfiError('CreateRoom'));
@@ -1285,7 +1962,10 @@
   }
 
   @override
-  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) async {
+  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) =>
+      _createSpaceGate.run(() => _createSpaceOnce(name: name, topic: topic, inviteUserIds: inviteUserIds));
+
+  Future<String?> _createSpaceOnce({String? name, String? topic, List<String>? inviteUserIds}) async {
     _check();
     final n = name != null ? _toUtf8(name) : nullptr;
     final t = topic != null ? _toUtf8(topic) : nullptr;
@@ -1298,33 +1978,67 @@
     return data['room_id']?.toString();
   }
 
+  /// Space-hierarchy calls change or read the server's room state inside the
+  /// core: off the UI isolate.
   @override
   Future<void> addSpaceChild(String spaceId, String childRoomId, {bool suggested = false, String? order}) async {
     _check();
-    final s = _toUtf8(spaceId); final c = _toUtf8(childRoomId);
-    final o = order != null && order.isNotEmpty ? _toUtf8(order) : nullptr;
-    try {
-      final result = _addSpaceChild(_handle, s, c, suggested ? 1 : 0, o ?? nullptr);
-      if (result != 0) throw Exception(_lastFfiError('AddSpaceChild'));
-    } finally { malloc.free(s); malloc.free(c); if (o != nullptr) malloc.free(o); }
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _addSpaceChildIsolate(
+        address, spaceId, childRoomId, suggested ? 1 : 0,
+        order != null && order.isNotEmpty ? order : null));
+    if (r[0] != '0') throw Exception(_isolateError('AddSpaceChild', r[1]));
   }
+  /// Result `[code, error]` like [_i32ArgsIsolate]; the optional `order`
+  /// goes over as a null pointer when absent.
+  static Future<List<String>> _addSpaceChildIsolate(int address, String spaceId,
+          String childRoomId, int suggested, String? order) =>
+      Isolate.run(() {
+        final lib = _tryLoadLibrary();
+        if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+        final handle = Pointer<Void>.fromAddress(address);
+        final s = spaceId.toNativeUtf8(allocator: malloc);
+        final c = childRoomId.toNativeUtf8(allocator: malloc);
+        final o = order != null ? order.toNativeUtf8(allocator: malloc) : nullptr;
+        try {
+          final rc = lib.lookupFunction<_AddSpaceChildC, _AddSpaceChildDart>(
+              'barechat_add_space_child')(handle, s, c, suggested, o);
+          return <String>[
+            '$rc',
+            rc != 0 ? _readLastErrorInIsolate(lib, handle) : ''
+          ];
+        } finally {
+          malloc.free(s);
+          malloc.free(c);
+          if (o != nullptr) malloc.free(o);
+        }
+      });
 
+  @override
+  Future<void> removeSpaceChild(String spaceId, String childRoomId) async {
+    _check();
+    final address = _handle.address;
+    final r = await _guardedOffIsolate(() => _i32ArgsIsolate(
+        'barechat_remove_space_child', address, [spaceId, childRoomId]));
+    if (r[0] != '0') throw Exception(_isolateError('RemoveSpaceChild', r[1]));
+  }
 
   @override
   Future<List<BCSpaceChild>> getSpaceChildren(String spaceId) async {
     _check();
-    final s = _toUtf8(spaceId);
-    try {
-      final ptr = _getSpaceChildren(_handle, s);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json);
-      if (data is List) return data.map((c) => BCSpaceChild.fromJson(c as Map<String, dynamic>)).toList();
-      return [];
-    } finally { malloc.free(s); }
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_get_space_children', address, [spaceId]));
+    final data = jsonDecode(json);
+    if (data is List) return data.map((c) => BCSpaceChild.fromJson(c as Map<String, dynamic>)).toList();
+    return [];
   }
 
   @override
-  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename}) async {
+  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename}) =>
+      _uploadGate.run(() => _uploadMediaOnce(data, mimeType, filename: filename));
+
+  Future<String?> _uploadMediaOnce(List<int> data, String mimeType, {String? filename}) async {
     _check();
     final mime = _toUtf8(mimeType);
     final fname = filename != null ? _toUtf8(filename) : nullptr;
@@ -1341,7 +2055,10 @@
   // uploaded/downloaded in plaintext — see upload_bytes_for_room in lib.rs):
   // room-aware upload, sticker re-encryption, and decrypt-to-local-file.
   @override
-  Future<Map<String, dynamic>?> uploadMediaForRoom(String roomId, List<int> data, String mimeType, {String? filename}) async {
+  Future<Map<String, dynamic>?> uploadMediaForRoom(String roomId, List<int> data, String mimeType, {String? filename}) =>
+      _uploadGate.run(() => _uploadMediaForRoomOnce(roomId, data, mimeType, filename: filename));
+
+  Future<Map<String, dynamic>?> _uploadMediaForRoomOnce(String roomId, List<int> data, String mimeType, {String? filename}) async {
     _check();
     final r = _toUtf8(roomId);
     final mime = _toUtf8(mimeType);
@@ -1427,7 +2144,10 @@
   }
 
   @override
-  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl) async {
+  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl) =>
+      _prepareStickerGate.run(() => _prepareStickerMediaOnce(roomId, mxcUrl));
+
+  Future<Map<String, dynamic>?> _prepareStickerMediaOnce(String roomId, String mxcUrl) async {
     _check();
     final r = _toUtf8(roomId);
     final u = _toUtf8(mxcUrl);
@@ -1543,29 +2263,33 @@
 
   @override
   Future<void> joinRoom(
-    String roomId,
-  ) async {
+    String roomId, {
+    List<String> via = const [],
+  }) async {
     _check();
     final address = _handle.address;
     final result =
-        await _guardedOffIsolate(() => _joinRoomIsolate(address, roomId));
+        await _guardedOffIsolate(() => _joinRoomIsolate(address, roomId, via));
     if (result != 0) throw Exception('Join room failed');
   }
 
   /// The join waits for the server inside `block_on`; off the UI isolate like
-  /// [_getEventIsolate], through static helpers only.
-  static Future<int> _joinRoomIsolate(int address, String roomId) =>
-      Isolate.run(() => _joinRoomInIsolate(address, roomId));
+  /// [_getEventIsolate], through static helpers only. [via] goes to the core
+  /// as a JSON array and becomes the join request's `server_name` hints.
+  static Future<int> _joinRoomIsolate(int address, String roomId, List<String> via) =>
+      Isolate.run(() => _joinRoomInIsolate(address, roomId, via));
 
-  static int _joinRoomInIsolate(int handleAddress, String roomId) {
+  static int _joinRoomInIsolate(int handleAddress, String roomId, List<String> via) {
     final lib = _tryLoadLibrary();
     if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
-    final call = lib.lookupFunction<_JoinRoomC, _JoinRoomDart>('barechat_join_room');
+    final call = lib.lookupFunction<_JoinRoomViaC, _JoinRoomViaDart>('barechat_join_room_via');
     final r = roomId.toNativeUtf8(allocator: malloc);
+    final v = jsonEncode(via).toNativeUtf8(allocator: malloc);
     try {
-      return call(Pointer<Void>.fromAddress(handleAddress), r);
+      return call(Pointer<Void>.fromAddress(handleAddress), r, v);
     } finally {
       malloc.free(r);
+      malloc.free(v);
     }
   }
 
@@ -1643,8 +2367,9 @@
   @override
   Future<DeactivateUiaInfo> deactivateAccountUiaInfo() async {
     _check();
-    final ptr = _deactivateAccountUiaInfo(_handle);
-    final json = _fromUtf8(ptr);
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_deactivate_account_uia_info', address, const []));
     final data = jsonDecode(json) as Map<String, dynamic>;
     if (data['ok'] == true) return const DeactivateUiaInfo(ok: true);
     if (data['session'] == null) {
@@ -1664,13 +2389,9 @@
   @override
   Future<void> deactivateAccountWithAuth(Map<String, dynamic> authData) async {
     _check();
-    final a = _toUtf8(jsonEncode(authData));
-    try {
-      final result = _deactivateAccountWithAuth(_handle, a);
-      if (result != 0) throw Exception(_lastFfiError('Delete account'));
-    } finally {
-      malloc.free(a);
-    }
+    final r = await _i32OffUi(
+        'barechat_deactivate_account_with_auth', [jsonEncode(authData)]);
+    if (r[0] != '0') throw Exception(_isolateError('Delete account', r[1]));
   }
 
 
@@ -1723,7 +2444,10 @@ Future<void> pollUntilSettled(
   while (true) {
     final data = await poll();
     if (data.containsKey('error')) {
-      throw Exception('$action failed: ${data['error']}');
+      throw CoreError(
+        '$action failed: ${data['error']}',
+        kind: CoreErrorKind.fromWire(data['kind']),
+      );
     }
     if (data.isNotEmpty) return;
     if (DateTime.now().isAfter(deadline)) {

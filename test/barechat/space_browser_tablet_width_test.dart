@@ -54,6 +54,10 @@ void main() {
         ],
       );
       when(() => mock.getMembers(_spaceId)).thenAnswer((_) async => []);
+      // `_load()` reads the space's own room record (for the manage rights)
+      // before the child names; an unstubbed mock call would throw there and
+      // the screen would show its error text instead of the child list.
+      when(() => mock.getRoom(_spaceId)).thenAnswer((_) async => null);
       when(
         () => mock.getStateEvent('!short:s.org', 'm.room.name'),
       ).thenAnswer((_) async => '{"name": "Design"}');

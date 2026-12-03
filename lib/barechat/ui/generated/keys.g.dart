@@ -10,12 +10,13 @@ abstract final class LoginIds {
   static const homeserver = 'login.homeserver';
   static const username = 'login.username';
   static const password = 'login.password';
-  static const staySignedIn = 'login.stay-signed-in';
   static const signIn = 'login.sign-in';
   static const forgotPassword = 'login.forgot-password';
   static const register = 'login.register';
   static const error = 'login.error';
   static const logo = 'login.logo';
+  static const addAccountClose = 'login.add-account-close';
+  static const addAccountNote = 'login.add-account-note';
   static const signInFocusRing = 'login.sign-in-focus-ring';
   static const connectionNote = 'login.connection-note';
   static const connectionWarning = 'login.connection-warning';
@@ -28,6 +29,8 @@ abstract final class LoginKeys {
   static const password = ValueKey<String>('login_password_field');
   static const signIn = ValueKey<String>('login_sign_in_button');
   static const logo = ValueKey<String>('login_logo');
+  static const addAccountClose = ValueKey<String>('login_add_account_close');
+  static const addAccountNote = ValueKey<String>('login_add_account_note');
   static const signInFocusRing = ValueKey<String>('login_sign_in_focus_ring');
   static const connectionNote = ValueKey<String>('login_connection_note');
   static const connectionWarning = ValueKey<String>('login_connection_warning');
@@ -197,9 +200,29 @@ abstract final class ChatKeys {
   static const xTickSent = ValueKey<String>('x_tick_sent');
 }
 
+abstract final class StartupErrorIds {
+  static const title = 'startup-error.title';
+  static const details = 'startup-error.details';
+  static const retry = 'startup-error.retry';
+  static const reset = 'startup-error.reset';
+}
+
+abstract final class StartupErrorKeys {
+  static const title = ValueKey<String>('startup_error_title');
+  static const details = ValueKey<String>('startup_error_details');
+  static const retry = ValueKey<String>('startup_error_retry_button');
+  static const reset = ValueKey<String>('startup_error_reset_button');
+}
+
 abstract final class DialogIds {
   static const confirm = 'dialog.confirm';
   static const cancel = 'dialog.cancel';
+  static const newGroupEncryptSwitch = 'dialog.new-group-encrypt-switch';
+}
+
+abstract final class DialogKeys {
+  static const newGroupEncryptSwitch =
+      ValueKey<String>('newGroupEncryptSwitch');
 }
 
 abstract final class StoryViewerIds {

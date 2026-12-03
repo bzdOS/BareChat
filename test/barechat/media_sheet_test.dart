@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/media_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,7 +80,7 @@ void main() {
   // wasn't gated by any setting — always offered here regardless of
   // preference. showLocation defaults to true (unchanged existing
   // behavior, exercised by the two tests above that don't pass it at all)
-  // and is driven from AppState().boolOf('locationSharingEnabled') at the
+  // and is driven from AppState().boolOf(SettingKeys.locationSharingEnabled) at the
   // real call site (chat_view.dart's _pickAndSendMedia).
   // covers: REQ-MISC-006
   group('REQ-MISC-006: location entry gated by showLocation', () {

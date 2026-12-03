@@ -878,6 +878,11 @@ pub struct BareChatClient {
     /// Cached homeserver upload limit (see `barechat_media_upload_limit`):
     /// filled only by a successful fetch, `-1` meaning "server has no limit".
     pub media_upload_limit: Mutex<Option<i32>>,
+    /// Core-owned merged unread state per room (see [UnreadStore]). Shared with
+    /// the background sync task (hence the Arc). Cleared whenever the account
+    /// on this handle changes (logout, fresh login/register/restore,
+    /// deactivation) so a new session never inherits counts.
+    pub unread: Arc<Mutex<UnreadStore>>,
     /// REQ-E2EE-001: interactive SAS verification state — incoming requests
     /// discovered via the to-device event handler (register_verification_handler)
     /// plus the flow this handle is currently driving, if any.
@@ -1683,14 +1688,61 @@ pub fn save_session(
     session: &MatrixSession,
     key: Option<&[u8; 32]>,
 ) {
+    let path = session_file(db_path);
+    if let Err(e) = try_save_session(&path, homeserver, session, key) {
+        // A refreshed token that is not on disk is a sign-in form after the
+        // next relaunch, so a failed save is never silent.
+        tracing::warn!("restore: session.json save failed path={} error={e}", path.display());
+    }
+}
+
+/// The write behind [save_session], with the failure returned. The file is
+/// replaced whole (temp file, then rename), so a process that dies mid-write,
+/// or a write that fails, leaves the previous complete `session.json` in
+/// place instead of an empty or half-written one that restores nothing.
+fn try_save_session(
+    path: &Path,
+    homeserver: &str,
+    session: &MatrixSession,
+    key: Option<&[u8; 32]>,
+) -> Result<(), String> {
     let saved = SavedSession { homeserver: homeserver.to_owned(), session: session.clone() };
     let serialized = match key {
-        Some(key) => encrypt_session_at_rest(&saved, key).ok(),
-        None => serde_json::to_string(&saved).ok(),
+        Some(key) => encrypt_session_at_rest(&saved, key)?,
+        None => serde_json::to_string(&saved).map_err(|e| e.to_string())?,
     };
-    if let Some(json) = serialized {
-        let _ = std::fs::write(session_file(db_path), json);
+    write_file_replacing(path, serialized.as_bytes()).map_err(|e| e.to_string())
+}
+
+/// Write `bytes` to a sibling temp file, flush it to disk, then rename it over
+/// `path`. The rename is retried a few times: on Windows a reader holding the
+/// target open (a scanner, a backup tool) makes it fail for a moment.
+fn write_file_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut tmp_name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    let result = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        let mut last = Ok(());
+        for attempt in 0..4 {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            last = std::fs::rename(&tmp, path);
+            if last.is_ok() {
+                break;
+            }
+        }
+        last
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
     }
+    result
 }
 
 /// Read the session back. Accepts both shapes regardless of whether a key was
@@ -1988,6 +2040,9 @@ fn room_to_json(room: &Room) -> serde_json::Value {
     let last_event_val = latest_event_value_to_json(&room.latest_event(), room.own_user_id().as_str());
 
     let member_count = room.joined_members_count();
+    // Members whose membership is still `invite` (the room summary's
+    // `m.invited_member_count`): people asked in who have not answered yet.
+    let invited_member_count = room.invited_members_count();
 
     serde_json::json!({
         "id": room_id,
@@ -2019,6 +2074,7 @@ fn room_to_json(room: &Room) -> serde_json::Value {
         "latest_event": last_event_val,
         "latest_event_time": last_ts,
         "member_count": member_count,
+        "invited_member_count": invited_member_count,
     })
 }
 
@@ -2085,7 +2141,7 @@ fn raw_timeline_to_json(raw: &str, event_id: &str, sender: &str) -> serde_json::
         redacted = val.get("unsigned").and_then(|u| u.get("redacted_because")).is_some() || content_empty;
     }
 
-    serde_json::json!({
+    let mut out = serde_json::json!({
         "id": event_id,
         "sender_id": sender,
         "body": body,
@@ -2096,7 +2152,41 @@ fn raw_timeline_to_json(raw: &str, event_id: &str, sender: &str) -> serde_json::
         "redacted": redacted,
         "status": "sent",
         "content": content,
-    })
+    });
+    // Threads: the bundled summary a thread root carries and the root a thread
+    // reply points at. Present only when the event has them.
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
+        if let Some(obj) = out.as_object_mut() {
+            if let Some(s) = thread_summary_json(&val) { obj.insert("thread_summary".to_owned(), s); }
+            if let Some(t) = thread_root_id(&val) { obj.insert("thread_root_id".to_owned(), serde_json::Value::String(t)); }
+            // The transaction id the sending device gave this event; the server
+            // hands it back in `unsigned` to that device only, so it appears on
+            // the own account's events and names the local echo of the same send.
+            if let Some(t) = val.get("unsigned").and_then(|u| u.get("transaction_id")).and_then(|t| t.as_str()) {
+                obj.insert("transaction_id".to_owned(), serde_json::Value::String(t.to_owned()));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod transaction_id_json_tests {
+    use super::timeline_event_json;
+
+    #[test]
+    fn own_event_with_unsigned_transaction_id_carries_it() {
+        let raw = r#"{"type":"m.room.message","event_id":"$a","sender":"@me:s","origin_server_ts":5,
+            "content":{"msgtype":"m.text","body":"x"},"unsigned":{"transaction_id":"txn-1"}}"#;
+        assert_eq!(timeline_event_json(raw)["transaction_id"], serde_json::json!("txn-1"));
+    }
+
+    #[test]
+    fn event_without_one_has_no_key() {
+        let raw = r#"{"type":"m.room.message","event_id":"$a","sender":"@o:s","origin_server_ts":5,
+            "content":{"msgtype":"m.text","body":"x"},"unsigned":{"age":3}}"#;
+        assert!(timeline_event_json(raw).get("transaction_id").is_none());
+    }
 }
 
 /// Convert one raw sync-timeline [`TimelineEvent`] (decrypted, UTD, or
@@ -2130,7 +2220,163 @@ pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::Ti
             obj.insert("utd_reason".to_owned(), serde_json::Value::String(utd_reason_label(&utd_info.reason).to_owned()));
         }
     }
+    // Whether the push rules evaluated for this event carry the highlight
+    // tweak (an @mention of the own user, or a keyword rule). This is what
+    // "mentions only" rooms notify on; the client no longer searches the body
+    // for the user id.
+    if let Some(obj) = json.as_object_mut() {
+        obj.insert(
+            "highlight".to_owned(),
+            serde_json::Value::Bool(push_actions_highlight(ev.push_actions())),
+        );
+    }
     Some(json)
+}
+
+/// purpose: True when any of an event's push actions is the highlight tweak.
+///   `None` (the actions were never computed) is not a highlight.
+fn push_actions_highlight(actions: Option<&[ruma::push::Action]>) -> bool {
+    actions.is_some_and(|a| a.iter().any(|x| x.is_highlight()))
+}
+
+#[cfg(test)]
+mod push_highlight_tests {
+    use super::push_actions_highlight;
+    use ruma::push::{Action, HighlightTweakValue, SoundTweakValue, Tweak};
+
+    #[test]
+    fn highlight_tweak_is_a_highlight() {
+        let a = [Action::Notify, Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes))];
+        assert!(push_actions_highlight(Some(&a)));
+    }
+
+    #[test]
+    fn notify_without_the_tweak_is_not() {
+        let a = [Action::Notify, Action::SetTweak(Tweak::Sound(SoundTweakValue::Default)),
+                 Action::SetTweak(Tweak::Highlight(HighlightTweakValue::No))];
+        assert!(!push_actions_highlight(Some(&a)));
+    }
+
+    #[test]
+    fn never_computed_or_empty_is_not() {
+        assert!(!push_actions_highlight(None));
+        assert!(!push_actions_highlight(Some(&[])));
+    }
+}
+
+/// purpose: The push actions of one event as the JSON the client reads:
+///   `{"notify": bool, "highlight": bool, "sound": string|null}`. `notify` is
+///   true when any action is `notify`; an empty list (a `dont_notify` rule, a
+///   muted room) is therefore not a notification. `sound` is the sound tweak's
+///   name (`"default"` or the custom sound id), null when the rule has none.
+fn notify_actions_json(actions: &[ruma::push::Action]) -> serde_json::Value {
+    let sound = actions.iter().find_map(|a| a.sound()).and_then(|s| serde_json::to_value(s).ok());
+    serde_json::json!({
+        "notify": actions.iter().any(|a| a.should_notify()),
+        "highlight": actions.iter().any(|a| a.is_highlight()),
+        "sound": sound.filter(|v| v.is_string()),
+    })
+}
+
+/// purpose: Evaluate one raw event against a ruleset in a room context, the
+///   same call the SDK makes for every synced event (`PushContext::for_event`).
+async fn evaluate_event_actions(
+    ruleset: &ruma::push::Ruleset,
+    ctx: &ruma::push::PushConditionRoomCtx,
+    event: &ruma::serde::Raw<ruma::events::AnySyncTimelineEvent>,
+) -> Vec<ruma::push::Action> {
+    ruleset.get_actions(event, ctx).await.to_vec()
+}
+
+#[cfg(test)]
+mod notify_actions_tests {
+    use super::{evaluate_event_actions, notify_actions_json};
+    use ruma::push::{
+        Action, NewPushRule, NewSimplePushRule, PushConditionRoomCtx, Ruleset, Tweak,
+    };
+    use ruma::serde::Raw;
+    use ruma::{owned_room_id, owned_user_id, room_id, user_id, uint};
+    use serde_json::json;
+
+    const ME: &str = "@me:s";
+
+    fn ctx(room: &str, members: u64) -> PushConditionRoomCtx {
+        PushConditionRoomCtx::new(
+            ruma::RoomId::parse(room).unwrap(),
+            members.try_into().unwrap(),
+            owned_user_id!("@me:s"),
+            "Me".to_owned(),
+        )
+    }
+
+    fn msg(body: &str, mentions: Option<serde_json::Value>) -> Raw<ruma::events::AnySyncTimelineEvent> {
+        let mut content = json!({"msgtype": "m.text", "body": body});
+        if let Some(m) = mentions { content["m.mentions"] = m; }
+        let v = json!({
+            "type": "m.room.message", "event_id": "$e:s", "sender": "@o:s",
+            "origin_server_ts": 1, "content": content,
+        });
+        Raw::new(&v).unwrap().cast_unchecked()
+    }
+
+    async fn eval(rs: &Ruleset, room: &str, members: u64, ev: &Raw<ruma::events::AnySyncTimelineEvent>) -> serde_json::Value {
+        notify_actions_json(&evaluate_event_actions(rs, &ctx(room, members), ev).await)
+    }
+
+    fn muted(room: &str) -> Ruleset {
+        let mut rs = Ruleset::server_default(user_id!("@me:s"));
+        // what set_room_notification_mode(Mute) writes for a plain room: a room
+        // rule with no actions
+        rs.insert(
+            NewPushRule::Room(NewSimplePushRule::new(ruma::RoomId::parse(room).unwrap(), vec![])),
+            None, None,
+        ).unwrap();
+        rs
+    }
+
+    #[tokio::test]
+    async fn default_group_message_notifies_without_highlight() {
+        let rs = Ruleset::server_default(user_id!("@me:s"));
+        let r = eval(&rs, "!g:s", 5, &msg("hello all", None)).await;
+        assert_eq!(r["notify"], true);
+        assert_eq!(r["highlight"], false);
+    }
+
+    #[tokio::test]
+    async fn mention_highlights() {
+        let rs = Ruleset::server_default(user_id!("@me:s"));
+        let r = eval(&rs, "!g:s", 5, &msg("hi", Some(json!({"user_ids": [ME]})))).await;
+        assert_eq!(r["notify"], true);
+        assert_eq!(r["highlight"], true);
+    }
+
+    #[tokio::test]
+    async fn muted_room_does_not_notify() {
+        let rs = muted("!g:s");
+        let r = eval(&rs, "!g:s", 5, &msg("hello all", None)).await;
+        assert_eq!(r["notify"], false);
+        assert_eq!(r["highlight"], false);
+        // a rule for another room does not mute this one
+        let other = eval(&rs, "!other:s", 5, &msg("hello all", None)).await;
+        assert_eq!(other["notify"], true);
+    }
+
+    #[tokio::test]
+    async fn mention_in_a_muted_room_still_notifies() {
+        // Matrix spec order: the override .m.rule.is_user_mention outranks room rules.
+        let rs = muted("!g:s");
+        let r = eval(&rs, "!g:s", 5, &msg("hi", Some(json!({"user_ids": [ME]})))).await;
+        assert_eq!(r["notify"], true);
+        assert_eq!(r["highlight"], true);
+    }
+
+    #[test]
+    fn sound_is_reported_by_name() {
+        let a = [Action::Notify, Action::SetTweak(Tweak::Sound(ruma::push::SoundTweakValue::Default))];
+        assert_eq!(notify_actions_json(&a)["sound"], "default");
+        assert_eq!(notify_actions_json(&[Action::Notify])["sound"], serde_json::Value::Null);
+        assert_eq!(notify_actions_json(&[])["notify"], false);
+    }
 }
 
 /// Stable, SDK-independent label for why an event could not be decrypted,
@@ -2167,42 +2413,71 @@ fn timeline_event_json(raw_str: &str) -> serde_json::Value {
 
 // START_PREVIEW_EVENT_FROM_DELTA
 /// purpose: Pick the event of a sync timeline delta that should stand for the
-///   room's chat-list preview. The last event wins, except a trailing
-///   `m.reaction`: a reaction has no body of its own and only annotates another
-///   event, so the annotated event is the preview. Returns `None` when the
-///   reaction's target is not in this delta — there is then nothing here worth
-///   previewing, and the caller's existing `latest_event` stays.
+///   room's chat-list preview, as the text a client shows for the room's last
+///   message. The last event wins, except:
+///   - a trailing `m.reaction` only annotates another event, so the annotated
+///     event is the candidate (`None` when it is not in this delta: nothing
+///     here is worth previewing and the caller's existing `latest_event` stays);
+///   - a trailing `m.replace` edit is not a message of its own, so the candidate
+///     is the last real message (`m.room.message`, `m.room.encrypted`,
+///     `m.sticker`) before it; when the delta has none, the edit itself stands in.
+///   Whatever the candidate is, the LATEST `m.replace` of the delta that targets
+///   it from the same sender (Matrix spec: edits by anyone else are invalid)
+///   replaces its body with the edit's `m.new_content.body` (no leading "* ").
+///   The candidate keeps its own id, sender and `origin_server_ts`, so the
+///   caller's latest_event_time guard behaves as for the unedited message.
+///   Edits that target an older message do not touch the preview.
 /// input: events: &[serde_json::Value] - this delta's events in
 ///   `timeline_event_to_json` shape, oldest first.
-/// output: Option<&serde_json::Value> - the preview event, or `None`.
+/// output: Option<serde_json::Value> - the preview event, or `None`.
 /// sideEffects: none
 // END_PREVIEW_EVENT_FROM_DELTA
-fn preview_event_from_delta(events: &[serde_json::Value]) -> Option<&serde_json::Value> {
+fn preview_event_from_delta(events: &[serde_json::Value]) -> Option<serde_json::Value> {
+    let etype = |e: &serde_json::Value| e.get("event_type").and_then(|t| t.as_str()).unwrap_or("").to_owned();
     let last = events.last()?;
-    if last.get("event_type").and_then(|t| t.as_str()) == Some("m.reaction") {
+    let cand_idx = if etype(last) == "m.reaction" {
         let target = last
             .pointer("/content/m.relates_to/event_id")
             .and_then(|v| v.as_str())?;
-        return events
+        events
             .iter()
-            .rev()
-            .find(|e| e.get("id").and_then(|v| v.as_str()) == Some(target));
-    }
-    if is_replace_event(last) {
-        // An edit is not a message of its own: the previous non-edit,
-        // non-reaction event of the delta stands for the room. When there is
-        // none, only the edit remains, so it is shown with its new body (the
-        // Matrix fallback `body` carries a leading "* ").
-        if let Some(prev) = events
-            .iter()
-            .rev()
-            .find(|e| !is_replace_event(e) && e.get("event_type").and_then(|t| t.as_str()) != Some("m.reaction"))
-        {
-            return Some(prev);
+            .rposition(|e| e.get("id").and_then(|v| v.as_str()) == Some(target))?
+    } else if is_replace_event(last) {
+        let is_message = |e: &serde_json::Value| {
+            !is_replace_event(e) && matches!(etype(e).as_str(), "m.room.message" | "m.room.encrypted" | "m.sticker")
+        };
+        match events.iter().rposition(is_message) {
+            Some(i) => i,
+            None => return Some(last.clone()),
         }
-        return Some(last);
+    } else {
+        events.len() - 1
+    };
+    let cand = &events[cand_idx];
+    let cand_id = cand.get("id").and_then(|v| v.as_str());
+    let cand_sender = cand.get("sender_id").and_then(|v| v.as_str());
+    let edit = events
+        .iter()
+        .enumerate()
+        .skip(cand_idx + 1)
+        .filter(|(_, e)| {
+            is_replace_event(e)
+                && cand_id.is_some()
+                && e.pointer("/content/m.relates_to/event_id").and_then(|v| v.as_str()) == cand_id
+                && e.get("sender_id").and_then(|v| v.as_str()) == cand_sender
+        })
+        .max_by_key(|(i, e)| (e.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0), *i))
+        .map(|(_, e)| e);
+    let mut out = cand.clone();
+    if let Some(e) = edit {
+        out["body"] = serde_json::json!(preview_body_of(e));
+        // The original's formatted text is the unedited one: never show it.
+        out["formatted_body"] = serde_json::json!(e
+            .pointer("/content/m.new_content/formatted_body")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default());
     }
-    Some(last)
+    Some(out)
 }
 
 /// True for an `m.replace` edit event (`content.m.relates_to.rel_type`).
@@ -2567,6 +2842,37 @@ fn room_encrypted_nonblocking(client: &Client, room: &Room) -> Option<bool> {
     }
 }
 
+/// Moments at which this session itself entered a room (join, accepted
+/// invite, create), in ms since the epoch, by room id. Only a stand-in for
+/// the own `m.room.member` event's server timestamp while the store has no
+/// such event yet (the join sync has not delivered it).
+static ROOM_ENTERED_AT: std::sync::LazyLock<Mutex<HashMap<String, u64>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// purpose: Remember that this session just entered [room_id] (successful
+///   join_room / accepted invite / create_room), at the local clock.
+fn note_room_entered(room_id: &str) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    if now == 0 { return; }
+    if let Ok(mut m) = ROOM_ENTERED_AT.lock() {
+        m.insert(room_id.to_string(), now);
+    }
+}
+
+fn room_entered_at(room_id: &str) -> Option<u64> {
+    ROOM_ENTERED_AT.lock().ok().and_then(|m| m.get(room_id).copied())
+}
+
+/// purpose: The `joined_at` to report: the server timestamp of the own
+///   membership event when the store has it, else the remembered moment this
+///   session entered the room, else `None` (the field is left out).
+fn pick_joined_at(member_ts: Option<u64>, remembered: Option<u64>) -> Option<u64> {
+    member_ts.filter(|t| *t > 0).or(remembered.filter(|t| *t > 0))
+}
+
 /// `room_to_json` plus the (async) `space_children` list for space rooms —
 /// populates the previously-dead `BCRoom.spaceChildren` Dart field.
 async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
@@ -2586,22 +2892,29 @@ async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
     // REQ-ROOM-030/REQ-FIND-009: see `is_room_archived`'s doc comment for why
     // this can't be computed in the sync `room_to_json` above.
     json["is_archived"] = serde_json::json!(is_room_archived(room).await);
+    // What the own user may do per the room's power levels, from the local
+    // state store (no network). Left out while the power levels are not known
+    // yet, so a client keeps what it had instead of reading "not allowed".
+    if let Ok(levels) = room.power_levels().await {
+        json["own_permissions"] = own_permissions_json(&levels, room.own_user_id());
+    }
     // Ordering fallback for a room with no cached last event (just created or
     // joined, or not back-filled after a restore): the server timestamp of the
     // user's own membership event, from the local store.
     let me = room.own_user_id().to_owned();
     let rid_str = room.room_id().to_string();
     let rid_sfx = &rid_str[rid_str.len().saturating_sub(6)..];
-    match room.get_member_no_sync(&me).await {
+    let member_ts = match room.get_member_no_sync(&me).await {
         Ok(Some(member)) => {
-            if let Some(ts) = member.event().timestamp() {
-                json["joined_at"] = serde_json::json!(u64::from(ts));
-            } else {
-                tracing::info!("BCSORT joined_at {} no_timestamp", rid_sfx);
-            }
+            let ts = member.event().timestamp().map(|t| u64::from(t));
+            if ts.is_none() { tracing::info!("BCSORT joined_at {} no_timestamp", rid_sfx); }
+            ts
         }
-        Ok(None) => tracing::info!("BCSORT joined_at {} member_none", rid_sfx),
-        Err(_) => tracing::info!("BCSORT joined_at {} member_err", rid_sfx),
+        Ok(None) => { tracing::info!("BCSORT joined_at {} member_none", rid_sfx); None }
+        Err(_) => { tracing::info!("BCSORT joined_at {} member_err", rid_sfx); None }
+    };
+    if let Some(t) = pick_joined_at(member_ts, room_entered_at(&rid_str)) {
+        json["joined_at"] = serde_json::json!(t);
     }
     // Whether the room is end-to-end encrypted, from the room's LOCAL state
     // (no network). A room whose encryption state has not been synced yet
@@ -2611,6 +2924,22 @@ async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
         json["is_encrypted"] = serde_json::json!(encrypted);
     }
     json
+}
+
+/// purpose: The own user's permissions per [levels], by the ruma rules (room
+///   creators with an infinite level in room version 12, the `redact` level,
+///   the `m.room.redaction` event level, per-event-type state levels with the
+///   `state_default` fallback).
+fn own_permissions_json(
+    levels: &ruma::events::room::power_levels::RoomPowerLevels,
+    user: &UserId,
+) -> serde_json::Value {
+    serde_json::json!({
+        "can_redact_other": levels.user_can_redact_event_of_other(user),
+        "can_redact_own": levels.user_can_redact_own_event(user),
+        "can_manage_space_children":
+            levels.user_can_send_state(user, ruma::events::StateEventType::SpaceChild),
+    })
 }
 
 /// `Some(true/false)` for a known encryption state, `None` while unknown.
@@ -2634,8 +2963,114 @@ fn latest_encryption_flag<E>(result: Result<matrix_sdk::EncryptionState, E>) -> 
 }
 
 #[cfg(test)]
+mod own_permissions_tests {
+    use super::own_permissions_json;
+    use ruma::events::room::power_levels::{
+        RoomPowerLevels, RoomPowerLevelsEventContent, RoomPowerLevelsSource,
+    };
+    use ruma::events::StateEventType;
+    use ruma::{Int, OwnedUserId, UserId};
+    use ruma_common::room_version_rules::AuthorizationRules;
+
+    fn uid(s: &str) -> OwnedUserId { UserId::parse(s).unwrap() }
+
+    /// Power levels as the SDK builds them: `content` plus the room creators,
+    /// under the authorization rules of one room version.
+    fn levels(
+        rules: &AuthorizationRules,
+        creators: &[&str],
+        content: impl FnOnce(&mut RoomPowerLevelsEventContent),
+    ) -> RoomPowerLevels {
+        let mut c = RoomPowerLevelsEventContent::new(rules);
+        content(&mut c);
+        RoomPowerLevels::new(
+            RoomPowerLevelsSource::Original(c),
+            rules,
+            creators.iter().map(|u| uid(u)).collect::<Vec<_>>(),
+        )
+    }
+
+    #[test]
+    fn creator_of_a_v12_room_has_an_infinite_level_and_every_permission() {
+        // No `users` entry at all: only the creator rule gives the level.
+        let l = levels(&AuthorizationRules::V12, &["@creator:s"], |_| {});
+        let p = own_permissions_json(&l, &uid("@creator:s"));
+        assert_eq!(p["can_redact_other"], true);
+        assert_eq!(p["can_redact_own"], true);
+        assert_eq!(p["can_manage_space_children"], true);
+        // the old Dart parse read users/users_default only: level 0, no permission
+        let other = own_permissions_json(&l, &uid("@member:s"));
+        assert_eq!(other["can_redact_other"], false);
+        assert_eq!(other["can_manage_space_children"], false);
+    }
+
+    #[test]
+    fn explicit_redact_level_is_the_threshold() {
+        let l = levels(&AuthorizationRules::V10, &[], |c| {
+            c.redact = Int::from(75);
+            c.users.insert(uid("@mod:s"), Int::from(50));
+            c.users.insert(uid("@admin:s"), Int::from(75));
+        });
+        assert_eq!(own_permissions_json(&l, &uid("@mod:s"))["can_redact_other"], false);
+        assert_eq!(own_permissions_json(&l, &uid("@admin:s"))["can_redact_other"], true);
+        // redact 0: anyone may redact anyone
+        let open = levels(&AuthorizationRules::V10, &[], |c| c.redact = Int::from(0));
+        assert_eq!(own_permissions_json(&open, &uid("@member:s"))["can_redact_other"], true);
+    }
+
+    #[test]
+    fn default_redact_level_is_50() {
+        let l = levels(&AuthorizationRules::V10, &[], |c| {
+            c.users.insert(uid("@mod:s"), Int::from(50));
+            c.users.insert(uid("@low:s"), Int::from(49));
+        });
+        assert_eq!(own_permissions_json(&l, &uid("@mod:s"))["can_redact_other"], true);
+        assert_eq!(own_permissions_json(&l, &uid("@low:s"))["can_redact_other"], false);
+        assert_eq!(own_permissions_json(&l, &uid("@nobody:s"))["can_redact_other"], false);
+    }
+
+    #[test]
+    fn redacting_own_events_follows_the_redaction_event_level() {
+        let l = levels(&AuthorizationRules::V10, &[], |c| {
+            c.events.insert(ruma::events::TimelineEventType::RoomRedaction, Int::from(50));
+            c.users.insert(uid("@mod:s"), Int::from(50));
+        });
+        assert_eq!(own_permissions_json(&l, &uid("@member:s"))["can_redact_own"], false);
+        assert_eq!(own_permissions_json(&l, &uid("@mod:s"))["can_redact_own"], true);
+        // can_redact_other also needs the right to send redactions at all
+        let blocked = levels(&AuthorizationRules::V10, &[], |c| {
+            c.events.insert(ruma::events::TimelineEventType::RoomRedaction, Int::from(100));
+            c.users.insert(uid("@mod:s"), Int::from(50));
+        });
+        assert_eq!(own_permissions_json(&blocked, &uid("@mod:s"))["can_redact_other"], false);
+    }
+
+    #[test]
+    fn space_child_level_is_the_event_level_else_state_default() {
+        let dflt = levels(&AuthorizationRules::V10, &[], |c| {
+            c.users.insert(uid("@mod:s"), Int::from(50));
+            c.users.insert(uid("@low:s"), Int::from(49));
+        });
+        assert_eq!(own_permissions_json(&dflt, &uid("@mod:s"))["can_manage_space_children"], true);
+        assert_eq!(own_permissions_json(&dflt, &uid("@low:s"))["can_manage_space_children"], false);
+        // m.space.child lowered to 10: a level-10 member may now manage; state_default stays 50
+        let lowered = levels(&AuthorizationRules::V10, &[], |c| {
+            c.events.insert(StateEventType::SpaceChild.into(), Int::from(10));
+            c.users.insert(uid("@ten:s"), Int::from(10));
+        });
+        assert_eq!(own_permissions_json(&lowered, &uid("@ten:s"))["can_manage_space_children"], true);
+        // raised to 100: a level-50 moderator may not (the old Dart >= 50 rule said yes)
+        let raised = levels(&AuthorizationRules::V10, &[], |c| {
+            c.events.insert(StateEventType::SpaceChild.into(), Int::from(100));
+            c.users.insert(uid("@mod:s"), Int::from(50));
+        });
+        assert_eq!(own_permissions_json(&raised, &uid("@mod:s"))["can_manage_space_children"], false);
+    }
+}
+
+#[cfg(test)]
 mod room_json_encryption_tests {
-    use super::{encryption_state_flag, latest_encryption_flag, make_client, room_to_json_async};
+    use super::{pick_joined_at, note_room_entered, room_entered_at, encryption_state_flag, latest_encryption_flag, make_client, room_to_json_async};
     use matrix_sdk::config::SyncSettings;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -2690,6 +3125,27 @@ mod room_json_encryption_tests {
         assert_eq!(encryption_state_flag(matrix_sdk::EncryptionState::Encrypted), Some(true));
         assert_eq!(encryption_state_flag(matrix_sdk::EncryptionState::NotEncrypted), Some(false));
         assert_eq!(encryption_state_flag(matrix_sdk::EncryptionState::Unknown), None);
+    }
+
+    #[test]
+    fn joined_at_prefers_member_event_then_remembered_then_none() {
+        // member_none + remembered time -> that time
+        assert_eq!(pick_joined_at(None, Some(1_700_000_000_123)), Some(1_700_000_000_123));
+        // member_none, nothing remembered -> absent (0 on the Dart side)
+        assert_eq!(pick_joined_at(None, None), None);
+        // the real membership event wins over the remembered moment
+        assert_eq!(pick_joined_at(Some(1_700_000_000_050), Some(1_700_000_000_123)), Some(1_700_000_000_050));
+        // a zero event timestamp is not a time
+        assert_eq!(pick_joined_at(Some(0), Some(5)), Some(5));
+        assert_eq!(pick_joined_at(Some(0), None), None);
+    }
+
+    #[test]
+    fn note_room_entered_is_remembered_per_room() {
+        assert_eq!(room_entered_at("!enteredunseen:example.org"), None);
+        note_room_entered("!enteredseen:example.org");
+        assert!(room_entered_at("!enteredseen:example.org").unwrap() > 1_600_000_000_000);
+        assert_eq!(room_entered_at("!enteredother:example.org"), None);
     }
 
     // The sync tick's own flag must not turn an unknown state, or a failed
@@ -2766,11 +3222,16 @@ mod room_probe_tests {
         marker_gets: AtomicUsize,
         in_flight: AtomicUsize,
         max_in_flight: AtomicUsize,
+        latency_ms: u64,
     }
 
-    fn sync_body(prefix: &str) -> String {
+    /// The module's tests share the process-wide probe semaphore, so they
+    /// run one at a time.
+    static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    fn sync_body(prefix: &str, count: usize) -> String {
         let mut rooms = Vec::new();
-        for i in 0..200 {
+        for i in 0..count {
             let mut evs = vec![format!(
                 r#"{{"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c{i}","origin_server_ts":1,"content":{{"room_version":"10"}}}}"#
             )];
@@ -2812,7 +3273,7 @@ mod room_probe_tests {
                         if path.contains("space_room") { stats.marker_gets.fetch_add(1, Ordering::SeqCst); }
                         let now = stats.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
                         stats.max_in_flight.fetch_max(now, Ordering::SeqCst);
-                        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+                        tokio::time::sleep(std::time::Duration::from_millis(stats.latency_ms)).await;
                         stats.in_flight.fetch_sub(1, Ordering::SeqCst);
                         ("404 Not Found", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"no\"}".to_string())
                     } else {
@@ -2829,10 +3290,10 @@ mod room_probe_tests {
         }
     }
 
-    async fn synced_client(prefix: &str, stats: Arc<Stats>) -> (matrix_sdk::Client, tokio::task::JoinHandle<()>) {
+    async fn synced_client(prefix: &str, count: usize, stats: Arc<Stats>) -> (matrix_sdk::Client, tokio::task::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let server = tokio::spawn(serve(listener, stats, sync_body(prefix)));
+        let server = tokio::spawn(serve(listener, stats, sync_body(prefix, count)));
         let client = make_client(&format!("http://{addr}"), None, None).await.expect("make_client");
         client
             .restore_session(matrix_sdk::authentication::matrix::MatrixSession {
@@ -2853,8 +3314,9 @@ mod room_probe_tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn bulk_rooms_render_at_once_and_probe_in_bounded_batches() {
-        let stats = Arc::new(Stats::default());
-        let (client, server) = synced_client("a", stats.clone()).await;
+        let _serial = SERIAL.lock().await;
+        let stats = Arc::new(Stats { latency_ms: 60, ..Default::default() });
+        let (client, server) = synced_client("a", 200, stats.clone()).await;
         let rooms = client.joined_rooms();
         assert_eq!(rooms.len(), 200);
         // (a) rendering all 200 rooms makes no request before it returns,
@@ -2867,7 +3329,20 @@ mod room_probe_tests {
         let encrypted = jsons.iter().filter(|j| j["is_encrypted"] == serde_json::json!(true)).count();
         assert_eq!(encrypted, 100);
         // Let the background probes drain (200 rooms, 60 ms each, 8 at once).
-        tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+        // Wait on the condition, not a fixed sleep: under host load the probes
+        // take many times their ~2 s ideal, and a fixed 4 s left the count at
+        // 59..94 of 100. The bound is only a hang guard.
+        let drain_deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while (stats.enc_gets.load(Ordering::SeqCst) < 100
+            || stats.marker_gets.load(Ordering::SeqCst) < 200
+            || stats.in_flight.load(Ordering::SeqCst) > 0)
+            && std::time::Instant::now() < drain_deadline
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        // Settle: a probe that wrongly fires beyond the expected count would
+        // show up in the equality asserts below.
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         assert_eq!(stats.enc_gets.load(Ordering::SeqCst), 100, "only the 100 rooms with no encryption in sync");
         assert_eq!(stats.marker_gets.load(Ordering::SeqCst), 200);
         // (b) parallel but bounded.
@@ -2881,6 +3356,42 @@ mod room_probe_tests {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         let after = (stats.enc_gets.load(Ordering::SeqCst), stats.marker_gets.load(Ordering::SeqCst));
         assert_eq!(before, after, "cached 404 was asked again");
+        server.abort();
+    }
+
+    /// 50 rooms, 100 ms per request. A strictly sequential walk would need at
+    /// least 50 x 100 ms for the encryption requests alone; the bounded
+    /// parallel probes must finish far below that, with no request for the
+    /// rooms whose sync carried the encryption event.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn fifty_rooms_at_100ms_latency_finish_far_below_sequential() {
+        let _serial = SERIAL.lock().await;
+        let stats = Arc::new(Stats { latency_ms: 100, ..Default::default() });
+        let (client, server) = synced_client("w", 50, stats.clone()).await;
+        let rooms = client.joined_rooms();
+        assert_eq!(rooms.len(), 50);
+        let t0 = std::time::Instant::now();
+        for r in &rooms { let _ = room_to_json_async(&client, r).await; }
+        let deadline = t0 + std::time::Duration::from_secs(60);
+        while (stats.marker_gets.load(Ordering::SeqCst) < 50
+            || stats.enc_gets.load(Ordering::SeqCst) < 25
+            || stats.in_flight.load(Ordering::SeqCst) > 0)
+            && std::time::Instant::now() < deadline
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let wall = t0.elapsed();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        // (i) the 25 rooms whose sync carried the encryption event never ask.
+        assert_eq!(stats.enc_gets.load(Ordering::SeqCst), 25, "encryption GET only for rooms without it in sync");
+        assert_eq!(stats.marker_gets.load(Ordering::SeqCst), 50);
+        // (ii) parallel, bounded.
+        let peak = stats.max_in_flight.load(Ordering::SeqCst);
+        assert!(peak > 1 && peak <= ROOM_PROBE_CONCURRENCY, "peak in flight {peak}");
+        // (iii) far below the sequential 50 x 100 ms for the encryption
+        // requests alone (75 requests in all would be 7.5 s one by one; the bound
+        // leaves room for a loaded host, the peak check above is the exact one).
+        assert!(wall < std::time::Duration::from_millis(5000), "wall {wall:?}");
         server.abort();
     }
 }
@@ -3459,6 +3970,7 @@ pub extern "C" fn barechat_init(
         session_ended: Arc::new(AtomicBool::new(false)),
         notification_settings: Default::default(),
         media_upload_limit: Default::default(),
+        unread: Default::default(),
         verification,
         destroyed: AtomicBool::new(false),
     }));
@@ -3534,6 +4046,17 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
 
 // ──────────────── auth ────────────────
 
+/// A fresh, random device id for every NEW session (password login, SSO
+/// login token, registration). Without one the homeserver picks the id, and
+/// some servers hand out the SAME id on every login. A new login makes new
+/// E2EE keys, so a reused id looks to peers like a known device whose keys
+/// changed, and matrix-sdk-crypto rightly refuses it: after a log-out/log-in
+/// nobody's messages decrypt. Restoring a saved session does NOT go through
+/// here: it keeps its old id.
+fn new_device_id() -> ruma::OwnedDeviceId {
+    ruma::DeviceId::new()
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_login(
     handle: *mut BareChatClient,
@@ -3571,6 +4094,7 @@ pub extern "C" fn barechat_login(
             // a restart never restores an already-rotated-away refresh token.
             client.matrix_auth().login_username(&u, &p)
                 .initial_device_display_name("BareChat")
+                .device_id(new_device_id().as_str())
                 .request_refresh_token()
                 .send().await.map_err(|e| e.to_string())?;
             // Persist the session (access token/device id/refresh token)
@@ -3779,6 +4303,7 @@ pub extern "C" fn barechat_register(
             request.username = if u.is_empty() { None } else { Some(u) };
             request.password = Some(p);
             request.initial_device_display_name = Some("BareChat".to_owned());
+            request.device_id = Some(new_device_id());
             // REQ-AUTH-005/REQ-AUTH-009/REQ-AUTH-021: complete User-Interactive
             // Auth rather than submitting username/password alone and giving
             // up on the first 401 — virtually every real homeserver requires
@@ -3841,6 +4366,7 @@ pub extern "C" fn barechat_register_with_auth(
             request.username = if u.is_empty() { None } else { Some(u) };
             request.password = Some(p);
             request.initial_device_display_name = Some("BareChat".to_owned());
+            request.device_id = Some(new_device_id());
             request.auth = Some(auth_data);
             register_with_uia_loop(&client, request).await?;
             if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
@@ -3857,6 +4383,226 @@ pub extern "C" fn barechat_register_with_auth(
     });
     bc.auth_task = Some(task);
     0
+}
+
+// ERRCODE_KIND_BEGIN
+/// Classifies a failure by the Matrix error code (or the word `timeout`) in its
+/// text, for the `"kind"` field of the `barechat_job_poll` and
+/// `barechat_sync_poll` error JSON. Names are the `error_kinds:` of
+/// ffi_spec.yaml (Dart: `CoreErrorKind`); `None` means "not classified" and
+/// Dart then reads the text. Rule for rule what `friendlyError`
+/// (lib/barechat/ui/utils.dart) matched before: error codes are case-sensitive,
+/// they win over `timeout`, and only the exact word `timeout` counts.
+fn errcode_kind(msg: &str) -> Option<&'static str> {
+    if msg.starts_with(POINTED_TO_PREFIX) {
+        return Some("discovered_homeserver_failed");
+    }
+    if http_5xx_status(msg).is_some() {
+        return Some("server_error");
+    }
+    if msg.contains("M_FORBIDDEN") {
+        return Some(if msg.to_lowercase().contains("wrong password") {
+            "wrong_password"
+        } else {
+            "forbidden"
+        });
+    }
+    if msg.contains("M_UNKNOWN_TOKEN") {
+        return Some("session_expired");
+    }
+    if msg.contains("M_UNRECOGNIZED") {
+        return Some("unrecognized");
+    }
+    if msg.contains("M_NOT_FOUND") {
+        return Some("not_found");
+    }
+    if msg.contains("M_LIMIT_EXCEEDED") {
+        return Some("limit_exceeded");
+    }
+    if msg.contains("M_USER_IN_USE") {
+        return Some("user_in_use");
+    }
+    if msg.contains("timeout") {
+        return Some("timeout");
+    }
+    None
+}
+
+#[cfg(test)]
+mod errcode_kind_tests {
+    use super::errcode_kind;
+
+    #[test]
+    fn each_errcode_has_its_kind() {
+        for (m, k) in [
+            ("M_UNKNOWN_TOKEN: Unknown token", "session_expired"),
+            ("M_UNRECOGNIZED: Unrecognized request", "unrecognized"),
+            ("M_NOT_FOUND: Room not found", "not_found"),
+            ("M_LIMIT_EXCEEDED: Too many requests", "limit_exceeded"),
+            ("M_USER_IN_USE: User ID already taken", "user_in_use"),
+        ] {
+            assert_eq!(errcode_kind(m), Some(k), "{m}");
+        }
+    }
+
+    #[test]
+    fn forbidden_is_wrong_password_only_when_the_text_says_so() {
+        assert_eq!(errcode_kind("M_FORBIDDEN: Wrong password"), Some("wrong_password"));
+        assert_eq!(errcode_kind("M_FORBIDDEN: You do not have permission"), Some("forbidden"));
+    }
+
+    #[test]
+    fn timeout_is_the_exact_word_and_errcodes_win() {
+        assert_eq!(errcode_kind("request timeout after 30s"), Some("timeout"));
+        // "timed out" was never matched by friendlyError; it stays unclassified
+        assert_eq!(errcode_kind("operation timed out"), None);
+        assert_eq!(errcode_kind("M_NOT_FOUND: gone (timeout)"), Some("not_found"));
+    }
+
+    #[test]
+    fn error_codes_are_case_sensitive_and_unknown_text_is_unclassified() {
+        assert_eq!(errcode_kind("m_forbidden"), None);
+        assert_eq!(errcode_kind("M_WEIRD: quorum loss"), None);
+    }
+}
+// ERRCODE_KIND_END
+
+/// The `{"error": ..., "kind"?: ...}` JSON of a job or sync poll failure,
+/// serde-encoded so quotes and backslashes in the text cannot break it.
+fn error_payload(e: &str) -> String {
+    let mut payload = serde_json::json!({"error": e});
+    if let Some(kind) = errcode_kind(e) {
+        payload["kind"] = serde_json::Value::from(kind);
+    }
+    payload.to_string()
+}
+
+#[cfg(test)]
+mod error_payload_tests {
+    use super::error_payload;
+
+    #[test]
+    fn error_payload_is_valid_json_with_the_kind_only_when_classified() {
+        let p: serde_json::Value =
+            serde_json::from_str(&error_payload("M_NOT_FOUND: a \"quoted\" \\ room")).unwrap();
+        assert_eq!(p["error"], "M_NOT_FOUND: a \"quoted\" \\ room");
+        assert_eq!(p["kind"], "not_found");
+        let q: serde_json::Value = serde_json::from_str(&error_payload("boom")).unwrap();
+        assert_eq!(q["error"], "boom");
+        assert!(q.get("kind").is_none());
+    }
+}
+
+/// Classifies a login/register failure for the `"kind"` field of the
+/// `barechat_auth_poll` error JSON. The names are the `error_kinds:` of
+/// ffi_spec.yaml (Dart: `CoreErrorKind`); `None` means "not classified", and
+/// Dart then falls back to reading the text. This is the one place that reads
+/// the SDK's error text for it; it mirrors what `loginErrorText`
+/// (lib/barechat/ui/utils.dart) matched before, rule for rule.
+fn auth_error_kind(msg: &str) -> Option<&'static str> {
+    let lower = msg.to_lowercase();
+    if lower.contains("m_forbidden") {
+        if lower.contains("wrong password") {
+            return Some("wrong_password");
+        }
+        if lower.contains("invalid password")
+            || lower.contains("invalid username or password")
+            || lower.contains("invalid credentials")
+        {
+            return Some("bad_credentials");
+        }
+        return Some("forbidden");
+    }
+    if lower.contains("m_unknown_token") {
+        return Some("session_expired");
+    }
+    if http_5xx_status(msg).is_some() {
+        return Some("server_error");
+    }
+    let timed_out = lower.contains("timeout") || lower.contains("timed out");
+    // A connect-phase timeout means the address never answered at all; the
+    // native bound's own "Timed out contacting the homeserver" is the other one.
+    let connect_phase = lower.contains("connect") && !lower.contains("contacting");
+    if timed_out && connect_phase {
+        return Some("unreachable");
+    }
+    if timed_out {
+        return Some("timeout");
+    }
+    if lower.contains("connection refused")
+        || lower.contains("connect error")
+        || lower.contains("dns error")
+        || lower.contains("network is unreachable")
+        || lower.contains("failed to lookup address")
+    {
+        return Some("unreachable");
+    }
+    None
+}
+
+#[cfg(test)]
+mod auth_error_kind_tests {
+    use super::auth_error_kind;
+
+    #[test]
+    fn wrong_password_is_named_only_when_the_text_says_so() {
+        assert_eq!(auth_error_kind("M_FORBIDDEN: Wrong password"), Some("wrong_password"));
+    }
+
+    #[test]
+    fn credential_refusals_blame_neither_user_nor_password() {
+        for m in [
+            "M_FORBIDDEN: Invalid username or password",
+            "M_FORBIDDEN: invalid password",
+            "M_FORBIDDEN: Invalid credentials",
+        ] {
+            assert_eq!(auth_error_kind(m), Some("bad_credentials"), "{m}");
+        }
+    }
+
+    #[test]
+    fn any_other_forbidden_is_plain_forbidden() {
+        assert_eq!(auth_error_kind("M_FORBIDDEN: Registration is disabled"), Some("forbidden"));
+    }
+
+    #[test]
+    fn unknown_token_is_session_expired() {
+        assert_eq!(auth_error_kind("M_UNKNOWN_TOKEN: Unknown token"), Some("session_expired"));
+    }
+
+    #[test]
+    fn the_native_bound_is_a_timeout_not_unreachable() {
+        // "contacting" is what keeps the word "connect" in it from reading as
+        // a connect-phase failure.
+        assert_eq!(
+            auth_error_kind("Timed out contacting the homeserver — check your connection and try again"),
+            Some("timeout")
+        );
+    }
+
+    #[test]
+    fn a_connect_phase_timeout_is_unreachable() {
+        assert_eq!(
+            auth_error_kind("error trying to connect: operation timed out"),
+            Some("unreachable")
+        );
+    }
+
+    #[test]
+    fn refused_and_dns_failures_are_unreachable() {
+        for m in [
+            "error sending request: Connection refused (os error 111)",
+            "error trying to connect: dns error: failed to lookup address information",
+            "Network is unreachable (os error 101)",
+        ] {
+            assert_eq!(auth_error_kind(m), Some("unreachable"), "{m}");
+        }
+    }
+
+    #[test]
+    fn an_unanticipated_error_is_not_classified() {
+        assert_eq!(auth_error_kind("M_WEIRD: quorum loss on node-7"), None);
+    }
 }
 
 /// Apply the result of a background login/register. Returns `{"ok":true}` once
@@ -3882,7 +4628,11 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
         // itself a JSON object embedded in this string, and the naive form
         // left its quotes unescaped, producing invalid JSON `_awaitAuth`
         // couldn't decode.
-        return to_c_string(&serde_json::json!({"error": e}).to_string());
+        let mut payload = serde_json::json!({"error": e});
+        if let Some(kind) = auth_error_kind(&e) {
+            payload["kind"] = serde_json::Value::from(kind);
+        }
+        return to_c_string(&payload.to_string());
     }
     if let Some(client) = ready_client {
         // REQ-E2EE-007: the session (and its OlmMachine) exists now, so the
@@ -3891,6 +4641,9 @@ pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char
             let _enter = bc.rt.enter();
             let _ = client.event_cache().subscribe();
         }
+        // A fresh Client (login/register/restore) must not inherit the
+        // previous account's merged unread counts.
+        clear_unread(bc);
         bc.client = Some(client);
         // REQ-AUTH-013: (re-)start the rotation-persistence listener for
         // whichever Client just became ready — login, register,
@@ -3966,6 +4719,7 @@ pub extern "C" fn barechat_change_password(
 /// file is deleted, so a later `barechat_init` doesn't try to restore a
 /// session for an account that's now gone.
 fn finish_account_deactivation(bc: &mut BareChatClient) {
+    clear_unread(bc);
     if let Some(client) = bc.client.take() {
         bc.rt.block_on(async move { drop(client); });
     }
@@ -4520,6 +5274,7 @@ pub extern "C" fn barechat_list_custom_profile_fields(
 pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
     let bc = handle_mut!(handle, -1);
     if let Some(client) = bc.client.take() {
+        clear_unread(bc);
         // Drop the Client inside block_on (not after it returns) so its
         // sqlite/crypto store connections are torn down with the tokio
         // reactor still active — see the comment in barechat_destroy.
@@ -4936,16 +5691,10 @@ pub extern "C" fn barechat_sync(
                                 if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
                             }
-                            let mut typing_ids: Vec<String> = Vec::new();
-                            for raw in &update.ephemeral {
-                                if let Ok(val) = raw.deserialize_as::<serde_json::Value>() {
-                                    if val.get("type").and_then(|t| t.as_str()) == Some("m.typing") {
-                                        if let Some(arr) = val.pointer("/content/user_ids").and_then(|v| v.as_array()) {
-                                            typing_ids = arr.iter().filter_map(|u| u.as_str().map(String::from)).collect();
-                                        }
-                                    }
-                                }
-                            }
+                            let typing_ids = typing_user_ids_excluding_self(
+                                update.ephemeral.iter().filter_map(|raw| raw.deserialize_as::<serde_json::Value>().ok()),
+                                client.user_id().map(|u| u.as_str()),
+                            );
                             room_json["typing_user_ids"] = serde_json::json!(typing_ids);
                             let mut new_events_json: Vec<serde_json::Value> =
                                 update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
@@ -4965,24 +5714,16 @@ pub extern "C" fn barechat_sync(
                             // UNREAD-COUNT FIX: matrix-sdk returns 0
                             // unread when no read receipt is present. Fall back to
                             // counting this tick's timeline events from others.
+                            // The fallback runs BEFORE the merge so the store sees the
+                            // post-fallback raw value (see finish_unread).
                             let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
-                            let current_notif = room_json.get("notification_count").and_then(|v| v.as_u64()).unwrap_or(0);
-                            let current_unread = room_json.get("unread_count").and_then(|v| v.as_u64()).unwrap_or(0);
-                            if current_notif == 0 && current_unread == 0 {
-                                let marker = room_json.get("fully_read").and_then(|v| v.as_str());
-                                let fallback = count_unread_from_events(&new_events_json, &self_id, marker);
-                                if fallback > 0 {
-                                    room_json["notification_count"] = serde_json::json!(fallback);
-                                    room_json["unread_count"] = serde_json::json!(fallback);
-                                    room_json["has_new_messages"] = serde_json::json!(true);
-                                }
-                            }
+                            finish_unread(&bc.unread, room_id.as_str(), &mut room_json, &new_events_json, &self_id, true);
 
                             if let Some(last) = preview_event_from_delta(&new_events_json) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
-                                    room_json["latest_event"] = preview_event_value(last);
+                                    room_json["latest_event"] = preview_event_value(&last);
                                     room_json["latest_event_time"] = serde_json::json!(last_ts);
                                 }
                             }
@@ -5011,6 +5752,7 @@ pub extern "C" fn barechat_sync(
                     }
 
                     for (room_id, _update) in &resp.rooms.left {
+                        evict_unread(&bc.unread, room_id.as_str());
                         if let Some(room) = client.get_room(room_id) {
                             let mut room_json = room_to_json_async(&client, &room).await;
                             room_json["membership"] = serde_json::json!("leave");
@@ -5182,17 +5924,102 @@ async fn wait_backoff_with_reachability_probe(
 /// output: bool - true when the probe cut the sleep short.
 /// sideEffects: outbound TCP probes only when the server did not answer.
 // END_SYNC_FAILED_ROUND_WAIT
+/// Test-only record, per homeserver port, of (backoff waits entered, failed
+/// rounds that justify one), so a test can prove a successful round never
+/// entered the backoff wait.
+#[cfg(test)]
+static BACKOFF_WAITS: std::sync::Mutex<std::collections::BTreeMap<u16, (u32, u32)>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
 async fn failed_round_wait(
     delay: Duration,
     target: &Option<(String, u16)>,
     server_answered: bool,
     probe_down: &mut bool,
 ) -> bool {
+    #[cfg(test)]
+    if let Some((_, port)) = target {
+        BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).0 += 1;
+    }
     if server_answered {
         tokio::time::sleep(delay).await;
         return false;
     }
     wait_backoff_with_reachability_probe(delay, target, probe_down).await
+}
+
+// START_CRYPTO_FLUSHER
+/// purpose: Sends the pending outgoing E2EE requests (device keys, one-time
+///   keys, key queries, key backup) from a background task so a sync round
+///   never waits for them. `Client::sync_once` awaits those requests before
+///   and after the `/sync` call, each with its own request timeout, which on
+///   a slow route held an already-processed room list behind crypto round
+///   trips. matrix-sdk's own sliding sync sends them concurrently for the
+///   same reason.
+/// input: the client.
+/// output: none; `kick` returns at once.
+/// sideEffects: at most one flush task runs at a time; a kick that arrives
+///   while it runs makes it go around once more, so a request produced during
+///   a flush is never left waiting for the next round. Dropping the value
+///   aborts a running flush.
+// END_CRYPTO_FLUSHER
+struct CryptoFlusher {
+    client: Client,
+    running: Arc<AtomicBool>,
+    rerun: Arc<AtomicBool>,
+    handle: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+impl CryptoFlusher {
+    fn new(client: Client) -> Self {
+        Self {
+            client,
+            running: Arc::new(AtomicBool::new(false)),
+            rerun: Arc::new(AtomicBool::new(false)),
+            handle: Mutex::new(None),
+        }
+    }
+
+    fn kick(&self) {
+        self.rerun.store(true, Ordering::SeqCst);
+        if self.running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let client = self.client.clone();
+        let running = self.running.clone();
+        let rerun = self.rerun.clone();
+        let task = tokio::spawn(async move {
+            loop {
+                rerun.store(false, Ordering::SeqCst);
+                if let Err(e) = client.send_outgoing_requests().await {
+                    tracing::warn!("crypto-flush: outgoing E2EE requests failed: {e}");
+                }
+                if rerun.load(Ordering::SeqCst) {
+                    continue;
+                }
+                running.store(false, Ordering::SeqCst);
+                // A kick between the check above and the store saw
+                // `running` and returned: take the flag back and go again.
+                if rerun.load(Ordering::SeqCst)
+                    && running
+                        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                        .is_ok()
+                {
+                    continue;
+                }
+                break;
+            }
+        });
+        *self.handle.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
+    }
+}
+
+impl Drop for CryptoFlusher {
+    fn drop(&mut self) {
+        if let Some(task) = self.handle.lock().unwrap_or_else(|p| p.into_inner()).take() {
+            task.abort();
+        }
+    }
 }
 
 /// Start (or restart) the background sync loop. Non-blocking — returns
@@ -5210,6 +6037,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
     let session_ended = bc.session_ended.clone();
     spawn_redecrypt_listener(bc, client.clone());
     let redecrypted = bc.redecrypted.clone();
+    let unread = bc.unread.clone();
     if let Some(task) = bc.sync_task.take() { task.abort(); }
     let task = bc.rt.spawn(async move {
         // REQ-PUSH-008: `Client::latest_events()`'s `listen_to_room` below only
@@ -5237,15 +6065,28 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
         let mut delay = Duration::from_secs(5);
         let mut probe_down = false;
+        let crypto_flusher = CryptoFlusher::new(client.clone());
+        let mut round_no: u64 = 0;
         loop {
             let settings = sync_settings_for(next.as_deref());
+            let round_started = std::time::Instant::now();
+            let first_round = round_no == 0;
+            round_no += 1;
+            tracing::info!(
+                "sync round start first={first_round} round={round_no} token={}",
+                if next.is_some() { "some" } else { "none" }
+            );
+            // Requests left over from before this round (a fresh login's
+            // device keys, a closed client) go out beside the round, not
+            // before it.
+            crypto_flusher.kick();
             // Hard wallclock bound on one round: the long-poll timeout inside
             // sync_once only fires while the connection stays OPEN — on a
             // blackholed route nothing ever answers, and without this bound a
             // single dead round holds the loop past any recovery window.
             startup_progress_update(|p| p.sync_round_started());
             let resp =
-                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once(settings)).await;
+                tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
             // START_SYNC_BACKOFF_PROBE_GATE
             // purpose: Whether the round's backoff wait may be cut short by
             //   the reachability probe. Only a round the server never
@@ -5265,6 +6106,12 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             let mut server_answered = false;
             let mut payload: Option<String> = None;
             let mut nb: Option<String> = None;
+            let mut refill_pending = false;
+            let round_outcome = match &resp {
+                Ok(Ok(_)) => "ok",
+                Ok(Err(_)) => "error",
+                Err(_) => "timeout",
+            };
             match resp {
                 Ok(Ok(resp)) => {
                     delay = Duration::from_secs(5);
@@ -5274,8 +6121,14 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     // own doc comment; the background loop is the app's steady
                     // state, so this is where a long-lived session heals its
                     // pool).
-                    refill_own_one_time_keys(&client).await;
+                    // It runs after the payload is published (below): its
+                    // /keys/upload poll has its own network timeout and must
+                    // not hold the room list.
+                    refill_pending = true;
                     nb = Some(resp.next_batch.clone());
+                    // The response may have produced new crypto requests
+                    // (key queries for new devices, key backup).
+                    crypto_flusher.kick();
                     // REQ-CHAT-064 fix: a successful sync tick is this app's
                     // own "we're online" signal. matrix-sdk's SendQueue does
                     // NOT auto-detect reconnection on its own — its own doc
@@ -5318,16 +6171,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
                             }
-                            let mut typing_ids: Vec<String> = Vec::new();
-                            for raw in &update.ephemeral {
-                                if let Ok(val) = raw.deserialize_as::<serde_json::Value>() {
-                                    if val.get("type").and_then(|t| t.as_str()) == Some("m.typing") {
-                                        if let Some(arr) = val.pointer("/content/user_ids").and_then(|v| v.as_array()) {
-                                            typing_ids = arr.iter().filter_map(|u| u.as_str().map(String::from)).collect();
-                                        }
-                                    }
-                                }
-                            }
+                            let typing_ids = typing_user_ids_excluding_self(
+                                update.ephemeral.iter().filter_map(|raw| raw.deserialize_as::<serde_json::Value>().ok()),
+                                client.user_id().map(|u| u.as_str()),
+                            );
                             room_json["typing_user_ids"] = serde_json::json!(typing_ids);
                             let mut new_events_json: Vec<serde_json::Value> =
                                 update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
@@ -5354,11 +6201,14 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
-                                    room_json["latest_event"] = preview_event_value(last);
+                                    room_json["latest_event"] = preview_event_value(&last);
                                     room_json["latest_event_time"] = serde_json::json!(last_ts);
                                 }
                             }
                             room_json["new_events"] = serde_json::json!(new_events_json);
+                            // Merge into the core store WITHOUT the 0/0 fallback: the
+                            // production loop never had it (barechat_sync only).
+                            finish_unread(&unread, room_id.as_str(), &mut room_json, &new_events_json, "", false);
 
                             // The server says "this timeline is a tail, the rest
                             // starts at prev_batch" — and that pair was being
@@ -5383,6 +6233,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         }
                     }
                     for (room_id, _update) in &resp.rooms.left {
+                        evict_unread(&unread, room_id.as_str());
                         if let Some(room) = client.get_room(room_id) {
                             let mut room_json = room_to_json_async(&client, &room).await;
                             room_json["membership"] = serde_json::json!("leave");
@@ -5406,6 +6257,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     }
                     startup_progress_update(|p| p.sync_round_failed(&e.to_string()));
                     if ended {
+                        tracing::info!(
+                            "sync round end first={first_round} round={round_no} outcome=session_ended ms={}",
+                            round_started.elapsed().as_millis()
+                        );
                         // The server revoked the token for good: flag it for
                         // Dart (barechat_session_ended) and stop retrying.
                         session_ended.store(true, Ordering::SeqCst);
@@ -5429,6 +6284,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             }
             if let (Some(p), Some(n)) = (payload, nb) {
                 next = Some(n.clone());
+                tracing::info!(
+                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}",
+                    round_started.elapsed().as_millis()
+                );
                 {
                     let mut st = state.lock().unwrap();
                     st.result = Some(p);
@@ -5447,7 +6306,18 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     tokio::time::sleep(Duration::from_millis(50)).await;
                     waited += Duration::from_millis(50);
                 }
+                if refill_pending {
+                    // Keys first, as before: the flush above may still be
+                    // uploading this device's keys, and the refill polls the
+                    // same endpoint. Calls are serialised inside the SDK.
+                    let _ = client.send_outgoing_requests().await;
+                    refill_own_one_time_keys(&client).await;
+                }
             } else {
+                tracing::info!(
+                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}",
+                    round_started.elapsed().as_millis()
+                );
                 // Failure: back off 5s -> 10s -> ... -> 60s, but cut the sleep
                 // the moment the homeserver answers a TCP connection again —
                 // only after a round that died without an answer
@@ -5455,6 +6325,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 // the whole backoff before the next round even starts; a
                 // status error already proves the route is up, so the
                 // backoff holds — see the probe gate above).
+                #[cfg(test)]
+                if let Some((_, port)) = &probe_target {
+                    BACKOFF_WAITS.lock().unwrap().entry(*port).or_insert((0, 0)).1 += 1;
+                }
                 failed_round_wait(delay, &probe_target, server_answered, &mut probe_down).await;
                 delay = next_backoff_delay(delay);
             }
@@ -5474,7 +6348,7 @@ pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char
         Err(_) => return to_c_string(r#"{"error":"sync lock poisoned"}"#),
     };
     if let Some(e) = st.error.take() {
-        return to_c_string(&format!(r#"{{"error":"{}"}}"#, e));
+        return to_c_string(&error_payload(&e));
     }
     match st.result.take() {
         Some(p) => to_c_string(&p),
@@ -5631,7 +6505,10 @@ mod sync_backoff_nudge_tests {
 
 /// Poll the result of a background async job started via spawn_async_job.
 /// Returns the JSON result, or `{"error":"..."}` on failure, or `{}` while
-/// the job is still running. The slot is cleared after reading.
+/// the job is still running. The result or error is taken (moved out of the job
+/// state) by the first poll that sees it, so a second poll of the same op gives
+/// `{}` again; the slot itself stays in `bc.jobs` until a new job with the same
+/// op name replaces it.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_char) -> *mut c_char {
     let bc = handle_mut!(handle, err_json("null client handle"));
@@ -5653,7 +6530,7 @@ pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_ch
         // describe_build_error's TLS/discovery diagnostics (REQ-AUTH-008/018),
         // which concatenate a whole std::error::Error::source() chain —
         // can't produce invalid JSON that jsonDecode() chokes on.
-        return to_c_string(&serde_json::json!({"error": e}).to_string());
+        return to_c_string(&error_payload(&e));
     }
     match st.result.take() {
         Some(p) => to_c_string(&p),
@@ -5663,6 +6540,62 @@ pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_ch
 
 // ──────────────── rooms ────────────────
 
+/// purpose: Maximum number of rooms whose list entry is built at once.
+const ROOM_LIST_CONCURRENCY: usize = 8;
+
+/// purpose: Run `f` over `items` with at most `limit` futures in flight at
+/// once; results come back in the order of `items`.
+async fn map_bounded<'a, T, R, F, Fut>(items: &'a [T], limit: usize, f: F) -> Vec<R>
+where
+    F: Fn(&'a T) -> Fut,
+    Fut: std::future::Future<Output = R>,
+{
+    use futures_util::StreamExt;
+    futures_util::stream::iter(items.iter().map(f)).buffered(limit.max(1)).collect().await
+}
+
+#[cfg(test)]
+mod map_bounded_tests {
+    use super::map_bounded;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[tokio::test]
+    async fn runs_in_parallel_up_to_the_limit_and_keeps_order() {
+        let (now, peak) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let items: Vec<u32> = (0..40).collect();
+        let out = map_bounded(&items, 8, |i| {
+            let (now, peak) = (&now, &peak);
+            async move {
+                let n = now.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(n, Ordering::SeqCst);
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                now.fetch_sub(1, Ordering::SeqCst);
+                *i * 2
+            }
+        }).await;
+        assert_eq!(out, (0..40).map(|i| i * 2).collect::<Vec<_>>(), "order of the input is kept");
+        assert_eq!(peak.load(Ordering::SeqCst), 8, "exactly the cap runs at once, not one by one and not more");
+    }
+
+    #[tokio::test]
+    async fn limit_one_is_sequential_and_zero_does_not_hang() {
+        let (now, peak) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let items = [1u8, 2, 3];
+        let out = map_bounded(&items, 0, |i| {
+            let (now, peak) = (&now, &peak);
+            async move {
+                let n = now.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(n, Ordering::SeqCst);
+                tokio::task::yield_now().await;
+                now.fetch_sub(1, Ordering::SeqCst);
+                *i
+            }
+        }).await;
+        assert_eq!(out, vec![1, 2, 3]);
+        assert_eq!(peak.load(Ordering::SeqCst), 1);
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_char {
     let bc = handle_ref!(handle, err_json("null client handle"));
@@ -5670,8 +6603,12 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
         Some(client) => {
             let joined = client.joined_rooms();
             let rooms: Vec<serde_json::Value> = bc.rt.block_on(async {
-                let mut out = Vec::with_capacity(joined.len());
-                for r in &joined { out.push(room_to_json_async(client, r).await); }
+                // Bounded parallelism, list order kept: a space asks the server
+                // for its children, which must not queue behind every other room.
+                let mut out = map_bounded(&joined, ROOM_LIST_CONCURRENCY, |r| room_to_json_async(client, r)).await;
+                for (j, r) in out.iter_mut().zip(&joined) {
+                    seed_unread(&bc.unread, r.room_id().as_str(), j);
+                }
                 out
             });
             to_c_string(&serde_json::to_string(&rooms).unwrap_or_default())
@@ -5869,6 +6806,32 @@ pub extern "C" fn barechat_search_user_directory(
 /// on every subsequent call for that room — so this stays a fast local
 /// read in the steady state, and only pays a one-time network cost to
 /// self-heal a room that was never fully synced.
+/// purpose: Matrix spec "Calculating the display name for a user", over one
+/// room's member list. `members` is (user id, self-asserted display name, the
+/// SDK's own `name_ambiguous` flag). A name that another listed member also
+/// uses, that the SDK already flags as ambiguous, or that looks like a Matrix
+/// user id (starts with '@' and contains ':') is shown as `name (user id)`.
+/// Members without a (non-empty) display name give `None`; the result is in
+/// the order of `members`.
+fn disambiguate_member_names(members: &[(String, Option<String>, bool)]) -> Vec<Option<String>> {
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (_, n, _) in members {
+        if let Some(n) = n.as_deref().filter(|n| !n.is_empty()) {
+            *counts.entry(n).or_insert(0) += 1;
+        }
+    }
+    members
+        .iter()
+        .map(|(id, n, sdk_ambiguous)| {
+            let n = n.as_deref().filter(|n| !n.is_empty())?;
+            let ambiguous = *sdk_ambiguous
+                || counts.get(n).copied().unwrap_or(0) > 1
+                || (n.starts_with('@') && n.contains(':'));
+            Some(if ambiguous { format!("{n} ({id})") } else { n.to_owned() })
+        })
+        .collect()
+}
+
 /// purpose: A room's members as the JSON array `barechat_get_members` returns.
 /// `local_only` reads the local store (`members_no_sync`, no request); otherwise
 /// `members()` runs, which asks the server once when the room's members are not
@@ -5880,7 +6843,12 @@ async fn room_members_json(room: &Room, local_only: bool) -> Option<String> {
     } else {
         room.members(RoomMemberships::empty()).await.ok()?
     };
-    let json: Vec<serde_json::Value> = members.iter().map(|m| {
+    let raw: Vec<(String, Option<String>, bool)> = members
+        .iter()
+        .map(|m| (m.user_id().to_string(), m.display_name().map(str::to_owned), m.name_ambiguous()))
+        .collect();
+    let shown = disambiguate_member_names(&raw);
+    let json: Vec<serde_json::Value> = members.iter().enumerate().map(|(i, m)| {
         let level: Option<i64> = match m.power_level() {
             UserPowerLevel::Infinite => Some(100),
             UserPowerLevel::Int(v) => Some(i64::from(v)),
@@ -5892,6 +6860,7 @@ async fn room_members_json(room: &Room, local_only: bool) -> Option<String> {
             "avatar_url": m.avatar_url().map(|u| u.to_string()),
             "membership": m.membership().to_string(),
             "power_level": level,
+            "disambiguated_name": shown[i],
         })
     }).collect();
     Some(serde_json::to_string(&json).unwrap_or_default())
@@ -7120,8 +8089,8 @@ pub extern "C" fn barechat_send_reaction(
 
 /// Non-blocking twin of `barechat_send_reaction`: returns 0 at once, the send
 /// runs as a job under `op` (unique per call), result via `barechat_job_poll`
-/// (`{"ok":true}`; any failure is the job error "Reaction failed", as the
-/// blocking call's -1 became on the Dart side).
+/// (`{"ok":true}`; any failure is the job error "Reaction failed: <error text>",
+/// where the blocking call's -1 became a bare "Reaction failed" on the Dart side).
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_send_reaction_start(
     handle: *mut BareChatClient,
@@ -7145,7 +8114,9 @@ pub extern "C" fn barechat_send_reaction_start(
     spawn_async_job(bc, &op_name, async move {
         match send_reaction_to_room(&room, event_id, react).await {
             Ok(_) => Ok("{\"ok\":true}".to_string()),
-            Err(_) => Err(failed),
+            // Keep the generic kind, append the SDK error text (same "<what>: {e}" shape as
+            // other job errors) so the Dart side shows why the send was refused.
+            Err(e) => Err(format!("{failed}: {e}")),
         }
     })
 }
@@ -7207,6 +8178,24 @@ ffi_core::ffi_room_str!(BareChatClient, barechat_mark_read, |room: Room, eid: St
     room.send_multiple_receipts(receipts).await.map_err(|e| e.to_string())
 });
 
+/// purpose: Threaded read receipt: tell the server the user has read a thread
+///   up to `eid`. Sends an `m.read` receipt whose `thread_id` is the thread
+///   root (Matrix "Threading": a receipt for an event inside a thread must name
+///   the thread, otherwise the server counts the thread as still unread). The
+///   main-timeline `m.fully_read` marker is not touched.
+/// input: room_id, thread_id (the thread root event id), event_id (the newest
+///   event of the thread the user has seen; the root itself for an empty one).
+/// output: 0 on success, -1 on error (`barechat_last_error` has the text).
+ffi_core::ffi_room_str2!(BareChatClient, barechat_mark_thread_read, |room: Room, thread: String, eid: String| async move {
+    let thread = EventId::parse(thread).map_err(|_| "invalid thread id".to_string())?;
+    let eid = EventId::parse(eid).map_err(|_| "invalid event id".to_string())?;
+    room.send_single_receipt(
+        matrix_sdk::ruma::api::client::receipt::create_receipt::v3::ReceiptType::Read,
+        ReceiptThread::Thread(thread),
+        eid,
+    ).await.map_err(|e| e.to_string())
+});
+
 /// Build message content with markdown → HTML when formatting detected.
 /// [msgtype] preserves the original event's type across an edit (REQ-CHAT-011):
 /// without this, editing an `m.emote`/`m.notice` message would silently
@@ -7247,6 +8236,216 @@ fn mentions_from_json(ptr: *const c_char) -> Option<Mentions> {
     let s = unsafe { cstr(ptr) };
     if s.is_empty() { return None; }
     serde_json::from_str::<Mentions>(s).ok()
+}
+
+/// One room member as `resolve_mentions` sees it (the `user_id` /
+/// `display_name` pair of the member JSON the core already hands the UI).
+#[derive(Debug, Clone, serde::Deserialize)]
+struct MentionMember {
+    user_id: String,
+    #[serde(default)]
+    display_name: Option<String>,
+}
+
+/// What `resolve_mentions` found in a message text.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+struct MentionResolution {
+    /// Distinct ids of the members the text mentions, in member order.
+    user_ids: Vec<String>,
+    /// `@token`s that match no member (see `resolve_mentions`).
+    unmatched: Vec<String>,
+}
+
+/// ECMAScript `\s` (what Dart's `RegExp` uses): the Unicode white space set
+/// plus the BOM. Not `char::is_whitespace`, which differs on U+FEFF.
+fn is_js_space(c: char) -> bool {
+    matches!(c,
+        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}'
+        | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}'
+        | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
+}
+
+/// The part of a member id before the first `:`, without a leading `@`.
+fn mxid_local_part(user_id: &str) -> &str {
+    let rest = user_id.strip_prefix('@').unwrap_or(user_id);
+    if user_id.starts_with('@') { rest.split(':').next().unwrap_or("") } else { user_id }
+}
+
+/// The single-word `@token`s of `text`: an `@` at the start or right after
+/// white space, then `[A-Za-z0-9_][A-Za-z0-9_.-]*` (what the Dart regex
+/// `(?:^|(?<=\s))@([A-Za-z0-9_][A-Za-z0-9_.-]*)` found; the regex crate has no
+/// look-behind, so this is a scan).
+fn mention_tokens(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let at_boundary = i == 0 || is_js_space(chars[i - 1]);
+        if chars[i] == '@' && at_boundary
+            && i + 1 < chars.len()
+            && (chars[i + 1].is_ascii_alphanumeric() || chars[i + 1] == '_')
+        {
+            let mut j = i + 2;
+            while j < chars.len()
+                && (chars[j].is_ascii_alphanumeric() || matches!(chars[j], '_' | '.' | '-'))
+            {
+                j += 1;
+            }
+            out.push(chars[i + 1..j].iter().collect());
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// REQ-CHAT-045: which room members a message text mentions, and which
+/// `@token`s match nobody. Moved here from the Dart `mentionedUserIds` /
+/// `unmatchedMentionTokens`, with the same rules:
+/// - a member is mentioned when `@<display name>` or `@<mxid local part>`
+///   appears anywhere in `text` as a plain SUBSTRING (so `@bob` also matches
+///   inside `@bobby`; kept on purpose, it is what the composer's own
+///   autocomplete inserts and what senders already rely on);
+/// - a token is unmatched when no member's local part equals it (ignoring
+///   case), no single-word display name equals it (ignoring case), and no
+///   member's display name appears as `@<name>` in `text`; the literal
+///   `@room` is never unmatched; each token is reported once, in text order.
+fn resolve_mentions(text: &str, members: &[MentionMember]) -> MentionResolution {
+    let mut user_ids: Vec<String> = Vec::new();
+    for m in members {
+        let name = m.display_name.as_deref().unwrap_or("");
+        let by_name = !name.is_empty() && text.contains(&format!("@{name}"));
+        let local = mxid_local_part(&m.user_id);
+        let by_local = !by_name && !local.is_empty() && text.contains(&format!("@{local}"));
+        if (by_name || by_local) && !user_ids.contains(&m.user_id) {
+            user_ids.push(m.user_id.clone());
+        }
+    }
+    let mut unmatched: Vec<String> = Vec::new();
+    for token in mention_tokens(text) {
+        let lower = token.to_lowercase();
+        if lower == "room" { continue; }
+        let recognized = members.iter().any(|m| {
+            let local = mxid_local_part(&m.user_id);
+            if !local.is_empty() && local.to_lowercase() == lower { return true; }
+            let name = match m.display_name.as_deref() {
+                Some(n) if !n.is_empty() => n,
+                _ => return false,
+            };
+            if !name.contains(' ') && name.to_lowercase() == lower { return true; }
+            // A multi-word name is recognized only for the token that starts
+            // it (`@Bob Smith` -> token `Bob`), and only when the whole
+            // `@<name>` is in the text; an unrelated token (`@zed`) must not
+            // be swallowed just because some other member is mentioned.
+            let name_lower = name.to_lowercase();
+            match name_lower.strip_prefix(lower.as_str()) {
+                Some(rest) => {
+                    let continues = rest.chars().next()
+                        .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'));
+                    !continues && text.contains(&format!("@{name}"))
+                }
+                None => false,
+            }
+        });
+        if !recognized && !unmatched.contains(&token) { unmatched.push(token); }
+    }
+    MentionResolution { user_ids, unmatched }
+}
+
+/// REQ-CHAT-045: FFI face of [resolve_mentions]. Pure: no handle, no network.
+/// `members_json` is a JSON array of `{"user_id", "display_name"?}`; returns
+/// `{"user_ids": [...], "unmatched": [...]}`, or `{"error": ...}` when
+/// either argument is null or the members JSON is not that array.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_resolve_mentions(text: *const c_char, members_json: *const c_char) -> *mut c_char {
+    if text.is_null() || members_json.is_null() {
+        return to_c_string(&serde_json::json!({"error": "null argument"}).to_string());
+    }
+    let (text, members) = unsafe { (cstr(text), cstr(members_json)) };
+    match serde_json::from_str::<Vec<MentionMember>>(members) {
+        Ok(members) => to_c_string(
+            &serde_json::to_string(&resolve_mentions(text, &members)).unwrap_or_default(),
+        ),
+        Err(e) => to_c_string(&serde_json::json!({"error": format!("invalid members json: {e}")}).to_string()),
+    }
+}
+
+#[cfg(test)]
+mod resolve_mentions_tests {
+    // covers: REQ-CHAT-045
+    use super::*;
+
+    fn members() -> Vec<MentionMember> {
+        vec![
+            MentionMember { user_id: "@alice:example.org".into(), display_name: Some("Alice".into()) },
+            MentionMember { user_id: "@bob:example.org".into(), display_name: Some("Bob Smith".into()) },
+            // no display name: matched by local part
+            MentionMember { user_id: "@carol:example.org".into(), display_name: None },
+        ]
+    }
+    fn ids(t: &str) -> Vec<String> { resolve_mentions(t, &members()).user_ids }
+    fn unmatched(t: &str) -> Vec<String> { resolve_mentions(t, &members()).unmatched }
+    fn v(xs: &[&str]) -> Vec<String> { xs.iter().map(|s| s.to_string()).collect() }
+
+    // mentionedUserIds cases
+    #[test] fn by_display_name() { assert_eq!(ids("hey @Alice, check this out"), v(&["@alice:example.org"])); }
+    #[test] fn by_local_part_without_display_name() { assert_eq!(ids("cc @carol please"), v(&["@carol:example.org"])); }
+    #[test] fn multiple_distinct() {
+        let got = ids("@Alice and @Bob Smith, thoughts?");
+        assert_eq!(got.len(), 2);
+        assert!(got.contains(&"@alice:example.org".to_string()) && got.contains(&"@bob:example.org".to_string()));
+    }
+    #[test] fn unknown_mention_matches_nobody() { assert!(ids("hey @nobody are you there").is_empty()); }
+    #[test] fn no_at_returns_empty() { assert!(ids("just a plain message").is_empty()); }
+
+    // unmatchedMentionTokens cases
+    #[test] fn typo_is_reported() { assert_eq!(unmatched("hey @Blice are you there"), v(&["Blice"])); }
+    #[test] fn display_name_token_is_recognized() { assert!(unmatched("hey @Alice, check this out").is_empty()); }
+    #[test] fn local_part_token_is_recognized() { assert!(unmatched("cc @carol please").is_empty()); }
+    #[test] fn multi_word_name_in_full_is_recognized() { assert!(unmatched("@Bob Smith, thoughts?").is_empty()); }
+    #[test] fn room_is_never_unmatched() { assert!(unmatched("@room please read this").is_empty()); }
+    #[test] fn plain_text_has_no_tokens() { assert!(unmatched("just a plain message").is_empty()); }
+    #[test] fn several_unmatched_in_order() { assert_eq!(unmatched("cc @nobody and also @nobody2"), v(&["nobody", "nobody2"])); }
+    #[test] fn repeated_token_reported_once() { assert_eq!(unmatched("@ghost is that @ghost again"), v(&["ghost"])); }
+    #[test] fn at_inside_a_word_is_not_a_token() { assert!(unmatched("reach me at bob@example.org").is_empty()); }
+
+    // rules the Dart code had that the ported cases above do not pin
+    #[test] fn substring_semantics_kept() {
+        // `@bob` matches inside `@bobby`: deliberate, not a bug to fix here.
+        assert_eq!(ids("hi @bobby"), v(&["@bob:example.org"]));
+    }
+    #[test] fn second_word_of_multi_word_name_alone_is_unmatched() {
+        // "Bob Smith" is not matched by a bare `@Smith` (and `@Bob` alone is
+        // recognized only because the local part is `bob`).
+        assert_eq!(unmatched("@Smith alone"), v(&["Smith"]));
+        assert!(unmatched("@Bob alone").is_empty());
+    }
+    #[test] fn unmatched_token_next_to_a_mentioned_name_is_reported() {
+        // a recognized `@Alice` elsewhere in the text must not hide `@zed`
+        assert_eq!(unmatched("hey @Alice and @zed"), v(&["zed"]));
+        assert_eq!(unmatched("@Bob Smith and @Smith"), v(&["Smith"]));
+    }
+    #[test] fn token_match_ignores_case() { assert!(unmatched("@ALICE @Carol").is_empty()); }
+    #[test] fn token_after_any_js_space() {
+        assert_eq!(unmatched("x\u{A0}@ghost y\u{3000}@spook"), v(&["ghost", "spook"]));
+    }
+    #[test] fn ffi_roundtrip_and_errors() {
+        use std::ffi::CString;
+        let t = CString::new("hey @Alice and @zed").unwrap();
+        let m = CString::new(r#"[{"user_id":"@alice:example.org","display_name":"Alice"}]"#).unwrap();
+        let out = barechat_resolve_mentions(t.as_ptr(), m.as_ptr());
+        let s = unsafe { CString::from_raw(out) }.into_string().unwrap();
+        let j: serde_json::Value = serde_json::from_str(&s).unwrap();
+        assert_eq!(j["user_ids"], serde_json::json!(["@alice:example.org"]));
+        assert_eq!(j["unmatched"], serde_json::json!(["zed"]));
+        let bad = CString::new("{").unwrap();
+        let out = barechat_resolve_mentions(t.as_ptr(), bad.as_ptr());
+        let s = unsafe { CString::from_raw(out) }.into_string().unwrap();
+        assert!(serde_json::from_str::<serde_json::Value>(&s).unwrap().get("error").is_some());
+        let out = barechat_resolve_mentions(std::ptr::null(), m.as_ptr());
+        assert!(unsafe { CString::from_raw(out) }.into_string().unwrap().contains("error"));
+    }
 }
 
 /// REQ-MEDIA-044: msgtypes whose content carries an attachment (`url`/
@@ -7555,6 +8754,7 @@ async fn create_room_impl(
                     tracing::error!("Failed to mark room as DM: {e}");
                 }
             }
+            note_room_entered(response.room_id.as_str());
             Ok(response.room_id.to_string())
         }
         Err(e) => {
@@ -7575,6 +8775,7 @@ async fn create_room_impl(
                                 "the room \"{want}\" was created but is not encrypted; leave it and create it again ({e})"
                             ));
                         }
+                        note_room_entered(r.room_id().as_str());
                         return Ok(r.room_id().to_string());
                     }
                     if tokio::time::Instant::now() >= deadline { break; }
@@ -7588,11 +8789,54 @@ async fn create_room_impl(
 
 // ──────────────── join room ────────────────
 
+/// purpose: Join `target` (a room id or alias) through the homeserver, naming
+///   `via` as the servers the homeserver should try (`POST /join/{target}`
+///   with one `server_name` query parameter per entry, Matrix spec "Joining
+///   rooms"). A room id the user's homeserver does not already know can only
+///   be joined over federation when it is told which servers to ask; without
+///   `via` that join fails with M_NOT_FOUND ("no known servers"). Entries that
+///   are not valid server names are dropped.
+async fn join_with_via(client: &Client, target: &str, via: &[String]) -> Result<matrix_sdk::Room, String> {
+    let alias = RoomOrAliasId::parse(target).map_err(|_| "invalid room id or alias".to_string())?;
+    let servers: Vec<ruma::OwnedServerName> = via.iter()
+        .filter_map(|v| ruma::ServerName::parse(v.as_str()).ok())
+        .collect();
+    client.join_room_by_id_or_alias(&alias, &servers).await
+        .inspect(|room| note_room_entered(room.room_id().as_str()))
+        .map_err(|e| e.to_string())
+}
+
+/// Join without server hints; see [`barechat_join_room_via`].
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_join_room(
     handle: *mut BareChatClient,
     room_id_or_alias: *const c_char,
 ) -> i32 {
+    join_room_ffi(handle, room_id_or_alias, Vec::new())
+}
+
+/// purpose: Join a room, passing `via_json` (a JSON array of server names, e.g.
+///   the `via` of the parent's `m.space.child` event, `[]` for none) as the
+///   `server_name` hints of the join request. Returns 0 on success, -1 with the
+///   error in `barechat_last_error`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_join_room_via(
+    handle: *mut BareChatClient,
+    room_id_or_alias: *const c_char,
+    via_json: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let via_str = ffi_core::cstr_arg!(bc, via_json).to_owned();
+    let via: Vec<String> = if via_str.is_empty() { Vec::new() } else {
+        match serde_json::from_str(&via_str) {
+            Ok(v) => v,
+            Err(_) => { set_err(bc, "via must be a JSON array of server names".to_string()); return -1; }
+        }
+    };
+    join_room_ffi(handle, room_id_or_alias, via)
+}
+
+fn join_room_ffi(handle: *mut BareChatClient, room_id_or_alias: *const c_char, via: Vec<String>) -> i32 {
     let bc = handle_mut!(handle, -1);
     let alias_str = ffi_core::cstr_arg!(bc, room_id_or_alias).to_owned();
 
@@ -7601,13 +8845,8 @@ pub extern "C" fn barechat_join_room(
         None => return -1,
     };
 
-    tracing::info!("join_room start: {}", alias_str);
-    let result = bc.rt.block_on(async {
-        match RoomOrAliasId::parse(&alias_str) {
-            Ok(alias) => client.join_room_by_id_or_alias(&alias, &[]).await.map_err(|e| e.to_string()),
-            Err(_) => Err("invalid room id or alias".to_string()),
-        }
-    });
+    tracing::info!("join_room start: {} via {:?}", alias_str, via);
+    let result = bc.rt.block_on(join_with_via(client, &alias_str, &via));
 
     match result {
         Ok(_) => { tracing::info!("join_room outcome: ok {}", alias_str); 0 }
@@ -7684,6 +8923,7 @@ pub extern "C" fn barechat_create_space(
         // before/after-encryption ordering question here.
         response.send_state_event_raw(SPACE_ROOM_MARKER_TYPE, "", serde_json::json!({"marked": true})).await
             .map_err(|e| e.to_string())?;
+        note_room_entered(response.room_id().as_str());
         Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
     })
 }
@@ -8798,6 +10038,7 @@ pub extern "C" fn barechat_login_with_token(
             let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
             client.matrix_auth().login_token(&token)
                 .initial_device_display_name("BareChat")
+                .device_id(new_device_id().as_str())
                 .send().await.map_err(|e| e.to_string())?;
             if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
                 save_session(dp, &hs, &session, store_key.as_ref());
@@ -8882,6 +10123,94 @@ pub extern "C" fn barechat_login_with_access_token(
 
 // ──────────────── homeserver discovery (REQ-AUTH-011/REQ-AUTH-018) ────────────────
 
+/// Why `GET <base>/_matrix/client/versions` did not succeed: `HTTP <code>`
+/// for a non-2xx answer, otherwise the connect/transport error text.
+async fn probe_versions(base: &str) -> Result<(), String> {
+    let url = format!("{}/_matrix/client/versions", base.trim_end_matches('/'));
+    let http = reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|e| e.to_string())?;
+    match http.get(&url).send().await {
+        Ok(r) if r.status().is_success() => Ok(()),
+        Ok(r) => Err(format!("HTTP {}", r.status().as_u16())),
+        Err(e) => {
+            let mut msg = e.to_string();
+            let mut cause = std::error::Error::source(&e);
+            while let Some(c) = cause {
+                msg.push_str(": ");
+                msg.push_str(&c.to_string());
+                cause = c.source();
+            }
+            Err(msg)
+        }
+    }
+}
+
+fn same_homeserver_url(a: &str, b: &str) -> bool {
+    match (url::Url::parse(a), url::Url::parse(b)) {
+        (Ok(a), Ok(b)) => a.as_str().trim_end_matches('/') == b.as_str().trim_end_matches('/'),
+        _ => a.trim_end_matches('/') == b.trim_end_matches('/'),
+    }
+}
+
+/// The 5xx status in the SDK's "the server returned an error: [502] ..." text
+/// (a proxy or the homeserver itself failing, not a Matrix error code).
+fn http_5xx_status(msg: &str) -> Option<u16> {
+    let rest = &msg[msg.find("the server returned an error: [")? + "the server returned an error: [".len()..];
+    let code: u16 = rest.get(..3)?.parse().ok()?;
+    (500..600).contains(&code).then_some(code)
+}
+
+/// Prefix of the error [resolve_homeserver] returns when the server's
+/// `.well-known` named an address that does not answer and the address the
+/// user typed does not either. Followed by `<url>, which does not answer
+/// (<reason>)`; `errcode_kind` maps it to `discovered_homeserver_failed`
+/// and Dart's loginErrorText reads the url and reason back out of it.
+const POINTED_TO_PREFIX: &str = "The server pointed to ";
+
+/// The homeserver URL to use for `input` (a bare server name or a full URL),
+/// after discovery.
+///
+/// matrix-sdk's `server_name_or_homeserver_url` performs `.well-known`
+/// discovery even for a full URL and, when the document names a
+/// `base_url`, returns that without ever asking it for `/versions`. A server
+/// whose `.well-known` names an address that does not serve the API (wrong
+/// scheme or port, a front page answering 403) therefore made login go to
+/// that dead address although the typed one was right. For a typed URL (it
+/// has a scheme) the discovered address is now checked with
+/// `/_matrix/client/versions`; if it does not answer and differs from what was
+/// typed, the typed URL is checked and used instead; if neither answers the
+/// error names the discovered address and why it failed.
+async fn resolve_homeserver(input: &str) -> Result<String, String> {
+    let built = tokio::time::timeout(
+        Duration::from_secs(20),
+        Client::builder().user_agent(USER_AGENT).server_name_or_homeserver_url(input).build(),
+    )
+    .await;
+    let typed_full = input.starts_with("http://") || input.starts_with("https://");
+    let resolved = match built {
+        Err(_) => return Err("Timed out contacting the homeserver".to_string()),
+        Ok(Err(e)) => return Err(describe_build_error(&e)),
+        Ok(Ok(client)) => client.homeserver().to_string(),
+    };
+    if !typed_full {
+        return Ok(resolved);
+    }
+    let first = match probe_versions(&resolved).await {
+        Ok(()) => return Ok(resolved),
+        Err(why) => why,
+    };
+    if same_homeserver_url(&resolved, input) {
+        return Err(format!("{POINTED_TO_PREFIX}{resolved}, which does not answer ({first})"));
+    }
+    match probe_versions(input).await {
+        Ok(()) => Ok(input.trim_end_matches('/').to_string()),
+        Err(_) => Err(format!("{POINTED_TO_PREFIX}{resolved}, which does not answer ({first})")),
+    }
+}
+
 /// Probe-only homeserver resolution: performs the exact same discovery
 /// `make_client` does for a real login/register (bare-name `.well-known`
 /// lookup, or a reachability check for a full URL — see `make_client`'s doc
@@ -8904,15 +10233,9 @@ pub extern "C" fn barechat_discover_homeserver(
     let bc = handle_mut!(handle, -1);
     let hs = ffi_core::cstr_arg!(bc, input).to_owned();
     spawn_async_job(bc, "discover_homeserver", async move {
-        let build = tokio::time::timeout(
-            Duration::from_secs(20),
-            Client::builder().user_agent(USER_AGENT).server_name_or_homeserver_url(&hs).build(),
-        ).await;
-        match build {
-            Err(_) => Err("Timed out contacting the homeserver".to_string()),
-            Ok(Err(e)) => Err(describe_build_error(&e)),
-            Ok(Ok(client)) => Ok(serde_json::json!({"homeserver": client.homeserver().to_string()}).to_string()),
-        }
+        resolve_homeserver(&hs)
+            .await
+            .map(|hs| serde_json::json!({"homeserver": hs}).to_string())
     })
 }
 
@@ -9374,12 +10697,25 @@ pub extern "C" fn barechat_backup_state(
     let result = bc.rt.block_on(async {
         let backups = client.encryption().backups();
         let state = backups.state();
-        serde_json::json!({
-            "enabled": backups.are_enabled().await,
-            "state": format!("{:?}", state),
-        })
+        let enabled = backups.are_enabled().await;
+        // Only ask the server when the backup is not active here: an active
+        // backup trivially exists. A failed query is reported as null, never
+        // as an error of the whole call.
+        let exists = if enabled { Some(true) } else { backups.fetch_exists_on_server().await.ok() };
+        backup_state_json(enabled, &format!("{:?}", state), exists)
     });
     to_c_string(&result.to_string())
+}
+
+/// JSON of `barechat_backup_state`. `exists_on_server` is null when the server
+/// could not be asked; an account whose backup exists on the server but is not
+/// active on this device reports enabled=false, exists_on_server=true.
+pub fn backup_state_json(enabled: bool, state: &str, exists_on_server: Option<bool>) -> serde_json::Value {
+    serde_json::json!({
+        "enabled": enabled,
+        "state": state,
+        "exists_on_server": exists_on_server,
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -9482,6 +10818,88 @@ pub fn ensure_backup_action(state: matrix_sdk::encryption::recovery::RecoverySta
     }
 }
 
+/// Like [`ensure_backup_action`], but aware of a key-backup version that exists
+/// on the server without secret storage (e.g. one an earlier device created on
+/// its own). On a device that does not hold that backup's key the SDK reports
+/// `Disabled` yet refuses to create a second backup (`BackupExistsOnServer`),
+/// which used to surface as state "error". Nothing may be created over the
+/// existing backup, and the user's next step is the recovery-key screen, so it
+/// maps to `NeedsRecoveryKey`.
+pub fn ensure_backup_action_for(
+    state: matrix_sdk::encryption::recovery::RecoveryState,
+    backup_active_here: bool,
+    backup_on_server: bool,
+) -> EnsureBackupAction {
+    let action = ensure_backup_action(state);
+    if action == EnsureBackupAction::Create && !backup_active_here && backup_on_server {
+        EnsureBackupAction::NeedsRecoveryKey
+    } else {
+        action
+    }
+}
+
+/// Whole ensure step on a logged-in client, shared by the FFI entry point and
+/// the console: returns the JSON of [`ensure_backup_json`].
+pub async fn ensure_history_backup_for_client(client: &matrix_sdk::Client) -> String {
+    client.encryption().wait_for_e2ee_initialization_tasks().await;
+    let mut action = ensure_backup_action(client.encryption().recovery().state());
+    if action == EnsureBackupAction::Create {
+        let backups = client.encryption().backups();
+        let active = backups.are_enabled().await;
+        let on_server = if active { Ok(false) } else { backups.fetch_exists_on_server().await };
+        match on_server {
+            Ok(on_server) => {
+                action = ensure_backup_action_for(
+                    matrix_sdk::encryption::recovery::RecoveryState::Disabled, active, on_server)
+            }
+            Err(e) => return ensure_backup_json(action, Some(Err(e.to_string()))),
+        }
+    }
+    let created = if action == EnsureBackupAction::Create {
+        Some(client.encryption().recovery().enable().await.map_err(|e| e.to_string()))
+    } else {
+        None
+    };
+    ensure_backup_json(action, created)
+}
+
+/// Resets the key backup for an account whose recovery key is lost. The old
+/// server backup version is deleted (history that only that backup held is
+/// gone: the same trade-off as "reset key backup" in other Matrix clients),
+/// then a fresh backup version and secret storage are created and the NEW
+/// recovery key is returned once.
+///
+/// Sequence: `backups().disable_and_delete()` (asks the server for the current
+/// version, deletes it, drops local backup keys; it does not need the backup to
+/// be active on this device) followed by `recovery().enable()` (creates a new
+/// backup version, a new secret storage key and uploads the local secrets).
+/// Works from `needs_recovery_key` (backup on the server, no key here) and
+/// from an `Incomplete` storage; on a healthy account it replaces the key too,
+/// so callers must only offer it after the user chose to give up the old key.
+///
+/// JSON: {"state":"created","recovery_key":str} or
+/// {"state":"error","error_kind":"delete_old_backup"|"create_new_backup","error":str}.
+pub async fn reset_history_backup_for_client(client: &matrix_sdk::Client) -> String {
+    client.encryption().wait_for_e2ee_initialization_tasks().await;
+    let backups = client.encryption().backups();
+    let res = match backups.disable_and_delete().await {
+        Ok(()) => client.encryption().recovery().enable().await
+            .map_err(|e| ("create_new_backup", e.to_string())),
+        Err(e) => Err(("delete_old_backup", e.to_string())),
+    };
+    reset_backup_json(res)
+}
+
+/// JSON of [`reset_history_backup_for_client`]; the key is only in the success
+/// case and is never logged.
+pub fn reset_backup_json(res: Result<String, (&'static str, String)>) -> String {
+    match res {
+        Ok(key) => serde_json::json!({"state": "created", "recovery_key": key}),
+        Err((kind, e)) => serde_json::json!({"state": "error", "error_kind": kind, "error": e}),
+    }
+    .to_string()
+}
+
 /// JSON for the Dart side: {"state": "created"|"enabled"|"needs_recovery_key"|
 /// "unknown"|"error", "recovery_key"?: str, "error"?: str}. The recovery key is
 /// present only in the call that created the storage and is never logged.
@@ -9504,16 +10922,18 @@ pub fn ensure_backup_json(action: EnsureBackupAction, created: Option<Result<Str
 pub extern "C" fn barechat_ensure_history_backup(handle: *mut BareChatClient) -> *mut c_char {
     let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
-    let json = bc.rt.block_on(async {
-        client.encryption().wait_for_e2ee_initialization_tasks().await;
-        let action = ensure_backup_action(client.encryption().recovery().state());
-        let created = if action == EnsureBackupAction::Create {
-            Some(client.encryption().recovery().enable().await.map_err(|e| e.to_string()))
-        } else {
-            None
-        };
-        ensure_backup_json(action, created)
-    });
+    let json = bc.rt.block_on(ensure_history_backup_for_client(&client));
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// Resets the key backup after the recovery key was lost: see
+/// [`reset_history_backup_for_client`]. Returns its JSON; the new recovery key
+/// is in it once.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_reset_history_backup(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
+    let json = bc.rt.block_on(reset_history_backup_for_client(&client));
     CString::new(json).unwrap_or_default().into_raw()
 }
 
@@ -9543,11 +10963,216 @@ mod ensure_history_backup_tests {
     }
 
     #[test]
+    fn backup_on_server_without_secret_storage_needs_the_key_not_an_error() {
+        // Fresh device, account has a backup version but no secret storage: the SDK
+        // says Disabled, and enable() would fail with BackupExistsOnServer.
+        assert_eq!(ensure_backup_action_for(S::Disabled, false, true), EnsureBackupAction::NeedsRecoveryKey);
+        let j: serde_json::Value = serde_json::from_str(
+            &ensure_backup_json(ensure_backup_action_for(S::Disabled, false, true), None)).unwrap();
+        assert_eq!(j["state"], "needs_recovery_key");
+        assert!(j.get("error").is_none());
+        // Nothing on the server: still creates. Backup already active on this device: still creates storage.
+        assert_eq!(ensure_backup_action_for(S::Disabled, false, false), EnsureBackupAction::Create);
+        assert_eq!(ensure_backup_action_for(S::Disabled, true, true), EnsureBackupAction::Create);
+        // Other states are untouched by the backup flags.
+        assert_eq!(ensure_backup_action_for(S::Enabled, false, true), EnsureBackupAction::Keep);
+        assert_eq!(ensure_backup_action_for(S::Incomplete, false, true), EnsureBackupAction::NeedsRecoveryKey);
+        assert_eq!(ensure_backup_action_for(S::Unknown, false, true), EnsureBackupAction::NotReady);
+    }
+
+    #[test]
     fn failed_creation_is_an_error_not_a_silent_enabled() {
         let j: serde_json::Value = serde_json::from_str(
             &ensure_backup_json(EnsureBackupAction::Create, Some(Err("boom".into())))).unwrap();
         assert_eq!(j["state"], "error");
         assert!(j.get("recovery_key").is_none());
+    }
+
+    #[test]
+    fn backup_state_json_carries_server_existence_and_keeps_old_fields() {
+        let j = backup_state_json(false, "Unknown", Some(true));
+        assert_eq!(j["enabled"], false);
+        assert_eq!(j["state"], "Unknown");
+        assert_eq!(j["exists_on_server"], true);
+        assert_eq!(backup_state_json(false, "Unknown", Some(false))["exists_on_server"], false);
+        // A failed server query is null, and the key is still present.
+        let n = backup_state_json(false, "Unknown", None);
+        assert!(n.get("exists_on_server").is_some() && n["exists_on_server"].is_null());
+    }
+}
+
+#[cfg(test)]
+mod reset_history_backup_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// Homeserver state of the "backup exists, nobody holds its key" account:
+    /// one backup version "1" that disappears after its DELETE, a new one
+    /// ("2") that appears after the POST. Every request line is recorded.
+    struct Hs {
+        seen: Mutex<Vec<String>>,
+        version: Mutex<Option<String>>,
+        fail_delete: bool,
+    }
+
+    fn respond(status: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    async fn serve(listener: tokio::net::TcpListener, hs: Arc<Hs>) {
+        loop {
+            let (socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            tokio::spawn(conn(socket, hs.clone()));
+        }
+    }
+
+    async fn conn(mut socket: tokio::net::TcpStream, hs: Arc<Hs>) {
+        let mut buf = vec![0u8; 16384];
+        let mut pending: Vec<u8> = Vec::new();
+        loop {
+            let header_end = loop {
+                if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
+                match socket.read(&mut buf).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => pending.extend_from_slice(&buf[..n]),
+                }
+            };
+            let head = String::from_utf8_lossy(&pending[..header_end]).to_string();
+            let len: usize = head.lines()
+                .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                .and_then(|v| v.parse().ok()).unwrap_or(0);
+            while pending.len() < header_end + len {
+                match socket.read(&mut buf).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => pending.extend_from_slice(&buf[..n]),
+                }
+            }
+            pending.drain(..header_end + len);
+            let mut it = head.lines().next().unwrap_or("").split_whitespace();
+            let method = it.next().unwrap_or("").to_string();
+            let path = it.next().unwrap_or("").to_string();
+            let key = format!("{method} {}", path.split('?').next().unwrap_or(""));
+            hs.seen.lock().unwrap().push(key.clone());
+            let out = if path.contains("/keys/upload") {
+                respond("200 OK", "{\"one_time_key_counts\":{\"signed_curve25519\":50}}")
+            } else if path.contains("/keys/query") {
+                respond("200 OK", "{\"device_keys\":{},\"failures\":{}}")
+            } else if path.contains("/sync") {
+                respond("200 OK", "{\"next_batch\":\"s1\",\"rooms\":{\"join\":{}}}")
+            } else if path.contains("/room_keys/version") {
+                let mut v = hs.version.lock().unwrap();
+                match method.as_str() {
+                    "GET" => match v.clone() {
+                        Some(ver) => respond("200 OK", &serde_json::json!({
+                            "algorithm": "m.megolm_backup.v1.curve25519-aes-sha2",
+                            "auth_data": {"public_key": "AAAA", "signatures": {}},
+                            "count": 0, "etag": "0", "version": ver}).to_string()),
+                        None => respond("404 Not Found", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"No backup\"}"),
+                    },
+                    "DELETE" if hs.fail_delete => respond("403 Forbidden",
+                        "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"no\"}"),
+                    "DELETE" => { *v = None; respond("200 OK", "{}") }
+                    "POST" => { *v = Some("2".into()); respond("200 OK", "{\"version\":\"2\"}") }
+                    _ => respond("200 OK", "{}"),
+                }
+            } else if method == "GET" && path.contains("/account_data/") {
+                respond("404 Not Found", "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"none\"}")
+            } else if path.contains("/account_data/") || path.contains("/keys/signatures/upload") {
+                respond("200 OK", "{}")
+            } else {
+                respond("200 OK", "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}")
+            };
+            if socket.write_all(out.as_bytes()).await.is_err() { return; }
+            let _ = socket.flush().await;
+        }
+    }
+
+    async fn fixture(label: &str, fail_delete: bool) -> (matrix_sdk::Client, Arc<Hs>, std::path::PathBuf, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let hs = Arc::new(Hs { seen: Mutex::new(vec![]), version: Mutex::new(Some("1".into())), fail_delete });
+        let server = tokio::spawn(serve(listener, hs.clone()));
+        let dir = std::env::temp_dir().join(format!("bc_reset_backup_{label}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let client = matrix_sdk::Client::builder()
+            .homeserver_url(&url)
+            .sqlite_store(&dir, None)
+            .build().await.expect("client builds offline");
+        client.restore_session(MatrixSession {
+            meta: matrix_sdk::SessionMeta {
+                user_id: UserId::parse(format!("@reset_{label}:localhost")).unwrap(),
+                device_id: format!("RESETDEV_{label}").into(),
+            },
+            tokens: matrix_sdk::SessionTokens { access_token: "tok".into(), refresh_token: None },
+        }).await.expect("restore session");
+        let _ = tokio::time::timeout(Duration::from_secs(30),
+            client.sync_once(SyncSettings::default().timeout(Duration::from_secs(1)))).await;
+        (client, hs, dir, server)
+    }
+
+    #[tokio::test]
+    async fn reset_history_backup_deletes_old_version_and_creates_a_new_one() {
+        let (client, hs, dir, server) = fixture("ok", false).await;
+        let json = tokio::time::timeout(Duration::from_secs(60), reset_history_backup_for_client(&client))
+            .await.expect("reset must finish within 60s offline");
+        server.abort();
+        let seen = hs.seen.lock().unwrap().clone();
+        let j: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(j["state"], "created", "json {json:?}; requests {seen:?}");
+        assert!(j["recovery_key"].as_str().map(|k| !k.is_empty()).unwrap_or(false), "no recovery key");
+        let del = seen.iter().position(|r| r == "DELETE /_matrix/client/v3/room_keys/version/1");
+        let post = seen.iter().position(|r| r == "POST /_matrix/client/v3/room_keys/version");
+        assert!(del.is_some(), "old version never deleted: {seen:?}");
+        assert!(post.is_some(), "no new backup version created: {seen:?}");
+        assert!(del < post, "the old version must be deleted before the new one is created: {seen:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn reset_history_backup_reports_a_failed_delete_and_creates_nothing() {
+        let (client, hs, dir, server) = fixture("faildel", true).await;
+        let json = tokio::time::timeout(Duration::from_secs(60), reset_history_backup_for_client(&client))
+            .await.expect("reset must finish within 60s offline");
+        server.abort();
+        let seen = hs.seen.lock().unwrap().clone();
+        let j: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(j["state"], "error", "json {json:?}");
+        assert_eq!(j["error_kind"], "delete_old_backup");
+        assert!(j.get("recovery_key").is_none());
+        assert!(!seen.iter().any(|r| r.starts_with("POST") && r.contains("room_keys/version")),
+            "a new backup must not be created after a failed delete: {seen:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn ensure_history_backup_stays_non_destructive_on_the_same_account() {
+        // Guard for the other direction: the normal ensure step reports the
+        // state and must never delete the existing backup.
+        let (client, hs, dir, server) = fixture("ensure", false).await;
+        let json = tokio::time::timeout(Duration::from_secs(60), ensure_history_backup_for_client(&client))
+            .await.expect("ensure must finish within 60s offline");
+        server.abort();
+        let seen = hs.seen.lock().unwrap().clone();
+        let j: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(j["state"], "needs_recovery_key", "json {json:?}; requests {seen:?}");
+        assert!(!seen.iter().any(|r| r.starts_with("DELETE")), "ensure must not delete: {seen:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reset_json_shapes() {
+        let ok: serde_json::Value = serde_json::from_str(&reset_backup_json(Ok("K".into()))).unwrap();
+        assert_eq!(ok["state"], "created");
+        assert_eq!(ok["recovery_key"], "K");
+        let e: serde_json::Value = serde_json::from_str(&reset_backup_json(Err(("create_new_backup", "x".into())))).unwrap();
+        assert_eq!(e["state"], "error");
+        assert_eq!(e["error_kind"], "create_new_backup");
+        assert!(e.get("recovery_key").is_none());
     }
 }
 
@@ -10243,6 +11868,613 @@ pub extern "C" fn barechat_get_receipts(
         }
     });
     CString::new(json).unwrap_or_default().into_raw()
+}
+
+// ──────────────── threads, receipts per thread, space hierarchy ────────────────
+
+/// purpose: The bundled thread summary of an event (`unsigned.m.relations.m.thread`,
+///   Matrix client-server API "Threading"), as the JSON the core returns.
+/// input: val - the raw event JSON.
+/// output: `{"count": n, "latest_event": <event json>|null,
+///   "current_user_participated": bool}`; `None` when the event carries no
+///   summary (it is not a thread root, or the server bundles none).
+/// sideEffects: none
+fn thread_summary_json(val: &serde_json::Value) -> Option<serde_json::Value> {
+    let t = val.pointer("/unsigned/m.relations/m.thread")?.as_object()?;
+    let latest = t.get("latest_event").filter(|l| l.is_object()).map(|l| {
+        let id = l.get("event_id").and_then(|v| v.as_str()).unwrap_or_default();
+        let sender = l.get("sender").and_then(|v| v.as_str()).unwrap_or_default();
+        raw_timeline_to_json(&l.to_string(), id, sender)
+    });
+    Some(serde_json::json!({
+        "count": t.get("count").and_then(|v| v.as_u64()).unwrap_or(0),
+        "latest_event": latest,
+        "current_user_participated": t.get("current_user_participated").and_then(|v| v.as_bool()).unwrap_or(false),
+    }))
+}
+
+/// purpose: The thread root an event belongs to (`content.m.relates_to` with
+///   `rel_type` `m.thread`), `None` for an event outside any thread.
+fn thread_root_id(val: &serde_json::Value) -> Option<String> {
+    let rel = val.pointer("/content/m.relates_to")?;
+    if rel.get("rel_type")?.as_str()? != "m.thread" { return None; }
+    rel.get("event_id")?.as_str().map(str::to_owned)
+}
+
+/// purpose: One read receipt as JSON, with the thread it applies to
+///   (`thread_id`: `"main"`, a thread root event id, or `null` for an
+///   unthreaded receipt).
+fn receipt_to_json(user_id: &str, receipt: &ruma::events::receipt::Receipt) -> serde_json::Value {
+    serde_json::json!({
+        "user_id": user_id,
+        "ts": receipt.ts.map(|t| u64::from(t.get())).unwrap_or(0),
+        "thread_id": receipt.thread.as_str(),
+    })
+}
+
+/// purpose: The answer of `GET /_matrix/client/v1/rooms/{roomId}/relations/{eventId}/m.thread`
+///   as the JSON the core returns: `{"events": [...], "next_batch": str|null,
+///   "prev_batch": str|null}`, every event in the shape of
+///   [`raw_timeline_to_json`].
+fn relations_to_json(
+    chunk: &[ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>],
+    next_batch: Option<&str>,
+    prev_batch: Option<&str>,
+) -> serde_json::Value {
+    let events: Vec<serde_json::Value> = chunk.iter().map(|raw| {
+        timeline_event_json(raw.json().get())
+    }).collect();
+    serde_json::json!({ "events": events, "next_batch": next_batch, "prev_batch": prev_batch })
+}
+
+/// purpose: Replace every `m.room.encrypted` event of a `/relations` page by
+///   its decrypted form. The relations endpoint returns the events as the
+///   server stores them (unlike `/messages` through `Room::messages`, which
+///   decrypts), so in an encrypted room every thread reply arrives as
+///   ciphertext and the thread screen would show nothing readable.
+/// input: chunk - the page as the server sent it. decrypt - takes one raw
+///   `m.room.encrypted` event JSON and returns the decrypted event JSON, or
+///   `None` when it cannot be decrypted (no key yet): such an event stays as
+///   the server sent it, so the client shows its own "waiting for key" text
+///   instead of the event vanishing.
+/// output: the page in the same order. The envelope's `event_id`, `sender`
+///   and `origin_server_ts` are copied into a decrypted event that lacks them.
+async fn decrypt_relations_chunk<F, Fut>(
+    chunk: &[ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>],
+    decrypt: F,
+) -> Vec<ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>>
+where
+    F: Fn(String) -> Fut,
+    Fut: std::future::Future<Output = Option<String>>,
+{
+    let mut out = Vec::with_capacity(chunk.len());
+    for raw in chunk {
+        let outer_str = raw.json().get().to_owned();
+        let outer: serde_json::Value = serde_json::from_str(&outer_str).unwrap_or(serde_json::Value::Null);
+        if outer.get("type").and_then(|t| t.as_str()) == Some("m.room.encrypted") {
+            if let Some(plain) = decrypt(outer_str).await {
+                if let Ok(mut inner) = serde_json::from_str::<serde_json::Value>(&plain) {
+                    if let Some(obj) = inner.as_object_mut() {
+                        for k in ["event_id", "sender", "origin_server_ts"] {
+                            if !obj.contains_key(k) {
+                                if let Some(v) = outer.get(k) { obj.insert(k.to_owned(), v.clone()); }
+                            }
+                        }
+                    }
+                    if let Ok(rv) = serde_json::value::RawValue::from_string(inner.to_string()) {
+                        out.push(ruma::serde::Raw::from_json(rv));
+                        continue;
+                    }
+                }
+            }
+        }
+        out.push(raw.clone());
+    }
+    out
+}
+
+/// purpose: The thread replies of a thread root, from
+///   `GET /_matrix/client/v1/rooms/{roomId}/relations/{eventId}/m.thread`
+///   through the same matrix-sdk client as everything else. Blocks until the
+///   server answers (bounded by `JOB_NETWORK_TIMEOUT`), so Dart calls it on a
+///   background isolate. `from` is a pagination token, empty for the first page.
+/// output: `relations_to_json`'s JSON, or `{"error": ...}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_thread_relations(
+    handle: *const BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+    from: *const c_char,
+) -> *mut c_char {
+    use ruma::api::client::relations::get_relating_events_with_rel_type as rel_api;
+    let bc = handle_ref!(handle, err_json("null client handle"));
+    let rid = match RoomId::parse(ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return err_json("invalid room_id") };
+    let eid = match EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return err_json("invalid event_id") };
+    let from_str = if from.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, from).to_owned() };
+    let client = match &bc.client { Some(c) => c.clone(), None => return err_json("not logged in") };
+    let room = client.get_room(&rid);
+    let result = bc.rt.block_on(async move {
+        let mut req = rel_api::v1::Request::new(rid, eid, ruma::events::relation::RelationType::Thread);
+        req.limit = UInt::new(50);
+        if !from_str.is_empty() { req.from = Some(from_str); }
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, client.send(req)).await {
+            Ok(Ok(resp)) => {
+                // Decrypt through the same SDK call the story and timeline paths use.
+                let decrypt = |s: String| {
+                    let room = room.clone();
+                    async move {
+                        let room = room?;
+                        let rv = serde_json::value::RawValue::from_string(s).ok()?;
+                        let enc: ruma::serde::Raw<ruma::events::room::encrypted::OriginalSyncRoomEncryptedEvent> =
+                            ruma::serde::Raw::from_json(rv);
+                        let ev = room.decrypt_event(&enc, None).await.ok()?;
+                        match ev.kind {
+                            matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(d) =>
+                                Some(d.event.json().get().to_owned()),
+                            _ => None,
+                        }
+                    }
+                };
+                let chunk = decrypt_relations_chunk(&resp.chunk, decrypt).await;
+                Ok(relations_to_json(&chunk, resp.next_batch.as_deref(), resp.prev_batch.as_deref()))
+            }
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(_) => Err("thread relations request timed out".to_owned()),
+        }
+    });
+    match result {
+        Ok(v) => to_c_string(&v.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// purpose: Read receipts for one event within one thread, from the local
+///   sync-populated store (no network). `thread_id` is `"main"` or a thread
+///   root event id. Returns a JSON array of `receipt_to_json` objects. Data
+///   only: nothing is sent.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_thread_receipts(
+    handle: *const BareChatClient,
+    room_id: *const c_char,
+    thread_id: *const c_char,
+    event_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_ref!(handle, err_json("null client handle"));
+    let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return to_c_string("[]") };
+    let eid = match EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return to_c_string("[]") };
+    let tid = ffi_core::cstr_arg!(bc, thread_id).to_owned();
+    let thread = if tid == "main" {
+        ReceiptThread::Main
+    } else {
+        match EventId::parse(&tid) { Ok(t) => ReceiptThread::Thread(t), Err(_) => return to_c_string("[]") }
+    };
+    let json = bc.rt.block_on(async {
+        match room.load_event_receipts(ruma::events::receipt::ReceiptType::Read, thread, &eid).await {
+            Ok(receipts) => {
+                let arr: Vec<serde_json::Value> = receipts.iter()
+                    .map(|(u, r)| receipt_to_json(u.as_str(), r)).collect();
+                serde_json::to_string(&arr).unwrap_or_else(|_| "[]".to_owned())
+            }
+            Err(_) => "[]".to_owned(),
+        }
+    });
+    to_c_string(&json)
+}
+
+/// purpose: The answer of `GET /_matrix/client/v1/rooms/{roomId}/hierarchy`
+///   as the JSON the core returns: `{"rooms": [...], "next_batch": str|null}`.
+///   Each room: room_id, name, topic, canonical_alias, avatar_url (mxc),
+///   room_type, num_joined_members, join_rule, world_readable,
+///   guest_can_join, `children` (room ids of its `m.space.child` entries),
+///   `via` (the server names on the parent's `m.space.child` event for this
+///   room, `[]` when none; pass them to `barechat_join_room_via`) and
+///   `joined` (the local user is in it, by `is_joined`). Optional fields the
+///   server omits come out as null / false / 0, never missing.
+fn hierarchy_to_json(
+    rooms: &[ruma::api::client::space::SpaceHierarchyRoomsChunk],
+    next_batch: Option<&str>,
+    is_joined: impl Fn(&str) -> bool,
+) -> serde_json::Value {
+    // A child's `via` is on its PARENT's `m.space.child` event (state_key =
+    // the child's id), i.e. in the parent's chunk, so collect them over all
+    // chunks first. Several parents: the first listing wins.
+    let mut via_of: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for c in rooms {
+        for e in &c.children_state {
+            let Some(child) = e.get_field::<String>("state_key").ok().flatten() else { continue };
+            let via: Vec<String> = e.get_field::<serde_json::Value>("content").ok().flatten()
+                .and_then(|v| v.get("via").cloned())
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_default();
+            via_of.entry(child).or_insert(via);
+        }
+    }
+    let out: Vec<serde_json::Value> = rooms.iter().map(|c| {
+        // The summary serialises flat (join_rule is flattened in), so the wire
+        // names are read back from its own JSON rather than re-derived.
+        let s = serde_json::to_value(&c.summary).unwrap_or(serde_json::Value::Null);
+        let str_of = |k: &str| s.get(k).and_then(|v| v.as_str()).map(str::to_owned);
+        let children: Vec<String> = c.children_state.iter()
+            .filter_map(|e| e.get_field::<String>("state_key").ok().flatten()).collect();
+        let room_id = c.summary.room_id.to_string();
+        serde_json::json!({
+            "room_id": room_id,
+            "name": str_of("name"),
+            "topic": str_of("topic"),
+            "canonical_alias": str_of("canonical_alias"),
+            "avatar_url": str_of("avatar_url"),
+            "room_type": str_of("room_type"),
+            "num_joined_members": u64::from(c.summary.num_joined_members),
+            "join_rule": str_of("join_rule").unwrap_or_else(|| "public".to_owned()),
+            "world_readable": c.summary.world_readable,
+            "guest_can_join": c.summary.guest_can_join,
+            "children": children,
+            "via": via_of.get(&room_id).cloned().unwrap_or_default(),
+            "joined": is_joined(&room_id),
+        })
+    }).collect();
+    serde_json::json!({ "rooms": out, "next_batch": next_batch })
+}
+
+/// purpose: The hierarchy of a space from
+///   `GET /_matrix/client/v1/rooms/{roomId}/hierarchy` (the space itself first,
+///   then its descendants, joined or not). `from` is the pagination token,
+///   empty for the first page. Blocks on the server (bounded by
+///   `JOB_NETWORK_TIMEOUT`): Dart calls it on a background isolate. Joining a
+///   listed room is the ordinary `barechat_join_room`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_space_hierarchy(
+    handle: *const BareChatClient,
+    room_id: *const c_char,
+    from: *const c_char,
+) -> *mut c_char {
+    use ruma::api::client::space::get_hierarchy;
+    let bc = handle_ref!(handle, err_json("null client handle"));
+    let rid = match RoomId::parse(ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return err_json("invalid room_id") };
+    let from_str = if from.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, from).to_owned() };
+    let client = match &bc.client { Some(c) => c.clone(), None => return err_json("not logged in") };
+    let result = bc.rt.block_on(async move {
+        let mut req = get_hierarchy::v1::Request::new(rid);
+        req.limit = UInt::new(50);
+        if !from_str.is_empty() { req.from = Some(from_str); }
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, client.send(req)).await {
+            Ok(Ok(resp)) => {
+                let joined = |id: &str| RoomId::parse(id).ok()
+                    .and_then(|r| client.get_room(&r))
+                    .map(|r| r.state() == matrix_sdk::RoomState::Joined)
+                    .unwrap_or(false);
+                Ok(hierarchy_to_json(&resp.rooms, resp.next_batch.as_deref(), joined))
+            }
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(_) => Err("space hierarchy request timed out".to_owned()),
+        }
+    });
+    match result {
+        Ok(v) => to_c_string(&v.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+#[cfg(test)]
+mod threads_and_hierarchy_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn raw_events(v: serde_json::Value) -> Vec<ruma::serde::Raw<ruma::events::AnyMessageLikeEvent>> {
+        serde_json::from_value(v).unwrap()
+    }
+
+    fn hier(v: serde_json::Value) -> Vec<ruma::api::client::space::SpaceHierarchyRoomsChunk> {
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn relations_maps_thread_replies_and_pagination_tokens() {
+        let chunk = raw_events(json!([
+            {"type": "m.room.message", "event_id": "$r2", "sender": "@b:s", "origin_server_ts": 20,
+             "room_id": "!r:s",
+             "content": {"msgtype": "m.text", "body": "second",
+                         "m.relates_to": {"rel_type": "m.thread", "event_id": "$root"}}},
+            {"type": "m.room.message", "event_id": "$r1", "sender": "@a:s", "origin_server_ts": 10,
+             "room_id": "!r:s",
+             "content": {"msgtype": "m.text", "body": "first",
+                         "m.relates_to": {"rel_type": "m.thread", "event_id": "$root"}}}
+        ]));
+        let out = relations_to_json(&chunk, Some("n1"), None);
+        assert_eq!(out["next_batch"], json!("n1"));
+        assert_eq!(out["prev_batch"], serde_json::Value::Null);
+        let ev = out["events"].as_array().unwrap();
+        assert_eq!(ev.len(), 2);
+        assert_eq!(ev[0]["id"], json!("$r2"));
+        assert_eq!(ev[0]["body"], json!("second"));
+        assert_eq!(ev[0]["sender_id"], json!("@b:s"));
+        assert_eq!(ev[0]["thread_root_id"], json!("$root"));
+        assert_eq!(ev[1]["id"], json!("$r1"));
+    }
+
+    // covers: REQ-CHAT-058
+    #[tokio::test]
+    async fn relations_encrypted_replies_come_out_decrypted() {
+        let rel = json!({"rel_type": "m.thread", "event_id": "$root"});
+        let chunk = raw_events(json!([
+            {"type": "m.room.encrypted", "event_id": "$e1", "sender": "@b:s", "origin_server_ts": 30,
+             "room_id": "!r:s",
+             "content": {"algorithm": "m.megolm.v1.aes-sha2", "ciphertext": "AAAA", "session_id": "S1",
+                         "m.relates_to": rel.clone()}},
+            {"type": "m.room.message", "event_id": "$p1", "sender": "@a:s", "origin_server_ts": 20,
+             "room_id": "!r:s",
+             "content": {"msgtype": "m.text", "body": "plain reply", "m.relates_to": rel.clone()}},
+            {"type": "m.room.encrypted", "event_id": "$e2", "sender": "@c:s", "origin_server_ts": 10,
+             "room_id": "!r:s",
+             "content": {"algorithm": "m.megolm.v1.aes-sha2", "ciphertext": "BBBB", "session_id": "S2",
+                         "m.relates_to": rel.clone()}}
+        ]));
+        // The decryptor stands in for `Room::decrypt_event`: a key for session
+        // S1 only. Its output has no event_id/sender, like the SDK's inner JSON
+        // when the envelope fields are not repeated inside.
+        let inner = json!({"type": "m.room.message", "room_id": "!r:s",
+            "content": {"msgtype": "m.text", "body": "secret reply", "m.relates_to": rel}})
+            .to_string();
+        let decrypt = |raw: String| {
+            let inner = inner.clone();
+            async move { if raw.contains("\"S1\"") { Some(inner) } else { None } }
+        };
+        let page = decrypt_relations_chunk(&chunk, decrypt).await;
+        let out = relations_to_json(&page, None, None);
+        let ev = out["events"].as_array().unwrap();
+        assert_eq!(ev.len(), 3);
+        assert_eq!(ev[0]["body"], json!("secret reply"), "{}", ev[0]);
+        assert_eq!(ev[0]["event_type"], json!("m.room.message"));
+        assert_eq!(ev[0]["id"], json!("$e1"));
+        assert_eq!(ev[0]["sender_id"], json!("@b:s"));
+        assert_eq!(ev[0]["origin_server_ts"], json!(30));
+        assert_eq!(ev[0]["thread_root_id"], json!("$root"));
+        assert_eq!(ev[1]["body"], json!("plain reply"));
+        // No key: the event stays in the page, still encrypted, in its place.
+        assert_eq!(ev[2]["id"], json!("$e2"));
+        assert_eq!(ev[2]["event_type"], json!("m.room.encrypted"));
+        assert_eq!(ev[2]["body"], json!(""));
+    }
+
+    #[test]
+    fn relations_empty_chunk_is_an_empty_list_with_null_tokens() {
+        let out = relations_to_json(&[], None, None);
+        assert_eq!(out["events"], json!([]));
+        assert_eq!(out["next_batch"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn relations_bundled_summary_with_count_and_latest_event_on_the_root() {
+        let raw = json!({
+            "type": "m.room.message", "event_id": "$root", "sender": "@a:s", "origin_server_ts": 5,
+            "content": {"msgtype": "m.text", "body": "root"},
+            "unsigned": {"m.relations": {"m.thread": {
+                "count": 3,
+                "current_user_participated": true,
+                "latest_event": {"type": "m.room.message", "event_id": "$last", "sender": "@c:s",
+                                 "origin_server_ts": 99,
+                                 "content": {"msgtype": "m.text", "body": "latest reply",
+                                             "m.relates_to": {"rel_type": "m.thread", "event_id": "$root"}}}
+            }}}
+        });
+        let j = timeline_event_json(&raw.to_string());
+        assert_eq!(j["thread_summary"]["count"], json!(3));
+        assert_eq!(j["thread_summary"]["current_user_participated"], json!(true));
+        assert_eq!(j["thread_summary"]["latest_event"]["id"], json!("$last"));
+        assert_eq!(j["thread_summary"]["latest_event"]["body"], json!("latest reply"));
+        assert_eq!(j["thread_summary"]["latest_event"]["sender_id"], json!("@c:s"));
+        // The root itself is not a thread reply.
+        assert!(j.get("thread_root_id").is_none());
+    }
+
+    #[test]
+    fn relations_bundled_summary_with_missing_optional_fields() {
+        let raw = json!({"type": "m.room.message", "event_id": "$root", "sender": "@a:s",
+            "content": {"body": "x"},
+            "unsigned": {"m.relations": {"m.thread": {"count": 1}}}});
+        let j = timeline_event_json(&raw.to_string());
+        assert_eq!(j["thread_summary"]["count"], json!(1));
+        assert_eq!(j["thread_summary"]["latest_event"], serde_json::Value::Null);
+        assert_eq!(j["thread_summary"]["current_user_participated"], json!(false));
+    }
+
+    #[test]
+    fn relations_event_without_summary_has_no_thread_keys() {
+        let raw = json!({"type": "m.room.message", "event_id": "$e", "sender": "@a:s",
+            "content": {"body": "x"}, "unsigned": {"m.relations": {"m.annotation": {"chunk": []}}}});
+        let j = timeline_event_json(&raw.to_string());
+        assert!(j.get("thread_summary").is_none());
+        assert!(j.get("thread_root_id").is_none());
+    }
+
+    #[test]
+    fn relations_receipt_with_thread_id_keeps_the_thread() {
+        let r: ruma::events::receipt::Receipt =
+            serde_json::from_value(json!({"ts": 1700, "thread_id": "$root"})).unwrap();
+        let j = receipt_to_json("@a:s", &r);
+        assert_eq!(j, json!({"user_id": "@a:s", "ts": 1700, "thread_id": "$root"}));
+        let main: ruma::events::receipt::Receipt =
+            serde_json::from_value(json!({"ts": 5, "thread_id": "main"})).unwrap();
+        assert_eq!(receipt_to_json("@a:s", &main)["thread_id"], json!("main"));
+        let plain: ruma::events::receipt::Receipt = serde_json::from_value(json!({"ts": 5})).unwrap();
+        assert_eq!(receipt_to_json("@a:s", &plain)["thread_id"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn hierarchy_lists_unjoined_child_with_all_summary_fields() {
+        let rooms = hier(json!([
+            {"room_id": "!space:s", "num_joined_members": 4, "world_readable": false,
+             "guest_can_join": false, "join_rule": "public", "room_type": "m.space",
+             "name": "Space", "children_state": [
+                {"type": "m.space.child", "state_key": "!in:s", "sender": "@a:s",
+                 "origin_server_ts": 1, "content": {"via": ["s"]}},
+                {"type": "m.space.child", "state_key": "!out:s", "sender": "@a:s",
+                 "origin_server_ts": 1, "content": {"via": ["s"]}}]},
+            {"room_id": "!in:s", "num_joined_members": 2, "world_readable": false,
+             "guest_can_join": false, "join_rule": "invite", "name": "In", "children_state": []},
+            {"room_id": "!out:s", "num_joined_members": 17, "world_readable": true,
+             "guest_can_join": true, "join_rule": "knock", "name": "Out", "topic": "about out",
+             "avatar_url": "mxc://s/av", "canonical_alias": "#out:s", "children_state": []}
+        ]));
+        let out = hierarchy_to_json(&rooms, Some("tok"), |id| id == "!in:s" || id == "!space:s");
+        assert_eq!(out["next_batch"], json!("tok"));
+        let r = out["rooms"].as_array().unwrap();
+        assert_eq!(r.len(), 3);
+        assert_eq!(r[0]["room_type"], json!("m.space"));
+        assert_eq!(r[0]["children"], json!(["!in:s", "!out:s"]));
+        assert_eq!(r[1]["joined"], json!(true));
+        let o = &r[2];
+        assert_eq!(o["room_id"], json!("!out:s"));
+        assert_eq!(o["joined"], json!(false));
+        assert_eq!(o["name"], json!("Out"));
+        assert_eq!(o["topic"], json!("about out"));
+        assert_eq!(o["num_joined_members"], json!(17));
+        assert_eq!(o["join_rule"], json!("knock"));
+        assert_eq!(o["avatar_url"], json!("mxc://s/av"));
+        assert_eq!(o["canonical_alias"], json!("#out:s"));
+        assert_eq!(o["world_readable"], json!(true));
+        assert_eq!(o["guest_can_join"], json!(true));
+    }
+
+    #[test]
+    fn hierarchy_missing_optional_fields_come_out_null_not_missing() {
+        let rooms = hier(json!([
+            {"room_id": "!bare:s", "num_joined_members": 0, "world_readable": false,
+             "guest_can_join": false, "children_state": []}
+        ]));
+        let out = hierarchy_to_json(&rooms, None, |_| false);
+        let r = &out["rooms"][0];
+        assert_eq!(out["next_batch"], serde_json::Value::Null);
+        for k in ["name", "topic", "avatar_url", "room_type", "canonical_alias"] {
+            assert_eq!(r[k], serde_json::Value::Null, "{k}");
+        }
+        assert_eq!(r["children"], json!([]));
+        assert_eq!(r["num_joined_members"], json!(0));
+        assert_eq!(r["join_rule"], json!("public"));
+    }
+}
+
+/// One cached timeline event as the read-up-to picker sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ReadPickEvent {
+    id: String,
+    sender: String,
+    ts: u64,
+    is_reaction: bool,
+}
+
+/// local-history: the newest own event another member has read. Pure.
+/// `events` are the room's cached events in ANY order (they are ordered here
+/// by `ts`, ties keeping their given order, so an oldest-first or newest-first
+/// source gives the same answer); `own` is this account's user id;
+/// `receipt_event_ids` are the events other members' read receipts point at.
+/// A read receipt means everything up to its event is read, so the answer is
+/// the newest own, non-reaction event that is at or before the newest receipt
+/// event the cache knows. Receipts pointing outside the cached events cannot
+/// be placed and are ignored. Returns `(event_id, ts)`.
+fn pick_read_up_to(events: &[ReadPickEvent], own: &str, receipt_event_ids: &[String]) -> Option<(String, u64)> {
+    let mut sorted: Vec<&ReadPickEvent> = events.iter().collect();
+    sorted.sort_by_key(|e| e.ts); // stable
+    let newest_receipt = sorted.iter().rposition(|e| receipt_event_ids.iter().any(|r| *r == e.id))?;
+    sorted[..=newest_receipt]
+        .iter()
+        .rev()
+        .find(|e| e.sender == own && !e.is_reaction)
+        .map(|e| (e.id.clone(), e.ts))
+}
+
+/// local-history: `{"read_up_to_event_id", "read_up_to_ts"}` for a room (both
+/// null when no own event is known read): the newest own event that any other
+/// joined member's read receipt is at or after. Replaces the Dart loop that
+/// called `barechat_get_receipts` for each of the 5 newest own events. Local
+/// only: the receipt store (`load_user_receipt`) and the event cache, no
+/// network. A separate call and not a `room_to_json_async` field because it
+/// reads the room's whole event cache, which is too much per room on every
+/// room-list build; the chat view asks once per opened room.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_read_up_to(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let none = || to_c_string(r#"{"read_up_to_event_id":null,"read_up_to_ts":null}"#);
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return none() };
+    let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return none() };
+    let own = client.user_id().map(|u| u.to_string()).unwrap_or_default();
+    let json = bc.rt.block_on(async {
+        let mut receipt_ids: Vec<String> = Vec::new();
+        for uid in room.joined_user_ids().await.unwrap_or_default() {
+            if uid.as_str() == own { continue; }
+            if let Ok(Some((eid, _))) = room
+                .load_user_receipt(ruma::events::receipt::ReceiptType::Read, ReceiptThread::Unthreaded, &uid)
+                .await
+            {
+                receipt_ids.push(eid.to_string());
+            }
+        }
+        if receipt_ids.is_empty() { return None; }
+        let (cache, _handles) = room.event_cache().await.ok()?;
+        let cached = cache.events().await.ok()?;
+        let events: Vec<ReadPickEvent> = cached.iter().filter_map(timeline_event_to_json).map(|j| ReadPickEvent {
+            id: j["id"].as_str().unwrap_or_default().to_owned(),
+            sender: j["sender_id"].as_str().unwrap_or_default().to_owned(),
+            ts: j["origin_server_ts"].as_u64().unwrap_or(0),
+            is_reaction: j["event_type"].as_str() == Some("m.reaction"),
+        }).collect();
+        pick_read_up_to(&events, &own, &receipt_ids)
+    });
+    match json {
+        Some((id, ts)) => to_c_string(&serde_json::json!({"read_up_to_event_id": id, "read_up_to_ts": ts}).to_string()),
+        None => none(),
+    }
+}
+
+#[cfg(test)]
+mod read_up_to_tests {
+    // covers: REQ-CHAT-013
+    use super::*;
+
+    fn ev(id: &str, sender: &str, ts: u64) -> ReadPickEvent {
+        ReadPickEvent { id: id.into(), sender: sender.into(), ts, is_reaction: false }
+    }
+    fn r(ids: &[&str]) -> Vec<String> { ids.iter().map(|s| s.to_string()).collect() }
+    const ME: &str = "@me:x";
+    const BOB: &str = "@bob:x";
+
+    #[test] fn receipt_on_own_event_picks_it() {
+        let evs = [ev("$1", ME, 1), ev("$2", ME, 2), ev("$3", ME, 3)];
+        assert_eq!(pick_read_up_to(&evs, ME, &r(&["$2"])), Some(("$2".into(), 2)));
+    }
+    #[test] fn receipt_on_a_later_foreign_event_picks_newest_own_before_it() {
+        let evs = [ev("$1", ME, 1), ev("$2", ME, 2), ev("$3", BOB, 3), ev("$4", ME, 4)];
+        assert_eq!(pick_read_up_to(&evs, ME, &r(&["$3"])), Some(("$2".into(), 2)));
+    }
+    #[test] fn newest_of_several_receipts_wins() {
+        let evs = [ev("$1", ME, 1), ev("$2", ME, 2), ev("$3", ME, 3)];
+        assert_eq!(pick_read_up_to(&evs, ME, &r(&["$1", "$3"])), Some(("$3".into(), 3)));
+    }
+    #[test] fn no_receipt_or_unknown_receipt_event_is_none() {
+        let evs = [ev("$1", ME, 1)];
+        assert_eq!(pick_read_up_to(&evs, ME, &[]), None);
+        assert_eq!(pick_read_up_to(&evs, ME, &r(&["$nope"])), None);
+    }
+    #[test] fn receipt_before_every_own_event_is_none() {
+        let evs = [ev("$0", BOB, 1), ev("$1", ME, 2)];
+        assert_eq!(pick_read_up_to(&evs, ME, &r(&["$0"])), None);
+    }
+    #[test] fn own_reactions_are_skipped() {
+        let mut re = ev("$r", ME, 3);
+        re.is_reaction = true;
+        let evs = [ev("$1", ME, 1), re, ev("$b", BOB, 4)];
+        assert_eq!(pick_read_up_to(&evs, ME, &r(&["$b"])), Some(("$1".into(), 1)));
+    }
+    #[test] fn input_order_does_not_matter() {
+        let oldest_first = [ev("$1", ME, 1), ev("$2", BOB, 2), ev("$3", ME, 3)];
+        let mut newest_first = oldest_first.to_vec();
+        newest_first.reverse();
+        assert_eq!(pick_read_up_to(&oldest_first, ME, &r(&["$2"])), pick_read_up_to(&newest_first, ME, &r(&["$2"])));
+        assert_eq!(pick_read_up_to(&newest_first, ME, &r(&["$2"])), Some(("$1".into(), 1)));
+    }
 }
 
 /// REQ-CHAT-060: a user's last-known presence (online/unavailable/offline),
@@ -11258,6 +13490,63 @@ mod session_export_tests {
         drop(client);
         let _ = std::fs::remove_dir_all(&target_path);
     }
+
+    /// The room JSON carries the summary's invited count next to the joined
+    /// one, so a room creator whose invitee has not joined yet can show it.
+    #[tokio::test]
+    async fn room_json_reports_invited_member_count_from_sync_summary() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let self_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let room_id_str = "!invitedroom:localhost";
+        let sync_body: std::sync::Arc<str> = serde_json::json!({
+            "next_batch": "s_mock_invited_1",
+            "rooms": {
+                "join": {
+                    room_id_str: {
+                        "summary": {
+                            "m.joined_member_count": 1,
+                            "m.invited_member_count": 2,
+                        },
+                    },
+                },
+            },
+        })
+        .to_string()
+        .into();
+        let server = tokio::spawn(mock_sync_server::serve_forever(listener, sync_body));
+
+        let mut saved = sample_saved_session("@dave:example.org", "INVDEVICE", "tok_inv_secret");
+        saved.homeserver = self_url;
+        let target_dir = std::env::temp_dir().join(format!("bc_room_json_invited_test_{}", line!()));
+        let _ = std::fs::remove_dir_all(&target_dir);
+        let target_path = target_dir.to_str().unwrap().to_owned();
+        std::fs::create_dir_all(&target_path).unwrap();
+        save_session(&target_path, &saved.homeserver, &saved.session, None);
+        let loaded = load_session(&target_path, None).expect("session.json should exist");
+        let client = Client::builder()
+            .homeserver_url(&loaded.homeserver)
+            .sqlite_store(Path::new(&target_path), None)
+            .handle_refresh_tokens()
+            .build()
+            .await
+            .expect("build must succeed offline");
+        client.restore_session(loaded.session).await.expect("restore_session must succeed");
+        let synced = tokio::time::timeout(
+            std::time::Duration::from_secs(45),
+            client.sync_once(SyncSettings::default()),
+        )
+        .await;
+        server.abort();
+        synced.expect("sync_once timed out").expect("sync_once should succeed");
+
+        let room = client.get_room(&RoomId::parse(room_id_str).unwrap()).expect("room after sync");
+        let rj = room_to_json(&room);
+        assert_eq!(rj["member_count"], 1);
+        assert_eq!(rj["invited_member_count"], 2);
+
+        drop(client);
+        let _ = std::fs::remove_dir_all(&target_path);
+    }
 }
 
 // ──────────────── polls (MSC3381) ────────────────
@@ -11382,6 +13671,41 @@ pub extern "C" fn barechat_unmute_room(
         settings.unmute_room(&rid, IsEncrypted::from(is_encrypted != 0), IsOneToOne::from(is_one_to_one != 0)).await
     });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// purpose: What the account's real push rules say about one event: JSON
+///   `{"notify": bool, "highlight": bool, "sound": string|null}`, or
+///   `{"error": "..."}` when it cannot be told (room or event unknown, the
+///   room's push context incomplete). Mute and mentions-only are ordinary rules
+///   in that ruleset (see barechat_set_room_notification_mode), so one
+///   evaluation covers them, every other client's rules and keyword rules.
+/// input: room id, event id. The event is read from the local event cache and
+///   fetched from the server only when it is not there.
+/// sideEffects: may fetch the event; waits on the server, so call it off the
+///   UI isolate.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_event_notify_actions(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let room = match room_or_string(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(p) => return p };
+    let eid = match ruma::EventId::parse(ffi_core::cstr_arg!(bc, event_id)) { Ok(e) => e, Err(_) => return err_json("invalid event_id") };
+    let json = bc.rt.block_on(async {
+        let ev = match room.load_or_fetch_event(&eid, None).await {
+            Ok(e) => e,
+            Err(e) => return serde_json::json!({ "error": format!("event unavailable: {e}") }),
+        };
+        // Evaluate against the rules as they are now; the actions stored with
+        // the event are from when it arrived and miss a rule changed since.
+        let fresh = room.event_push_actions(ev.raw()).await.ok().flatten();
+        match fresh.or_else(|| ev.push_actions().map(|a| a.to_vec())) {
+            Some(actions) => notify_actions_json(&actions),
+            None => serde_json::json!({ "error": "push context unavailable" }),
+        }
+    });
+    CString::new(json.to_string()).unwrap_or_default().into_raw()
 }
 
 // ──────────────── room tags (favourite / low priority / archived) ────────────────
@@ -15280,6 +17604,8 @@ mod sync_truncation_ffi_tests {
     /// While true, the `realistic` mock answers every `PUT .../send/...` for a
     /// room named `!offline...` with a 502 (a recoverable "network is down").
     static MOCK_SEND_ACCEPTED: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+    /// (path, body) of every `POST .../receipt/...` any mock here received.
+    static MOCK_RECEIPT_POSTS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
     static MOCK_SEND_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
     async fn serve_mock_inner(listener: TcpListener, sync_body: Arc<str>, send_delay: std::time::Duration, realistic: bool, second_sync: Option<Arc<str>>) {
@@ -15331,6 +17657,9 @@ mod sync_truncation_ffi_tests {
                     pending.drain(..header_end + content_length);
 
                     let req_method = headers.split_whitespace().next().unwrap_or("").to_string();
+                    if req_method == "POST" && path.contains("/receipt/") {
+                        MOCK_RECEIPT_POSTS.lock().unwrap().push((path.clone(), req_body.clone()));
+                    }
                     let is_upload = req_method == "POST"
                         && path.contains("/media/")
                         && path.contains("/upload");
@@ -15954,7 +18283,12 @@ mod sync_truncation_ffi_tests {
         for i in 0..20 {
             let op_c = CString::new(format!("send_message:{i}")).unwrap();
             let mut polled = String::new();
-            for _ in 0..400 {
+            // Wait on the job, not a fixed poll count: each send waits up to
+            // 20 s for the server's confirmation on its own, so a 20 s poll
+            // window (400 x 50 ms) ends when a loaded host makes that wait
+            // run out. The deadline is only a hang guard.
+            let poll_deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+            while std::time::Instant::now() < poll_deadline {
                 let s = unsafe {
                     let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
                     let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
@@ -15967,7 +18301,8 @@ mod sync_truncation_ffi_tests {
             results.push((i, polled));
         }
         // Give the queue time to flush whatever it still holds.
-        for _ in 0..600 {
+        let flush_deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while std::time::Instant::now() < flush_deadline {
             if MOCK_SEND_PUTS.lock().unwrap().iter().filter(|(p, _)| p.contains("!burst")).count() >= 20 { break; }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
@@ -16572,6 +18907,46 @@ mod sync_truncation_ffi_tests {
         parse_rooms(&result)
     }
 
+    // covers: REQ-CHAT-058
+    /// Opening a thread must send a receipt that NAMES the thread. The mock
+    /// homeserver records the request the real FFI call put on the wire.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn mark_thread_read_sends_a_threaded_read_receipt() {
+        init_logging();
+        let room_id = "!threadrcpt:localhost";
+        let sync_body = preview_sync_body(room_id, serde_json::json!([preview_message()]));
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let addr = listener.local_addr().expect("local_addr");
+        let server = tokio::spawn(serve_mock_slow_send(listener, sync_body, std::time::Duration::ZERO));
+        let store = temp_store_dir("thread-receipt");
+        let handle_addr = init_handle_at(&store, &format!("http://{addr}")).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+
+        let code = tokio::task::spawn_blocking(move || {
+            let bc = handle_addr as *mut BareChatClient;
+            let _ = barechat_sync(bc, std::ptr::null());
+            let room = std::ffi::CString::new(room_id).unwrap();
+            let thread = std::ffi::CString::new("$troot:localhost").unwrap();
+            let eid = std::ffi::CString::new("$treply:localhost").unwrap();
+            let rc = barechat_mark_thread_read(bc as *mut std::ffi::c_void, room.as_ptr(), thread.as_ptr(), eid.as_ptr());
+            barechat_destroy(bc);
+            rc
+        })
+        .await
+        .unwrap();
+        server.abort();
+        let _ = std::fs::remove_dir_all(&store);
+        assert_eq!(code, 0, "barechat_mark_thread_read must succeed");
+
+        let posts = MOCK_RECEIPT_POSTS.lock().unwrap().clone();
+        let mine: Vec<_> = posts.iter().filter(|(p, _)| p.contains("threadrcpt")).collect();
+        assert_eq!(mine.len(), 1, "exactly one receipt request expected, got {mine:?}");
+        assert!(mine[0].0.contains("/receipt/m.read/"), "{}", mine[0].0);
+        assert!(mine[0].0.contains("treply"), "{}", mine[0].0);
+        let body: serde_json::Value = serde_json::from_str(&mine[0].1).unwrap();
+        assert_eq!(body["thread_id"], serde_json::json!("$troot:localhost"), "body: {}", mine[0].1);
+    }
+
     /// With matrix-sdk's cached `latest_event` empty (a fresh sync), the last
     /// timeline message becomes the room's preview — the intended fallback.
     #[tokio::test(flavor = "multi_thread")]
@@ -16701,6 +19076,17 @@ mod sync_truncation_ffi_tests {
         }
     }
 
+    /// Waits until the redecryptor has queued a resolved event for the next
+    /// sync to deliver. The 60s bound only guards against a hang; when it runs
+    /// out the caller's own assertion reports the missing redelivery.
+    async fn wait_for_redecrypted(handle_addr: usize) {
+        let buf = unsafe { &*(handle_addr as *const BareChatClient) }.redecrypted.clone();
+        let guard = std::time::Instant::now();
+        while buf.lock().unwrap().is_empty() && guard.elapsed() < std::time::Duration::from_secs(60) {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    }
+
     /// Shared setup: bob's megolm session encrypts a reaction; the client (alice,
     /// device SYNCDEVICE) first syncs it WITHOUT the key (UTD), then receives the
     /// key (imported into its OlmMachine, as a late to-device room key would be),
@@ -16771,8 +19157,11 @@ mod sync_truncation_ffi_tests {
             let m = guard.as_ref().expect("olm machine");
             m.store().import_exported_room_keys(keys, |_, _| {}).await.unwrap();
         }
-        // give the SDK's redecryptor time to run, so a miss is not a race
-        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        if !second_repeats_event {
+            // Wait for the redecryptor's report to land in the buffer the next
+            // sync drains (an event, not a delay); the bound is a hang guard.
+            wait_for_redecrypted(handle_addr).await;
+        }
 
         let rooms2 = parse_rooms(&sync(Some("s_utd_1")).await);
         let new2 = rooms2
@@ -16910,7 +19299,9 @@ mod sync_truncation_ffi_tests {
             let m = guard.as_ref().expect("olm machine after login");
             m.store().import_exported_room_keys(keys, |_, _| {}).await.unwrap();
         }
-        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        // Wait for the redecryptor's report to land in the buffer the next
+        // sync drains (an event, not a delay); the bound is a hang guard.
+        wait_for_redecrypted(handle_addr).await;
         let rooms2 = parse_rooms(&sync(Some("s_utd_1")).await);
         let new2 = rooms2
             .iter()
@@ -16987,6 +19378,739 @@ pub fn count_unread_from_events(
             from_other && counts_as_unread(e)
         })
         .count() as u64
+}
+
+/// One room's unread triple plus the read marker it was measured against.
+/// Deliberately has NO highlight count: the Dart merge it mirrors
+/// (`RoomStore.merge`) takes `highlightCount` from every batch unchanged, so
+/// the core store does not own it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoomUnread {
+    pub notification: u64,
+    pub unread: u64,
+    pub has_new: bool,
+    pub fully_read: Option<String>,
+}
+
+/// purpose: The unread merge rule, an exact copy of Dart's `RoomStore.merge`
+///   (room_store.dart, the `existing != null` branch). First sight of a room
+///   takes the raw value; a changed read marker is a read reset and takes the
+///   raw value; otherwise both counts stay monotonic (max) and
+///   `has_new = raw.has_new || merged_notification > 0`.
+/// input: previous merged value (None = room not in the store), raw value.
+/// output: the merged value.
+/// sideEffects: none.
+pub fn merge_unread(prev: Option<&RoomUnread>, raw: &RoomUnread) -> RoomUnread {
+    let Some(p) = prev else { return raw.clone() };
+    if p.fully_read != raw.fully_read {
+        return raw.clone();
+    }
+    let notification = raw.notification.max(p.notification);
+    RoomUnread {
+        notification,
+        unread: raw.unread.max(p.unread),
+        has_new: raw.has_new || notification > 0,
+        fully_read: raw.fully_read.clone(),
+    }
+}
+
+/// Merged unread state per room id, one per account handle.
+#[derive(Default, Debug)]
+pub struct UnreadStore(HashMap<String, RoomUnread>);
+
+impl UnreadStore {
+    /// Merge a sync-tick raw value in and return the merged value.
+    pub fn feed(&mut self, room_id: &str, raw: &RoomUnread) -> RoomUnread {
+        let merged = merge_unread(self.0.get(room_id), raw);
+        self.0.insert(room_id.to_owned(), merged.clone());
+        merged
+    }
+    /// Insert-only (mirrors Dart `addMissing`): never raises or lowers an
+    /// existing entry. Returns what the store now holds.
+    pub fn seed_if_absent(&mut self, room_id: &str, raw: &RoomUnread) -> RoomUnread {
+        self.0.entry(room_id.to_owned()).or_insert_with(|| raw.clone()).clone()
+    }
+    pub fn evict(&mut self, room_id: &str) { self.0.remove(room_id); }
+    pub fn clear(&mut self) { self.0.clear(); }
+    /// Read-only lookup; never changes the store.
+    pub fn get(&self, room_id: &str) -> Option<&RoomUnread> { self.0.get(room_id) }
+    pub fn len(&self) -> usize { self.0.len() }
+}
+
+/// Raw unread triple as `room_to_json` wrote it into a room row.
+fn room_unread_from_json(row: &serde_json::Value) -> RoomUnread {
+    RoomUnread {
+        notification: row.get("notification_count").and_then(|v| v.as_u64()).unwrap_or(0),
+        unread: row.get("unread_count").and_then(|v| v.as_u64()).unwrap_or(0),
+        has_new: row.get("has_new_messages").and_then(|v| v.as_bool()).unwrap_or(false),
+        fully_read: row.get("fully_read").and_then(|v| v.as_str()).map(String::from),
+    }
+}
+
+/// Shadow fields: the merged values next to the raw ones. Nothing reads them
+/// yet (stage 1); the raw `notification_count` etc. are untouched.
+fn write_merged_unread(row: &mut serde_json::Value, m: &RoomUnread) {
+    row["merged_notification_count"] = serde_json::json!(m.notification);
+    row["merged_unread_count"] = serde_json::json!(m.unread);
+    row["merged_has_new_messages"] = serde_json::json!(m.has_new);
+}
+
+/// purpose: Whether the server gave no usable unread counts for a room, the
+///   only case where counting this tick's events locally is allowed.
+///   matrix-sdk turns an absent count into 0, so "present and 0" cannot be
+///   told from "absent" by the count alone. A room with a read marker is one
+///   the server can count against, so its 0 is an answer (a muted room, a room
+///   read on another device) and the local count must not overrule it. Without
+///   a marker the server has no read position and its 0 means nothing.
+fn server_counts_unknown(raw: &RoomUnread) -> bool {
+    raw.notification == 0 && raw.unread == 0 && raw.fully_read.is_none()
+}
+
+/// purpose: Finish the unread part of one JOINED room row of a sync tick:
+///   (a) optionally apply the 0/0 fallback (count events from others in this
+///   tick's delta) to the raw fields exactly as barechat_sync always did, so
+///   the merge sees the post-fallback raw value; (b) feed the store;
+///   (c) write the shadow `merged_*` fields.
+/// input: store, room id, the row, this tick's new_events, own user id,
+///   whether the fallback applies (barechat_sync only; the background loop
+///   keeps today's no-fallback behaviour).
+/// output: none (mutates the row).
+/// sideEffects: updates the store entry for room_id.
+fn finish_unread(
+    store: &Mutex<UnreadStore>,
+    room_id: &str,
+    room_json: &mut serde_json::Value,
+    new_events: &[serde_json::Value],
+    self_id: &str,
+    with_fallback: bool,
+) {
+    if with_fallback {
+        let raw = room_unread_from_json(room_json);
+        if server_counts_unknown(&raw) {
+            let fallback = count_unread_from_events(new_events, self_id, raw.fully_read.as_deref());
+            if fallback > 0 {
+                room_json["notification_count"] = serde_json::json!(fallback);
+                room_json["unread_count"] = serde_json::json!(fallback);
+                room_json["has_new_messages"] = serde_json::json!(true);
+            }
+        }
+    }
+    let raw = room_unread_from_json(room_json);
+    let merged = store.lock().unwrap_or_else(|p| p.into_inner()).feed(room_id, &raw);
+    write_merged_unread(room_json, &merged);
+}
+
+/// Insert-only counterpart for barechat_get_rooms: seeds the store with the
+/// raw value if the room is absent and shows what the store holds.
+fn seed_unread(store: &Mutex<UnreadStore>, room_id: &str, room_json: &mut serde_json::Value) {
+    let raw = room_unread_from_json(room_json);
+    let merged = store.lock().unwrap_or_else(|p| p.into_inner()).seed_if_absent(room_id, &raw);
+    write_merged_unread(room_json, &merged);
+}
+
+fn evict_unread(store: &Mutex<UnreadStore>, room_id: &str) {
+    store.lock().unwrap_or_else(|p| p.into_inner()).evict(room_id);
+}
+
+/// The one reset hook: the account on this handle is going away or changing.
+fn clear_unread(bc: &BareChatClient) {
+    bc.unread.lock().unwrap_or_else(|p| p.into_inner()).clear();
+}
+
+#[cfg(test)]
+mod unread_store_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ru(n: u64, u: u64, h: bool, fr: Option<&str>) -> RoomUnread {
+        RoomUnread { notification: n, unread: u, has_new: h, fully_read: fr.map(String::from) }
+    }
+    fn row(n: u64, u: u64, h: bool, fr: Option<&str>) -> serde_json::Value {
+        json!({"notification_count": n, "unread_count": u, "has_new_messages": h, "fully_read": fr})
+    }
+    fn ev(id: &str, sender: &str) -> serde_json::Value { json!({"event_id": id, "sender": sender}) }
+
+    #[test]
+    fn first_batch_takes_raw() {
+        assert_eq!(merge_unread(None, &ru(3, 3, true, Some("$a"))), ru(3, 3, true, Some("$a")));
+        assert_eq!(merge_unread(None, &ru(0, 0, false, None)), ru(0, 0, false, None));
+    }
+
+    #[test]
+    fn same_marker_is_monotonic() {
+        let p = ru(10, 10, true, None);
+        assert_eq!(merge_unread(Some(&p), &ru(1, 1, true, None)), ru(10, 10, true, None));
+        assert_eq!(merge_unread(Some(&p), &ru(12, 11, true, None)), ru(12, 11, true, None));
+        // notification and unread are maxed independently
+        assert_eq!(merge_unread(Some(&ru(5, 2, true, None)), &ru(3, 4, true, None)), ru(5, 4, true, None));
+    }
+
+    #[test]
+    fn read_marker_advance_resets_to_raw() {
+        let p = ru(10, 10, true, None);
+        assert_eq!(merge_unread(Some(&p), &ru(0, 0, false, Some("$e5"))), ru(0, 0, false, Some("$e5")));
+        assert_eq!(merge_unread(Some(&p), &ru(2, 2, true, Some("$e5"))), ru(2, 2, true, Some("$e5")));
+        // marker going back to None also differs from the previous one
+        assert_eq!(merge_unread(Some(&ru(4, 4, true, Some("$x"))), &ru(0, 0, false, None)), ru(0, 0, false, None));
+    }
+
+    #[test]
+    fn has_new_is_raw_or_merged_positive() {
+        let p = ru(4, 4, true, None);
+        // raw says no new, but the kept count is positive
+        assert!(merge_unread(Some(&p), &ru(0, 0, false, None)).has_new);
+        // nothing kept, nothing new
+        assert!(!merge_unread(Some(&ru(0, 0, false, None)), &ru(0, 0, false, None)).has_new);
+        // raw has_new with zero counts stays true
+        assert!(merge_unread(Some(&ru(0, 0, false, None)), &ru(0, 0, true, None)).has_new);
+    }
+
+    #[test]
+    fn struct_has_no_highlight() {
+        // exhaustive destructure: adding a highlight field breaks compilation here
+        let RoomUnread { notification: _, unread: _, has_new: _, fully_read: _ } = ru(0, 0, false, None);
+    }
+
+    /// Parity table: input sequence -> expected sequence, as Dart's
+    /// RoomStore.merge produces it (first row = the one case in
+    /// room_store_test.dart 'unread count stays monotonic until read marker
+    /// advances'; the rest are derived by hand from room_store.dart:162-197).
+    #[test]
+    fn parity_table_with_dart_merge() {
+        let table: Vec<(&str, Vec<(RoomUnread, RoomUnread)>)> = vec![
+            ("dart test", vec![
+                (ru(10, 10, true, None), ru(10, 10, true, None)),
+                (ru(1, 1, true, None), ru(10, 10, true, None)),
+                (ru(0, 0, false, Some("$e5")), ru(0, 0, false, Some("$e5"))),
+            ]),
+            ("backlog collapse then grow", vec![
+                (ru(0, 0, false, Some("$a")), ru(0, 0, false, Some("$a"))),
+                (ru(3, 3, true, Some("$a")), ru(3, 3, true, Some("$a"))),
+                (ru(0, 0, false, Some("$a")), ru(3, 3, true, Some("$a"))),
+                (ru(5, 4, true, Some("$a")), ru(5, 4, true, Some("$a"))),
+                (ru(1, 9, false, Some("$a")), ru(5, 9, true, Some("$a"))),
+                (ru(0, 0, false, Some("$b")), ru(0, 0, false, Some("$b"))),
+            ]),
+        ];
+        for (name, seq) in table {
+            let mut st = UnreadStore::default();
+            for (i, (raw, want)) in seq.iter().enumerate() {
+                assert_eq!(&st.feed("!r:s", raw), want, "{name} step {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn fallback_then_merge_ordering() {
+        let st = Mutex::new(UnreadStore::default());
+        // tick 1: SDK says 0/0, three events from others in the delta
+        let mut r = row(0, 0, false, None);
+        let evs = vec![ev("$1", "@o:s"), ev("$2", "@o:s"), ev("$3", "@o:s")];
+        finish_unread(&st, "!r:s", &mut r, &evs, "@me:s", true);
+        assert_eq!(r["notification_count"], 3); // raw fields carry the fallback, as today
+        assert_eq!(r["merged_notification_count"], 3);
+        assert_eq!(r["merged_unread_count"], 3);
+        assert_eq!(r["merged_has_new_messages"], true);
+        // tick 2: 0/0 again, no events -> fallback 0 -> store keeps 3
+        let mut r2 = row(0, 0, false, None);
+        finish_unread(&st, "!r:s", &mut r2, &[], "@me:s", true);
+        assert_eq!(r2["notification_count"], 0); // raw untouched
+        assert_eq!(r2["merged_notification_count"], 3);
+        assert_eq!(r2["merged_has_new_messages"], true);
+    }
+
+    #[test]
+    fn fallback_respects_own_events() {
+        let st = Mutex::new(UnreadStore::default());
+        let mut r = row(0, 0, false, None);
+        let evs = vec![ev("$1", "@o:s"), ev("$3", "@me:s"), ev("$4", "@o:s")];
+        finish_unread(&st, "!r:s", &mut r, &evs, "@me:s", true);
+        assert_eq!(r["merged_notification_count"], 2);
+    }
+
+    #[test]
+    fn marker_slicing_of_the_local_count_itself() {
+        let evs = vec![ev("$1", "@o:s"), ev("$2", "@o:s"), ev("$3", "@me:s"), ev("$4", "@o:s")];
+        assert_eq!(count_unread_from_events(&evs, "@me:s", Some("$2")), 1);
+    }
+
+    #[test]
+    fn server_zero_with_a_read_marker_is_not_inflated() {
+        // The server counted against the read marker and said 0 (muted room,
+        // or read on another device): this tick's events must not raise it.
+        let st = Mutex::new(UnreadStore::default());
+        let mut r = row(0, 0, false, Some("$2"));
+        let evs = vec![ev("$1", "@o:s"), ev("$2", "@o:s"), ev("$4", "@o:s"), ev("$5", "@o:s")];
+        finish_unread(&st, "!r:s", &mut r, &evs, "@me:s", true);
+        assert_eq!(r["notification_count"], 0);
+        assert_eq!(r["unread_count"], 0);
+        assert_eq!(r["merged_notification_count"], 0);
+        assert_eq!(r["merged_has_new_messages"], false);
+    }
+
+    #[test]
+    fn no_marker_no_counts_still_falls_back() {
+        let st = Mutex::new(UnreadStore::default());
+        let mut r = row(0, 0, false, None);
+        let evs = vec![ev("$1", "@o:s"), ev("$2", "@o:s")];
+        finish_unread(&st, "!r:s", &mut r, &evs, "@me:s", true);
+        assert_eq!(r["merged_notification_count"], 2);
+    }
+
+    #[test]
+    fn server_counts_unknown_gate() {
+        assert!(server_counts_unknown(&ru(0, 0, false, None)));
+        assert!(!server_counts_unknown(&ru(0, 0, false, Some("$m"))));
+        assert!(!server_counts_unknown(&ru(2, 0, false, None)));
+        assert!(!server_counts_unknown(&ru(0, 3, false, None)));
+    }
+
+    #[test]
+    fn no_fallback_in_background_loop_mode() {
+        let st = Mutex::new(UnreadStore::default());
+        let mut r = row(0, 0, false, None);
+        let evs = vec![ev("$1", "@o:s")];
+        finish_unread(&st, "!r:s", &mut r, &evs, "", false);
+        assert_eq!(r["notification_count"], 0);
+        assert_eq!(r["merged_notification_count"], 0);
+        assert_eq!(r["merged_has_new_messages"], false);
+    }
+
+    #[test]
+    fn seed_if_absent_never_overwrites_or_lowers() {
+        let mut st = UnreadStore::default();
+        assert_eq!(st.seed_if_absent("!r:s", &ru(5, 5, true, None)), ru(5, 5, true, None));
+        // a later seed with a different value changes nothing, up or down
+        assert_eq!(st.seed_if_absent("!r:s", &ru(9, 9, true, None)), ru(5, 5, true, None));
+        assert_eq!(st.seed_if_absent("!r:s", &ru(1, 1, true, None)), ru(5, 5, true, None));
+        assert_eq!(st.get("!r:s"), Some(&ru(5, 5, true, None)));
+        // first sync tick raw 0 keeps the seeded 5
+        assert_eq!(st.feed("!r:s", &ru(0, 0, false, None)), ru(5, 5, true, None));
+    }
+
+    #[test]
+    fn seed_unread_row_shows_store_value() {
+        let st = Mutex::new(UnreadStore::default());
+        let mut a = row(5, 5, true, None);
+        seed_unread(&st, "!r:s", &mut a);
+        assert_eq!(a["merged_notification_count"], 5);
+        let mut b = row(0, 0, false, None);
+        seed_unread(&st, "!r:s", &mut b);
+        assert_eq!(b["notification_count"], 0);
+        assert_eq!(b["merged_notification_count"], 5);
+    }
+
+    #[test]
+    fn evict_then_feed_takes_raw() {
+        let mut st = UnreadStore::default();
+        st.feed("!r:s", &ru(8, 8, true, None));
+        st.evict("!r:s");
+        assert!(st.get("!r:s").is_none());
+        assert_eq!(st.feed("!r:s", &ru(2, 2, true, None)), ru(2, 2, true, None));
+    }
+
+    #[test]
+    fn clear_then_feed_takes_raw() {
+        let mut st = UnreadStore::default();
+        st.feed("!a:s", &ru(8, 8, true, None));
+        st.feed("!b:s", &ru(3, 3, true, None));
+        st.clear();
+        assert_eq!(st.len(), 0);
+        assert_eq!(st.feed("!a:s", &ru(1, 1, true, None)), ru(1, 1, true, None));
+    }
+
+    #[test]
+    fn read_only_lookup_leaves_store_unchanged() {
+        let mut st = UnreadStore::default();
+        st.feed("!r:s", &ru(4, 4, true, Some("$a")));
+        let before = format!("{st:?}");
+        let _ = st.get("!r:s");
+        let _ = st.get("!r:s");
+        let _ = st.get("!absent:s");
+        assert_eq!(format!("{st:?}"), before);
+    }
+
+    #[test]
+    fn clear_unread_hook_empties_handle_store() {
+        // the hook used by logout / re-login / deactivation
+        let h = barechat_init(std::ptr::null(), std::ptr::null());
+        let bc = unsafe { &*h };
+        bc.unread.lock().unwrap().feed("!r:s", &ru(7, 7, true, None));
+        clear_unread(bc);
+        assert_eq!(bc.unread.lock().unwrap().len(), 0);
+        barechat_destroy(h);
+    }
+}
+
+// ──────────────── client view (read-only conformance output) ────────────────
+
+/// purpose: Fold a flat list of RAW Matrix room events (the `room.messages`
+///   chunk shape: `event_id`, `sender`, `origin_server_ts`, `type`, `content`,
+///   `unsigned`) into what the chat screen presents: thread replies
+///   (`rel_type m.thread`) leave the main list and go under
+///   `threads[<root id>]`; `m.replace` edits are folded into their target (the
+///   latest edit by `origin_server_ts` wins, only when sent by the target's own
+///   sender, and the edit is never listed); `m.annotation` reactions become
+///   `reactions:{key:count}` on the target; redacted events are listed as
+///   `{event_id, sender, ts, redacted:true}`. Only `m.room.message`,
+///   `m.sticker` and `m.room.encrypted` events are listed; state events and
+///   anything else are not chat items. Items are ordered oldest first.
+/// input: events: &[serde_json::Value] - raw events, any order.
+/// output: {"main":[item...], "threads":{root_id:[item...]}}. Each item:
+///   event_id, sender, sender_name (null here; see [`client_view_with_names`]),
+///   ts, type, msgtype, is_notice, body, formatted_body, edited, in_reply_to,
+///   mentions_user_ids, reactions, and for a thread root `thread`:
+///   {count, last_ts, last_sender_name, last_body}.
+/// sideEffects: none
+pub fn client_view_from_events(events: &[serde_json::Value]) -> serde_json::Value {
+    client_view_with_names(events, &std::collections::HashMap::new())
+}
+
+/// [`client_view_from_events`] plus a `user id -> room display name` map used
+/// for `sender_name` / `last_sender_name` (a sender missing from the map gets null).
+pub fn client_view_with_names(
+    events: &[serde_json::Value],
+    names: &std::collections::HashMap<String, String>,
+) -> serde_json::Value {
+    use serde_json::{json, Value};
+    use std::collections::BTreeMap;
+    let s = |e: &Value, p: &str| e.pointer(p).and_then(|v| v.as_str()).map(str::to_owned);
+    let ts_of = |e: &Value| e.get("origin_server_ts").and_then(|v| v.as_u64()).unwrap_or(0);
+    let is_redacted = |e: &Value| {
+        e.pointer("/unsigned/redacted_because").is_some()
+            || (e.get("type").and_then(|t| t.as_str()) == Some("m.room.message")
+                && e.get("content").and_then(|c| c.as_object()).map_or(true, |o| o.is_empty()))
+    };
+    let rel = |e: &Value| (s(e, "/content/m.relates_to/rel_type"), s(e, "/content/m.relates_to/event_id"));
+
+    let mut sorted: Vec<&Value> = events.iter().collect();
+    sorted.sort_by_key(|e| ts_of(e)); // stable: equal ts keep input order
+
+    // Pass 1: edits (latest wins) and reactions, keyed by target event id.
+    let mut edits: BTreeMap<String, &Value> = BTreeMap::new();
+    let mut reactions: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+    let by_id: BTreeMap<String, &Value> = sorted
+        .iter()
+        .filter_map(|e| s(e, "/event_id").map(|id| (id, *e)))
+        .collect();
+    for e in &sorted {
+        if is_redacted(e) { continue; }
+        let ty = e.get("type").and_then(|t| t.as_str()).unwrap_or("");
+        let (rt, target) = rel(e);
+        let Some(target) = target else { continue };
+        match (ty, rt.as_deref()) {
+            ("m.reaction", Some("m.annotation")) => {
+                if let Some(key) = s(e, "/content/m.relates_to/key") {
+                    *reactions.entry(target).or_default().entry(key).or_insert(0) += 1;
+                }
+            }
+            ("m.room.message", Some("m.replace")) => {
+                let same_sender = by_id.get(&target).map_or(true, |t| t.get("sender") == e.get("sender"));
+                if same_sender { edits.insert(target, e); } // sorted ascending: later overwrites
+            }
+            _ => {}
+        }
+    }
+
+    let item = |e: &Value| -> Value {
+        let id = s(e, "/event_id").unwrap_or_default();
+        let sender = s(e, "/sender").unwrap_or_default();
+        let name = names.get(&sender).map_or(Value::Null, |n| json!(n));
+        if is_redacted(e) {
+            return json!({"event_id": id, "sender": sender, "sender_name": name, "ts": ts_of(e), "redacted": true});
+        }
+        let edit = edits.get(&id);
+        let (body, formatted) = match edit {
+            Some(ed) => (s(ed, "/content/m.new_content/body"), s(ed, "/content/m.new_content/formatted_body")),
+            None => (s(e, "/content/body"), s(e, "/content/formatted_body")),
+        };
+        let msgtype = s(e, "/content/msgtype");
+        json!({
+            "event_id": id,
+            "sender": sender,
+            "sender_name": name,
+            "ts": ts_of(e),
+            "type": e.get("type").cloned().unwrap_or(Value::Null),
+            "msgtype": msgtype,
+            "is_notice": msgtype.as_deref() == Some("m.notice"),
+            "body": body,
+            "formatted_body": formatted,
+            "edited": edit.is_some(),
+            "in_reply_to": s(e, "/content/m.relates_to/m.in_reply_to/event_id"),
+            "mentions_user_ids": e.pointer("/content/m.mentions/user_ids").cloned().unwrap_or_else(|| json!([])),
+            "reactions": reactions.get(&id).cloned().unwrap_or_default(),
+        })
+    };
+
+    // Pass 2: list items.
+    let mut main: Vec<Value> = Vec::new();
+    let mut threads: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for e in &sorted {
+        let ty = e.get("type").and_then(|t| t.as_str()).unwrap_or("");
+        if !matches!(ty, "m.room.message" | "m.sticker" | "m.room.encrypted") { continue; }
+        let (rt, target) = rel(e);
+        if rt.as_deref() == Some("m.replace") && !is_redacted(e) { continue; } // folded into target
+        match (rt.as_deref(), target) {
+            (Some("m.thread"), Some(root)) => threads.entry(root).or_default().push(item(e)),
+            _ => main.push(item(e)),
+        }
+    }
+    for m in main.iter_mut() {
+        let id = m.get("event_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+        if let Some(rs) = threads.get(&id) {
+            let last = rs.last().unwrap();
+            m["thread"] = json!({
+                "count": rs.len(),
+                "last_ts": last.get("ts"),
+                "last_sender_name": last.get("sender_name"),
+                "last_body": last.get("body"),
+            });
+        }
+    }
+    json!({"main": main, "threads": threads})
+}
+
+fn raw_event_value(ev: &matrix_sdk_common::deserialized_responses::TimelineEvent) -> serde_json::Value {
+    use matrix_sdk_common::deserialized_responses::TimelineEventKind as K;
+    let raw = match &ev.kind {
+        K::PlainText { event } | K::UnableToDecrypt { event, .. } => event.json().get().to_owned(),
+        K::Decrypted(d) => d.event.json().get().to_owned(),
+    };
+    serde_json::from_str(&raw).unwrap_or(serde_json::Value::Null)
+}
+
+/// One `/messages` backward page of a room, raw events, OLDEST first.
+/// READ-ONLY: a single GET; no receipt, no send queue, no join.
+async fn console_fetch_raw(room: &Room, limit: u64) -> Result<Vec<serde_json::Value>, String> {
+    let mut options = matrix_sdk::room::MessagesOptions::backward();
+    options.limit = ruma::UInt::new(limit).unwrap_or(ruma::UInt::new(50).unwrap());
+    let resp = room.messages(options).await.map_err(|e| e.to_string())?;
+    let mut v: Vec<serde_json::Value> = resp.chunk.iter().map(raw_event_value).collect();
+    v.reverse();
+    Ok(v)
+}
+
+async fn console_member_names(room: &Room, events: &[serde_json::Value]) -> std::collections::HashMap<String, String> {
+    let mut names = std::collections::HashMap::new();
+    for e in events {
+        let Some(sender) = e.get("sender").and_then(|v| v.as_str()) else { continue };
+        if names.contains_key(sender) { continue; }
+        if let Ok(uid) = ruma::UserId::parse(sender) {
+            if let Ok(Some(m)) = room.get_member_no_sync(&uid).await {
+                if let Some(n) = m.display_name() { names.insert(sender.to_owned(), n.to_owned()); }
+            }
+        }
+    }
+    names
+}
+
+/// `bc-console view`: the chat screen's folded view of one room.
+/// READ-ONLY (see bc_console `cmd_view`).
+pub async fn console_view_json(client: &Client, room_id: &str, limit: u64) -> Result<serde_json::Value, String> {
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    let events = console_fetch_raw(&room, limit).await?;
+    let names = console_member_names(&room, &events).await;
+    let mut v = client_view_with_names(&events, &names);
+    v["ok"] = serde_json::json!(true);
+    v["op"] = serde_json::json!("view");
+    v["room_id"] = serde_json::json!(room_id);
+    Ok(v)
+}
+
+/// `bc-console rooms`: what the chat list shows for each joined room.
+/// READ-ONLY: GET /messages and GET /state only.
+///  - name/topic/avatar/alias/member count: `room_to_json`, the very function
+///    the app's room list uses (name = m.room.name, canonical alias, SDK
+///    computed display name, room id).
+///  - is_space: `room.is_space()` OR the app's `im.barechat.space_room`
+///    marker (`fetch_type_marker`), awaited here instead of the app's
+///    background probe because this process is one-shot.
+///  - unread: the app's own rule in the sync tick: the SDK's
+///    notification/unread count when non-zero, else the fallback
+///    `count_unread_from_events` over the room's events with the read marker
+///    (`fully_read`) as cut-off. The app feeds it the sync delta; here the
+///    delta is the last `events_limit` events of `/messages`.
+///  - preview: `preview_event_from_delta` + `preview_event_value` over the same
+///    events, restricted to message-like events (the app's chat list ignores
+///    state events when drawing the preview).
+pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
+    let mut children_of: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let mut parents_of: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let rooms = client.joined_rooms();
+    // m.space.parent on the child, and m.space.child on the parent.
+    let mut is_space_of: std::collections::BTreeMap<String, bool> = Default::default();
+    for room in &rooms {
+        let id = room.room_id().to_string();
+        let sp = room.is_space() || fetch_type_marker(client, room, SPACE_ROOM_MARKER_TYPE).await;
+        is_space_of.insert(id.clone(), sp);
+        let req = ruma::api::client::state::get_state_events::v3::Request::new(room.room_id().to_owned());
+        let Ok(resp) = client.send(req).await else { continue };
+        for raw in &resp.room_state {
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(raw.json().get()) else { continue };
+            let non_empty = v.get("content").and_then(|c| c.as_object()).is_some_and(|o| !o.is_empty());
+            let sk = v.get("state_key").and_then(|s| s.as_str()).unwrap_or("");
+            if !non_empty || sk.is_empty() { continue; }
+            match v.get("type").and_then(|t| t.as_str()) {
+                Some("m.space.parent") => parents_of.entry(id.clone()).or_default().push(sk.to_owned()),
+                Some("m.space.child") => children_of.entry(id.clone()).or_default().push(sk.to_owned()),
+                _ => {}
+            }
+        }
+    }
+    for (space, kids) in &children_of {
+        for k in kids {
+            let p = parents_of.entry(k.clone()).or_default();
+            if !p.contains(space) { p.push(space.clone()); }
+        }
+    }
+    let mut out = Vec::new();
+    for room in &rooms {
+        let rid = room.room_id().to_string();
+        let rj = room_to_json(room);
+        let events = console_fetch_raw(room, events_limit).await.unwrap_or_default();
+        let names = console_member_names(room, &events).await;
+        let msgs: Vec<serde_json::Value> = events
+            .iter()
+            .filter(|e| matches!(e.get("type").and_then(|t| t.as_str()), Some("m.room.message" | "m.sticker" | "m.room.encrypted" | "m.reaction")))
+            .map(|e| timeline_event_json(&e.to_string()))
+            .collect();
+        let notif = rj.get("notification_count").and_then(|v| v.as_u64()).unwrap_or(0);
+        let unread_sdk = rj.get("unread_count").and_then(|v| v.as_u64()).unwrap_or(0);
+        let unread = if server_counts_unknown(&room_unread_from_json(&rj)) {
+            count_unread_from_events(&msgs, &self_id, rj.get("fully_read").and_then(|v| v.as_str()))
+        } else {
+            notif.max(unread_sdk)
+        };
+        let preview = preview_event_from_delta(&msgs).map(|e| {
+            let p = preview_event_value(&e);
+            let sender = p.get("sender_id").and_then(|v| v.as_str()).unwrap_or("");
+            json!({
+                "sender": sender,
+                "sender_name": names.get(sender),
+                "body": p.get("body"),
+                "msgtype": p.get("message_type"),
+                "ts": p.get("origin_server_ts"),
+            })
+        });
+        let mut o = json!({
+            "room_id": rid,
+            "name": rj["name"],
+            "topic": rj["topic"],
+            "avatar_url": rj["avatar_url"],
+            "canonical_alias": rj["canonical_alias"],
+            "is_space": is_space_of.get(&rid).copied().unwrap_or(false),
+            "space_parents": parents_of.get(&rid).cloned().unwrap_or_default(),
+            "joined_members": rj["member_count"],
+            "unread": unread,
+            "preview": preview,
+        });
+        if let Some(k) = children_of.get(&rid) { o["space_children"] = json!(k); }
+        out.push(o);
+    }
+    Ok(json!({"ok": true, "op": "rooms", "rooms": out}))
+}
+
+#[cfg(test)]
+mod client_view_tests {
+    use super::{client_view_from_events, client_view_with_names};
+    use serde_json::{json, Value};
+
+    fn msg(id: &str, sender: &str, ts: u64, body: &str) -> Value {
+        json!({"event_id": id, "sender": sender, "origin_server_ts": ts, "type": "m.room.message",
+               "content": {"msgtype": "m.text", "body": body}})
+    }
+    fn with_rel(mut e: Value, rel: Value) -> Value { e["content"]["m.relates_to"] = rel; e }
+    fn edit(id: &str, sender: &str, ts: u64, target: &str, new_body: &str) -> Value {
+        let mut e = msg(id, sender, ts, &format!("* {new_body}"));
+        e["content"]["m.new_content"] = json!({"msgtype": "m.text", "body": new_body});
+        with_rel(e, json!({"rel_type": "m.replace", "event_id": target}))
+    }
+    fn ids(v: &Value) -> Vec<String> {
+        v.as_array().unwrap().iter().map(|i| i["event_id"].as_str().unwrap().to_owned()).collect()
+    }
+
+    #[test]
+    fn thread_reply_leaves_main_and_summarises_root() {
+        let ev = vec![
+            msg("$root", "@a:x", 1, "root"),
+            with_rel(msg("$r1", "@b:x", 2, "one"), json!({"rel_type": "m.thread", "event_id": "$root"})),
+            with_rel(msg("$r2", "@a:x", 3, "two"), json!({"rel_type": "m.thread", "event_id": "$root"})),
+            msg("$plain", "@a:x", 4, "plain"),
+        ];
+        let names = [("@a:x".to_owned(), "Alice".to_owned())].into_iter().collect();
+        let v = client_view_with_names(&ev, &names);
+        assert_eq!(ids(&v["main"]), ["$root", "$plain"]);
+        assert_eq!(ids(&v["threads"]["$root"]), ["$r1", "$r2"]);
+        assert_eq!(v["main"][0]["thread"], json!({"count": 2, "last_ts": 3, "last_sender_name": "Alice", "last_body": "two"}));
+        assert!(v["main"][1].get("thread").is_none());
+    }
+
+    #[test]
+    fn latest_edit_wins_by_ts_and_edit_is_not_listed() {
+        // Input order deliberately puts the newer edit first.
+        let ev = vec![
+            msg("$m", "@a:x", 1, "orig"),
+            edit("$e2", "@a:x", 30, "$m", "third"),
+            edit("$e1", "@a:x", 20, "$m", "second"),
+        ];
+        let v = client_view_from_events(&ev);
+        assert_eq!(ids(&v["main"]), ["$m"]);
+        assert_eq!(v["main"][0]["body"], "third");
+        assert_eq!(v["main"][0]["edited"], true);
+    }
+
+    #[test]
+    fn edit_by_other_sender_is_ignored() {
+        let ev = vec![msg("$m", "@a:x", 1, "orig"), edit("$e", "@evil:x", 2, "$m", "hacked")];
+        let v = client_view_from_events(&ev);
+        assert_eq!(v["main"][0]["body"], "orig");
+        assert_eq!(v["main"][0]["edited"], false);
+    }
+
+    #[test]
+    fn reactions_are_counted_per_key_and_not_listed() {
+        let react = |id: &str, ts: u64, key: &str| json!({"event_id": id, "sender": "@b:x", "origin_server_ts": ts,
+            "type": "m.reaction", "content": {"m.relates_to": {"rel_type": "m.annotation", "event_id": "$m", "key": key}}});
+        let ev = vec![msg("$m", "@a:x", 1, "hi"), react("$r1", 2, "👍"), react("$r2", 3, "👍"), react("$r3", 4, "❤")];
+        let v = client_view_from_events(&ev);
+        assert_eq!(ids(&v["main"]), ["$m"]);
+        assert_eq!(v["main"][0]["reactions"], json!({"👍": 2, "❤": 1}));
+    }
+
+    #[test]
+    fn notice_flag_and_reply_and_mentions() {
+        let mut n = msg("$n", "@bot:x", 1, "deploy done");
+        n["content"]["msgtype"] = json!("m.notice");
+        let mut r = with_rel(msg("$r", "@a:x", 2, "re"), json!({"m.in_reply_to": {"event_id": "$n"}}));
+        r["content"]["m.mentions"] = json!({"user_ids": ["@bot:x"]});
+        let v = client_view_from_events(&[n, r]);
+        assert_eq!(v["main"][0]["is_notice"], true);
+        assert_eq!(v["main"][1]["is_notice"], false);
+        assert_eq!(v["main"][1]["in_reply_to"], "$n");
+        assert_eq!(v["main"][1]["mentions_user_ids"], json!(["@bot:x"]));
+        assert_eq!(v["main"][0]["in_reply_to"], Value::Null);
+    }
+
+    #[test]
+    fn redacted_event_is_shown_as_redacted_and_cannot_be_edited_into_life() {
+        let mut gone = msg("$g", "@a:x", 1, "secret");
+        gone["content"] = json!({});
+        gone["unsigned"] = json!({"redacted_because": {"event_id": "$red"}});
+        let v = client_view_from_events(&[gone, edit("$e", "@a:x", 2, "$g", "zombie")]);
+        assert_eq!(ids(&v["main"]), ["$g"]);
+        assert_eq!(v["main"][0]["redacted"], true);
+        assert!(v["main"][0].get("body").is_none());
+    }
+
+    #[test]
+    fn state_events_are_not_chat_items() {
+        let st = json!({"event_id": "$s", "sender": "@a:x", "origin_server_ts": 1, "type": "m.room.member",
+                        "state_key": "@a:x", "content": {"membership": "join"}});
+        assert!(client_view_from_events(&[st])["main"].as_array().unwrap().is_empty());
+    }
 }
 
 const OUTBOX_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);";
@@ -17361,11 +20485,61 @@ mod sync_no_sleep_tests {
         v
     }
 
+    /// Like `run`, but ends as soon as `n` `/sync` requests have arrived (the
+    /// 90s bound is a hang guard, not a measurement). Returns the log and the
+    /// mock homeserver's port.
+    async fn run_until_requests(tag: &str, n: usize) -> (Vec<(Instant, String)>, u16) {
+        init_logging();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let port = listener.local_addr().unwrap().port();
+        let hs_url = format!("http://{}", listener.local_addr().unwrap());
+        let log: SyncLog = Arc::new(Mutex::new(Vec::new()));
+        let server = tokio::spawn(serve(listener, 200, log.clone()));
+        let store = temp_store(tag);
+        let session = MatrixSession {
+            meta: SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "SYNCDEVICE".into() },
+            tokens: SessionTokens { access_token: "tok_nosleep".to_owned(), refresh_token: None },
+        };
+        save_session(&store, &hs_url, &session, None);
+        let store_c = store.clone();
+        let h = tokio::task::spawn_blocking(move || {
+            let db_c = CString::new(store_c.as_str()).unwrap();
+            barechat_init(db_c.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(h != 0, "barechat_init must succeed");
+        let rc = tokio::task::spawn_blocking(move || barechat_sync_start(h as *mut BareChatClient, std::ptr::null()))
+            .await.unwrap();
+        assert_eq!(rc, 0);
+        let guard = Instant::now();
+        while log.lock().unwrap().len() < n && guard.elapsed() < std::time::Duration::from_secs(90) {
+            let _ = tokio::task::spawn_blocking(move || {
+                let p = barechat_sync_poll(h as *mut BareChatClient);
+                barechat_free_string(p);
+            }).await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        let v = log.lock().unwrap().clone();
+        (v, port)
+    }
+
+    /// Order, not time: the test consumes each published round like the Dart
+    /// poller does and waits (hang guard only) until four `/sync` requests have
+    /// arrived. A successful round must hand over to the next request without
+    /// entering the failed-round backoff wait, which the loop records per
+    /// homeserver port.
     #[tokio::test(flavor = "multi_thread")]
     async fn successful_sync_is_followed_immediately_by_the_next() {
-        let reqs = run("fast", 200, std::time::Duration::from_secs(3)).await;
-        eprintln!("[test] /sync requests in 3s: {}", reqs.len());
-        assert!(reqs.len() >= 3, "expected >= 3 /sync requests in 3s, got {}", reqs.len());
+        let (reqs, port) = run_until_requests("fast", 4).await;
+        eprintln!("[test] /sync requests seen: {}", reqs.len());
+        assert!(reqs.len() >= 4, "expected >= 4 /sync requests, got {}", reqs.len());
+        // Every backoff wait must be explained by a round that really failed
+        // (the mock can fail a round when the SDK's own extra requests race
+        // its token counter); a wait after a successful round is a defect.
+        let (waits, failed) = crate::BACKOFF_WAITS.lock().unwrap().get(&port).copied().unwrap_or((0, 0));
+        assert!(waits <= failed, "{waits} backoff wait(s) entered for only {failed} failed round(s): a successful round slept");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -18269,9 +21443,31 @@ mod revoked_token_tests {
         server.abort();
         let _ = std::fs::remove_dir_all(&dir);
         let loop_breaks = error_kind_ends_session(err.client_api_error_kind());
-        let listener_flags = match rx.try_recv() {
-            Ok(change) => session_change_ends_session(&change),
-            Err(_) => false,
+        // The channel is a bounded broadcast and several concurrent requests
+        // each broadcast UnknownToken, so under load the first recv()
+        // reports `Lagged(n)` (n overwritten entries) instead of a change; a
+        // single try_recv() read that as "not flagged". Like the app's own
+        // session listener, skip Lagged and read on. The bound is a hang
+        // guard, and the loop stops at the first changes that decides.
+        let listener_flags = {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let mut flagged = false;
+            loop {
+                // When the sync loop's own check already ends the session
+                // nothing needs awaiting: only drain what is queued.
+                let left = if loop_breaks {
+                    std::time::Duration::ZERO
+                } else {
+                    deadline.saturating_duration_since(std::time::Instant::now())
+                };
+                match tokio::time::timeout(left, rx.recv()).await {
+                    Ok(Ok(change)) => { if session_change_ends_session(&change) { flagged = true; break; } }
+                    Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => continue,
+                    // closed or timed out
+                    _ => break,
+                }
+            }
+            flagged
         };
         eprintln!("probe {tag}: err={err} loop_breaks={loop_breaks} listener_flags={listener_flags}");
         (loop_breaks, listener_flags)
@@ -18359,21 +21555,595 @@ mod unread_preview_filter_tests {
         ];
         assert_eq!(count_unread_from_events(&ev, "@me:x", None), 2);
     }
+    fn with_ts(mut e: serde_json::Value, ts: u64) -> serde_json::Value {
+        e["origin_server_ts"] = json!(ts);
+        e
+    }
     #[test]
-    fn preview_skips_edit_to_previous_event() {
+    fn preview_edit_of_last_message_shows_edited_text() {
         let ev = vec![msg("$a", "@b:x", "m.text"), edit("$e", "@b:x", "$a", "new")];
-        assert_eq!(preview_event_from_delta(&ev).unwrap()["id"], "$a");
+        let p = preview_event_value(&preview_event_from_delta(&ev).unwrap());
+        assert_eq!(p["id"], "$a");
+        assert_eq!(p["sender_id"], "@b:x");
+        assert_eq!(p["body"], "new");
+    }
+    #[test]
+    fn preview_latest_edit_of_last_message_wins() {
+        let ev = vec![
+            with_ts(msg("$a", "@b:x", "m.text"), 1),
+            with_ts(edit("$e2", "@b:x", "$a", "second"), 3),
+            with_ts(edit("$e1", "@b:x", "$a", "first"), 2),
+        ];
+        let p = preview_event_from_delta(&ev).unwrap();
+        assert_eq!(p["id"], "$a");
+        assert_eq!(p["body"], "second");
+    }
+    #[test]
+    fn preview_edit_of_older_message_does_not_change_preview() {
+        let ev = vec![
+            msg("$a", "@b:x", "m.text"),
+            msg("$b", "@b:x", "m.text"),
+            edit("$e", "@b:x", "$a", "new"),
+        ];
+        let p = preview_event_from_delta(&ev).unwrap();
+        assert_eq!(p["id"], "$b");
+        assert_eq!(p["body"], "$b");
+    }
+    #[test]
+    fn preview_edit_from_another_sender_is_ignored() {
+        let ev = vec![msg("$a", "@b:x", "m.text"), edit("$e", "@c:x", "$a", "hijack")];
+        let p = preview_event_from_delta(&ev).unwrap();
+        assert_eq!(p["id"], "$a");
+        assert_eq!(p["body"], "$a");
+    }
+    #[test]
+    fn preview_reaction_after_edited_message_shows_edited_text() {
+        let ev = vec![
+            msg("$a", "@b:x", "m.text"),
+            edit("$e", "@b:x", "$a", "new"),
+            json!({"id": "$r", "sender_id": "@c:x", "event_type": "m.reaction",
+                   "content": {"m.relates_to": {"rel_type": "m.annotation", "event_id": "$a", "key": "x"}}}),
+        ];
+        let p = preview_event_from_delta(&ev).unwrap();
+        assert_eq!(p["id"], "$a");
+        assert_eq!(p["body"], "new");
     }
     #[test]
     fn preview_only_edit_uses_new_content_without_star() {
         let ev = vec![edit("$e", "@b:x", "$a", "new text")];
         let p = preview_event_from_delta(&ev).unwrap();
         assert_eq!(p["id"], "$e");
-        assert_eq!(preview_event_value(p)["body"], "new text");
+        assert_eq!(preview_event_value(&p)["body"], "new text");
     }
     #[test]
     fn preview_plain_message_unchanged() {
         let ev = vec![msg("$a", "@b:x", "m.text")];
-        assert_eq!(preview_event_value(preview_event_from_delta(&ev).unwrap())["body"], "$a");
+        assert_eq!(preview_event_value(&preview_event_from_delta(&ev).unwrap())["body"], "$a");
+    }
+}
+
+/// Typing users of one sync room update: the `m.typing` ephemeral event's
+/// `user_ids`, minus the own account (the UI never shows "you are typing").
+fn typing_user_ids_excluding_self(
+    ephemeral: impl IntoIterator<Item = serde_json::Value>,
+    own: Option<&str>,
+) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    for val in ephemeral {
+        if val.get("type").and_then(|t| t.as_str()) == Some("m.typing") {
+            if let Some(arr) = val.pointer("/content/user_ids").and_then(|v| v.as_array()) {
+                ids = arr.iter().filter_map(|u| u.as_str().map(String::from)).collect();
+            }
+        }
+    }
+    if let Some(me) = own {
+        ids.retain(|u| u != me);
+    }
+    ids
+}
+
+#[cfg(test)]
+mod typing_tests {
+    use super::typing_user_ids_excluding_self;
+    #[test]
+    fn drops_own_user_keeps_others() {
+        let ev = serde_json::json!({"type":"m.typing","content":{"user_ids":["@me:x","@a:x","@b:x"]}});
+        assert_eq!(typing_user_ids_excluding_self(vec![ev], Some("@me:x")), vec!["@a:x", "@b:x"]);
+    }
+    #[test]
+    fn ignores_other_event_types() {
+        let ev = serde_json::json!({"type":"m.receipt","content":{"user_ids":["@a:x"]}});
+        assert!(typing_user_ids_excluding_self(vec![ev], None).is_empty());
+    }
+}
+
+
+#[cfg(test)]
+mod member_name_tests {
+    use super::disambiguate_member_names;
+
+    fn m(id: &str, n: Option<&str>, amb: bool) -> (String, Option<String>, bool) {
+        (id.to_owned(), n.map(str::to_owned), amb)
+    }
+
+    #[test]
+    fn spec_rule() {
+        let got = disambiguate_member_names(&[
+            m("@alice:example.org", Some("Alice"), false),
+            m("@mallory:example.org", Some("Alice"), false),
+            m("@bob:example.org", Some("Bob"), false),
+            m("@eve:example.org", Some("@bob:example.org"), false),
+            m("@carol:example.org", None, false),
+            m("@dan:example.org", Some(""), false),
+            m("@sdk:example.org", Some("Sam"), true),
+        ]);
+        assert_eq!(got[0].as_deref(), Some("Alice (@alice:example.org)"));
+        assert_eq!(got[1].as_deref(), Some("Alice (@mallory:example.org)"));
+        assert_eq!(got[2].as_deref(), Some("Bob"));
+        assert_eq!(got[3].as_deref(), Some("@bob:example.org (@eve:example.org)"));
+        assert_eq!(got[4], None);
+        assert_eq!(got[5], None);
+        assert_eq!(got[6].as_deref(), Some("Sam (@sdk:example.org)"));
+    }
+}
+
+#[cfg(test)]
+mod resolve_homeserver_tests {
+    use super::{errcode_kind, resolve_homeserver};
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    type Router = Arc<dyn Fn(&str) -> (u16, String) + Send + Sync>;
+
+    /// A local HTTP server answering every request through `route(path)`.
+    async fn serve(route: Router) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                let route = route.clone();
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let mut got = String::new();
+                    while !got.contains("\r\n\r\n") {
+                        match sock.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => got.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    }
+                    let path = got.split_whitespace().nth(1).unwrap_or("/").to_string();
+                    let (code, body) = route(&path);
+                    let resp = format!(
+                        "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    const VERSIONS: &str = r#"{"versions":["v1.1"]}"#;
+
+    /// A server whose well-known names `target` and which itself serves the API.
+    async fn typed_server(target: String, versions_code: u16) -> String {
+        serve(Arc::new(move |p: &str| {
+            if p.starts_with("/.well-known/matrix/client") {
+                (200, format!(r#"{{"m.homeserver":{{"base_url":"{target}"}}}}"#))
+            } else if p.contains("/_matrix/client/versions") {
+                (versions_code, if versions_code == 200 { VERSIONS.into() } else { "{}".into() })
+            } else {
+                (404, "{}".into())
+            }
+        }))
+        .await
+    }
+
+    async fn forbidden_server() -> String {
+        serve(Arc::new(|_: &str| (403, r#"{"errcode":"M_FORBIDDEN","error":"no"}"#.into()))).await
+    }
+
+    #[tokio::test]
+    async fn typed_url_is_used_when_well_known_points_at_a_403_address() {
+        let dead = forbidden_server().await;
+        let typed = typed_server(dead.clone(), 200).await;
+        let got = resolve_homeserver(&typed).await.expect("typed URL answers /versions");
+        assert_eq!(got.trim_end_matches('/'), typed, "must keep the typed URL, not {dead}");
+    }
+
+    #[tokio::test]
+    async fn both_failing_names_the_pointed_to_address_and_the_status() {
+        let dead = forbidden_server().await;
+        let typed = typed_server(dead.clone(), 403).await;
+        let err = resolve_homeserver(&typed).await.expect_err("nothing answers");
+        assert!(err.contains(&format!("The server pointed to {dead}")), "{err}");
+        assert!(err.contains("HTTP 403"), "{err}");
+        assert_eq!(errcode_kind(&err), Some("discovered_homeserver_failed"));
+    }
+
+    #[tokio::test]
+    async fn http_5xx_text_is_classified_as_server_error() {
+        use super::auth_error_kind;
+        let m = "the server returned an error: [502] <non-json bytes>";
+        assert_eq!(errcode_kind(m), Some("server_error"));
+        assert_eq!(auth_error_kind(m), Some("server_error"));
+        assert_eq!(errcode_kind("the server returned an error: [404] x"), None);
+        assert_eq!(auth_error_kind("M_FORBIDDEN: Wrong password"), Some("wrong_password"));
+    }
+
+    #[tokio::test]
+    async fn a_working_well_known_target_is_still_followed() {
+        let good = serve(Arc::new(|p: &str| {
+            if p.contains("/_matrix/client/versions") { (200, VERSIONS.into()) } else { (404, "{}".into()) }
+        }))
+        .await;
+        let typed = typed_server(good.clone(), 200).await;
+        let got = resolve_homeserver(&typed).await.expect("resolves");
+        assert_eq!(got.trim_end_matches('/'), good);
+    }
+}
+
+#[cfg(test)]
+mod session_file_write_tests {
+    use super::*;
+
+    fn sample() -> MatrixSession {
+        MatrixSession {
+            meta: matrix_sdk::SessionMeta {
+                user_id: matrix_sdk::ruma::user_id!("@u:example.org").to_owned(),
+                device_id: "DEV".into(),
+            },
+            tokens: matrix_sdk::SessionTokens {
+                access_token: "tok-a".to_owned(),
+                refresh_token: Some("tok-r".to_owned()),
+            },
+        }
+    }
+
+    fn tmp_dir(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("bc_sessw_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_save_that_fails_keeps_the_previous_session_readable() {
+        let d = tmp_dir("keep");
+        let p = d.to_str().unwrap();
+        save_session(p, "https://hs.example", &sample(), None);
+        assert!(load_session(p, None).is_some(), "first save must load");
+        // Block the temp file's name: the new write cannot even start.
+        std::fs::create_dir(d.join("session.json.tmp")).unwrap();
+        let mut newer = sample();
+        newer.tokens.access_token = "tok-new".into();
+        save_session(p, "https://hs.example", &newer, None);
+        let kept = load_session(p, None).expect("previous session must survive a failed save");
+        assert_eq!(kept.session.tokens.access_token, "tok-a");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_successful_save_replaces_the_file_and_leaves_no_temp() {
+        let d = tmp_dir("ok");
+        let p = d.to_str().unwrap();
+        save_session(p, "https://hs.example", &sample(), None);
+        let mut newer = sample();
+        newer.tokens.access_token = "tok-new".into();
+        save_session(p, "https://hs.example", &newer, None);
+        assert_eq!(load_session(p, None).unwrap().session.tokens.access_token, "tok-new");
+        assert!(!d.join("session.json.tmp").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_with_its_reason() {
+        let d = tmp_dir("err");
+        std::fs::create_dir(d.join("session.json.tmp")).unwrap();
+        let r = try_save_session(&d.join("session.json"), "https://hs.example", &sample(), None);
+        assert!(r.is_err(), "blocked temp file must be an error, not silence");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+/// Joining a room through the homeserver names the servers to ask
+/// (`server_name` query parameters of `POST /join/{roomIdOrAlias}`), and the
+/// space hierarchy hands those names over per child. A hand-rolled raw-TCP
+/// homeserver (the technique of `make_client_tests::serve_forever`) records the
+/// request line of every call.
+#[cfg(test)]
+mod join_via_tests {
+    use super::*;
+    use serde_json::json;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    async fn serve(listener: TcpListener, request_lines: Arc<Mutex<Vec<String>>>) {
+        loop {
+            let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            let request_lines = request_lines.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 8192];
+                let mut pending = String::new();
+                loop {
+                    let header_end = loop {
+                        if let Some(i) = pending.find("\r\n\r\n") { break i + 4; }
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    };
+                    let head = pending[..header_end].to_string();
+                    let len: usize = head.lines()
+                        .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                        .and_then(|v| v.parse().ok()).unwrap_or(0);
+                    while pending.len() < header_end + len {
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    }
+                    pending.drain(..header_end + len);
+                    let line = head.lines().next().unwrap_or("").to_string();
+                    request_lines.lock().unwrap().push(line.clone());
+                    let body = if line.contains("/join/") {
+                        "{\"room_id\":\"!child:far.example\"}"
+                    } else {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}"
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+                        body.len(), body);
+                    if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    async fn logged_in_client(hs: &str) -> Client {
+        let client = Client::builder().homeserver_url(hs).build().await.expect("client builds offline");
+        client.restore_session(MatrixSession {
+            meta: matrix_sdk::SessionMeta {
+                user_id: UserId::parse("@joiner:near.example").unwrap(),
+                device_id: "JOINDEV".into(),
+            },
+            tokens: matrix_sdk::SessionTokens { access_token: "tok_join".to_owned(), refresh_token: None },
+        }).await.expect("restore_session");
+        client
+    }
+
+    // Matrix spec, "Joining rooms": a room the homeserver does not know is
+    // joined over federation only when the request carries `server_name`.
+    #[tokio::test]
+    async fn join_request_carries_every_via_as_server_name() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let hs = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let server = tokio::spawn(serve(listener, seen.clone()));
+        let client = logged_in_client(&hs).await;
+        let via = vec!["far.example".to_string(), "other.example:8448".to_string(), "not a server".to_string()];
+        let out = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            join_with_via(&client, "!child:far.example", &via),
+        ).await.unwrap_or_else(|_| panic!("join hung; requests seen: {:?}", seen.lock().unwrap()));
+        server.abort();
+        assert!(out.is_ok(), "join failed: {:?}", out.err());
+        let lines = seen.lock().unwrap();
+        let join = lines.iter().find(|l| l.contains("/join/")).expect("a /join request was made");
+        assert!(join.starts_with("POST "), "{join}");
+        assert!(join.contains("server_name=far.example"), "{join}");
+        assert!(join.contains("server_name=other.example:8448") || join.contains("server_name=other.example%3A8448"), "{join}");
+        assert!(!join.contains("not%20a%20server") && !join.contains("not a server"), "invalid via must be dropped: {join}");
+    }
+
+    #[tokio::test]
+    async fn join_without_via_sends_no_server_name() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let hs = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let server = tokio::spawn(serve(listener, seen.clone()));
+        let client = logged_in_client(&hs).await;
+        let out = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            join_with_via(&client, "!child:far.example", &[]),
+        ).await.expect("join must not hang");
+        server.abort();
+        assert!(out.is_ok(), "join failed: {:?}", out.err());
+        let lines = seen.lock().unwrap();
+        let join = lines.iter().find(|l| l.contains("/join/")).expect("a /join request was made");
+        assert!(!join.contains("server_name"), "{join}");
+    }
+
+    #[test]
+    fn hierarchy_gives_each_child_the_via_of_its_parents_space_child_event() {
+        let rooms: Vec<ruma::api::client::space::SpaceHierarchyRoomsChunk> = serde_json::from_value(json!([
+            {"room_id": "!space:near.example", "num_joined_members": 1, "world_readable": false,
+             "guest_can_join": false, "room_type": "m.space", "children_state": [
+                {"type": "m.space.child", "state_key": "!far:far.example", "sender": "@a:s",
+                 "origin_server_ts": 1, "content": {"via": ["far.example", "mirror.example"]}},
+                {"type": "m.space.child", "state_key": "!bare:near.example", "sender": "@a:s",
+                 "origin_server_ts": 1, "content": {}}]},
+            {"room_id": "!far:far.example", "num_joined_members": 2, "world_readable": false,
+             "guest_can_join": false, "children_state": []},
+            {"room_id": "!bare:near.example", "num_joined_members": 2, "world_readable": false,
+             "guest_can_join": false, "children_state": []}
+        ])).unwrap();
+        let out = hierarchy_to_json(&rooms, None, |_| false);
+        let r = out["rooms"].as_array().unwrap();
+        assert_eq!(r[0]["via"], json!([]));
+        assert_eq!(r[1]["via"], json!(["far.example", "mirror.example"]));
+        assert_eq!(r[2]["via"], json!([]));
+    }
+}
+
+/// The first sync round must reach the poll slot without waiting for the
+/// outgoing E2EE requests (keys upload, keys query). Own mock server on
+/// 127.0.0.1: /sync answers at once with one invited room, /keys/upload and
+/// /keys/query are held until the test releases them. The assertion is an
+/// ordering, not a number of seconds: the payload must be published while the
+/// crypto responses are still held, so a loaded host cannot make it flaky.
+#[cfg(test)]
+mod first_sync_publish_tests {
+    use super::*;
+    use std::ffi::CStr;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+    use matrix_sdk::{SessionMeta, SessionTokens};
+
+    /// Upper bound of a hold, only so a failing run cannot hang the mock.
+    const HOLD_CAP: Duration = Duration::from_secs(40);
+    /// How long the test waits for the payload while the crypto responses are held.
+    const PAYLOAD_WAIT: Duration = Duration::from_secs(25);
+    const INVITED: &str = "!invited:localhost";
+
+    type Seen = Arc<Mutex<Vec<(Instant, String)>>>;
+
+    fn sync_body(n: u64) -> String {
+        if n > 1 {
+            return format!("{{\"next_batch\":\"s{n}\"}}");
+        }
+        serde_json::json!({
+            "next_batch": "s1",
+            "rooms": { "invite": { INVITED: { "invite_state": { "events": [
+                { "type": "m.room.name", "state_key": "", "sender": "@bob:localhost",
+                  "content": { "name": "Invited room" } },
+                { "type": "m.room.member", "state_key": "@alice:localhost", "sender": "@bob:localhost",
+                  "content": { "membership": "invite" } }
+            ] } } } }
+        }).to_string()
+    }
+
+    async fn hold(released: &std::sync::atomic::AtomicBool) {
+        let until = Instant::now() + HOLD_CAP;
+        while !released.load(std::sync::atomic::Ordering::SeqCst) && Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    async fn serve(listener: TcpListener, seen: Seen, released: Arc<std::sync::atomic::AtomicBool>) {
+        let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        loop {
+            let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            let seen = seen.clone();
+            let counter = counter.clone();
+            let released = released.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 8192];
+                let mut pending: Vec<u8> = Vec::new();
+                loop {
+                    let header_end = loop {
+                        if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.extend_from_slice(&buf[..n]),
+                        }
+                    };
+                    let headers = String::from_utf8_lossy(&pending[..header_end]).to_string();
+                    let clen: usize = headers.lines().find_map(|l| {
+                        l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned())
+                    }).and_then(|v| v.parse().ok()).unwrap_or(0);
+                    while pending.len() < header_end + clen {
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.extend_from_slice(&buf[..n]),
+                        }
+                    }
+                    pending.drain(..header_end + clen);
+                    let path = headers.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("").to_string();
+                    seen.lock().unwrap().push((Instant::now(), path.clone()));
+                    let mut status = "200 OK";
+                    let body: String = if path.contains("/sync") {
+                        sync_body(counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1)
+                    } else if path.contains("/keys/upload") {
+                        hold(&released).await;
+                        "{\"one_time_key_counts\":{\"signed_curve25519\":50}}".into()
+                    } else if path.contains("/keys/query") {
+                        hold(&released).await;
+                        "{\"device_keys\":{}}".into()
+                    } else if path.contains("/versions") {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".into()
+                    } else {
+                        status = "404 Not Found";
+                        "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"not found\"}".into()
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{body}",
+                        body.len());
+                    if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn first_round_is_published_without_waiting_for_crypto_requests() {
+        init_logging();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let hs_url = format!("http://{}", listener.local_addr().unwrap());
+        let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+        let released = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let server = tokio::spawn(serve(listener, seen.clone(), released.clone()));
+        let store = std::env::temp_dir().join(format!("bc_first_sync_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&store);
+        std::fs::create_dir_all(&store).unwrap();
+        let store = store.to_str().unwrap().to_owned();
+        let session = MatrixSession {
+            meta: SessionMeta { user_id: UserId::parse("@alice:localhost").unwrap(), device_id: "FIRSTSYNC".into() },
+            tokens: SessionTokens { access_token: "tok_first_sync".to_owned(), refresh_token: None },
+        };
+        save_session(&store, &hs_url, &session, None);
+        let store_c = store.clone();
+        let h = tokio::task::spawn_blocking(move || {
+            let db_c = CString::new(store_c.as_str()).unwrap();
+            barechat_init(db_c.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(h != 0, "barechat_init must succeed");
+
+        let t0 = Instant::now();
+        let rc = tokio::task::spawn_blocking(move || barechat_sync_start(h as *mut BareChatClient, std::ptr::null()))
+            .await.unwrap();
+        assert_eq!(rc, 0);
+        let mut published: Option<String> = None;
+        while t0.elapsed() < PAYLOAD_WAIT {
+            let s = tokio::task::spawn_blocking(move || unsafe {
+                let p = barechat_sync_poll(h as *mut BareChatClient);
+                let s = CStr::from_ptr(p).to_string_lossy().to_string();
+                barechat_free_string(p);
+                s
+            }).await.unwrap();
+            if !s.is_empty() && s != "{}" { published = Some(s); break; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let waited = t0.elapsed();
+        // Ordering evidence: nothing has released the crypto responses yet.
+        let payload_while_held = !released.load(std::sync::atomic::Ordering::SeqCst);
+        let sync_at = seen.lock().unwrap().iter().find(|(_, p)| p.contains("/sync")).map(|(at, _)| at.duration_since(t0));
+        eprintln!("[first-sync] /sync request at {sync_at:?}, payload at {waited:?}");
+        released.store(true, std::sync::atomic::Ordering::SeqCst);
+        // The crypto requests must still go out, only beside the round.
+        let upload_deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < upload_deadline
+            && !seen.lock().unwrap().iter().any(|(_, p)| p.contains("/keys/upload"))
+        {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let crypto_seen = seen.lock().unwrap().iter().any(|(_, p)| p.contains("/keys/upload"));
+        let _ = tokio::task::spawn_blocking(move || barechat_destroy(h as *mut BareChatClient)).await;
+        server.abort();
+        let _ = std::fs::remove_dir_all(&store);
+
+        let payload = published.unwrap_or_else(|| panic!(
+            "no payload within {PAYLOAD_WAIT:?} while /keys/upload and /keys/query are held \
+             (/sync request at {sync_at:?}); the first sync is held behind crypto requests"));
+        assert!(payload.contains(INVITED), "payload lacks the invited room: {payload}");
+        assert!(payload_while_held, "payload only after the crypto responses were released");
+        assert!(crypto_seen, "keys/upload was never sent: E2EE keys must still go out");
+        eprintln!("[first-sync] payload published after {waited:?}");
     }
 }

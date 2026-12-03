@@ -19,6 +19,7 @@
 /// END_BC_LONG_PRESS
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +31,7 @@ import 'package:flutter/services.dart';
 /// utility copy-to-clipboard long-presses in message_bubble.dart) that
 /// can't use [BCLongPress] directly.
 void bcHapticFeedback() {
-  if (AppState().boolOf('hapticFeedback')) {
+  if (AppState().boolOf(SettingKeys.hapticFeedback)) {
     HapticFeedback.mediumImpact();
   }
 }

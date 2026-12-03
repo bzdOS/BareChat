@@ -7,6 +7,8 @@
 /// state events, via barechat_get_space_children etc — REQ-ROOM-002/004/007/
 /// 008/009/013).
 // END_SPACE_BROWSER
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'dart:convert';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -33,6 +35,11 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
   final BareChatBackend _backend = BareChatBackend();
   List<BCSpaceChild> _children = [];
   final Map<String, String> _roomNames = {};
+
+  /// The server's hierarchy entries for this space's rooms (name, topic,
+  /// member count of rooms the user has not joined, which the local store
+  /// knows nothing about). Empty when the server call failed.
+  final Map<String, BCHierarchyRoom> _hierarchy = {};
   bool _loading = true;
   String? _error;
   bool _collapsedJoined = false;
@@ -66,8 +73,27 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
       _error = null;
     });
     try {
-      final children = await _backend.getSpaceChildren(widget.spaceId);
-      final members = await _backend.getMembers(widget.spaceId);
+      var children = await _backend.getSpaceChildren(widget.spaceId);
+      final space = await _backend.getRoom(widget.spaceId);
+      // Best-effort: the server's view of the hierarchy lists children the
+      // user has not joined together with their name, topic and member count.
+      final hierarchy = <String, BCHierarchyRoom>{};
+      try {
+        final page = await _backend.getSpaceHierarchy(widget.spaceId);
+        for (final r in page.rooms) {
+          hierarchy[r.roomId] = r;
+        }
+        final known = children.map((c) => c.roomId).toSet();
+        final extra = hierarchy[widget.spaceId]?.children ?? const <String>[];
+        children = [
+          ...children,
+          for (final id in extra)
+            if (known.add(id))
+              BCSpaceChild(roomId: id, via: hierarchy[id]?.via ?? const []),
+        ];
+      } catch (_) {
+        // The old name lookup below still covers what it covered before.
+      }
       final unjoined = children
           .map((c) => c.roomId)
           .where((id) => !_backend.rooms.any((r) => r.id == id))
@@ -75,6 +101,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
       // Best-effort: resolve names for rooms we haven't joined (FC #1808).
       final names = <String, String>{};
       for (final id in unjoined.take(20)) {
+        if (hierarchy[id]?.name?.isNotEmpty ?? false) continue;
         try {
           final name = await _backend.getStateEvent(id, 'm.room.name');
           if (name != null && name.isNotEmpty) {
@@ -97,7 +124,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
       setState(() {
         _children = children;
         _roomNames.addAll(names);
-        _canManage = SpaceUseCase.canManage(members, _backend.userId);
+        _hierarchy
+          ..clear()
+          ..addAll(hierarchy);
+        _canManage = SpaceUseCase.canManage(space);
         _loading = false;
       });
     } catch (e) {
@@ -107,6 +137,35 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
         _error = e.toString();
       });
     }
+  }
+
+  /// The name to show for a child the user has not joined: the server's
+  /// hierarchy name, else the resolved state name, else the room id.
+  String _unjoinedName(String id) {
+    final h = _hierarchy[id]?.name;
+    if (h != null && h.isNotEmpty) return h;
+    return _roomNames[id] ?? id;
+  }
+
+  /// The row's second line: the topic and joined-member count the hierarchy
+  /// gave, else [fallback].
+  String _unjoinedSubtitle(String id, String fallback) {
+    final h = _hierarchy[id];
+    if (h == null) return fallback;
+    final topic = (h.topic ?? '').trim();
+    final members = '${h.numJoinedMembers}';
+    return topic.isEmpty ? '$members · $fallback' : '$members · $topic';
+  }
+
+  /// The server names to join [id] through: the hierarchy entry's, else the
+  /// `m.space.child` event's own.
+  List<String> _viaFor(String id) {
+    final fromHierarchy = _hierarchy[id]?.via ?? const <String>[];
+    if (fromHierarchy.isNotEmpty) return fromHierarchy;
+    for (final c in _children) {
+      if (c.roomId == id) return c.via;
+    }
+    return const [];
   }
 
   Future<void> _joinAll() async {
@@ -128,7 +187,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
     var failedCount = 0;
     for (final id in unjoined) {
       try {
-        await _backend.joinRoom(id);
+        await _backend.joinRoom(id, via: _viaFor(id));
       } catch (e) {
         failedCount++;
         debugPrint('BCSpaceBrowser: joinAll failed to join room $id: $e');
@@ -259,9 +318,15 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
   /// state-event write with a permission error regardless).
   Future<void> _createRoomInSpace() async {
     final result =
-        await showDialog<({String name, String topic, List<String> invites})>(
+        await showDialog<
+          ({String name, String topic, List<String> invites, bool encrypt})
+        >(
           context: context,
-          builder: (ctx) => const BCCreateRoomDialog(),
+          builder: (ctx) => BCCreateRoomDialog(
+            initialEncrypt: AppState().boolOf(
+              SettingKeys.encryptNewRoomsByDefault,
+            ),
+          ),
         );
     if (result == null) return;
     try {
@@ -269,6 +334,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
         name: result.name,
         topic: result.topic.isNotEmpty ? result.topic : null,
         inviteUserIds: result.invites.isNotEmpty ? result.invites : null,
+        encrypt: result.encrypt,
       );
       if (roomId == null) return;
       await _backend.addSpaceChild(widget.spaceId, roomId);
@@ -352,7 +418,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
         .where((id) => !rooms.any((r) => r.id == id))
         .where((id) {
           if (query.isEmpty) return true;
-          return (_roomNames[id] ?? id).toLowerCase().contains(query);
+          return _unjoinedName(id).toLowerCase().contains(query);
         })
         .toList();
     final noMatch =
@@ -746,7 +812,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      _roomNames[id] ?? id,
+                                      _unjoinedName(id),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -765,7 +831,9 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                 ],
                               ),
                               subtitle: Text(
-                                l10n.joinToChat,
+                                _unjoinedSubtitle(id, l10n.joinToChat),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: theme.colorScheme.onSurfaceVariant,
@@ -783,7 +851,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                           size: 18,
                                         ),
                                         onPressed: () =>
-                                            _removeChild(child, _roomNames[id]),
+                                            _removeChild(child, _unjoinedName(id)),
                                       ),
                                     ),
                                   IconButton(
@@ -791,7 +859,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                     tooltip: l10n.join,
                                     onPressed: () async {
                                       try {
-                                        await _backend.joinRoom(id);
+                                        await _backend.joinRoom(
+                                          id,
+                                          via: _viaFor(id),
+                                        );
                                         if (mounted) {
                                           ScaffoldMessenger.of(
                                             this.context,

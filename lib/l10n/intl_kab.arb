@@ -1,69 +1,21 @@
 {
     "@@locale": "kab",
-    "repeatPassword": "Ales awal uffir",
-    "notAnImage": "Mačči d afaylu n tugna.",
     "remove": "Kkes",
     "@remove": {
         "type": "String",
         "placeholders": {}
     },
-    "importNow": "Kter tura",
-    "importEmojis": "Kter imujiten",
-    "importFromZipFile": "Kter seg ufaylu .zip",
-    "exportEmotePack": "Sifeḍ akemmus n Izamulen uḥulfu am .zip",
     "replace": "Semselsi",
     "about": "Ɣef",
-    "aboutHomeserver": "Ɣef {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "accept": "Qbel",
     "@accept": {
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} yeqbel tinubga",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Amiḍan",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} irmed awgur seg yixef ɣer yixef",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Rnu imayl",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "confirmMatrixId": "Ttxil-ik·im, sentem asulay-ik·im n Matriks akken ad tekkseḍ amiḍan-ik·im.",
-    "supposedMxid": "A win yufan, ad yili d {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
     },
     "addToSpace": "Rnu ɣer tallunt",
     "admin": "Anedbal",
@@ -81,34 +33,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_roomupgrade": "Sali aswir n txxamt-agi ɣer lqem n texxamt i d-yettunefken",
-    "answeredTheCall": "{senderName} yerra-d i usiwel",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Yal yiwen yezmer ad yettekki",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Asekkeṛ n usnas",
     "@appLock": {
         "type": "String",
         "placeholders": {}
     },
-    "appLockDescription": "Sekkeṛ asnas ticki ur tseqdaceḍ ara s tengalt n pin",
     "archive": "Aɣbaṛ",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Iseqdacen inebgiwen ttusirgen ad ttekkin",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -122,44 +53,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Iwakken ad teszmeleḍ amdan-nniḍen, ttxil-k·m sekcem tafyirt-ik·im n uḥraz s wudem aɣelsan neɣ tasarut n tririt.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Qbel asuter-agi n usenqed seg {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Gdel seg adiwenni",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Yettwagdel",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} yegdel {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Sewḥel ibenk",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -173,52 +68,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "cantOpenUri": "Ur yezmir ara ad yeldi URl {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changeDeviceName": "Snifel isem n yibenk",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} yesnifel avaṭar n udiwenni",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatDescription": "{username} yesnifel aglam n udiwenni",
-    "changedTheChatName": "{username} yesnifel isem n udiwenni",
-    "changedTheChatPermissions": "{username} yesnifel tisirag n udiwenni",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} yesnifel tisirag n udiwenni ɣer: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
     "chat": "Adiwenni",
     "@chat": {
         "type": "String",
@@ -229,133 +78,28 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Ifatusen n udiwenni",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Idiwenniyen",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Fren awal uffir iǧehden",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Sfeḍ aɣbaṛ",
     "close": "Mdel",
     "@close": {
         "type": "String",
         "placeholders": {}
-    },
-    "commandHint_markasdm": "Creḍ d akken taxxamt n yizen usrid i Usulay Matriks i d-yettunefken",
-    "commandHint_markasgroup": "Creḍ am ugraw",
-    "commandHint_ban": "Gdel aseqdac i d-ittunefken seg texxamt-agi",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Sfeḍ tazarkatut",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_create": "Snulfu-d agraw n udiwenni ilem\nSeqdec -- war awgur i tukksa n uwgur",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_discardsession": "Kkes tiɣimit",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "Senker adiwenni usrid\nSeqdec --war awgur i tukksa n uwgur",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_html": "Azen aḍris s umasal HTML",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Snubg aseqdac i d-ittunefken ɣer texxamt-agi",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Ddu ɣer texxamt i d-ittunefken",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Kkes aseqdac i d-ittunefken seg texxamt-agi",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "commandHint_leave": "Ffeɣ seg texxamt-a",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_me": "Glem-d iman-ik·im",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Sbadu tawlaft-ik·im i texxamt-a (s mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "Sbadu isem n uskan i texxamt-agi",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_op": "Sbadu aswir n tnezmert n useqdac i d-ittunefken (amezwer: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
     "createNewSpace": "Tallunt tamaynut",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "currentlyActive": "Yermed akka tura",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Ubrik",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{timeOfDay}, {date}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Ayagi ad yekkes armed i umiḍan-ik·im n useqdac. Aya ur yezmir ara ad yettwasefsex. Tetḥeqqeḍ s tidet?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Aswir n turagt amezwer i yiseqdacen imaynuten",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -379,32 +123,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Idiwenniyen Usriden",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Isem n uskan yettusnifel",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Sider afaylu",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "Ẓreg",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "Ẓreg iqeddacen yettusweḥlen",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatPermissions": "Isirigen n Udiwenni",
     "encrypted": "Yettwawgelhen",
     "@encrypted": {
         "type": "String",
@@ -414,34 +137,6 @@
     "@encryption": {
         "type": "String",
         "placeholders": {}
-    },
-    "encryptionNotEnabled": "Awgur ur yettwarmed ara",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} ifukk asiwel",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Sekcem tansa n yimayl",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Tuccḍa deg wawway n yideg: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "fontSize": "Tiddi n tsefsit",
     "@fontSize": {
@@ -453,25 +148,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Seg unekcam-is",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Seg tinubga",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Agraw",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDescription": "Aglam n udiwenni",
-    "chatDescriptionHasBeenChanged": "Aglam n udiwenni yettwabeddel",
-    "groupIsPublic": "Agraw d azayez",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -480,54 +158,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "groupWith": "Agraw s {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "tryAgain": "Ɛreḍ tikkelt-nniḍen",
-    "invalidServerName": "Isem n uqeddac d armeɣtu",
     "invited": "Yettwaɛreḍ",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "redactMessageDescription": "Izen ad yettwakkesn i imttekkiyen merra deg udiwenni-agi. Ur tezmireḍ ara ad tesfesxeḍ.",
-    "optionalRedactReason": "(Afrayan) Sebba n tukksa n izen-agi…",
-    "invitedUser": "📩 {username} yenced {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Iseqdacen kan yettwaɛerḍen",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "isTyping": "la yettaru…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋{username} yekcem ɣer udiwenni",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Tekki deg texxamt",
     "@joinRoom": {
@@ -546,39 +180,8 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} yessuffeɣ-d udiɣ igdel {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Suffeɣ seg udiwenni",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Yermed i tikkelt taneggarut: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Eǧǧ",
     "@leave": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "leftTheChat": "Ffeɣ seg udiwenni",
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -587,59 +190,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "loadCountMoreParticipants": "Sali-d ugar n {count} yimttekkiyen",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "dehydrate": "Sifeḍ tiɣimit akked usfaḍ n yibenk",
-    "dehydrateWarning": "Tigawt-agi ur tezmir ara ad tettwasefsex. Tḥeqqeq belli tesseklaseḍ afaylu n weḥraz.",
     "hydrate": "Err-d seg ufaylu n weḥraz",
-    "loadingPleaseWait": "Asali... Ttxil-k·m arǧu.",
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Yettwanɣel ɣer tecfawit",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Nɣel",
     "@copy": {
         "type": "String",
         "placeholders": {}
     },
-    "copyToClipboard": "Nɣel ɣer tecfawit",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Ur izmer ara tukksa n uwgelhen n yizen: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "checkList": "Senqed tabdart",
     "countParticipants": "{count} imttekkiyen",
     "@countParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "countInvited": "{count} yettwaɛerḍen",
-    "@countInvited": {
         "type": "String",
         "placeholders": {
             "count": {
@@ -652,64 +210,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username} yesnulfa-d adiwenni",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "createGroup": "Snulfu-d agraw",
-    "editDisplayname": "Ẓreg isem n ubeqqeḍ",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Ẓreg avaṭar n texxamt",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Azamul uḥulfu yella yakan!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Tangalt tawezlant n uzamul uḥulfu d tarmeɣtut!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteKeyboardNoRecents": "Izamulen uḥulfu yettwasqedcen melmi kan ad banen dagi…",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "globalChatId": "Asulay n udiwenni amatu",
-    "accessAndVisibility": "Addaf d twalit",
-    "accessAndVisibilityDescription": "Anwa i yesɛan turagt ad yernu ɣer udiwenni-agi u amek adiwenni yezmer ad yettwaf.",
     "calls": "Isawalen",
-    "customEmojisAndStickers": "Imujiten yugnen akked tcṛeṭ n tesfift",
-    "customEmojisAndStickersBody": "Rnu neɣ bḍu imujiten yugnen neɣ tcṛeṭ n tesfift i zemren ad ttwasqedcen deg yal adiwenni.",
-    "emptyChat": "Adiwenni d ilem",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Sermed akemmus n uzamul uḥulfu s wudem amatu",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "Rmed awgur",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Ur tettizmireḍ ara ad tessenseḍ awgur syagi ɣer zdat. Tetḥeqqeḍ s tidet?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -717,15 +220,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "Anekcam ɣer {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Tuffɣa",
     "@logout": {
@@ -742,27 +236,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "messagesStyle": "Iznan:",
-    "muteChat": "Sgugem adiwenni",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Adiwenni Amaynut",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Izen amaynut deg BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Asuter amaynut n uselken!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "Uḍfir",
     "@next": {
         "type": "String",
@@ -773,70 +246,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Ulac tuqqna ɣer uqeddac",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Tzemreḍ kan ad tesremdeḍ awgur akken kan ara tuɣal taxxamt s war anekcum azayez.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Ulac izamulen uḥulfu yettwafen. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} ur yelli d aqeddac matriks, seqdec axir {server2} ?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "shareInviteLink": "Bḍu aseɣwen n tinubga",
-    "noPasswordRecoveryDescription": "Mazal ur terniḍ ara tarrayt akken ad terreḍ awal uffir-ik·im.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Ulac tasiregt",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Ulac taxxamt i yettwafen…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Ilɣa",
     "@notifications": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "numUsersTyping": "{count} n iseqdacen la yettarun…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "obtainingLocation": "Aguccel n wadig…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Ẓreg tizeẓla n taxxamt",
-    "@editRoomAliases": {
         "type": "String",
         "placeholders": {}
     },
@@ -851,95 +262,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "tafyirt n uɛeddi neɣ tasarut n tririt",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Awal uffir",
     "@password": {
         "type": "String",
         "placeholders": {}
-    },
-    "passwordForgotten": "Awal uffir yettwattun",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Awal uffir yettusnifel",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecoverySettings": "Iɣewwaṛen n tririt n wawal uffir",
-    "passwordRecovery": "Tiririt n wawal uffir",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Ttxil-k·m fren tangalt n uɛeddi",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Ma ulac aɣilif, sit ɣef useɣwen yellan deg imayl sakin kemmel.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} akked {count} nniḍen la ad ttarun…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} akked {username2} la ad ttarun…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} la yettaru…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪{username} yeffeɣ seg udiwenni",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} yuzen-d tadyant {type}",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "unverified": "Ur yettwaselken ara",
     "verified": "Yettwaselken",
@@ -952,33 +278,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "Yedda uselken-ik·im akken iwata!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Aselken n imiḍanen nniḍen",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "Asiwel s tvidyut",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Tawalit n uzray n udiwenni",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Yettban i yimttekkiyen meṛṛa",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Yettban i yal yiwen",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -987,53 +288,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Araǧu n uneblag ad yeqbel asuter…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Araǧu n uneblag ad yeqbel imujit…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Araǧu n uneblag ad yeqbel uṭṭunen…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Ɣur-k·m!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Nuzen-ak-d imayl",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Anwa i izemren ad yexdem anta tigawt",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Anwa i izemren ad yernu ɣer ugraw-agi",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Ayɣer tebɣiḍ ad temleḍ aya?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "S tansiwin-agi i tzemreḍ ad terreḍ awal uffir-ik·im.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Aru izen…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1047,544 +303,61 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Ur mazal ara tettekkaḍ deg udiwenni-a",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Tettwagedleḍ seg udiwenni-agi",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Tasarut-ik·im tazayezt",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messageInfo": "Talɣut n yizen",
     "time": "Akud",
     "sender": "Amazan",
-    "openGallery": "Ldi timidelt",
     "removeFromSpace": "Kkes seg tallunt",
     "markAsRead": "Creḍ amzun yettwaɣṛa",
-    "reportUser": "Cetki aseqdac",
-    "reactedWith": "{sender} err-d s {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "Senteḍ ɣer texxamt",
-    "confirmEventUnpin": "Tebɣiḍ ad tekkseḍ s wudem imezgi asenṭed n tadyant-nni?",
     "emojis": "Imujiten",
-    "placeCall": "Sɛeddi Asiwel",
     "voiceCall": "Asiwel n taɣect",
-    "removeAllOtherDevices": "Kkes akk ibenkan-nniḍen",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Kkes agdal seg udiwenni",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Kkes avaṭar-ik·im",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Semselsi taxxamt s lqem amaynut",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reply": "Err",
     "@reply": {
         "type": "String",
         "placeholders": {}
     },
-    "contactHasBeenInvitedToTheGroup": "Anermis yettwaɛreḍ ɣer ugraw",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Agbur yettwammel i inedbalen n uqeddac",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "Ttekkiɣ ɣef useɣwen",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Tafyirt n uɛeddi neɣ tasarut n tririt d tarameɣtut",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Snubg anermis",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Snubg anermis ɣer {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
-    "noChatDescriptionYet": "Ulac aglam n udiwenni i d-yenulfan yakan.",
-    "inviteText": "{username} yeɛreḍ-ik·m ɣer BareChat.\n1. Rzu ɣer barechat.im syin sbedd asnas \n2. Jerred neɣ kcem \n3. Ldi aseɣwen n tinubga: \n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "configureChat": "Swel adiwenni",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "block": "Iḥder",
-    "blockedUsers": "Iseqdacen yettusweḥlen",
-    "blockUsername": "Zgel isem n useqdac",
     "loadMore": "Sali-d ugar…",
     "@loadMore": {
         "type": "String",
         "placeholders": {}
     },
-    "locationDisabledNotice": "Imeẓla n wadig nsan. Ma ulac aɣilif, rmed-iten akken ad izmiren ad bḍun ideg-ik·im.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "Tisirag n wadig tettwagdel. Ttxil-k·m efk-asen amek ara bḍun ideg-ik·im.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "scanQrCode": "Semḍen tangalt QR",
     "ok": "iH",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Aḥraz n tsarut deg uẓeṭṭa yermed",
-    "@onlineKeyBackupEnabled": {
         "type": "String",
         "placeholders": {}
     },
     "unread": "Ur yettwaɣri ara",
     "sendOnEnter": "Azen ɣef Kcem",
     "space": "Tallunt",
-    "oopsPushError": "Ayhu! nesḥissif, teḍra-d tuccḍa deg usbadu n yilɣa usriden.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Ihuh, yella wayen ur neddi ara…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Ldi asnas akken ad teɣreḍ iznan",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Ldi takamiṛat",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "moreEvents": "Ugar n ineḍruyen",
-    "declineInvitation": "Agi tinnubga",
     "noMessagesYet": "Ulac iznan akka tura",
-    "longPressToRecordVoiceMessage": "Asiti aɣezzfan i usekles n yizen n taɣect.",
     "pause": "Serǧu",
     "resume": "Kemmel",
-    "removeFromSpaceDescription": "Adiwenni ad yettwakkes seg tallunt maca mazal ad yettban deg tebdart-ik·im n udiwenni.",
-    "countChats": "{chats} idiwenniyen",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "spaceMemberOf": "Aɛeggal n tallunt n {spaces}",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "startPoll": "Senker tafrent",
-    "endPoll": "Eg taggara n tafrent",
-    "answersVisible": "Tiririyin yettbanen",
-    "pollQuestion": "Isteqsiyen n tefrent",
-    "answerOption": "tanefrunt n tririt",
-    "addAnswerOption": "Rnu tanefrunt n tririt",
-    "allowMultipleAnswers": "Sireg aget n tiririyin",
-    "pollHasBeenEnded": "Tafrent tfukk",
-    "answersWillBeVisibleWhenPollHasEnded": "Tiririyin ad banent ticki tafrent tfukk",
-    "replyInThread": "Err deg udras udiwenni",
     "thread": "Adras udiwenni",
-    "oneOfYourDevicesIsNotVerified": "iwen seg ibenkan-ik·im ur yettusenqed ara",
-    "noticeChatBackupDeviceVerification": "Tamawt: Mi ara teqqneḍ akk ibenkan-ik·im ɣer weḥraz udiwenni, ttusneqden s wudem awurman.",
     "continueText": "Ddu",
     "blur": "Asluɣu:",
     "opacity": "Tiḍullest:",
-    "setWallpaper": "Sbadu tugna ugilal",
-    "manageAccount": "Sefrek amiḍan",
-    "noContactInformationProvided": "Aqeddac ur yezmir ara ad d-yefk talɣut n unermis tameɣtut",
-    "contactServerAdmin": "Nermes anedbal n uqeddac",
-    "contactServerSecurity": "Taɣellist uqeddac n unermis",
-    "supportPage": "Asebter n tallalt",
-    "serverInformation": "Talɣut n uqeddac:",
     "name": "Isem",
     "version": "Lqem",
     "website": "Asmel Web",
     "compress": "Sekussem",
-    "boldText": "Aḍris azuran",
-    "italicText": "Aḍris uknan",
     "strikeThrough": "Yettwajeṛṛeḍ",
-    "pleaseFillOut": "Ttxil-k·m, ččar",
-    "invalidUrl": "url armeɣtu",
-    "addLink": "Rnu aseɣwen",
-    "unableToJoinChat": "Ur yezmir ara ad yernu ɣer udiwenni. Ahat aseqdac n udiwenni-agi imdel-it yakan.",
     "previous": "Uzwir",
-    "otherPartyNotLoggedIn": "Aḥric nniḍen ur yeqqin ara akka tura, ihi ur yezmir ara ad d-yeṭṭef iznan!",
-    "appWantsToUseForLogin": "Seqdec '{server}' akken ad teqqneḍ",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
     "open": "Ldi",
-    "waitingForServer": "Araǧu n uqeddac...",
-    "newChatRequest": "📩 Asuter n udiwenni amaynut",
-    "contentNotificationSettings": "Iɣewwaṛen n telɣut n ugbur",
-    "generalNotificationSettings": "Iɣewwaren imuta n ilɣa",
-    "roomNotificationSettings": "Iɣewwaṛen n telɣut n texxamt",
-    "userSpecificNotificationSettings": "Iɣewwaṛen n telɣut n useqdac",
-    "otherNotificationSettings": "Iɣewwaṛen-nniḍen n telɣut",
-    "notificationRuleContainsUserName": "Yegber isem n useqdac",
-    "notificationRuleContainsUserNameDescription": "Azen tilɣa i useqdac ma yella yizen yegber isem-is useqdac.",
-    "notificationRuleMaster": "Sgugem akk tilɣa",
-    "notificationRuleMasterDescription": "Ad isemselsi akk ilugan-nniḍen sakin ad sexsi akk tilɣa.",
-    "notificationRuleSuppressNotices": "Kkes iznan s wudem awurman",
-    "notificationRuleSuppressNoticesDescription": "Kkes ilɣa seg imsaɣen iwurmanen am yiṛubuten.",
-    "notificationRuleInviteForMe": "Asnubget i nekk",
-    "notificationRuleInviteForMeDescription": "Azen ilɣa i useqdac ticki yettwaɛreḍ ɣer texxamt.",
-    "notificationRuleMemberEvent": "Tadyant i yiɛeggalen",
-    "notificationRuleIsUserMention": "Abdar n useqdac",
-    "notificationRuleIsUserMentionDescription": "Azen ilɣa i useqdac ma yella yettwabder s srid deg yizen.",
-    "notificationRuleContainsDisplayName": "Yegber Isem n ubeqqeḍ",
-    "notificationRuleContainsDisplayNameDescription": "Azen ilɣa i useqdac ma yella yizen yegber Isem-is n ubeqqeḍ.",
-    "notificationRuleIsRoomMention": "Abdar n Texxamt",
-    "notificationRuleIsRoomMentionDescription": "Azen ilɣa i useqdac ticki yella ubdar n texxamt.",
-    "badServerLoginTypesException": "Aqeddac agejdan issefrak anawen n tuqqna:\n{serverVersions}\nMaca asnas-agi issefrak kan:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
     "sendTypingNotifications": "Azen alɣu ttaruɣ",
-    "swipeRightToLeftToReply": "Zuɣer seg uyeffus ɣer uzelmaḍ akken ad d-terreḍ",
-    "noMoreChatsFound": "Ulac ugar n idiwenniyen yettwafen…",
-    "noChatsFoundHere": "Ur d-nufi ula d yiwen n udiwenni da. Bdu adiwenni akked yiwen s useqdec n tqeffalt ukessar-a. ⤵️",
-    "youRejectedTheInvitation": "Tugiḍ tinnubga",
-    "youJoinedTheChat": "Tekcemeḍ ɣer udiwenni",
-    "youAcceptedTheInvitation": "👍 Tqebleḍ tinubga",
-    "youBannedUser": "Tgedleḍ {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "Tekkseḍ tinnubga i {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 Tettwaɛerḍeḍ sɣur {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Tɛerḍeḍ-d {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 Tegliḍ s rrkel {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 Tegliḍ s rrkel u tgedleḍ {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "Tekkseḍ agdel n {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "hasKnocked": "🚪{user} yesṭebṭbed",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "usersMustKnock": "Iseqdacen yessefk ad sṭebṭben",
-    "noOneCanJoin": "Yiwen ur yezmir ad d-yernu",
     "users": "Iseqdacen",
-    "storeInAndroidKeystore": "Sekles deg Android KeyStore",
-    "storeInAppleKeyChain": "Sekles deg uzrar n tsura n Apple",
-    "storeSecurlyOnThisDevice": "Ḥrez s wudem aɣelsan ɣef yibenk-a",
-    "countFiles": "{count} n yifuyla",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "user": "Aseqdac",
     "custom": "Yugnen",
-    "foregroundServiceRunning": "Alɣu-agi yettban-d ticki ameẓlu n uɣawas amezwaru iteddu.",
-    "screenSharingTitle": "beṭṭu n ugdil",
-    "screenSharingDetail": "Tbeṭṭuḍ agdil-ik·im deg BareChat",
-    "whyIsThisMessageEncrypted": "Acuɣer izen-agi ur yettwaɣri ara?",
     "send": "Azen",
     "@send": {
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Azen izen",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Azen am uḍris",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendAudio": "Azen ameslaw",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Azen afaylu",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Azen tugna",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImages": "Azen {count} n tugna(iwin)",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sendMessages": "Azen iznan",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Azen avidyu",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username} yuzen afaylu",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} yuzen ameslaw",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username} yuzen tugna",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} yuzen ticṛeṭ n tesfift",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} yuzen tavidyut",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} yuzen talɣut n usiwel",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "Sbadu-t d tazaẓlut tagejdant",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noOtherDevicesFound": "Ulac ibenkan nniḍen yettwafen",
-    "fileIsTooBigForServer": "Ur izmir ara ad yazen! Aqeddac yessefrak kan ifuyla imeddayen almi ɣer {max}.",
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "fileHasBeenSavedAt": "Afaylu yettwasekles deg {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Ddu ɣer yizen aneggaru yettwaɣen",
     "readUpToHere": "Ɣeṛ dagi",
     "jump": "Neggez",
-    "openLinkInBrowser": "Ldi aseɣwen deg yiminig",
-    "reportErrorDescription": "😭 Uhu. Yella kra n wugur ay yellan. Ma tebɣiḍ, tzemreḍ ad tazneḍ aneqqis-a i yineflayen.",
     "report": "aneqqis",
-    "setColorTheme": "Sbadu asentel n yini:",
     "invite": "Snubget",
-    "inviteGroupChat": "📨Snubget ɣer udiwenni n ugraw",
-    "invalidInput": "Anekcam d armeɣtu!",
-    "wrongPinEntered": "Tettwasekcem tangalt PIN d armeɣtut! Ɛreḍ tikkelt nniḍen deg {seconds} n tasinin…",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "pleaseEnterANumber": "Ma ulac aɣilif sekcem amḍan yugaren 0",
-    "unknownEncryptionAlgorithm": "Alguritm n uwgur d arussin",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Tadyant tarussint '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Kkes asgugem i udiwenni",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unsupportedAndroidVersion": "Lqem Android ur yettwasefrak ara",
-    "unsupportedAndroidVersionLong": "Tamahilt-a tesra lqem Android tamaynut. Ttxil-k·m senqed ileqman neɣ asefrak n Lineage OS.",
     "status": "Addad",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "Amek telliḍ ass-a?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1592,20 +365,6 @@
     "@submit": {
         "type": "String",
         "placeholders": {}
-    },
-    "synchronizingPleaseWait": "Amtawi... Ttxil-k·m arǧu.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWaitCounter": " Amtawi… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
     },
     "systemTheme": "Anagraw",
     "@systemTheme": {
@@ -1622,38 +381,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "Deqs n tuttriwin. Ttxil-k·m, ɛreḍ tikelt nniḍen ticki!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Ɛreḍ ad tazneḍ tikkelt nniḍen",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} yekkes agdek n {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Kkes asewḥel n yibenk",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Ibenk arussin",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "skip": "Zgel",
     "@skip": {
         "type": "String",
@@ -1664,56 +391,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "Tallunt d tazayezt",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Isem n tallunt",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName} yebda-d asiwel",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "experimentalVideoCalls": "Isawalen uvidya s wudem armitan",
     "newSpace": "Tallunt tamaynut",
-    "verifiedDevicesOnly": "Ibenkan yettwasneqden kan",
-    "optionalMessage": "(D afrayan) izen…",
-    "notSupportedOnThisDevice": "Ur itteddu ara deg yibenk-agi",
     "approve": "Sqbel",
-    "enterNewChat": "Sekcem adiwenni amaynut",
-    "pleaseWaitUntilInvited": "Ttxil-k·m, rǧu arma yeɛreḍ-ik-id yiwen seg texxamt.",
-    "commandHint_logout": "Senser seg yibenk-ik·im amiran",
-    "commandHint_logoutall": "Senser akk ibenkan urmiden",
-    "displayNavigationRail": "Sken afeggag n yinig deg uziraz",
-    "customReaction": "Tasedmirt yugnen",
-    "backToMainChat": "Uɣal ɣer udiwenni agejdan",
-    "createSticker": "Snulfu-d ticṛeṭ n tesfift neɣ imujiten",
-    "useAsSticker": "Seqdec am tcṛeṭ n tesfift",
-    "useAsEmoji": "Seqdec am imujit",
-    "stickerPackNameAlreadyExists": "Isem ukemmus n tcṛeṭ n tesfift yella yakan",
-    "newStickerPack": "Akemmus n tcṛeṭ n tesfift",
-    "stickerPackName": "Isem ukemmus n tcṛeṭ n tesfift",
-    "skipChatBackup": "Zgel aḥraz n udiwenni",
-    "skipChatBackupWarning": "tetḥeqqeḍ? S war armad n weḥraz n udiwenni, tzemreḍ ad tesruḥeḍ anekcum ɣer yiznan-ik·im ma tbeddeleḍ ibenk-ik·im.",
-    "noMoreResultsFound": "Ulac ugar n igmaḍ yettwafen",
-    "clientWellKnownInformation": "Talɣut yettwasnen ɣef umsaɣ:",
-    "advancedConfigs": "Tawila leqqayen",
-    "advancedConfigurations": "Tawila tinaẓiyin",
-    "signUpGreeting": "BareChat d araslemmes! Fren aqeddac anda tebɣiḍ ad ternuḍ amiḍan-ik·im, u yyaw ad neddu!",
-    "signInGreeting": "Tesɛiḍ yakan amiḍan deg Matriks? Anṣuf yes-k·m tikkelt niḍen! Fren aqeddac-ik·im, u tkecmeḍ.",
-    "theProcessWasCanceled": "Tettwasefsex ukala-nni.",
-    "searchOrEnterHomeserverAddress": "Nadi neɣ sekcem tansa n uqeddac agejdan",
     "setPowerLevel": "Sbadu aswir n tezmert",
-    "removeAdminRights": "Kkes izerfan n unedbal",
     "powerLevel": "Aswir n tezmert",
     "help": "Tallelt",
     "@help": {
@@ -1766,11 +446,8 @@
     "gallery": "Timidelt",
     "files": "Ifuyla",
     "discover": "Snirem",
-    "changelog": "Aɣmis n ibeddilen",
     "notificationRuleCall": "Asiwel",
-    "notificationRuleMessage": "Izen",
     "notificationRuleEncrypted": "Yettwawgelhen",
-    "notificationRuleJitsi": "Jitsi",
     "more": "Ugar",
     "logs": "Iɣmisen",
     "join": "Ttekki",
@@ -1780,24 +457,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_send": "Azen aḍris",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
     "addAccount": "Rnu amiḍan",
-    "redactMessage": "Kkes izen",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "saveFile": "Sekles afaylu",
     "@saveFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setStatus": "Sbadu addad",
-    "@setStatus": {
         "type": "String",
         "placeholders": {}
     },
@@ -1806,15 +468,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "learnMore": "Issin ugar",
-    "groupName": "Isem n ugraw",
     "newPassword": "Awal uffir amaynut",
-    "thisDevice": "Ibenk-a:",
-    "searchMore": "Nadi ugar…",
-    "allDevices": "Akk ibenkan",
-    "saveChanges": "Sekles ibeddilen",
-    "baseUrl": "URL n taffa",
-    "identityServer": "Aseqdac n tmagit:",
     "versionWithNumber": "Lqem: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -1825,59 +479,9 @@
         }
     },
     "signIn": "Qqen",
-    "matrixId": "Asulay ID Matrix",
     "makeAdmin": "Err-it d anedbal",
     "openInMaps": "Ldi-t deg maps",
     "@openInMaps": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptThisChat": "Wgelhen adiwenni-a",
-    "searchForUsers": "Nadi iseqdacen…",
-    "createNewAddress": "Snulfu-d tansa tamaynut",
-    "adminLevel": "{level} - Tadbelt",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "loginWithMatrixId": "Tuqqna s usulay ID n Matrix",
-    "calculatingFileSize": "Asiḍen n tiddi n ufaylu...",
-    "shareKeysWith": "Bḍu tisura akked…",
-    "takeAPhoto": "Ṭṭef tawlaft",
-    "recordAVideo": "Sekles tavidyut",
-    "createNewAccount": "Snulfu-d amiḍan amaynut",
-    "pleaseEnterYourPassword": "Ma ulac aɣilif, sekcem-d awal uffir-ik",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "doNotShowAgain": "Ur t-id-sskan ara tikkelt nniḍen",
-    "passwordsDoNotMatch": "Awalen uffiren mgarraden",
-    "searchIn": "Nadi deg udiwenni \"{chat}\"...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseEnterYourPin": "Ttxil-k·m sekcem tangalt-ik·im pin",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Ma ulac aɣilif sekcem isem n useqdac",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Ma ulac aɣilif, ḍfeṛ iwellihen n usmel web sakin sit ɣef uḍfir.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1886,98 +490,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} yugi tinnubga-nni",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "reportMessage": "Mmel-d izen",
     "@reportMessage": {
         "type": "String",
         "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Taxxamt tettwaleqqem",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Lqem n texxamt",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setChatDescription": "Sbadu aglam n udiwenni",
-    "sharedTheLocation": "{username} yebḍa adig-is",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "notificationRuleRoomnotif": "Alɣu n texxamt",
-    "notificationRuleRoomnotifDescription": "Azen alɣu i useqdec mi ara yelli yizen yegber '@room'.",
-    "notificationRuleTombstoneDescription": "Azen alɣu i useqdec ɣef yiznan n usens n texxamt.",
-    "notificationRuleReaction": "Tasedmirt",
-    "notificationRuleReactionDescription": "Kkes ilɣa i tsedmirin.",
-    "notificationRuleSuppressEdits": "Kkes Asiẓreg",
-    "notificationRuleSuppressEditsDescription": "Kkes ilɣa i yeznan yettwaẓergen.",
-    "notificationRuleCallDescription": "Azen alɣu i useqdac ɣef isawalen.",
-    "notificationRuleEncryptedRoomOneToOne": "Taxxamt yettwawgelhen s wudem n yiwen ɣer yiwen",
-    "notificationRuleRoomOneToOne": "Taxxamt s wudem n yiwen ɣer yiwen",
-    "userLevel": "{level} - Aseqdac",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
     },
     "@countReplies": {
         "type": "int",
@@ -1987,350 +503,17 @@
             }
         }
     },
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "passwordIsWrong": "Ur iṣeḥḥa ara wawal uffir-ik i d-teskecmeḍ",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "createNewChat": "Snulfu-d adiwenni amaynut",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tagName": "Isem n tebzimt",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
     "@moderator": {
         "type": "String",
         "placeholders": {}
     },
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "addTag": "Rnu tabzimt",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseChooseAStrongPassword": "Ttxil, fren awal uffir iǧehden, ma ulac aɣilif",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "removeTag": "Kkes tabzimt",
     "@countVotes": {
         "type": "int",
         "placeholders": {
             "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
                 "type": "int"
             }
         }
@@ -2343,24 +526,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
     "showMore": "Sken-d ugar",
-    "publicKey": "Tasarut tazayazt: {key}",
-    "@publicKey": {
-        "type": "String",
-        "placeholders": {
-            "key": {
-                "type": "String"
-            }
-        }
-    },
     "aboutBareChatTooltip": "Ɣef BareChat",
     "accentAppliesToAllScreens": "Ini yettwasnas ɣef akk igdilen.",
     "accentColorSemanticsLabel": "Ini n usebter {name}",
@@ -2369,16 +535,13 @@
     "accentLabel": "Ini",
     "accentTintsBubblesAndHighlights": "Ini-inek·inem yesnulfu tibulaɣin d wayen yettwabrazen.",
     "accentTintsWholeUI": "Ini yesnulfu akk agrudem.",
-    "acceptedKeyVerification": "{sender} yeqbel asenqed n tsarutt",
     "accessibilityLabel": "Anekcum aseɣtan",
     "addARoom": "Rnu taxxamt",
     "addAStickerPackTooltip": "Rnu takemmust n tarrayin",
     "addAnyway": "Rnu ulamma",
     "addCaptionSpoilerHint": "Rnu tazwart... deri awal ger ||snat n tɣezfin|| i lexfa",
-    "addChatOrSubSpace": "Rnu adiwenni neɣ tallunt tadduklit",
     "addRoomToSpaceTooltip": "Rnu taxxamt ɣer tallunt-agi",
     "addRoomsToSpaceToSeeThemHere": "Rnu tixxamin ɣer tallunt-agi akken ad tent-twaliḍ da.",
-    "addToBundle": "Rnu ɣer tuffɣa",
     "addViewer": "Rnu amẓray",
     "addedToSpace": "{name} yettwarna ɣer tallunt",
     "addedUser": "Yettwarna {userId}",
@@ -2386,7 +549,6 @@
     "allRoomsAlreadyJoined": "Tṛuḥeḍ yakan ɣer akk tixxamin",
     "alwaysDarkTheme": "Sɣur asebter aberkan",
     "alwaysLightTheme": "Sɣur asebter aceɛlal",
-    "appDescription": "Mmeslay s wuguren i uɣersis adiganneg [matrix], s wudem afessas i akk yiwdan.",
     "appLockAccountPasswordLabel": "Awal uffir n umiḍan",
     "appLockBiometricReason": "Ldi BareChat",
     "appLockCheckPinError": "Ur nezmir ara ad nsenqed PIN-ik·im tura. Ɛreḍ tikkelt-nniḍen, neɣ sit ɣef «PIN yettu?» dadda.",
@@ -2409,19 +571,15 @@
     "appLockWrongPin": "PIN d arameɣtu. Ɛreḍ tikkelt-nniḍen.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Iɣewwaṛen n usnas",
-    "appSubtitle": "Anermis aɣellsan [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Lqem n usnas",
-    "appWantsToUseForLoginDescription": "S wakka i teqbleḍ i usnas d usmel ad bḍun talɣut fell-ak·am.",
     "appearanceLabel": "Udem",
     "applyCropAndSend": "Snes agezzem sakin azen",
-    "archiveRoomDescription": "Adiwenni ad iddu ɣer uɣbar. Iseqdacen niḍen zemren ad walin belli tṛuḥeḍ seg udiwenni.",
     "attachmentsReDownloadedExplanation": "Ifuyla yeddan yid-s ad d-ttwasidren, ad ttwafsren s wudem awurman ticki i sen-yeqqareḍ tikkelt-nniḍen — ula d yiwen ur yettwaruẓ.",
     "attribution": "Timerna",
     "autoHideTitleBar": "Ffer s wudem awurman afeddis n uzwel",
     "autoHideTitleBarDescription": "Askar aduklan/Linux ameẓẓyan — ugar n usebter i yigduyilen imecṭaḥ",
     "autoLoadImages": "Sider tugniwin s wudem awurman",
-    "autoplayImages": "Urar s wudem awurman tarrayin d timuɣliwin ittembiwlen",
     "autoplayPlaysMediaWithoutTapping": "Anirar awurman yesseqdac amtaɣ war asiti.",
     "autoplayStatus": "Anirar awurman: {status}",
     "back": "Uɣal",
@@ -2564,10 +722,7 @@
     "backupWordCount": "{count, plural, one {{count} n wawalen} other {{count} n wawalen}}",
     "backupWordsInKeyTooltip": "Awalen deg tsarutt-ik·im",
     "backupYourRecoveryKeyTitle": "Tasarutt-ik·im n uɣtas",
-    "banUserDescription": "Aseqdac ad yettwagdek seg udiwenni ur yezmir ara ad yuɣal ɣer udiwenni alamma yettwakkes ugdek fell-as.",
     "basedOnFluffyChat": "Yebna ɣef FluffyChat",
-    "biometricsDescription": "S usentem abyulujikan tzemreḍ ad tldiḍ asnas s wudem-ik·im neɣ afus-ik·im. Tazmert tettwabnu ɣef ibenk-ik·im.",
-    "blockListDescription": "Tzemreḍ ad tesḥebseḍ iseqdacen i k·kem-yeṭṭfen. Ur tettwaliḍ ara ad tremseḍ izenan neɣ inubgiwen n texxamt seg iseqdacen deg tebdart-ik·im tudmawant n usḥebbes.",
     "bridgeNameBridgedAccount": "Amiḍan yeqqnen s {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} ițban am umiḍan yeqqnen s {bridge}, mačči d amdan. Rnu-t am amẓray n tqiṣṣet ulamma?",
     "bridgedAccountTitle": "Amiḍan yeqqnen",
@@ -2591,8 +746,6 @@
     "bugReportTitleFieldHint": "Agzul awezzlan n wugur",
     "bugReportTitleFieldLabel": "Azwel",
     "bugReportVersionAndPlatform": "Lqem n usnas {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Ableɣ-agi ur yessefrak ara Firebase Cloud Messaging.",
-    "bundleName": "Isem n tuffɣa",
     "calculatingEllipsis": "Asiḍen…",
     "callScreenAcceptCall": "Qbel asiwel",
     "callScreenCallDuration": "Tanzagt n usiwel: {duration}",
@@ -2607,48 +760,24 @@
     "callScreenSpeakerMode": "Askar n usawal",
     "callScreenToggleCamera": "Beddel takamiṛat",
     "cancelCrop": "Sefsex agezzem",
-    "canceledKeyVerification": "{sender} yesfaked asenqed n tsarutt",
     "change": "Beddel",
-    "changeGeneralChatSettings": "Beddel iɣewwaṛen imatuten n udiwenni",
     "changeMedia": "Beddel amtaɣ",
     "changeStickerSizeInSettings": "Tzemreḍ ad tbeddleḍ tiddi n tarrayt deg Iɣewwaṛen → Adiwenni.",
-    "changeTheCanonicalRoomAlias": "Beddel tansa tamatut n udiwenni azayaz",
-    "changeTheChatPermissions": "Beddel tisirag n udiwenni",
-    "changeTheDescriptionOfTheGroup": "Beddel aglam n udiwenni",
-    "changeTheHomeserver": "Beddel aqeddac agejdan",
-    "changeTheNameOfTheGroup": "Beddel isem n ugraw",
-    "changeTheVisibilityOfChatHistory": "Beddel abani n umazray n udiwenni",
-    "changeTheme": "Beddel askar-ik·im",
     "changeWallpaper": "Beddel agilal",
     "changeYourAvatar": "Beddel tugna-ik·im",
-    "changedTheGuestAccessRules": "{username} yebeddel ilugan n unekcum n inebgawen",
-    "changedTheGuestAccessRulesTo": "{username} yebeddel ilugan n unekcum n inebgawen ɣer: {rules}",
-    "changedTheHistoryVisibility": "{username} yebeddel abani n umazray",
-    "changedTheHistoryVisibilityTo": "{username} yebeddel abani n umazray ɣer: {rules}",
-    "changedTheJoinRules": "{username} yebeddel ilugan n unekcum",
-    "changedTheJoinRulesTo": "{username} yebeddel ilugan n unekcum ɣer: {joinRules}",
-    "changedTheProfileAvatar": "{username} yebeddel tugna-s",
-    "changedTheRoomAliases": "{username} yebeddel tinasin n texxamt",
-    "changedTheRoomInvitationLink": "{username} yebeddel aseɣwen n unubeg",
     "changesApplyImmediately": "Ibeddilen ttwasensen imir-a kan.",
     "changesApplyToActiveAccountOnly": "Ibeddilen ttusnasen kan ɣef umiḍan yermeden",
-    "channelCorruptedDecryptError": "Awgur yettwarẓ",
     "chatBackgroundColorSemanticsLabel": "Ini n ugilal n udiwenni {hex}",
     "chatBackgroundColorTooltip": "Agilal n udiwenni: #{hex}",
     "chatBackgroundTintExplanation": "Agilal n udiwenni yesnulfu tama n izenan deffir tebulaɣin.",
     "chatBackgroundTitle": "Agilal n udiwenni",
-    "chatCanBeDiscoveredViaSearchOnServer": "Adiwenni yezmer ad yettwaf s unadi ɣef {server}",
-    "chatListAddAccountsHint": "Rnu imiḍanen deg Iɣewwaṛen",
     "chatListAllCaughtUp": "Kullec yettwaẓer",
     "chatListAllMarkedAsRead": "Kullec yettwacreḍ am wayen yettwaɣran",
     "chatListArchivedBadge": "Yettwarra deg uɣbar",
     "chatListArchivedTooltip": "Adiwenni yella deg uɣbar",
     "chatListBrowseRoomsMenuItem": "Snirem tixxamin",
-    "chatListClearFiltersTooltip": "Sfeḍ imzizdgen",
-    "chatListFavouritesPinnedHint": "Iɣef-yettwafernen ttwasersen ufella",
     "chatListFavouriteTooltip": "Ayen yettwafernen",
     "chatListHideEmptyLabel": "Ffer ilem",
-    "chatListHideEmptyTooltip": "Ffer tallunin ilmawen d timesbaɣranin",
     "chatListInvitesAttentionHint": "Inubgiwen sran-d aḍfar-ik·im",
     "chatListInvitesWaitingTooltip": "Tixxamin ttṛajun tiririt-ik·im",
     "chatListJoinRoomButton": "Ṛuḥ ɣer texxamt",
@@ -2658,7 +787,6 @@
     "chatListLastSuccessfulSyncTooltip": "Amsagar aneggaru yeddan",
     "chatListLowPrioritySubtitle": "Ffer taxxamt-agi ticki «Ffer aẓayer amecṭuḥ» yermed",
     "chatListManualOrderLabel": "Anagraw s ufus",
-    "chatListManualOrderTooltip": "Zwir tixxamin akken ad tesbaduḍ anagraw-ik·im",
     "chatListMarkedUnreadTooltip": "Yettwacreḍ am wayen ur nettwaɣra ara",
     "chatListMentionedTooltip": "Ttwabdareḍ",
     "chatListMentionsHighlightedHint": "Ibdaren ttbanen s ini",
@@ -2699,14 +827,9 @@
     "chatListSyncNowMenuItem": "Msagar tura",
     "chatListTryDifferentSearchHint": "Ɛreḍ anadi-nniḍen, neɣ senqed imzizdgen-ik·im.",
     "chatListTypeNameHint": "Aru isem neɣ Matrix ID akken ad tnadiḍ",
-    "chatListUnreadFirstHint": "Wayen ur nettwaɣra ara d amezwaru",
-    "chatListUnreadMarkedBelowHint": "Idiwenniyen ur nettwaɣra ara ttwacerḍen dadda.",
     "chatListUnreadMessagesTooltip": "Izenan ur nettwaɣra ara",
-    "chatListUnreadRoomsCountTooltip": "Amḍan n tixxamin ur nettwaɣra ara",
     "chatListUseMatrixIdDirectly": "Seqdec Matrix ID-agi srid",
     "chatListYourConversationsTooltip": "Idiwenniyen-ik·im",
-    "chatPermissionsDescription": "Sbadu asnas n uẓayer n uzemmez i tigawin i deg udiwenni-agi. Izwayer n uzemmez 0, 50 d 100 ttilin, s telqey, i iseqdacen, imesbaɣuren d imasayen, maca yal iswir yezmer ad yili.",
-    "chatSearchedUntil": "Adiwenni yettwanadi armi ɣer {time}",
     "chatViewAddAnswer": "Rnu tiririt",
     "chatViewAddAtLeast2Answers": "Rnu ma drus snat n tririyin",
     "chatViewAddToFavourites": "Rnu ɣer wayen yettwafernen",
@@ -2720,7 +843,6 @@
     "chatViewCannotBeUndone": "Aya ur yezmir ara ad yettwales.",
     "chatViewCharacterLimitReached": "Talast n isekkilen tettwaweḍ",
     "chatViewCharsCount": "{count} isekkilen",
-    "chatViewClearUnreadMarkTooltip": "Kkes acraḍ n wayen ur nettwaɣra ara",
     "chatViewCmdAliasDesc": "Snulfu-d tinasin n tabdart",
     "chatViewCmdBanDesc": "Gdek aseqdac",
     "chatViewCmdForgetDesc": "Ffeɣ tettu taxxamt-agi",
@@ -2743,9 +865,6 @@
     "chatViewCompactModeOff": "Askar aḍlem yensa",
     "chatViewCompactModeOn": "Askar aḍlem yermed",
     "chatViewCompactSpacingItem": "Tallunt tuḍlemt n izenan",
-    "chatViewCompressAndSend": "Ẓẓi sakin azen",
-    "chatViewCompressImagesBody": "Tferneḍ {count} n tugniwin. Aẓẓi yesseqsar tiddi n ufaylu i usali arurad — timezwura ɣef ibenk-ik·im ur ttwabeddilen ara.",
-    "chatViewCompressImagesTitle": "Ad ẓẓiɣ tugniwin?",
     "chatViewConfigureRoomTooltip": "Sbadu taxxamt-agi",
     "chatViewContentJsonLabel": "Agbur (uɣawas JSON)",
     "chatViewContentMustBeJsonObject": "Agbur yessefk ad yili d uɣawas JSON",
@@ -2765,7 +884,6 @@
     "chatViewCouldNotExportContact": "Ur yezmir ara ad d-yeffeɣ anermis-agi",
     "chatViewCouldNotOpenJitsi": "Ur yezmir ara ad yeldi Jitsi",
     "chatViewCreatePollTitle": "Snulfu-d tafrent",
-    "chatViewCryptoNotE2ee": "ur yewgur ara seg tazwara ɣer taggara",
     "chatViewCustomStateEventDesc": "Tamahilt talqayt/n unefras. Yettazen tadyant n Matrix i texxamt-agi — imsaɣen-nniḍen ad tt-remsen ula d nutni. Yesra iswir n uzemmez yellan deg texxamt-agi.",
     "chatViewCustomStateEventSent": "Tadyant n waddad ittwafernen tettwazen",
     "chatViewCustomStateEventTooltip": "Talqayt: azen tadyant n Matrix ittwafernen ɣer texxamt-agi",
@@ -2784,13 +902,11 @@
     "chatViewEditingCaption": "Aẓrag n tzwart",
     "chatViewEditingLabel": "Aẓrag",
     "chatViewEmptyRoomShapeGroup": "Taxxamt-agi tesɛa {count, plural, =1{1 amaslay} other{{count} n imaslayen}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter i uzen",
     "chatViewEventCopied": "Tadyant tettwanɣel",
     "chatViewEventIdCopied": "ID n tedyant yettwanɣel",
     "chatViewEventTypeLabel": "Anaw n tedyant",
     "chatViewEventTypeRequired": "Anaw n tedyant yettusra",
-    "chatViewExitSelectionTooltip": "Ffeɣ seg tefrant (Esc)",
     "chatViewExpandHeaderTooltip": "Ldi aqerruy (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E i tuffɣa n udiwenni",
     "chatViewExportChatItem": "Ssuffeɣ adiwenni",
@@ -2813,12 +929,9 @@
     "chatViewInviteSomeoneToJoin": "Nubeg yiwen akken ad yeddu",
     "chatViewInvitedUser": "Yettwanubeg {user}",
     "chatViewJoinedRoom": "Yeddu ɣer {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Aḍfar…",
     "chatViewJumpFirstMessageOfDayTooltip": "Sit akken ad tṛuḥeḍ ɣer izen amezwaru n {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Sit akken ad tṛuḥeḍ ɣer izen amezwaru assa · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Ṛuḥ ɣer wamezwaru ur nettwaɣra ara · Ctrl+Shift+G d aneggaru · Ctrl+Alt+Shift+G d amezwaru",
-    "chatViewJumpFirstUnreadTooltip": "Ṛuḥ ɣer wamezwaru ur nettwaɣra ara (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Ṛuḥ ɣer texxamt yesεan taktivit tunṣibt · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Ṛuḥ ɣer wamaynut (Ctrl+End)",
     "chatViewKickUserTitle": "Ssuffeɣ aseqdac",
     "chatViewKickedUser": "Yettwassuffeɣ {user}",
@@ -2840,23 +953,16 @@
     "chatViewLabelLiveLocation": "Adig srid",
     "chatViewLabelStopSharing": "Ḥbes tibḍa",
     "chatViewLabelUploadFailed": "Asali ur yeddi ara",
-    "chatViewLastActivityDays": "Taktivit taneggarut · zik-nni {count, plural, =1{1 wass} other{{count} n wussan}}",
-    "chatViewLastActivityHours": "Taktivit taneggarut · zik-nni {count, plural, =1{1 usrag} other{{count} n isragen}}",
-    "chatViewLastActivityJustNow": "Taktivit taneggarut imir-a",
-    "chatViewLastActivityMinutes": "Taktivit taneggarut · zik-nni {count, plural, =1{1 tesdat} other{{count} n tesdatin}}",
     "chatViewLatitudeLabel": "Tazwaɣt",
     "chatViewLeaveRoomTitle": "Ffeɣ seg texxamt",
-    "chatViewLeftRoomLabel": "Taxxamt yettwaffeɣ",
     "chatViewLeftRoomRejoinToSendMessages": "Teffɣeḍ seg texxamt-agi — ḍfeṛ tikkelt-nniḍen akken ad tazneḍ izenan",
     "chatViewLeftRoomRejoinToSendTooltip": "Teffɣeḍ seg texxamt-agi — ḍfeṛ tikkelt-nniḍen akken ad tazneḍ",
-    "chatViewLeftRoomTooltip": "Teffɣeḍ seg texxamt-agi",
     "chatViewLiveLocationDisclosure": "Aya yettbeḍi tikkin adig-inek·inem amitay am izenan imatuten deg texxamt-agi — yettwaẓer ɣur akk yiwen da yettwaḥrez ɣef uqeddac agejdan — alamma teḥbseḍ tibḍa neɣ tanzagt tfukk. Alday n wemḍiq yettubḍan mbaɛd yettazen tizwaɣin ɣer OpenStreetMap (ameẓlu wis-kraḍ) akken ad d-yesken takarḍa.",
     "chatViewLoadEarlier": "Sider aya iεeddan",
     "chatViewLoadMoreHistoryTooltip": "Sider ugar n umazray",
     "chatViewLoadingEarlier": "Asider n wayen iεeddan…",
     "chatViewLongitudeLabel": "Tuẓɣint",
     "chatViewManage": "Sefrek",
-    "chatViewManuallyMarkedUnreadTooltip": "Yettwacreḍ s ufus am wayen ur nettwaɣra ara · sit akken ad tekkseḍ",
     "chatViewMarkAllReadTooltip": "Creḍ kullec am wayen yettwaɣran",
     "chatViewMarkUnreadCtrlItem": "Creḍ am wayen ur nettwaɣra ara (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Yettwacreḍ am wayen yettwaɣran",
@@ -2876,8 +982,6 @@
     "chatViewMentionsOnlyItem": "Kan ibdaren",
     "chatViewMentionsOnlyOff": "Kan ibdaren yensa",
     "chatViewMentionsOnlyOn": "Kan ibdaren yermed",
-    "chatViewMentionsSearchLabel": "{count} n ibdaren — nadi izenan i deg tettwabdareḍ",
-    "chatViewMentionsSearchTooltip": "Nadi izenan i deg tettwabdareḍ",
     "chatViewMessageBeingSentTooltip": "Izen-ik·im ittwazen",
     "chatViewMessageCopied": "Izen yettwanɣel",
     "chatViewMessageLengthTooltip": "Tanzagt n izen",
@@ -2885,25 +989,16 @@
     "chatViewMessageSent": "Izen yettwazen",
     "chatViewMessageVeryLong": "Izen d aɣezfan aṭas",
     "chatViewMessageWillSend": "Izen ad yettwazen {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 izen deg texxamt-agi} other{{count} n izenan deg texxamt-agi}}",
     "chatViewMessagesLoadAutomatically": "Izenan ttusidiren s wudem awurman ticki tsergileḍ",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 izen assa} other{{count} n izenan assa}} · Aru izen, neɣ / i tebdarin",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 izen iḍelli} other{{count} n izenan iḍelli}}",
     "chatViewMostActivePrefix": "Ayen yesεan taktivit tunṣibt: {parts}",
-    "chatViewMostReactionsOn": "· ugar ɣef {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 izen} other{{count} n izenan}}",
     "chatViewMuteItem": "Sgugem (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Sgugem taxxamt-agi",
-    "chatViewMutedLabel": "Yesgugem — sit akken ad t-tekkseḍ",
-    "chatViewMutedTooltip": "Yesgugem · sit akken ad t-tekkseḍ (Ctrl+Shift+M)",
     "chatViewNewBadge": "Amaynut",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 izen amaynut} other{{count} n izenan imaynuten}}",
-    "chatViewNewerRoomHint": "{name} yesεa taktivit tamaynutt · sit akken ad tṛuḥeḍ · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Amaynut (Ctrl+End)",
     "chatViewNewestTooltipBase": "Uɣal ɣer umaynut · Ṛuḥ ɣer wamaynut (Ctrl+End) · Taxxamt: {room}",
     "chatViewNewestTooltipSuffix": " · amaynut: {sender}",
     "chatViewNextMatchTooltip": "Amṣadan aneggaru",
-    "chatViewNextUnreadTooltip": "Aneggaru ur nettwaɣra ara (Ctrl+Shift+G)",
     "chatViewNickSet": "Alqam yettwasbadu ɣer {nick}",
     "chatViewNoAliasesDefined": "Ulac tinasin yettwasbadun. Aseqdec: /alias isem tabdart",
     "chatViewNoMatches": "Ulac imṣadanen",
@@ -2922,8 +1017,6 @@
     "chatViewOpenedNewestRoom": "Yeldi taxxamt tamaynutt: {name}",
     "chatViewOpenedPrivateChat": "Yeldi adiwenni usdid",
     "chatViewOpeningContactCard": "Alday n tkarḍa n unermis i tukksa…",
-    "chatViewOpeningMarksReadTooltip": "Alday n udiwenni-agi ad t-yecreḍ am wayen yettwaɣran ({count} ur nettwaɣra ara)",
-    "chatViewOrTryRoomDirectory": "Neɣ ɛreḍ amizzwer n tixxamin",
     "chatViewPeopleInRoomTooltip": "Imdanen deg texxamt-agi",
     "chatViewPermalinkCopied": "Aseɣwen amudam yettwanɣel",
     "chatViewPhotosCount": "{count, plural, =1{1 tawlaft} other{{count} n twlafin}}",
@@ -2933,22 +1026,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 izen yettwasentlen} other{{count} n izenan yettwasentlen}}",
     "chatViewPinnedMessagesTitle": "Izenan yettwasentlen",
     "chatViewPreviousMatchTooltip": "Amṣadan amezwaru",
-    "chatViewPrivateChatTooltip": "Adiwenni usdid",
     "chatViewProfileItem": "Amaɣnu",
     "chatViewQuestionLabel": "Asteqsi",
     "chatViewQuestionRequired": "Asteqsi yettusra",
     "chatViewQuoteSelectedTooltip": "Bder wayen yettwafernen",
     "chatViewQuoteSet": "Timerna tettwasbadu",
     "chatViewReactionsCount": "{count, plural, =1{1 tinawt} other{{count} n tinawin}}",
-    "chatViewReactionsLabel": "{summary} — sit akken ad tṛuḥeḍ ɣer izen yesεan ugar n tinawin",
-    "chatViewReactionsTooltip": "Tinawin deg umazray yettwasseldan · sit akken ad tṛuḥeḍ ɣer izen yesεan ugar n tinawin",
     "chatViewReadReceiptsOff": "Tisertiyin n tɣuri yensa",
     "chatViewReadReceiptsOn": "Tisertiyin n tɣuri yermed",
     "chatViewReadUpToHereLabel": "Teɣriḍ armi ɣer da — ṛuḥ ɣer wamezwaru ur nettwaɣra ara",
     "chatViewReadUpToHereTooltip": "Teɣriḍ armi ɣer da",
     "chatViewRecordingStatus": "Asekles · {label} · serreḥ i usawaḍ akken ad yettwazen",
     "chatViewRecordingVoiceMessageTooltip": "Asekles n izen n taɣect",
-    "chatViewRefreshMessagesTooltip": "Lqem izenan (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Ḍfeṛ tikkelt-nniḍen ɣer texxamt",
     "chatViewRejoinedRoom": "Yeḍfeṛ tikkelt-nniḍen ɣer texxamt",
     "chatViewRejoiningRoomEllipsis": "Aḍfar tikkelt-nniḍen ɣer texxamt…",
@@ -2975,7 +1064,6 @@
     "chatViewRoomPrefixed": "Taxxamt: {name}",
     "chatViewRoomRenamed": "Isem n texxamt yettwabeddel",
     "chatViewRoomSettingsLabel": "Iɣewwaṛen n texxamt: {name}",
-    "chatViewRoomSettingsTooltip": "Ṛuḥ ɣer iɣewwaṛen n texxamt\nID n texxamt: {roomId}",
     "chatViewRoomTopicLabel": "Asentel n texxamt: {topic} — sit akken ad twaliḍ asentel s tummant",
     "chatViewRoomUnmuted": "Asgugem n texxamt yettwakkes",
     "chatViewSaveToContacts": "Ḥrez ɣer Inermisen",
@@ -2984,7 +1072,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 izen yettwaseḥranen i uzen mbaɛd} other{{count} n izenan yettwaseḥranen i uzen mbaɛd}}",
     "chatViewScheduledMessagesTitle": "Izenan yettwaseḥranen",
     "chatViewScrollDownForNewer": "Sergil ɣer wadda i izenan imaynuten",
-    "chatViewScrollNewLoaded": "● {count} amaynut · {total} yettwasidiren",
     "chatViewScrollNewOnly": "● amaynut",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Anadi yettwasfeḍ",
@@ -2994,7 +1081,6 @@
     "chatViewSearchMessagesTooltip2": "Nadi izenan",
     "chatViewSearchResultBadge": "Agmuḍ n unadi",
     "chatViewSearchThisChatTooltip": "Nadi deg udiwenni-agi",
-    "chatViewSearchingLabel": "Anadi",
     "chatViewSearchingLoadedCount": "Anadi deg {count} n izenan yettwasidiren.",
     "chatViewSearchingMatchOf": "Anadi {index} seg {total} n imṣadanen",
     "chatViewSelectMessagesTooltip": "Fren izenan",
@@ -3004,7 +1090,6 @@
     "chatViewSendLaterPickTime": "Azen mbaɛd — fren akud",
     "chatViewSendMessageTooltip": "Azen izen",
     "chatViewSendMessagesTo": "{count, plural, =1{Azen 1 izen ɣer «{name}»?} other{Azen {count} n izenan ɣer «{name}»?}}",
-    "chatViewSendOriginal": "Azen amezwaru",
     "chatViewSendingDisabledOffline": "Azen yensa · ur telli ara srid",
     "chatViewSendingEllipsis": "Azen…",
     "chatViewSendsAt": "Ad yettwazen {time}",
@@ -3040,7 +1125,6 @@
     "chatViewShortcutPreviousMention": "Izen amezwaru anda tettwabdareḍ",
     "chatViewShortcutPreviousUnread": "Amezwaru ur nettwaɣra ara",
     "chatViewShortcutRejoinLeftRoom": "Ḍfeṛ tikkelt-nniḍen ɣer texxamt yettwaffɣen",
-    "chatViewShortcutReloadMessages": "Sider tikkelt-nniḍen izenan",
     "chatViewShortcutReplyNewest": "Err i izen amaynut",
     "chatViewShortcutSearchChat": "Nadi deg udiwenni-agi",
     "chatViewShortcutSelectAll": "Fren akk izenan",
@@ -3056,8 +1140,6 @@
     "chatViewShowUnencryptedWarningItem": "Ssken alɣu n wayen ur nwagur ara",
     "chatViewSlashCommandsHint": "Tibdarin s /: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Tibdarin s Slash",
-    "chatViewSomeone": "yiwen",
-    "chatViewSpaceChatTooltip": "Wagi d adiwenni n tallunt s timmad-is, mačči d taxxamt n imaslayen",
     "chatViewSpacesTooltip": "Tullunin",
     "chatViewStartGroupVideoCallTitle": "Bdu asiwel s tmuɣli n ugraw?",
     "chatViewStartVideoCallMessage": "Bdu asiwel s tmuɣli akked imaslayen n texxamt?",
@@ -3069,18 +1151,14 @@
     "chatViewSyncedJustNow": "Yemsagar imir-a",
     "chatViewTapToSelectHint": "Sit ɣef yizenan akken ad tferneḍ. Seqdec afeddis n ifecka i tigawin.",
     "chatViewTapToViewFullTopic": "Sit akken ad twaliḍ asentel s tummant",
-    "chatViewTimeSinceNewestTooltip": "Akud seg izen amaynut",
     "chatViewTimestampsAlwaysShown": "Isekkilen n wakud ttbanen yal tikkelt",
     "chatViewTimestampsHiddenUntilTapped": "Isekkilen n wakud ffren alamma ttwasitent",
     "chatViewTombstoneFallback": "Taxxamt-agi tettwabeddel s taxxamt tamaynutt.",
     "chatViewTombstoneTooltip": "Taxxamt-agi telqem ɣer lqem amaynut",
-    "chatViewTopSendersLabel": "{summary} — sit akken ad tṛuḥeḍ ɣer izen amaynut n umazan ameqqran",
-    "chatViewTopSendersTooltip": "Imezwura n imazanen gar izenan yettwasidiren · sit (neɣ Ctrl+Shift+Y) akken ad tṛuḥeḍ ɣer izen amaynut n umazan yesεan taktivit tunṣibt",
     "chatViewTopicCopied": "Asentel yettwanɣel",
     "chatViewTopicUpdated": "Asentel yettwalqem",
     "chatViewTryFewerWords": "Ɛreḍ drus n wawalen neɣ wawalen-nniḍen.",
     "chatViewTypeMessageBelowHint": "Aru izen dadda · Ctrl+F i unadi",
-    "chatViewTypeMessageOrCommandHint": "Aru izen, neɣ / i tebdarin",
     "chatViewTypeMessageTooltip": "Aru izen",
     "chatViewTypingEllipsis": "Aru…",
     "chatViewTypingIndicator": "{names} ttarun",
@@ -3096,8 +1174,6 @@
     "chatViewUnmuteItem": "Kkes asgugem",
     "chatViewUnpinned": "Asentel yettwakkes",
     "chatViewUnreadCountSuffix": " · {count} ur nettwaɣra ara",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 izen ur nettwaɣra ara} other{{count} n izenan ur nettwaɣra ara}} --",
-    "chatViewUnreadFlagCleared": "Acraḍ n wayen ur nettwaɣra ara yettwakkes",
     "chatViewUnreadMatchesHint": "{unread} seg {total} n imṣadanen ur ttwaɣran ara · amezwaru ur nettwaɣra ara: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Izenan ur nettwaɣra ara dadda",
     "chatViewUnsupportedMessageType": "Anaw n izen ur yettusefrak ara",
@@ -3111,7 +1187,6 @@
     "chatViewViewPinnedMessagesTooltip": "Ẓer izenan yettwasentlen (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Ẓer aɣbalu",
     "chatViewVoiceNotSupported": "Asekles n taɣect ur yettusefrak ara ɣef uskar-agi",
-    "cameraNotSupportedOnThisPlatform": "Takamiṛat ur tettusefrak ara ɣef uskar-agi",
     "cameraCaptureFailed": "Ur yezmir ara ad yeldi takamiṛat",
     "chatViewVoicesCount": "{count, plural, =1{1 taɣect} other{{count} n taɣectin}}",
     "chatWallpaperTitle": "Agilal n udiwenni",
@@ -3144,39 +1219,16 @@
     "colorPurple": "Ajerdi",
     "colorRed": "Azeggaɣ",
     "colorTeal": "Azegzaw n webḥer",
-    "commandHint_cuddle": "Azen atenffas",
-    "commandHint_googly": "Azen allen igugaren",
-    "commandHint_hug": "Azen taluft",
-    "commandHint_ignore": "Zgel ID n matrix yettwafernen",
-    "commandHint_plain": "Azen aḍris war askar",
-    "commandHint_react": "Azen tiririt am tinawt",
-    "commandHint_sendraw": "Azen json ilaw",
-    "commandHint_unban": "Kkes agdek n useqdac yettwafernen seg texxamt-agi",
-    "commandHint_unignore": "Kkes azgal n ID n matrix yettwafernen",
-    "commandInvalid": "Tabdart d tarameɣtut",
-    "commandMissing": "{command} mačči d tabdart.",
     "compactModeLabel": "Askar aḍlem",
-    "compareEmojiMatch": "Ttxil-k·m sedhu ismuɣliyen",
-    "compareNumbersMatch": "Ttxil-k·m sedhu izwilen",
-    "completedKeyVerification": "{sender} yesmed asenqed n tsarutt",
-    "couldNotBeSent": "Ur yezmir ara ad yettwazen",
     "couldNotPrepareStoryRoom": "Ur yezmir ara ad iheggi taxxamt n tqiṣṣet-ik·im",
     "couldNotReadSelectedFile": "Ur yezmir ara ad iɣer afaylu yettwafernen",
     "countReplies": "{count, plural, =1{Yiwet n tiririt} other{{count} n tririyin}}",
-    "countUnverifiedDevices": "{count} n ibenkan ur nettwasentem ara deg udiwenni.",
     "countVotes": "{count, plural, =1{Yiwen n uvuti} other{{count} n ivutan}}",
-    "createGroupAndInviteUsers": "Snulfu-d agraw sakin nubeg iseqdacen",
     "createNewRoomInSpaceTooltip": "Snulfu-d taxxamt tamaynutt deg tallunt-agi",
-    "createNewTag": "Snulfu-d tayerza tamaynutt",
     "createSubSpaceTooltip": "Snulfu-d tallunt tadduklit",
     "crop": "Gzem",
-    "crossVerifiedDevices": "Ibenkan yettwasentmen s uzmul anmidag",
-    "crossVerifiedDevicesIfEnabled": "Ibenkan yettwasentmen s uzmul anmidag ma yermed",
-    "cuddleContent": "{senderName} yefka-yak·am ataf",
     "customImageSet": "Aggur n tugna ittwafernen",
     "darkModeUsesLessLightExplanation": "Askar aberkan yesseqdac drus n tafat yeḥrez tazmert n ubaṭri.",
-    "databaseMigrationBody": "Ttxil-k·m ṛǧu. Aya yezmer ad yeṭṭef kra n wakud.",
-    "databaseMigrationTitle": "Taffa n isefka tettwaseɣti",
     "daysAgo": "{count, plural, =1{{count}θ aya} other{{count}θ aya}}",
     "decline": "Agi",
     "decryptedAttachmentsOnThisDevice": "{size} n ifuyla yettwafsren ɣef ibenk-agi",
@@ -3184,11 +1236,9 @@
     "deletePackMessage": "Aya yekkes «{name}» d tarrayin-is seg ibenk-agi.",
     "deletePackTitle": "Ad kkseɣ tuffɣa?",
     "deletePackTooltip": "Kkes tuffɣa",
-    "deletePushRuleCanNotBeUndone": "Ma tkesseḍ aɣewwaṛ-agi n usuffeɣ, aya ur yezmir ara ad yettwales.",
     "deleteThisEmojiMessage": "Aya yekkes-it seg tuffɣa i yal yiwen deg texxamt. Ur d-yettuɣal ara deg imsagaren i d-iteddun.",
     "deleteThisEmojiTitle": "Ad kkseɣ asmuɣli-agi?",
     "desktopSettings": "Iɣewwaṛen n uselkim",
-    "deviceIdentityKey": "Tasarutt n timmagit n ibenk",
     "devicesAcceptVerificationLabel": "Qbel asenqed",
     "devicesAccessTokenCopiedMessage": "Tikci n unekcum tettwanɣel",
     "devicesAccessTokenUnavailable": "Tikci n unekcum ulac-itt",
@@ -3333,27 +1383,18 @@
     "devicesWhyVerifyTitle": "Iwatu i wacu ad sentmeɣ?",
     "devicesYourAccessTokenTitle": "Tikci-ik·im n unekcum",
     "disableAppLock": "Sens aqqan n usnas",
-    "disableAppLockAreYouSure": "D tidet tebɣiḍ ad tsenseḍ aqqan n usnas?",
-    "disableBiometrics": "Sens asentem abyulujikan",
-    "disableEncryptionWarning": "Seg tewriqin n laman ur tezmireḍ ara ad tsenseḍ awgur deg udiwenni anda yermed uqbel.",
-    "discardEdits": "Tesεiḍ ibeddilen ur ttwaḥerzen ara. Sfeḍ ibeddilen-ik·im?",
     "discardEditsAndSendOriginal": "Sfeḍ ibeddilen sakin azen amezwaru",
-    "doesNotSeemToBeAValidHomeserver": "Ur d-ițban ara am uqeddac agejdan yemṣadan. URL d arameɣtu?",
     "done": "Yemmed",
     "downloadHistoryEmptyExplanation": "Ifuyla i teḥerzeḍ seg idiwenniyen (tugniwin, tividyutin, isemyal) ttbanen da akken ad ten-tafeḍ tualseḍ ad ten-tldiḍ mbaɛd.",
     "downloadingUsesYourDataConnection": "Asider yesseqdac tuqqna n isefka-inek·inem.",
     "downloads": "Isideren",
     "draw": "Aru s tsuret",
-    "editBundlesForAccount": "Ẓreg tuffɣatin i umiḍan-agi",
     "editImage": "Ẓreg tugna",
     "edited": "(yettwaẓreg)",
     "emojiDeletedFromPack": "Asmuɣli yettwakkes seg tuffɣa",
-    "emoteShortcode": "Akud awezzlan n tigawt",
-    "enableBiometrics": "Rmed asentem abyulujikan",
     "enableStoriesInSettingsToPost": "Rmed Tiqṣiḍin deg Iɣewwaṛen akken ad tapusteḍ yiwet.",
     "encryptedMessage": "Izen yewguren",
     "encrypting": "Awgur",
-    "eraser": "Amsaḍ",
     "errorWithMessage": "Tuccḍa: {error}",
     "excludeAll": "Zgel akk",
     "excludeBridgedAccountTooltip": "Zgel amiḍan yeqqnen",
@@ -3370,7 +1411,6 @@
     "failedToPostStory": "Tuffɣa n tqiṣṣet ur teddi ara",
     "failedToRemoveViewer": "Tukksa n umẓray ur teddi ara",
     "failedToSetWallpaper": "Asbadu n ugilal ur yeddi ara: {error}",
-    "federationBaseUrl": "URL agejdan n usdukel",
     "fileNoLongerExistsAtSavedLocation": "Afaylu ulac-it deg wemḍiq anda yettwaḥrez",
     "filterBlackAndWhite": "Aberkan-acebḥan",
     "filterBright": "Yecεal",
@@ -3384,23 +1424,8 @@
     "fontSizeAffectsReadability": "Tiddi n tira tesεa afaris ɣef tɣuri ɣef igdilen imecṭaḥ.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Timuɣli n tiddi n tira teskan izenan.",
-    "formattedMessages": "Izenan yettwaskaren",
-    "formattedMessagesDescription": "Ssken agbur azuran am uḍris azuran s useqdec n markdown.",
-    "forwardCountMessages": "Azen {count, plural, =1{yiwen n izen} other{{count} n izenan}} ɣer wayeḍ?",
-    "generatingThumbnail": "Asnulfu n tugna tamecṭuḥt",
-    "goToSpace": "Ṛuḥ ɣer tallunt: {space}",
-    "googlyEyesContent": "{senderName} yazen-ak·am-d allen igugaren",
-    "groupCanBeFoundViaSearch": "Agraw yezmer ad yettwaf s unadi",
-    "guestsAreForbidden": "Inebgawen ttwagdken",
-    "guestsCanJoin": "Inebgawen zemren ad ddun",
-    "hasWithdrawnTheInvitationFor": "{username} yekkes anubeg n {targetName}",
-    "hideInvalidOrUnknownMessageFormats": "Ffer askar n izen d arameɣtu neɣ arussin",
-    "hideRedactedMessages": "Ffer izenan yettwakksen",
-    "hideRedactedMessagesBody": "Ma yella yiwen yekkes izen, izen-agi ur d-yettban ara akka tura deg udiwenni.",
-    "hideRoomsInSpaces": "Ffer tixxamin i yellan deg tallunt",
     "highlightColorTooltip": "Ini n uskan",
     "hoursAgo": "{count, plural, =1{{count}s aya} other{{count}s aya}}",
-    "hugContent": "{senderName} yefka-yak·am taluft",
     "imagePreviewCopyUrl": "Nɣel URL",
     "imagePreviewFailedToLoad": "Asider n tugna ur yeddi ara",
     "imagePreviewFailedToSave": "Aḥraz n tugna ur yeddi ara: {error}",
@@ -3423,23 +1448,13 @@
     "importedPackCount": "Tuffɣa yettwakteren ({count})",
     "importedStickersIntoPack": "Tettwakter {count} n tarrayin ɣer «{packName}»",
     "importingStickerPackEllipsis": "Aktar n tuffɣa n tarrayin...",
-    "incomingMessages": "Izenan i d-yekkan",
-    "initAppError": "Tella-d tuccḍa deg tazwara n usnas",
-    "interactiveVerification": "Asenqed amsideg",
-    "interactiveVerificationDescription": "Ma yella tellam-d gar-awen neɣ temmeslayem s ubadu aɣellsan tzemrem ad tsentmem akk ibenkan yakan s usedhu n uzwil n laman neɣ ismuɣliyen.",
-    "inviteOtherUsers": "Nubeg iseqdacen-nniḍen ɣer udiwenni-agi",
-    "isReadyForKeyVerification": "{sender} yehegga i usenqed n tsarutt",
     "joinAllTooltip": "Ṛuḥ ɣer akk",
     "joinFailedMessage": "Aḍfar ur yeddi ara: {error} — taxxamt-agi yezmer ad tili teḥbes ɣef imaslayen n tallunt.",
-    "joinSpace": "Ṛuḥ ɣer tallunt",
     "joinToChat": "Ṛuḥ ɣer udiwenni",
     "joined": "Yeddu",
     "joinedSomeRoomsFailedMessage": "Yeddu ɣer {joined} seg {total} n tixxamin — kra ur yeddi ara",
     "joiningRoomsProgress": "Aḍfar ɣer {count} n tixxamin...",
     "justNow": "imir-a",
-    "kickUserDescription": "Aseqdac yettwassuffeɣ seg udiwenni maca ur yettwagdek ara. Deg idiwenniyen izuyaz, aseqdac yezmer ad yuɣal melmi yebɣa.",
-    "knownSince": "Yettwassen seg: {date}",
-    "leaveEmptyToClearStatus": "Eǧǧ-it d ilem akken ad tesfeḍeḍ addad-ik·im.",
     "lessMotionInUI": "Drus n uzuzer deg ugrudem",
     "loadImagesAutomaticallyTooltip": "Sider tugniwin s wudem awurman",
     "loadThemeFromJsonTooltip": "Sider askar seg ufaylu .json",
@@ -3451,10 +1466,7 @@
     "loginAlreadyHaveAccount": "Tesεiḍ yakan amiḍan? Kcem",
     "loginAppBarTitle": "Tuqqna n BareChat",
     "loginAppTooltip": "BareChat — asnas n udiwenni n Matrix",
-    "loginAskServerAdmin": "Tettuḍ awal uffir-ik·im? Steqsi anmahal n uqeddac-ik·im.",
-    "loginCapsLockWarning": "Senqed belli Caps Lock yensa uqbel n tuqqna.",
     "loginCheckEmailForResetLink": "Senqed tabrat-ik·im n imayl i useɣwen n usbadu, sakin uɣal-d ɣer da.",
-    "loginCheckInboxResetLink": "Ma tjerrdeḍ s imayl, senqed asaǧǧu-ik·im i useɣwen n usbadu.",
     "loginCheckInboxVerifyLink": "Senqed asaǧǧu-ik·im sit ɣef useɣwen n usenqed, sakin sit ɣef Jerred.",
     "loginChooseASessionFile": "Fren afaylu n tɣimit",
     "loginChooseSessionFile": "Fren afaylu n tɣimit",
@@ -3462,7 +1474,6 @@
     "loginCountryExampleHint": "DZ",
     "loginCountryLabel": "Tamurt",
     "loginCreateAccountButton": "Snulfu-d amiḍan",
-    "loginDataStaysOnHomeserver": "Isefka-inek·inem qqimen ɣef uqeddac-ik·im agejdan.",
     "loginDeviceIdOptionalLabel": "ID n ibenk (afrayan)",
     "loginDismissErrorTooltip": "Sfeḍ tuccḍa",
     "loginDisplayNameHint": "amedya Muḥend Sliman",
@@ -3485,13 +1496,9 @@
     "loginForgotPasswordTitle": "Tettuḍ awal uffir?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Aqeddac agejdan",
-    "loginHomeserverHostsAccount": "Aqeddac-ik·im agejdan yireqq amiḍan-ik·im — d aqeddac-ik·im n Matrix.",
     "loginImportButton": "Kter",
     "loginImportSessionFile": "Kter afaylu n tɣimit",
-    "loginKeepSessionTooltip": "Ḥrez tiɣimit-ik·im ɣef ibenk-agi",
     "loginMatrixIdHint": "@aseqdac:aqeddac",
-    "loginMatrixIdTooltip": "ID-ik·im n Matrix, am @aliya:aqeddac",
-    "loginNewToMatrix": "D amaynut ɣer Matrix? Jerred ɣef uqeddac-ik·im agejdan uqbel.",
     "loginNoAccountRegister": "Ulac amiḍan? Jerred",
     "loginNoLocalStoragePath": "Ulac abrid n uḥraz adigan yellan",
     "loginOpenInBrowser": "Ldi deg usfaylu",
@@ -3501,16 +1508,12 @@
     "loginPasswordResetHelpTooltip": "Tallalt i usbadu n wawal uffir",
     "loginPasswordResetSuccess": "Awal uffir yettwasbadu. Kcem s wawal uffir amaynut.",
     "loginPasswordSentTooltip": "Awal uffir-ik·im yettwazen kan ɣer uqeddac-ik·im agejdan",
-    "loginPasswordStaysDevice": "Awal uffir-ik·im yeqqim ɣef ibenk-agi — seqdec amsefrak n wawalen uffiren i wugur.",
     "loginPasswordsDontMatch": "Awalen uffiren ur mṣadan ara",
     "loginPhoneNumberLabel": "Uṭṭun n tiliɣri",
     "loginPhoneSignupLabel": "Jerred s uṭṭun n tiliɣri deg wemkan n yisem n useqdac",
-    "loginPressEnterToSignIn": "Sit ɣef Enter akken ad tkecmeḍ.",
     "loginRegisterUnsupportedStage": "Aqeddac-agi agejdan yesra ugar n telɣut i tejṛida seg wayen BareChat yessefrak akka tura.",
-    "loginRegistrationMayBeDisabled": "Tajṛida tezmer ad tili tensa ɣef kra n iqeddacen igejdanen.",
     "loginRegistrationTokenLabel": "Tikci n tejṛida (ma yella aqeddac-ik·im yesra yiwet)",
     "loginRegistrationTokenRequired": "Aqeddac-agi agejdan yesra tikci n tejṛida — sekcem yiwet ufella ɛreḍ tikkelt-nniḍen.",
-    "loginRememberLastServer": "Nekwni neṭṭef deg uqeddac aneggaru i tesseqdaceḍ",
     "loginRequestSmsCodeAboveRetry": "Sutr tangalt n usenqed n SMS ufella ɛreḍ tikkelt-nniḍen.",
     "loginRequestSmsCodeFirst": "Sutr sakin sekcem tangalt n usenqed n SMS uqbel",
     "loginResendCode": "Azen tangalt tikkelt-nniḍen",
@@ -3518,13 +1521,10 @@
     "loginRestoreSessionTooltip": "Ales tiɣimit yeffɣen seg ibenk-nniḍen",
     "loginSendResetEmail": "Azen imayl n usbadu",
     "loginSendVerificationCode": "Azen tangalt n usenqed",
-    "loginServerAddressHint": "Tansa n uqeddac tettili s telqey d taɣult, am matrix.org.",
     "loginServerAddressTooltip": "Tansa-ik·im n uqeddac n Matrix",
     "loginServerErrorHint": "Senqed tikkelt-nniḍen tansa n uqeddac d wawal uffir-ik·im. Uguren n tuqqna ttilin s telqey d tikelt kan.",
-    "loginServerLabel": "Aqeddac",
     "loginServerNeedsScheme": "Wagi ițban am tansa ilaw, mačči d yisem n uqeddac. Rnu http:// neɣ https:// akken ad tinniḍ anwa i tebɣiḍ — BareChat ur yettγecwar ara, imi tuggza tarameɣtut tezmer ad tini tuqqna war laman s tuffra.",
     "loginSessionTokenAvailableHint": "Tzemreḍ daɣen ad tkecmeḍ s tikci n tɣimit ma yella aqeddac-ik·im agejdan yesseqdac aya.",
-    "loginSessionTokenStored": "Tuqqna teḥrez tikci n tɣimit ɣef ibenk-agi.",
     "loginSetNewPassword": "Sbadu awal uffir amaynut",
     "loginSignInAccountTooltip": "Kcem ɣer umiḍan-ik·im",
     "loginSignInToBareChat": "Kcem ɣer BareChat",
@@ -3532,13 +1532,8 @@
     "loginSignInWithSsoHost": "Kcem s SSO ({host})",
     "loginSignInWithSsoTooltip": "Kcem s SSO",
     "loginSsoOpensInBrowser": "SSO yeldi deg usfaylu-inek·inem i usentem n timmagit.",
-    "loginStaySignedIn": "Qqim yekcem",
-    "loginStaySignedInKeepsSession": "Aqqim yekcem yeṭṭef tiɣimit-ik·im akken ur teqqar ara ad tuɣaleḍ ad tkecmeḍ.",
-    "loginTagline": "Yeddukel akked yal amiḍan n Matrix, yekcem s laman.",
-    "loginTapServerToFill": "Sit ɣef uqeddac akken ad t-tesserseḍ.",
     "loginUserIdLabel": "ID n useqdac",
     "loginUsernameFieldLabel": "Isem n useqdac",
-    "loginUsernameIsMatrixId": "Isem-ik·im n useqdac d ID-ik·im n Matrix.",
     "loginUsernameNoSpaces": "Isem n useqdac ur yezmir ara ad yesεu tallunin",
     "loginVerificationCodeLabel": "Tangalt n usenqed",
     "loginVerificationNotCompleted": "Asenqed ur yesmid ara.",
@@ -3546,14 +1541,11 @@
     "loginVerifyEmailAboveRetry": "Sekcem sentem imayl-ik·im ufella, sakin ɛreḍ tikkelt-nniḍen.",
     "loginVerifyEmailButton": "Sentem imayl",
     "loginVerifyingServer": "Asenqed n uqeddac…",
-    "loginWelcomeTooltip": "Ansuf ɣur-k·m ɣer BareChat",
     "longPressSavedToRemove": "Sit s telqey ɣef tarrayt yettwaḥerzen akken ad tt-tekkseḍ",
-    "makeAdminDescription": "Ticki i teǧǧiḍ aseqdac-agi d anmahal, yezmer ur tezmireḍ ara ad tt-taleseḍ imi ad yesεu tisirag am tin-ik·im.",
     "makeModerator": "Ǧǧ-it d amesbaɣur",
     "manageImportedPacksTooltip": "Sefrek tuffɣatin yettwakteren",
     "manageStickerPacksTitle": "Sefrek tuffɣatin n tarrayin",
     "markAsSuggestedTooltip": "Creḍ am yettwabecren",
-    "markAsUnread": "Creḍ am wayen ur nettwaɣra ara",
     "mediaAndDisplay": "Amtaɣ d Uskan",
     "mediaCache": "Akaram n umtaɣ",
     "mediaCacheKeptUnder400MB": "Yeqqim ddaw 400 MB s wudem awurman — ifuyla i yettwaldin s zik-nni ttwaksen d imezwura.",
@@ -3615,31 +1607,18 @@
     "memberListUnignore": "Kkes azgal",
     "memberListUserIdCopied": "ID n useqdac yettwanɣel",
     "memberListVerifyDevices": "Sentem ibenkan",
-    "messageCanOnlyBeReadByUser": "Izen-ik·im yewgur seg tazwara ɣer taggara yezmer ad yettwaɣer kan seg useqdac-agi:",
-    "messageCanOnlyBeReadByUsers": "Izen-ik·im yewgur seg tazwara ɣer taggara yezmer ad yettwaɣer kan seg iseqdacen-agi:",
     "messageFontSize": "Tiddi n tira n izen",
     "messageFontSizeInPixelsTooltip": "Tiddi n tira n izen s tqecwalt",
-    "messageNotDecryptable": "Izen ur yezmir ara ad yettwafsi",
     "messagePreviewLines": "Izirig n timuɣli n izen",
     "minutesAgo": "{count, plural, =1{{count}wu aya} other{{count}wu aya}}",
     "mirror": "Tamemḥeḍelt",
     "moderator": "Amesbaɣur",
-    "moderatorLevel": "{level} - Amesbaɣur",
     "mute": "Sgugem",
     "nameThisStickerPack": "Sbadu isem n tuffɣa-agi n tarrayin",
-    "newPassphrase": "Tanfalit n uɣtas tamaynutt",
-    "newPassphraseDescription": "BareChat yesseqdac awgur seg tazwara ɣer taggara. Akken ur ttruẓuḍ ara izenan-ik·im, ttxil-k·m fren tanfalit n uɣtas yeǧhden akken ad tḥarbeḍ timmagit-ik·im tawguremt d uḥraz n izenan-ik·im yewguren.",
-    "newSpaceDescription": "Tullunin ǧǧant-ak·am-d ad tesdukleḍ idiwenniyen-ik·im tesbeduḍ tijmuyaɛ tusdidin neɣ tizuyaz.",
     "newStory": "Tiqṣit tamaynutt",
     "noAppAvailableToOpenFile": "Ulac asnas i ulday n ufaylu-agi",
-    "noBackupWarning": "Aɣur! War armad n uḥraz n udiwenni, ad truẓeḍ anekcum ɣer izenan-inek·inem yewguren. Yettwasla mliḥ ad tremdeḍ aḥraz n udiwenni uqbel n tuffɣa.",
-    "noCurve25519KeyFound": "Ulac tasarutt curve25519 i d-yettwafen",
-    "noDatabaseEncryption": "Awgur n taffa n isefka ur yettusefrak ara ɣef uskar-agi",
-    "noGoogleServicesWarning": "Firebase Cloud Messaging ur d-ițban ara yella ɣef ibenk-ik·im. Akken ad tremseḍ mazal alɣuten n usuffeɣ, nessumer-ak·am asebded n ntfy. S ntfy neɣ afraz-nniḍen n UnifiedPush tzemreḍ ad tremseḍ alɣuten n usuffeɣ s wudem aɣellsan i isefka. Tzemreḍ ad d-tsidreḍ ntfy seg PlayStore neɣ seg F-Droid.",
     "noImportableFilesFound": "Ulac ifuyla yezmren ad ttwakteren i d-yettwafen",
     "noImportedPacksYet": "Ulac tuffɣatin yettwakteren akka tura.",
-    "noKeyForThisMessage": "Aya yezmer ad d-yedṛu ma yella izen-agi yettwazen uqbel tkecmeḍ ɣer umiḍan-ik·im ɣef ibenk-agi.\n\nYezmer daɣen amazan yeḥbes ibenk-ik·im neɣ kra n wugur yeḍra akked tuqqna internet.\n\nTzemreḍ ad tɣreḍ izen-agi seg tɣimit-nniḍen? Sakin tzemreḍ ad t-id-tawiḍ syenna! Ṛuḥ ɣer Iɣewwaṛen > Ibenkan sakin senqed belli ibenkan-ik·im sentmen gar-asen. Ticki teldiḍ taxxamt tikkelt-nniḍen ternu tiɣimatin i sin llant zdat, tisura ad ttwaznent s wudem awurman.\n\nUr tebɣiḍ ara ad truẓeḍ tisura ticki teffɣeḍ neɣ tbeddleḍ ibenkan? Senqed belli tremdeḍ aḥraz n udiwenni deg iɣewwaṛen.",
-    "noKeysTransmitted": "Ulac tisura yettwaznen. Ttxil-k·m ɛreḍ tikkelt-nniḍen.",
     "noOneCanSeeYourStoryYet": "Ulac win izemren ad iwali tiqṣit-ik·im akka tura. Rnu amẓray dadda.",
     "noOtherRoomsAvailableToAdd": "Ulac tixxamin-nniḍen yellan i timerna",
     "noProviderSelectedAutoPicked": "Ulac afraz i yettwafernen — ad yettwafren s wudem awurman deg tuqqna i d-iteddun",
@@ -3648,23 +1627,9 @@
     "noStickersFound": "Ulac tarrayin i d-yettwafen",
     "noStickersYetHint": "Ulac tarrayin akka tura — kter tuffɣa n tarrayin neɣ seqdec afraz n ismuɣliyen.",
     "noUnifiedPushProviderFound": "Ulac afraz n UnifiedPush i d-yettwafen ɣef ibenk-agi (amedya ntfy, Gotify).",
-    "noUserKeyFound": "Ulac tasarutt n useqdac i d-yettwafen",
-    "noUsersFoundWithQuery": "S nnican, ulac aseqdac i d-yettwafen s «{query}». Ttxil-k·m senqed ma yella tettuḍ kra.",
     "noWallpaperUsingBackgroundTint": "Ulac agilal — yettuseqdac wini n ugilal ufella",
     "notAValidThemeFile": "Mačči d afaylu n uskar n BareChat yemεana: {message}",
     "notJoined": "Ur yeddi ara",
-    "nothingFound": "Ulac awen d-yettwafen...",
-    "notificationRuleEncryptedDescription": "Yesneflul-d aseqdac ɣef izenan deg tixxamin yewguren.",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Yesneflul-d aseqdac ɣef izenan deg tixxamin usrid yewguren.",
-    "notificationRuleJitsiDescription": "Yesneflul-d aseqdac ɣef tadyanin n uwizivun Jitsi.",
-    "notificationRuleMemberEventDescription": "Yekkat-d alɣuten n tedyanin n weddud.",
-    "notificationRuleMessageDescription": "Yesneflul-d aseqdac ɣef izenan imatuten.",
-    "notificationRuleRoomOneToOneDescription": "Yesneflul-d aseqdac ɣef izenan deg tixxamin usrid.",
-    "notificationRuleRoomServerAcl": "ACL n uqeddac n texxamt",
-    "notificationRuleRoomServerAclDescription": "Yekkat-d alɣuten n tebdarin n uzemmez n unekcum n uqeddac n texxamt (ACL).",
-    "notificationRuleServerAcl": "Kkat alɣuten n tedyanin n ACL n uqeddac",
-    "notificationRuleServerAclDescription": "Yekkat-d alɣuten n tedyanin n ACL n uqeddac.",
-    "notificationRuleTombstone": "Tafat n tuɣalin",
     "notificationSound": "Ameslaw n usuffeɣ",
     "notificationSoundChime": "Aẓawan",
     "notificationSoundDefault": "Amezwaru",
@@ -3674,7 +1639,6 @@
     "oledDarkModeDescription": "Agilal aberkan s tummant",
     "oledDarkPureBlack": "Aberkan OLED (aberkan s tummant)",
     "oledUsesPureBlackExplanation": "Yesseqdac aberkan s tummant akken ad iḥrez tazmert n ubaṭri ɣef igdilen OLED.",
-    "oneClientLoggedOut": "Yiwen seg imsaɣen-ik·im yeffeɣ",
     "onlyModsCanManageSpaceRooms": "Kan imesbaɣuren/inmahalen n tallunt zemren ad rnun, kksen neɣ ssekcem tixxamin da.",
     "openFile": "Ldi afaylu",
     "openThisRoom": "Ldi taxxamt-agi",
@@ -3686,11 +1650,6 @@
     "packNameLabel": "Isem n tuffɣa",
     "packsHave1To20Stickers": "Tuffɣatin sεant seg 1 ɣer 20 n tarrayin.",
     "packsHaveUpTo20Stickers": "Tuffɣatin sεant armi ɣer 20 n tarrayin.",
-    "passphraseLengthRequirement": "Ma drus 12 n isekkilen.",
-    "passphraseNumberRequirement": "Tegber yiwen n uzwil.",
-    "passphraseSpecialCharactersRequirement": "Tegber isekkilen usligen.",
-    "passphraseUpperAndLowerCaseRequirement": "Tegber isekkilen imeqqranen d imecṭaḥ.",
-    "passphrasesMatch": "Tinfaliyin n uɣtas mṣadant",
     "personalizeHowBareChatLooks": "Sbadu udem n BareChat s telqey-ik·im.",
     "personalizeYourLook": "Sbadu udem-ik·im",
     "pickAccentColorExplanation": "Fren ini i tebulaɣin n udiwenni akked wayen yettwabrazen.",
@@ -3698,17 +1657,11 @@
     "platformSettingsTooltip": "Iɣewwaṛen n uskar",
     "play": "Urar",
     "playMediaAutomaticallyTooltip": "Urar amtaɣ s wudem awurman",
-    "playSoundOnNotification": "Sawal ameslaw ticki alɣu",
     "pleaseChooseImageForWallpaper": "Ttxil-k·m fren afaylu n tugna i ugilal",
-    "pleaseEnter6Digits": "Ttxil-k·m sekcem 6 iɣmisen akken ad tremdeḍ aqqan n usnas.",
-    "pleaseEnterYourCurrentPassword": "Ttxil-k·m sekcem awal uffir-ik·im amiran",
-    "possibleByYou": "Tuffɣa-agi tella-d kan s ubaḍu-inek·inem. BareChat yeqqim d ilelli, d aɣbalu urmid, s tewwurt s tummant seg tejmaɛt.",
     "postAction": "Azen tira",
     "previewImagesLoadFaster": "Tugniwin n timuɣli siderent s zerbi.",
     "previewLabel": "Timuɣli",
     "previewMessagesLookLike": "Timuɣli: akka ara d-banen izenan-ik·im.",
-    "publicChatAddresses": "Tansiwin n idiwenniyen izuyaz",
-    "publicSpaces": "Tullunin tizuyaz",
     "pushNotificationsNotAvailable": "Alɣuten n usuffeɣ ulac-iten",
     "pushProvider": "Afraz n usuffeɣ",
     "pushProviderExplanation": "Afran n ufraz da yeḥareb BareChat seg usnifel s tuffra ɣer wayeḍ mbaɛd.",
@@ -3717,9 +1670,6 @@
     "recentStickersPersist": "Tarrayin tineggura qqiment seld tikkin n usenker.",
     "recentlyUsedCount": "Yettwaseqdac melmi kan ({count})",
     "recentlyUsedStickersTooltip": "Tarrayin yettwaseqdacen melmi kan",
-    "redactedAnEvent": "{username} yekkes tadyant",
-    "redactedBy": "Yettwakkes s {username}",
-    "redactedByBecause": "Yettwakkes s {username} axaṭer: «{reason}»",
     "reduceAnimationsLabel": "Seẓẓi tinawin",
     "reducedMotionHelpsSomeUsers": "Aẓẓi n tinawin yeḥareb kra n iseqdacen.",
     "reducedMotionTurnsOffAnimations": "Aẓẓi n tinawin yesnes tinawin.",
@@ -3727,41 +1677,27 @@
     "removeBackgroundsAction": "Kkes agilal",
     "removeBackgroundsAutomaticallyTitle": "Kkes agilal s wudem awurman?",
     "removeBackgroundsExplanation": "Err agilal yeqqnen neɣ qṛib yeqqnen d ilelli ɣef twlafin n tuffɣa-agi. Aya yeddukel akteṛ i tarrayin ɣef agilal aḍlem — agilal iεeggen/n twlafin akked twlafin i yellan yakan ilelli qqiment war asnifel deg wemkan n uḥaṛes-nsent.",
-    "removeDevicesDescription": "Ad teffɣeḍ seg ibenk-agi ur tettuḥerkeḍ ara ad tremseḍ izenan.",
-    "removeFromBundle": "Kkes seg tuffɣa-agi",
     "removeFromHistory": "Kkes seg umazray",
     "removeFromSpaceConfirmMessage": "«{name}» ur yettili ara d azgen n tallunt-agi, maca yeqqim yella deg Akk Tixxamin.",
     "removeFromSpaceQuestion": "Kkes seg tallunt?",
-    "removeModeratorRights": "Kkes tisirag n umesbaɣur",
     "removeSavedStickerMessage": "Aya yekkes-itt seg tarrayin-ik·im yettwaḥerzen seg ibenk-agi.",
     "removeSavedStickerTitle": "Kkes tarrayt yettwaḥerzen?",
     "removeViewer": "Kkes amẓray",
     "removeWallpaperLabel": "Kkes agilal",
     "removedFromSpace": "Yettwakkes seg tallunt",
-    "reopenChat": "Ldi tikkelt-nniḍen adiwenni",
-    "repeatPassphrase": "Ales tanfalit n uɣtas",
     "replyToStory": "Err ɣef tqiṣṣet",
     "reportDesktopIssue": "Bder ugur n uselkim",
     "reportIssueDescription": "Glem-d ugur — war talast n tanzagt",
-    "requestedKeyVerification": "{sender} yessuter asenqed n tsarutt",
     "requiresSpaceMembershipTooltip": "Yesra tawuri n tallunt akken ad tedduḍ",
     "reset": "Ales asezmel",
     "resetAccentColorToDefaultSemantics": "Ales asezmel n uɣewwaṛ ɣer wamezwaru",
-    "resetAccount": "Ales asezmel n umiḍan",
-    "resetAccountWarning": "Ticki tesbaduḍ asezmel n umiḍan-ik·im ad truẓeḍ i lebda anekcum ɣer izenan-ik·im iqbuṛen. Akk ibenkan-ik·im imiranen yessefk ad ttwasentmen tikkelt-nniḍen. Ttxil-k·m xdem-t kan ticki ulac ibenkan-nniḍen i wesentem n tɣimit-ik·im tesfeḍeḍ tasarutt-ik·im n uɣtas d tenfalit-ik·im!",
     "resetChatBackgroundToDefault": "Ales asezmel n ugilal n udiwenni ɣer wamezwaru",
-    "resetCryptoIdentity": "Ales asezmel n timmagit tawgurt",
-    "resetPin": "Ales asezmel n PIN",
     "resetRecoveryKey": "Ales asezmel n tsarutt n uɣtas",
     "resetThemeConfirmMessage": "Ales asezmel n akk iɣewwaṛen n uskar ɣer wamezwaru?",
     "resetThemeTitle": "Ales asezmel n uskar",
     "resetToDefaultAccentColorTooltip": "Ales asezmel ɣer uɣewwaṛ amezwaru",
     "resetToDefaultButton": "Ales asezmel ɣer wamezwaru",
     "restartToApplyChanges": "Sales BareChat akken ad tesnaseḍ ibeddilen",
-    "restoreBootstrapDevicesDescription": "Ttxil-k·m fren yiwen seg ibenkan-inek·inem-nniḍen, akken ad tsentmeḍ tiɣimit-agi:",
-    "restoreBootstrapEmptyDevicesDescription": "Ttxil-k·m sekcem tanfalit-ik·im n uɣtas neɣ tasarutt n uɣtas akken ad tsentmeḍ ibenk-agi tremseḍ anekcum ɣer uḥraz-ik·im n izenan yewguren.",
-    "restoreCryptoIdentity": "Ales timmagit tawgurt",
-    "restoreSessionBody": "Asnas yeqqar ad d-yales tiɣimit-ik·im seg uḥraz. Ttxil-k·m bder tuccḍa-agi i imseɣtiyen ɣer {url}. Izen n tuccḍa d: {error}",
     "retry": "Ɛreḍ tikkelt-nniḍen",
     "roomCreatedInSpace": "Taxxamt «{name}» tettwasnulfu deg tallunt-agi",
     "roomDirectoryAllJoined": "Akk tixxamin da yeddu ɣur-sent",
@@ -3830,8 +1766,6 @@
     "roomSettingsCanonicalAddress": "Tansa tanmidagt",
     "roomSettingsChangeAvatar": "Beddel Tugna",
     "roomSettingsChangeRoomAvatar": "Beddel tugna n texxamt",
-    "roomSettingsChangesApplyOnSave": "Ibeddilen n yisem d usentel ttwasnasen ticki tsiteḍ ɣef Ḥrez.",
-    "roomSettingsCharactersLeft": "Isekkilen i yeqqimen",
     "roomSettingsClearAllMessages": "Sfeḍ akk izenan",
     "roomSettingsClearEntireRoomMessages": "Sfeḍ izenan n texxamt s tummant",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Yekkes i lebda yal izen tzemreḍ ad t-tekkseḍ, deg umazray s tummant n texxamt-agi, i yal amaslay. Ur yezmir ara ad yettwales.",
@@ -3842,7 +1776,6 @@
     "roomSettingsClearRoomMessages": "Sfeḍ izenan n texxamt",
     "roomSettingsClearingRoomMessages": "Asfaḍ n izenan n texxamt",
     "roomSettingsCopyInviteLink": "Nɣel aseɣwen n unubeg",
-    "roomSettingsCopyTheRoomAlias": "Nɣel tinasin n texxamt",
     "roomSettingsCopyTheRoomName": "Nɣel isem n texxamt",
     "roomSettingsDefaultSound": "Ameslaw amezwaru",
     "roomSettingsDetails": "Talqayt",
@@ -3862,8 +1795,6 @@
     "roomSettingsFailedToForget": "Attu ur yeddi ara",
     "roomSettingsFailedToResetKeys": "Alales n tsura ur yeddi ara",
     "roomSettingsFailedToSetAvatar": "Asbadu n tugna ur yeddi ara",
-    "roomSettingsFailedToSetName": "Asbadu n yisem ur yeddi ara",
-    "roomSettingsFailedToSetTopic": "Asbadu n usentel ur yeddi ara",
     "roomSettingsFailedToUpdate": "Alqem ur yeddi ara",
     "roomSettingsFailedToUpdateServerAcl": "Alqem n ACL n uqeddac ur yeddi ara",
     "roomSettingsFilteredOfTotalMembers": "{filtered} seg {total} n imaslayen",
@@ -3872,7 +1803,6 @@
     "roomSettingsForgetRoomConfirm": "Ffeɣ seg texxamt-agi kkes-itt seg tebdart-ik·im? Tzemreḍ ad tuɣaleḍ mbaɛd s unubeg neɣ s useɣwen.",
     "roomSettingsForgetRoomConfirmEncrypted": "Ffeɣ seg texxamt-agi kkes-itt seg tebdart-ik·im? Tzemreḍ ad tuɣaleḍ mbaɛd s unubeg neɣ s useɣwen. Taxxamt-agi twagur — izenan yettwattun yezmer ur zmiren ara ad ttwalsen.",
     "roomSettingsForgetRoomRemovesFromList": "Attu n texxamt yekkes-itt seg tebdart-ik·im; tzemreḍ ad tuɣaleḍ mbaɛd.",
-    "roomSettingsGoodNameHelpsFind": "Isem yelhan yeḥareb yiwdan akken ad afen taxxamt-agi.",
     "roomSettingsInviteByUserId": "Nubeg s ID n useqdac",
     "roomSettingsInviteLinkCopied": "Aseɣwen n unubeg yettwanɣel",
     "roomSettingsInviteUsingMatrixId": "Nubeg s useqdec n ID n Matrix, am @aliya:amedya.org.",
@@ -3884,7 +1814,6 @@
     "roomSettingsMembersAreThePeople": "Imaslayen d yiwdan i yellan deg texxamt-agi.",
     "roomSettingsMembersUnavailableMessage": "Ur yezmir ara ad d-yesider tabdart n imaslayen. Taxxamt-agi yezmer mazal tesεa imaslayen — ɛreḍ tikkelt-nniḍen.",
     "roomSettingsMembersOpenList": "Imaslayen ({count}) — ldi tabdart n imaslayen",
-    "roomSettingsMembersSeeThisName": "Imaslayen walan isem-agi deg tebdart-nsen n texxamt.",
     "roomSettingsMembershipKnocked": "yeẓẓigez",
     "roomSettingsMembershipLabel": "Tawuri: {status}",
     "roomSettingsMembershipLeft": "yeffeɣ",
@@ -3893,10 +1822,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Izenan wgurent — sentem tiɣimatin i {count} n imaslayen.",
     "roomSettingsModerationToolsInMembersList": "Ifecka n usbaɣur llan deg tebdart n imaslayen.",
     "roomSettingsNameShownInRoomList": "Isem i d-yettbanen deg tebdart-ik·im n tixxamin",
-    "roomSettingsNamesShownInRoomList": "Ismawen ttbanen deg tebdart n tixxamin",
     "roomSettingsNoAvailableSpaces": "Ulac tullunin yellan — snulfu-d yiwet uqbel, neɣ taxxamt-agi tella yakan deg akk tullunin-ik·im.",
     "roomSettingsNoServersBlocked": "Ulac iqeddacen yettwaḥebsen",
-    "roomSettingsNoTopicSetYet": "Ulac asentel yettwasbaduen akka tura — rnu yiwen akken ad d-teglemeḍ taxxamt.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Taxxamt-agi ur twagur ara — yal yiwen yezmer ad iɣer izenan.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Iɣewwaṛen n usuffeɣ ttwaḥerzen ɣef ibenk-agi.",
     "roomSettingsNotificationsMuted": "Alɣuten sgugmen",
@@ -3909,25 +1836,18 @@
     "roomSettingsPermissionsInThisRoom": "Tisirag deg texxamt-agi",
     "roomSettingsPhotosAndVideosShared": "Tiwlafin d tividyutin yettwabḍan deg texxamt-agi",
     "roomSettingsRemovesCachedMessages": "Yekkes izenan yettwaḥerzen n texxamt-agi ɣef ibenk-agi",
-    "roomSettingsRenameToFindEasily": "Beddel isem akken ad tafeḍ tixxamin s telqey.",
     "roomSettingsResetEncryptionKeys": "Ales asezmel n tsura n uwgur",
     "roomSettingsResetEncryptionKeysConfirm": "Beddel tisura n uwgur n texxamt-agi? Izenan iqbuṛen qqimen zemren ad ttwaɣren maca imaynuten seqdacen tisura timaynutin.",
     "roomSettingsRolesControlWhatMembersCanDo": "Iga(t) ttḥekmen ɣef wayen zemren ad t-xedmen imaslayen.",
-    "roomSettingsRoomAddressOthersCanUse": "Tansa n texxamt i zemren ad seqdacen wiyaḍ",
     "roomSettingsRoomIdLabel": "ID n texxamt: {roomId}",
     "roomSettingsRoomLabel": "Taxxamt",
     "roomSettingsRoomName": "Isem n texxamt",
     "roomSettingsRoomNameLabel": "Isem n texxamt: {name}",
-    "roomSettingsRoomNameSaved": "Isem n texxamt yettwaḥrez",
-    "roomSettingsRoomNameTooLong": "Ismawen n texxamt yeɣzafen ugar n 255 isekkilen yezmer aqeddac ad ten-yagi.",
-    "roomSettingsSaveName": "Ḥrez Isem",
-    "roomSettingsSaveTopic": "Ḥrez Asentel",
     "roomSettingsSearchFindsByNameOrId": "Anadi yettaf-d imaslayen s yisem neɣ ID n useqdac.",
     "roomSettingsSearchMembers": "Nadi imaslayen",
     "roomSettingsSearchMembersHint": "Nadi imaslayen…",
     "roomSettingsServerAcl": "ACL n uqeddac",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 aqeddac yettwaḥebsen} other{{count} n iqeddacen yettwaḥebsen}}",
-    "roomSettingsSetATopicToDescribe": "Sbadu asentel akken ad d-teglemeḍ taxxamt",
     "roomSettingsShareLinkToInvite": "Bḍu aseɣwen-agi akken ad tnubgeḍ yiwdan ɣer texxamt-agi.",
     "roomSettingsSilenceNotificationsForRoom": "Sgugem alɣuten n texxamt-agi",
     "roomSettingsTapAvatarToChange": "Sit ɣef tugna akken ad tt-tbeddleḍ",
@@ -3936,9 +1856,6 @@
     "roomSettingsTipLongPressAvatar": "Alɣu: sit s telqey ɣef tugna akken ad tenɣaleḍ ID-nsen n useqdac.",
     "roomSettingsTitle": "Iɣewwaṛen n texxamt",
     "roomSettingsTopicLabel": "Asentel",
-    "roomSettingsTopicSaved": "Asentel yettwaḥrez",
-    "roomSettingsTopicTooLong": "Isental yeɣzafen ugar n 255 isekkilen zemren ad ttwagin.",
-    "roomSettingsTopicsHelpFind": "Isental ttɛawanen wiyaḍ akken ad afen taxxamt.",
     "roomSettingsTypeToConfirmPrefix": "Aru ",
     "roomSettingsTypeToConfirmSuffix": " akken ad tsentmeḍ:",
     "roomSettingsUnblock": "Kkes asḥebbes",
@@ -3950,43 +1867,28 @@
     "roomSettingsYourRoleAdmin": "Tawuri-ik·im: Anmahal\nTzemreḍ ad tesbaɣreḍ: iga(t) n unmahal",
     "roomSettingsYourRoleMember": "Tawuri-ik·im: Amaslay\nTzemreḍ ad tesbaɣreḍ: anekcum asaraw",
     "roomSettingsYourRoleModerator": "Tawuri-ik·im: Amesbaɣur\nTzemreḍ ad tesbaɣreḍ: asbaɣur n izenan",
-    "roomUpgradeDescription": "Adiwenni sakin ad yettusnulfu tikkelt-nniḍen s lqem amaynut n texxamt. Akk imaslayen ad ttwaɛlamen belli yessefk ad beddlen ɣer udiwenni amaynut. Tzemreḍ ad tesneḍ ugar ɣef lqem n tixxamin ɣef https://spec.matrix.org/latest/rooms/",
     "roomsInThisSpace": "Tixxamin deg tallunt-agi",
     "rotate": "Zzi",
     "rotate90Degrees": "Zzi 90°",
-    "rotateLeft": "Zzi ɣer zelmeḍ",
-    "rotateRight": "Zzi ɣer uyeffus",
     "sampleMessage": "Izen amedya",
     "save": "Ḥrez",
-    "saveAsFile": "Ḥrez am ufaylu",
     "saveCurrentThemeToFileTooltip": "Ḥrez askar-ik·im amiran ɣer ufaylu",
     "saveCurrentThemeToJsonTooltip": "Ḥrez askar amiran ɣer ufaylu .json",
     "savedCount": "Yettwaḥrez ({count})",
     "savedStickersTooltip": "Tarrayin i teḥrzeḍ i useqdec arurad",
     "searchByEmojiOrName": "Nadi s usmuɣli neɣ s yisem.",
-    "searchChatsRooms": "Nadi #idiwenniyen, @iseqdacen...",
     "searchStickersHint": "Nadi tarrayin...",
     "sendAsIs": "Azen akken yella",
-    "sendCanceled": "Azen yettwasefsex",
     "sendEdited": "Azen wayen yettwaẓragen",
     "sendReadReceipts": "Azen tisertiyin n tɣuri",
-    "sendReadReceiptsDescription": "Imaslayen-nniḍen deg udiwenni zemren ad walin ticki teɣriḍ izen.",
-    "sendRoomNotifications": "Azen alɣu n @room",
     "sendSavedSticker": "Azen tarrayt yettwaḥerzen",
     "sendSticker": "Azen tarrayt",
     "sendStickerNamed": "Azen tarrayt: {name}",
-    "sendTypingNotificationsDescription": "Imaslayen-nniḍen deg udiwenni zemren ad walin ticki tettaruḍ izen amaynut.",
     "sending": "Azen",
-    "sendingAttachment": "Azen n ufaylu...",
-    "sentVoiceMessage": "🎙️ {duration} - Izen n taɣect seg {sender}",
-    "sessionLostBody": "Tiɣimit-ik·im truẓ. Ttxil-k·m bder tuccḍa-agi i imseɣtiyen ɣer {url}. Izen n tuccḍa d: {error}",
     "setLowPriority": "Sbadu aẓayer amecṭuḥ",
-    "setPowerLevelDescription": "Izwayer n uzemmez sbedden ayen amaslay yezmer ad t-yexdem deg texxamt-agi, s telqey seg 0 ɣer 100.",
-    "setUpCryptoIdentity": "Sbadu Timmagit Tawgurt",
     "settingNotSet": "(ur yettwasbadu ara)",
     "settingsSpecificToThisDevice": "Iɣewwaṛen s telqey n ibenk-agi.",
     "settingsStoredPerAccount": "Iɣewwaṛen ttwaḥerzen i yal amiḍan",
-    "shareKeysWithDescription": "Anwa ibenkan yessefk ad ttwaamnen akken ad zemren ad ɣren izenan-inek·inem deg idiwenniyen yewguren?",
     "sharePackTooltip": "Bḍu tuffɣa",
     "sharePhotoOrVideoToStory": "Bḍu tawlaft neɣ tavidyut ɣer tqiṣṣet-ik·im.",
     "shareTargetFailedToShare": "Tabḍa ur teddi ara: {error}",
@@ -4003,20 +1905,15 @@
     "showLinkPreviews": "Ssken timuɣliyin n iseɣwan",
     "showLinkPreviewsDescription": "Ssken timuɣliyin ticebḥanin i iseɣwan deg izenan",
     "showOrHideVideoPlaybackControls": "Ssken neɣ ffer ifecka n unirar n tvidyut",
-    "showThumbnailsInTimeline": "Ssken twlafin timecṭuḥin n twlafin d tividyutin",
     "showingMostRecent24": "Askan n 24 ineggura",
-    "signedDevice": "Ibenk yettwazmel",
     "skipAll": "Zgel Akk",
     "smallerLargerLabel": "Amecṭuḥ — Ameqqran",
     "someChangesRequireRestart": "Kra n ibeddilen srin asenker n usnas",
-    "sorryThatsNotPossible": "Suref-iyi... aya ur yezmir ara",
     "sound": "Ameslaw",
     "spaceAvatarTooltip": "Tugna n tallunt",
     "spaceContents": "Igbuṛen n tallunt",
     "spaceContentsCount": "Igbuṛen n tallunt ({joined}/{total} n tixxamin)",
     "spaceIsEmpty": "Tallunt-agi tella d tilemt",
-    "spaceMemberOfCanKnock": "Amaslay n tallunt n {spaces} yezmer ad iẓẓigez",
-    "startedKeyVerification": "{sender} yebda asenqed n tsarutt",
     "stateOff": "yensa",
     "stateOn": "yermed",
     "stickerCountLabel": "{count} n tarrayin",
@@ -4034,14 +1931,12 @@
     "stickersTitleCount": "Tarrayin ({count})",
     "stopViewerFromSeeingStory": "Sḥbes {name} ur iwali ara tiqṣit-ik·im? Aya yekkes anekcum-is imir-a kan.",
     "storage": "Aḥraz",
-    "storeRecoveryKeyDescription": "Ttxil-k·m aru tasarutt-ik·im n uɣtas akken ad tizmireḍ ad talseḍ izenan-ik·im yewguren d timmagit-ik·im tawgurt.",
     "storiesAreTurnedOff": "Tiqṣiḍin ttwasensent",
     "storyPosted": "Tiqṣit tettwapust",
     "storyVisibilityExplanation": "Kan yiwdan i ternuḍ da s tuḍfeṛt zemren ad walin tiqṣit-ik·im. Ulac win ittwabecren s wudem awurman.",
     "subSpaceCreated": "Tallunt tadduklit «{name}» tettwasnulfu",
     "suggestedByAdminTooltip": "Yettwabecer s unmahal n tallunt",
     "support": "Amtawa",
-    "supportFluffyChat": "Amtawa n BareChat",
     "swipeUpToSend": "Zwir ufella i uzen",
     "systemFollowsOSExplanation": "Anagraw yeḍfaṛ unagraw-ik·im; ibeddilen ttusnasen imir-a kan ɣef akk isebtar.",
     "takePhoto": "Ṭṭef Tawlaft",
@@ -4053,7 +1948,6 @@
     "themeSavedAutomatically": "Askar yettwaḥrez s wudem awurman.",
     "themeSavedLocally": "Askar-ik·im yettwaḥrez s wudem adigan.",
     "themeTitle": "Askar",
-    "thereAreCountUsersBlocked": "Akka tura llan {count} n iseqdacen yettwaḥebsen.",
     "threadViewAppBarTitle": "{count, plural, =0{Asentel} =1{Asentel · 1 tiririt} other{Asentel · {count} n tririyin}}",
     "threadViewFailedToSend": "Azen ur yeddi ara: {error}",
     "threadViewNoTextFallback": "(ulac aḍris)",
@@ -4066,27 +1960,15 @@
     "today": "Assa",
     "todayAt": "Assa ɣef {time}",
     "turnOffMotionEffectsTooltip": "Sens ifukal n uzuzer",
-    "unableToRegisterDeviceForFirebase": "Ur yezmir ara ad d-yesjerred ibenk i Firebase Cloud Messaging.",
-    "unbanUserDescription": "Aseqdac ad yizmir ad yekcem tikkelt-nniḍen ɣer udiwenni ma yeɛreḍ.",
     "undo": "Ales",
-    "unencryptedMessage": "Izen ur nwagur ara",
-    "unifiedPushDistributors": "Imesbeḍa n Unified Push:",
     "unifiedPushProvider": "Afraz n UnifiedPush",
-    "unknownPushRule": "Alugen n usuffeɣ arussin «{rule}»",
     "unlock": "Ldi",
-    "unlockWithBiometrics": "Ldi s usentem abyulujikan",
-    "unreadChatsInApp": "{appname}: {unread} n idiwenniyen ur nettwaɣra ara",
     "unreadCountLabel": "{count} ur nettwaɣra ara",
     "unreadMessagesInSpaceTooltip": "Izenan ur nettwaɣra ara deg tallunt-agi (ternu-d tixxamin tudduklin)",
-    "unsetLowPriority": "Kkes aẓayer amecṭuḥ",
-    "unsignedDevice": "Ibenk ur yettwazmel ara",
     "unsuggestTooltip": "Kkes abecer",
-    "updateInstalled": "🎉 Alqem {version} yettwasebded!",
     "uploading": "Asali",
-    "useAppLock": "Seqdec aqqan n usnas",
     "useDarkThemeTooltip": "Seqdec askar aberkan",
     "useLightColorsTooltip": "Seqdec iniyen icebḥanen",
-    "userSettingsAccountIdTooltip": "ID n umiḍan-ik·im",
     "userSettingsAddCustomField": "Rnu urti ittwafernen",
     "userSettingsAddOrSwitchAccounts": "Rnu neɣ beddel imiḍanen",
     "userSettingsAppLockDisabledButPinError": "Aqqan n usnas yensa, maca ur nezmir ara ad nsfeḍ PIN aqbuṛ: {error}",
@@ -4108,9 +1990,7 @@
     "userSettingsDeletingAccountPermanent": "Tukksa n umiḍan-ik·im d timeqqant — tkkes-ik·m seg uqeddac agejdan s tummant, ur am wakken d tuffɣa.",
     "userSettingsDisable": "Sens",
     "userSettingsDisableAppLockConfirm": "PIN-ik·im ad yettwakkes. Tzemreḍ ad tesbaduḍ aqqan n usnas tikkelt-nniḍen melmi tebɣiḍ.",
-    "userSettingsDisplayNameIsPublic": "Isem n usken yuyez.",
     "userSettingsDisplayNameLabel": "Isem n Usken",
-    "userSettingsDisplayNamePublicInRooms": "Isem-ik·im n usken yuyez deg tixxamin.",
     "userSettingsDisplayNameShownToMembers": "Isem-ik·im n usken yettwaskan i imaslayen n texxamt ɣer tama n izenan-ik·im.",
     "userSettingsDisplayNameTooLong": "Ismawen n usken yeɣzafen ugar n 30 isekkilen zemren ad ttwaseɣzifen s iqeddacen.",
     "userSettingsDisplayNameUpdated": "Isem n usken yettwalqem",
@@ -4134,7 +2014,6 @@
     "userSettingsLogoutConfirm": "Ffeɣ seg {account}?\nTzemreḍ ad tuɣaleḍ ad tkecmeḍ s wawal uffir-ik·im.",
     "userSettingsManageAccountsSessions": "Sefrek imiḍanen-ik·im d tiɣimatin-ik·im.",
     "userSettingsNewPasswordsDontMatch": "Awalen uffiren imaynuten ur mṣadan ara",
-    "userSettingsOthersSeeThisName": "Wiyaḍ twalin isem-agi deg tixxamin.",
     "userSettingsPassphrasesDoNotMatch": "Tinfaliyin n uɣtas ur mṣadant ara",
     "userSettingsPasswordAndAppLockTooltip": "Awal uffir d uqqan n usnas",
     "userSettingsPasswordChanged": "Awal uffir yettwabeddel",
@@ -4168,7 +2047,6 @@
     "userSettingsSyncStatusConnecting": "aqqen",
     "userSettingsSyncStatusLabel": "Addad n umsagar: {status}",
     "userSettingsSyncStatusNoBackend": "ulac-it — asnas yesra agrudem-adeg aɣlan",
-    "userSettingsSyncStatusOffline": "war tuqqna",
     "userSettingsSyncStatusReady": "yehegga",
     "userSettingsSyncStatusTooltip": "Addad n tuqqna n umsagar-ik·im",
     "userSettingsTapAvatarToChange": "Sit ɣef tugna akken ad tt-tbeddleḍ — tettban ɣer tama n izenan-ik·im deg tebdart n imaslayen n texxamt, azgen ameqqran 96×96 px.",
@@ -4183,30 +2061,18 @@
     "userSettingsYourProfilePicture": "Tawlaft-ik·im n umaɣnu",
     "userSettingsYourPublicProfile": "Amaɣnu-ik·im azuyaz",
     "usingProviderForPush": "Aseqdec n {provider} i walɣuten n usuffeɣ",
-    "verifyOtherDevice": "🔐 Sentem ibenk-nniḍen",
-    "verifyOtherDeviceDescription": "Ticki tsentmeḍ ibenk-nniḍen, ibenkan-agi zemren ad mseεdayen tisura, ad rnuɣ laman-ik·im s tummant. 💪 Ticki tebdiḍ asenqed, tignit ad d-teffeɣ deg usnas ɣef sin ibenkan. Dinna ad twaliḍ tanila n ismuɣliyen neɣ izwilen i yessefk ad ten-tesedhuḍ. Yelha ad yilin sin ibenkan deg ufus-ik·im uqbel n usenqed. 🤳",
-    "verifyOtherUser": "🔐 Sentem aseqdac-nniḍen",
-    "verifyOtherUserDescription": "Ma tsentmeḍ aseqdac-nniḍen, tzemreḍ ad tesneḍ s tidet win akked deg temmeslayeḍ. 💪\n\nTicki tebdiḍ asenqed, kečč·kemm akked useqdac-nniḍen ad twalim tignit deg usnas. Dinna ad twalim tanila n ismuɣliyen neɣ izwilen i yessefk ad ten-tesedhum.\n\nAmedya yelhan d aya ad temyagarem neɣ ad tebdum asiwel s tmuɣli. 👭",
-    "videoCallsBetaWarning": "Ttxil-k·m senεet belli isiwalen s tmuɣli llan akka tura deg beta. Yezmer ur ddukulen ara am wakken yettwaraǧu neɣ ur ddukulen ara ɣef akk iskaren.",
     "videoReadyToPost": "Tavidyut theggat i uapust",
-    "waitingForKeys": "Aṛǧu n tsura... Ttxil-k·m eǧǧ ibenk-nniḍen d armid.",
     "wallpaperAppliesImmediately": "Agilal yettwasnas imir-a kan yeqqim yettwasbadu seld isenkar.",
-    "wasDirectChatDisplayName": "Adiwenni ilem (yella {oldDisplayName})",
     "whatsNewDismissTooltip": "Sfeḍ D acu-t Umaynut",
     "whatsNewFeatureCount": "{count, plural, =1{1 tamahilt tamaynutt} other{{count} n temahilin timaynutin}}",
     "whatsNewInThisVersion": "Amaynut deg ulqem-agi",
     "whoCanViewMyStory": "Anwa Izemren ad Iwali Tiqṣit-inu",
     "windowTheme": "Askar n usfaylu",
     "windowThemeDescription": "Ḍfeṛ iniyen n ufeddis n uzwel n unagraw",
-    "wrongRecoveryKey": "Suref-iyi... wagi ur d-ițban ara am tsarutt n uɣtas yemεana.",
     "yesterday": "Iḍelli",
     "yesterdayAt": "Iḍelli ɣef {time}",
-    "youAreReadyToStart": "Theggiḍ akken ad tebduḍ!",
-    "youHaveKnocked": "Tẓẓigzeḍ",
-    "yourGlobalUserIdIs": "ID-ik·im agejdan n useqdac d: ",
     "chatViewWaitingToSend": "Aṛǧu n uzen…",
     "chatViewWaitingToSendTooltip": "Aṛǧu n tuqqna — ad yettwazen s wudem awurman",
-    "chatViewYourMessageTooltip": "Wagi d izen-ik·im.",
     "chatViewSenderIdCopiedMessage": "ID n umazan yettwanɣel",
     "chatViewRedactedTag": "(yettwakkes)",
     "chatViewForwardedTooltip": "Izen-agi yettwazen ɣer wayeḍ",
@@ -4222,8 +2088,6 @@
     "chatViewLiveLocationBadge": "ADIG SRID",
     "chatViewSearchMatchTooltip": "Amṣadan n unadi",
     "chatViewCopyPlainTextTooltip": "Nɣel aḍris ilaw",
-    "chatViewReactionsChipsHintTooltip": "Sit ɣef tqecwalt akken ad tbeddleḍ · sit snat n tikkal ɣef tebulaɣt akken ad d-tiniḍ avis",
-    "chatViewReactionsListLabel": "Tinawin",
     "chatViewTapReactionToToggleHint": "Sit ɣef tinawt akken ad tbeddleḍ",
     "chatViewDoubleTapToReactHint": "Sit snat n tikkal akken ad d-tiniḍ avis",
     "chatViewEncryptedTooltip": "Izen-agi yewgur seg tazwara ɣer taggara",
@@ -4233,13 +2097,10 @@
     "chatViewSelectedLabel": "Yettwafren",
     "chatViewCopyMessageIdAction": "Nɣel ID n izen",
     "chatViewMessageIdCopiedMessage": "ID n izen yettwanɣel",
-    "chatViewCopyPermalinkTooltip": "Nɣel aseɣwen amudam",
     "chatViewEditedTag": "yettwaẓreg",
     "chatViewSendStatusTooltip": "Addad n uzen",
     "chatViewSendingMessageTooltip": "Izen-agi ittwazen...",
     "chatViewSendingLabel": "Azen...",
-    "chatViewSentDeliveredTooltip": "Yettwazen yewṣel",
-    "chatViewDeliveredLabel": "Yewṣel",
     "chatViewSwipeToHideHint": "Zwir akken ad tt-tferḍeḍ",
     "chatViewTapToRetrySendingTooltip": "Sit akken ad tɛerḍeḍ tikkelt-nniḍen n uzen",
     "chatViewTapToSelectTextTooltip": "Sit akken ad tferneḍ aḍris",
@@ -4345,7 +2206,6 @@
     "chatViewOpenImageTooltip": "Ldi tugna",
     "chatViewQuotedMediaTooltip": "Amtaɣ yettwabedren",
     "chatViewOriginalMessageTooltip": "Izen amezwaru",
-    "chatViewQuotedTextCopiedMessage": "Aḍris yettwabedren yettwanɣel",
     "chatViewReadByLabel": "Yettwaɣra sɣur",
     "chatViewNoReadReceiptsLabel": "Ulac win iɣran izen-agi akka tura.",
     "chatViewDeliveredExplanationNote": "Matrix ulac addad usdid n «yewṣel» ɣer wemṣadan n uqeddac agejdan yesteqbel izen (Yettwazen, ufella) — kan tisertiyin n tɣuri tizuyaz ttbanent da.",
@@ -4376,7 +2236,6 @@
     "chatViewHidePreviewLabel": "Ffer timuɣli",
     "chatViewReactPickerTooltip": "Yeldi afraz n tinawin — fren asmuɣli akken ad ternuḍ neɣ ad tekkseḍ tinawt",
     "chatViewCopyReplyTooltip": "Yenɣal izen-agi am tiririt yettwabedren — sers-it deg usiwel akken ad tririḍ",
-    "chatListRefreshTooltip": "Lqem",
     "chatListMarkAllReadTooltip": "Creḍ akk am yettwaɣra",
     "chatListSwitchAccountTooltip": "Beddel amiḍan",
     "chatListInvitesTooltip": "Inubgiwen",
@@ -4384,13 +2243,9 @@
     "chatInputEmojiStickersTooltip": "Ismuɣliyen d tarrayin",
     "chatInputStickersTooltip": "Tarrayin",
     "chatInputAttachFileTooltip": "Rnu afaylu",
-    "chatInputRecordingReleaseTooltip": "Asekles — serreḥ akken ad yettwazen",
-    "chatInputHoldRecordTooltip": "Ṭṭef akken ad tesklseḍ izen n taɣect",
     "chatInputRecordVoiceTooltip": "Sekles izen n taɣect",
     "chatInputPasteImageTooltip": "Senṭeḍ tugna seg tɣbula n tenɣalt",
     "chatViewCopyFilenameTooltip": "Nɣel isem n ufaylu",
-    "chatViewCopyMessageLinkTooltip2": "Nɣel aseɣwen n izen-agi",
-    "chatViewCopyQuotedTextTooltip": "Nɣel aḍris yettwabedren",
     "settingLabelAllowErase": "Sireg tukksa / war amazray",
     "chatViewTickSentLabel": "Yettwazen",
     "chatViewTickDeliveredLabel": "Yewweḍ ɣer yiwen wayeḍ",
@@ -4398,7 +2253,6 @@
     "chatViewDeletedBySenderLabel": "Amazan yekkes-it deg yidis-is",
     "chatViewEditHistoryTitle": "Amazray n yiseẓreg",
     "chatViewEditHistoryOriginal": "Aɣbalu",
-    "chatViewEditHistoryTooltip": "Sken-d ileqman n zik n yizen-a",
     "removeMetadata": "Kkes isefka n usnas",
     "mediaArchive": "Aɣbaṛ n yimidyaten",
     "mediaArchiveSize": "{size} n yimidyaten i yettwaznen d wid i d-yewḍen yettwaḥerzen i lebda deg yibenk-a",

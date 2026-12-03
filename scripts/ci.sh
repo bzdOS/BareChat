@@ -138,6 +138,7 @@ python3 scripts/check_arb_duplicates.py
 
 step "18/32" "advertised locales actually speak the language (a locale file with no template strings makes the app offer a language it renders entirely in English; found via a Russian-locale header showing two translated tooltips beside nine English ones)"
 python3 scripts/check_l10n_coverage.py
+python3 scripts/test_check_l10n_coverage.py
 
 step "19/32" "no translation is the English string copied (identical to the template is invisible at runtime -- Flutter already falls back -- so it raises coverage without changing anything a user sees)"
 python3 scripts/check_l10n_english_echo.py

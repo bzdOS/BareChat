@@ -18,11 +18,13 @@ BIN="${BC_CONSOLE_BIN:-native/barechat_core/target/debug/bc_console}"
 STAMP="$(date +%H%M%S)"
 SENDER="crash_${STAMP}_s"
 RECV="crash_${STAMP}_r"
-PASS="TmpPass-${STAMP}-x"
+PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
+printf '%s\n' "TmpPass-${STAMP}-x" > "$PWFILE"
+PASS="@$PWFILE"   # console reads the password from this file; never on argv
 DEVICE="CRASH1"
 BASE_DB="${TMPDIR:-/tmp}/bc_crash_${STAMP}"
 rm -rf "$BASE_DB"; mkdir -p "$BASE_DB"
-trap 'rm -rf "$BASE_DB"' EXIT
+trap 'rm -rf "$BASE_DB"; rm -f "$PWFILE"' EXIT
 
 run_as() {
   local user="$1"; shift

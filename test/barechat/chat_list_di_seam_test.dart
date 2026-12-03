@@ -601,11 +601,9 @@ void main() {
   });
 
   group('room-count plurals decline by ICU plural', () {
-    // The AppBar title "Чаты (N)"/"Chats (N)" and the list's room-count
-    // summary must agree on N AND decline correctly via a single ICU plural
-    // method (chatListRoomsCountMany) so the heading and subheading can never
-    // contradict each other — "1 комната / 2 комнаты / 5 комнат" (ru) and
-    // "1 room / 2 rooms / 5 rooms" (en).
+    // The AppBar title "Чаты (N)"/"Chats (N)" is the one place the room count
+    // lives, and the filtered meta line ("Showing N of M rooms") declines the
+    // room noun by ICU plural (chatListShowingRoomsOfTotal) in ru and en.
 
     const _enForms = {1: '1 room', 2: '2 rooms', 5: '5 rooms'};
 
@@ -653,34 +651,12 @@ void main() {
     // deferred l10n_ru part does not reliably load in a widget test that
     // runs after an en-locale test in the same file (the delegate's
     // loadLibrary Future is not re-driven by pumpAndSettle once en has been
-    // settled). The en widget test above already proves the widget calls
-    // chatListRoomsCountMany; here we prove the ru plural branches select
-    // the right form. The same initializeDateFormatting() in setUpAll seeds
+    // settled). The en widget tests above prove the widget renders the count
+    // and the meta line; here we prove the ru plural branches select the
+    // right form. The same initializeDateFormatting() in setUpAll seeds
     // the ICU plural rules for 'ru' that Intl.pluralLogic consults.
     test('ru: plural forms decline correctly via L10nRu', () {
       final l10n = L10nRu();
-      // chatListRoomsCountMany: one/few/many/other branches.
-      expect(l10n.chatListRoomsCountMany(1), '1 комната');
-      expect(l10n.chatListRoomsCountMany(2), '2 комнаты');
-      expect(l10n.chatListRoomsCountMany(5), '5 комнат');
-      // chatListRoomsCountOne is the single-room form the widget picks for n=1.
-      expect(l10n.chatListRoomsCountOne, '1 комната');
-      // chatListRoomsUnreadSummary embeds the same plural + a parallel unread
-      // count; the unread count itself is NOT pluralized (always "непрочитанных")
-      // in the source .arb — that is pre-existing behaviour, not part of this
-      // change; only the room-count branch must decline.
-      expect(
-        l10n.chatListRoomsUnreadSummary(1, 0),
-        '1 комната · 0 непрочитанных',
-      );
-      expect(
-        l10n.chatListRoomsUnreadSummary(2, 1),
-        '2 комнаты · 1 непрочитанных',
-      );
-      expect(
-        l10n.chatListRoomsUnreadSummary(5, 3),
-        '5 комнат · 3 непрочитанных',
-      );
       // chatListShowingRoomsOfTotal: nested plural on {total}. After the
       // preposition "из" Russian uses the genitive case: 1 → "1 комнаты"
       // (singular genitive), 2-4 → "N комнат" (plural genitive), 5+ → "N комнат".

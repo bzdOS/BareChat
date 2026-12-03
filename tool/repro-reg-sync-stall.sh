@@ -54,7 +54,9 @@ unset ALL_PROXY all_proxy HTTP_PROXY http_proxy HTTPS_PROXY https_proxy NO_PROXY
 
 STAMP="$(date +%H%M%S)"
 USER="bc_reg_${STAMP}"
-PASS="TmpPass-$(date +%s)-x"
+PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
+printf '%s\n' "TmpPass-$(date +%s)-x" > "$PWFILE"
+PASS="@$PWFILE"   # console reads the password from this file; never on argv
 DEVICE="REGSYNC1"
 STORE="${TMPDIR:-/var/tmp}/reg-sync-stores-${STAMP}"
 # Per-step budget. A step that outlives it is a stall, not slowness: the app
@@ -123,7 +125,7 @@ run() {
   return 0
 }
 
-cleanup() { rm -rf "$STORE"; }
+cleanup() { rm -rf "$STORE"; rm -f "$PWFILE"; }
 trap cleanup EXIT
 
 run 2>&1 | tee "$LOG"

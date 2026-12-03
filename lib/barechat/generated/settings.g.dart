@@ -509,6 +509,68 @@ const List<BcSettingRow> kSettings = [
   ),
 ];
 
+/// Preference key of every setting in [kSettings] (generated).
+abstract final class SettingKeys {
+  static const String fontSize = 'fontSize';
+  static const String compactMode = 'compactMode';
+  static const String autoImages = 'autoImages';
+  static const String showCaptions = 'showCaptions';
+  static const String linkPreviews = 'linkPreviews';
+  static const String previewLines = 'previewLines';
+  static const String bubbleRadius = 'bubbleRadius';
+  static const String stickerSize = 'stickerSize';
+  static const String chatAvatarSize = 'chatAvatarSize';
+  static const String roomListSidebar = 'roomListSidebar';
+  static const String sidebarWidth = 'sidebarWidth';
+  static const String spacesSidebar = 'spacesSidebar';
+  static const String spacesSidebarWidth = 'spacesSidebarWidth';
+  static const String hideRead = 'hideRead';
+  static const String hideLowPrio = 'hideLowPrio';
+  static const String publicGroups = 'publicGroups';
+  static const String emojiAutocomplete = 'emojiAutocomplete';
+  static const String sendReadReceipts = 'sendReadReceipts';
+  static const String allowErase = 'allowErase';
+  static const String sendOnEnter = 'sendOnEnter';
+  static const String sendTyping = 'sendTyping';
+  static const String hideStateEvents = 'hideStateEvents';
+  static const String hideMyAvatar = 'hideMyAvatar';
+  static const String hapticFeedback = 'hapticFeedback';
+  static const String hideAccountEvents = 'hideAccountEvents';
+  static const String discordTimestamps = 'discordTimestamps';
+  static const String storiesEnabled = 'storiesEnabled';
+  static const String showTimestamps = 'showTimestamps';
+  static const String showOnlineStatusInChatList = 'showOnlineStatusInChatList';
+  static const String doubleTapToEdit = 'doubleTapToEdit';
+  static const String autoAcceptInvites = 'autoAcceptInvites';
+  static const String hideRecentsPreview = 'hideRecentsPreview';
+  static const String transparentNavBar = 'transparentNavBar';
+  static const String encryptNewRoomsByDefault = 'encryptNewRoomsByDefault';
+  static const String locationSharingEnabled = 'locationSharingEnabled';
+  static const String notifyReactions = 'notifyReactions';
+  static const String showContent = 'showContent';
+  static const String badgeCount = 'badgeCount';
+  static const String notifyAvatarChanges = 'notifyAvatarChanges';
+  static const String notifyEdits = 'notifyEdits';
+  static const String notifyRedactions = 'notifyRedactions';
+  static const String notifyDirectMessages = 'notifyDirectMessages';
+  static const String notifyGroupRooms = 'notifyGroupRooms';
+  static const String notifyFirstUnreadOnly = 'notifyFirstUnreadOnly';
+  static const String pollIntervalSeconds = 'pollIntervalSeconds';
+  static const String showUnverifiedDevicesWarning =
+      'showUnverifiedDevicesWarning';
+  static const String compactUnverifiedDevicesWarning =
+      'compactUnverifiedDevicesWarning';
+  static const String jitsiDomain = 'jitsiDomain';
+  static const String turnServerUrl = 'turnServerUrl';
+  static const String turnServerUsername = 'turnServerUsername';
+  static const String turnServerCredential = 'turnServerCredential';
+  static const String oledMode = 'oledMode';
+  static const String windowTheme = 'windowTheme';
+  static const String autoHideTitlebar = 'autoHideTitlebar';
+  static const String reduceAnimations = 'reduceAnimations';
+  static const String chatBackground = 'chatBackground';
+}
+
 /// Reads a persisted bool setting (generated).
 bool bcReadBool(SharedPreferences prefs, String key) =>
     prefs.getBool(key) ??

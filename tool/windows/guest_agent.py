@@ -43,10 +43,13 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 import uuid
+
+from guest_decode import decode_guest_bytes
 
 CHUNK = 65536
 DEFAULT_TMP = "C:\\Windows\\Temp\\bc-guest"
@@ -333,8 +336,7 @@ def run_encoded_ps(script, powershell, timeout, poll=1, bypass=True,
         res = call({"execute": "guest-exec-status",
                     "arguments": {"pid": pid}})
         if res.get("exited"):
-            out = base64.b64decode(res.get("out-data", "")).decode(
-                "utf-8", "replace")
+            out = decode_guest_bytes(base64.b64decode(res.get("out-data", "")))
             return res.get("exitcode", -1), out
         time.sleep(poll)
     raise error(timeout_msg or
@@ -470,6 +472,26 @@ def _wait_tree_done(stem, budget):
         time.sleep(2)
 
 
+PARTIAL_TAIL = 64 * 1024   # bytes of a timed-out script's output kept
+
+
+# CONTRACT: timeout GuestError + guest .out path -> GuestError whose message
+#   and .partial hold the decoded last PARTIAL_TAIL bytes the script printed
+def _with_partial(exc, out_path):
+    try:
+        raw = _read_when_free(out_path, wait=4)[-PARTIAL_TAIL:]
+        partial = decode_guest_bytes(raw)
+    except GuestError as read_exc:
+        partial = ""
+        note = f" (partial output unreadable: {read_exc})"
+    else:
+        note = ""
+    err = GuestError(f"{exc}{note}\n--- partial output (last "
+                     f"{PARTIAL_TAIL} bytes) ---\n{partial}")
+    err.partial = partial
+    return err
+
+
 # START_GUEST_PS
 # purpose: Run a PowerShell script (text) in the guest and return its whole
 #   output, bypassing the agent's quote stripping and output truncation.
@@ -508,16 +530,20 @@ def guest_ps(script, timeout=1800):
     # END_GUEST_PS_STAGE
     # START_GUEST_PS_RUN
     began = time.time()
-    rc = _exec("C:\\Windows\\System32\\cmd.exe",
-               ["/c", "powershell -NoProfile -NonInteractive -ExecutionPolicy "
-                      f"Bypass -File {stem}.w.ps1 > {stem}.out 2>&1"], timeout)
+    try:
+        rc = _exec("C:\\Windows\\System32\\cmd.exe",
+                   ["/c", "powershell -NoProfile -NonInteractive "
+                          "-ExecutionPolicy Bypass -File "
+                          f"{stem}.w.ps1 > {stem}.out 2>&1"], timeout)
+    except GuestError as exc:
+        raise _with_partial(exc, stem + ".out") from None
     # END_GUEST_PS_RUN
     try:
         # The wrapper exited; descendants that inherited the redirected
         # stdout may still run (a build), so wait for the tree-done marker
         # within the caller's own timeout before the brief close-race wait.
         _wait_tree_done(stem, timeout - (time.time() - began))
-        text = _read_when_free(stem + ".out").decode("utf-8", "replace")
+        text = decode_guest_bytes(_read_when_free(stem + ".out"))
     finally:
         # START_GUEST_PS_CLEANUP
         for ext, files in ((".ps1", f"{stem}.ps1 {stem}.w.ps1 {stem}.done"),
@@ -530,6 +556,44 @@ def guest_ps(script, timeout=1800):
     # END_GUEST_PS_CLEANUP
     return rc, text
 # END_GUEST_PS
+
+
+# START_REP_PS
+# purpose: The one PowerShell `Rep` function every session-1 guest script
+#   (guest_launch, guest_input, guest_reset_app) uses to append a report line.
+#   The host reads report.txt while it grows and can hold it open, so a write
+#   is retried; a line that still cannot be written is counted, and the count
+#   is written as `REP-DROPPED n=<count>` in front of the next line that does
+#   get written, so a loss is never silent. check_no_drops/report_drops are
+#   the host side.
+REP_PS = r"""function Rep($s) {
+  $pre = ''
+  if ($script:repDropped -gt 0) { $pre = 'REP-DROPPED n=' + $script:repDropped + "`r`n" }
+  foreach ($try in 1..30) {
+    try { [IO.File]::AppendAllText($rf, $pre + ([string]$s) + "`r`n", [Text.Encoding]::UTF8); $script:repDropped = 0; return }
+    catch { Start-Sleep -Milliseconds 100 }
+  }
+  $script:repDropped = [int]$script:repDropped + 1
+}"""
+
+
+# CONTRACT: report text -> total number of report lines the guest dropped
+def report_drops(report):
+    total = 0
+    for ln in report.splitlines():
+        m = re.match(r"\s*REP-DROPPED n=(\d+)\s*$", ln)
+        if m:
+            total += int(m.group(1))
+    return total
+
+
+# CONTRACT: report text -> None, or GuestError when the guest dropped lines
+def check_no_drops(report):
+    n = report_drops(report)
+    if n:
+        raise GuestError(f"session-1 report lost {n} line(s) (REP-DROPPED); "
+                         "the verdict would rest on an incomplete report")
+# END_REP_PS
 
 
 # CONTRACT: str -> single-quoted PowerShell literal -> script text

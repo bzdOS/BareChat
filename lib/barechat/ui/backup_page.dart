@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -47,6 +48,12 @@ class _BCBackupPageState extends State<BCBackupPage>
   /// the on/off summary below must show this as its own third state, not
   /// silently collapse into "off".
   bool get _statusUnknown => _status == null && _statusLoadError != null;
+
+  /// The account has a key backup on the server that is not active on this
+  /// device (the key is missing here). Enabling backup would collide with, or
+  /// replace, that backup: the only sensible step is entering the recovery key.
+  bool get _serverBackupNotHere =>
+      _status?['enabled'] != true && _status?['exists_on_server'] == true;
 
   /// REQ-MISC-013: restore-on-a-new-device controls.
   final _restoreKeyController = TextEditingController();
@@ -343,6 +350,14 @@ class _BCBackupPageState extends State<BCBackupPage>
     ).showSnackBar(SnackBar(content: Text(l10n.backupKeyResetMessage)));
   }
 
+  /// Recovery key lost: replace the account's key backup (see
+  /// [runLostKeyReset]); the new key is shown once.
+  Future<void> _resetLostBackup() async {
+    if (await runLostKeyReset(context, _backend.backend) && mounted) {
+      await _load();
+    }
+  }
+
   /// REQ-MISC-013: restore encrypted room history on this device using a
   /// recovery key generated on a previous device.
   Future<void> _restoreBackup() async {
@@ -507,15 +522,16 @@ class _BCBackupPageState extends State<BCBackupPage>
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          Text(
-                            l10n.backupStateLabel(
-                              _status?['state']?.toString() ?? 'unknown',
+                          if (!_serverBackupNotHere)
+                            Text(
+                              l10n.backupStateLabel(
+                                _status?['state']?.toString() ?? 'unknown',
+                              ),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                           Text(
                             l10n.backupRestoreFromAnotherDeviceNote,
                             style: TextStyle(
@@ -581,7 +597,9 @@ class _BCBackupPageState extends State<BCBackupPage>
                                     ? l10n.backupStatusUnknownLabel
                                     : (_status?['enabled'] == true
                                           ? l10n.backupActiveTooltip
-                                          : l10n.backupIsOffLabel),
+                                          : (_serverBackupNotHere
+                                                ? l10n.backupOnServerOnlyLabel
+                                                : l10n.backupIsOffLabel)),
                                 child: Icon(
                                   _statusUnknown
                                       ? Icons.help_outline
@@ -633,7 +651,9 @@ class _BCBackupPageState extends State<BCBackupPage>
                                         ? l10n.backupStatusUnknownLabel
                                         : (_status?['enabled'] == true
                                               ? l10n.backupIsOnLabel
-                                              : l10n.backupIsOffLabel),
+                                              : (_serverBackupNotHere
+                                                    ? l10n.backupOnServerOnlyLabel
+                                                    : l10n.backupIsOffLabel)),
                                     style: theme.textTheme.titleMedium
                                         ?.copyWith(
                                           color: _statusUnknown
@@ -649,7 +669,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              if (!_statusUnknown)
+                              if (!_statusUnknown && !_serverBackupNotHere)
                                 Tooltip(
                                   message: l10n.backupCurrentStatusTooltip,
                                   child: Chip(
@@ -776,7 +796,17 @@ class _BCBackupPageState extends State<BCBackupPage>
                               ),
                             ),
                           ],
-                          if (_status?['enabled'] != true) ...[
+                          if (_serverBackupNotHere) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.backupOnServerEnterKeyNote,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ] else if (_status?['enabled'] != true) ...[
                             const SizedBox(height: 8),
                             Text(
                               l10n.backupNotRecoverableUntilEnabledNote,
@@ -787,18 +817,19 @@ class _BCBackupPageState extends State<BCBackupPage>
                               ),
                             ),
                           ],
-                          Tooltip(
-                            message: l10n.backupCurrentStateTooltip,
-                            child: Text(
-                              l10n.backupStateValueLabel(
-                                _status?['state']?.toString() ?? 'unknown',
-                              ),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
+                          if (!_serverBackupNotHere)
+                            Tooltip(
+                              message: l10n.backupCurrentStateTooltip,
+                              child: Text(
+                                l10n.backupStateValueLabel(
+                                  _status?['state']?.toString() ?? 'unknown',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
                           const SizedBox(height: 2),
                           Text(
                             l10n.backupMayTakeMinutesNote,
@@ -965,6 +996,13 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   icon: const Icon(Icons.lock_open),
                                   label: Text(l10n.backupRestoreButton),
                                 ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _restoring ? null : _resetLostBackup,
+                            child: Text(l10n.historyBackupResetButton),
+                          ),
                         ),
                         if (_restoreResult != null) ...[
                           const SizedBox(height: 8),
@@ -1224,7 +1262,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                   ),
                 ],
                 const SizedBox(height: 16),
-                if (_status?['enabled'] != true) ...[
+                if (_status?['enabled'] != true && !_serverBackupNotHere) ...[
                   Text(
                     l10n.backupEncryptsKeysNote,
                     style: TextStyle(

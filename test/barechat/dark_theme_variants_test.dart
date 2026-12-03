@@ -14,6 +14,7 @@
 // reach and toggle each dark variant.
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/theme_settings.dart';
 import 'package:barechat/widgets/theme_builder.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -104,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify persisted.
-    expect(AppState().boolOf('oledMode'), isTrue);
+    expect(AppState().boolOf(SettingKeys.oledMode), isTrue);
   });
 
   // covers: REQ-THEME-020 C2, C4

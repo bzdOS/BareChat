@@ -1,5 +1,4 @@
 {
-    "repeatPassword": "Ponovite geslo",
     "about": "O aplikaciji",
     "@about": {
         "type": "String",
@@ -15,20 +14,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "activatedEndToEndEncryption": "Uporabnik {username} je aktiviral šifriranje od konca do konca",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Dodajte e-pošto",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
     "addToSpace": "Dodajte v prostor",
     "alias": "vzdevek",
     "@alias": {
@@ -40,81 +25,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "Oseba {senderName} je odgovorila na klic",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Pridruži se lahko vsak",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Zaklepanje aplikacije",
     "@appLock": {
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Če želite podpisati drugo osebo, vnesite geslo za varno trgovino ali obnovitveni ključ.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "Ali želite sprejeti to zahtevo za preverjanje od {username}?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Samodejno predvajajte animirane nalepke in čustva",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "badServerLoginTypesException": "Domači strežnik podpira vrste prijave:\n{serverVersions}\nToda ta aplikacija podpira samo:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
     "sendOnEnter": "Pošlji ob vstopu",
-    "banFromChat": "Prepoved klepeta",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Prepovedano",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} je prepovedan v {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Blokirana naprava",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -128,143 +46,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "cantOpenUri": "URI-ja {uri} ni mogoče odpreti",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatAvatar": "{username} je spremenil avatar za klepet",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} je spremenila dovoljenja za klepet",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} je spremenil svoje prikazno ime v: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} je spremenila pravila dostopa za goste",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} je spremenila pravila dostopa za goste v: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} je spremenil vidnost zgodovine v: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} je spremenil pravila za pridružitev",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} je spremenila pravila pridružitve v: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} je spremenil avatar",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} je spremenil vzdevke sobe",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} je spremenil povezavo za povabilo",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Spremeni geslo",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "Spremenite domači strežnik",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Spremenite svoj slog",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Spremenite ime skupine",
-    "@changeTheNameOfTheGroup": {
         "type": "String",
         "placeholders": {}
     },
@@ -283,108 +66,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Podrobnosti klepeta",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Klepeti",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Izberite močno geslo",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Počisti arhiv",
     "close": "Zapri",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_ban": "Izključi določenega uporabnika iz te sobe",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_html": "Pošljite besedilo v obliki HTML",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Povabi danega uporabnika v to sobo",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Pridružite se dani sobi",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Odstranite danega uporabnika iz te sobe",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_me": "Opisi sebe",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Nastavite svojo sliko za to sobo",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_op": "Nastavite raven moči danega uporabnika (privzeto: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_react": "Pošljite odgovor kot reakcijo",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Pošlji besedilo",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "Prekliči izključitev določenega uporabnika iz te sobe",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandInvalid": "Ukaz ni veljaven",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandMissing": "'{command}' ni ukaz.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "compareEmojiMatch": "Primerjajte in se prepričajte, da se naslednji emoji ujemajo s tistimi iz druge naprave:",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Primerjajte in se prepričajte, da se naslednje številke ujemajo s številkami druge naprave:",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Konfigurirajte klepet",
-    "@configureChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -398,22 +86,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "{username} je sprejel povabilo",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "areYouSureYouWantToLogout": "Ali ste prepričani, da se želite odjaviti?",
     "@areYouSureYouWantToLogout": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Ali se lahko gostujoči uporabniki pridružijo",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -422,73 +96,15 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "Spremenite ime naprave",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheHistoryVisibility": "{username} je spremenila vidnost zgodovine",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "channelCorruptedDecryptError": "Šifriranje je poškodovano",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Vsebina je bila prijavljena skrbnikom strežnika",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_myroomnick": "Nastavite prikazno ime za to sobo",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontakt je bil povabljen v skupino",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
     "commandHint_leave": "Zapusti to sobo",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_plain": "Pošlji neformatirano besedilo",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "copiedToClipboard": "Kopirano v odložišče",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Kopiraj",
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "Kopiraj v odložišče",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Sporočila ni bilo mogoče dešifrirati: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} udeležencev",
     "@countParticipants": {
@@ -509,60 +125,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "currentlyActive": "Trenutno aktiven",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Temno",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Privzeta raven dovoljenja",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "createdTheChat": "{username} je ustvaril klepet",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "S tem boste deaktivirali vaš uporabniški račun. Tega ni mogoče razveljaviti! Ali si prepričan?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseEnterYourPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -570,51 +134,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "@reply": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youAreNoLongerParticipatingInThisChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -633,41 +153,9 @@
             }
         }
     },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
     },
     "@warning": {
         "type": "String",
@@ -677,130 +165,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@videoCall": {
         "type": "String",
         "placeholders": {}
     },
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@writeAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseClickOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -824,43 +193,11 @@
             }
         }
     },
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@next": {
         "type": "String",
         "placeholders": {}
     },
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@publicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@incorrectPassphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -876,48 +213,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
@@ -926,45 +221,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
-    },
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
     },
     "@edit": {
         "type": "String",
@@ -974,142 +233,27 @@
         "type": "String",
         "placeholders": {}
     },
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
     "@enableEncryption": {
         "type": "String",
         "placeholders": {}
-    },
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
     },
     "@or": {
         "type": "String",
         "placeholders": {}
     },
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@submit": {
         "type": "String",
         "placeholders": {}
-    },
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "@participant": {
         "type": "String",
         "placeholders": {}
     },
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "@yes": {
         "type": "String",
         "placeholders": {}
     },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
     "@help": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -1117,35 +261,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@delete": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@downloadFile": {
         "type": "String",
         "placeholders": {}
     },
@@ -1153,31 +269,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
@@ -1185,60 +277,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@sendAsText": {
-        "type": "String"
-    },
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
     },
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
     "@emoteSettings": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsAreForbidden": {
         "type": "String",
         "placeholders": {}
     },
@@ -1249,36 +295,6 @@
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
-    },
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
     },
     "@group": {
         "type": "String",
@@ -1292,131 +308,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@forward": {
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -1428,50 +324,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@theyDontMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@editRoomAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1479,93 +332,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "@lightTheme": {
         "type": "String",
         "placeholders": {}
     },
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@fontSize": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@iHaveClickedOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1581,104 +352,19 @@
         "type": "String",
         "placeholders": {}
     },
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "@logout": {
         "type": "String",
         "placeholders": {}
     },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
     },
     "@messages": {
         "type": "String",
         "placeholders": {}
     },
     "@login": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@emoteInvalid": {
         "type": "String",
         "placeholders": {}
     },
@@ -1690,35 +376,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@settings": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1726,96 +384,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@devices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourPin": {
         "type": "String",
         "placeholders": {}
     },
@@ -1831,39 +404,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@privacy": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1875,54 +416,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "justNow": "ravnokar",
     "minutesAgo": "{count, plural, =1{pred {count} min} other{pred {count} min}}",
     "hoursAgo": "{count, plural, =1{pred {count} h} other{pred {count} h}}",
@@ -1930,7 +423,6 @@
     "todayAt": "Danes ob {time}",
     "yesterdayAt": "Včeraj ob {time}",
     "aboutBareChatTooltip": "O aplikaciji BareChat",
-    "aboutHomeserver": "O strežniku {homeserver}",
     "accentAppliesToAllScreens": "Poudarek velja za vse zaslone.",
     "accentColorSemanticsLabel": "Barva poudarka {name}",
     "accentColorTitle": "Barva poudarka",
@@ -1938,45 +430,27 @@
     "accentLabel": "Poudarek",
     "accentTintsBubblesAndHighlights": "Poudarek obarva tvoje oblačke in poudarke.",
     "accentTintsWholeUI": "Poudarek obarva celoten uporabniški vmesnik.",
-    "acceptedKeyVerification": "{sender} je sprejel preverjanje ključev",
-    "accessAndVisibility": "Dostop in vidnost",
-    "accessAndVisibilityDescription": "Kdo se lahko pridruži temu klepetu in kako ga je mogoče najti.",
     "accessibilityLabel": "Dostopnost",
     "addARoom": "Dodaj sobo",
     "addAStickerPackTooltip": "Dodaj paket nalepk",
     "addAccount": "Dodaj račun",
-    "addAnswerOption": "Dodaj možnost odgovora",
     "addAnyway": "Vseeno dodaj",
     "addCaptionSpoilerHint": "Dodaj napis... besedilo obdaj z ||dvojnimi črtami|| za spojler",
-    "addChatOrSubSpace": "Dodaj klepet ali podprostor",
-    "addLink": "Dodaj povezavo",
     "addRoomToSpaceTooltip": "Dodaj sobo v ta prostor",
     "addRoomsToSpaceToSeeThemHere": "Dodaj sobe v ta prostor, da jih vidiš tukaj.",
-    "addTag": "Dodaj oznako",
-    "addToBundle": "Dodaj v sveženj",
     "addViewer": "Dodaj gledalca",
     "addedToSpace": "{name} dodano v prostor",
     "addedUser": "Dodan {userId}",
     "adjustMessageTextSizeTooltip": "Prilagodi velikost besedila sporočil",
-    "adminLevel": "{level} - Skrbnik",
-    "advancedConfigs": "Napredne nastavitve",
-    "advancedConfigurations": "Napredne konfiguracije",
-    "allDevices": "Vse naprave",
     "allRoomsAlreadyJoined": "Vsem sobam si že pridružen",
-    "allowMultipleAnswers": "Dovoli več odgovorov",
     "alwaysDarkTheme": "Vedno temna tema",
     "alwaysLightTheme": "Vedno svetla tema",
-    "answerOption": "Možnost odgovora",
-    "answersVisible": "Odgovori vidni",
-    "answersWillBeVisibleWhenPollHasEnded": "Odgovori bodo vidni, ko se anketa konča",
-    "appDescription": "Komuniciraj šifrirano prek decentraliziranega omrežja [matrix] na enostaven in dostopen način za vse.",
     "appLockAccountPasswordLabel": "Geslo računa",
     "appLockBiometricReason": "Odkleni BareChat",
     "appLockCheckPinError": "Tvoje kode PIN trenutno ni bilo mogoče preveriti. Poskusi znova ali spodaj tapni »Pozabljena koda PIN?«.",
     "appLockChoosePinPrompt": "Izberi 4-8 mestno kodo PIN",
     "appLockConfirmButton": "Potrdi",
     "appLockConfirmPinTitle": "Potrdi kodo PIN",
-    "appLockDescription": "Zakleni aplikacijo s kodo PIN, ko je ne uporabljaš",
     "appLockEnterAccountPassword": "Vnesi geslo svojega računa",
     "appLockEnterPinPrompt": "Za nadaljevanje vnesi svojo kodo PIN",
     "appLockForgotPin": "Pozabljena koda PIN?",
@@ -1993,15 +467,11 @@
     "appLockWrongPin": "Napačna koda PIN. Poskusi znova.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Nastavitve aplikacije",
-    "appSubtitle": "Varna komunikacija [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Različica aplikacije",
-    "appWantsToUseForLogin": "Uporabi »{server}« za prijavo",
-    "appWantsToUseForLoginDescription": "S tem dovoliš aplikaciji in spletnemu mestu, da si delita podatke o tebi.",
     "appearanceLabel": "Videz",
     "applyCropAndSend": "Uporabi obrezavo in pošlji",
     "approve": "Odobri",
-    "archiveRoomDescription": "Klepet bo premaknjen v arhiv. Drugi uporabniki bodo videli, da si zapustil klepet.",
     "attachmentsReDownloadedExplanation": "Priloge se ob naslednjem odpiranju samodejno znova prenesejo in dešifrirajo — nič se ne izgubi.",
     "attribution": "Zasluge",
     "autoHideTitleBar": "Samodejno skrij naslovno vrstico",
@@ -2010,7 +480,6 @@
     "autoplayPlaysMediaWithoutTapping": "Samodejno predvajanje predvaja medije brez tapkanja.",
     "autoplayStatus": "Samodejno predvajanje: {status}",
     "back": "Nazaj",
-    "backToMainChat": "Nazaj na glavni klepet",
     "backgroundTintSubtitle": "Odtenek ozadja",
     "backupActiveTooltip": "Varnostna kopija je dejavna",
     "backupAppliesThisAccountNote": "Varnostna kopija velja samo za ta račun — drugi računi imajo svojo lastno varnostno kopijo.",
@@ -2150,16 +619,9 @@
     "backupWordCount": "{count, plural, one {{count} besed} two {{count} besed} few {{count} besed} other {{count} besed}}",
     "backupWordsInKeyTooltip": "Besede v tvojem ključu",
     "backupYourRecoveryKeyTitle": "Tvoj obnovitveni ključ",
-    "banUserDescription": "Uporabnik bo izključen iz klepeta in ne bo mogel znova vstopiti vanj, dokler njegova izključitev ni preklicana.",
-    "baseUrl": "Osnovni naslov URL",
     "basedOnFluffyChat": "Temelji na FluffyChatu",
-    "biometricsDescription": "Z biometričnim preverjanjem lahko odkleneš aplikacijo z obrazom ali prstnim odtisom. Zmožnosti so odvisne od tvoje naprave.",
     "block": "Blokiraj",
-    "blockListDescription": "Blokiraš lahko uporabnike, ki te motijo. Od uporabnikov na svojem osebnem seznamu blokiranih ne boš prejemal nobenih sporočil ali povabil v sobe.",
-    "blockUsername": "Prezri uporabniško ime",
-    "blockedUsers": "Blokirani uporabniki",
     "blur": "Zameglitev:",
-    "boldText": "Krepko besedilo",
     "bridgeNameBridgedAccount": "Račun, premoščen prek {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} je videti kot račun, premoščen prek {bridge}, ne kot oseba. Ga vseeno dodam kot gledalca zgodb?",
     "bridgedAccountTitle": "Premoščen račun",
@@ -2183,10 +645,7 @@
     "bugReportTitleFieldHint": "Kratek povzetek težave",
     "bugReportTitleFieldLabel": "Naslov",
     "bugReportVersionAndPlatform": "Različica aplikacije {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Ta izgradnja ne podpira sporočanja Firebase Cloud Messaging.",
-    "bundleName": "Ime svežnja",
     "calculatingEllipsis": "Izračunavanje…",
-    "calculatingFileSize": "Izračunavanje velikosti datoteke...",
     "callScreenAcceptCall": "Sprejmi klic",
     "callScreenCallDuration": "Trajanje klica: {duration}",
     "callScreenCallEnded": "Klic končan",
@@ -2201,39 +660,23 @@
     "callScreenToggleCamera": "Preklopi kamero",
     "calls": "Klici",
     "cancelCrop": "Prekliči obrezavo",
-    "canceledKeyVerification": "{sender} je preklical preverjanje ključev",
     "change": "Spremeni",
-    "changeGeneralChatSettings": "Spremeni splošne nastavitve klepeta",
     "changeMedia": "Spremeni medij",
     "changeStickerSizeInSettings": "Velikost nalepk lahko spremeniš v Nastavitve → Klepet.",
-    "changeTheCanonicalRoomAlias": "Spremeni glavni javni naslov klepeta",
-    "changeTheChatPermissions": "Spremeni dovoljenja klepeta",
-    "changeTheDescriptionOfTheGroup": "Spremeni opis klepeta",
-    "changeTheVisibilityOfChatHistory": "Spremeni vidnost zgodovine klepeta",
     "changeWallpaper": "Spremeni ozadje",
-    "changedTheChatDescription": "{username} je spremenil opis klepeta",
-    "changedTheChatName": "{username} je spremenil ime klepeta",
-    "changelog": "Dnevnik sprememb",
     "changesApplyImmediately": "Spremembe se uveljavijo takoj.",
     "changesApplyToActiveAccountOnly": "Spremembe veljajo samo za dejavni račun",
     "chatBackgroundColorSemanticsLabel": "Barva ozadja klepeta {hex}",
     "chatBackgroundColorTooltip": "Ozadje klepeta: #{hex}",
     "chatBackgroundTintExplanation": "Ozadje klepeta obarva območje sporočil za oblački.",
     "chatBackgroundTitle": "Ozadje klepeta",
-    "chatCanBeDiscoveredViaSearchOnServer": "Klepet je mogoče najti prek iskanja na {server}",
-    "chatDescription": "Opis klepeta",
-    "chatDescriptionHasBeenChanged": "Opis klepeta spremenjen",
-    "chatListAddAccountsHint": "Dodaj račune v Nastavitvah",
     "chatListAllCaughtUp": "Vse prebrano",
     "chatListAllMarkedAsRead": "Vse označeno kot prebrano",
     "chatListArchivedBadge": "Arhivirano",
     "chatListArchivedTooltip": "Klepet je arhiviran",
     "chatListBrowseRoomsMenuItem": "Prebrskaj sobe",
-    "chatListClearFiltersTooltip": "Počisti filtre",
-    "chatListFavouritesPinnedHint": "Priljubljeni so pripeti na vrh",
     "chatListFavouriteTooltip": "Priljubljeno",
     "chatListHideEmptyLabel": "Skrij prazne",
-    "chatListHideEmptyTooltip": "Skrij tihe prazne prostore",
     "chatListInvitesAttentionHint": "Povabila potrebujejo tvojo pozornost",
     "chatListInvitesWaitingTooltip": "Sobe, ki čakajo na tvoj odgovor",
     "chatListJoinRoomButton": "Pridruži se sobi",
@@ -2243,7 +686,6 @@
     "chatListLastSuccessfulSyncTooltip": "Zadnja uspešna sinhronizacija",
     "chatListLowPrioritySubtitle": "Skrij to sobo, ko je vklopljeno »Skrij nizko prioriteto«",
     "chatListManualOrderLabel": "Ročni vrstni red",
-    "chatListManualOrderTooltip": "Povleci sobe, da nastaviš vrstni red po meri",
     "chatListMarkedUnreadTooltip": "Označeno kot neprebrano",
     "chatListMentionedTooltip": "Bil si omenjen",
     "chatListMentionsHighlightedHint": "Omembe so poudarjene",
@@ -2284,15 +726,9 @@
     "chatListSyncNowMenuItem": "Sinhroniziraj zdaj",
     "chatListTryDifferentSearchHint": "Poskusi drugo iskanje ali preveri svoje filtre.",
     "chatListTypeNameHint": "Vnesi ime ali Matrix ID za iskanje",
-    "chatListUnreadFirstHint": "Neprebrano najprej",
-    "chatListUnreadMarkedBelowHint": "Neprebrani klepeti so označeni spodaj.",
     "chatListUnreadMessagesTooltip": "Neprebrana sporočila",
-    "chatListUnreadRoomsCountTooltip": "Število neprebranih sob",
     "chatListUseMatrixIdDirectly": "Uporabi ta Matrix ID neposredno",
     "chatListYourConversationsTooltip": "Tvoji pogovori",
-    "chatPermissions": "Dovoljenja klepeta",
-    "chatPermissionsDescription": "Določi, katera stopnja moči je potrebna za določena dejanja v tem klepetu. Stopnje moči 0, 50 in 100 običajno predstavljajo uporabnike, moderatorje in skrbnike, vendar je mogoča kakršna koli lestvica.",
-    "chatSearchedUntil": "Klepet preiskan do {time}",
     "chatViewAddAnswer": "Dodaj odgovor",
     "chatViewAddAtLeast2Answers": "Dodaj vsaj 2 možnosti odgovora",
     "chatViewAddToFavourites": "Dodaj med priljubljene",
@@ -2306,7 +742,6 @@
     "chatViewCannotBeUndone": "Tega ni mogoče razveljaviti.",
     "chatViewCharacterLimitReached": "Dosežena omejitev znakov",
     "chatViewCharsCount": "{count} znakov",
-    "chatViewClearUnreadMarkTooltip": "Počisti oznako neprebranega",
     "chatViewCmdAliasDesc": "Ustvari vzdevek ukaza",
     "chatViewCmdBanDesc": "Izključi uporabnika",
     "chatViewCmdForgetDesc": "Zapusti in pozabi to sobo",
@@ -2329,9 +764,6 @@
     "chatViewCompactModeOff": "Kompaktni način izklopljen",
     "chatViewCompactModeOn": "Kompaktni način vklopljen",
     "chatViewCompactSpacingItem": "Kompaktni razmik sporočil",
-    "chatViewCompressAndSend": "Stisni in pošlji",
-    "chatViewCompressImagesBody": "Izbral si {count} slik. Stiskanje zmanjša velikost datotek za hitrejše nalaganje — izvirniki na tvoji napravi ostanejo nedotaknjeni.",
-    "chatViewCompressImagesTitle": "Stisnem slike?",
     "chatViewConfigureRoomTooltip": "Konfiguriraj to sobo",
     "chatViewContentJsonLabel": "Vsebina (predmet JSON)",
     "chatViewContentMustBeJsonObject": "Vsebina mora biti predmet JSON",
@@ -2351,7 +783,6 @@
     "chatViewCouldNotExportContact": "Tega stika ni bilo mogoče izvoziti",
     "chatViewCouldNotOpenJitsi": "Jitsi ni bilo mogoče odpreti",
     "chatViewCreatePollTitle": "Ustvari anketo",
-    "chatViewCryptoNotE2ee": "ni šifrirano od konca do konca",
     "chatViewCustomStateEventDesc": "Napredna/razvijalska funkcija. V to sobo pošlje surov dogodek stanja Matrix — prejeli ga bodo tudi drugi odjemalci. Zahteva zadostno stopnjo moči v tej sobi.",
     "chatViewCustomStateEventSent": "Dogodek stanja po meri poslan",
     "chatViewCustomStateEventTooltip": "Napredno: pošlji v to sobo dogodek stanja Matrix po meri",
@@ -2370,13 +801,11 @@
     "chatViewEditingCaption": "Urejanje napisa",
     "chatViewEditingLabel": "Urejanje",
     "chatViewEmptyRoomShapeGroup": "Ta soba ima {count, plural, =1{1 člana} other{{count} članov}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter za pošiljanje",
     "chatViewEventCopied": "Dogodek kopiran",
     "chatViewEventIdCopied": "ID dogodka kopiran",
     "chatViewEventTypeLabel": "Vrsta dogodka",
     "chatViewEventTypeRequired": "Vrsta dogodka je obvezna",
-    "chatViewExitSelectionTooltip": "Zapusti izbiro (Esc)",
     "chatViewExpandHeaderTooltip": "Razširi glavo (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E za izvoz klepeta",
     "chatViewExportChatItem": "Izvozi klepet",
@@ -2399,12 +828,9 @@
     "chatViewInviteSomeoneToJoin": "Povabi nekoga, da se pridruži",
     "chatViewInvitedUser": "Povabljen {user}",
     "chatViewJoinedRoom": "Pridružen sobi {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Pridruževanje…",
     "chatViewJumpFirstMessageOfDayTooltip": "Tapni za skok na prvo sporočilo dneva {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Tapni za skok na prvo današnje sporočilo · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Skoči na prvo neprebrano · Ctrl+Shift+G naslednje neprebrano · Ctrl+Alt+Shift+G prejšnje neprebrano",
-    "chatViewJumpFirstUnreadTooltip": "Skoči na prvo neprebrano (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Skoči na nazadnje dejavno sobo · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Skoči na najnovejše (Ctrl+End)",
     "chatViewKickUserTitle": "Vrzi ven uporabnika",
     "chatViewKickedUser": "Vržen ven {user}",
@@ -2426,23 +852,16 @@
     "chatViewLabelLiveLocation": "Lokacija v živo",
     "chatViewLabelStopSharing": "Ustavi deljenje",
     "chatViewLabelUploadFailed": "Nalaganje ni uspelo",
-    "chatViewLastActivityDays": "Zadnja dejavnost · pred {count, plural, =1{1 dnevom} other{{count} dnevi}}",
-    "chatViewLastActivityHours": "Zadnja dejavnost · pred {count, plural, =1{1 uro} other{{count} urami}}",
-    "chatViewLastActivityJustNow": "Zadnja dejavnost pravkar",
-    "chatViewLastActivityMinutes": "Zadnja dejavnost · pred {count, plural, =1{1 minuto} other{{count} minutami}}",
     "chatViewLatitudeLabel": "Zemljepisna širina",
     "chatViewLeaveRoomTitle": "Zapusti sobo",
-    "chatViewLeftRoomLabel": "Soba zapuščena",
     "chatViewLeftRoomRejoinToSendMessages": "To sobo si zapustil — za pošiljanje sporočil se ji ponovno pridruži",
     "chatViewLeftRoomRejoinToSendTooltip": "To sobo si zapustil — za pošiljanje se ji ponovno pridruži",
-    "chatViewLeftRoomTooltip": "To sobo si zapustil",
     "chatViewLiveLocationDisclosure": "S tem se v tej sobi ponavljajoče deli tvoje natančne koordinate kot navadna sporočila — vidne vsem tukaj in shranjene na domačem strežniku — dokler ne ustaviš deljenja ali se trajanje ne izteče. Odpiranje deljene lokacije pozneje pošlje koordinate v OpenStreetMap (storitev tretje osebe) za prikaz zemljevida.",
     "chatViewLoadEarlier": "Naloži starejše",
     "chatViewLoadMoreHistoryTooltip": "Naloži več zgodovine",
     "chatViewLoadingEarlier": "Nalaganje starejših…",
     "chatViewLongitudeLabel": "Zemljepisna dolžina",
     "chatViewManage": "Upravljaj",
-    "chatViewManuallyMarkedUnreadTooltip": "Ročno označeno kot neprebrano · tapni za počiščenje",
     "chatViewMarkAllReadTooltip": "Označi vse kot prebrano",
     "chatViewMarkUnreadCtrlItem": "Označi kot neprebrano (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Označeno kot prebrano",
@@ -2462,8 +881,6 @@
     "chatViewMentionsOnlyItem": "Samo omembe",
     "chatViewMentionsOnlyOff": "Samo omembe izklopljeno",
     "chatViewMentionsOnlyOn": "Samo omembe vklopljeno",
-    "chatViewMentionsSearchLabel": "{count} omemb — išči sporočila, ki te omenjajo",
-    "chatViewMentionsSearchTooltip": "Išči sporočila, ki te omenjajo",
     "chatViewMessageBeingSentTooltip": "Tvoje sporočilo se pošilja",
     "chatViewMessageCopied": "Sporočilo kopirano",
     "chatViewMessageLengthTooltip": "Dolžina sporočila",
@@ -2471,25 +888,16 @@
     "chatViewMessageSent": "Sporočilo poslano",
     "chatViewMessageVeryLong": "Sporočilo je zelo dolgo",
     "chatViewMessageWillSend": "Sporočilo bo poslano {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 sporočilo v tej sobi} other{{count} sporočil v tej sobi}}",
     "chatViewMessagesLoadAutomatically": "Sporočila se med pomikanjem nalagajo samodejno",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 sporočilo danes} other{{count} sporočil danes}} · Vnesi sporočilo ali / za ukaze",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 sporočilo včeraj} other{{count} sporočil včeraj}}",
     "chatViewMostActivePrefix": "Najbolj dejavni: {parts}",
-    "chatViewMostReactionsOn": "· največ pri {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 sporočilo} other{{count} sporočil}}",
     "chatViewMuteItem": "Utišaj (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Utišaj to sobo",
-    "chatViewMutedLabel": "Utišano — tapni za preklic utišanja",
-    "chatViewMutedTooltip": "Utišano · tapni za preklic utišanja (Ctrl+Shift+M)",
     "chatViewNewBadge": "Novo",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 novo sporočilo} other{{count} novih sporočil}}",
-    "chatViewNewerRoomHint": "{name} ima novejšo dejavnost · tapni za skok · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Najnovejše (Ctrl+End)",
     "chatViewNewestTooltipBase": "Nazaj na najnovejše · Skoči na najnovejše (Ctrl+End) · Soba: {room}",
     "chatViewNewestTooltipSuffix": " · najnovejše: {sender}",
     "chatViewNextMatchTooltip": "Naslednji zadetek",
-    "chatViewNextUnreadTooltip": "Naslednje neprebrano (Ctrl+Shift+G)",
     "chatViewNickSet": "Vzdevek nastavljen na {nick}",
     "chatViewNoAliasesDefined": "Ni določenih vzdevkov. Uporaba: /alias ime ukaz",
     "chatViewNoMatches": "Ni zadetkov",
@@ -2508,8 +916,6 @@
     "chatViewOpenedNewestRoom": "Odprta najnovejša soba: {name}",
     "chatViewOpenedPrivateChat": "Zasebni klepet odprt",
     "chatViewOpeningContactCard": "Odpiranje vizitke za uvoz…",
-    "chatViewOpeningMarksReadTooltip": "Odpiranje tega klepeta ga označi kot prebranega ({count} neprebranih)",
-    "chatViewOrTryRoomDirectory": "Ali poskusi imenik sob",
     "chatViewPeopleInRoomTooltip": "Ljudje v tej sobi",
     "chatViewPermalinkCopied": "Trajna povezava kopirana",
     "chatViewPhotosCount": "{count, plural, =1{1 fotografija} other{{count} fotografij}}",
@@ -2519,22 +925,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 pripeto sporočilo} other{{count} pripetih sporočil}}",
     "chatViewPinnedMessagesTitle": "Pripeta sporočila",
     "chatViewPreviousMatchTooltip": "Prejšnji zadetek",
-    "chatViewPrivateChatTooltip": "Zasebni klepet",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Vprašanje",
     "chatViewQuestionRequired": "Vprašanje je obvezno",
     "chatViewQuoteSelectedTooltip": "Citiraj izbrano",
     "chatViewQuoteSet": "Citat nastavljen",
     "chatViewReactionsCount": "{count, plural, =1{1 reakcija} other{{count} reakcij}}",
-    "chatViewReactionsLabel": "{summary} — tapni za skok na sporočilo z največ reakcijami",
-    "chatViewReactionsTooltip": "Reakcije v naloženi časovnici · tapni za skok na sporočilo z največ reakcijami",
     "chatViewReadReceiptsOff": "Potrdila o branju izklopljena",
     "chatViewReadReceiptsOn": "Potrdila o branju vklopljena",
     "chatViewReadUpToHereLabel": "Prebral si do tukaj — skoči na prvo neprebrano",
     "chatViewReadUpToHereTooltip": "Prebral si do tukaj",
     "chatViewRecordingStatus": "Snemanje · {label} · spusti mikrofon za pošiljanje",
     "chatViewRecordingVoiceMessageTooltip": "Snemanje glasovnega sporočila",
-    "chatViewRefreshMessagesTooltip": "Osveži sporočila (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Ponovno se pridruži sobi",
     "chatViewRejoinedRoom": "Ponovno pridružen sobi",
     "chatViewRejoiningRoomEllipsis": "Ponovno pridruževanje sobi…",
@@ -2561,7 +963,6 @@
     "chatViewRoomPrefixed": "Soba: {name}",
     "chatViewRoomRenamed": "Soba preimenovana",
     "chatViewRoomSettingsLabel": "Nastavitve sobe: {name}",
-    "chatViewRoomSettingsTooltip": "Pojdi na nastavitve sobe\nID sobe: {roomId}",
     "chatViewRoomTopicLabel": "Tema sobe: {topic} — tapni za ogled celotne teme",
     "chatViewRoomUnmuted": "Utišanje sobe preklicano",
     "chatViewSaveToContacts": "Shrani med stike",
@@ -2570,7 +971,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 sporočilo je načrtovano za poznejše pošiljanje} other{{count} sporočil je načrtovanih za poznejše pošiljanje}}",
     "chatViewScheduledMessagesTitle": "Načrtovana sporočila",
     "chatViewScrollDownForNewer": "Pomakni se navzdol za novejša sporočila",
-    "chatViewScrollNewLoaded": "● {count} novih · {total} naloženih",
     "chatViewScrollNewOnly": "● novo",
     "chatViewScrollPercent": "▲ {percent} %",
     "chatViewSearchCleared": "Iskanje počiščeno",
@@ -2580,7 +980,6 @@
     "chatViewSearchMessagesTooltip2": "Išči sporočila",
     "chatViewSearchResultBadge": "Rezultat iskanja",
     "chatViewSearchThisChatTooltip": "Išči v tem klepetu",
-    "chatViewSearchingLabel": "Iskanje",
     "chatViewSearchingLoadedCount": "Iskanje po {count} naloženih sporočilih.",
     "chatViewSearchingMatchOf": "Iskanje {index} od {total} zadetkov",
     "chatViewSelectMessagesTooltip": "Izberi sporočila",
@@ -2590,7 +989,6 @@
     "chatViewSendLaterPickTime": "Pošlji pozneje — izberi čas",
     "chatViewSendMessageTooltip": "Pošlji sporočilo",
     "chatViewSendMessagesTo": "{count, plural, =1{Pošljem 1 sporočilo v »{name}«?} other{Pošljem {count} sporočil v »{name}«?}}",
-    "chatViewSendOriginal": "Pošlji izvirnik",
     "chatViewSendingDisabledOffline": "Pošiljanje onemogočeno · brez povezave",
     "chatViewSendingEllipsis": "Pošiljanje…",
     "chatViewSendsAt": "Pošlje se {time}",
@@ -2626,7 +1024,6 @@
     "chatViewShortcutPreviousMention": "Prejšnje sporočilo, ki te omenja",
     "chatViewShortcutPreviousUnread": "Prejšnje neprebrano",
     "chatViewShortcutRejoinLeftRoom": "Ponovno se pridruži zapuščeni sobi",
-    "chatViewShortcutReloadMessages": "Znova naloži sporočila",
     "chatViewShortcutReplyNewest": "Odgovori na najnovejše sporočilo",
     "chatViewShortcutSearchChat": "Išči v tem klepetu",
     "chatViewShortcutSelectAll": "Izberi vsa sporočila",
@@ -2642,8 +1039,6 @@
     "chatViewShowUnencryptedWarningItem": "Prikaži opozorilo o nešifriranju",
     "chatViewSlashCommandsHint": "Ukazi s poševnico: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Ukazi s poševnico",
-    "chatViewSomeone": "nekdo",
-    "chatViewSpaceChatTooltip": "To je lasten klepet prostora, ne soba člana",
     "chatViewSpacesTooltip": "Prostori",
     "chatViewStartGroupVideoCallTitle": "Začnem skupinski video klic?",
     "chatViewStartVideoCallMessage": "Začnem video klic s člani sobe?",
@@ -2655,18 +1050,14 @@
     "chatViewSyncedJustNow": "Sinhronizirano pravkar",
     "chatViewTapToSelectHint": "Tapni sporočila za izbiro. Za dejanja uporabi orodno vrstico.",
     "chatViewTapToViewFullTopic": "Tapni za ogled celotne teme",
-    "chatViewTimeSinceNewestTooltip": "Čas od najnovejšega sporočila",
     "chatViewTimestampsAlwaysShown": "Časovni žigi vedno prikazani",
     "chatViewTimestampsHiddenUntilTapped": "Časovni žigi skriti do tapkanja",
     "chatViewTombstoneFallback": "Ta soba je bila zamenjana z novo sobo.",
     "chatViewTombstoneTooltip": "Ta soba je bila nadgrajena na novo različico",
-    "chatViewTopSendersLabel": "{summary} — tapni za skok na najnovejše sporočilo najbolj dejavnega pošiljatelja",
-    "chatViewTopSendersTooltip": "Najbolj dejavni pošiljatelji med naloženimi sporočili · tapni (ali Ctrl+Shift+Y) za skok na najnovejše sporočilo najbolj dejavnega pošiljatelja",
     "chatViewTopicCopied": "Tema kopirana",
     "chatViewTopicUpdated": "Tema posodobljena",
     "chatViewTryFewerWords": "Poskusi z manj ali drugimi besedami.",
     "chatViewTypeMessageBelowHint": "Vnesi sporočilo spodaj · Ctrl+F za iskanje",
-    "chatViewTypeMessageOrCommandHint": "Vnesi sporočilo ali / za ukaze",
     "chatViewTypeMessageTooltip": "Vnesi sporočilo",
     "chatViewTypingEllipsis": "Tipkanje…",
     "chatViewTypingIndicator": "{names} tipka",
@@ -2682,8 +1073,6 @@
     "chatViewUnmuteItem": "Prekliči utišanje",
     "chatViewUnpinned": "Odpeto",
     "chatViewUnreadCountSuffix": " · {count} neprebranih",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 neprebrano sporočilo} other{{count} neprebranih sporočil}} --",
-    "chatViewUnreadFlagCleared": "Zastavica neprebranega počiščena",
     "chatViewUnreadMatchesHint": "{unread} od {total} zadetkov je neprebranih · prvo neprebrano: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Neprebrana sporočila spodaj",
     "chatViewUnsupportedMessageType": "Nepodprta vrsta sporočila",
@@ -2697,13 +1086,11 @@
     "chatViewViewPinnedMessagesTooltip": "Ogled pripetih sporočil (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Ogled vira",
     "chatViewVoiceNotSupported": "Glasovno snemanje na tej platformi ni podprto",
-    "cameraNotSupportedOnThisPlatform": "Kamera na tej platformi ni podprta",
     "cameraCaptureFailed": "Kamere ni bilo mogoče odpreti",
     "chatViewVoicesCount": "{count, plural, =1{1 glasovno sporočilo} other{{count} glasovnih sporočil}}",
     "chatWallpaperTitle": "Ozadje klepeta",
     "chatViewTranslateFailedMessage": "Tega sporočila ni bilo mogoče prevesti",
     "chatListMarkAllReadPartialFailure": "Lokalno označeno kot prebrano, vendar {count} sob(e) ni bilo mogoče posodobiti na strežniku — morda bodo znova prikazane kot neprebrane",
-    "checkList": "Kontrolni seznam",
     "checkingEllipsis": "Preverjanje…",
     "choosePhoto": "Izberi fotografijo",
     "chooseVideo": "Izberi video",
@@ -2721,7 +1108,6 @@
     "clearSavedStickersTooltip": "Počisti shranjene nalepke",
     "clearSearch": "Počisti iskanje",
     "clearedMediaCache": "Počiščenih {size} predpomnjenih medijev.",
-    "clientWellKnownInformation": "Podatki Client-Well-Known:",
     "colorAmber": "Jantarna",
     "colorBlue": "Modra",
     "colorCyan": "Cianasta",
@@ -2732,65 +1118,21 @@
     "colorPurple": "Vijolična",
     "colorRed": "Rdeča",
     "colorTeal": "Morsko modra",
-    "commandHint_clearcache": "Počisti predpomnilnik",
-    "commandHint_create": "Ustvari prazen skupinski klepet\nUporabi --no-encryption za onemogočanje šifriranja",
-    "commandHint_cuddle": "Pošlji objem",
-    "commandHint_discardsession": "Zavrzi sejo",
-    "commandHint_dm": "Začni neposredni klepet\nUporabi --no-encryption za onemogočanje šifriranja",
-    "commandHint_googly": "Pošlji izbuljene oči",
-    "commandHint_hug": "Pošlji objem",
-    "commandHint_ignore": "Prezri dani Matrix ID",
-    "commandHint_logout": "Odjavi svojo trenutno napravo",
-    "commandHint_logoutall": "Odjavi vse dejavne naprave",
-    "commandHint_markasdm": "Označi kot sobo neposrednega sporočanja za dani Matrix ID",
-    "commandHint_markasgroup": "Označi kot skupino",
-    "commandHint_roomupgrade": "Nadgradi to sobo na dano različico sobe",
-    "commandHint_sendraw": "Pošlji surov json",
-    "commandHint_unignore": "Prekliči prezrtje danega Matrix ID",
     "compactModeLabel": "Kompaktni način",
-    "completedKeyVerification": "{sender} je dokončal preverjanje ključev",
     "compress": "Stisni",
-    "confirmEventUnpin": "Ali si prepričan, da želiš dogodek trajno odpeti?",
-    "confirmMatrixId": "Za izbris svojega računa potrdi svoj Matrix ID.",
-    "contactServerAdmin": "Kontaktiraj skrbnika strežnika",
-    "contactServerSecurity": "Kontaktiraj varnostno službo strežnika",
-    "contentNotificationSettings": "Nastavitve obvestil o vsebini",
     "continueText": "Nadaljuj",
-    "couldNotBeSent": "Ni bilo mogoče poslati",
     "couldNotPrepareStoryRoom": "Tvoje sobe za zgodbe ni bilo mogoče pripraviti",
     "couldNotReadSelectedFile": "Izbrane datoteke ni bilo mogoče prebrati",
-    "countChats": "{chats} klepetov",
-    "countFiles": "{count} datotek",
-    "countInvited": "{count} povabljenih",
     "countReplies": "{count, plural, =1{En odgovor} other{{count} odgovorov}}",
-    "countUnverifiedDevices": "{count} nepreverjenih naprav v klepetu.",
     "countVotes": "{count, plural, =1{En glas} other{{count} glasov}}",
-    "createGroup": "Ustvari skupino",
-    "createGroupAndInviteUsers": "Ustvari skupino in povabi uporabnike",
-    "createNewAccount": "Ustvari nov račun",
-    "createNewAddress": "Ustvari nov naslov",
-    "createNewChat": "Ustvari nov klepet",
     "createNewRoomInSpaceTooltip": "Ustvari novo sobo v tem prostoru",
-    "createNewTag": "Ustvari novo oznako",
-    "createSticker": "Ustvari nalepko ali emotikono",
     "createSubSpaceTooltip": "Ustvari podprostor",
     "crop": "Obreži",
-    "crossVerifiedDevices": "Navzkrižno preverjene naprave",
-    "crossVerifiedDevicesIfEnabled": "Navzkrižno preverjene naprave, če je omogočeno",
-    "cuddleContent": "{senderName} te objema",
     "custom": "Po meri",
-    "customEmojisAndStickers": "Emotikoni in nalepke po meri",
-    "customEmojisAndStickersBody": "Dodaj ali deli emotikone ali nalepke po meri, ki jih je mogoče uporabiti v katerem koli klepetu.",
     "customImageSet": "Nastavljena slika po meri",
-    "customReaction": "Reakcija po meri",
     "darkModeUsesLessLightExplanation": "Temni način oddaja manj svetlobe in varčuje baterijo.",
-    "databaseMigrationBody": "Počakaj, prosim. To lahko traja nekaj časa.",
-    "databaseMigrationTitle": "Zbirka podatkov se optimizira",
     "decline": "Zavrni",
-    "declineInvitation": "Zavrni povabilo",
     "decryptedAttachmentsOnThisDevice": "{size} dešifriranih prilog na tej napravi",
-    "dehydrate": "Izvozi sejo in počisti napravo",
-    "dehydrateWarning": "Tega dejanja ni mogoče razveljaviti. Zagotovi, da varno shraniš datoteko varnostne kopije.",
     "delete": "Izbriši",
     "deleteAccount": "Izbriši račun",
     "deleteFromPack": "Izbriši iz paketa",
@@ -2798,11 +1140,9 @@
     "deletePackMessage": "S tem odstraniš »{name}« in njegove nalepke s te naprave.",
     "deletePackTitle": "Izbrišem paket?",
     "deletePackTooltip": "Izbriši paket",
-    "deletePushRuleCanNotBeUndone": "Če izbrišeš to nastavitev obveščanja, tega ni mogoče razveljaviti.",
     "deleteThisEmojiMessage": "S tem ga odstraniš iz paketa za vse v sobi. Pri prihodnjih sinhronizacijah se ne bo znova pojavil.",
     "deleteThisEmojiTitle": "Izbrišem to emotikono?",
     "desktopSettings": "Namizne nastavitve",
-    "deviceIdentityKey": "Identifikacijski ključ naprave",
     "devices": "Naprave",
     "devicesAcceptVerificationLabel": "Sprejmi preverjanje",
     "devicesAccessTokenCopiedMessage": "Dostopni žeton kopiran",
@@ -2947,63 +1287,30 @@
     "devicesWhyVerifyExplanation": "Preverjanje naprav dokaže, da so tvoje. Preverjene naprave lahko dešifrirajo tvoja šifrirana sporočila; nepreverjene so lahko napadalec.",
     "devicesWhyVerifyTitle": "Zakaj preveriti?",
     "devicesYourAccessTokenTitle": "Tvoj dostopni žeton",
-    "directChats": "Neposredni klepeti",
     "disableAppLock": "Onemogoči zaklep aplikacije",
-    "disableAppLockAreYouSure": "Ali si prepričan, da želiš onemogočiti zaklep aplikacije?",
-    "disableBiometrics": "Onemogoči biometrično preverjanje",
-    "disableEncryptionWarning": "Iz varnostnih razlogov ne moreš onemogočiti šifriranja v klepetu, kjer je bilo prej omogočeno.",
-    "discardEdits": "Imaš neshranjene spremembe. Zavržem tvoje spremembe?",
     "discardEditsAndSendOriginal": "Zavrzi spremembe in pošlji izvirnik",
     "discover": "Odkrij",
-    "displayNavigationRail": "Prikaži navigacijsko vrstico na mobilnih napravah",
-    "displaynameHasBeenChanged": "Prikazano ime je bilo spremenjeno",
-    "doNotShowAgain": "Ne prikazuj več",
-    "doesNotSeemToBeAValidHomeserver": "Ne izgleda kot združljiv domači strežnik. Napačen naslov URL?",
     "done": "Končano",
-    "downloadFile": "Prenesi datoteko",
     "downloadHistoryEmptyExplanation": "Datoteke, ki jih shraniš iz klepetov (slike, videi, dokumenti), se prikažejo tukaj, da jih lahko pozneje najdeš in znova odpreš.",
     "downloadingUsesYourDataConnection": "Prenašanje uporablja tvojo podatkovno povezavo.",
     "downloads": "Prenosi",
     "draw": "Riši",
     "edit": "Uredi",
-    "editBlockedServers": "Uredi blokirane strežnike",
-    "editBundlesForAccount": "Uredi svežnje za ta račun",
-    "editDisplayname": "Uredi prikazano ime",
     "editImage": "Uredi sliko",
-    "editRoomAliases": "Uredi vzdevke sobe",
-    "editRoomAvatar": "Uredi avatar sobe",
     "edited": "(urejeno)",
     "emojiDeletedFromPack": "Emotikona izbrisana iz paketa",
     "emojis": "Emotikoni",
-    "emoteExists": "Ta emote že obstaja!",
-    "emoteInvalid": "Neveljavna kratka koda emota!",
-    "emoteKeyboardNoRecents": "Nedavno uporabljeni emoti se bodo prikazali tukaj...",
-    "emoteShortcode": "Kratka koda emota",
-    "emptyChat": "Prazen klepet",
-    "enableBiometrics": "Omogoči biometrično preverjanje",
-    "enableEmotesGlobally": "Omogoči paket emotov globalno",
     "enableEncryption": "Omogoči šifriranje",
-    "enableEncryptionWarning": "Šifriranja ne boš mogel več onemogočiti. Ali si prepričan?",
     "enableStoriesInSettingsToPost": "Omogoči Zgodbe v Nastavitvah, da jo objaviš.",
-    "encryptThisChat": "Šifriraj ta klepet",
     "encrypted": "Šifrirano",
     "encryptedMessage": "Šifrirano sporočilo",
     "encrypting": "Šifriranje",
     "encryption": "Šifriranje",
-    "encryptionNotEnabled": "Šifriranje ni omogočeno",
-    "endPoll": "Končaj anketo",
-    "endedTheCall": "{senderName} je končal klic",
-    "enterAnEmailAddress": "Vnesi e-poštni naslov",
-    "enterNewChat": "Vstopi v nov klepet",
-    "eraser": "Radirka",
-    "errorObtainingLocation": "Napaka pri pridobivanju lokacije: {error}",
     "errorWithMessage": "Napaka: {error}",
     "excludeAll": "Izključi vse",
     "excludeBridgedAccountTooltip": "Izključi premoščen račun",
     "excludeBridgedAccountsMessage": "{count, plural, =1{Odstranim 1 premoščen/bot račun s seznama gledalcev tvoje zgodbe? To mu takoj odvzame dostop.} other{Odstranim {count} premoščenih/bot računov s seznama gledalcev tvoje zgodbe? To jim takoj odvzame dostop.}}",
     "excludeBridgedAccountsTitle": "Izključi premoščene račune",
-    "experimentalVideoCalls": "Eksperimentalni video klici",
-    "exportEmotePack": "Izvozi paket emotov kot .zip",
     "exportFailedMessage": "Izvoz ni uspel: {error}",
     "exportThemeToFile": "Izvozi temo v datoteko",
     "failedToAddViewer": "Gledalca ni bilo mogoče dodati",
@@ -3015,9 +1322,6 @@
     "failedToPostStory": "Zgodbe ni bilo mogoče objaviti",
     "failedToRemoveViewer": "Gledalca ni bilo mogoče odstraniti",
     "failedToSetWallpaper": "Ozadja ni bilo mogoče nastaviti: {error}",
-    "federationBaseUrl": "Osnovni naslov URL federacije",
-    "fileHasBeenSavedAt": "Datoteka je bila shranjena na {path}",
-    "fileIsTooBigForServer": "Pošiljanje ni mogoče! Strežnik podpira priloge samo do velikosti {max}.",
     "fileNoLongerExistsAtSavedLocation": "Datoteka na shranjenem mestu ne obstaja več",
     "files": "Datoteke",
     "filterBlackAndWhite": "Č-B",
@@ -3033,39 +1337,13 @@
     "fontSizeAffectsReadability": "Velikost pisave vpliva na berljivost na manjših zaslonih.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Predogled velikosti pisave prikazuje sporočila.",
-    "foregroundServiceRunning": "To obvestilo se prikaže, ko teče storitev v ospredju.",
-    "formattedMessages": "Formatirana sporočila",
-    "formattedMessagesDescription": "Prikaži bogato vsebino sporočil, kot je krepko besedilo, z markdownom.",
     "forward": "Posreduj",
-    "forwardCountMessages": "Posredujem {count, plural, =1{eno sporočilo} other{{count} sporočil}}?",
-    "fromJoining": "Od pridružitve",
-    "fromTheInvitation": "Iz povabila",
     "gallery": "Galerija",
-    "generalNotificationSettings": "Splošne nastavitve obveščanja",
-    "generatingThumbnail": "Ustvarjanje sličice",
-    "globalChatId": "Globalni ID klepeta",
-    "goToSpace": "Pojdi v prostor: {space}",
-    "googlyEyesContent": "{senderName} ti pošilja izbuljene oči",
     "group": "Skupina",
-    "groupCanBeFoundViaSearch": "Skupino je mogoče najti prek iskanja",
-    "groupIsPublic": "Skupina je javna",
-    "groupName": "Ime skupine",
-    "groupWith": "Skupina z {displayname}",
     "groups": "Skupine",
-    "guestsAreForbidden": "Gostje so prepovedani",
-    "guestsCanJoin": "Gostje se lahko pridružijo",
-    "hasKnocked": "🚪 {user} je potrkal",
-    "hasWithdrawnTheInvitationFor": "{username} je umaknil povabilo za {targetName}",
     "help": "Pomoč",
-    "hideInvalidOrUnknownMessageFormats": "Skrij neveljavne ali neznane oblike sporočil",
-    "hideRedactedMessages": "Skrij redigirana sporočila",
-    "hideRedactedMessagesBody": "Če nekdo redigira sporočilo, to sporočilo v klepetu ne bo več vidno.",
-    "hideRoomsInSpaces": "Skrij sobe, ki so v prostoru",
     "highlightColorTooltip": "Barva poudarka",
-    "hugContent": "{senderName} te objema",
     "hydrate": "Obnovi iz varnostne kopije",
-    "iHaveClickedOnLink": "Kliknil sem na povezavo",
-    "identityServer": "Strežnik identitete:",
     "imagePreviewCopyUrl": "Kopiraj URL",
     "imagePreviewFailedToLoad": "Slike ni bilo mogoče naložiti",
     "imagePreviewFailedToSave": "Slike ni bilo mogoče shraniti: {error}",
@@ -3078,12 +1356,9 @@
     "imagesLoadAsThumbnails": "Slike se nalagajo kot sličice.",
     "imagesLoadAsThumbnailsForSpeed": "Slike se zaradi hitrosti nalagajo kot sličice.",
     "imagesLoadInFullWhenMessagesArrive": "Slike se ob prihodu sporočil naložijo v celoti.",
-    "importEmojis": "Uvozi emotikone",
     "importFailedLabel": "Uvoz ni uspel",
     "importFailedMessage": "Uvoz ni uspel: {error}",
     "importFromZip": "Uvozi iz zip",
-    "importFromZipFile": "Uvozi iz datoteke .zip",
-    "importNow": "Uvozi zdaj",
     "importStickerPackTooltip": "Uvozi paket nalepk (.zip)",
     "importThemeFromFile": "Uvozi temo iz datoteke",
     "importZipHint": "Uvozi .zip s slikami PNG/WebP kot paket nalepk.",
@@ -3091,62 +1366,28 @@
     "importedPackCount": "Uvožen paket ({count})",
     "importedStickersIntoPack": "V paket »{packName}« uvoženih {count} nalepk",
     "importingStickerPackEllipsis": "Uvažanje paketa nalepk...",
-    "incomingMessages": "Dohodna sporočila",
-    "incorrectPassphraseOrKey": "Napačna fraza gesla ali obnovitveni ključ",
-    "initAppError": "Med zagonom aplikacije je prišlo do napake",
-    "interactiveVerification": "Interaktivno preverjanje",
-    "interactiveVerificationDescription": "Če ste drug ob drugem ali komunicirate prek varnega kanala, lahko vse naprave preverite naenkrat s primerjavo varnostnega števila ali emotikonov.",
-    "invalidInput": "Neveljaven vnos!",
-    "invalidServerName": "Neveljavno ime strežnika",
-    "invalidUrl": "Neveljaven url",
     "invite": "Povabi",
-    "inviteContact": "Povabi stik",
-    "inviteContactToGroup": "Povabi stik v {groupName}",
-    "inviteGroupChat": "📨 Povabilo v skupinski klepet",
-    "inviteOtherUsers": "Povabi druge uporabnike v ta klepet",
-    "inviteText": "{username} te je povabil v BareChat.\n1. Obišči barechat.im in namesti aplikacijo \n2. Registriraj se ali prijavi \n3. Odpri povezavo za povabilo: \n {link}",
     "invited": "Povabljen",
-    "invitedUser": "📩 {username} je povabil {targetName}",
-    "invitedUsersOnly": "Samo povabljeni uporabniki",
-    "isReadyForKeyVerification": "{sender} je pripravljen na preverjanje ključev",
-    "isTyping": "tipka…",
-    "italicText": "Poševno besedilo",
     "join": "Pridruži se",
     "joinAllTooltip": "Pridruži se vsem",
     "joinFailedMessage": "Pridružitev ni uspela: {error} — ta soba je morda omejena na člane prostora.",
     "joinRoom": "Pridruži se sobi",
-    "joinSpace": "Pridruži se prostoru",
     "joinToChat": "Pridruži se klepetu",
     "joined": "Pridružen",
     "joinedSomeRoomsFailedMessage": "Pridružen {joined} od {total} sob — nekatere niso uspele",
-    "joinedTheChat": "👋 {username} se je pridružil klepetu",
     "joiningRoomsProgress": "Pridruževanje {count} sobam...",
     "jump": "Skoči",
-    "jumpToLastReadMessage": "Skoči na zadnje prebrano sporočilo",
-    "kickFromChat": "Vrzi ven iz klepeta",
-    "kickUserDescription": "Uporabnik je vržen iz klepeta, ne pa izključen. V javnih klepetih se lahko kadar koli znova pridruži.",
     "kicked": "👞 {username} je vrgel ven {targetName}",
-    "kickedAndBanned": "🙅 {username} je vrgel ven in izključil {targetName}",
     "knock": "Trkni",
     "knocking": "Trkanje",
-    "knownSince": "Znano od: {date}",
-    "lastActiveAgo": "Nazadnje dejaven: {localizedTimeShort}",
-    "learnMore": "Izvedi več",
     "leave": "Zapusti",
-    "leaveEmptyToClearStatus": "Pusti prazno, da počistiš svoje stanje.",
-    "leftTheChat": "Zapustil klepet",
     "lessMotionInUI": "Manj gibanja v vmesniku",
     "lightTheme": "Svetla",
     "link": "Povezava",
-    "loadCountMoreParticipants": "Naloži še {count} udeležencev",
     "loadImagesAutomaticallyTooltip": "Samodejno naloži slike",
     "loadMore": "Naloži več…",
     "loadThemeFromJsonTooltip": "Naloži temo iz datoteke .json",
     "loadingMessages": "Nalaganje sporočil...",
-    "loadingPleaseWait": "Nalaganje… Počakaj, prosim.",
-    "locationDisabledNotice": "Storitve lokacije so onemogočene. Omogoči jih, da lahko deliš svojo lokacijo.",
-    "locationPermissionDeniedNotice": "Dovoljenje za lokacijo zavrnjeno. Odobri ga, da lahko deliš svojo lokacijo.",
-    "logInTo": "Prijavi se v {homeserver}",
     "login": "Prijava",
     "loginAccessTokenLabel": "Dostopni žeton",
     "loginAdditionalVerificationDescription": "Ta domači strežnik zahteva dodaten korak ({stage}), za katerega BareChat nima vgrajenega obrazca. Dokončaj ga v svojem brskalniku, nato se vrni in tapni Nadaljuj.",
@@ -3155,10 +1396,7 @@
     "loginAlreadyHaveAccount": "Že imaš račun? Prijava",
     "loginAppBarTitle": "Prijava v BareChat",
     "loginAppTooltip": "BareChat — aplikacija za klepet Matrix",
-    "loginAskServerAdmin": "Pozabljeno geslo? Vprašaj skrbnika svojega strežnika.",
-    "loginCapsLockWarning": "Pred prijavo preveri, da je Caps Lock izklopljen.",
     "loginCheckEmailForResetLink": "Preveri svojo e-pošto za povezavo za ponastavitev, nato se vrni sem.",
-    "loginCheckInboxResetLink": "Če si se registriral z e-pošto, v svojem nabiralniku preveri povezavo za ponastavitev.",
     "loginCheckInboxVerifyLink": "Preveri svoj nabiralnik in klikni povezavo za preverjanje, nato tapni Registriraj.",
     "loginChooseASessionFile": "Izberi datoteko seje",
     "loginChooseSessionFile": "Izberi datoteko seje",
@@ -3166,7 +1404,6 @@
     "loginCountryExampleHint": "SI",
     "loginCountryLabel": "Država",
     "loginCreateAccountButton": "Ustvari račun",
-    "loginDataStaysOnHomeserver": "Tvoji podatki ostanejo na tvojem domačem strežniku.",
     "loginDeviceIdOptionalLabel": "ID naprave (neobvezno)",
     "loginDismissErrorTooltip": "Zavrni napako",
     "loginDisplayNameHint": "npr. Janez Novak",
@@ -3189,13 +1426,9 @@
     "loginForgotPasswordTitle": "Pozabljeno geslo?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Domači strežnik",
-    "loginHomeserverHostsAccount": "Tvoj domači strežnik gosti tvoj račun — to je tvoj strežnik Matrix.",
     "loginImportButton": "Uvozi",
     "loginImportSessionFile": "Uvozi datoteko seje",
-    "loginKeepSessionTooltip": "Ohrani svojo sejo na tej napravi",
     "loginMatrixIdHint": "@uporabnik:strežnik",
-    "loginMatrixIdTooltip": "Tvoj Matrix ID, npr. @ana:strežnik",
-    "loginNewToMatrix": "Nov v Matrixu? Najprej se registriraj na svojem domačem strežniku.",
     "loginNoAccountRegister": "Nimaš računa? Registriraj se",
     "loginNoLocalStoragePath": "Ni na voljo poti do lokalnega shranjevanja",
     "loginOpenInBrowser": "Odpri v brskalniku",
@@ -3205,16 +1438,12 @@
     "loginPasswordResetHelpTooltip": "Pomoč pri ponastavitvi gesla",
     "loginPasswordResetSuccess": "Geslo ponastavljeno. Prijavi se z novim geslom.",
     "loginPasswordSentTooltip": "Tvoje geslo je poslano samo tvojemu domačemu strežniku",
-    "loginPasswordStaysDevice": "Tvoje geslo ostane na tej napravi — za udobje uporabi upravitelja gesel.",
     "loginPasswordsDontMatch": "Gesli se ne ujemata",
     "loginPhoneNumberLabel": "Telefonska številka",
     "loginPhoneSignupLabel": "Registriraj se s telefonsko številko namesto uporabniškega imena",
-    "loginPressEnterToSignIn": "Pritisni Enter za prijavo.",
     "loginRegisterUnsupportedStage": "Ta domači strežnik za registracijo potrebuje več podatkov, kot jih BareChat še podpira.",
-    "loginRegistrationMayBeDisabled": "Registracija je na nekaterih domačih strežnikih morda onemogočena.",
     "loginRegistrationTokenLabel": "Registracijski žeton (če ga tvoj strežnik zahteva)",
     "loginRegistrationTokenRequired": "Ta domači strežnik zahteva registracijski žeton — zgoraj ga vnesi in poskusi znova.",
-    "loginRememberLastServer": "Zapomnimo si zadnji strežnik, ki si ga uporabil",
     "loginRequestSmsCodeAboveRetry": "Zgoraj zahtevaj kodo za preverjanje SMS in poskusi znova.",
     "loginRequestSmsCodeFirst": "Najprej zahtevaj in vnesi kodo za preverjanje SMS",
     "loginResendCode": "Znova pošlji kodo",
@@ -3222,13 +1451,10 @@
     "loginRestoreSessionTooltip": "Obnovi sejo, izvoženo z druge naprave",
     "loginSendResetEmail": "Pošlji e-pošto za ponastavitev",
     "loginSendVerificationCode": "Pošlji kodo za preverjanje",
-    "loginServerAddressHint": "Naslov strežnika je običajno domena, kot je matrix.org.",
     "loginServerAddressTooltip": "Naslov tvojega strežnika Matrix",
     "loginServerErrorHint": "Preveri naslov strežnika in svoje geslo. Težave s povezavo so običajno začasne.",
-    "loginServerLabel": "Strežnik",
     "loginServerNeedsScheme": "To je videti kot surov naslov, ne ime strežnika. Dodaj http:// ali https://, da poveš, katerega misliš — BareChat ne bo uganil, saj bi napačno ugibanje lahko pomenilo tiho nevarno povezavo.",
     "loginSessionTokenAvailableHint": "Če to tvoj domači strežnik podpira, se lahko prijaviš tudi z žetonom seje.",
-    "loginSessionTokenStored": "Prijava shrani žeton seje na tej napravi.",
     "loginSetNewPassword": "Nastavi novo geslo",
     "loginSignInAccountTooltip": "Prijavi se v svoj račun",
     "loginSignInToBareChat": "Prijavi se v BareChat",
@@ -3236,13 +1462,8 @@
     "loginSignInWithSsoHost": "Prijavi se z SSO ({host})",
     "loginSignInWithSsoTooltip": "Prijavi se z SSO",
     "loginSsoOpensInBrowser": "SSO se odpre v tvojem brskalniku za preverjanje pristnosti.",
-    "loginStaySignedIn": "Ostani prijavljen",
-    "loginStaySignedInKeepsSession": "Ostani prijavljen ohrani tvojo sejo, da se ti ni treba znova prijaviti.",
-    "loginTagline": "Deluje s katerim koli računom Matrix, varno prijavljen.",
-    "loginTapServerToFill": "Tapni strežnik, da ga izpolniš.",
     "loginUserIdLabel": "ID uporabnika",
     "loginUsernameFieldLabel": "Uporabniško ime",
-    "loginUsernameIsMatrixId": "Tvoje uporabniško ime je tvoj Matrix ID.",
     "loginUsernameNoSpaces": "Uporabniško ime ne sme vsebovati presledkov",
     "loginVerificationCodeLabel": "Koda za preverjanje",
     "loginVerificationNotCompleted": "Preverjanje ni bilo dokončano.",
@@ -3250,22 +1471,15 @@
     "loginVerifyEmailAboveRetry": "Zgoraj vnesi in preveri svojo e-pošto, nato poskusi znova.",
     "loginVerifyEmailButton": "Preveri e-pošto",
     "loginVerifyingServer": "Preverjanje strežnika…",
-    "loginWelcomeTooltip": "Dobrodošel v BareChatu",
-    "loginWithMatrixId": "Prijava z Matrix ID",
     "logout": "Odjava",
     "logs": "Dnevniki",
     "longPressSavedToRemove": "Podaljšan pritisk na shranjeno nalepko jo odstrani",
-    "longPressToRecordVoiceMessage": "Podaljšan pritisk za snemanje glasovnega sporočila.",
     "makeAdmin": "Naredi skrbnika",
-    "makeAdminDescription": "Ko tega uporabnika narediš skrbnika, tega morda ne boš mogel razveljaviti, saj bo imel enaka dovoljenja kot ti.",
     "makeModerator": "Naredi moderatorja",
-    "manageAccount": "Upravljaj račun",
     "manageImportedPacksTooltip": "Upravljaj uvožene pakete",
     "manageStickerPacksTitle": "Upravljaj pakete nalepk",
     "markAsRead": "Označi kot prebrano",
     "markAsSuggestedTooltip": "Označi kot predlagano",
-    "markAsUnread": "Označi kot neprebrano",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "Mediji in prikaz",
     "mediaCache": "Predpomnilnik medijev",
     "mediaCacheKeptUnder400MB": "Samodejno ohranjen pod 400 MB — najprej se odstranijo priloge, ki so bile odprte najbolj davno.",
@@ -3328,150 +1542,56 @@
     "memberListUserIdCopied": "ID uporabnika kopiran",
     "memberListVerifyDevices": "Preveri naprave",
     "mention": "Omeni",
-    "messageCanOnlyBeReadByUser": "Tvoje sporočilo je šifrirano od konca do konca in ga lahko prebere samo ta uporabnik:",
-    "messageCanOnlyBeReadByUsers": "Tvoje sporočilo je šifrirano od konca do konca in ga lahko preberejo samo ti uporabniki:",
     "messageFontSize": "Velikost pisave sporočil",
     "messageFontSizeInPixelsTooltip": "Velikost pisave sporočil v pikslih",
     "messageInfo": "Podatki o sporočilu",
-    "messageNotDecryptable": "Sporočila ni mogoče dešifrirati",
     "messagePreviewLines": "Vrstice predogleda sporočila",
     "messages": "Sporočila",
-    "messagesStyle": "Sporočila:",
     "mirror": "Zrcali",
     "moderator": "Moderator",
-    "moderatorLevel": "{level} - Moderator",
     "more": "Več",
-    "moreEvents": "Več dogodkov",
     "mute": "Utišaj",
-    "muteChat": "Utišaj klepet",
     "name": "Ime",
     "nameThisStickerPack": "Poimenuj ta paket nalepk",
-    "newChat": "Nov klepet",
-    "newChatRequest": "📩 Nova zahteva za klepet",
-    "newMessageInFluffyChat": "💬 Novo sporočilo v BareChatu",
-    "newPassphrase": "Nova fraza gesla",
-    "newPassphraseDescription": "BareChat uporablja šifriranje od konca do konca. Da ne izgubiš svojih sporočil, izberi, prosim, močno frazo gesla za zaščito svoje kriptografske identitete in varnostne kopije šifriranih sporočil.",
     "newPassword": "Novo geslo",
-    "newSpaceDescription": "Prostori ti omogočajo, da združiš svoje klepete in ustvariš zasebne ali javne skupnosti.",
-    "newStickerPack": "Nov paket nalepk",
     "newStory": "Nova zgodba",
-    "newVerificationRequest": "Nova zahteva za preverjanje!",
     "next": "Naprej",
     "no": "Ne",
     "noAppAvailableToOpenFile": "Ni na voljo nobene aplikacije za odpiranje te datoteke",
-    "noBackupWarning": "Opozorilo! Brez omogočene varnostne kopije klepeta boš izgubil dostop do svojih šifriranih sporočil. Priporočljivo je pred odjavo najprej omogočiti varnostno kopijo klepeta.",
-    "noChatDescriptionYet": "Opis klepeta še ni bil ustvarjen.",
-    "noChatsFoundHere": "Tukaj še ni najdenih klepetov. Začni nov klepet z nekom z uporabo spodnjega gumba. ⤵️",
-    "noConnectionToTheServer": "Ni povezave s strežnikom",
-    "noContactInformationProvided": "Strežnik ne zagotavlja nobenih veljavnih kontaktnih podatkov",
-    "noCurve25519KeyFound": "Ni najdenega ključa curve25519",
-    "noDatabaseEncryption": "Šifriranje zbirke podatkov na tej platformi ni podprto",
-    "noEmotesFound": "Ni najdenih emotov. 😕",
-    "noEncryptionForPublicRooms": "Šifriranje lahko aktiviraš šele, ko soba ni več javno dostopna.",
-    "noGoogleServicesWarning": "Na tvoji napravi se zdi, da Firebase Cloud Messaging ni na voljo. Da bi vseeno prejemal potisna obvestila, priporočamo namestitev ntfy. Z ntfy ali drugim ponudnikom Unified Push lahko prejemaš potisna obvestila na podatkovno varen način. Ntfy lahko prenesete iz PlayStore ali F-Droid.",
     "noImportableFilesFound": "Ni najdenih uvozljivih datotek",
     "noImportedPacksYet": "Še ni uvoženih paketov.",
-    "noKeyForThisMessage": "To se lahko zgodi, če je bilo sporočilo poslano, preden si se prijavil v svoj račun na tej napravi.\n\nMožno je tudi, da je pošiljatelj blokiral tvojo napravo ali da je prišlo do napake v internetni povezavi.\n\nAli lahko sporočilo prebereš v drugi seji? Potem lahko sporočilo prenesete iz nje! Pojdi v Nastavitve > Naprave in se prepričaj, da so tvoje naprave medsebojno preverjene. Ko naslednjič odpreš sobo in sta obe seji v ospredju, se bodo ključi prenesli samodejno.\n\nAli ne želiš izgubiti ključev pri odjavi ali menjavi naprav? Prepričaj se, da imaš v nastavitvah omogočeno varnostno kopijo klepeta.",
-    "noKeysTransmitted": "Noben ključ ni bil prenesen. Poskusi znova.",
-    "noMatrixServer": "{server1} ni strežnik matrix, uporabim namesto tega {server2}?",
     "noMessagesYet": "Še ni sporočil",
-    "noMoreChatsFound": "Ni več najdenih klepetov...",
-    "noMoreResultsFound": "Ni več najdenih rezultatov",
-    "noOneCanJoin": "Nihče se ne more pridružiti",
     "noOneCanSeeYourStoryYet": "Nihče še ne vidi tvoje zgodbe. Spodaj dodaj gledalca.",
-    "noOtherDevicesFound": "Ni najdenih drugih naprav",
     "noOtherRoomsAvailableToAdd": "Ni na voljo drugih sob za dodajanje",
-    "noPasswordRecoveryDescription": "Še nisi dodal načina za obnovitev svojega gesla.",
-    "noPermission": "Ni dovoljenja",
     "noProviderSelectedAutoPicked": "Nič izbrano — samodejno izbrano ob naslednji prijavi",
-    "noRoomsFound": "Ni najdenih sob…",
     "noRoomsMatch": "Nobena soba se ne ujema",
     "noStickerPacksYet": "Še ni paketov nalepk",
     "noStickersFound": "Ni najdenih nalepk",
     "noStickersYetHint": "Še ni nalepk — uvozi paket nalepk ali uporabi izbirnik emotikonov.",
     "noUnifiedPushProviderFound": "Na tej napravi ni najdenega ponudnika UnifiedPush (npr. ntfy, Gotify).",
-    "noUserKeyFound": "Ni najdenega uporabniškega ključa",
-    "noUsersFoundWithQuery": "Žal ni bilo mogoče najti uporabnika z »{query}«. Preveri, ali si se morda zatipkal.",
     "noWallpaperUsingBackgroundTint": "Brez ozadja — uporablja se zgornji odtenek ozadja",
     "notAValidThemeFile": "Ni veljavna datoteka teme BareChat: {message}",
-    "notAnImage": "Ni slikovna datoteka.",
     "notJoined": "Ni pridružen",
-    "notSupportedOnThisDevice": "Na tej napravi ni podprto",
-    "nothingFound": "Nič ni bilo najdeno...",
-    "noticeChatBackupDeviceVerification": "Opomba: Ko povežeš vse svoje naprave z varnostno kopijo klepeta, so samodejno preverjene.",
     "notificationRuleCall": "Klic",
-    "notificationRuleCallDescription": "Obvesti uporabnika o klicih.",
-    "notificationRuleContainsDisplayName": "Vsebuje prikazano ime",
-    "notificationRuleContainsDisplayNameDescription": "Obvesti uporabnika, ko sporočilo vsebuje njegovo prikazano ime.",
-    "notificationRuleContainsUserName": "Vsebuje uporabniško ime",
-    "notificationRuleContainsUserNameDescription": "Obvesti uporabnika, ko sporočilo vsebuje njegovo uporabniško ime.",
-    "notificationRuleEncryptedDescription": "Obvesti uporabnika o sporočilih v šifriranih sobah.",
-    "notificationRuleEncryptedRoomOneToOne": "Šifrirana soba ena na ena",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Obvesti uporabnika o sporočilih v šifriranih sobah ena na ena.",
-    "notificationRuleInviteForMe": "Povabilo zame",
-    "notificationRuleInviteForMeDescription": "Obvesti uporabnika, ko je povabljen v sobo.",
-    "notificationRuleIsRoomMention": "Omemba sobe",
-    "notificationRuleIsRoomMentionDescription": "Obvesti uporabnika, ko pride do omembe sobe.",
-    "notificationRuleIsUserMention": "Omemba uporabnika",
-    "notificationRuleIsUserMentionDescription": "Obvesti uporabnika, ko je neposredno omenjen v sporočilu.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Obvesti uporabnika o dogodkih pripomočka Jitsi.",
-    "notificationRuleMaster": "Utišaj vsa obvestila",
-    "notificationRuleMasterDescription": "Prepiše vsa druga pravila in onemogoči vsa obvestila.",
-    "notificationRuleMemberEvent": "Dogodek članstva",
-    "notificationRuleMemberEventDescription": "Zatre obvestila o dogodkih članstva.",
-    "notificationRuleMessage": "Sporočilo",
-    "notificationRuleMessageDescription": "Obvesti uporabnika o splošnih sporočilih.",
-    "notificationRuleReaction": "Reakcija",
-    "notificationRuleReactionDescription": "Zatre obvestila o reakcijah.",
-    "notificationRuleRoomOneToOne": "Soba ena na ena",
-    "notificationRuleRoomOneToOneDescription": "Obvesti uporabnika o sporočilih v sobah ena na ena.",
-    "notificationRuleRoomServerAcl": "ACL strežnika sobe",
-    "notificationRuleRoomServerAclDescription": "Zatre obvestila za sezname nadzora dostopa strežnika sobe (ACL).",
-    "notificationRuleRoomnotif": "Obvestilo sobe",
-    "notificationRuleRoomnotifDescription": "Obvesti uporabnika, ko sporočilo vsebuje »@room«.",
-    "notificationRuleServerAcl": "Zatri dogodke ACL strežnika",
-    "notificationRuleServerAclDescription": "Zatre obvestila za dogodke ACL strežnika.",
-    "notificationRuleSuppressEdits": "Zatri urejanja",
-    "notificationRuleSuppressEditsDescription": "Zatre obvestila za urejena sporočila.",
-    "notificationRuleSuppressNotices": "Zatri samodejna sporočila",
-    "notificationRuleSuppressNoticesDescription": "Zatre obvestila od samodejnih odjemalcev, kot so boti.",
-    "notificationRuleTombstone": "Nagrobni kamen",
-    "notificationRuleTombstoneDescription": "Obvesti uporabnika o sporočilih o deaktivaciji sobe.",
     "notificationSound": "Zvok obvestila",
     "notificationSoundChime": "Zvonjenje",
     "notificationSoundDefault": "Privzeto",
     "notificationSoundDescription": "Privzeti zvok za celotno aplikacijo — sobe lahko to prepišejo",
     "notificationSoundSilent": "Tiho",
     "notifications": "Obvestila",
-    "numUsersTyping": "{count} uporabnikov tipka…",
-    "obtainingLocation": "Pridobivanje lokacije…",
     "ok": "V redu",
     "oledDarkMode": "Temni način OLED",
     "oledDarkModeDescription": "Resnično črno ozadje",
     "oledDarkPureBlack": "Temno OLED (čista črna)",
     "oledUsesPureBlackExplanation": "Uporablja čisto črno za varčevanje z baterijo na zaslonih OLED.",
-    "oneClientLoggedOut": "Eden od tvojih odjemalcev je bil odjavljen",
-    "oneOfYourDevicesIsNotVerified": "Ena od tvojih naprav ni preverjena",
-    "onlineKeyBackupEnabled": "Spletna varnostna kopija ključev je omogočena",
     "onlyModsCanManageSpaceRooms": "Samo moderatorji/skrbniki prostora lahko tukaj dodajajo, odstranjujejo ali predlagajo sobe.",
-    "oopsPushError": "Ojoj! Žal je med nastavljanjem potisnih obvestil prišlo do napake.",
-    "oopsSomethingWentWrong": "Ojoj, nekaj je šlo narobe…",
     "opacity": "Prosojnost:",
     "open": "Odpri",
-    "openAppToReadMessages": "Odpri aplikacijo za branje sporočil",
-    "openCamera": "Odpri kamero",
     "openFile": "Odpri datoteko",
-    "openGallery": "Odpri galerijo",
     "openInMaps": "Odpri v Zemljevidih",
-    "openLinkInBrowser": "Odpri povezavo v brskalniku",
     "openThisRoom": "Odpri to sobo",
     "openThisSubSpace": "Odpri ta podprostor",
-    "optionalMessage": "(Neobvezno) sporočilo...",
-    "optionalRedactReason": "(Neobvezno) Razlog za redigiranje tega sporočila...",
     "or": "Ali",
-    "otherNotificationSettings": "Druge nastavitve obveščanja",
-    "otherPartyNotLoggedIn": "Druga stran trenutno ni prijavljena in zato ne more prejemati sporočil!",
     "owner": "Lastnik",
     "packColonName": "Paket: {name}",
     "packImportedSuccessfully": "Paket uspešno uvožen.",
@@ -3481,46 +1601,16 @@
     "packsHave1To20Stickers": "Paketi imajo 1-20 nalepk.",
     "packsHaveUpTo20Stickers": "Paketi imajo do 20 nalepk.",
     "participant": "Udeleženec",
-    "passphraseLengthRequirement": "Dolga vsaj 12 znakov.",
-    "passphraseNumberRequirement": "Vsebuje eno številko.",
-    "passphraseOrKey": "fraza gesla ali obnovitveni ključ",
-    "passphraseSpecialCharactersRequirement": "Vsebuje posebne znake.",
-    "passphraseUpperAndLowerCaseRequirement": "Vsebuje velike in male črke.",
-    "passphrasesMatch": "Fraze gesla se ujemajo",
     "password": "Geslo",
-    "passwordForgotten": "Pozabljeno geslo",
-    "passwordHasBeenChanged": "Geslo je bilo spremenjeno",
-    "passwordIsWrong": "Vneseno geslo je napačno",
-    "passwordRecovery": "Obnovitev gesla",
-    "passwordRecoverySettings": "Nastavitve obnovitve gesla",
-    "passwordsDoNotMatch": "Gesli se ne ujemata",
     "pause": "Premor",
     "personalizeHowBareChatLooks": "Prilagodi videz BareChata.",
     "personalizeYourLook": "Prilagodi svoj videz",
     "pickAccentColorExplanation": "Izberi barvo poudarka za oblačke klepeta in poudarke.",
     "pin": "Pripni",
-    "pinMessage": "Pripni v sobo",
-    "placeCall": "Vzpostavi klic",
     "platformSettingsTooltip": "Nastavitve platforme",
     "play": "Predvajaj",
     "playMediaAutomaticallyTooltip": "Samodejno predvajaj medije",
-    "playSoundOnNotification": "Predvajaj zvok ob obvestilu",
-    "pleaseChooseAPasscode": "Izberi kodo za dostop",
-    "pleaseChooseAStrongPassword": "Izberi močno geslo",
     "pleaseChooseImageForWallpaper": "Izberi slikovno datoteko za ozadje",
-    "pleaseClickOnLink": "Klikni na povezavo v e-pošti in nato nadaljuj.",
-    "pleaseEnter6Digits": "Vnesi 6 številk za omogočanje zaklepa aplikacije.",
-    "pleaseEnterANumber": "Vnesi število, večje od 0",
-    "pleaseEnterYourCurrentPassword": "Vnesi svoje trenutno geslo",
-    "pleaseEnterYourPassword": "Vnesi svoje geslo",
-    "pleaseEnterYourPin": "Vnesi svojo kodo PIN",
-    "pleaseEnterYourUsername": "Vnesi svoje uporabniško ime",
-    "pleaseFillOut": "Izpolni",
-    "pleaseFollowInstructionsOnWeb": "Sledi navodilom na spletni strani in tapni naprej.",
-    "pleaseWaitUntilInvited": "Počakaj zdaj, dokler te nekdo iz sobe ne povabi.",
-    "pollHasBeenEnded": "Anketa je bila končana",
-    "pollQuestion": "Vprašanje ankete",
-    "possibleByYou": "Ta izdaja je bila mogoča le zahvaljujoč tvoji podpori. BareChat ostaja brezplačen, odprtokoden in v celoti voden s strani skupnosti.",
     "postAction": "Objavi",
     "powerLevel": "Stopnja moči",
     "previewImagesLoadFaster": "Slike predogleda se nalagajo hitreje.",
@@ -3528,14 +1618,10 @@
     "previewMessagesLookLike": "Predogled: takole bodo izgledala tvoja sporočila.",
     "previous": "Prejšnji",
     "privacy": "Zasebnost",
-    "publicChatAddresses": "Javni naslovi klepeta",
-    "publicKey": "Javni ključ: {key}",
     "publicRooms": "Javne sobe",
-    "publicSpaces": "Javni prostori",
     "pushNotificationsNotAvailable": "Potisna obvestila niso na voljo",
     "pushProvider": "Ponudnik potisnih obvestil",
     "pushProviderExplanation": "Izbira ponudnika tukaj prepreči, da bi BareChat pozneje tiho preklopil na drugega.",
-    "reactedWith": "{sender} je reagiral z {reaction}",
     "readUpToHere": "prebrano do tukaj",
     "reason": "Razlog",
     "recentEmojiCleared": "Nedavni emotikoni počiščeni",
@@ -3543,71 +1629,41 @@
     "recentStickersPersist": "Nedavne nalepke ostanejo tudi po ponovnem zagonu.",
     "recentlyUsedCount": "Nedavno uporabljeno ({count})",
     "recentlyUsedStickersTooltip": "Nedavno uporabljene nalepke",
-    "recordAVideo": "Posnemi video",
-    "redactMessage": "Redigiraj sporočilo",
-    "redactMessageDescription": "Sporočilo bo redigirano za vse udeležence tega pogovora. Tega ni mogoče razveljaviti.",
-    "redactedAnEvent": "{username} je redigiral dogodek",
-    "redactedBy": "Redigiral {username}",
-    "redactedByBecause": "Redigiral {username} zaradi: »{reason}«",
     "reduceAnimationsLabel": "Zmanjšaj animacije",
     "reducedMotionHelpsSomeUsers": "Zmanjšano gibanje pomaga nekaterim uporabnikom.",
     "reducedMotionTurnsOffAnimations": "Zmanjšano gibanje izklopi animacije.",
     "reject": "Zavrni",
-    "rejectedTheInvitation": "{username} je zavrnil povabilo",
     "reloadSpaceRoomsTooltip": "Znova naloži sobe prostora",
     "remove": "Odstrani",
-    "removeAdminRights": "Odstrani skrbniške pravice",
-    "removeAllOtherDevices": "Odstrani vse druge naprave",
     "removeBackgroundsAction": "Odstrani ozadja",
     "removeBackgroundsAutomaticallyTitle": "Samodejno odstranim ozadja?",
     "removeBackgroundsExplanation": "Naredi enobarvna ali skoraj enobarvna ozadja na slikah v tem paketu prosojna. To najbolje deluje za nalepke z enostavnim ozadjem — razgibana/fotografska ozadja in slike, ki so že prosojne, ostanejo nedotaknjene namesto ugibanja.",
-    "removeDevicesDescription": "Odjavljen boš iz te naprave in ne boš več mogel prejemati sporočil.",
-    "removeFromBundle": "Odstrani iz tega svežnja",
     "removeFromHistory": "Odstrani iz zgodovine",
     "removeFromSpace": "Odstrani iz prostora",
     "removeFromSpaceConfirmMessage": "»{name}« ne bo več del tega prostora, vendar še vedno obstaja v Vseh sobah.",
-    "removeFromSpaceDescription": "Klepet bo odstranjen iz prostora, vendar se bo še vedno prikazoval v tvojem seznamu klepetov.",
     "removeFromSpaceQuestion": "Odstranim iz prostora?",
-    "removeModeratorRights": "Odstrani moderatorske pravice",
     "removeSavedStickerMessage": "S tem jo odstraniš iz svojih shranjenih nalepk na tej napravi.",
     "removeSavedStickerTitle": "Odstranim shranjeno nalepko?",
-    "removeTag": "Odstrani oznako",
     "removeViewer": "Odstrani gledalca",
     "removeWallpaperLabel": "Odstrani ozadje",
-    "removeYourAvatar": "Odstrani svoj avatar",
     "removedFromSpace": "Odstranjeno iz prostora",
-    "reopenChat": "Znova odpri klepet",
-    "repeatPassphrase": "Ponovi frazo gesla",
     "replace": "Zamenjaj",
-    "replaceRoomWithNewerVersion": "Zamenjaj sobo z novejšo različico",
     "reply": "Odgovori",
-    "replyInThread": "Odgovori v niti",
     "replyToStory": "Odgovori na zgodbo",
     "report": "prijavi",
     "reportDesktopIssue": "Prijavi namizno težavo",
-    "reportErrorDescription": "😭 Ojoj. Nekaj je šlo narobe. Če želiš, lahko to napako prijaviš razvijalcem.",
     "reportIssueDescription": "Opiši težavo — brez omejitve dolžine",
     "reportMessage": "Prijavi sporočilo",
-    "reportUser": "Prijavi uporabnika",
-    "requestedKeyVerification": "{sender} je zahteval preverjanje ključev",
     "requiresSpaceMembershipTooltip": "Za pridružitev zahteva članstvo v prostoru",
     "reset": "Ponastavi",
     "resetAccentColorToDefaultSemantics": "Ponastavi barvo poudarka na privzeto",
-    "resetAccount": "Ponastavi račun",
-    "resetAccountWarning": "Ko ponastaviš svoj račun, boš za vedno izgubil dostop do svojih starih sporočil. Vse tvoje trenutne naprave bo treba znova preveriti. To dejanje izvedi samo, kadar nimaš več drugih naprav za preverjanje svoje seje in si izgubil svoj obnovitveni ključ ter frazo gesla!",
     "resetChatBackgroundToDefault": "Ponastavi ozadje klepeta na privzeto",
-    "resetCryptoIdentity": "Ponastavi kriptografsko identiteto",
-    "resetPin": "Ponastavi kodo PIN",
     "resetRecoveryKey": "Ponastavi obnovitveni ključ",
     "resetThemeConfirmMessage": "Ponastavim vse nastavitve teme na privzete vrednosti?",
     "resetThemeTitle": "Ponastavi temo",
     "resetToDefaultAccentColorTooltip": "Ponastavi na privzeto barvo poudarka",
     "resetToDefaultButton": "Ponastavi na privzeto",
     "restartToApplyChanges": "Znova zaženi BareChat za uveljavitev sprememb",
-    "restoreBootstrapDevicesDescription": "Izberi eno od svojih drugih naprav za preverjanje te seje:",
-    "restoreBootstrapEmptyDevicesDescription": "Vnesi svojo frazo gesla ali obnovitveni ključ za preverjanje te naprave in dostop do svoje varnostne kopije šifriranih sporočil.",
-    "restoreCryptoIdentity": "Obnovi kriptografsko identiteto",
-    "restoreSessionBody": "Aplikacija zdaj poskuša obnoviti tvojo sejo iz varnostne kopije. Prijavi to napako razvijalcem na {url}. Sporočilo o napaki je: {error}",
     "resume": "Nadaljuj",
     "retry": "Poskusi znova",
     "roomCreatedInSpace": "Soba »{name}« ustvarjena v tem prostoru",
@@ -3662,8 +1718,6 @@
     "roomDirectoryTitleTooltip": "Najdene javne sobe",
     "roomDirectoryUpdatedAt": "Posodobljeno {hour}:{minute}",
     "roomEmojiFallback": "Emotikona sobe",
-    "roomHasBeenUpgraded": "Soba je bila nadgrajena",
-    "roomNotificationSettings": "Nastavitve obveščanja sobe",
     "roomSettingsAddATopic": "Dodaj temo",
     "roomSettingsAddedToSpace": "Dodano v »{name}«",
     "roomSettingsAliasCopied": "Vzdevek kopiran",
@@ -3679,8 +1733,6 @@
     "roomSettingsCanonicalAddress": "Kanonični naslov",
     "roomSettingsChangeAvatar": "Spremeni avatar",
     "roomSettingsChangeRoomAvatar": "Spremeni avatar sobe",
-    "roomSettingsChangesApplyOnSave": "Spremembe imena in teme se uveljavijo, ko tapneš Shrani.",
-    "roomSettingsCharactersLeft": "Preostali znaki",
     "roomSettingsClearAllMessages": "Počisti vsa sporočila",
     "roomSettingsClearEntireRoomMessages": "Počisti vsa sporočila sobe",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Trajno redigira vsako sporočilo, ki ga lahko odstraniš, v celotni zgodovini te sobe, za vse člane. Tega ni mogoče razveljaviti.",
@@ -3691,7 +1743,6 @@
     "roomSettingsClearRoomMessages": "Počisti sporočila sobe",
     "roomSettingsClearingRoomMessages": "Čiščenje sporočil sobe",
     "roomSettingsCopyInviteLink": "Kopiraj povabilno povezavo",
-    "roomSettingsCopyTheRoomAlias": "Kopiraj vzdevek sobe",
     "roomSettingsCopyTheRoomName": "Kopiraj ime sobe",
     "roomSettingsDefaultSound": "Privzeti zvok",
     "roomSettingsDetails": "Podrobnosti",
@@ -3711,8 +1762,6 @@
     "roomSettingsFailedToForget": "Pozabljanje ni uspelo",
     "roomSettingsFailedToResetKeys": "Ponastavitev ključev ni uspela",
     "roomSettingsFailedToSetAvatar": "Nastavitev avatarja ni uspela",
-    "roomSettingsFailedToSetName": "Nastavitev imena ni uspela",
-    "roomSettingsFailedToSetTopic": "Nastavitev teme ni uspela",
     "roomSettingsFailedToUpdate": "Posodobitev ni uspela",
     "roomSettingsFailedToUpdateServerAcl": "Posodobitev ACL strežnika ni uspela",
     "roomSettingsFilteredOfTotalMembers": "{filtered} od {total} članov",
@@ -3721,7 +1770,6 @@
     "roomSettingsForgetRoomConfirm": "Zapustim to sobo in jo odstranim s svojega seznama? Pozneje se lahko znova pridružiš prek povabila ali povezave.",
     "roomSettingsForgetRoomConfirmEncrypted": "Zapustim to sobo in jo odstranim s svojega seznama? Pozneje se lahko znova pridružiš prek povabila ali povezave. Ta soba je šifrirana — pozabljena sporočila morda ne bodo obnovljiva.",
     "roomSettingsForgetRoomRemovesFromList": "Pozabi sobo jo odstrani s tvojega seznama; pozneje se lahko znova pridružiš.",
-    "roomSettingsGoodNameHelpsFind": "Dobro ime pomaga ljudem najti to sobo.",
     "roomSettingsInviteByUserId": "Povabi po ID-ju uporabnika",
     "roomSettingsInviteLinkCopied": "Povabilna povezava kopirana",
     "roomSettingsInviteUsingMatrixId": "Povabi z ID-jem uporabnika Matrix, kot je @ana:example.org.",
@@ -3733,7 +1781,6 @@
     "roomSettingsMembersAreThePeople": "Člani so ljudje v tej sobi.",
     "roomSettingsMembersUnavailableMessage": "Seznama članov ni bilo mogoče naložiti. Ta soba morda še vedno ima člane — poskusi znova.",
     "roomSettingsMembersOpenList": "Člani ({count}) — odpri seznam članov",
-    "roomSettingsMembersSeeThisName": "Člani vidijo to ime v svojem seznamu sob.",
     "roomSettingsMembershipKnocked": "trkal",
     "roomSettingsMembershipLabel": "Članstvo: {status}",
     "roomSettingsMembershipLeft": "zapustil",
@@ -3742,10 +1789,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Sporočila so šifrirana — preveri seje za {count} članov.",
     "roomSettingsModerationToolsInMembersList": "Orodja za moderiranje so v seznamu članov.",
     "roomSettingsNameShownInRoomList": "Ime, prikazano v tvojem seznamu sob",
-    "roomSettingsNamesShownInRoomList": "Imena so prikazana v seznamu sob",
     "roomSettingsNoAvailableSpaces": "Ni razpoložljivih prostorov — najprej ustvari enega, ali pa je ta soba že v vseh tvojih prostorih.",
     "roomSettingsNoServersBlocked": "Ni blokiranih strežnikov",
-    "roomSettingsNoTopicSetYet": "Tema še ni nastavljena — dodaj jo za opis sobe.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Ta soba ni šifrirana — sporočila lahko bere kdor koli.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Nastavitve obveščanja so shranjene na tej napravi.",
     "roomSettingsNotificationsMuted": "Obvestila utišana",
@@ -3758,25 +1803,18 @@
     "roomSettingsPermissionsInThisRoom": "Dovoljenja v tej sobi",
     "roomSettingsPhotosAndVideosShared": "Fotografije in videi, deljeni v tej sobi",
     "roomSettingsRemovesCachedMessages": "Odstrani predpomnjena sporočila te sobe na tej napravi",
-    "roomSettingsRenameToFindEasily": "Preimenuj, da sobe lažje najdeš.",
     "roomSettingsResetEncryptionKeys": "Ponastavi šifrirne ključe",
     "roomSettingsResetEncryptionKeysConfirm": "Zavrtim šifrirne ključe te sobe? Stara sporočila ostanejo berljiva, nova pa uporabljajo nove ključe.",
     "roomSettingsRolesControlWhatMembersCanDo": "Vloge določajo, kaj lahko počnejo člani.",
-    "roomSettingsRoomAddressOthersCanUse": "Naslov sobe, ki ga lahko uporabijo drugi",
     "roomSettingsRoomIdLabel": "ID sobe: {roomId}",
     "roomSettingsRoomLabel": "Soba",
     "roomSettingsRoomName": "Ime sobe",
     "roomSettingsRoomNameLabel": "Ime sobe: {name}",
-    "roomSettingsRoomNameSaved": "Ime sobe shranjeno",
-    "roomSettingsRoomNameTooLong": "Imena sob, daljša od 255 znakov, lahko strežnik zavrne.",
-    "roomSettingsSaveName": "Shrani ime",
-    "roomSettingsSaveTopic": "Shrani temo",
     "roomSettingsSearchFindsByNameOrId": "Iskanje najde člane po imenu ali ID-ju uporabnika.",
     "roomSettingsSearchMembers": "Išči člane",
     "roomSettingsSearchMembersHint": "Išči člane…",
     "roomSettingsServerAcl": "ACL strežnika",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 blokiran strežnik} other{{count} blokiranih strežnikov}}",
-    "roomSettingsSetATopicToDescribe": "Nastavi temo za opis sobe",
     "roomSettingsShareLinkToInvite": "Deli to povezavo za povabilo ljudi v to sobo.",
     "roomSettingsSilenceNotificationsForRoom": "Utišaj obvestila za to sobo",
     "roomSettingsTapAvatarToChange": "Tapni avatar, da ga spremeniš",
@@ -3785,9 +1823,6 @@
     "roomSettingsTipLongPressAvatar": "Nasvet: podaljšan pritisk na avatar kopira njihov ID uporabnika.",
     "roomSettingsTitle": "Nastavitve sobe",
     "roomSettingsTopicLabel": "Tema",
-    "roomSettingsTopicSaved": "Tema shranjena",
-    "roomSettingsTopicTooLong": "Teme, daljše od 255 znakov, so lahko zavrnjene.",
-    "roomSettingsTopicsHelpFind": "Teme drugim pomagajo najti sobo.",
     "roomSettingsTypeToConfirmPrefix": "Vnesi ",
     "roomSettingsTypeToConfirmSuffix": " za potrditev:",
     "roomSettingsUnblock": "Odblokiraj",
@@ -3799,84 +1834,38 @@
     "roomSettingsYourRoleAdmin": "Tvoja vloga: Skrbnik\nLahko moderiraš: skrbniški nadzor",
     "roomSettingsYourRoleMember": "Tvoja vloga: Član\nLahko moderiraš: osnovni dostop",
     "roomSettingsYourRoleModerator": "Tvoja vloga: Moderator\nLahko moderiraš: moderiranje sporočil",
-    "roomUpgradeDescription": "Klepet bo nato znova ustvarjen z novo različico sobe. Vsi udeleženci bodo obveščeni, da morajo preklopiti na nov klepet. Več o različicah sob izveš na https://spec.matrix.org/latest/rooms/",
-    "roomVersion": "Različica sobe",
     "roomsInThisSpace": "Sobe v tem prostoru",
     "rotate": "Zavrti",
     "rotate90Degrees": "Zavrti za 90°",
-    "rotateLeft": "Zavrti levo",
-    "rotateRight": "Zavrti desno",
     "sampleMessage": "Vzorčno sporočilo",
     "save": "Shrani",
-    "saveAsFile": "Shrani kot datoteko",
-    "saveChanges": "Shrani spremembe",
     "saveCurrentThemeToFileTooltip": "Shrani svojo trenutno temo v datoteko",
     "saveCurrentThemeToJsonTooltip": "Shrani trenutno temo v datoteko .json",
     "saveFile": "Shrani datoteko",
     "savedCount": "Shranjeno ({count})",
     "savedStickersTooltip": "Nalepke, ki si jih shranil za hitro ponovno uporabo",
-    "scanQrCode": "Skeniraj kodo QR",
-    "screenSharingDetail": "Deliš svoj zaslon v BareChatu",
-    "screenSharingTitle": "deljenje zaslona",
     "search": "Išči",
     "searchByEmojiOrName": "Išči po emotikoni ali imenu.",
-    "searchChatsRooms": "Išči #klepete, @uporabnike...",
-    "searchForUsers": "Išči @uporabnike...",
-    "searchIn": "Išči v klepetu »{chat}«...",
-    "searchMore": "Išči več...",
-    "searchOrEnterHomeserverAddress": "Išči ali vnesi naslov domačega strežnika",
     "searchStickersHint": "Išči nalepke...",
     "security": "Varnost",
     "select": "Izberi",
     "send": "Pošlji",
-    "sendAMessage": "Pošlji sporočilo",
     "sendAsIs": "Pošlji tako, kot je",
-    "sendAsText": "Pošlji kot besedilo",
-    "sendAudio": "Pošlji zvok",
-    "sendCanceled": "Pošiljanje preklicano",
     "sendEdited": "Pošlji urejeno",
-    "sendFile": "Pošlji datoteko",
-    "sendImage": "Pošlji sliko",
-    "sendImages": "Pošlji {count} sliko",
-    "sendMessages": "Pošlji sporočila",
     "sendReadReceipts": "Pošiljaj potrdila o branju",
-    "sendReadReceiptsDescription": "Drugi udeleženci klepeta lahko vidijo, kdaj si prebral sporočilo.",
-    "sendRoomNotifications": "Pošlji obvestila @room",
     "sendSavedSticker": "Pošlji shranjeno nalepko",
     "sendSticker": "Pošlji nalepko",
     "sendStickerNamed": "Pošlji nalepko: {name}",
     "sendTypingNotifications": "Pošiljaj obvestila o tipkanju",
-    "sendTypingNotificationsDescription": "Drugi udeleženci klepeta lahko vidijo, kdaj tipkaš novo sporočilo.",
-    "sendVideo": "Pošlji video",
     "sender": "Pošiljatelj",
     "sending": "Pošiljanje",
-    "sendingAttachment": "Pošiljanje priloge...",
-    "sentAFile": "📁 {username} je poslal datoteko",
-    "sentAPicture": "🖼️ {username} je poslal sliko",
-    "sentASticker": "😊 {username} je poslal nalepko",
-    "sentAVideo": "🎥 {username} je poslal video",
-    "sentAnAudio": "🎤 {username} je poslal zvočni posnetek",
-    "sentCallInformations": "{senderName} je poslal podatke o klicu",
-    "sentVoiceMessage": "🎙️ {duration} - Glasovno sporočilo od {sender}",
-    "serverInformation": "Podatki o strežniku:",
-    "sessionLostBody": "Tvoja seja je izgubljena. Prijavi to napako razvijalcem na {url}. Sporočilo o napaki je: {error}",
-    "setAsCanonicalAlias": "Nastavi kot glavni vzdevek",
-    "setChatDescription": "Nastavi opis klepeta",
-    "setColorTheme": "Nastavi barvno temo:",
     "setLowPriority": "Nastavi nizko prioriteto",
     "setPowerLevel": "Nastavi stopnjo moči",
-    "setPowerLevelDescription": "Stopnje moči določajo, kaj sme član storiti v tej sobi, in se običajno gibljejo med 0 in 100.",
-    "setStatus": "Nastavi stanje",
-    "setUpCryptoIdentity": "Nastavi kriptografsko identiteto",
-    "setWallpaper": "Nastavi ozadje",
     "settingNotSet": "(ni nastavljeno)",
     "settings": "Nastavitve",
     "settingsSpecificToThisDevice": "Nastavitve, specifične za to napravo.",
     "settingsStoredPerAccount": "Nastavitve so shranjene za vsak račun posebej",
     "share": "Deli",
-    "shareInviteLink": "Deli povabilno povezavo",
-    "shareKeysWith": "Deli ključe z...",
-    "shareKeysWithDescription": "Katerim napravam naj zaupamo, da lahko berejo tvoja sporočila v šifriranih klepetih?",
     "shareLocation": "Deli lokacijo",
     "sharePackTooltip": "Deli paket",
     "sharePhotoOrVideoToStory": "Deli fotografijo ali video v svoji zgodbi.",
@@ -3887,7 +1876,6 @@
     "shareTargetPageTitle": "Deli v...",
     "shareTargetSearchRoomsHint": "Išči sobe...",
     "shareTargetSendingProgress": "Pošiljanje v {name}… ({sent}/{total})",
-    "sharedTheLocation": "{username} je delil svojo lokacijo",
     "showHidePassword": "Prikaži/skrij geslo",
     "showImageCaptions": "Prikaži napise slik",
     "showImageCaptionsDescription": "Prikaži napise pod slikami v sporočilih",
@@ -3896,19 +1884,12 @@
     "showLinkPreviewsDescription": "Prikaži bogate predoglede za povezave v sporočilih",
     "showMore": "Prikaži več",
     "showOrHideVideoPlaybackControls": "Prikaži ali skrij kontrolnike predvajanja videa",
-    "showThumbnailsInTimeline": "Prikaži sličice slik in videov",
     "showingMostRecent24": "Prikazanih zadnjih 24",
     "signIn": "Prijava",
-    "signInGreeting": "Že imaš račun v Matrixu? Dobrodošel nazaj! Izberi svoj domači strežnik in se prijavi.",
-    "signUpGreeting": "BareChat je decentraliziran! Izberi strežnik, kjer želiš ustvariti svoj račun, in gremo!",
-    "signedDevice": "Podpisana naprava",
     "skip": "Preskoči",
     "skipAll": "Preskoči vse",
-    "skipChatBackup": "Preskoči varnostno kopijo klepeta",
-    "skipChatBackupWarning": "Ali si prepričan? Brez omogočene varnostne kopije klepeta lahko izgubiš dostop do svojih sporočil, če zamenjaš napravo.",
     "smallerLargerLabel": "Manjše — Večje",
     "someChangesRequireRestart": "Nekatere spremembe zahtevajo ponovni zagon aplikacije",
-    "sorryThatsNotPossible": "Žal... to ni mogoče",
     "sound": "Zvok",
     "sourceCode": "Izvorna koda",
     "space": "Prostor",
@@ -3916,22 +1897,12 @@
     "spaceContents": "Vsebina prostora",
     "spaceContentsCount": "Vsebina prostora ({joined}/{total} sob)",
     "spaceIsEmpty": "Ta prostor je prazen",
-    "spaceIsPublic": "Prostor je javen",
-    "spaceMemberOf": "Član prostora {spaces}",
-    "spaceMemberOfCanKnock": "Član prostora {spaces} lahko trka",
-    "spaceName": "Ime prostora",
-    "startPoll": "Začni anketo",
-    "startedACall": "{senderName} je začel klic",
-    "startedKeyVerification": "{sender} je začel preverjanje ključev",
     "stateOff": "izklopljeno",
     "stateOn": "vklopljeno",
     "status": "Stanje",
-    "statusExampleMessage": "Kako si danes?",
     "stickerCountLabel": "{count} nalepk",
     "stickerLabel": "Nalepka",
     "stickerLabelNamed": "Nalepka: {name}",
-    "stickerPackName": "Ime paketa nalepk",
-    "stickerPackNameAlreadyExists": "Ime paketa nalepk že obstaja",
     "stickerPacksLabel": "Paketi nalepk",
     "stickerPacksStoredLocally": "Paketi nalepk so shranjeni lokalno.",
     "stickerSent": "Nalepka poslana",
@@ -3944,10 +1915,6 @@
     "stickersTitleCount": "Nalepke ({count})",
     "stopViewerFromSeeingStory": "Preprečim {name}, da vidi tvojo zgodbo? To mu takoj odvzame dostop.",
     "storage": "Shramba",
-    "storeInAndroidKeystore": "Shrani v Android KeyStore",
-    "storeInAppleKeyChain": "Shrani v Apple KeyChain",
-    "storeRecoveryKeyDescription": "Zapiši si svoj obnovitveni ključ, da lahko obnoviš svoja šifrirana sporočila in svojo kriptografsko identiteto.",
-    "storeSecurlyOnThisDevice": "Shrani varno na to napravo",
     "storiesAreTurnedOff": "Zgodbe so izklopljene",
     "storyPosted": "Zgodba objavljena",
     "storyVisibilityExplanation": "Tvojo zgodbo lahko vidijo samo ljudje, ki jih izrecno dodaš tukaj. Nihče ni predlagan samodejno.",
@@ -3956,19 +1923,10 @@
     "submit": "Pošlji",
     "suggestedByAdminTooltip": "Predlagal skrbnik prostora",
     "support": "Podpora",
-    "supportFluffyChat": "Podpri BareChat",
-    "supportPage": "Stran za podporo",
-    "supposedMxid": "To bi moral biti {mxid}",
-    "swipeRightToLeftToReply": "Podrsni od desne proti levi za odgovor",
     "swipeUpToSend": "Podrsni navzgor za pošiljanje",
-    "synchronizingPleaseWait": "Sinhroniziranje… Počakaj, prosim.",
-    "synchronizingPleaseWaitCounter": " Sinhroniziranje… ({percentage} %)",
     "systemFollowsOSExplanation": "Sistem sledi tvojemu OS; spremembe se takoj uveljavijo na vseh straneh.",
     "systemTheme": "Sistemska",
-    "tagName": "Ime oznake",
-    "takeAPhoto": "Fotografiraj",
     "takePhoto": "Fotografiraj",
-    "theProcessWasCanceled": "Postopek je bil preklican.",
     "themeExportedTo": "Tema izvožena v {path}",
     "themeFileLabel": "Datoteka teme",
     "themeImported": "Tema uvožena",
@@ -3977,10 +1935,8 @@
     "themeSavedAutomatically": "Tema se samodejno shrani.",
     "themeSavedLocally": "Tvoja tema je shranjena lokalno.",
     "themeTitle": "Tema",
-    "thereAreCountUsersBlocked": "Trenutno je blokiranih {count} uporabnikov.",
     "theyDontMatch": "Se ne ujemajo",
     "theyMatch": "Se ujemajo",
-    "thisDevice": "Ta naprava:",
     "thread": "Nit",
     "threadViewAppBarTitle": "{count, plural, =0{Nit} =1{Nit · 1 odgovor} other{Nit · {count} odgovorov}}",
     "threadViewFailedToSend": "Pošiljanje ni uspelo: {error}",
@@ -3993,53 +1949,20 @@
     "tighterSpacingTooltip": "Tesnejši razmik v klepetu in seznamu sob",
     "time": "Čas",
     "today": "Danes",
-    "tooManyRequestsWarning": "Preveč zahtev. Poskusi znova pozneje!",
-    "tryAgain": "Poskusi znova",
-    "tryToSendAgain": "Poskusi poslati znova",
     "turnOffMotionEffectsTooltip": "Izklopi učinke gibanja",
-    "unableToJoinChat": "Pridružitev klepetu ni mogoča. Morda je druga stran že zaprla pogovor.",
-    "unableToRegisterDeviceForFirebase": "Naprave ni mogoče registrirati za sporočanje Firebase Cloud Messaging.",
-    "unbanFromChat": "Prekliči izključitev iz klepeta",
-    "unbanUserDescription": "Uporabnik se bo lahko znova poskusil vključiti v klepet.",
-    "unbannedUser": "{username} je preklical izključitev za {targetName}",
-    "unblockDevice": "Odblokiraj napravo",
     "undo": "Razveljavi",
-    "unencryptedMessage": "Nešifrirano sporočilo",
-    "unifiedPushDistributors": "Distributerji Unified Push:",
     "unifiedPushProvider": "Ponudnik UnifiedPush",
-    "unknownDevice": "Neznana naprava",
-    "unknownEncryptionAlgorithm": "Neznan šifrirni algoritem",
-    "unknownEvent": "Neznan dogodek »{type}«",
-    "unknownPushRule": "Neznano pravilo obveščanja »{rule}«",
     "unlock": "Odkleni",
-    "unlockWithBiometrics": "Odkleni z biometričnim preverjanjem",
-    "unmuteChat": "Prekliči utišanje klepeta",
     "unpin": "Odpni",
     "unread": "Neprebrano",
-    "unreadChatsInApp": "{appname}: {unread} neprebranih klepetov",
     "unreadCountLabel": "{count} neprebranih",
     "unreadMessagesInSpaceTooltip": "Neprebrana sporočila v tem prostoru (vključno s podsobami)",
-    "unsetLowPriority": "Prekliči nizko prioriteto",
-    "unsignedDevice": "Nepodpisana naprava",
     "unsuggestTooltip": "Prekliči predlog",
-    "unsupportedAndroidVersion": "Nepodprta različica Androida",
-    "unsupportedAndroidVersionLong": "Ta funkcija zahteva novejšo različico Androida. Preveri posodobitve ali podporo Lineage OS.",
     "unverified": "Nepreverjeno",
-    "updateInstalled": "🎉 Posodobitev {version} nameščena!",
     "uploading": "Nalaganje",
-    "useAppLock": "Uporabi zaklep aplikacije",
-    "useAsEmoji": "Uporabi kot emotikono",
-    "useAsSticker": "Uporabi kot nalepko",
     "useDarkThemeTooltip": "Uporabi temno temo",
     "useLightColorsTooltip": "Uporabi svetle barve",
     "user": "Uporabnik",
-    "userAndOthersAreTyping": "{username} in {count} drugih tipka…",
-    "userAndUserAreTyping": "{username} in {username2} tipkata…",
-    "userIsTyping": "{username} tipka…",
-    "userLeftTheChat": "🚪 {username} je zapustil klepet",
-    "userLevel": "{level} - Uporabnik",
-    "userSentUnknownEvent": "{username} je poslal dogodek {type}",
-    "userSettingsAccountIdTooltip": "ID tvojega računa",
     "userSettingsAddCustomField": "Dodaj polje po meri",
     "userSettingsAddOrSwitchAccounts": "Dodaj ali preklopi račune",
     "userSettingsAppLockDisabledButPinError": "Zaklep aplikacije onemogočen, vendar starega PIN-a ni bilo mogoče počistiti: {error}",
@@ -4061,9 +1984,7 @@
     "userSettingsDeletingAccountPermanent": "Izbris tvojega računa je trajen — za razliko od odjave te v celoti odstrani z domačega strežnika.",
     "userSettingsDisable": "Onemogoči",
     "userSettingsDisableAppLockConfirm": "Tvoj PIN bo odstranjen. Zaklep aplikacije lahko kadar koli znova nastaviš.",
-    "userSettingsDisplayNameIsPublic": "Prikazano ime je javno.",
     "userSettingsDisplayNameLabel": "Prikazano ime",
-    "userSettingsDisplayNamePublicInRooms": "Tvoje prikazano ime je v sobah javno.",
     "userSettingsDisplayNameShownToMembers": "Tvoje prikazano ime se članom sobe prikazuje ob tvojih sporočilih.",
     "userSettingsDisplayNameTooLong": "Prikazana imena, daljša od 30 znakov, lahko strežniki skrajšajo.",
     "userSettingsDisplayNameUpdated": "Prikazano ime posodobljeno",
@@ -4087,7 +2008,6 @@
     "userSettingsLogoutConfirm": "Odjavim se iz {account}?\nZnova se lahko prijaviš s svojim geslom.",
     "userSettingsManageAccountsSessions": "Upravljaj svoje račune in seje.",
     "userSettingsNewPasswordsDontMatch": "Novi gesli se ne ujemata",
-    "userSettingsOthersSeeThisName": "Drugi vidijo to ime v sobah.",
     "userSettingsPassphrasesDoNotMatch": "Fraze gesla se ne ujemajo",
     "userSettingsPasswordAndAppLockTooltip": "Geslo in zaklep aplikacije",
     "userSettingsPasswordChanged": "Geslo spremenjeno",
@@ -4121,7 +2041,6 @@
     "userSettingsSyncStatusConnecting": "povezovanje",
     "userSettingsSyncStatusLabel": "Stanje sinhronizacije: {status}",
     "userSettingsSyncStatusNoBackend": "nedosegljivo — aplikaciji manjka njeno izvorno jedro",
-    "userSettingsSyncStatusOffline": "brez povezave",
     "userSettingsSyncStatusReady": "pripravljeno",
     "userSettingsSyncStatusTooltip": "Stanje tvoje sinhronizacijske povezave",
     "userSettingsTapAvatarToChange": "Tapni avatar, da ga spremeniš — prikazan ob tvojih sporočilih in v seznamih članov sob, največ 96×96 px.",
@@ -4135,75 +2054,30 @@
     "userSettingsYourDisplayNameHint": "Tvoje prikazano ime",
     "userSettingsYourProfilePicture": "Tvoja profilna slika",
     "userSettingsYourPublicProfile": "Tvoj javni profil",
-    "userSpecificNotificationSettings": "Nastavitve obveščanja za določenega uporabnika",
     "users": "Uporabniki",
-    "usersMustKnock": "Uporabniki morajo trkati",
     "usingProviderForPush": "Uporaba {provider} za potisna obvestila",
     "verified": "Preverjeno",
-    "verifiedDevicesOnly": "Samo preverjene naprave",
-    "verifyOtherDevice": "🔐 Preveri drugo napravo",
-    "verifyOtherDeviceDescription": "Ko preveriš drugo napravo, si lahko ti napravi izmenjata ključe, kar poveča tvojo splošno varnost. 💪 Ko začneš preverjanje, se v aplikaciji na obeh napravah prikaže pojavno okno. Tam boš videl niz emotikonov ali številk, ki jih morata medsebojno primerjati. Najbolje je, da imaš pred začetkom preverjanja obe napravi pri roki. 🤳",
-    "verifyOtherUser": "🔐 Preveri drugega uporabnika",
-    "verifyOtherUserDescription": "Če preveriš drugega uporabnika, se lahko prepričaš, da veš, komu res pišeš. 💪\n\nKo začneš preverjanje, bosta ti in drugi uporabnik v aplikaciji videla pojavno okno. Tam bosta videla niz emotikonov ali številk, ki jih morata medsebojno primerjati.\n\nNajbolje je, da se srečata v živo ali začneta video klic. 👭",
     "verifyStart": "Začni preverjanje",
-    "verifySuccess": "Uspešno preverjeno!",
-    "verifyTitle": "Preverjanje drugega računa",
     "version": "Različica",
     "versionWithNumber": "Različica: {version}",
     "videoCall": "Video klic",
-    "videoCallsBetaWarning": "Upoštevaj, da so video klici trenutno v beta različici. Morda ne bodo delovali pričakovano ali sploh ne bodo delovali na vseh platformah.",
     "videoReadyToPost": "Video pripravljen za objavo",
-    "visibilityOfTheChatHistory": "Vidnost zgodovine klepeta",
-    "visibleForAllParticipants": "Vidno za vse udeležence",
-    "visibleForEveryone": "Vidno za vse",
     "voiceCall": "Glasovni klic",
     "voiceMessage": "Glasovno sporočilo",
-    "waitingForKeys": "Čakanje na ključe... Ohrani drugo napravo dejavno.",
-    "waitingForServer": "Čakanje na strežnik...",
-    "waitingPartnerAcceptRequest": "Čakanje, da partner sprejme zahtevo…",
-    "waitingPartnerEmoji": "Čakanje, da partner sprejme emotikone…",
-    "waitingPartnerNumbers": "Čakanje, da partner sprejme številke…",
     "wallpaperAppliesImmediately": "Ozadje se uveljavi takoj in ostane nastavljeno po ponovnih zagonih.",
     "warning": "Opozorilo!",
-    "wasDirectChatDisplayName": "Prazen klepet (bil {oldDisplayName})",
-    "weSentYouAnEmail": "Poslali smo ti e-pošto",
     "website": "Spletna stran",
     "whatsNewDismissTooltip": "Zavrni Novosti",
     "whatsNewFeatureCount": "{count, plural, =1{1 nova funkcija} other{{count} novih funkcij}}",
     "whatsNewInThisVersion": "Novo v tej različici",
-    "whoCanPerformWhichAction": "Kdo lahko izvede katero dejanje",
     "whoCanViewMyStory": "Kdo lahko vidi mojo zgodbo",
-    "whoIsAllowedToJoinThisGroup": "Kdo se lahko pridruži tej skupini",
-    "whyDoYouWantToReportThis": "Zakaj želiš to prijaviti?",
-    "whyIsThisMessageEncrypted": "Zakaj je to sporočilo neberljivo?",
     "windowTheme": "Tema okna",
     "windowThemeDescription": "Sledi barvam sistemske naslovne vrstice",
-    "withTheseAddressesRecoveryDescription": "S temi naslovi lahko obnoviš svoje geslo.",
-    "writeAMessage": "Napiši sporočilo…",
-    "wrongPinEntered": "Vnesena napačna koda PIN! Poskusi znova čez {seconds} sekund...",
-    "wrongRecoveryKey": "Žal... to ne izgleda kot pravilen obnovitveni ključ.",
     "yes": "Da",
     "yesterday": "Včeraj",
     "you": "Ti",
-    "youAcceptedTheInvitation": "👍 Sprejel si povabilo",
-    "youAreNoLongerParticipatingInThisChat": "V tem klepetu ne sodeluješ več",
-    "youAreReadyToStart": "Pripravljen si za začetek!",
-    "youBannedUser": "Izključil si {user}",
-    "youHaveBeenBannedFromThisChat": "Bil si izključen iz tega klepeta",
-    "youHaveKnocked": "Potrkal si",
-    "youHaveWithdrawnTheInvitationFor": "Umaknil si povabilo za {user}",
-    "youInvitedBy": "📩 Povabil te je {user}",
-    "youInvitedUser": "📩 Povabil si {user}",
-    "youJoinedTheChat": "Pridružil si se klepetu",
-    "youKicked": "👞 Vrgel si ven {user}",
-    "youKickedAndBanned": "🙅 Vrgel si ven in izključil {user}",
-    "youRejectedTheInvitation": "Zavrnil si povabilo",
-    "youUnbannedUser": "Preklical si izključitev za {user}",
-    "yourGlobalUserIdIs": "Tvoj globalni ID uporabnika je: ",
-    "yourPublicKey": "Tvoj javni ključ",
     "chatViewWaitingToSend": "Čakanje na pošiljanje…",
     "chatViewWaitingToSendTooltip": "Čakanje na povezavo — bo poslano samodejno",
-    "chatViewYourMessageTooltip": "To je tvoje sporočilo.",
     "chatViewSenderIdCopiedMessage": "ID pošiljatelja kopiran",
     "chatViewRedactedTag": "(redigirano)",
     "chatViewForwardedTooltip": "To sporočilo je bilo posredovano",
@@ -4219,8 +2093,6 @@
     "chatViewLiveLocationBadge": "LOKACIJA V ŽIVO",
     "chatViewSearchMatchTooltip": "Zadetek iskanja",
     "chatViewCopyPlainTextTooltip": "Kopiraj čisto besedilo",
-    "chatViewReactionsChipsHintTooltip": "Tapni čip za preklop · dvotapni oblaček za reakcijo",
-    "chatViewReactionsListLabel": "Reakcije",
     "chatViewTapReactionToToggleHint": "Tapni reakcijo za preklop",
     "chatViewDoubleTapToReactHint": "Dvotapni za reakcijo",
     "chatViewEncryptedTooltip": "To sporočilo je šifrirano od konca do konca",
@@ -4230,13 +2102,10 @@
     "chatViewSelectedLabel": "Izbrano",
     "chatViewCopyMessageIdAction": "Kopiraj ID sporočila",
     "chatViewMessageIdCopiedMessage": "ID sporočila kopiran",
-    "chatViewCopyPermalinkTooltip": "Kopiraj trajno povezavo",
     "chatViewEditedTag": "urejeno",
     "chatViewSendStatusTooltip": "Stanje pošiljanja",
     "chatViewSendingMessageTooltip": "Pošiljanje tega sporočila...",
     "chatViewSendingLabel": "Pošiljanje...",
-    "chatViewSentDeliveredTooltip": "Poslano in dostavljeno",
-    "chatViewDeliveredLabel": "Dostavljeno",
     "chatViewSwipeToHideHint": "Podrsni za skritje",
     "chatViewTapToRetrySendingTooltip": "Tapni za ponovni poskus pošiljanja",
     "chatViewTapToSelectTextTooltip": "Tapni za izbiro besedila",
@@ -4342,7 +2211,6 @@
     "chatViewOpenImageTooltip": "Odpri sliko",
     "chatViewQuotedMediaTooltip": "Citirani medij",
     "chatViewOriginalMessageTooltip": "Izvirno sporočilo",
-    "chatViewQuotedTextCopiedMessage": "Citirano besedilo kopirano",
     "chatViewReadByLabel": "Prebrali",
     "chatViewNoReadReceiptsLabel": "Tega sporočila še nihče ni prebral.",
     "chatViewDeliveredExplanationNote": "Matrix nima ločenega stanja »dostavljeno« mimo tega, da domači strežnik sprejme sporočilo (Poslano, zgoraj) — tukaj so prikazana samo javna potrdila o branju.",
@@ -4373,7 +2241,6 @@
     "chatViewHidePreviewLabel": "Skrij predogled",
     "chatViewReactPickerTooltip": "Odpre izbirnik reakcij — izberi emotikono za dodajanje ali odstranitev reakcije",
     "chatViewCopyReplyTooltip": "Kopira to sporočilo kot citiran odgovor — prilepi ga v urejevalnik za odgovor",
-    "chatListRefreshTooltip": "Osveži",
     "chatListMarkAllReadTooltip": "Označi vse kot prebrano",
     "chatListSwitchAccountTooltip": "Preklopi račun",
     "chatListInvitesTooltip": "Povabila",
@@ -4381,13 +2248,9 @@
     "chatInputEmojiStickersTooltip": "Emotikoni in nalepke",
     "chatInputStickersTooltip": "Nalepke",
     "chatInputAttachFileTooltip": "Priloži datoteko",
-    "chatInputRecordingReleaseTooltip": "Snemanje — spusti za pošiljanje",
-    "chatInputHoldRecordTooltip": "Pridrži za snemanje glasovnega sporočila",
     "chatInputRecordVoiceTooltip": "Posnemi glasovno sporočilo",
     "chatInputPasteImageTooltip": "Prilepi sliko iz odložišča",
     "chatViewCopyFilenameTooltip": "Kopiraj ime datoteke",
-    "chatViewCopyMessageLinkTooltip2": "Kopiraj povezavo do tega sporočila",
-    "chatViewCopyQuotedTextTooltip": "Kopiraj citirano besedilo",
     "settingLabelAllowErase": "Dovoli brisanje / brez zgodovine",
     "chatViewTickSentLabel": "Poslano",
     "chatViewTickDeliveredLabel": "Dostavljeno drugi strani",
@@ -4395,7 +2258,6 @@
     "chatViewDeletedBySenderLabel": "Pošiljatelj je to izbrisal pri sebi",
     "chatViewEditHistoryTitle": "Zgodovina urejanj",
     "chatViewEditHistoryOriginal": "Izvirnik",
-    "chatViewEditHistoryTooltip": "Pokaži prejšnje različice tega sporočila",
     "removeMetadata": "Odstrani metapodatke",
     "mediaArchive": "Arhiv predstavnosti",
     "mediaArchiveSize": "{size} poslane in prejete predstavnosti je trajno shranjene v tej napravi",

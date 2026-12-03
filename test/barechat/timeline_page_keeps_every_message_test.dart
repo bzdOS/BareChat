@@ -4,6 +4,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,7 +142,7 @@ void main() {
 
       expect(ctrl.filteredEvents.length, 9);
 
-      await AppState().setBool('hideStateEvents', true);
+      await AppState().setBool(SettingKeys.hideStateEvents, true);
       final filtered = ctrl.filteredEvents;
 
       expect(filtered.length, 8);

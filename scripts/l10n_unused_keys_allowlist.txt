@@ -1,0 +1,16 @@
+# Template keys that no Dart file under lib/ references (checked by
+# scripts/check_l10n_unused_keys.py). This is a BACKLOG, not an endorsement:
+# every entry is a string translators still carry for nothing. Remove an entry
+# when you delete the key from all arbs (or start using it; the check fails on
+# an allowlist entry that is referenced). Never add a new entry for a string
+# you just stopped using: delete the key instead.
+# Keys read only by tests or tool/ scripts are not flagged and are not listed.
+# Coupled to a script that hardcodes the key (delete the key AND that entry):
+# createNewSpace and chatListSwitchAccountTooltip (scripts/check_arb_duplicates.py
+# ALLOWED), countParticipants, countReplies, countVotes
+# (scripts/check_arb_integrity.py ALLOWED_LOST_FORMS).
+chatListSwitchAccountTooltip
+countParticipants
+countReplies
+countVotes
+createNewSpace

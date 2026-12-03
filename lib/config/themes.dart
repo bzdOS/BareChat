@@ -5,6 +5,7 @@
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/rtl_page_transitions.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:flutter/cupertino.dart';
@@ -68,7 +69,7 @@ abstract class FluffyThemes {
     // actually edge-to-edge unconditionally already, and for the resulting
     // nuance that the color values set below don't take effect on Android
     // 16 devices specifically (still functional on Android 15 and below).
-    final transparentNavBar = AppState().boolOf('transparentNavBar');
+    final transparentNavBar = AppState().boolOf(SettingKeys.transparentNavBar);
     return ThemeData(
       visualDensity: VisualDensity.standard,
       useMaterial3: true,

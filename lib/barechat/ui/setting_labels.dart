@@ -18,117 +18,117 @@ import 'package:barechat/l10n/l10n.dart';
 /// requirements/settings.xml stays the fallback for a row with no entry here.
 String settingLabel(L10n l10n, BcSettingRow row) {
   switch (row.key) {
-    case 'fontSize':
+    case SettingKeys.fontSize:
       return l10n.messageFontSize;
-    case 'compactMode':
+    case SettingKeys.compactMode:
       return l10n.compactModeLabel;
-    case 'autoImages':
+    case SettingKeys.autoImages:
       return l10n.autoLoadImages;
-    case 'showCaptions':
+    case SettingKeys.showCaptions:
       return l10n.showImageCaptions;
-    case 'stickerSize':
+    case SettingKeys.stickerSize:
       return l10n.stickerSize;
-    case 'chatAvatarSize':
+    case SettingKeys.chatAvatarSize:
       return l10n.settingLabelChatAvatarSize;
-    case 'roomListSidebar':
+    case SettingKeys.roomListSidebar:
       return l10n.settingLabelRoomListSidebar;
-    case 'sidebarWidth':
+    case SettingKeys.sidebarWidth:
       return l10n.settingLabelSidebarWidth;
-    case 'spacesSidebar':
+    case SettingKeys.spacesSidebar:
       return l10n.settingLabelSpacesSidebar;
-    case 'spacesSidebarWidth':
+    case SettingKeys.spacesSidebarWidth:
       return l10n.settingLabelSpacesSidebarWidth;
-    case 'hideRead':
+    case SettingKeys.hideRead:
       return l10n.settingLabelHideRead;
-    case 'hideLowPrio':
+    case SettingKeys.hideLowPrio:
       return l10n.settingLabelHideLowPrio;
-    case 'publicGroups':
+    case SettingKeys.publicGroups:
       return l10n.settingLabelPublicGroups;
-    case 'emojiAutocomplete':
+    case SettingKeys.emojiAutocomplete:
       return l10n.settingLabelEmojiAutocomplete;
-    case 'sendReadReceipts':
+    case SettingKeys.sendReadReceipts:
       return l10n.sendReadReceipts;
-    case 'allowErase':
+    case SettingKeys.allowErase:
       return l10n.settingLabelAllowErase;
-    case 'sendOnEnter':
+    case SettingKeys.sendOnEnter:
       return l10n.sendOnEnter;
-    case 'sendTyping':
+    case SettingKeys.sendTyping:
       return l10n.sendTypingNotifications;
-    case 'hideStateEvents':
+    case SettingKeys.hideStateEvents:
       return l10n.settingLabelHideStateEvents;
-    case 'hideMyAvatar':
+    case SettingKeys.hideMyAvatar:
       return l10n.settingLabelHideMyAvatar;
-    case 'hapticFeedback':
+    case SettingKeys.hapticFeedback:
       return l10n.settingLabelHapticFeedback;
-    case 'hideAccountEvents':
+    case SettingKeys.hideAccountEvents:
       return l10n.settingLabelHideAccountEvents;
-    case 'discordTimestamps':
+    case SettingKeys.discordTimestamps:
       return l10n.settingLabelDiscordTimestamps;
-    case 'storiesEnabled':
+    case SettingKeys.storiesEnabled:
       return l10n.settingLabelStoriesEnabled;
-    case 'showTimestamps':
+    case SettingKeys.showTimestamps:
       return l10n.settingLabelShowTimestamps;
-    case 'showOnlineStatusInChatList':
+    case SettingKeys.showOnlineStatusInChatList:
       return l10n.settingLabelShowOnlineStatusInChatList;
-    case 'doubleTapToEdit':
+    case SettingKeys.doubleTapToEdit:
       return l10n.settingLabelDoubleTapToEdit;
-    case 'autoAcceptInvites':
+    case SettingKeys.autoAcceptInvites:
       return l10n.settingLabelAutoAcceptInvites;
-    case 'hideRecentsPreview':
+    case SettingKeys.hideRecentsPreview:
       return l10n.settingLabelHideRecentsPreview;
-    case 'transparentNavBar':
+    case SettingKeys.transparentNavBar:
       return l10n.settingLabelTransparentNavBar;
-    case 'encryptNewRoomsByDefault':
+    case SettingKeys.encryptNewRoomsByDefault:
       return l10n.settingLabelEncryptNewRoomsByDefault;
-    case 'locationSharingEnabled':
+    case SettingKeys.locationSharingEnabled:
       return l10n.settingLabelLocationSharingEnabled;
-    case 'notifyReactions':
+    case SettingKeys.notifyReactions:
       return l10n.settingLabelNotifyReactions;
-    case 'showContent':
+    case SettingKeys.showContent:
       return l10n.settingLabelShowContent;
-    case 'badgeCount':
+    case SettingKeys.badgeCount:
       return l10n.settingLabelBadgeCount;
-    case 'notifyAvatarChanges':
+    case SettingKeys.notifyAvatarChanges:
       return l10n.settingLabelNotifyAvatarChanges;
-    case 'notifyEdits':
+    case SettingKeys.notifyEdits:
       return l10n.settingLabelNotifyEdits;
-    case 'notifyRedactions':
+    case SettingKeys.notifyRedactions:
       return l10n.settingLabelNotifyRedactions;
-    case 'notifyDirectMessages':
+    case SettingKeys.notifyDirectMessages:
       return l10n.settingLabelNotifyDirectMessages;
-    case 'notifyGroupRooms':
+    case SettingKeys.notifyGroupRooms:
       return l10n.settingLabelNotifyGroupRooms;
-    case 'notifyFirstUnreadOnly':
+    case SettingKeys.notifyFirstUnreadOnly:
       return l10n.settingLabelNotifyFirstUnreadOnly;
-    case 'pollIntervalSeconds':
+    case SettingKeys.pollIntervalSeconds:
       return l10n.settingLabelPollIntervalSeconds;
-    case 'showUnverifiedDevicesWarning':
+    case SettingKeys.showUnverifiedDevicesWarning:
       return l10n.settingLabelShowUnverifiedDevicesWarning;
-    case 'compactUnverifiedDevicesWarning':
+    case SettingKeys.compactUnverifiedDevicesWarning:
       return l10n.settingLabelCompactUnverifiedDevicesWarning;
-    case 'jitsiDomain':
+    case SettingKeys.jitsiDomain:
       return l10n.settingLabelJitsiDomain;
-    case 'turnServerUrl':
+    case SettingKeys.turnServerUrl:
       return l10n.settingLabelTurnServerUrl;
-    case 'turnServerUsername':
+    case SettingKeys.turnServerUsername:
       return l10n.settingLabelTurnServerUsername;
-    case 'turnServerCredential':
+    case SettingKeys.turnServerCredential:
       return l10n.settingLabelTurnServerCredential;
-    case 'linkPreviews':
+    case SettingKeys.linkPreviews:
       return l10n.showLinkPreviews;
-    case 'previewLines':
+    case SettingKeys.previewLines:
       return l10n.messagePreviewLines;
-    case 'bubbleRadius':
+    case SettingKeys.bubbleRadius:
       return l10n.bubbleRadius;
-    case 'oledMode':
+    case SettingKeys.oledMode:
       return l10n.oledDarkMode;
-    case 'windowTheme':
+    case SettingKeys.windowTheme:
       return l10n.windowTheme;
-    case 'autoHideTitlebar':
+    case SettingKeys.autoHideTitlebar:
       return l10n.autoHideTitleBar;
-    case 'reduceAnimations':
+    case SettingKeys.reduceAnimations:
       return l10n.reduceAnimationsLabel;
-    case 'chatBackground':
+    case SettingKeys.chatBackground:
       return l10n.chatBackgroundTitle;
     default:
       return row.label;

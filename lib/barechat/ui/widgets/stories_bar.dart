@@ -21,7 +21,7 @@
 /// instead — see test/barechat/stories_bar_test.dart.
 ///
 /// ── Visibility gate ──
-/// This widget checks `AppState().boolOf('storiesEnabled')` itself and
+/// This widget checks `AppState().boolOf(SettingKeys.storiesEnabled)` itself and
 /// renders nothing (`SizedBox.shrink()`) when the setting is off (default:
 /// off, since 'storiesEnabled' isn't in kSettings yet — REQ-MISC-018's
 /// settings UI is a sibling block's job). Callers can therefore embed
@@ -29,6 +29,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show StoriesBarIds, StoriesBarKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/story_viewer.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -179,7 +180,7 @@ class _StoriesBarState extends State<StoriesBar> {
 
   @override
   Widget build(BuildContext context) {
-    if (!AppState().boolOf('storiesEnabled')) return const SizedBox.shrink();
+    if (!AppState().boolOf(SettingKeys.storiesEnabled)) return const SizedBox.shrink();
 
     if (_loading) {
       return SizedBox(

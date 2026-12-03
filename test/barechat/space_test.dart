@@ -277,30 +277,34 @@ void main() {
 
   // covers: REQ-ROOM-009
   group(
-    'SpaceUseCase.canManage (REQ-ROOM-009 — power-level gate, mirrors the '
-    'existing Admin>=100/Moderator>=50 convention from member_list.dart)',
+    'SpaceUseCase.canManage (REQ-ROOM-009 - the core decides from the '
+    "space's m.space.child power level; Dart reads own_permissions)",
     () {
-      test('admin (PL100) can manage', () {
-        final members = [BCUser('@admin:s', powerLevel: 100)];
-        expect(SpaceUseCase.canManage(members, '@admin:s'), isTrue);
+      BCRoom space(bool? can) => BCRoom(
+        '!space:s',
+        isSpace: true,
+        ownPermissions: can == null
+            ? null
+            : BCRoomPermissions(canManageSpaceChildren: can),
+      );
+      test('core says yes: can manage', () {
+        expect(SpaceUseCase.canManage(space(true)), isTrue);
       });
-      test('moderator (PL50) can manage', () {
-        final members = [BCUser('@mod:s', powerLevel: 50)];
-        expect(SpaceUseCase.canManage(members, '@mod:s'), isTrue);
+      test('core says no: cannot manage', () {
+        expect(SpaceUseCase.canManage(space(false)), isFalse);
       });
-      test('plain member (PL0) cannot manage', () {
-        final members = [BCUser('@user:s', powerLevel: 0)];
-        expect(SpaceUseCase.canManage(members, '@user:s'), isFalse);
+      test('permissions unknown: cannot manage', () {
+        expect(SpaceUseCase.canManage(space(null)), isFalse);
       });
-      test('unknown user id cannot manage', () {
-        final members = [BCUser('@user:s', powerLevel: 100)];
-        expect(SpaceUseCase.canManage(members, '@someone-else:s'), isFalse);
+      test('no room: cannot manage', () {
+        expect(SpaceUseCase.canManage(null), isFalse);
       });
-      test('null user id cannot manage', () {
-        expect(
-          SpaceUseCase.canManage([BCUser('@user:s', powerLevel: 100)], null),
-          isFalse,
-        );
+      test('parsed from the room row', () {
+        final r = BCRoom.fromJson({
+          'id': '!s:s',
+          'own_permissions': {'can_manage_space_children': true},
+        });
+        expect(SpaceUseCase.canManage(r), isTrue);
       });
     },
   );

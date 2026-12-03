@@ -9,6 +9,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/devices_page.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -449,7 +450,7 @@ class BCMemberListState extends State<BCMemberList>
                                 // what other users' clients show, since that's
                                 // the actual account avatar on the homeserver.
                                 avatarUrl:
-                                    isMe && AppState().boolOf('hideMyAvatar')
+                                    isMe && AppState().boolOf(SettingKeys.hideMyAvatar)
                                     ? null
                                     : member.avatarUrl,
                                 name: avatarInitialName(displayName, member.userId),
@@ -470,7 +471,7 @@ class BCMemberListState extends State<BCMemberList>
                                       // ListTile's fixed default title size.
                                       style: TextStyle(
                                         fontSize: AppState().doubleOf(
-                                          'fontSize',
+                                          SettingKeys.fontSize,
                                         ),
                                       ),
                                     ),
@@ -564,7 +565,7 @@ class BCMemberListState extends State<BCMemberList>
     // above — tapping your own row shouldn't reveal the picture the row
     // itself just hid.
     final hideThisAvatar =
-        member.userId == _backend.userId && AppState().boolOf('hideMyAvatar');
+        member.userId == _backend.userId && AppState().boolOf(SettingKeys.hideMyAvatar);
     // REQ-MISC-010: same nickname override as the row title above.
     final displayName = resolveNickname(
       member.userId,

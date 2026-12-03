@@ -21,6 +21,7 @@
 // `BCSpacesRailShell`'s own doc comment gives for `AdaptiveChatShell`.
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/media_library.dart';
 import 'package:barechat/barechat/ui/media_settings.dart';
 import 'package:barechat/barechat/ui/room_directory.dart';
@@ -62,8 +63,8 @@ void main() {
     double railWidth = BCSpacesRailShell.defaultRailWidth,
     Widget? rail,
   }) async {
-    await AppState().setBool('spacesSidebar', enabled);
-    await AppState().setDouble('spacesSidebarWidth', railWidth);
+    await AppState().setBool(SettingKeys.spacesSidebar, enabled);
+    await AppState().setDouble(SettingKeys.spacesSidebarWidth, railWidth);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -132,9 +133,9 @@ void main() {
     testWidgets(
       'the REAL rail (BCSpacesSidebar, no backend needed via its own rooms: seam) composes cleanly alongside the directory screen',
       (tester) async {
-        await AppState().setBool('spacesSidebar', true);
+        await AppState().setBool(SettingKeys.spacesSidebar, true);
         await AppState().setDouble(
-          'spacesSidebarWidth',
+          SettingKeys.spacesSidebarWidth,
           BCSpacesRailShell.defaultRailWidth,
         );
         tester.view.physicalSize = const Size(1600, 900);

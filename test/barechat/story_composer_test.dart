@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/story_composer.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -229,7 +230,7 @@ void main() {
     testWidgets(
       'shows a disabled placeholder, not the picker, when storiesEnabled is off',
       (tester) async {
-        await AppState().setBool('storiesEnabled', false);
+        await AppState().setBool(SettingKeys.storiesEnabled, false);
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
@@ -249,7 +250,7 @@ void main() {
     );
 
     testWidgets('shows the picker once storiesEnabled is on', (tester) async {
-      await AppState().setBool('storiesEnabled', true);
+      await AppState().setBool(SettingKeys.storiesEnabled, true);
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
@@ -271,7 +272,7 @@ void main() {
     testWidgets(
       'picking a photo shows a preview with a caption field and Post button',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
@@ -299,7 +300,7 @@ void main() {
     testWidgets('the caption field accepts and preserves ||spoiler|| markup', (
       tester,
     ) async {
-      await AppState().setBool('storiesEnabled', true);
+      await AppState().setBool(SettingKeys.storiesEnabled, true);
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
@@ -334,7 +335,7 @@ void main() {
     testWidgets(
       'dragging on the preview sends normalized coordinates matching the drag target',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         final poster = _FakeStoryPoster();
         await tester.pumpWidget(
           MaterialApp(
@@ -381,7 +382,7 @@ void main() {
     testWidgets(
       'posting without ever dragging sends the -1.0 "no position set" sentinel',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         final poster = _FakeStoryPoster();
         await tester.pumpWidget(
           MaterialApp(
@@ -410,7 +411,7 @@ void main() {
     testWidgets(
       'a successful post shows a confirmation and returns to the previous screen',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         final poster = _FakeStoryPoster();
         await tester.pumpWidget(
           MaterialApp(
@@ -459,7 +460,7 @@ void main() {
     testWidgets(
       'a failed postStory shows an error message instead of crashing',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         final poster = _FakeStoryPoster()
           ..postError = Exception('network unreachable');
         await tester.pumpWidget(
@@ -489,7 +490,7 @@ void main() {
     testWidgets(
       'ensureStoryRoom returning null shows an error instead of crashing',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         final poster = _FakeStoryPoster()..roomId = null;
         await tester.pumpWidget(
           MaterialApp(
@@ -519,7 +520,7 @@ void main() {
     testWidgets(
       'the Post button shows a loading state and is disabled while posting',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         final completer = Completer<String?>();
         final poster = _SlowFakeStoryPoster(completer.future);
         await tester.pumpWidget(
@@ -555,7 +556,7 @@ void main() {
     testWidgets(
       'picking a video shows a placeholder preview (no thumbnail plugin in the test sandbox)',
       (tester) async {
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
@@ -587,7 +588,7 @@ void main() {
     testWidgets('posting a picked video uses the m.video msgtype', (
       tester,
     ) async {
-      await AppState().setBool('storiesEnabled', true);
+      await AppState().setBool(SettingKeys.storiesEnabled, true);
       final poster = _FakeStoryPoster();
       await tester.pumpWidget(
         MaterialApp(
@@ -635,7 +636,7 @@ void main() {
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);
 
-          await AppState().setBool('storiesEnabled', true);
+          await AppState().setBool(SettingKeys.storiesEnabled, true);
           await tester.pumpWidget(
             MaterialApp(
               localizationsDelegates: L10n.localizationsDelegates,
@@ -660,7 +661,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await AppState().setBool('storiesEnabled', true);
+        await AppState().setBool(SettingKeys.storiesEnabled, true);
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,

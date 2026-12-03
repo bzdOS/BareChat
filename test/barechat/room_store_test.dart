@@ -190,19 +190,130 @@ void main() {
     );
   });
 
+  test('unread count stays monotonic until read marker advances', () {
+    final store = RoomStore();
+    store.merge([
+      BCRoom.fromJson({
+        'id': '!r:server.org',
+        'notification_count': 10,
+        'fully_read': null,
+        'has_new_messages': true,
+      }),
+    ]);
+    store.merge([
+      BCRoom.fromJson({
+        'id': '!r:server.org',
+        'notification_count': 1,
+        'fully_read': null,
+        'has_new_messages': true,
+      }),
+    ]);
+    expect(store.byId('!r:server.org')!.notificationCount, 10);
+    store.merge([
+      BCRoom.fromJson({
+        'id': '!r:server.org',
+        'notification_count': 0,
+        'fully_read': r'$e5',
+        'has_new_messages': false,
+      }),
+    ]);
+    expect(store.byId('!r:server.org')!.notificationCount, 0);
+  });
 
-test('unread count stays monotonic until read marker advances', () {
-  final store = RoomStore();
-  store.merge([
-    BCRoom.fromJson({'id': '!r:server.org', 'notification_count': 10, 'fully_read': null, 'has_new_messages': true}),
-  ]);
-  store.merge([
-    BCRoom.fromJson({'id': '!r:server.org', 'notification_count': 1, 'fully_read': null, 'has_new_messages': true}),
-  ]);
-  expect(store.byId('!r:server.org')!.notificationCount, 10);
-  store.merge([
-    BCRoom.fromJson({'id': '!r:server.org', 'notification_count': 0, 'fully_read': r'$e5', 'has_new_messages': false}),
-  ]);
-  expect(store.byId('!r:server.org')!.notificationCount, 0);
-});
+  // tc21 S2: core-merged unread fields are used verbatim.
+  Map<String, dynamic> unreadRow({
+    int n = 0,
+    int u = 0,
+    bool h = false,
+    String fr = r'$e1',
+    bool merged = false,
+  }) => {
+    'id': '!m:server.org',
+    'fully_read': fr,
+    if (merged) ...{
+      'merged_notification_count': n,
+      'merged_unread_count': u,
+      'merged_has_new_messages': h,
+    } else ...{
+      'notification_count': n,
+      'unread_count': u,
+      'has_new_messages': h,
+    },
+  };
+
+  test('merged_* fields present are taken verbatim even when lower', () {
+    final store = RoomStore();
+    store.merge([BCRoom.fromJson(unreadRow(n: 5, u: 5, h: true))]);
+    // Same fully_read, lower merged values: old rule would keep 5/true.
+    store.merge([
+      BCRoom.fromJson(unreadRow(n: 2, u: 1, h: false, merged: true)),
+    ]);
+    final r = store.byId('!m:server.org')!;
+    expect(r.notificationCount, 2);
+    expect(r.unreadCount, 1);
+    expect(r.hasNewMessages, false);
+  });
+
+  test('merged_* zero resets counts without a fully_read change', () {
+    final store = RoomStore();
+    store.merge([BCRoom.fromJson(unreadRow(n: 4, u: 4, h: true))]);
+    store.merge([
+      BCRoom.fromJson(unreadRow(n: 0, u: 0, h: false, merged: true)),
+    ]);
+    final r = store.byId('!m:server.org')!;
+    expect(r.notificationCount, 0);
+    expect(r.hasNewMessages, false);
+  });
+
+  test('without merged_* the old monotonic rule still applies', () {
+    final store = RoomStore();
+    store.merge([BCRoom.fromJson(unreadRow(n: 5, u: 5, h: true))]);
+    store.merge([BCRoom.fromJson(unreadRow(n: 2, u: 1, h: false))]);
+    final r = store.byId('!m:server.org')!;
+    expect(r.notificationCount, 5);
+    expect(r.unreadCount, 5);
+    expect(r.hasNewMessages, true);
+  });
+
+  // The core leaves own_permissions out of a row while the room's power levels
+  // are not known; that must not erase permissions an earlier tick reported
+  // (canManage of a space, canRedactOthers of a chat would read "not allowed").
+  test(
+    'a tick without own_permissions keeps the permissions already known',
+    () {
+      final store = RoomStore();
+      store.merge([
+        BCRoom.fromJson({
+          'id': '!s:x',
+          'membership': 'join',
+          'own_permissions': {'can_manage_space_children': true},
+        }),
+      ]);
+      store.merge([
+        BCRoom.fromJson({'id': '!s:x', 'membership': 'join'}),
+      ]);
+      final r = store.rooms.firstWhere((r) => r.id == '!s:x');
+      expect(r.ownPermissions?.canManageSpaceChildren, isTrue);
+    },
+  );
+
+  test('a tick with own_permissions replaces the permissions', () {
+    final store = RoomStore();
+    store.merge([
+      BCRoom.fromJson({
+        'id': '!s:x',
+        'membership': 'join',
+        'own_permissions': {'can_manage_space_children': true},
+      }),
+    ]);
+    store.merge([
+      BCRoom.fromJson({
+        'id': '!s:x',
+        'membership': 'join',
+        'own_permissions': {'can_manage_space_children': false},
+      }),
+    ]);
+    final r = store.rooms.firstWhere((r) => r.id == '!s:x');
+    expect(r.ownPermissions?.canManageSpaceChildren, isFalse);
+  });
 }

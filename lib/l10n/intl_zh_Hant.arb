@@ -10,31 +10,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} 已接受邀請",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "帳號",
     "@account": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} 已啟用點對點加密",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "新增電子郵件",
-    "@addEmail": {
         "type": "String",
         "placeholders": {}
     },
@@ -53,20 +30,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "已開始與 {senderName} 通話",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "任何人可以加入",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "密碼鎖定",
     "@appLock": {
         "type": "String",
@@ -74,11 +37,6 @@
     },
     "archive": "封存",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "是否允許訪客加入",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -92,56 +50,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "請輸入您安全儲存的密碼短語或恢復金鑰，以向對方簽名。",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "是否接受來自 {username} 的驗證申請？",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "badServerLoginTypesException": "目前伺服器支援的登入類型：\n{serverVersions}\n但本應用程式僅支援：\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "已從聊天室中封鎖",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "已被封鎖",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} 封鎖了 {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "封鎖裝置",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -155,153 +65,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "變更裝置名稱",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} 變更了對話頭貼",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} 變更了對話權限",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} 變更了顯示名稱為：「{displayname}」",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} 變更了訪客訪問規則",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} 變更了訪客訪問規則為：{rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} 變更了歷史記錄觀察狀態",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} 變更了歷史紀錄觀察狀態到：{rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} 變更了加入的規則",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} 變更了加入的規則為：{joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} 變更了頭貼",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username} 變更了聊天室名",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} 變更了邀請連結",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "變更密碼",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "變更主機位址",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "變更主題",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "變更了群組名稱",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "加密已被破壞",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -315,48 +80,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "對話詳細",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "輸入一個較強的密碼",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
     "close": "關閉",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "請對比這些表情",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "請對比這些數字",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "設定聊天室",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "聯絡人已被邀請至群組",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "此內容已被回報給伺服器管理員們",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "已複製到剪貼簿",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -364,20 +89,6 @@
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "複製到剪貼簿",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "不能解密訊息：{error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} 個參與者",
     "@countParticipants": {
@@ -393,44 +104,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username} 建立了聊天室",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "目前活躍",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "夜間模式",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date} , {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "這將停用您的帳號。這個決定是不能挽回的！您確定嗎？",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "預設權限等級",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -454,73 +129,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "直接傳訊",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "顯示名稱已被變更",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "下載文件",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "編輯",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "編輯被封鎖的伺服器",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "編輯顯示名稱",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "編輯聊天室頭貼",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "表情已存在！",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "無效的表情快捷鍵！",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "表情快捷鍵",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "空的聊天室",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "在全域啟用表情符號",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "啟用加密",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "您將不能再停用加密，確定嗎？",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -534,25 +149,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "加密未啟用",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} 結束了通話",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "輸入一個電子郵件位址",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "fontSize": "字體大小",
     "@fontSize": {
         "type": "String",
@@ -563,23 +159,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "自加入起",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "自邀請起",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "群組",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupIsPublic": "群組是公開的",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -587,37 +168,6 @@
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupWith": "名稱為 {displayname} 的群組",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "訪客已被禁止",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "訪客可以加入",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} 收回了對 {targetName} 的邀請",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "幫助",
     "@help": {
@@ -639,77 +189,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "我已經點擊了網址",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "錯誤的密碼短語或恢復金鑰",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "邀請聯絡人",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "邀請聯絡人到 {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "已邀請",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username} 邀請了 {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "只有被邀請的使用者",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} 邀請您使用 BareChat\n1. 安裝 BareChat：https://barechat.im\n2. 登入或註冊\n3. 打開該邀請網址：\n{link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "正在輸入...…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 {username} 加入了聊天室",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "加入聊天室",
     "@joinRoom": {
@@ -728,58 +211,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} 踢了 {targetName} 並將其封鎖",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "從聊天室踢出",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "最後活動時間：{localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "離開",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "離開了聊天室",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "日間模式",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "載入 {count} 個更多的參與者",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "載入中...... 請稍候。",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -792,15 +230,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "登入 {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "登出",
     "@logout": {
@@ -822,26 +251,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "將該聊天室靜音",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "新聊天",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 來自 BareChat 的新訊息",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "新的驗證請求！",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "下一個",
     "@next": {
         "type": "String",
@@ -852,77 +261,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "無法連接到伺服器",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "表情符號不存在。😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "您只能在這個聊天室不再被允許公開訪問後，才能啟用加密。",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "未能在你的裝置找到 Firebase Cloud Messaging(FCM). 如果想要收到通知消息的推送，我們建議安裝 ntfy。在有 ntfy 或其他 Unified Push 應用，便能在資料安全的情況下收到通知的推送。你可以在 Play store 或 F-Droid 下載並安裝 ntfy。",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "您尚未新增恢復密碼的方法。",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "沒有權限",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "找不到聊天室...…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "通知",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} 個人正在輸入...…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "ok": "OK",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "線上金鑰備份已啟用",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "哎呀！出了一點差錯...…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "打開應用程式以讀取訊息",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "開啟相機",
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -931,58 +276,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "密碼短語或恢復金鑰",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "密碼",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "忘記密碼",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "密碼已被變更",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "恢復密碼",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "釘選",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "請選擇一個密碼",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "請點擊電子郵件中的網址，然後繼續。",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "請輸入您的密碼",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "請輸入您的使用者名稱",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "請按照網站上的說明進行操作，然後點擊下一步。",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1001,51 +301,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username} 編輯了一個事件",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "重新編輯訊息",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "拒絕",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username} 拒絕了邀請",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "移除",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "移除所有其他裝置",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "解封聊天室",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "用較新的版本取代聊天室",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1056,11 +318,6 @@
     },
     "reportMessage": "檢舉訊息",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "聊天室已更新",
-    "@roomHasBeenUpgraded": {
         "type": "String",
         "placeholders": {}
     },
@@ -1079,95 +336,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "傳送訊息",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "傳送音訊",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "傳送文件",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "傳送圖片",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "傳送訊息",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "傳送影片",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "{username} 傳送了一個文件",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤{username} 傳送了一個音訊",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️{username} 傳送了一張圖片",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊{username} 傳送了貼圖",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥{username} 傳送了影片",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} 傳送了通話資訊",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "設定狀態",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "設定",
     "@settings": {
         "type": "String",
@@ -1177,15 +345,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username} 分享了位置",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "skip": "跳過",
     "@skip": {
@@ -1197,22 +356,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "startedACall": "{senderName} 開始了通話",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "狀態",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "今天過得如何？",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1236,115 +381,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "太多請求了。請稍候再試！",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "再次嘗試傳送",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} 解除封鎖了 {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "解除鎖定裝置",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "未知裝置",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "未知的加密演算法",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "未知事件「{type}」",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "取消靜音聊天室",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "取消釘選",
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} 和其他 {count} 個人正在輸入...…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} 和 {username2} 正在輸入...…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} 正在輸入...…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "{username} 離開了聊天室",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} 傳送了一個 {type} 事件",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "verified": "已驗證",
     "@verified": {
@@ -1356,33 +396,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "您成功驗證了！",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "正在驗證其他帳號",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "視訊通話",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "聊天室記錄的可見性",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "對所有參與者可見",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "對所有人可見",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1391,53 +406,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "正在等待夥伴接受請求...…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "正在等待夥伴接受表情符號...…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "正在等待夥伴接受數字...…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "警告！",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "我們向您傳送了一封電子郵件",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "誰可以執行這個動作",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "誰可以加入這個群組",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "您檢舉的原因是什麼？",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "有了這些位址，您就可以恢復密碼。",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "輸入訊息...…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1451,384 +421,51 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "您不再參與這個聊天室了",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "您已經被這個聊天室封鎖",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "您的公鑰",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "聊天室",
     "@chats": {
         "type": "String",
         "placeholders": {}
-    },
-    "commandHint_ban": "在此聊天室封鎖該使用者",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "清除快取",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_create": "建立一個空的群聊\n使用 --no-encryption 選項來停用加密",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_discardsession": "丟棄工作階段",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "啟動一對一聊天室\n使用 --no-encryption 選項來停用加密",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_invite": "邀請該使用者加入此聊天室",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "加入此聊天室",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "將這個使用者移出此聊天室",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "commandHint_leave": "退出此聊天室",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_myroomnick": "設定您的聊天室暱稱",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "editRoomAliases": "編輯聊天室名",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "聊天室的版本",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "addToSpace": "加入空間",
-    "cantOpenUri": "無法打開 URI {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "repeatPassword": "再次輸入密碼",
-    "commandHint_myroomavatar": "設定您的聊天室頭貼（通過 mxc-uri）",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_unban": "在此聊天室解除封鎖該使用者",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "autoplayImages": "自動播放動態貼圖和表情",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "sendOnEnter": "按 Enter 鍵傳送",
     "changeYourAvatar": "更改您的大頭貼",
     "@changeYourAvatar": {
         "type": "String",
         "placeholders": {}
     },
-    "clearArchive": "清除存檔",
-    "hugContent": "{senderName} 擁抱您",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_cuddle": "傳送一個摟抱表情",
-    "supposedMxid": "此處應爲 {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "invalidServerName": "伺服器名稱錯誤",
-    "importFromZipFile": "從 .zip 檔案匯入",
-    "exportEmotePack": "將表情包匯出成 .zip 檔案",
-    "commandInvalid": "命令無效",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandMissing": "{command} 不是正確的命令。",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "googlyEyesContent": "{senderName} 向您傳送了瞪眼表情",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "sendTypingNotifications": "傳送「輸入中」通知",
-    "importEmojis": "匯入表情包",
-    "confirmMatrixId": "如需刪除你的帳戶，請確認你的 Matrix ID。",
-    "notAnImage": "不是圖片檔案。",
-    "cuddleContent": "{senderName} 摟抱您",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_hug": "傳送一個擁抱表情",
     "replace": "取代",
-    "commandHint_googly": "傳送一些瞪眼表情",
-    "importNow": "立即匯入",
-    "blockListDescription": "你可以封鎖打擾你的使用者。你不會再收到任何從已封鎖使用者發來的訊息或聊天室邀請。",
-    "blockedUsers": "已封鎖的使用者",
     "block": "封鎖",
     "discover": "發現",
     "sender": "傳送者",
     "voiceCall": "語音通話",
-    "blockUsername": "無視使用者名稱",
-    "noBackupWarning": "警告！如果不啟用聊天室備份，您將失去對加密訊息的訪問。強烈建議在登出前先啟用聊天室備份。",
-    "addChatOrSubSpace": "新增聊天室或子空間",
-    "thisDevice": "這個裝置：",
-    "commandHint_markasdm": "將給定的 Matrix ID 標示為直接訊息房間",
-    "commandHint_html": "傳送 HTML 格式的文字",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_send": "傳送文字",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "emoteKeyboardNoRecents": "最近使用的表情將顯示在這裡...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noChatDescriptionYet": "尚未建立聊天室描述。",
-    "optionalRedactReason": "（非必填）收回此訊息的原因...",
-    "dehydrateWarning": "此操作不能反悔。請確保安全地存儲備份文件。",
     "hydrate": "從備份文件恢復",
-    "locationDisabledNotice": "位置服務被停用。請啟用它們以能夠分享您的位置。",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} 不是 Matrix 服務器，改用 {server2} 嗎？",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "addToBundle": "新增到套組",
-    "bundleName": "套組名稱",
-    "pleaseEnterYourPin": "請輸入您的密碼",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "redactedByBecause": "由 {username} 編輯，原因：「{reason}」",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
     "saveFile": "儲存檔案",
     "@saveFile": {
         "type": "String",
         "placeholders": {}
     },
-    "hasKnocked": "🚪 {user} 敲門了",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "noOtherDevicesFound": "未找到其他裝置",
-    "noUsersFoundWithQuery": "很遺憾，找不到與「{query}」相符的使用者。請檢查是否有打錯字。",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "dehydrate": "匯出會話並清除裝置",
-    "reopenChat": "重新開啟聊天室",
-    "yourGlobalUserIdIs": "您的全域使用者ID是： ",
-    "experimentalVideoCalls": "實驗性視訊通話",
-    "youAcceptedTheInvitation": "👍 您接受了邀請",
-    "storeSecurlyOnThisDevice": "在此裝置上安全存儲",
-    "countFiles": "{count} 個文件",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "screenSharingDetail": "您正在 FuffyChat 中分享您的螢幕",
-    "wrongPinEntered": "輸入的密碼錯誤！ {seconds} 秒後再試一次......",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "archiveRoomDescription": "聊天室將被移動到存檔中。其他使用者將能看到您已離開聊天室。",
-    "banUserDescription": "該使用者將被禁止進入聊天室，直到他們被解封之前都無法再次進入聊天室。",
-    "searchChatsRooms": "搜尋 #chats, @users...",
     "sendReadReceipts": "傳送已讀回條",
-    "formattedMessagesDescription": "使用 markdown 顯示豐富的訊息內容，如粗體文字。",
-    "verifyOtherDevice": "🔐 驗證其他裝置",
-    "youInvitedUser": "📩 您邀請了 {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "釘選到房間",
-    "youKicked": "👞 您踢出了 {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "users": "使用者",
-    "youRejectedTheInvitation": "您拒絕了邀請",
-    "youKickedAndBanned": "🙅 您踢出並封鎖了 {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "user": "使用者",
     "custom": "自訂",
-    "setColorTheme": "設定主題顏色：",
-    "makeAdminDescription": "一旦您讓這個使用者成為管理員，您可能無法撤銷此操作，因為他們將擁有與您相同的權限。",
-    "createGroupAndInviteUsers": "建立群組並邀請使用者",
-    "groupCanBeFoundViaSearch": "可以透過搜尋找到群組",
-    "pleaseEnterYourCurrentPassword": "請輸入您當前的密碼",
-    "createGroup": "建立群組",
     "shareLocation": "分享位置",
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
     },
-    "redactMessageDescription": "該訊息將對此對話中的所有參與者收回。這不能被反悔。",
-    "removeFromBundle": "從此套組中移除",
     "jump": "跳轉",
-    "commandHint_unignore": "取消無視已提供的 Matrix ID",
-    "commandHint_markasgroup": "標示為群組",
-    "commandHint_me": "描述自己",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_plain": "傳送未格式化的文字",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "以反應的形式傳送回覆",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
     "createNewSpace": "新建空間",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "chatPermissions": "聊天室權限",
-    "customEmojisAndStickersBody": "新增或分享可在任何聊天室中使用的自訂表情符號或貼圖。",
-    "errorObtainingLocation": "取得位置錯誤：{error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "hideRedactedMessages": "隱藏被刪除的訊息",
-    "hideInvalidOrUnknownMessageFormats": "隱藏無效或未知的訊息格式",
-    "messagesStyle": "訊息樣式：",
-    "shareInviteLink": "分享邀請網址",
-    "scanQrCode": "掃描 QR 碼",
-    "oneClientLoggedOut": "您的一個客戶端已登出",
     "addAccount": "新增帳號",
-    "editBundlesForAccount": "為此帳號編輯套組",
     "openInMaps": "在地圖中打開",
     "@openInMaps": {
         "type": "String",
@@ -1839,535 +476,42 @@
         "type": "String",
         "placeholders": {}
     },
-    "passwordRecoverySettings": "恢復密碼設定",
-    "redactedBy": "由 {username} 編輯",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceName": "空間名稱",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWait": "正在同步... 請稍候。",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messageInfo": "訊息資訊",
     "removeFromSpace": "從空間中移除",
     "emojis": "表情符號",
-    "placeCall": "發起通話",
-    "unsupportedAndroidVersion": "不支持的Android版本",
-    "videoCallsBetaWarning": "請注意，視訊通話目前處於測試階段。它們可能不會按預期工作，或者在所有平台上都不工作。",
-    "youJoinedTheChat": "您加入了聊天室",
-    "youBannedUser": "您封鎖了 {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "您已收回對 {user} 的邀請",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 您被 {user} 邀請",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "您解除封鎖了 {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "newSpace": "新空間",
-    "doNotShowAgain": "不再顯示",
-    "encryptThisChat": "加密此聊天室",
-    "sorryThatsNotPossible": "抱歉......這是不可能的",
     "invite": "邀請",
-    "removeDevicesDescription": "您將從這個裝置登出，並將不再能夠接收消息。",
-    "unbanUserDescription": "如果該使用者嘗試，他們將能夠再次進入聊天室。",
-    "kickUserDescription": "該使用者被踢出聊天室，但未被禁止。在公開聊天室中，該使用者可以隨時重新加入。",
     "pushNotificationsNotAvailable": "推送通知不可用",
-    "learnMore": "了解更多",
-    "nothingFound": "什麼都沒找到......",
-    "databaseMigrationBody": "請稍候。這可能需要一點時間。",
-    "pleaseChooseAStrongPassword": "請選擇一個強密碼",
-    "passwordIsWrong": "您輸入的密碼錯誤",
-    "publicChatAddresses": "公開聊天室地址",
-    "leaveEmptyToClearStatus": "留空以清除您的狀態。",
     "select": "選擇",
     "files": "文件",
-    "sendTypingNotificationsDescription": "聊天室中的其他參與者可以看到您正在輸入新訊息。",
-    "verifyOtherDeviceDescription": "當您驗證另一個裝置時，這些裝置可以交換密鑰，提升您的整體安全性。💪 當您開始驗證時，一個彈出視窗將在兩個裝置上的應用程式中出現。在那裡，您將看到一系列的表情符號或數字，您需要相互比較。在開始驗證之前最好有兩個裝置在手邊。🤳",
-    "acceptedKeyVerification": "{sender} 接受了密鑰驗證",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "completedKeyVerification": "{sender} 完成了密鑰驗證",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} 已準備好進行密鑰驗證",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "thereAreCountUsersBlocked": "目前有 {count} 名使用者被封鎖。",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "appLockDescription": "未使用時以密碼鎖定應用程式",
-    "globalChatId": "全球聊天室 ID",
-    "accessAndVisibility": "訪問權限和可見性",
-    "accessAndVisibilityDescription": "誰被允許加入此聊天室以及如何發現聊天室。",
     "calls": "通話",
-    "chatDescription": "聊天室描述",
-    "chatDescriptionHasBeenChanged": "聊天室描述已變更",
-    "tryAgain": "再試一次",
-    "setAsCanonicalAlias": "設為主要別名",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setChatDescription": "設定聊天室描述",
-    "groupName": "群組名稱",
-    "searchForUsers": "搜尋 @users...",
-    "inviteGroupChat": "📨 邀請群組聊天室",
     "knocking": "敲門",
-    "sessionLostBody": "您的會話已丟失。請將此錯誤報告給開發人員，網址為 {url}。錯誤訊息為：{error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "swipeRightToLeftToReply": "向右滑至左以回覆",
-    "hideRedactedMessagesBody": "如果有人收回一條訊息，該訊息將不再在聊天室中顯示。",
     "link": "網址",
-    "obtainingLocation": "正在取得位置…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "哎呀！設定推送通知時不幸發生錯誤。",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "移除您的頭像",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceIsPublic": "空間是公開的",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "reactedWith": "{sender} 以 {reaction} 回應",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "confirmEventUnpin": "您確定要永久取消釘選該事件嗎？",
-    "noOneCanJoin": "沒有人可以加入",
-    "storeInAndroidKeystore": "存儲在 Android KeyStore",
-    "storeInAppleKeyChain": "存儲在 Apple KeyChain",
-    "foregroundServiceRunning": "當前景服務正在運行時會顯示此通知。",
-    "screenSharingTitle": "螢幕分享",
-    "wasDirectChatDisplayName": "空的聊天室（原名稱為 {oldDisplayName} ）",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "disableEncryptionWarning": "出於安全原因，您不能在之前已加密的聊天室中停用加密。",
-    "fileIsTooBigForServer": "無法發送！該伺服器僅支援最大到 {max} 的附件。",
-    "fileHasBeenSavedAt": "文件已保存在 {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "跳至最後讀取的訊息",
-    "openLinkInBrowser": "在瀏覽器中開啟連結",
-    "reportErrorDescription": "😭 哦不。出了些問題。如果您願意，可以將此錯誤報告給開發者。",
     "readUpToHere": "讀到這裡",
     "report": "報告",
-    "pleaseEnterANumber": "請輸入大於 0 的數字",
-    "roomUpgradeDescription": "將使用新版本聊天室來重新建立聊天室。所有本聊天室的參與者都會收到通知，他們都需要換到新的聊天室裡。若您想知道有關新版本的更多資訊，請前往 https://spec.matrix.org/latest/rooms/",
-    "wrongRecoveryKey": "抱歉......這似乎不是正確的恢復密鑰。",
-    "passwordsDoNotMatch": "密碼不匹配",
-    "publicSpaces": "公共空間",
-    "initAppError": "初始化應用時發生錯誤",
-    "canceledKeyVerification": "{sender} 取消了密鑰驗證",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "{sender} 開始了密鑰驗證",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "收到的訊息",
-    "databaseMigrationTitle": "資料庫已最佳化",
-    "restoreSessionBody": "應用程式現在嘗試從備份中恢復您的會話。請將此錯誤報告給開發人員，網址為 {url}。錯誤訊息為：{error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "stickers": "貼圖",
-    "joinSpace": "加入空間",
-    "noMoreChatsFound": "沒有更多聊天室了...",
-    "commandHint_op": "設定給定使用者的權限等級（預設：50）",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "customEmojisAndStickers": "自訂表情符號和貼圖",
-    "locationPermissionDeniedNotice": "位置權限被拒絕。請授予它們以能夠分享您的位置。",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "以文字傳送",
-    "@sendAsText": {
-        "type": "String"
-    },
     "unverified": "尚未驗證",
     "time": "時間",
-    "chatCanBeDiscoveredViaSearchOnServer": "可以透過在 {server} 上的搜尋發現聊天室",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_sendraw": "傳送原始 json",
     "newPassword": "新密碼",
-    "createNewAddress": "建立新地址",
-    "searchIn": "在聊天室「{chat}」中搜尋......",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "searchMore": "搜尋更多......",
     "gallery": "畫廊",
-    "sendReadReceiptsDescription": "聊天室中的其他參與者可以看到您已讀取一條訊息。",
-    "formattedMessages": "格式化訊息",
-    "goToSpace": "前往空間：{space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "markAsUnread": "標示為未讀",
-    "noDatabaseEncryption": "此平台不支援資料庫加密",
-    "openGallery": "開啟畫廊",
     "markAsRead": "標示為已讀",
-    "reportUser": "舉報使用者",
-    "unsupportedAndroidVersionLong": "此功能需要較新的 Android 版本。請檢查更新或 Lineage OS 支持。",
-    "usersMustKnock": "使用者必須敲門",
     "knock": "敲門",
-    "whyIsThisMessageEncrypted": "為什麼這條訊息無法讀取？",
-    "noKeyForThisMessage": "如果訊息是在您登入此裝置之前傳送的，就可能會發生這種情況。\n\n也有可能是傳送者已經封鎖了您的裝置，或者網絡連接出了問題。\n\n如果您能在另一個會話中讀取該訊息，那麼您可以從中轉移訊息！前往設定 > 裝置，並確保您的裝置已相互驗證。當您下次打開房間且兩個會話都在前景時，密鑰將自動傳輸。\n\n不想在登出或切換裝置時丟失密鑰？請確保您已在設定中啟用了聊天室備份。",
-    "newSpaceDescription": "空間允許您整合您的聊天室並建立私人或公開社群。",
-    "invalidInput": "無效的輸入！",
-    "verifyOtherUser": "🔐 驗證其他使用者",
-    "verifyOtherUserDescription": "如果您驗證了另一個使用者，您可以確定您真正與誰通信。💪\n\n當您開始驗證時，您和另一個使用者將在應用程式中看到一個彈出視窗。在那裡，您將看到一系列的表情符號或數字，您需要相互比較。\n\n最好的方式是見面或開始視訊通話。👭",
-    "requestedKeyVerification": "{sender} 請求了密鑰驗證",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_ignore": "無視已提供的 Matrix ID",
     "unread": "未讀",
     "space": "空間",
-    "unreadChatsInApp": "{appname}：{unread} 未讀聊天室",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "adminLevel": "{level} - 管理員",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "userLevel": "{level} - 用戶",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - 管理員",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "doesNotSeemToBeAValidHomeserver": "似乎不是能匹配的歸屬伺服器。伺服器域名打錯了嗎？",
-    "noticeChatBackupDeviceVerification": "注意：當您將所有裝置連線到聊天備份時，它們會自動驗證。",
-    "sendCanceled": "傳送取消",
-    "changelog": "變更日誌",
-    "changeTheCanonicalRoomAlias": "變更公開聊天室的主要地址",
-    "sendImages": "傳送{count}張圖片",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loginWithMatrixId": "以Matrix-ID登入",
-    "inviteOtherUsers": "邀請其他用戶進入本聊天",
-    "sendRoomNotifications": "傳送一條 @room 群提醒",
-    "updateInstalled": "🎉已成功安裝{version}版本!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "oneOfYourDevicesIsNotVerified": "你的其中一個裝置尚未驗證",
-    "chatPermissionsDescription": "定義此聊天中某些操作需要哪個權限等級。 權限等級0、50和100通常代表使用者、版主和管理員，但任何分級都是可能的。",
-    "changeGeneralChatSettings": "變更一般聊天設定",
-    "manageAccount": "帳號管理",
-    "changeTheChatPermissions": "變更聊天室權限",
-    "changeTheVisibilityOfChatHistory": "變更過往聊天記錄可見度",
-    "sendingAttachment": "附件傳送中…",
     "opacity": "不透明度:",
-    "aboutHomeserver": "關於{homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "noChatsFoundHere": "還沒開始聊天嗎？點擊下方按鈕找個人聊聊吧⤵",
-    "changeTheDescriptionOfTheGroup": "變更聊天室說明",
-    "calculatingFileSize": "正在計算檔案大小…",
-    "setWallpaper": "設定背景樣式",
-    "noContactInformationProvided": "伺服器沒有提供任何有效的聯絡資訊",
-    "contactServerAdmin": "聯繫伺服器管理員",
-    "contactServerSecurity": "聯繫伺服器安管",
     "continueText": "繼續",
     "blur": "模糊:",
-    "synchronizingPleaseWaitCounter": " 同步中… ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "contentNotificationSettings": "內容通知設定",
-    "generalNotificationSettings": "常規通知設定",
-    "roomNotificationSettings": "聊天室通知設定",
-    "userSpecificNotificationSettings": "用戶特定通知設定",
-    "otherNotificationSettings": "其他通知設定",
-    "notificationRuleContainsUserName": "包含用户名稱",
-    "notificationRuleContainsUserNameDescription": "當訊息帶有用户名稱時通知用戶。",
-    "notificationRuleMaster": "靜音所有通知",
-    "notificationRuleMasterDescription": "覆蓋所有其他規則並禁止所有通知。",
-    "notificationRuleInviteForMe": "邀請我",
-    "notificationRuleSuppressNoticesDescription": "隱藏來自bot等的自動化消息。",
-    "notificationRuleSuppressNotices": "隱藏自動化消息",
-    "notificationRuleMemberEvent": "成員事件",
-    "notificationRuleMemberEventDescription": "隱藏成員事件的通知。",
-    "notificationRuleIsUserMention": "用户提及",
-    "notificationRuleInviteForMeDescription": "當用户被邀請到聊天室時，通知他們。",
-    "commandHint_roomupgrade": "升級此聊天室至指定版本",
-    "serverInformation": "伺服器資訊 ：",
     "name": "名稱",
     "website": "網站",
     "compress": "壓縮",
-    "newChatRequest": "📩 新的聊天邀請",
-    "enterNewChat": "進入新聊天室",
     "version": "版本",
-    "unableToJoinChat": "無法加入聊天室。對話可能以被其他方結束。",
-    "appWantsToUseForLogin": "使用「{server} 」伺服器登入",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "italicText": "斜體",
-    "boldText": "粗體",
     "strikeThrough": "刪除線",
-    "pleaseFillOut": "請填充",
-    "invalidUrl": "無效 url",
-    "appWantsToUseForLoginDescription": "你特此允許該應用程式和網站分享關於你的信息。",
     "open": "打開",
-    "waitingForServer": "等待伺服器中...",
     "previous": "上一個",
-    "otherPartyNotLoggedIn": "對方現未登入，未能接收訊息 !",
-    "supportPage": "幫助頁面",
-    "addLink": "插入連結",
-    "notificationRuleContainsDisplayName": "包含顯示名稱",
-    "notificationRuleRoomnotif": "聊天室通知",
-    "notificationRuleIsRoomMentionDescription": "當有聊天室提及時通知用户。",
-    "notificationRuleRoomOneToOneDescription": "在一對一聊天室中通知用户收到訊息。",
-    "notificationRuleServerAcl": "隱藏伺服器 ACL 事件",
-    "notificationRuleContainsDisplayNameDescription": "當訊息包含用户的顯示名稱時通知用户。",
-    "notificationRuleIsRoomMention": "聊天室提及",
-    "notificationRuleRoomnotifDescription": "當訊息包含 \"@room\" 時通知用户。",
-    "notificationRuleTombstone": "墓碑",
-    "notificationRuleCallDescription": "通知用户有來電。",
-    "notificationRuleEncryptedRoomOneToOne": "一對一加密聊天室",
-    "notificationRuleEncryptedRoomOneToOneDescription": "通知用户一對一加密聊天室的訊息。",
-    "notificationRuleRoomOneToOne": "一對一聊天室",
-    "notificationRuleMessage": "訊息",
-    "notificationRuleServerAclDescription": "隱藏伺服器 ACL 事件的通知。",
-    "notificationRuleMessageDescription": "通知用户一般訊息。",
     "notificationRuleEncrypted": "已加密",
-    "notificationRuleEncryptedDescription": "在已加密房間內通知用户訊息。",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "通知用户 Jitsi 小部件事件。",
-    "unknownPushRule": "未知推送規則 '{rule}'",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
     "more": "更多",
-    "deletePushRuleCanNotBeUndone": "刪除此通知設定的操作無法復原。",
-    "shareKeysWith": "與哪些設備共享金鑰…",
-    "shareKeysWithDescription": "選擇應該信任的裝置，並允許它們在加密聊天中讀取您的訊息？",
-    "allDevices": "所有裝置",
-    "crossVerifiedDevices": "經交叉驗證的裝置",
-    "crossVerifiedDevicesIfEnabled": "交叉驗證裝置（如啟用）",
-    "recordAVideo": "錄製影像",
-    "takeAPhoto": "拍攝照片",
-    "optionalMessage": "(可選）訊息...",
-    "notSupportedOnThisDevice": "此裝置不受支援",
-    "notificationRuleTombstoneDescription": "通知用户有關房間解散的訊息。",
-    "notificationRuleReaction": "心情回應",
-    "notificationRuleReactionDescription": "關閉心情回應通知。",
-    "notificationRuleRoomServerAcl": "聊天室伺服器 ACL",
-    "notificationRuleRoomServerAclDescription": "關閉聊天室伺服器存取控制清單 (ACL) 的通知。",
-    "notificationRuleSuppressEdits": "隱藏編輯",
-    "notificationRuleSuppressEditsDescription": "隱藏已編輯訊息通知。",
     "notificationRuleCall": "來電",
-    "verifiedDevicesOnly": "僅限已驗證的裝置",
     "approve": "核准",
-    "youHaveKnocked": "您已請求加入",
-    "pleaseWaitUntilInvited": "直到聊天室裡有人邀請您前，請等候。",
-    "notificationRuleIsUserMentionDescription": "被@時通知他們。",
-    "countInvited": "已邀請{count}位",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@countReplies": {
         "type": "int",
         "placeholders": {
@@ -2384,57 +528,14 @@
             }
         }
     },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
     },
     "@countVotes": {
         "type": "int",
         "placeholders": {
             "count": {
                 "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
             }
         }
     },
@@ -2455,26 +556,17 @@
     "accessibilityLabel": "協助工具",
     "addARoom": "新增聊天室",
     "addAStickerPackTooltip": "新增貼圖包",
-    "addAnswerOption": "新增答案選項",
     "addAnyway": "仍要新增",
     "addCaptionSpoilerHint": "新增說明文字…以 ||雙豎線|| 包住文字即可產生防雷效果",
     "addRoomToSpaceTooltip": "將聊天室加入此空間",
     "addRoomsToSpaceToSeeThemHere": "將聊天室加入此空間後即可在此查看。",
-    "addTag": "新增標籤",
     "addViewer": "新增觀看者",
     "addedToSpace": "已將 {name} 加入空間",
     "addedUser": "已新增 {userId}",
     "adjustMessageTextSizeTooltip": "調整訊息文字大小",
-    "advancedConfigs": "進階設定",
-    "advancedConfigurations": "進階設定",
     "allRoomsAlreadyJoined": "已加入所有聊天室",
-    "allowMultipleAnswers": "允許多個答案",
     "alwaysDarkTheme": "永遠使用深色主題",
     "alwaysLightTheme": "永遠使用淺色主題",
-    "answerOption": "答案選項",
-    "answersVisible": "答案可見",
-    "answersWillBeVisibleWhenPollHasEnded": "投票結束後即可查看答案",
-    "appDescription": "透過去中心化的 [matrix] 網路進行加密通訊，簡單易用，人人皆可使用。",
     "appLockAccountPasswordLabel": "帳號密碼",
     "appLockBiometricReason": "解鎖 BareChat",
     "appLockCheckPinError": "目前無法驗證您的 PIN。請再試一次，或點選下方的「忘記 PIN？」。",
@@ -2497,7 +589,6 @@
     "appLockWrongPin": "PIN 錯誤，請再試一次。",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "應用程式設定",
-    "appSubtitle": "安全的 [matrix] 通訊",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "應用程式版本",
     "appearanceLabel": "外觀",
@@ -2510,7 +601,6 @@
     "autoplayPlaysMediaWithoutTapping": "自動播放無需點選即可播放媒體內容。",
     "autoplayStatus": "自動播放：{status}",
     "back": "返回",
-    "backToMainChat": "返回主聊天室",
     "backgroundTintSubtitle": "背景色調",
     "backupActiveTooltip": "備份已啟用",
     "backupAppliesThisAccountNote": "備份僅適用於此帳號——其他帳號會保留各自的備份。",
@@ -2650,9 +740,7 @@
     "backupWordCount": "{count} 個單字",
     "backupWordsInKeyTooltip": "金鑰中的單字",
     "backupYourRecoveryKeyTitle": "您的復原金鑰",
-    "baseUrl": "基本 URL",
     "basedOnFluffyChat": "基於 FluffyChat",
-    "biometricsDescription": "透過生物辨識驗證，您可以用臉部或指紋解鎖應用程式，實際功能視您的裝置而定。",
     "bridgeNameBridgedAccount": "{bridge} 橋接帳號",
     "bridgedAccountAddAnywayMessage": "{userId} 看起來像是 {bridge} 橋接帳號，而非真人。仍要將其新增為限時動態觀看者嗎？",
     "bridgedAccountTitle": "橋接帳號",
@@ -2676,7 +764,6 @@
     "bugReportTitleFieldHint": "問題的簡短摘要",
     "bugReportTitleFieldLabel": "標題",
     "bugReportVersionAndPlatform": "應用程式版本 {version} · {platform}",
-    "buildDoesNotSupportFirebase": "此版本不支援 firebase 雲端訊息服務。",
     "calculatingEllipsis": "計算中…",
     "callScreenAcceptCall": "接聽",
     "callScreenCallDuration": "通話時間：{duration}",
@@ -2695,25 +782,19 @@
     "changeMedia": "變更媒體",
     "changeStickerSizeInSettings": "您可在「設定 → 聊天」中變更貼圖大小。",
     "changeWallpaper": "更換桌布",
-    "changedTheChatDescription": "{username} 變更了聊天室描述",
-    "changedTheChatName": "{username} 變更了聊天室名稱",
     "changesApplyImmediately": "變更會立即生效。",
     "changesApplyToActiveAccountOnly": "變更僅適用於目前使用中的帳號",
     "chatBackgroundColorSemanticsLabel": "聊天背景色 {hex}",
     "chatBackgroundColorTooltip": "聊天背景：#{hex}",
     "chatBackgroundTintExplanation": "聊天背景會為氣泡後方的訊息區域上色。",
     "chatBackgroundTitle": "聊天背景",
-    "chatListAddAccountsHint": "請至設定中新增帳號",
     "chatListAllCaughtUp": "已閱讀所有內容",
     "chatListAllMarkedAsRead": "已全部標示為已讀",
     "chatListArchivedBadge": "已封存",
     "chatListArchivedTooltip": "此聊天室已封存",
     "chatListBrowseRoomsMenuItem": "瀏覽聊天室",
-    "chatListClearFiltersTooltip": "清除篩選條件",
-    "chatListFavouritesPinnedHint": "最愛會釘選於頂端",
     "chatListFavouriteTooltip": "最愛",
     "chatListHideEmptyLabel": "隱藏空白項目",
-    "chatListHideEmptyTooltip": "隱藏無訊息的空白空間",
     "chatListInvitesAttentionHint": "邀請需要您的注意",
     "chatListInvitesWaitingTooltip": "等待您回覆的聊天室",
     "chatListJoinRoomButton": "加入聊天室",
@@ -2723,7 +804,6 @@
     "chatListLastSuccessfulSyncTooltip": "上次成功同步時間",
     "chatListLowPrioritySubtitle": "開啟「隱藏低優先度」時隱藏此聊天室",
     "chatListManualOrderLabel": "手動排序",
-    "chatListManualOrderTooltip": "拖曳聊天室以設定自訂順序",
     "chatListMarkedUnreadTooltip": "已標示為未讀",
     "chatListMentionedTooltip": "您被提及了",
     "chatListMentionsHighlightedHint": "提及訊息會以醒目提示顯示",
@@ -2764,13 +844,9 @@
     "chatListSyncNowMenuItem": "立即同步",
     "chatListTryDifferentSearchHint": "請嘗試其他搜尋字詞，或檢查您的篩選條件。",
     "chatListTypeNameHint": "輸入名稱或 Matrix ID 以搜尋",
-    "chatListUnreadFirstHint": "未讀優先",
-    "chatListUnreadMarkedBelowHint": "未讀聊天會標示於下方。",
     "chatListUnreadMessagesTooltip": "未讀訊息",
-    "chatListUnreadRoomsCountTooltip": "未讀聊天室數量",
     "chatListUseMatrixIdDirectly": "直接使用此 Matrix ID",
     "chatListYourConversationsTooltip": "您的對話",
-    "chatSearchedUntil": "聊天記錄已搜尋至 {time}",
     "chatViewAddAnswer": "新增答案",
     "chatViewAddAtLeast2Answers": "請至少新增 2 個答案選項",
     "chatViewAddToFavourites": "加入最愛",
@@ -2784,7 +860,6 @@
     "chatViewCannotBeUndone": "此操作無法復原。",
     "chatViewCharacterLimitReached": "已達字數上限",
     "chatViewCharsCount": "{count} 個字元",
-    "chatViewClearUnreadMarkTooltip": "清除未讀標記",
     "chatViewCmdAliasDesc": "建立指令別名",
     "chatViewCmdBanDesc": "封鎖使用者",
     "chatViewCmdForgetDesc": "離開並忘記此聊天室",
@@ -2807,9 +882,6 @@
     "chatViewCompactModeOff": "精簡模式已關閉",
     "chatViewCompactModeOn": "精簡模式已開啟",
     "chatViewCompactSpacingItem": "精簡訊息間距",
-    "chatViewCompressAndSend": "壓縮並傳送",
-    "chatViewCompressImagesBody": "您已選取 {count} 張圖片。壓縮可縮小檔案大小以加快上傳速度——裝置上的原始檔案不會受影響。",
-    "chatViewCompressImagesTitle": "要壓縮圖片嗎？",
     "chatViewConfigureRoomTooltip": "設定此聊天室",
     "chatViewContentJsonLabel": "內容（JSON 物件）",
     "chatViewContentMustBeJsonObject": "內容必須是 JSON 物件",
@@ -2829,7 +901,6 @@
     "chatViewCouldNotExportContact": "無法匯出此聯絡人",
     "chatViewCouldNotOpenJitsi": "無法開啟 Jitsi",
     "chatViewCreatePollTitle": "建立投票",
-    "chatViewCryptoNotE2ee": "非端對端加密",
     "chatViewCustomStateEventDesc": "進階／開發者功能。會向此聊天室傳送原始 Matrix 狀態事件——其他用戶端也會收到。此聊天室須具備足夠的權限等級。",
     "chatViewCustomStateEventSent": "自訂狀態事件已傳送",
     "chatViewCustomStateEventTooltip": "進階：向此聊天室傳送自訂 Matrix 狀態事件",
@@ -2848,13 +919,11 @@
     "chatViewEditingCaption": "編輯說明文字中",
     "chatViewEditingLabel": "編輯中",
     "chatViewEmptyRoomShapeGroup": "此聊天室有 {count, plural, =1{1 位成員} other{{count} 位成員}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· 按 Enter 傳送",
     "chatViewEventCopied": "事件已複製",
     "chatViewEventIdCopied": "事件 ID 已複製",
     "chatViewEventTypeLabel": "事件類型",
     "chatViewEventTypeRequired": "須填寫事件類型",
-    "chatViewExitSelectionTooltip": "退出選取模式（Esc）",
     "chatViewExpandHeaderTooltip": "展開標題列（Ctrl+H）",
     "chatViewExportChatHint": "Ctrl+Shift+E 匯出聊天記錄",
     "chatViewExportChatItem": "匯出聊天記錄",
@@ -2877,12 +946,9 @@
     "chatViewInviteSomeoneToJoin": "邀請他人加入",
     "chatViewInvitedUser": "已邀請 {user}",
     "chatViewJoinedRoom": "已加入 {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "加入中…",
     "chatViewJumpFirstMessageOfDayTooltip": "點選以跳至 {day} 的第一則訊息",
     "chatViewJumpFirstMessageTodayTooltip": "點選以跳至今日第一則訊息 · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "跳至第一則未讀 · Ctrl+Shift+G 下一則未讀 · Ctrl+Alt+Shift+G 上一則未讀",
-    "chatViewJumpFirstUnreadTooltip": "跳至第一則未讀（Ctrl+G）",
-    "chatViewJumpMostActiveRoomTooltip": "跳至最近活躍的聊天室 · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "跳至最新訊息（Ctrl+End）",
     "chatViewKickUserTitle": "踢出使用者",
     "chatViewKickedUser": "已踢出 {user}",
@@ -2904,23 +970,16 @@
     "chatViewLabelLiveLocation": "即時位置",
     "chatViewLabelStopSharing": "停止分享",
     "chatViewLabelUploadFailed": "上傳失敗",
-    "chatViewLastActivityDays": "最後活動 · {count, plural, =1{1 天} other{{count} 天}}前",
-    "chatViewLastActivityHours": "最後活動 · {count, plural, =1{1 小時} other{{count} 小時}}前",
-    "chatViewLastActivityJustNow": "最後活動時間為剛剛",
-    "chatViewLastActivityMinutes": "最後活動 · {count, plural, =1{1 分鐘} other{{count} 分鐘}}前",
     "chatViewLatitudeLabel": "緯度",
     "chatViewLeaveRoomTitle": "離開聊天室",
-    "chatViewLeftRoomLabel": "已離開聊天室",
     "chatViewLeftRoomRejoinToSendMessages": "您已離開此聊天室——請重新加入以傳送訊息",
     "chatViewLeftRoomRejoinToSendTooltip": "您已離開此聊天室——請重新加入以傳送",
-    "chatViewLeftRoomTooltip": "您已離開此聊天室",
     "chatViewLiveLocationDisclosure": "此操作會以一般訊息形式，在此聊天室中反覆分享您的精確座標——此處所有人皆可看見，並儲存於 Homeserver 上——直到您停止分享或時間結束為止。日後開啟已分享的位置時，系統會將座標傳送至 OpenStreetMap（第三方服務）以顯示地圖。",
     "chatViewLoadEarlier": "載入較早內容",
     "chatViewLoadMoreHistoryTooltip": "載入更多歷史紀錄",
     "chatViewLoadingEarlier": "載入較早內容中…",
     "chatViewLongitudeLabel": "經度",
     "chatViewManage": "管理",
-    "chatViewManuallyMarkedUnreadTooltip": "已手動標示為未讀 · 點選以清除",
     "chatViewMarkAllReadTooltip": "全部標示為已讀",
     "chatViewMarkUnreadCtrlItem": "標示為未讀（Ctrl+Alt+M）",
     "chatViewMarkedAsRead": "已標示為已讀",
@@ -2940,8 +999,6 @@
     "chatViewMentionsOnlyItem": "僅提及",
     "chatViewMentionsOnlyOff": "僅提及：關閉",
     "chatViewMentionsOnlyOn": "僅提及：開啟",
-    "chatViewMentionsSearchLabel": "{count} 則提及 — 搜尋提及您的訊息",
-    "chatViewMentionsSearchTooltip": "搜尋提及您的訊息",
     "chatViewMessageBeingSentTooltip": "您的訊息正在傳送中",
     "chatViewMessageCopied": "訊息已複製",
     "chatViewMessageLengthTooltip": "訊息長度",
@@ -2949,25 +1006,16 @@
     "chatViewMessageSent": "訊息已傳送",
     "chatViewMessageVeryLong": "訊息過長",
     "chatViewMessageWillSend": "訊息將於 {time} 傳送",
-    "chatViewMessagesInRoom": "{count, plural, =1{此聊天室有 1 則訊息} other{此聊天室有 {count} 則訊息}}",
     "chatViewMessagesLoadAutomatically": "捲動時訊息會自動載入",
-    "chatViewMessagesTodayHint": "{count, plural, =1{今日有 1 則訊息} other{今日有 {count} 則訊息}} · 輸入訊息，或以 / 使用指令",
-    "chatViewMessagesYesterday": "{count, plural, =1{昨日有 1 則訊息} other{昨日有 {count} 則訊息}}",
     "chatViewMostActivePrefix": "最活躍：{parts}",
-    "chatViewMostReactionsOn": "· 最多集中於 {who}（{count}）",
     "chatViewMsgsCount": "· {count, plural, =1{1 則訊息} other{{count} 則訊息}}",
     "chatViewMuteItem": "靜音（Ctrl+Shift+M）",
     "chatViewMuteRoomTooltip": "將此聊天室靜音",
-    "chatViewMutedLabel": "已靜音 — 點選以取消靜音",
-    "chatViewMutedTooltip": "已靜音 · 點選以取消靜音（Ctrl+Shift+M）",
     "chatViewNewBadge": "新",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 則新訊息} other{{count} 則新訊息}}",
-    "chatViewNewerRoomHint": "{name} 有較新的活動 · 點選以跳至 · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "最新（Ctrl+End）",
     "chatViewNewestTooltipBase": "回到最新 · 跳至最新（Ctrl+End） · 聊天室：{room}",
     "chatViewNewestTooltipSuffix": " · 最新：{sender}",
     "chatViewNextMatchTooltip": "下一項相符",
-    "chatViewNextUnreadTooltip": "下一則未讀（Ctrl+Shift+G）",
     "chatViewNickSet": "暱稱已設定為 {nick}",
     "chatViewNoAliasesDefined": "尚未定義任何別名。用法：/alias 名稱 指令",
     "chatViewNoMatches": "沒有相符項目",
@@ -2986,8 +1034,6 @@
     "chatViewOpenedNewestRoom": "已開啟最新聊天室：{name}",
     "chatViewOpenedPrivateChat": "已開啟私訊",
     "chatViewOpeningContactCard": "正在開啟聯絡人卡片以匯入…",
-    "chatViewOpeningMarksReadTooltip": "開啟此聊天會將其標示為已讀（{count} 則未讀）",
-    "chatViewOrTryRoomDirectory": "或嘗試瀏覽聊天室目錄",
     "chatViewPeopleInRoomTooltip": "此聊天室中的人",
     "chatViewPermalinkCopied": "永久連結已複製",
     "chatViewPhotosCount": "{count, plural, =1{1 張照片} other{{count} 張照片}}",
@@ -2997,22 +1043,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 則已釘選訊息} other{{count} 則已釘選訊息}}",
     "chatViewPinnedMessagesTitle": "已釘選的訊息",
     "chatViewPreviousMatchTooltip": "上一項相符",
-    "chatViewPrivateChatTooltip": "私訊",
     "chatViewProfileItem": "個人檔案",
     "chatViewQuestionLabel": "問題",
     "chatViewQuestionRequired": "須填寫問題",
     "chatViewQuoteSelectedTooltip": "引用選取內容",
     "chatViewQuoteSet": "已設定引用",
     "chatViewReactionsCount": "{count, plural, =1{1 個反應} other{{count} 個反應}}",
-    "chatViewReactionsLabel": "{summary} — 點選以跳至反應最多的訊息",
-    "chatViewReactionsTooltip": "已載入時間軸中的反應 · 點選以跳至反應最多的訊息",
     "chatViewReadReceiptsOff": "已讀回條：關閉",
     "chatViewReadReceiptsOn": "已讀回條：開啟",
     "chatViewReadUpToHereLabel": "您已閱讀至此 — 跳至第一則未讀",
     "chatViewReadUpToHereTooltip": "您已閱讀至此",
     "chatViewRecordingStatus": "錄音中 · {label} · 放開麥克風即可傳送",
     "chatViewRecordingVoiceMessageTooltip": "正在錄製語音訊息",
-    "chatViewRefreshMessagesTooltip": "重新整理訊息（Ctrl+R）",
     "chatViewRejoinRoomTooltip": "重新加入聊天室",
     "chatViewRejoinedRoom": "已重新加入聊天室",
     "chatViewRejoiningRoomEllipsis": "重新加入聊天室中…",
@@ -3039,7 +1081,6 @@
     "chatViewRoomPrefixed": "聊天室：{name}",
     "chatViewRoomRenamed": "聊天室已重新命名",
     "chatViewRoomSettingsLabel": "聊天室設定：{name}",
-    "chatViewRoomSettingsTooltip": "前往聊天室設定\n聊天室 ID：{roomId}",
     "chatViewRoomTopicLabel": "聊天室主題：{topic} — 點選以檢視完整主題",
     "chatViewRoomUnmuted": "聊天室已取消靜音",
     "chatViewSaveToContacts": "儲存至聯絡人",
@@ -3048,7 +1089,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 則訊息已排程稍後傳送} other{{count} 則訊息已排程稍後傳送}}",
     "chatViewScheduledMessagesTitle": "排程訊息",
     "chatViewScrollDownForNewer": "向下捲動以查看較新訊息",
-    "chatViewScrollNewLoaded": "● {count} 則新訊息 · 已載入 {total} 則",
     "chatViewScrollNewOnly": "● 新",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "搜尋已清除",
@@ -3058,7 +1098,6 @@
     "chatViewSearchMessagesTooltip2": "搜尋訊息",
     "chatViewSearchResultBadge": "搜尋結果",
     "chatViewSearchThisChatTooltip": "搜尋此聊天",
-    "chatViewSearchingLabel": "搜尋中",
     "chatViewSearchingLoadedCount": "正在搜尋已載入的 {count} 則訊息。",
     "chatViewSearchingMatchOf": "正在搜尋第 {index}／共 {total} 項相符結果",
     "chatViewSelectMessagesTooltip": "選取訊息",
@@ -3068,7 +1107,6 @@
     "chatViewSendLaterPickTime": "稍後傳送 — 選擇時間",
     "chatViewSendMessageTooltip": "傳送訊息",
     "chatViewSendMessagesTo": "{count, plural, =1{要傳送 1 則訊息給「{name}」嗎？} other{要傳送 {count} 則訊息給「{name}」嗎？}}",
-    "chatViewSendOriginal": "傳送原始檔案",
     "chatViewSendingDisabledOffline": "已停用傳送 · 離線中",
     "chatViewSendingEllipsis": "傳送中…",
     "chatViewSendsAt": "將於 {time} 傳送",
@@ -3104,7 +1142,6 @@
     "chatViewShortcutPreviousMention": "上一則提及您的訊息",
     "chatViewShortcutPreviousUnread": "上一則未讀",
     "chatViewShortcutRejoinLeftRoom": "重新加入已離開的聊天室",
-    "chatViewShortcutReloadMessages": "重新載入訊息",
     "chatViewShortcutReplyNewest": "回覆最新訊息",
     "chatViewShortcutSearchChat": "搜尋此聊天",
     "chatViewShortcutSelectAll": "選取所有訊息",
@@ -3120,8 +1157,6 @@
     "chatViewShowUnencryptedWarningItem": "顯示未加密警告",
     "chatViewSlashCommandsHint": "斜線指令：/me、/msg、/topic、/help…",
     "chatViewSlashCommandsTitle": "斜線指令",
-    "chatViewSomeone": "某人",
-    "chatViewSpaceChatTooltip": "此為空間自身的聊天，並非成員聊天室",
     "chatViewSpacesTooltip": "空間",
     "chatViewStartGroupVideoCallTitle": "要開始群組視訊通話嗎？",
     "chatViewStartVideoCallMessage": "要與聊天室成員開始視訊通話嗎？",
@@ -3133,18 +1168,14 @@
     "chatViewSyncedJustNow": "剛剛已同步",
     "chatViewTapToSelectHint": "點選訊息以選取，並使用工具列進行操作。",
     "chatViewTapToViewFullTopic": "點選以檢視完整主題",
-    "chatViewTimeSinceNewestTooltip": "自最新訊息以來經過的時間",
     "chatViewTimestampsAlwaysShown": "一律顯示時間戳記",
     "chatViewTimestampsHiddenUntilTapped": "時間戳記於點選前隱藏",
     "chatViewTombstoneFallback": "此聊天室已由新聊天室取代。",
     "chatViewTombstoneTooltip": "此聊天室已升級至新版本",
-    "chatViewTopSendersLabel": "{summary} — 點選以跳至最活躍傳送者的最新訊息",
-    "chatViewTopSendersTooltip": "已載入訊息中最活躍的傳送者 · 點選（或 Ctrl+Shift+Y）以跳至最活躍傳送者的最新訊息",
     "chatViewTopicCopied": "主題已複製",
     "chatViewTopicUpdated": "主題已更新",
     "chatViewTryFewerWords": "請嘗試使用較少或不同的字詞。",
     "chatViewTypeMessageBelowHint": "於下方輸入訊息 · Ctrl+F 進行搜尋",
-    "chatViewTypeMessageOrCommandHint": "輸入訊息，或以 / 使用指令",
     "chatViewTypeMessageTooltip": "輸入訊息",
     "chatViewTypingEllipsis": "輸入中…",
     "chatViewTypingIndicator": "{names} 正在輸入",
@@ -3160,8 +1191,6 @@
     "chatViewUnmuteItem": "取消靜音",
     "chatViewUnpinned": "已取消釘選",
     "chatViewUnreadCountSuffix": " · {count} 則未讀",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 則未讀訊息} other{{count} 則未讀訊息}} --",
-    "chatViewUnreadFlagCleared": "未讀標記已清除",
     "chatViewUnreadMatchesHint": "共 {total} 項相符結果中有 {unread} 項為未讀 · 第一則未讀：Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "下方有未讀訊息",
     "chatViewUnsupportedMessageType": "不支援的訊息類型",
@@ -3175,13 +1204,11 @@
     "chatViewViewPinnedMessagesTooltip": "檢視已釘選的訊息（Ctrl+Shift+P）",
     "chatViewViewSourceAction": "檢視原始碼",
     "chatViewVoiceNotSupported": "此平台不支援語音錄製",
-    "cameraNotSupportedOnThisPlatform": "此平台不支援相機",
     "cameraCaptureFailed": "無法開啟相機",
     "chatViewVoicesCount": "{count, plural, =1{1 則語音} other{{count} 則語音}}",
     "chatWallpaperTitle": "聊天桌布",
     "chatViewTranslateFailedMessage": "無法翻譯此訊息",
     "chatListMarkAllReadPartialFailure": "已在本機標示為已讀，但有 {count} 個聊天室無法在伺服器上更新——可能會再次顯示為未讀",
-    "checkList": "檢查清單",
     "checkingEllipsis": "檢查中…",
     "choosePhoto": "選擇相片",
     "chooseVideo": "選擇影片",
@@ -3199,7 +1226,6 @@
     "clearSavedStickersTooltip": "清除已儲存的貼圖",
     "clearSearch": "清除搜尋",
     "clearedMediaCache": "已清除 {size} 的快取媒體。",
-    "clientWellKnownInformation": "Client-Well-Known 資訊：",
     "colorAmber": "琥珀色",
     "colorBlue": "藍色",
     "colorCyan": "青色",
@@ -3210,28 +1236,17 @@
     "colorPurple": "紫色",
     "colorRed": "紅色",
     "colorTeal": "藍綠色",
-    "commandHint_logout": "登出您目前的裝置",
-    "commandHint_logoutall": "登出所有使用中的裝置",
     "compactModeLabel": "精簡模式",
-    "couldNotBeSent": "無法傳送",
     "couldNotPrepareStoryRoom": "無法準備您的限時動態聊天室",
     "couldNotReadSelectedFile": "無法讀取選取的檔案",
-    "countChats": "{chats} 個聊天",
     "countReplies": "{count, plural, =1{一則回覆} other{{count} 則回覆}}",
-    "countUnverifiedDevices": "此聊天中有 {count} 部未驗證的裝置。",
     "countVotes": "{count, plural, =1{一票} other{{count} 票}}",
-    "createNewAccount": "建立新帳號",
-    "createNewChat": "建立新聊天",
     "createNewRoomInSpaceTooltip": "在此空間中建立新聊天室",
-    "createNewTag": "建立新標籤",
-    "createSticker": "建立貼圖或表情符號",
     "createSubSpaceTooltip": "建立子空間",
     "crop": "裁切",
     "customImageSet": "已設定自訂圖片",
-    "customReaction": "自訂反應",
     "darkModeUsesLessLightExplanation": "深色模式使用較少光線並節省電力。",
     "decline": "拒絕",
-    "declineInvitation": "拒絕邀請",
     "decryptedAttachmentsOnThisDevice": "此裝置上有 {size} 已解密的附件",
     "deleteFromPack": "從貼圖包中刪除",
     "deletePackMessage": "此操作會從此裝置移除「{name}」及其貼圖。",
@@ -3240,7 +1255,6 @@
     "deleteThisEmojiMessage": "此操作會為聊天室中的所有人從貼圖包中移除它，日後同步時也不會再出現。",
     "deleteThisEmojiTitle": "要刪除此表情符號嗎？",
     "desktopSettings": "桌面版設定",
-    "deviceIdentityKey": "裝置身分金鑰",
     "devicesAcceptVerificationLabel": "接受驗證",
     "devicesAccessTokenCopiedMessage": "存取權杖已複製",
     "devicesAccessTokenUnavailable": "存取權杖無法使用",
@@ -3385,11 +1399,7 @@
     "devicesWhyVerifyTitle": "為何需要驗證？",
     "devicesYourAccessTokenTitle": "您的存取權杖",
     "disableAppLock": "停用應用程式鎖定",
-    "disableAppLockAreYouSure": "您確定要停用應用程式鎖定嗎？",
-    "disableBiometrics": "停用生物辨識驗證",
-    "discardEdits": "您有未儲存的變更，要捨棄您的編輯內容嗎？",
     "discardEditsAndSendOriginal": "捨棄編輯並傳送原始內容",
-    "displayNavigationRail": "於行動裝置上顯示導覽列",
     "done": "完成",
     "downloadHistoryEmptyExplanation": "您從聊天中儲存的檔案（圖片、影片、文件）會顯示於此，方便您日後尋找並重新開啟。",
     "downloadingUsesYourDataConnection": "下載會使用您的行動數據連線。",
@@ -3398,12 +1408,9 @@
     "editImage": "編輯圖片",
     "edited": "（已編輯）",
     "emojiDeletedFromPack": "表情符號已從貼圖包中刪除",
-    "enableBiometrics": "啟用生物辨識驗證",
     "enableStoriesInSettingsToPost": "請於設定中啟用限時動態以發佈。",
     "encryptedMessage": "加密訊息",
     "encrypting": "加密中",
-    "endPoll": "結束投票",
-    "eraser": "橡皮擦",
     "errorWithMessage": "錯誤：{error}",
     "excludeAll": "全部排除",
     "excludeBridgedAccountTooltip": "排除橋接帳號",
@@ -3420,7 +1427,6 @@
     "failedToPostStory": "發佈限時動態失敗",
     "failedToRemoveViewer": "移除觀看者失敗",
     "failedToSetWallpaper": "設定桌布失敗：{error}",
-    "federationBaseUrl": "聯盟基本 URL",
     "fileNoLongerExistsAtSavedLocation": "檔案已不存在於儲存位置",
     "filterBlackAndWhite": "黑白",
     "filterBright": "明亮",
@@ -3434,11 +1440,7 @@
     "fontSizeAffectsReadability": "字型大小會影響小螢幕上的可讀性。",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "字型大小預覽會顯示訊息內容。",
-    "forwardCountMessages": "要轉傳{count, plural, =1{一則訊息} other{{count} 則訊息}}嗎？",
-    "generatingThumbnail": "產生縮圖中",
-    "hideRoomsInSpaces": "隱藏位於空間中的聊天室",
     "highlightColorTooltip": "醒目提示顏色",
-    "identityServer": "身分伺服器：",
     "imagePreviewCopyUrl": "複製網址",
     "imagePreviewFailedToLoad": "載入圖片失敗",
     "imagePreviewFailedToSave": "儲存圖片失敗：{error}",
@@ -3461,8 +1463,6 @@
     "importedPackCount": "已匯入的貼圖包（{count}）",
     "importedStickersIntoPack": "已將 {count} 張貼圖匯入「{packName}」",
     "importingStickerPackEllipsis": "匯入貼圖包中…",
-    "interactiveVerification": "互動式驗證",
-    "interactiveVerificationDescription": "若您與對方彼此相鄰，或透過安全管道通訊，即可透過比對安全碼或表情符號一次驗證所有裝置。",
     "join": "加入",
     "joinAllTooltip": "全部加入",
     "joinFailedMessage": "加入失敗：{error} — 此聊天室可能僅限空間成員加入。",
@@ -3470,7 +1470,6 @@
     "joined": "已加入",
     "joinedSomeRoomsFailedMessage": "已加入 {total} 個聊天室中的 {joined} 個——部分加入失敗",
     "joiningRoomsProgress": "正在加入 {count} 個聊天室…",
-    "knownSince": "認識起始日期：{date}",
     "lessMotionInUI": "介面動態效果減少",
     "loadImagesAutomaticallyTooltip": "自動載入圖片",
     "loadThemeFromJsonTooltip": "從 .json 檔案載入主題",
@@ -3482,10 +1481,7 @@
     "loginAlreadyHaveAccount": "已有帳號？登入",
     "loginAppBarTitle": "BareChat 登入",
     "loginAppTooltip": "BareChat — 一款 Matrix 聊天應用程式",
-    "loginAskServerAdmin": "忘記密碼？請詢問您的伺服器管理員。",
-    "loginCapsLockWarning": "登入前請確認 Caps Lock 已關閉。",
     "loginCheckEmailForResetLink": "請查看您的電子郵件以取得重設連結，然後返回此處。",
-    "loginCheckInboxResetLink": "若您以電子郵件註冊，請查看收件匣中的重設連結。",
     "loginCheckInboxVerifyLink": "請查看您的收件匣並點選驗證連結，然後點選「註冊」。",
     "loginChooseASessionFile": "選擇工作階段檔案",
     "loginChooseSessionFile": "選擇工作階段檔案",
@@ -3493,7 +1489,6 @@
     "loginCountryExampleHint": "TW",
     "loginCountryLabel": "國家／地區",
     "loginCreateAccountButton": "建立帳號",
-    "loginDataStaysOnHomeserver": "您的資料保留於您的 Homeserver 上。",
     "loginDeviceIdOptionalLabel": "裝置 ID（選填）",
     "loginDismissErrorTooltip": "關閉錯誤訊息",
     "loginDisplayNameHint": "例如：王小明",
@@ -3516,13 +1511,9 @@
     "loginForgotPasswordTitle": "忘記密碼？",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Homeserver",
-    "loginHomeserverHostsAccount": "您的 Homeserver 託管您的帳號——這是您的 Matrix 伺服器。",
     "loginImportButton": "匯入",
     "loginImportSessionFile": "匯入工作階段檔案",
-    "loginKeepSessionTooltip": "在此裝置上保留您的工作階段",
     "loginMatrixIdHint": "@user:server",
-    "loginMatrixIdTooltip": "您的 Matrix ID，例如 @alice:server",
-    "loginNewToMatrix": "初次使用 Matrix？請先於您的 Homeserver 上註冊。",
     "loginNoAccountRegister": "尚無帳號？註冊",
     "loginNoLocalStoragePath": "無可用的本機儲存路徑",
     "loginOpenInBrowser": "於瀏覽器中開啟",
@@ -3532,16 +1523,12 @@
     "loginPasswordResetHelpTooltip": "密碼重設說明",
     "loginPasswordResetSuccess": "密碼已重設，請使用新密碼登入。",
     "loginPasswordSentTooltip": "您的密碼僅會傳送至您的 Homeserver",
-    "loginPasswordStaysDevice": "您的密碼會保留於此裝置——建議使用密碼管理工具以求方便。",
     "loginPasswordsDontMatch": "兩次密碼不一致",
     "loginPhoneNumberLabel": "電話號碼",
     "loginPhoneSignupLabel": "以電話號碼註冊，而非使用者名稱",
-    "loginPressEnterToSignIn": "按 Enter 登入。",
     "loginRegisterUnsupportedStage": "此 Homeserver 註冊所需的資訊超出目前 BareChat 支援的範圍。",
-    "loginRegistrationMayBeDisabled": "部分 Homeserver 可能已停用註冊功能。",
     "loginRegistrationTokenLabel": "註冊權杖（若您的伺服器要求）",
     "loginRegistrationTokenRequired": "此 Homeserver 要求註冊權杖——請於上方輸入後再試一次。",
-    "loginRememberLastServer": "我們會記住您上次使用的伺服器",
     "loginRequestSmsCodeAboveRetry": "請於上方要求簡訊驗證碼並再試一次。",
     "loginRequestSmsCodeFirst": "請先要求並輸入簡訊驗證碼",
     "loginResendCode": "重新傳送驗證碼",
@@ -3549,13 +1536,10 @@
     "loginRestoreSessionTooltip": "還原從其他裝置匯出的工作階段",
     "loginSendResetEmail": "傳送重設電子郵件",
     "loginSendVerificationCode": "傳送驗證碼",
-    "loginServerAddressHint": "伺服器地址通常為網域，例如 matrix.org。",
     "loginServerAddressTooltip": "您的 Matrix 伺服器地址",
     "loginServerErrorHint": "請再次確認伺服器地址與您的密碼，連線問題通常為暫時性。",
-    "loginServerLabel": "伺服器",
     "loginServerNeedsScheme": "這看起來像原始地址，而非伺服器名稱。請新增 http:// 或 https:// 以說明您指的是哪一種——BareChat 不會自行猜測，因為猜錯可能導致在不安全的情況下靜默連線。",
     "loginSessionTokenAvailableHint": "若您的 Homeserver 支援，您也可以使用工作階段權杖登入。",
-    "loginSessionTokenStored": "登入時會在此裝置上儲存工作階段權杖。",
     "loginSetNewPassword": "設定新密碼",
     "loginSignInAccountTooltip": "登入您的帳號",
     "loginSignInToBareChat": "登入 BareChat",
@@ -3563,13 +1547,8 @@
     "loginSignInWithSsoHost": "使用 SSO 登入（{host}）",
     "loginSignInWithSsoTooltip": "使用 SSO 登入",
     "loginSsoOpensInBrowser": "SSO 會於您的瀏覽器中開啟以進行驗證。",
-    "loginStaySignedIn": "保持登入",
-    "loginStaySignedInKeepsSession": "保持登入可保留您的工作階段，避免需要重新登入。",
-    "loginTagline": "適用於任何 Matrix 帳號，安全登入。",
-    "loginTapServerToFill": "點選伺服器即可自動填入。",
     "loginUserIdLabel": "使用者 ID",
     "loginUsernameFieldLabel": "使用者名稱",
-    "loginUsernameIsMatrixId": "您的使用者名稱即為您的 Matrix ID。",
     "loginUsernameNoSpaces": "使用者名稱不可包含空格",
     "loginVerificationCodeLabel": "驗證碼",
     "loginVerificationNotCompleted": "驗證尚未完成。",
@@ -3577,16 +1556,13 @@
     "loginVerifyEmailAboveRetry": "請於上方輸入並驗證您的電子郵件，然後再試一次。",
     "loginVerifyEmailButton": "驗證電子郵件",
     "loginVerifyingServer": "驗證伺服器中…",
-    "loginWelcomeTooltip": "歡迎使用 BareChat",
     "logs": "紀錄檔",
     "longPressSavedToRemove": "長按已儲存的貼圖以移除它",
-    "longPressToRecordVoiceMessage": "長按以錄製語音訊息。",
     "makeAdmin": "設為管理員",
     "makeModerator": "設為版主",
     "manageImportedPacksTooltip": "管理已匯入的貼圖包",
     "manageStickerPacksTitle": "管理貼圖包",
     "markAsSuggestedTooltip": "標示為建議",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "媒體與顯示",
     "mediaCache": "媒體快取",
     "mediaCacheKeptUnder400MB": "自動維持在 400 MB 以下——最久未開啟的附件會優先移除。",
@@ -3648,27 +1624,17 @@
     "memberListUnignore": "取消忽略",
     "memberListUserIdCopied": "使用者 ID 已複製",
     "memberListVerifyDevices": "驗證裝置",
-    "messageCanOnlyBeReadByUser": "您的訊息為端對端加密，僅此使用者可讀取：",
-    "messageCanOnlyBeReadByUsers": "您的訊息為端對端加密，僅這些使用者可讀取：",
     "messageFontSize": "訊息字型大小",
     "messageFontSizeInPixelsTooltip": "訊息字型大小（像素）",
-    "messageNotDecryptable": "訊息無法解密",
     "messagePreviewLines": "訊息預覽行數",
     "mirror": "鏡像",
-    "moreEvents": "更多事件",
     "mute": "靜音",
     "nameThisStickerPack": "為此貼圖包命名",
-    "newPassphrase": "新密語",
-    "newPassphraseDescription": "BareChat 使用端對端加密。為避免遺失您的訊息，請選擇一組強密語以保護您的加密身分及加密訊息備份。",
-    "newStickerPack": "新增貼圖包",
     "newStory": "新增限時動態",
     "noAppAvailableToOpenFile": "沒有可用於開啟此檔案的應用程式",
-    "noCurve25519KeyFound": "找不到 curve25519 金鑰",
     "noImportableFilesFound": "找不到可匯入的檔案",
     "noImportedPacksYet": "尚無已匯入的貼圖包。",
-    "noKeysTransmitted": "沒有金鑰被傳送，請再試一次。",
     "noMessagesYet": "尚無訊息",
-    "noMoreResultsFound": "找不到更多結果",
     "noOneCanSeeYourStoryYet": "目前尚無人可查看您的限時動態，請於下方新增觀看者。",
     "noOtherRoomsAvailableToAdd": "沒有其他聊天室可供新增",
     "noProviderSelectedAutoPicked": "未選擇——下次登入時將自動選取",
@@ -3677,7 +1643,6 @@
     "noStickersFound": "找不到貼圖",
     "noStickersYetHint": "尚無貼圖——請匯入貼圖包或使用表情符號選擇器。",
     "noUnifiedPushProviderFound": "此裝置上找不到 UnifiedPush 服務商（例如 ntfy、Gotify）。",
-    "noUserKeyFound": "找不到使用者金鑰",
     "noWallpaperUsingBackgroundTint": "無桌布——正使用上方的背景色調",
     "notAValidThemeFile": "非有效的 BareChat 主題檔案：{message}",
     "notJoined": "未加入",
@@ -3702,11 +1667,6 @@
     "packNameLabel": "貼圖包名稱",
     "packsHave1To20Stickers": "每個貼圖包含 1 至 20 張貼圖。",
     "packsHaveUpTo20Stickers": "每個貼圖包最多含 20 張貼圖。",
-    "passphraseLengthRequirement": "長度至少 12 個字元。",
-    "passphraseNumberRequirement": "包含一個數字。",
-    "passphraseSpecialCharactersRequirement": "包含特殊字元。",
-    "passphraseUpperAndLowerCaseRequirement": "包含大小寫字母。",
-    "passphrasesMatch": "密語相符",
     "pause": "暫停",
     "personalizeHowBareChatLooks": "自訂 BareChat 的外觀。",
     "personalizeYourLook": "自訂您的外觀",
@@ -3714,18 +1674,12 @@
     "platformSettingsTooltip": "平台設定",
     "play": "播放",
     "playMediaAutomaticallyTooltip": "自動播放媒體",
-    "playSoundOnNotification": "通知時播放音效",
     "pleaseChooseImageForWallpaper": "請為桌布選擇圖片檔案",
-    "pleaseEnter6Digits": "請輸入 6 位數字以啟用應用程式鎖定。",
-    "pollHasBeenEnded": "投票已結束",
-    "pollQuestion": "投票問題",
-    "possibleByYou": "本次更新的推出，全靠您的支持才得以實現。BareChat 將持續維持免費、開放原始碼，並完全由社群驅動。",
     "postAction": "發佈",
     "powerLevel": "權限等級",
     "previewImagesLoadFaster": "預覽圖片載入速度較快。",
     "previewLabel": "預覽",
     "previewMessagesLookLike": "預覽：您的訊息將呈現如下樣貌。",
-    "publicKey": "公開金鑰：{key}",
     "pushProvider": "推播服務商",
     "pushProviderExplanation": "在此選擇服務商，可避免 BareChat 日後靜默切換至其他服務商。",
     "recentEmojiCleared": "最近使用的表情符號已清除",
@@ -3737,43 +1691,30 @@
     "reducedMotionHelpsSomeUsers": "減少動態效果對部分使用者有所幫助。",
     "reducedMotionTurnsOffAnimations": "減少動態效果會關閉動畫。",
     "reloadSpaceRoomsTooltip": "重新載入空間聊天室",
-    "removeAdminRights": "移除管理員權限",
     "removeBackgroundsAction": "移除背景",
     "removeBackgroundsAutomaticallyTitle": "要自動移除背景嗎？",
     "removeBackgroundsExplanation": "將此貼圖包中圖片的純色或接近純色背景轉為透明。此功能對純色背景的貼圖效果最佳——複雜／相片背景及已為透明的圖片將維持不變，不會嘗試猜測處理。",
     "removeFromHistory": "從歷史紀錄中移除",
     "removeFromSpaceConfirmMessage": "「{name}」將不再屬於此空間，但仍會存在於「所有聊天室」中。",
-    "removeFromSpaceDescription": "此聊天將從空間中移除，但仍會顯示於您的聊天清單中。",
     "removeFromSpaceQuestion": "要從空間中移除嗎？",
-    "removeModeratorRights": "移除版主權限",
     "removeSavedStickerMessage": "此操作會從此裝置的已儲存貼圖中移除它。",
     "removeSavedStickerTitle": "要移除已儲存的貼圖嗎？",
-    "removeTag": "移除標籤",
     "removeViewer": "移除觀看者",
     "removeWallpaperLabel": "移除桌布",
     "removedFromSpace": "已從空間中移除",
-    "repeatPassphrase": "再次輸入密語",
-    "replyInThread": "於討論串中回覆",
     "replyToStory": "回覆限時動態",
     "reportDesktopIssue": "回報桌面問題",
     "reportIssueDescription": "描述問題——不限長度",
     "requiresSpaceMembershipTooltip": "須為空間成員才能加入",
     "reset": "重設",
     "resetAccentColorToDefaultSemantics": "將強調色重設為預設值",
-    "resetAccount": "重設帳號",
-    "resetAccountWarning": "重設帳號後，您將永久失去存取舊訊息的權限，且目前所有裝置都須重新驗證。請務必僅於您已無其他裝置可驗證此工作階段，且已遺失復原金鑰與密語時，才執行此操作！",
     "resetChatBackgroundToDefault": "將聊天背景重設為預設值",
-    "resetCryptoIdentity": "重設加密身分",
-    "resetPin": "重設 PIN",
     "resetRecoveryKey": "重設復原金鑰",
     "resetThemeConfirmMessage": "要將所有主題設定重設為預設值嗎？",
     "resetThemeTitle": "重設主題",
     "resetToDefaultAccentColorTooltip": "重設為預設強調色",
     "resetToDefaultButton": "重設為預設值",
     "restartToApplyChanges": "重新啟動 BareChat 以套用變更",
-    "restoreBootstrapDevicesDescription": "請選擇您其他裝置中的一部，以驗證此工作階段：",
-    "restoreBootstrapEmptyDevicesDescription": "請輸入您的密語或復原金鑰，以驗證此裝置並存取您的加密訊息備份。",
-    "restoreCryptoIdentity": "還原加密身分",
     "resume": "繼續",
     "retry": "重試",
     "roomCreatedInSpace": "聊天室「{name}」已於此空間中建立",
@@ -3843,8 +1784,6 @@
     "roomSettingsCanonicalAddress": "正式地址",
     "roomSettingsChangeAvatar": "變更大頭貼",
     "roomSettingsChangeRoomAvatar": "變更聊天室大頭貼",
-    "roomSettingsChangesApplyOnSave": "點選「儲存」後，名稱與主題的變更即會生效。",
-    "roomSettingsCharactersLeft": "剩餘字元數",
     "roomSettingsClearAllMessages": "清除所有訊息",
     "roomSettingsClearEntireRoomMessages": "清除整個聊天室的訊息",
     "roomSettingsClearEntireRoomMessagesSubtitle": "永久刪除您有權移除的每則訊息，涵蓋此聊天室的完整歷史紀錄，適用於每位成員，此操作無法復原。",
@@ -3855,7 +1794,6 @@
     "roomSettingsClearRoomMessages": "清除聊天室訊息",
     "roomSettingsClearingRoomMessages": "正在清除聊天室訊息",
     "roomSettingsCopyInviteLink": "複製邀請連結",
-    "roomSettingsCopyTheRoomAlias": "複製聊天室別名",
     "roomSettingsCopyTheRoomName": "複製聊天室名稱",
     "roomSettingsDefaultSound": "預設音效",
     "roomSettingsDetails": "詳細資訊",
@@ -3875,8 +1813,6 @@
     "roomSettingsFailedToForget": "忘記失敗",
     "roomSettingsFailedToResetKeys": "重設金鑰失敗",
     "roomSettingsFailedToSetAvatar": "設定大頭貼失敗",
-    "roomSettingsFailedToSetName": "設定名稱失敗",
-    "roomSettingsFailedToSetTopic": "設定主題失敗",
     "roomSettingsFailedToUpdate": "更新失敗",
     "roomSettingsFailedToUpdateServerAcl": "更新伺服器 ACL 失敗",
     "roomSettingsFilteredOfTotalMembers": "{total} 位成員中的 {filtered} 位",
@@ -3885,7 +1821,6 @@
     "roomSettingsForgetRoomConfirm": "要離開此聊天室並自您的清單中移除嗎？您稍後仍可透過邀請或連結重新加入。",
     "roomSettingsForgetRoomConfirmEncrypted": "要離開此聊天室並自您的清單中移除嗎？您稍後仍可透過邀請或連結重新加入。此聊天室已加密——已忘記的訊息可能無法還原。",
     "roomSettingsForgetRoomRemovesFromList": "忘記聊天室會將其自您的清單中移除；您稍後仍可重新加入。",
-    "roomSettingsGoodNameHelpsFind": "良好的名稱有助於他人找到此聊天室。",
     "roomSettingsInviteByUserId": "依使用者 ID 邀請",
     "roomSettingsInviteLinkCopied": "邀請連結已複製",
     "roomSettingsInviteUsingMatrixId": "使用 Matrix 使用者 ID 進行邀請，例如 @alice:example.org。",
@@ -3897,7 +1832,6 @@
     "roomSettingsMembersAreThePeople": "成員即為此聊天室中的人員。",
     "roomSettingsMembersUnavailableMessage": "無法載入成員清單，此聊天室可能仍有成員——請再試一次。",
     "roomSettingsMembersOpenList": "成員（{count}）— 開啟成員清單",
-    "roomSettingsMembersSeeThisName": "成員會在其聊天室清單中看到此名稱。",
     "roomSettingsMembershipKnocked": "已敲門",
     "roomSettingsMembershipLabel": "成員身分：{status}",
     "roomSettingsMembershipLeft": "已離開",
@@ -3906,10 +1840,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "訊息已加密——請為 {count} 位成員驗證工作階段。",
     "roomSettingsModerationToolsInMembersList": "管理工具位於成員清單中。",
     "roomSettingsNameShownInRoomList": "顯示於您聊天室清單中的名稱",
-    "roomSettingsNamesShownInRoomList": "名稱會顯示於聊天室清單中",
     "roomSettingsNoAvailableSpaces": "沒有可用的空間——請先建立一個，或此聊天室已存在於您所有的空間中。",
     "roomSettingsNoServersBlocked": "沒有已封鎖的伺服器",
-    "roomSettingsNoTopicSetYet": "尚未設定主題——請新增一個以描述此聊天室。",
     "roomSettingsNotEncryptedAnyoneCanRead": "此聊天室未加密——任何人皆可讀取訊息。",
     "roomSettingsNotificationSettingsStoredOnDevice": "通知設定儲存於此裝置。",
     "roomSettingsNotificationsMuted": "通知已靜音",
@@ -3922,25 +1854,18 @@
     "roomSettingsPermissionsInThisRoom": "此聊天室的權限",
     "roomSettingsPhotosAndVideosShared": "此聊天室中分享的相片與影片",
     "roomSettingsRemovesCachedMessages": "移除此裝置上此聊天室的快取訊息",
-    "roomSettingsRenameToFindEasily": "重新命名以更輕鬆地找到聊天室。",
     "roomSettingsResetEncryptionKeys": "重設加密金鑰",
     "roomSettingsResetEncryptionKeysConfirm": "要輪換此聊天室的加密金鑰嗎？舊訊息仍可讀取，但新訊息將使用新金鑰。",
     "roomSettingsRolesControlWhatMembersCanDo": "角色可控制成員的可執行動作。",
-    "roomSettingsRoomAddressOthersCanUse": "他人可使用的聊天室地址",
     "roomSettingsRoomIdLabel": "聊天室 ID：{roomId}",
     "roomSettingsRoomLabel": "聊天室",
     "roomSettingsRoomName": "聊天室名稱",
     "roomSettingsRoomNameLabel": "聊天室名稱：{name}",
-    "roomSettingsRoomNameSaved": "聊天室名稱已儲存",
-    "roomSettingsRoomNameTooLong": "超過 255 字元的聊天室名稱可能遭伺服器拒絕。",
-    "roomSettingsSaveName": "儲存名稱",
-    "roomSettingsSaveTopic": "儲存主題",
     "roomSettingsSearchFindsByNameOrId": "搜尋可依名稱或使用者 ID 找到成員。",
     "roomSettingsSearchMembers": "搜尋成員",
     "roomSettingsSearchMembersHint": "搜尋成員…",
     "roomSettingsServerAcl": "伺服器 ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{已封鎖 1 個伺服器} other{已封鎖 {count} 個伺服器}}",
-    "roomSettingsSetATopicToDescribe": "設定主題以描述此聊天室",
     "roomSettingsShareLinkToInvite": "分享此連結以邀請他人加入此聊天室。",
     "roomSettingsSilenceNotificationsForRoom": "將此聊天室的通知靜音",
     "roomSettingsTapAvatarToChange": "點選大頭貼即可變更",
@@ -3949,9 +1874,6 @@
     "roomSettingsTipLongPressAvatar": "提示：長按大頭貼可複製其使用者 ID。",
     "roomSettingsTitle": "聊天室設定",
     "roomSettingsTopicLabel": "主題",
-    "roomSettingsTopicSaved": "主題已儲存",
-    "roomSettingsTopicTooLong": "超過 255 字元的主題可能遭到拒絕。",
-    "roomSettingsTopicsHelpFind": "主題有助於他人找到此聊天室。",
     "roomSettingsTypeToConfirmPrefix": "請輸入 ",
     "roomSettingsTypeToConfirmSuffix": " 以確認：",
     "roomSettingsUnblock": "解除封鎖",
@@ -3966,18 +1888,13 @@
     "roomsInThisSpace": "此空間中的聊天室",
     "rotate": "旋轉",
     "rotate90Degrees": "旋轉 90°",
-    "rotateLeft": "向左旋轉",
-    "rotateRight": "向右旋轉",
     "sampleMessage": "範例訊息",
     "save": "儲存",
-    "saveAsFile": "另存為檔案",
-    "saveChanges": "儲存變更",
     "saveCurrentThemeToFileTooltip": "將您目前的主題儲存為檔案",
     "saveCurrentThemeToJsonTooltip": "將目前的主題儲存為 .json 檔案",
     "savedCount": "已儲存（{count}）",
     "savedStickersTooltip": "您為快速重複使用而儲存的貼圖",
     "searchByEmojiOrName": "依表情符號或名稱搜尋。",
-    "searchOrEnterHomeserverAddress": "搜尋或輸入 Homeserver 地址",
     "searchStickersHint": "搜尋貼圖…",
     "sendAsIs": "原樣傳送",
     "sendEdited": "傳送編輯後的內容",
@@ -3985,11 +1902,8 @@
     "sendSticker": "傳送貼圖",
     "sendStickerNamed": "傳送貼圖：{name}",
     "sending": "傳送中",
-    "sentVoiceMessage": "🎙️ {duration} - 來自 {sender} 的語音訊息",
     "setLowPriority": "設為低優先度",
     "setPowerLevel": "設定權限等級",
-    "setPowerLevelDescription": "權限等級定義成員在此聊天室中允許執行的操作，通常介於 0 至 100 之間。",
-    "setUpCryptoIdentity": "設定加密身分",
     "settingNotSet": "（未設定）",
     "settingsSpecificToThisDevice": "此裝置專屬的設定。",
     "settingsStoredPerAccount": "設定會依帳號分別儲存",
@@ -4010,15 +1924,9 @@
     "showLinkPreviewsDescription": "顯示訊息中連結的豐富預覽",
     "showMore": "顯示更多",
     "showOrHideVideoPlaybackControls": "顯示或隱藏影片播放控制項",
-    "showThumbnailsInTimeline": "顯示圖片與影片的縮圖",
     "showingMostRecent24": "顯示最近 24 筆",
     "signIn": "登入",
-    "signInGreeting": "您已擁有 Matrix 帳號？歡迎回來！請選擇您的 Homeserver 並登入。",
-    "signUpGreeting": "BareChat 是去中心化的！請選擇要建立帳號的伺服器，開始使用吧！",
-    "signedDevice": "已簽署的裝置",
     "skipAll": "全部略過",
-    "skipChatBackup": "略過聊天備份",
-    "skipChatBackupWarning": "您確定嗎？未啟用聊天備份的情況下，若更換裝置，您可能會失去對訊息的存取權限。",
     "smallerLargerLabel": "較小 — 較大",
     "someChangesRequireRestart": "部分變更須重新啟動應用程式",
     "sound": "音效",
@@ -4026,16 +1934,11 @@
     "spaceContents": "空間內容",
     "spaceContentsCount": "空間內容（{joined}/{total} 個聊天室）",
     "spaceIsEmpty": "此空間為空",
-    "spaceMemberOf": "{spaces} 的空間成員",
-    "spaceMemberOfCanKnock": "{spaces} 的空間成員可以敲門",
-    "startPoll": "開始投票",
     "stateOff": "關閉",
     "stateOn": "開啟",
     "stickerCountLabel": "{count} 張貼圖",
     "stickerLabel": "貼圖",
     "stickerLabelNamed": "貼圖：{name}",
-    "stickerPackName": "貼圖包名稱",
-    "stickerPackNameAlreadyExists": "貼圖包名稱已存在",
     "stickerPacksLabel": "貼圖包",
     "stickerPacksStoredLocally": "貼圖包儲存於本機。",
     "stickerSent": "貼圖已傳送",
@@ -4047,19 +1950,15 @@
     "stickersTitleCount": "貼圖（{count}）",
     "stopViewerFromSeeingStory": "要停止 {name} 查看您的限時動態嗎？此操作會立即撤銷其存取權限。",
     "storage": "儲存空間",
-    "storeRecoveryKeyDescription": "請記下您的復原金鑰，以便日後還原您的加密訊息與加密身分。",
     "storiesAreTurnedOff": "限時動態功能已關閉",
     "storyPosted": "限時動態已發佈",
     "storyVisibilityExplanation": "僅您於此明確新增的人員能查看您的限時動態，系統不會自動建議任何人。",
     "subSpaceCreated": "子空間「{name}」已建立",
     "suggestedByAdminTooltip": "由空間管理員建議",
     "support": "支援",
-    "supportFluffyChat": "支持 BareChat",
     "swipeUpToSend": "向上滑動以傳送",
     "systemFollowsOSExplanation": "系統會跟隨您的作業系統；變更會即時套用至每個頁面。",
-    "tagName": "標籤名稱",
     "takePhoto": "拍照",
-    "theProcessWasCanceled": "此程序已取消。",
     "themeExportedTo": "主題已匯出至 {path}",
     "themeFileLabel": "主題檔案",
     "themeImported": "主題已匯入",
@@ -4080,25 +1979,15 @@
     "tighterSpacingTooltip": "聊天與聊天室清單中更緊密的間距",
     "today": "今天",
     "turnOffMotionEffectsTooltip": "關閉動態效果",
-    "unableToRegisterDeviceForFirebase": "無法為 firebase 雲端訊息服務註冊裝置。",
     "undo": "復原",
-    "unencryptedMessage": "未加密訊息",
-    "unifiedPushDistributors": "Unified Push 分發服務商：",
     "unifiedPushProvider": "UnifiedPush 服務商",
     "unlock": "解鎖",
-    "unlockWithBiometrics": "使用生物辨識驗證解鎖",
     "unreadCountLabel": "{count} 則未讀",
     "unreadMessagesInSpaceTooltip": "此空間（含子聊天室）中的未讀訊息",
-    "unsetLowPriority": "取消低優先度",
-    "unsignedDevice": "未簽署的裝置",
     "unsuggestTooltip": "取消建議",
     "uploading": "上傳中",
-    "useAppLock": "使用應用程式鎖定",
-    "useAsEmoji": "作為表情符號使用",
-    "useAsSticker": "作為貼圖使用",
     "useDarkThemeTooltip": "使用深色主題",
     "useLightColorsTooltip": "使用淺色",
-    "userSettingsAccountIdTooltip": "您的帳號 ID",
     "userSettingsAddCustomField": "新增自訂欄位",
     "userSettingsAddOrSwitchAccounts": "新增或切換帳號",
     "userSettingsAppLockDisabledButPinError": "應用程式鎖定已停用，但無法清除舊的 PIN：{error}",
@@ -4120,9 +2009,7 @@
     "userSettingsDeletingAccountPermanent": "刪除您的帳號為永久性操作——與登出不同，這會將您完全從 Homeserver 中移除。",
     "userSettingsDisable": "停用",
     "userSettingsDisableAppLockConfirm": "您的 PIN 將被移除。您可隨時重新設定應用程式鎖定。",
-    "userSettingsDisplayNameIsPublic": "顯示名稱為公開資訊。",
     "userSettingsDisplayNameLabel": "顯示名稱",
-    "userSettingsDisplayNamePublicInRooms": "您的顯示名稱於聊天室中為公開資訊。",
     "userSettingsDisplayNameShownToMembers": "您的顯示名稱會顯示於聊天室成員面前，位於您的訊息旁。",
     "userSettingsDisplayNameTooLong": "超過 30 字元的顯示名稱可能遭伺服器縮短。",
     "userSettingsDisplayNameUpdated": "顯示名稱已更新",
@@ -4146,7 +2033,6 @@
     "userSettingsLogoutConfirm": "要登出 {account} 嗎？\n您可以使用密碼重新登入。",
     "userSettingsManageAccountsSessions": "管理您的帳號與工作階段。",
     "userSettingsNewPasswordsDontMatch": "兩次新密碼不一致",
-    "userSettingsOthersSeeThisName": "其他人於聊天室中會看到此名稱。",
     "userSettingsPassphrasesDoNotMatch": "密語不一致",
     "userSettingsPasswordAndAppLockTooltip": "密碼與應用程式鎖定",
     "userSettingsPasswordChanged": "密碼已變更",
@@ -4180,7 +2066,6 @@
     "userSettingsSyncStatusConnecting": "連線中",
     "userSettingsSyncStatusLabel": "同步狀態：{status}",
     "userSettingsSyncStatusNoBackend": "無法使用——應用程式缺少其原生核心",
-    "userSettingsSyncStatusOffline": "離線",
     "userSettingsSyncStatusReady": "就緒",
     "userSettingsSyncStatusTooltip": "您的同步連線狀態",
     "userSettingsTapAvatarToChange": "點選大頭貼即可變更——會顯示於您的訊息旁及聊天室成員清單中，最大 96×96 px。",
@@ -4197,7 +2082,6 @@
     "usingProviderForPush": "使用 {provider} 進行推播通知",
     "versionWithNumber": "版本：{version}",
     "videoReadyToPost": "影片已準備好可供發佈",
-    "waitingForKeys": "等待金鑰中……請保持另一部裝置處於使用中狀態。",
     "wallpaperAppliesImmediately": "桌布會立即套用，並於重新啟動後仍予保留。",
     "whatsNewDismissTooltip": "關閉最新消息",
     "whatsNewFeatureCount": "{count, plural, =1{1 項新功能} other{{count} 項新功能}}",
@@ -4206,10 +2090,8 @@
     "windowTheme": "視窗主題",
     "windowThemeDescription": "跟隨系統標題列顏色",
     "yesterday": "昨天",
-    "youAreReadyToStart": "您已準備好開始！",
     "chatViewWaitingToSend": "等待傳送中…",
     "chatViewWaitingToSendTooltip": "等待連線中——連線後將自動傳送",
-    "chatViewYourMessageTooltip": "這是您的訊息。",
     "chatViewSenderIdCopiedMessage": "傳送者 ID 已複製",
     "chatViewRedactedTag": "（已刪除）",
     "chatViewForwardedTooltip": "此訊息已轉傳",
@@ -4225,8 +2107,6 @@
     "chatViewLiveLocationBadge": "即時位置",
     "chatViewSearchMatchTooltip": "搜尋結果",
     "chatViewCopyPlainTextTooltip": "複製純文字",
-    "chatViewReactionsChipsHintTooltip": "點選標籤以切換 · 雙擊氣泡以回應",
-    "chatViewReactionsListLabel": "反應",
     "chatViewTapReactionToToggleHint": "點選反應以切換",
     "chatViewDoubleTapToReactHint": "雙擊以回應",
     "chatViewEncryptedTooltip": "此訊息為端對端加密",
@@ -4236,13 +2116,10 @@
     "chatViewSelectedLabel": "已選取",
     "chatViewCopyMessageIdAction": "複製訊息 ID",
     "chatViewMessageIdCopiedMessage": "訊息 ID 已複製",
-    "chatViewCopyPermalinkTooltip": "複製永久連結",
     "chatViewEditedTag": "已編輯",
     "chatViewSendStatusTooltip": "傳送狀態",
     "chatViewSendingMessageTooltip": "正在傳送此訊息…",
     "chatViewSendingLabel": "傳送中…",
-    "chatViewSentDeliveredTooltip": "已傳送並送達",
-    "chatViewDeliveredLabel": "已送達",
     "chatViewSwipeToHideHint": "滑動以隱藏",
     "chatViewTapToRetrySendingTooltip": "點選以重試傳送",
     "chatViewTapToSelectTextTooltip": "點選以選取文字",
@@ -4348,7 +2225,6 @@
     "chatViewOpenImageTooltip": "開啟圖片",
     "chatViewQuotedMediaTooltip": "引用的媒體",
     "chatViewOriginalMessageTooltip": "原始訊息",
-    "chatViewQuotedTextCopiedMessage": "引用文字已複製",
     "chatViewReadByLabel": "已讀者",
     "chatViewNoReadReceiptsLabel": "尚無人讀取此訊息。",
     "chatViewDeliveredExplanationNote": "Matrix 除了 Homeserver 接受訊息（上方之「已傳送」）之外，並無獨立的「已送達」狀態——此處僅顯示公開的已讀回條。",
@@ -4379,7 +2255,6 @@
     "chatViewHidePreviewLabel": "隱藏預覽",
     "chatViewReactPickerTooltip": "開啟反應選擇器 — 選擇表情符號以新增或移除反應",
     "chatViewCopyReplyTooltip": "將此訊息複製為引用回覆 — 貼入編輯欄以進行回覆",
-    "chatListRefreshTooltip": "重新整理",
     "chatListMarkAllReadTooltip": "全部標示為已讀",
     "chatListSwitchAccountTooltip": "切換帳號",
     "chatListInvitesTooltip": "邀請",
@@ -4387,13 +2262,9 @@
     "chatInputEmojiStickersTooltip": "表情符號與貼圖",
     "chatInputStickersTooltip": "貼圖",
     "chatInputAttachFileTooltip": "附加檔案",
-    "chatInputRecordingReleaseTooltip": "錄音中 — 放開以傳送",
-    "chatInputHoldRecordTooltip": "按住以錄製語音訊息",
     "chatInputRecordVoiceTooltip": "錄製語音訊息",
     "chatInputPasteImageTooltip": "從剪貼簿貼上圖片",
     "chatViewCopyFilenameTooltip": "複製檔案名稱",
-    "chatViewCopyMessageLinkTooltip2": "複製此訊息的連結",
-    "chatViewCopyQuotedTextTooltip": "複製引用文字",
     "settingLabelAllowErase": "允許清除 / 不保留歷史",
     "chatViewTickSentLabel": "已傳送",
     "chatViewTickDeliveredLabel": "已送達對方",
@@ -4401,7 +2272,6 @@
     "chatViewDeletedBySenderLabel": "傳送者已在其一側刪除此訊息",
     "chatViewEditHistoryTitle": "編輯歷史",
     "chatViewEditHistoryOriginal": "原文",
-    "chatViewEditHistoryTooltip": "顯示此訊息的早期版本",
     "removeMetadata": "移除中繼資料",
     "mediaArchive": "媒體封存",
     "mediaArchiveSize": "已傳送和已接收的媒體共 {size} 將永久保存在此裝置上",

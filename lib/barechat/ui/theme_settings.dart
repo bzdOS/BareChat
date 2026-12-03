@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/theme_file_codec.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/color_value.dart';
@@ -106,9 +107,9 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   Future<void> _load() async {
     setState(() {
       _mode = ThemeController.of(context).themeMode;
-      _oled = AppState().boolOf('oledMode');
-      _compact = AppState().boolOf('compactMode');
-      _reduceAnimations = AppState().boolOf('reduceAnimations');
+      _oled = AppState().boolOf(SettingKeys.oledMode);
+      _compact = AppState().boolOf(SettingKeys.compactMode);
+      _reduceAnimations = AppState().boolOf(SettingKeys.reduceAnimations);
       _fontSize = _readFontSize();
       _accent = ThemeController.of(context).primaryColor;
       _chatBackground = _readChatBackground();
@@ -117,11 +118,11 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   }
 
   int _readChatBackground() {
-    return AppState().doubleOf('chatBackground').toInt();
+    return AppState().doubleOf(SettingKeys.chatBackground).toInt();
   }
 
   double _readFontSize() {
-    final stored = AppState().doubleOf('fontSize');
+    final stored = AppState().doubleOf(SettingKeys.fontSize);
     return stored == 0 ? _defaultFontSize : stored;
   }
 
@@ -132,22 +133,22 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   }
 
   Future<void> _setOled(bool v) async {
-    await AppState().setBool('oledMode', v);
+    await AppState().setBool(SettingKeys.oledMode, v);
     setState(() => _oled = v);
   }
 
   Future<void> _setCompact(bool v) async {
-    await AppState().setBool('compactMode', v);
+    await AppState().setBool(SettingKeys.compactMode, v);
     setState(() => _compact = v);
   }
 
   Future<void> _setReduceAnimations(bool v) async {
-    await AppState().setBool('reduceAnimations', v);
+    await AppState().setBool(SettingKeys.reduceAnimations, v);
     setState(() => _reduceAnimations = v);
   }
 
   Future<void> _setFontSize(double v) async {
-    await AppState().setDouble('fontSize', v);
+    await AppState().setDouble(SettingKeys.fontSize, v);
     setState(() => _fontSize = v);
   }
 
@@ -157,7 +158,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   }
 
   Future<void> _setChatBackground(int value) async {
-    await AppState().setDouble('chatBackground', value.toDouble());
+    await AppState().setDouble(SettingKeys.chatBackground, value.toDouble());
     setState(() => _chatBackground = value);
   }
 
@@ -363,11 +364,11 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     final controller = ThemeController.of(context);
     await controller.setThemeMode(ThemeMode.system);
     await controller.setPrimaryColor(null);
-    await AppState().setBool('oledMode', false);
-    await AppState().setBool('compactMode', false);
-    await AppState().setBool('reduceAnimations', false);
-    await AppState().setDouble('fontSize', 0);
-    await AppState().setDouble('chatBackground', 0);
+    await AppState().setBool(SettingKeys.oledMode, false);
+    await AppState().setBool(SettingKeys.compactMode, false);
+    await AppState().setBool(SettingKeys.reduceAnimations, false);
+    await AppState().setDouble(SettingKeys.fontSize, 0);
+    await AppState().setDouble(SettingKeys.chatBackground, 0);
     await _removeWallpaper();
     if (!mounted) return;
     setState(() {

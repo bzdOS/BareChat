@@ -4,6 +4,7 @@
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -145,8 +146,8 @@ void main() {
 
       testWidgets('AppState reduceAnimations=true drives reduceMotionOf even '
           'when the OS-level setting is off', (tester) async {
-        await AppState().setBool('reduceAnimations', true);
-        addTearDown(() => AppState().setBool('reduceAnimations', false));
+        await AppState().setBool(SettingKeys.reduceAnimations, true);
+        addTearDown(() => AppState().setBool(SettingKeys.reduceAnimations, false));
 
         expect(await pumpAndRead(tester, disableAnimations: false), isTrue);
       });
@@ -155,7 +156,7 @@ void main() {
           '(pre-existing behavior unaffected) when the in-app setting is off', (
         tester,
       ) async {
-        await AppState().setBool('reduceAnimations', false);
+        await AppState().setBool(SettingKeys.reduceAnimations, false);
 
         expect(await pumpAndRead(tester, disableAnimations: true), isTrue);
       });
@@ -163,7 +164,7 @@ void main() {
       testWidgets('both signals off => reduceMotionOf is false', (
         tester,
       ) async {
-        await AppState().setBool('reduceAnimations', false);
+        await AppState().setBool(SettingKeys.reduceAnimations, false);
 
         expect(await pumpAndRead(tester, disableAnimations: false), isFalse);
       });

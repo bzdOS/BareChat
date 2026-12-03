@@ -106,8 +106,9 @@ class Console:
         e = dict(os.environ, BARECHAT_DB_PATH=d, BARECHAT_STORE_KEY=key, BARECHAT_HS=self.server)
         for k in ('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'all_proxy'):
             e.pop(k, None)
-        r = subprocess.run([self.binary, args[0], user, password] + list(args[1:]), env=e,
-                           capture_output=True, text=True, timeout=180)
+        # Password slot "-": console reads one line from stdin, never on argv.
+        r = subprocess.run([self.binary, args[0], user, '-'] + list(args[1:]), env=e,
+                           input=password + '\n', capture_output=True, text=True, timeout=180)
         res = None
         for line in reversed(r.stdout.strip().splitlines()):
             if line.strip().startswith('{'):

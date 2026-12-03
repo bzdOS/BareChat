@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
@@ -322,7 +323,7 @@ void main() {
     setUp(() async {
       // showOnlineStatusInChatList defaults to true — reset explicitly so
       // an earlier test in this group setting it off doesn't leak.
-      await AppState().setBool('showOnlineStatusInChatList', true);
+      await AppState().setBool(SettingKeys.showOnlineStatusInChatList, true);
     });
 
     testWidgets(
@@ -443,7 +444,7 @@ void main() {
 
     testWidgets('no dot when "Show online status in chat list" is turned off, '
         'even with known online presence', (tester) async {
-      await AppState().setBool('showOnlineStatusInChatList', false);
+      await AppState().setBool(SettingKeys.showOnlineStatusInChatList, false);
       final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
       await tester.pumpWidget(
         MaterialApp(

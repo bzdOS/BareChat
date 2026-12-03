@@ -5,14 +5,22 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'notification_l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeBackend implements MatrixBackend {
+class _FakeBackend implements MatrixBackend, EventNotifyActionsSource {
+  /// The account's default push rules: every event notifies.
+  @override
+  Future<EventNotifyActions> eventNotifyActions(String roomId, String eventId) async =>
+      const EventNotifyActions(notify: true, highlight: false);
+
   final List<BCSyncResult?> pollResults;
   int _pollIndex = 0;
   _FakeBackend(this.pollResults);
@@ -42,7 +50,7 @@ class _FakeBackend implements MatrixBackend {
   String? get userId => '@me:localhost';
 
   @override
-  Future<void> joinRoom(String roomId) async {
+  Future<void> joinRoom(String roomId, {List<String> via = const []}) async {
     if (failJoin) throw Exception('join failed');
     joinedRoomIds.add(roomId);
   }
@@ -110,6 +118,7 @@ Future<void> setLifecycleState(AppLifecycleState state) async {
 }
 
 void main() {
+  setUpAll(loadEnL10n);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
@@ -172,15 +181,23 @@ void main() {
       final backend = _FakeBackend([])
         ..cachedRooms = [
           BCRoom('!stale:localhost'),
-          BCRoom('!fresh:localhost',
-              name: 'cached name', unreadCount: 1, latestEventTime: 1),
+          BCRoom(
+            '!fresh:localhost',
+            name: 'cached name',
+            unreadCount: 1,
+            latestEventTime: 1,
+          ),
         ];
       final useCase = SyncUseCase(backend);
 
       // Stand in for "a poll already merged fresher data".
       useCase.store.merge([
-        BCRoom('!fresh:localhost',
-            name: 'sync name', unreadCount: 7, latestEventTime: 99),
+        BCRoom(
+          '!fresh:localhost',
+          name: 'sync name',
+          unreadCount: 7,
+          latestEventTime: 99,
+        ),
       ]);
 
       useCase.start();
@@ -190,38 +207,50 @@ void main() {
       expect(
         useCase.store.rooms.map((r) => r.id).toList(),
         unorderedEquals(['!fresh:localhost', '!stale:localhost']),
-        reason: 'the fresh room stays first and untouched; the unlisted one is added',
+        reason:
+            'the fresh room stays first and untouched; the unlisted one is added',
       );
-      final kept = useCase.store.rooms.firstWhere((r) => r.id == '!fresh:localhost');
-      expect(kept.name, 'sync name', reason: 'seed must not overwrite a synced room');
+      final kept = useCase.store.rooms.firstWhere(
+        (r) => r.id == '!fresh:localhost',
+      );
+      expect(
+        kept.name,
+        'sync name',
+        reason: 'seed must not overwrite a synced room',
+      );
       expect(kept.unreadCount, 7);
       expect(kept.latestEventTime, 99);
       useCase.stop();
     },
   );
 
-  test('hasSynced is false after a local-store seed, true after a server sync',
-      () async {
-    final backend = _FakeBackend([BCSyncResult('s1', rooms: [])])
-      ..cachedRooms = [BCRoom('!restored:localhost')];
-    final useCase = SyncUseCase(backend);
-    useCase.initNotifications();
-    final seen = <String>[];
-    useCase.onSync.listen((r) => seen.add(r.nextBatch));
-    final serverSync = useCase.onSync.firstWhere((r) => r.nextBatch == 's1');
-    useCase.start();
-    // Seed emission happens first; the poll loop is asserted after it below.
-    await Future.delayed(const Duration(milliseconds: 5));
-    if (seen.isNotEmpty && seen.first.isEmpty) {
-      expect(useCase.hasSynced, isFalse,
-          reason: 'seed emission is not a server sync');
-    }
-    await serverSync.timeout(const Duration(seconds: 5));
-    expect(seen, contains(''), reason: 'seed must have emitted locally');
-    expect(seen, contains('s1'), reason: 'server sync must have emitted');
-    expect(useCase.hasSynced, isTrue);
-    useCase.stop();
-  });
+  test(
+    'hasSynced is false after a local-store seed, true after a server sync',
+    () async {
+      final backend = _FakeBackend([BCSyncResult('s1', rooms: [])])
+        ..cachedRooms = [BCRoom('!restored:localhost')];
+      final useCase = SyncUseCase(backend);
+      useCase.initNotifications();
+      final seen = <String>[];
+      useCase.onSync.listen((r) => seen.add(r.nextBatch));
+      final serverSync = useCase.onSync.firstWhere((r) => r.nextBatch == 's1');
+      useCase.start();
+      // Seed emission happens first; the poll loop is asserted after it below.
+      await Future.delayed(const Duration(milliseconds: 5));
+      if (seen.isNotEmpty && seen.first.isEmpty) {
+        expect(
+          useCase.hasSynced,
+          isFalse,
+          reason: 'seed emission is not a server sync',
+        );
+      }
+      await serverSync.timeout(const Duration(seconds: 5));
+      expect(seen, contains(''), reason: 'seed must have emitted locally');
+      expect(seen, contains('s1'), reason: 'server sync must have emitted');
+      expect(useCase.hasSynced, isTrue);
+      useCase.stop();
+    },
+  );
 
   test('hasSynced stays false when only the local seed emitted', () async {
     final backend = _FakeBackend([])
@@ -244,16 +273,18 @@ void main() {
       // first preview fetch sees no visible events. That empty result must
       // not be cached as final: a later pass refetches, and once the key
       // arrives the preview fills in.
-      final backend = _FakeBackend([
-            BCSyncResult('b1', rooms: [
-              BCRoom('!enc:localhost', isDirectChat: true),
-            ]),
-          ])
-          ..repeatLastPoll = true
-          ..messageTimelines = [
-            const [],
-            [BCEvent('ev1', senderId: '@peer:localhost', body: 'hello')],
-          ];
+      final backend =
+          _FakeBackend([
+              BCSyncResult(
+                'b1',
+                rooms: [BCRoom('!enc:localhost', isDirectChat: true)],
+              ),
+            ])
+            ..repeatLastPoll = true
+            ..messageTimelines = [
+              const [],
+              [BCEvent('ev1', senderId: '@peer:localhost', body: 'hello')],
+            ];
       final useCase = SyncUseCase(backend);
       useCase.previewRetryMillis = 0;
       useCase.start();
@@ -273,7 +304,8 @@ void main() {
       expect(
         body,
         'hello',
-        reason: 'preview hydrated on a retried fetch after '
+        reason:
+            'preview hydrated on a retried fetch after '
             '${backend.messageCalls} getMessages calls',
       );
     },
@@ -398,18 +430,18 @@ void main() {
           },
         },
       );
-      await AppState().setBool('notifyReactions', true);
+      await AppState().setBool(SettingKeys.notifyReactions, true);
       expect(useCase.isEventTypeMuted(ev), isFalse);
-      await AppState().setBool('notifyReactions', false);
+      await AppState().setBool(SettingKeys.notifyReactions, false);
       expect(useCase.isEventTypeMuted(ev), isTrue);
     });
 
     test('avatar change respects notifyAvatarChanges (#2251)', () async {
       final useCase = SyncUseCase(_FakeBackend([]));
       final ev = BCEvent('e3', senderId: '@b:o', eventType: 'm.room.avatar');
-      await AppState().setBool('notifyAvatarChanges', true);
+      await AppState().setBool(SettingKeys.notifyAvatarChanges, true);
       expect(useCase.isEventTypeMuted(ev), isFalse);
-      await AppState().setBool('notifyAvatarChanges', false);
+      await AppState().setBool(SettingKeys.notifyAvatarChanges, false);
       expect(useCase.isEventTypeMuted(ev), isTrue);
     });
 
@@ -425,9 +457,9 @@ void main() {
         },
       );
       expect(ev.isEdited, isTrue, reason: 'sanity check on the model itself');
-      await AppState().setBool('notifyEdits', true);
+      await AppState().setBool(SettingKeys.notifyEdits, true);
       expect(useCase.isEventTypeMuted(ev), isFalse);
-      await AppState().setBool('notifyEdits', false);
+      await AppState().setBool(SettingKeys.notifyEdits, false);
       expect(useCase.isEventTypeMuted(ev), isTrue);
     });
 
@@ -439,9 +471,9 @@ void main() {
         isTrue,
         reason: 'sanity check on the model itself',
       );
-      await AppState().setBool('notifyRedactions', true);
+      await AppState().setBool(SettingKeys.notifyRedactions, true);
       expect(useCase.isEventTypeMuted(ev), isFalse);
-      await AppState().setBool('notifyRedactions', false);
+      await AppState().setBool(SettingKeys.notifyRedactions, false);
       expect(useCase.isEventTypeMuted(ev), isTrue);
     });
   });
@@ -452,9 +484,9 @@ void main() {
     test('a direct chat respects notifyDirectMessages (#2764)', () async {
       final useCase = SyncUseCase(_FakeBackend([]));
       final room = BCRoom('!dm:localhost', isDirectChat: true);
-      await AppState().setBool('notifyDirectMessages', true);
+      await AppState().setBool(SettingKeys.notifyDirectMessages, true);
       expect(useCase.isRoomKindMuted(room), isFalse);
-      await AppState().setBool('notifyDirectMessages', false);
+      await AppState().setBool(SettingKeys.notifyDirectMessages, false);
       expect(useCase.isRoomKindMuted(room), isTrue);
     });
 
@@ -464,8 +496,8 @@ void main() {
         final useCase = SyncUseCase(_FakeBackend([]));
         final dm = BCRoom('!dm:localhost', isDirectChat: true);
         final group = BCRoom('!g:localhost');
-        await AppState().setBool('notifyDirectMessages', true);
-        await AppState().setBool('notifyGroupRooms', false);
+        await AppState().setBool(SettingKeys.notifyDirectMessages, true);
+        await AppState().setBool(SettingKeys.notifyGroupRooms, false);
         expect(
           useCase.isRoomKindMuted(dm),
           isFalse,
@@ -599,8 +631,8 @@ void main() {
       // notifyGroupRooms=false and never resets it, so this must set its own
       // baseline rather than assume defaults (these rooms are group rooms,
       // not DMs).
-      await AppState().setBool('notifyGroupRooms', true);
-      await AppState().setBool('notifyFirstUnreadOnly', false);
+      await AppState().setBool(SettingKeys.notifyGroupRooms, true);
+      await AppState().setBool(SettingKeys.notifyFirstUnreadOnly, false);
       addTearDown(() async {
         AppState().activeRoomId = null;
         await setLifecycleState(AppLifecycleState.paused);
@@ -646,6 +678,7 @@ void main() {
           '!viewed:localhost',
           conversationTitle: 'Viewed Room',
           isGroup: false,
+          l10n: enL10n,
         ),
         isNull,
         reason:
@@ -656,6 +689,7 @@ void main() {
           '!other:localhost',
           conversationTitle: 'Other Room',
           isGroup: false,
+          l10n: enL10n,
         ),
         isNotNull,
         reason:
@@ -669,8 +703,8 @@ void main() {
     'while foregrounded with no room open, every room still notifies (regression guard)',
     () async {
       await setLifecycleState(AppLifecycleState.resumed);
-      await AppState().setBool('notifyGroupRooms', true);
-      await AppState().setBool('notifyFirstUnreadOnly', false);
+      await AppState().setBool(SettingKeys.notifyGroupRooms, true);
+      await AppState().setBool(SettingKeys.notifyFirstUnreadOnly, false);
       addTearDown(() async {
         AppState().activeRoomId = null;
         await setLifecycleState(AppLifecycleState.paused);
@@ -705,6 +739,7 @@ void main() {
           '!list:localhost',
           conversationTitle: 'List Room',
           isGroup: false,
+          l10n: enL10n,
         ),
         isNotNull,
         reason:
@@ -760,7 +795,7 @@ void main() {
       'androidChannelFor: "chime" uses its own channel id and the real bundled raw resource',
       () {
         final useCase = SyncUseCase(_FakeBackend([]));
-        final channel = useCase.androidChannelFor('chime');
+        final channel = useCase.androidChannelFor('chime', enL10n);
         expect(channel.channelId, 'messages_chime');
         expect(channel.sound, isA<RawResourceAndroidNotificationSound>());
         expect(channel.sound!.sound, 'notification_chime');
@@ -771,8 +806,8 @@ void main() {
       'androidChannelFor: "silent" and "default" each get their own channel id, no custom sound',
       () {
         final useCase = SyncUseCase(_FakeBackend([]));
-        final silent = useCase.androidChannelFor('silent');
-        final dflt = useCase.androidChannelFor('default');
+        final silent = useCase.androidChannelFor('silent', enL10n);
+        final dflt = useCase.androidChannelFor('default', enL10n);
         expect(
           silent.channelId,
           isNot(dflt.channelId),
@@ -792,7 +827,7 @@ void main() {
         final useCase = SyncUseCase(_FakeBackend([]));
         final ids = {
           for (final name in ['default', 'chime', 'silent'])
-            useCase.androidChannelFor(name).channelId,
+            useCase.androidChannelFor(name, enL10n).channelId,
         };
         expect(ids, hasLength(3));
       },
@@ -820,7 +855,7 @@ void main() {
       // AppState() is a process-wide singleton shared by every test in this
       // file/suite — reset to the documented default so a later test (or a
       // different test file run in the same process) doesn't inherit "on".
-      await AppState().setBool('autoAcceptInvites', false);
+      await AppState().setBool(SettingKeys.autoAcceptInvites, false);
     });
 
     test(
@@ -861,7 +896,7 @@ void main() {
     test(
       'setting on: a new invite is silently joined via the same joinRoom path Accept uses',
       () async {
-        await AppState().setBool('autoAcceptInvites', true);
+        await AppState().setBool(SettingKeys.autoAcceptInvites, true);
         final invite = BCRoom(
           '!invite2:localhost',
           name: 'Some Room',
@@ -891,7 +926,7 @@ void main() {
     test(
       'setting on: a room that is already joined (not an invite) is never joined again',
       () async {
-        await AppState().setBool('autoAcceptInvites', true);
+        await AppState().setBool(SettingKeys.autoAcceptInvites, true);
         final joined = BCRoom(
           '!already:localhost',
           name: 'Existing Room',
@@ -919,7 +954,7 @@ void main() {
     test(
       'setting on: a join failure is swallowed — never surfaces as a sync error',
       () async {
-        await AppState().setBool('autoAcceptInvites', true);
+        await AppState().setBool(SettingKeys.autoAcceptInvites, true);
         final invite = BCRoom(
           '!invite3:localhost',
           name: 'Some Room',
@@ -994,12 +1029,12 @@ void main() {
   // covers: REQ-PUSH-004
   test('showContent toggles independently (hide-content mode)', () async {
     final state = AppState();
-    expect(state.boolOf('showContent'), isTrue);
-    await state.setBool('showContent', false);
-    expect(state.boolOf('showContent'), isFalse);
+    expect(state.boolOf(SettingKeys.showContent), isTrue);
+    await state.setBool(SettingKeys.showContent, false);
+    expect(state.boolOf(SettingKeys.showContent), isFalse);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('showContent'), isFalse);
-    await state.setBool('showContent', true);
-    expect(state.boolOf('showContent'), isTrue);
+    expect(prefs.getBool(SettingKeys.showContent), isFalse);
+    await state.setBool(SettingKeys.showContent, true);
+    expect(state.boolOf(SettingKeys.showContent), isTrue);
   });
 }

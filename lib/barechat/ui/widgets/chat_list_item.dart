@@ -8,6 +8,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -105,7 +106,7 @@ class BCChatListItem extends StatelessWidget {
         myId != null &&
         lastEvent?.senderId != myId &&
         (lastEvent?.body?.contains('@$myId') ?? false);
-    final compact = AppState().boolOf('compactMode');
+    final compact = AppState().boolOf(SettingKeys.compactMode);
     final mediaIcon = switch (lastEvent?.messageType) {
       'm.image' => Icons.image,
       'm.video' => Icons.movie,
@@ -234,6 +235,10 @@ class BCChatListItem extends StatelessWidget {
                 children: [
                   Tooltip(
                     message: l10n.chatListOpenChatTooltip,
+                    // Hover-only: the row's own node carries the real label,
+                    // and a semantics tooltip here is a tappable node named
+                    // only by its tooltip.
+                    excludeFromSemantics: true,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -260,7 +265,7 @@ class BCChatListItem extends StatelessWidget {
                         // (REQ-CHAT-060) already shown on the sender avatar in
                         // the timeline, one level up on the chat-list row.
                         if (room.isDirectChat &&
-                            AppState().boolOf('showOnlineStatusInChatList') &&
+                            AppState().boolOf(SettingKeys.showOnlineStatusInChatList) &&
                             presenceColor(presence) != null)
                           Positioned(
                             bottom: -1,
@@ -302,6 +307,9 @@ class BCChatListItem extends StatelessWidget {
                             Expanded(
                               child: Tooltip(
                                 message: displayName,
+                                // Hover-only (full name when ellipsized): the
+                                // row's node already announces the name.
+                                excludeFromSemantics: true,
                                 // REQ-THEME-037: the row's own node now carries
                                 // the name, so the name inside it would announce
                                 // twice. Only the name text is dropped from the

@@ -131,6 +131,32 @@ was repaired by staging, not by rebuilding. Until someone reproduces it from a c
 build tree, treat the entry above as **unverified on this platform** and let
 `verify` be the thing that decides.
 
+## Clean node: what `tool/linux/build.sh build` needs before it starts
+
+A fresh machine fails late and quietly without these. `build` now checks all of
+them first, prints one block per missing item and exits with code 3 before any
+compiling; `bash tool/linux/build.sh preflight` (or
+`BARECHAT_LINUX_PREFLIGHT_ONLY=1 ... build`) runs only that check.
+
+* On PATH: `flutter`, `cmake`, `ninja`, `git`, `patchelf` (RUNPATH
+  normalisation; without it the run dies after the whole compile), `readelf`,
+  `strings` (binutils), `ldd`, `sha256sum`, `tar`.
+* `PUB_CACHE`: the one pub cache.
+* `BARECHAT_ONNX_ARCHIVE` + `BARECHAT_ONNX_SHA256` and
+  `BARECHAT_WEBRTC_ARCHIVE` + `BARECHAT_WEBRTC_SHA256`: the pinned archives and
+  their sha256 (64 lowercase hex). Never downloaded.
+* The prebuilt Rust core: `BARECHAT_CORE_STORE` (default
+  `<repo>/../barechat-core/store`) must exist. Only with
+  `BARECHAT_CORE_BUILD_FROM_SOURCE=1` is `cargo` needed on PATH instead.
+* Optional, reported as WARN: `BARECHAT_BUNDLE_STORE`. Without it the bundle is
+  built and verified but not delivered: no `latest/`, no `BASE.txt`, no
+  `MANIFEST.sha256`. Set it (needs `rsync`) to archive every build.
+  `rsync`, `ssh` and `dpkg-deb` are required only when
+  `BARECHAT_BUNDLE_STORE`, `BARECHAT_BUNDLE_REMOTE` or `BARECHAT_DEB_OUT` ask
+  for them.
+
+Test: `bash tool/linux/test_build_preflight.sh`.
+
 ## Rule for anything outside the tree
 
 Do not mutate `~/.pub-cache` (or any other out-of-tree shared state) to make a build

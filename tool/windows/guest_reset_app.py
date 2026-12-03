@@ -76,12 +76,7 @@ SCRIPT = r"""
 $ErrorActionPreference = 'Continue'
 $out = @OUT@
 $rf = Join-Path $out 'report.txt'
-function Rep($s) {
-  foreach ($try in 1..30) {
-    try { [IO.File]::AppendAllText($rf, ([string]$s) + "`r`n", [Text.Encoding]::UTF8); return }
-    catch { Start-Sleep -Milliseconds 100 }
-  }
-}
+@REP@
 try {
   Rep ('session=' + (Get-Process -Id $PID).SessionId)
   $running = @(Get-Process -Name @PROCESS@ -ErrorAction SilentlyContinue)
@@ -153,7 +148,8 @@ Rep 'END'
 def build_script():
     def arr(items):
         return "@(" + ", ".join(G.ps_quote(i) for i in items) + ")"
-    return (SCRIPT.replace("@PROCESS@", PROCESS)
+    return (SCRIPT.replace("@REP@", G.REP_PS)
+            .replace("@PROCESS@", PROCESS)
             .replace("@COMPANY@", G.ps_quote(SUPPORT_DIR[0]))
             .replace("@PRODUCT@", G.ps_quote(SUPPORT_DIR[1]))
             .replace("@DOCSITEMS@", arr(DOCS_ITEMS))
@@ -169,6 +165,9 @@ def judge(report):
     if "END" not in lines:
         return False, "session-1 script did not finish; report so far: " + \
             " | ".join(lines)[-300:]
+    dropped = G.report_drops(report)
+    if dropped:
+        return False, f"session-1 report lost {dropped} line(s) (REP-DROPPED)"
     for ln in lines:
         if ln.startswith("EXCEPTION"):
             return False, "session-1 script raised: " + ln

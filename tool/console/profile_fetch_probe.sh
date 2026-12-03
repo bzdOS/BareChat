@@ -10,7 +10,7 @@
 # accepts the connection and then goes quiet froze the whole Settings screen.
 # Those calls are now wrapped in `tokio::time::timeout(PROFILE_FETCH_TIMEOUT)`
 # in native/barechat_core/src/lib.rs. A number nobody has measured is a guess
-# with a comment on it, so this measures it: one register, one authenticated
+# with a comment on it, so this measures it: one login as an existing account, one authenticated
 # GET of the profile endpoint, timed.
 #
 # What it asserts, and what it does NOT:
@@ -25,14 +25,16 @@
 #     network at all.
 #
 # The measurement is curl, not the console binary, on purpose: the token the
-# profile endpoint needs is not something `bc_console` prints (its `register`
+# profile endpoint needs is not something `bc_console` prints (its `login`
 # output carries the user id and device id only), so using it would mean a
 # `cargo build` in front of every run to obtain nothing usable. What is timed
 # here is the network and the server — the part the bound has to cover. The
 # client's own cost on top of that is FFI plus a tokio timer.
 #
-# Repeatable; a fresh user per run:
+# Repeatable; signs in as an existing account, registers nothing (the owner
+# rule: no new accounts on the stand). Same account lookup as wl_scenario.sh:
 #   export BARECHAT_HS=http://<stand-host>:<port>
+#   export WL_USER_A=<suffix> WL_ACCOUNTS=<credentials file>   # WL_ACCOUNTS_CMD overrides the lookup script
 #   bash tool/console/profile_fetch_probe.sh
 #
 # The script talks to the stand with `--noproxy '*'` on every request and
@@ -51,11 +53,11 @@ set -o pipefail
 unset ALL_PROXY all_proxy HTTP_PROXY http_proxy HTTPS_PROXY https_proxy NO_PROXY no_proxy
 
 if ! command -v curl >/dev/null; then
-  echo "curl is required: the probe registers and reads the profile over HTTP" >&2
+  echo "curl is required: the probe logs in and reads the profile over HTTP" >&2
   exit 2
 fi
 if ! command -v python3 >/dev/null; then
-  echo "python3 is required: it parses the registration reply" >&2
+  echo "python3 is required: it parses the login reply" >&2
   exit 2
 fi
 
@@ -69,61 +71,47 @@ if [[ -z "$BOUND_SECS" ]]; then
   exit 3
 fi
 
-STAMP="$(date +%H%M%S)"
-# Two runs inside the same second would ask for the same username and the
-# second one would be refused (measured: the second POST in the same second
-# answers 401 with no flow it can finish), so the names carry randomness.
-USER="probe_${STAMP}_$$"
-PASS="TmpPass-$(date +%s)-${RANDOM}-x"
-
 say() { printf '\n=== %s\n' "$*"; }
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-say "P0 register: $BARECHAT_HS"
-# The same endpoint matrix-sdk's register goes to, with a password so the
-# stand hands back a token. This stand asks for user interaction first and
-# offers `m.login.dummy` (the stage that requires no input — the core's
-# register_with_uia_loop walks the same flow), so the first POST comes back
-# 401 with a session to continue and the second one carries that stage.
-POST_REGISTER() { # $1 = extra JSON for the request body
-  curl -sS --noproxy '*' -o "$WORK/register.json" -w '%{http_code}' \
-    -X POST -H 'Content-Type: application/json' \
-    --data "{\"username\":\"${USER}\",\"password\":\"${PASS}\",\"initial_device_display_name\":\"profile-probe\"${1}}" \
-    "${BARECHAT_HS}/_matrix/client/v3/register"
-}
+# An EXISTING account, the same way tool/linux/wl_scenario.sh finds one:
+# WL_USER_A is the suffix, WL_ACCOUNTS the credentials file, and
+# scripts/stand_accounts.sh (or WL_ACCOUNTS_CMD) hands back name and password.
+# This probe never registers an account on the stand.
+: "${WL_USER_A:?set WL_USER_A: the suffix of an EXISTING account (user bc_lin_<suffix> in the accounts file); this probe never registers accounts}"
+: "${WL_ACCOUNTS:?set WL_ACCOUNTS: the credentials file}"
+export STAND_ACCOUNTS_FILE="$WL_ACCOUNTS" STAND_HOMESERVER="$BARECHAT_HS"
+accounts() { "${WL_ACCOUNTS_CMD:-scripts/stand_accounts.sh}" "$@"; }
+USER="$(accounts get "$WL_USER_A")" || { echo "account $WL_USER_A not found" >&2; exit 6; }
+PASS="$(accounts get "$WL_USER_A" --password)" || { echo "no password for $WL_USER_A" >&2; exit 6; }
+[[ -n "$USER" && -n "$PASS" ]] || { echo "empty account or password for $WL_USER_A" >&2; exit 6; }
 
-HTTP_CODE="$(POST_REGISTER "")" || {
+say "P0 login: $BARECHAT_HS (existing account $USER)"
+# The body goes into a 600 file inside $WORK (removed by the trap) and curl
+# reads it with --data @file: the password is never on argv. printf is a
+# shell builtin, so the password does not reach a process list here either.
+json_esc() { local v="${1//\\/\\\\}"; v="${v//\"/\\\"}"; printf '%s' "$v"; }
+BODY="$(mktemp "$WORK/login-body.XXXXXX")"
+chmod 600 "$BODY"
+printf '{"type":"m.login.password","identifier":{"type":"m.id.user","user":"%s"},"password":"%s","initial_device_display_name":"profile-probe"}' \
+  "$(json_esc "$USER")" "$(json_esc "$PASS")" > "$BODY"
+unset PASS
+HTTP_CODE="$(curl -sS --noproxy '*' -o "$WORK/login.json" -w '%{http_code}' \
+  -X POST -H 'Content-Type: application/json' \
+  --data @"$BODY" \
+  "${BARECHAT_HS}/_matrix/client/v3/login")" || {
   echo "curl failed against $BARECHAT_HS" >&2
   exit 5
 }
 if [[ "$HTTP_CODE" != "200" ]]; then
-  UIA_SESSION="$(python3 -c '
-import json, sys
-with open(sys.argv[1]) as fh:
-    doc = json.load(fh)
-print(doc.get("session", "") or "")
-' "$WORK/register.json" 2>/dev/null || true)"
-  if [[ -z "$UIA_SESSION" ]]; then
-    echo "register returned $HTTP_CODE with no flow to continue:" >&2
-    cat "$WORK/register.json" >&2
-    exit 4
-  fi
-  # The session goes INSIDE `auth`. Measured on this stand 2026-10-04: the same
-  # request with `session` as a sibling of `auth` comes back 401 with a fresh
-  # session, so the flow restarts instead of completing.
-  HTTP_CODE="$(POST_REGISTER ",\"auth\":{\"type\":\"m.login.dummy\",\"session\":\"${UIA_SESSION}\"}")" || {
-    echo "curl failed against $BARECHAT_HS" >&2
-    exit 5
-  }
-fi
-if [[ "$HTTP_CODE" != "200" ]]; then
-  echo "register returned $HTTP_CODE; this probe cannot continue:" >&2
-  cat "$WORK/register.json" >&2
+  # The body of a failed login carries errcode/error, never the password.
+  echo "login returned $HTTP_CODE; this probe cannot continue:" >&2
+  cat "$WORK/login.json" >&2
   exit 4
 fi
 
-read -r USER_ID ACCESS_TOKEN < <(python3 - "$WORK/register.json" <<'PY'
+read -r USER_ID ACCESS_TOKEN < <(python3 - "$WORK/login.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as fh:
     doc = json.load(fh)
@@ -131,11 +119,10 @@ print(doc.get('user_id', ''), doc.get('access_token', ''))
 PY
 )
 if [[ -z "$USER_ID" || -z "$ACCESS_TOKEN" ]]; then
-  echo "register did not yield a user/token — the probe cannot continue:" >&2
-  cat "$WORK/register.json" >&2
+  echo "login did not yield a user/token (reply not shown: it may hold a token) — the probe cannot continue" >&2
   exit 4
 fi
-printf 'registered %s\n' "$USER_ID"
+printf 'signed in as %s (token masked)\n' "$USER_ID"
 
 # The endpoint the app's own display-name getter resolves to. GET, not PUT:
 # this measures the read the Settings screen performs on open.
@@ -172,5 +159,4 @@ print('PASS profile round trip %.3fs inside the %.0fs bound (%.0f%% headroom)'
 PY
 
 say "repeat"
-echo "re-run this script (new user per run, STAMP-derived)."
-echo "the user it created is a throwaway on the stand: $USER"
+echo "re-run this script; it signs in as the existing account $USER and creates nothing."

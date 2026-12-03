@@ -4,6 +4,7 @@
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/oled_theme.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,9 +22,9 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final state = AppState();
         expect(OledSettings.enabled, isFalse);
-        await state.setBool('oledMode', true);
+        await state.setBool(SettingKeys.oledMode, true);
         expect(OledSettings.enabled, isTrue);
-        await state.setBool('oledMode', false);
+        await state.setBool(SettingKeys.oledMode, false);
         expect(OledSettings.enabled, isFalse);
       },
     );

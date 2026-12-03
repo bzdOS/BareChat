@@ -11,6 +11,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -949,13 +950,13 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 // awareness" — a badge satisfies both halves; disabling
                 // the warning outright above only satisfies the first).
                 if (hasUnverified &&
-                    AppState().boolOf('showUnverifiedDevicesWarning'))
+                    AppState().boolOf(SettingKeys.showUnverifiedDevicesWarning))
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 4,
                     ),
-                    child: AppState().boolOf('compactUnverifiedDevicesWarning')
+                    child: AppState().boolOf(SettingKeys.compactUnverifiedDevicesWarning)
                         ? Align(
                             alignment: Alignment.centerLeft,
                             child: Tooltip(

@@ -120,6 +120,10 @@ List<SemanticsNode> textFieldNodes(SemanticsNode node) {
   if (node.getSemanticsData().hasFlag(SemanticsFlag.isTextField)) {
     out.add(node);
   }
+  // A merge boundary (withSemanticsId) carries its descendants' flags and
+  // label in its own data; the descendant nodes it swallowed are not
+  // separate fields for the platform, so they are not counted again.
+  if (node.mergeAllDescendantsIntoThisNode) return out;
   node.visitChildren((child) {
     out.addAll(textFieldNodes(child));
     return true;

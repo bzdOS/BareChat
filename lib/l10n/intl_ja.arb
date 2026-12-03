@@ -11,31 +11,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍{username}が招待を承諾しました",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "アカウント",
     "@account": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐{username}がエンドツーエンド暗号化を有効にしました",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Eメールを追加",
-    "@addEmail": {
         "type": "String",
         "placeholders": {}
     },
@@ -54,20 +31,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName}は通話に出ました",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "誰でも参加できる",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "アプリのロック",
     "@appLock": {
         "type": "String",
@@ -75,11 +38,6 @@
     },
     "archive": "アーカイブ",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "ゲストユーザーの参加を許可する",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -93,56 +51,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "他の人を署名するためにはパスフレーズやリカバリーキーを入力してください。",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "{username}の検証リクエストを承認しますか？",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "badServerLoginTypesException": "ホームサーバーでサポートされているログインタイプ：\n{serverVersions}\nアプリがサポートしているログインタイプ：\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "チャットからBANする",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "BANされています",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username}が{targetName}をBANしました",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "デバイスをブロックする",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -156,153 +66,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "デバイス名を変更",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username}がチャットアバターを変更しました",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username}がチャットの権限を変更しました",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username}が表示名を「{displayname}」に変更した",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username}がゲストのアクセスルールを変更しました",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username}がゲストのアクセスルールを{rules}に変更しました",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username}が履歴の表示設定を変更しました",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username}が履歴の表示設定を{rules}に変更しました",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username}が参加ルールを変更しました",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username}が参加ルールを{joinRules}に変更しました",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username}がアバターを変更しました",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username}が部屋のエイリアスを変更しました",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username}が招待リンクを変更しました",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "パスワードを変更",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheHomeserver": "ホームサーバーの変更",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "スタイルを変更する",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "グループの名前を変更する",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "暗号が破損しています",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -316,54 +81,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "チャットの詳細",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "チャット",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "強いパスワードを選択してください",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "アーカイブを消去",
     "close": "閉じる",
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareEmojiMatch": "表示されている絵文字が他のデバイスで表示されているものと一致するか確認してください:",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "表示されている数字が他のデバイスで表示されているものと一致するか確認してください:",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "チャットの設定",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "連絡先に登録された人が招待されました",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "サーバー管理者に通報されました",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "クリップボードにコピーされました",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -371,20 +95,6 @@
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "copyToClipboard": "クリップボードにコピー",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "メッセージを解読できませんでした: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count}名の参加者",
     "@countParticipants": {
@@ -400,44 +110,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username}がチャットを作成しました",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "現在アクティブです",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "ダーク",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "あなたのアカウントを無効化します。この操作は元に戻せません！よろしいですか？",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "デフォルトの権限レベル",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -461,78 +135,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "ダイレクトチャット",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "表示名が変更されました",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "ファイルのダウンロード",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "編集",
     "@edit": {
         "type": "String",
         "placeholders": {}
     },
-    "editBlockedServers": "ブロックしたサーバーを編集",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "表示名を編集",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "ルームエイリアスを編集",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "部屋のアバターを編集する",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Emoteはすでに存在します！",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "不正なEmoteショートコード！",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Emoteショートコード",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "空のチャット",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "emoteをグローバルに有効にする",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "暗号化を有効にする",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "一度暗号化を有効にするともとに戻せません。よろしいですか？",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -546,25 +155,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "暗号化されていません",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName}は通話を切断しました",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "メールアドレスを入力してください",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "fontSize": "フォントサイズ",
     "@fontSize": {
         "type": "String",
@@ -575,23 +165,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "参加時点から閲覧可能",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "招待時点から閲覧可能",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "グループ",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupIsPublic": "グループは公開されています",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -599,37 +174,6 @@
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupWith": "{displayname}とグループを作成する",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "ゲストは許可されていません",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "ゲストが許可されています",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{targetName}の招待を{username}が取り下げました",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "ヘルプ",
     "@help": {
@@ -651,77 +195,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "リンクをクリックしました",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "パスフレーズかリカバリーキーが間違っています",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "連絡先から招待する",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "連絡先から{groupName}に招待する",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "招待されました",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username} が {targetName} を招待しました",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "招待されたユーザーのみ",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username}があなたをBareChatに招待しました。\n1. BareChatをインストール:　barechat.im \n2. アカウントの作成、またはサインインを行う\n3. 招待リンクを開く\n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "が入力しています…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 {username} がチャットに参加しました",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "部屋に参加",
     "@joinRoom": {
@@ -740,58 +217,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} が {targetName} をキックしブロックしました",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "チャットからキックする",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "最終アクティブ: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "退室する",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "退室しました",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "ライト",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "あと{count}名参加者を読み込む",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "読み込み中…お待ちください。",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -804,15 +236,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "{homeserver}にログインする",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "ログアウト",
     "@logout": {
@@ -834,26 +257,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "チャットのミュート",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "新規チャット",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 BareChatに新しいメッセージがあります",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "認証リクエスト！",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "次へ",
     "@next": {
         "type": "String",
@@ -864,77 +267,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "サーバーに接続できません",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Emoteは見つかりませんでした😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "ルームを非公開にした後暗号化を有効にできます。",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "あなたのスマホにはGoogleサービスがないようですね。プライバシーを保護するための良い選択です！プッシュ通知を受け取るには https://microg.org/ または https://unifiedpush.org/ を使うことをお勧めします。",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "パスワードを回復する方法をまだ追加していません。",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "権限がありません",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "部屋は見つかりませんでした…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "通知",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count}人が入力中…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "ok": "OK",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "オンライン鍵バックアップは使用されています",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "おっと、何かがうまくいきませんでした…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "アプリを開いてメッセージを確認してください",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "カメラを開く",
-    "@openCamera": {
         "type": "String",
         "placeholders": {}
     },
@@ -943,63 +282,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "パスフレーズかリカバリーキー",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "パスワード",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "パスワードを忘れた",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "パスワードが変更されました",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "パスワードリカバリー",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "ピン",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "パスコードを選んでください",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "メールのリンクから進めてください。",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "パスワードを入力してください",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "PINを入力してください",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "ユーザー名を入力してください",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "ウェブサイトにあるやり方を見てから次をタップしてください。",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1018,51 +307,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "{username}がイベントを編集しました",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "メッセージを削除",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "拒否",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username}は招待を拒否しました",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "消去",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "他のデバイスをすべて削除",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "チャットからのブロックを解除する",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "部屋を新しいバージョンに変更する",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1073,16 +324,6 @@
     },
     "reportMessage": "メッセージを通報",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "部屋はアップグレードされました",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "ルームバージョン",
-    "@roomVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1101,100 +342,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "メッセージを送信",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "音声の送信",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "ファイルを送信",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "画像の送信",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendMessages": "メッセージを送る",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "動画を送信",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username}はファイルを送信しました",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username}は音声を送信しました",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username}は画像を送信しました",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username}はステッカーを送信しました",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username}は動画を送信しました",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName}は通話情報を送信しました",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "メインエイリアスに設定",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setStatus": "ステータスの設定",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "設定",
     "@settings": {
         "type": "String",
@@ -1204,15 +351,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username}は現在地を共有しました",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "skip": "スキップ",
     "@skip": {
@@ -1224,22 +362,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "startedACall": "{senderName}は通話を開始しました",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "ステータス",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "お元気ですか？",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1263,115 +387,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "リクエストが多すぎます。また後で試してみてください！",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "送信し直してみる",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username}が{targetName}のBANを解除しました",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "デバイスをブロック解除する",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "未知デバイス",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "未知の暗号化アルゴリズム",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "未知のイベント'{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "チャットをミュート解除する",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "ピンを外す",
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username}と他{count}名が入力しています…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username}と{username2}が入力しています…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username}が入力しています…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username}はチャットから退室しました",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username}は{type}イベントを送信しました",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "verified": "検証済み",
     "@verified": {
@@ -1383,33 +402,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "確認が完了しました！",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "他のアカウントを確認中",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "音声通話",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "チャット履歴の表示",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "すべての参加者が閲覧可能",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "すべての人が閲覧可能",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1418,53 +412,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "パートナーのリクエスト承諾待ちです…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "パートナーの絵文字承諾待ちです…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "パートナーの数字承諾待ちです…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "警告！",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "あなたにメールを送信しました",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "誰がどの操作を実行できるか",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "誰がこのチャットに入れますか",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "これを通報する理由",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "これらのアドレスを使用すると、パスワードを回復することができます。",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "メッセージを入力してください…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1478,159 +427,22 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "あなたはもうこのチャットの参加者ではありません",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "チャットからBANされてしまいました",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "あなたの公開鍵",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "addToSpace": "スペースに追加",
-    "cantOpenUri": "URIが開けません {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "repeatPassword": "パスワードを繰り返そ",
-    "autoplayImages": "GIFを自動的に再生する",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "sendOnEnter": "Enterで送信",
     "changeYourAvatar": "アバタるを変化しする",
     "@changeYourAvatar": {
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_ban": "このユーザーを禁止する",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "キャッシュをクリアする",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandInvalid": "コマンドが無効",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandHint_create": "空のグループチャットを作成\n暗号化を無効にするには、--no-encryption を使用",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_discardsession": "セッションを破棄",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "confirmMatrixId": "アカウントを削除するには、Matrix IDを確認してください。",
-    "commandHint_markasgroup": "グループとしてマーク",
-    "commandHint_join": "指定した部屋に参加",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_send": "テキストを送信",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
     "hydrate": "バックアップファイルから復元",
-    "commandHint_html": "HTML形式のテキストを送信",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "指定したユーザーをこの部屋に招待",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandMissing": "{command} はコマンドではありません。",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "oneClientLoggedOut": "クライアントの 1つがログアウトしました",
     "addAccount": "アカウントを追加",
-    "editBundlesForAccount": "このアカウントのバンドルを編集",
     "unverified": "未検証",
     "sender": "送信者",
-    "placeCall": "電話をかける",
     "voiceCall": "音声通話",
-    "unsupportedAndroidVersionLong": "この機能を利用するには、より新しいAndroidのバージョンが必要です。アップデートまたはLineage OSのサポートをご確認ください。",
-    "dehydrateWarning": "この操作は元に戻せません。バックアップファイルを安全に保存してください。",
-    "dehydrate": "セッションのエクスポートとデバイスの消去",
-    "youBannedUser": "{user} を禁止しました",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youJoinedTheChat": "チャットに参加しました",
-    "youHaveWithdrawnTheInvitationFor": "{user} への招待を取り下げました",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "users": "ユーザー",
-    "youRejectedTheInvitation": "招待を拒否しました",
-    "screenSharingDetail": "FuffyChatで画面を共有しています",
-    "scanQrCode": "QRコードをスキャン",
-    "obtainingLocation": "位置情報を取得しています…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "addToBundle": "バンドルに追加",
-    "removeFromBundle": "このバンドルから削除",
-    "bundleName": "バンドル名",
-    "noMatrixServer": "{server1} はMatrixのサーバーではありません。代わりに {server2} を使用しますか?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
     "link": "リンク",
     "or": "または",
     "@or": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "アバターを削除する",
-    "@removeYourAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1639,506 +451,58 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "スペースは公開されています",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "スペース名",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messageInfo": "メッセージの情報",
-    "openGallery": "ギャラリーを開く",
     "removeFromSpace": "スペースから削除",
-    "experimentalVideoCalls": "実験的なビデオ通話",
-    "youAcceptedTheInvitation": "👍 招待を承諾しました",
-    "youUnbannedUser": "{user} の禁止を解除しました",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 {user} から招待されました",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 {user} をキックしました",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 {user} をキックしてブロックしました",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "storeInAppleKeyChain": "Apple KeyChainに保存",
-    "storeInAndroidKeystore": "Android KeyStoreに保存する",
-    "screenSharingTitle": "画面共有",
-    "foregroundServiceRunning": "この通知は、フォアグラウンド サービスの実行中に表示されます。",
     "custom": "カスタム",
-    "countFiles": "{count}個のファイル",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "storeSecurlyOnThisDevice": "このデバイスに安全に保管する",
-    "whyIsThisMessageEncrypted": "このメッセージが読めない理由",
-    "synchronizingPleaseWait": "同期中...お待ちください。",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "emojis": "絵文字",
     "markAsRead": "既読にする",
-    "videoCallsBetaWarning": "ビデオ通話は、現在ベータ版であることにご注意ください。すべてのプラットフォームで期待通りに動作しない、あるいはまったく動作しない可能性があります。",
-    "confirmEventUnpin": "イベントの固定を完全に解除してもよろしいですか？",
-    "unsupportedAndroidVersion": "サポートされていないAndroidのバージョン",
     "user": "ユーザー",
-    "noBackupWarning": "警告！チャットのバックアップを有効にしないと、暗号化されたメッセージにアクセスできなくなります。ログアウトする前に、まずチャットのバックアップを有効にすることを強くお勧めします。",
-    "disableEncryptionWarning": "セキュリティ上の理由から、以前は暗号化が有効だったチャットで暗号化を無効にすることはできません。",
-    "youInvitedUser": "📩 {user} を招待しました",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "reactedWith": "{sender} が {reaction} で反応しました",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
     "createNewSpace": "新しいスペース",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "reportUser": "ユーザーを報告",
-    "errorObtainingLocation": "位置情報の取得中にエラーが発生しました: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "部屋にピン留めする",
-    "oopsPushError": "おっと！残念ながら、プッシュ通知の設定中にエラーが発生しました。",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noOtherDevicesFound": "他のデバイスが見つかりません",
     "shareLocation": "位置情報の共有",
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
     },
     "time": "時間",
-    "sendAsText": "テキストとして送信",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "commandHint_googly": "ぎょろ目を送る",
-    "commandHint_hug": "ハグを送る",
-    "encryptThisChat": "このチャットを暗号化する",
-    "commandHint_markasdm": "ダイレクトメッセージの部屋としてマークする",
-    "commandHint_dm": "ダイレクトチャットを開始する\n暗号化を無効にするには、--no-encryptionを使用してください",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
     "commandHint_leave": "この部屋を退出",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_myroomavatar": "この部屋の写真を設定する (mxc-uriで)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "この部屋の表示名を設定する",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_plain": "書式設定されていないテキストを送信する",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "リアクションとして返信を送信する",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "locationDisabledNotice": "位置情報サービスが無効になっています。位置情報を共有できるようにするには、位置情報サービスを有効にしてください。",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "位置情報の権限が拒否されました。位置情報を共有できるように許可してください。",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sorryThatsNotPossible": "申し訳ありません...それは不可能です",
-    "wasDirectChatDisplayName": "空のチャット (以前は {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "doNotShowAgain": "今後表示しない",
     "newSpace": "新しいスペース",
-    "reopenChat": "チャットを再開する",
-    "notAnImage": "画像ファイルではありません。",
-    "aboutHomeserver": "{homeserver} について",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "noMoreChatsFound": "これ以上のチャットが見つかりません…",
     "unread": "未読",
     "space": "スペース",
-    "changedTheChatDescription": "{username}がチャットの説明を変更した",
-    "changedTheChatName": "{username}がチャットの名前を変更した",
-    "commandHint_kick": "入力のユーザーをこの部屋からキックする",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "countInvited": "{count}人を招待済み",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "createGroup": "グループを作成する",
-    "emoteKeyboardNoRecents": "最近使われた絵文字がここに表示されます…",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "globalChatId": "グローバルチャットID",
     "calls": "通話",
-    "chatDescription": "チャットの説明",
-    "chatDescriptionHasBeenChanged": "チャットの説明が変更された",
     "block": "ブロック",
-    "blockedUsers": "ブロック済みのユーザー",
-    "blockUsername": "ユーザー名を無視する",
-    "noChatDescriptionYet": "チャットの説明はまだ作成されていません。",
-    "tryAgain": "再試行",
-    "messagesStyle": "メッセージ:",
-    "shareInviteLink": "招待リンクを共有",
     "openInMaps": "マップで開く",
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
     },
-    "redactedBy": "{username}によって削除済み",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedByBecause": "{username}によって削除済み。理由:「{reason}」",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "sendImages": "{count}つの画像を送信",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "synchronizingPleaseWaitCounter": " 同期中…（{percentage}%）",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "importEmojis": "絵文字をインポート",
-    "importNow": "今すぐインポート",
-    "importFromZipFile": ".zipファイルからインポート",
-    "exportEmotePack": "エモートパックを.zipでエクスポート",
     "replace": "置き換え",
-    "commandHint_roomupgrade": "このルームを特定のルームバージョンにアップグレード",
-    "commandHint_cuddle": "笑顔を送る",
-    "googlyEyesContent": "{senderName}がギョロ目を送りました",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "{senderName}が笑顔を送りました",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "hugContent": "{senderName}がハグしました",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "appLockDescription": "未使用時にアプリをPINコードでロック",
     "sendTypingNotifications": "入力通知を送信",
-    "swipeRightToLeftToReply": "左にスワイプして返信",
-    "noChatsFoundHere": "ここにはまだチャットがありません。下のボタンを使ってみんなと新しいチャットを始めましょう。⤵️",
-    "commandHint_unban": "このルームから禁止されたユーザーを解禁する",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "chatPermissions": "チャット権限",
-    "checkList": "チェックリスト",
-    "accessAndVisibility": "アクセスと範囲",
-    "accessAndVisibilityDescription": "誰がこのチャットに参加できて、どのように発見することができるか。",
-    "customEmojisAndStickers": "カスタム絵文字とステッカー",
-    "customEmojisAndStickersBody": "どのチャットでも利用可能なカスタム絵文字やステッカーを追加・共有します。",
-    "hideRedactedMessages": "削除されたメッセージを隠す",
-    "hideRedactedMessagesBody": "誰かがメッセージを削除した場合、このメッセージはそれ以降チャット内では見えなくなります。",
-    "hideInvalidOrUnknownMessageFormats": "無効であるか不明なメッセージ形式を隠す",
-    "blockListDescription": "迷惑なユーザーをブロックすることができます。あなたの個人的なブロックリストに記載されたユーザーは、あらゆるメッセージやルームへの招待を受け取ることができません。",
-    "invalidServerName": "無効なサーバー名",
-    "redactMessageDescription": "メッセージはこの会話のすべての参加者から削除されます。これは取り消すことができません。",
-    "commandHint_op": "ユーザーの権限レベルを付与する（デフォルト：50）",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "optionalRedactReason": "（オプション）メッセージを削除する理由…",
-    "passwordRecoverySettings": "パスワードの復元設定",
-    "setChatDescription": "チャットの説明を設定",
-    "hasKnocked": "🚪 {user}がノックしました",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "usersMustKnock": "ユーザーはノックする必要があります",
-    "noOneCanJoin": "誰も参加できません",
     "knock": "ノック",
-    "fileIsTooBigForServer": "送信できません！このサーバーは添付数は{max}個までです。",
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "fileHasBeenSavedAt": "ファイルは {path} に保存されています",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "最後に閲覧したメッセージまで移動する",
     "readUpToHere": "ここまで既読です",
     "jump": "移動",
-    "openLinkInBrowser": "リンクをブラウザで開く",
-    "reportErrorDescription": "😭 おっと。問題が発生しました。必要があれば、このバグを開発者に報告することができます。",
-    "setColorTheme": "カラーテーマの設定：",
     "invite": "招待",
-    "inviteGroupChat": "📨 グループチャットへ招待する",
-    "invalidInput": "無効な入力です！",
-    "wrongPinEntered": "誤ったPINが入力されました！{seconds}秒後に再試行してください…",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "pleaseEnterANumber": "0以上の数値を入力してください",
-    "archiveRoomDescription": "チャットはアーカイブに移動されます。他のユーザーはあなたが退出したチャットを見ることができます。",
-    "roomUpgradeDescription": "チャットは新しい部屋バージョンで再作成されます。全参加者に新しいチャットへ切り替える必要があることが通知されます。部屋バージョンについては https://spec.matrix.org/latest/rooms/ をご覧ください",
-    "removeDevicesDescription": "このデバイスからログアウトするとメッセージを受け取ることができません。",
-    "banUserDescription": "ユーザーをチャットからBANすると、BANを解除されるまで再入室することはできません。",
-    "unbanUserDescription": "ユーザーが再試行時に再入室することができます。",
     "pushNotificationsNotAvailable": "プッシュ通知は利用できません",
-    "learnMore": "詳しく知る",
-    "yourGlobalUserIdIs": "あなたのグローバルユーザーID： ",
     "knocking": "ノックしています",
-    "searchChatsRooms": "#チャット，@ユーザーで検索…",
-    "nothingFound": "何も見つかりませんでした…",
-    "groupName": "グループ名",
-    "createGroupAndInviteUsers": "グループを作成してユーザーを招待する",
-    "groupCanBeFoundViaSearch": "グループは検索で見つけることができます",
-    "commandHint_sendraw": "生のJSONを送信する",
-    "databaseMigrationTitle": "データベースは最適化されています",
-    "databaseMigrationBody": "しばらくお待ちください。この操作は時間がかかります。",
-    "searchForUsers": "@ユーザー で検索…",
-    "pleaseEnterYourCurrentPassword": "現在のパスワードを入力してください",
     "newPassword": "新しいパスワード",
-    "pleaseChooseAStrongPassword": "強力なパスワードを選択してください",
-    "markAsUnread": "未読としてマーク",
-    "userLevel": "{level} - ユーザー",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - モデレーター",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - 管理者",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "全体のチャット設定を変更する",
-    "inviteOtherUsers": "他のユーザーをこのチャットに招待する",
-    "changeTheChatPermissions": "チャット権限を変更する",
-    "changeTheDescriptionOfTheGroup": "チャットの説明を変更する",
-    "updateInstalled": "🎉 アップデート {version} をインストールしました！",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "changelog": "変更履歴",
-    "sendCanceled": "送信を取り消しました",
-    "loginWithMatrixId": "Matrix-IDでログイン",
-    "calculatingFileSize": "ファイルサイズを計算しています…",
-    "sendingAttachment": "添付ファイルを送信しています…",
-    "oneOfYourDevicesIsNotVerified": "いずれかのデバイスが認証されていません",
-    "noticeChatBackupDeviceVerification": "注意：すべてのデバイスをチャットのバックアップに接続している場合、それらは自動的に認証されます。",
     "continueText": "続ける",
     "blur": "ぼかし：",
     "opacity": "透過度：",
-    "setWallpaper": "壁紙を設定する",
-    "manageAccount": "アカウント管理",
-    "noContactInformationProvided": "サーバーから有効な連絡先情報が提供されていません",
-    "supportPage": "サポートページ",
-    "serverInformation": "サーバー情報：",
     "name": "名前",
     "version": "バージョン",
     "website": "ウェブサイト",
     "compress": "圧縮",
-    "boldText": "太字",
-    "italicText": "斜体",
-    "invalidUrl": "無効なURL",
-    "addLink": "リンクを追加",
-    "appWantsToUseForLogin": "'{server}' を使用してログインする",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
     "open": "開く",
-    "waitingForServer": "サーバーを待機中…",
-    "newChatRequest": "📩 新しいチャットを要求",
-    "contentNotificationSettings": "コンテンツ通知設定",
-    "generalNotificationSettings": "全体通知設定",
-    "roomNotificationSettings": "部屋通知設定",
-    "userSpecificNotificationSettings": "ユーザー毎の通知設定",
-    "otherNotificationSettings": "その他の通知設定",
-    "notificationRuleContainsUserName": "ユーザー名を含む",
-    "notificationRuleContainsUserNameDescription": "ユーザー名がメッセージに含まれる場合に通知します。",
-    "notificationRuleMaster": "すべての通知をミュート",
-    "notificationRuleSuppressNotices": "自動化されたメッセージを控える",
-    "notificationRuleSuppressNoticesDescription": "Botのような自動化されたクライアントからの通知を抑制します。",
-    "notificationRuleInviteForMeDescription": "ユーザーが部屋に招待されたときに通知します。",
-    "notificationRuleMasterDescription": "全ルールを上書きして通知をすべて無効にします。",
-    "notificationRuleIsUserMention": "ユーザーの言及",
-    "notificationRuleIsUserMentionDescription": "ユーザーがメッセージ内で直接言及されたときに通知します。",
     "join": "参加",
     "today": "今日",
     "yesterday": "昨日",
-    "replyInThread": "スレッドで返信",
     "select": "選択",
     "justNow": "たった今",
     "minutesAgo": "{count, plural, =1{{count}分前} other{{count}分前}}",
@@ -2154,32 +518,20 @@
     "accentLabel": "アクセント",
     "accentTintsBubblesAndHighlights": "アクセントカラーは吹き出しとハイライトに反映されます。",
     "accentTintsWholeUI": "アクセントカラーはUI全体に反映されます。",
-    "acceptedKeyVerification": "{sender}が鍵の検証を承認しました",
     "accessibilityLabel": "アクセシビリティ",
     "addARoom": "ルームを追加",
     "addAStickerPackTooltip": "スタンプパックを追加",
-    "addAnswerOption": "回答の選択肢を追加",
     "addAnyway": "それでも追加する",
     "addCaptionSpoilerHint": "キャプションを追加…ネタバレにするには||二重の縦棒||で囲んでください",
-    "addChatOrSubSpace": "チャットまたはサブスペースを追加",
     "addRoomToSpaceTooltip": "このスペースにルームを追加",
     "addRoomsToSpaceToSeeThemHere": "このスペースにルームを追加すると、ここに表示されます。",
-    "addTag": "タグを追加",
     "addViewer": "閲覧者を追加",
     "addedToSpace": "{name}をスペースに追加しました",
     "addedUser": "{userId}を追加しました",
     "adjustMessageTextSizeTooltip": "メッセージの文字サイズを調整",
-    "advancedConfigs": "詳細設定",
-    "advancedConfigurations": "詳細設定",
-    "allDevices": "すべてのデバイス",
     "allRoomsAlreadyJoined": "すべてのルームにすでに参加しています",
-    "allowMultipleAnswers": "複数回答を許可",
     "alwaysDarkTheme": "常にダークテーマ",
     "alwaysLightTheme": "常にライトテーマ",
-    "answerOption": "回答の選択肢",
-    "answersVisible": "回答を表示",
-    "answersWillBeVisibleWhenPollHasEnded": "回答は投票が終了すると表示されます",
-    "appDescription": "分散型の[matrix]ネットワークを通じて、誰でも簡単かつ手軽に暗号化された通信ができます。",
     "appLockAccountPasswordLabel": "アカウントのパスワード",
     "appLockBiometricReason": "BareChatのロックを解除",
     "appLockCheckPinError": "現在PINを確認できませんでした。もう一度試すか、下の「PINを忘れた場合」をタップしてください。",
@@ -2202,10 +554,8 @@
     "appLockWrongPin": "PINが違います。もう一度お試しください。",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "アプリ設定",
-    "appSubtitle": "安全な[matrix]通信",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "アプリのバージョン",
-    "appWantsToUseForLoginDescription": "あなたはこのアプリとウェブサイトに、あなたに関する情報を共有することを許可します。",
     "appearanceLabel": "外観",
     "applyCropAndSend": "切り抜いて送信",
     "approve": "承認",
@@ -2217,7 +567,6 @@
     "autoplayPlaysMediaWithoutTapping": "自動再生を有効にすると、タップしなくてもメディアが再生されます。",
     "autoplayStatus": "自動再生：{status}",
     "back": "戻る",
-    "backToMainChat": "メインチャットに戻る",
     "backgroundTintSubtitle": "背景の色合い",
     "backupActiveTooltip": "バックアップは有効です",
     "backupAppliesThisAccountNote": "バックアップはこのアカウントにのみ適用されます — 他のアカウントは独自のバックアップを保持します。",
@@ -2357,9 +706,7 @@
     "backupWordCount": "{count}単語",
     "backupWordsInKeyTooltip": "キーに含まれる単語",
     "backupYourRecoveryKeyTitle": "あなたのリカバリーキー",
-    "baseUrl": "ベースURL",
     "basedOnFluffyChat": "FluffyChatをベースにしています",
-    "biometricsDescription": "生体認証を使うと、顔や指紋でアプリのロックを解除できます。利用できる機能はお使いのデバイスによります。",
     "bridgeNameBridgedAccount": "{bridge}連携アカウント",
     "bridgedAccountAddAnywayMessage": "{userId}は人間ではなく{bridge}連携アカウントのようです。それでもストーリーの閲覧者として追加しますか？",
     "bridgedAccountTitle": "連携アカウント",
@@ -2383,7 +730,6 @@
     "bugReportTitleFieldHint": "問題の概要を短く",
     "bugReportTitleFieldLabel": "タイトル",
     "bugReportVersionAndPlatform": "アプリバージョン {version}・{platform}",
-    "buildDoesNotSupportFirebase": "このビルドはFirebase Cloud Messagingに対応していません。",
     "calculatingEllipsis": "計算中…",
     "callScreenAcceptCall": "通話に応答",
     "callScreenCallDuration": "通話時間：{duration}",
@@ -2398,12 +744,9 @@
     "callScreenSpeakerMode": "スピーカーモード",
     "callScreenToggleCamera": "カメラの切り替え",
     "cancelCrop": "切り抜きをキャンセル",
-    "canceledKeyVerification": "{sender}が鍵の検証をキャンセルしました",
     "change": "変更",
     "changeMedia": "メディアを変更",
     "changeStickerSizeInSettings": "スタンプのサイズは 設定 → チャット から変更できます。",
-    "changeTheCanonicalRoomAlias": "メインの公開チャットアドレスを変更",
-    "changeTheVisibilityOfChatHistory": "チャット履歴の公開範囲を変更",
     "changeWallpaper": "壁紙を変更",
     "changesApplyImmediately": "変更はすぐに反映されます。",
     "changesApplyToActiveAccountOnly": "変更は現在使用中のアカウントにのみ適用されます",
@@ -2411,18 +754,13 @@
     "chatBackgroundColorTooltip": "チャット背景：#{hex}",
     "chatBackgroundTintExplanation": "チャットの背景色は、吹き出しの背後のメッセージ表示エリアに色を付けます。",
     "chatBackgroundTitle": "チャットの背景",
-    "chatCanBeDiscoveredViaSearchOnServer": "このチャットは{server}の検索から見つけることができます",
-    "chatListAddAccountsHint": "設定からアカウントを追加",
     "chatListAllCaughtUp": "すべて確認済みです",
     "chatListAllMarkedAsRead": "すべて既読にしました",
     "chatListArchivedBadge": "アーカイブ済み",
     "chatListArchivedTooltip": "チャットはアーカイブされています",
     "chatListBrowseRoomsMenuItem": "ルームを探す",
-    "chatListClearFiltersTooltip": "フィルターをクリア",
-    "chatListFavouritesPinnedHint": "お気に入りは上部に固定されます",
     "chatListFavouriteTooltip": "お気に入り",
     "chatListHideEmptyLabel": "空のものを非表示",
-    "chatListHideEmptyTooltip": "何もない静かなスペースを非表示",
     "chatListInvitesAttentionHint": "招待に対応が必要です",
     "chatListInvitesWaitingTooltip": "返信待ちのルーム",
     "chatListJoinRoomButton": "ルームに参加",
@@ -2432,7 +770,6 @@
     "chatListLastSuccessfulSyncTooltip": "最後に成功した同期",
     "chatListLowPrioritySubtitle": "「優先度の低いものを非表示」がオンのときこのルームを非表示にします",
     "chatListManualOrderLabel": "手動での並び順",
-    "chatListManualOrderTooltip": "ルームをドラッグして独自の並び順を設定できます",
     "chatListMarkedUnreadTooltip": "未読としてマーク済み",
     "chatListMentionedTooltip": "あなたがメンションされました",
     "chatListMentionsHighlightedHint": "メンションはハイライト表示されます",
@@ -2473,14 +810,9 @@
     "chatListSyncNowMenuItem": "今すぐ同期",
     "chatListTryDifferentSearchHint": "別のキーワードで検索するか、フィルターを確認してください。",
     "chatListTypeNameHint": "名前またはMatrix IDを入力して検索",
-    "chatListUnreadFirstHint": "未読を先頭に表示",
-    "chatListUnreadMarkedBelowHint": "未読のチャットは下にマークされます。",
     "chatListUnreadMessagesTooltip": "未読メッセージ",
-    "chatListUnreadRoomsCountTooltip": "未読ルーム数",
     "chatListUseMatrixIdDirectly": "このMatrix IDをそのまま使用",
     "chatListYourConversationsTooltip": "あなたの会話",
-    "chatPermissionsDescription": "このチャットで特定の操作に必要な権限レベルを設定します。権限レベル0、50、100は通常それぞれ一般ユーザー、モデレーター、管理者を表しますが、任意の段階を設定できます。",
-    "chatSearchedUntil": "{time}までのチャットを検索しました",
     "chatViewAddAnswer": "回答を追加",
     "chatViewAddAtLeast2Answers": "回答の選択肢を2つ以上追加してください",
     "chatViewAddToFavourites": "お気に入りに追加",
@@ -2494,7 +826,6 @@
     "chatViewCannotBeUndone": "これは元に戻せません。",
     "chatViewCharacterLimitReached": "文字数の上限に達しました",
     "chatViewCharsCount": "{count}文字",
-    "chatViewClearUnreadMarkTooltip": "未読マークを解除",
     "chatViewCmdAliasDesc": "コマンドエイリアスを作成",
     "chatViewCmdBanDesc": "ユーザーをBANする",
     "chatViewCmdForgetDesc": "このルームを退出して削除する",
@@ -2517,9 +848,6 @@
     "chatViewCompactModeOff": "コンパクトモードをオフにしました",
     "chatViewCompactModeOn": "コンパクトモードをオンにしました",
     "chatViewCompactSpacingItem": "メッセージの間隔をコンパクトにする",
-    "chatViewCompressAndSend": "圧縮して送信",
-    "chatViewCompressImagesBody": "{count}枚の画像を選択しました。圧縮するとファイルサイズが小さくなり、アップロードが速くなります — デバイス上の元の画像はそのまま残ります。",
-    "chatViewCompressImagesTitle": "画像を圧縮しますか？",
     "chatViewConfigureRoomTooltip": "このルームを設定",
     "chatViewContentJsonLabel": "内容（JSONオブジェクト）",
     "chatViewContentMustBeJsonObject": "内容はJSONオブジェクトである必要があります",
@@ -2539,7 +867,6 @@
     "chatViewCouldNotExportContact": "この連絡先をエクスポートできませんでした",
     "chatViewCouldNotOpenJitsi": "Jitsiを開けませんでした",
     "chatViewCreatePollTitle": "投票を作成",
-    "chatViewCryptoNotE2ee": "エンドツーエンド暗号化されていません",
     "chatViewCustomStateEventDesc": "高度な開発者向け機能です。このルームに生のMatrixステートイベントを送信します — 他のクライアントもそれを受信します。このルームで十分な権限レベルが必要です。",
     "chatViewCustomStateEventSent": "カスタムステートイベントを送信しました",
     "chatViewCustomStateEventTooltip": "高度な機能：このルームにカスタムMatrixステートイベントを送信",
@@ -2558,13 +885,11 @@
     "chatViewEditingCaption": "キャプションを編集中",
     "chatViewEditingLabel": "編集中",
     "chatViewEmptyRoomShapeGroup": "このルームには{count, plural, =1{1人のメンバー} other{{count}人のメンバー}}がいます",
-    "chatViewEmptyRoomSummary": "{shape}・{crypto}",
     "chatViewEnterToSendHint": "・Enterで送信",
     "chatViewEventCopied": "イベントをコピーしました",
     "chatViewEventIdCopied": "イベントIDをコピーしました",
     "chatViewEventTypeLabel": "イベントタイプ",
     "chatViewEventTypeRequired": "イベントタイプは必須です",
-    "chatViewExitSelectionTooltip": "選択を終了（Esc）",
     "chatViewExpandHeaderTooltip": "ヘッダーを展開（Ctrl+H）",
     "chatViewExportChatHint": "Ctrl+Shift+Eでチャットをエクスポート",
     "chatViewExportChatItem": "チャットをエクスポート",
@@ -2587,12 +912,9 @@
     "chatViewInviteSomeoneToJoin": "参加するよう誰かを招待",
     "chatViewInvitedUser": "{user}を招待しました",
     "chatViewJoinedRoom": "{roomIdOrAlias}に参加しました",
-    "chatViewJoiningEllipsis": "参加中…",
     "chatViewJumpFirstMessageOfDayTooltip": "タップすると{day}の最初のメッセージにジャンプします",
     "chatViewJumpFirstMessageTodayTooltip": "タップすると今日最初のメッセージにジャンプ・Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "最初の未読にジャンプ・Ctrl+Shift+Gで次の未読・Ctrl+Alt+Shift+Gで前の未読",
-    "chatViewJumpFirstUnreadTooltip": "最初の未読にジャンプ（Ctrl+G）",
-    "chatViewJumpMostActiveRoomTooltip": "最近最も活発なルームにジャンプ・Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "最新にジャンプ（Ctrl+End）",
     "chatViewKickUserTitle": "ユーザーをキック",
     "chatViewKickedUser": "{user}をキックしました",
@@ -2614,23 +936,16 @@
     "chatViewLabelLiveLocation": "ライブ位置情報",
     "chatViewLabelStopSharing": "共有を停止",
     "chatViewLabelUploadFailed": "アップロードに失敗しました",
-    "chatViewLastActivityDays": "最終活動・{count, plural, =1{1日前} other{{count}日前}}",
-    "chatViewLastActivityHours": "最終活動・{count, plural, =1{1時間前} other{{count}時間前}}",
-    "chatViewLastActivityJustNow": "最終活動はたった今",
-    "chatViewLastActivityMinutes": "最終活動・{count, plural, =1{1分前} other{{count}分前}}",
     "chatViewLatitudeLabel": "緯度",
     "chatViewLeaveRoomTitle": "ルームを退出",
-    "chatViewLeftRoomLabel": "ルームを退出しました",
     "chatViewLeftRoomRejoinToSendMessages": "このルームを退出しました — メッセージを送るには再参加してください",
     "chatViewLeftRoomRejoinToSendTooltip": "このルームを退出しました — 送信するには再参加してください",
-    "chatViewLeftRoomTooltip": "このルームを退出しました",
     "chatViewLiveLocationDisclosure": "共有を停止するか期間が終わるまで、正確な現在地を通常のメッセージとしてこのルームに繰り返し共有します — ここにいる全員に見え、ホームサーバーに保存されます。共有された位置情報を後で開くと、地図を表示するために座標がOpenStreetMap（サードパーティサービス）に送信されます。",
     "chatViewLoadEarlier": "以前を読み込む",
     "chatViewLoadMoreHistoryTooltip": "履歴をさらに読み込む",
     "chatViewLoadingEarlier": "以前を読み込み中…",
     "chatViewLongitudeLabel": "経度",
     "chatViewManage": "管理",
-    "chatViewManuallyMarkedUnreadTooltip": "手動で未読にしました・タップで解除",
     "chatViewMarkAllReadTooltip": "すべて既読にする",
     "chatViewMarkUnreadCtrlItem": "未読にする（Ctrl+Alt+M）",
     "chatViewMarkedAsRead": "既読にしました",
@@ -2650,8 +965,6 @@
     "chatViewMentionsOnlyItem": "メンションのみ",
     "chatViewMentionsOnlyOff": "メンションのみをオフにしました",
     "chatViewMentionsOnlyOn": "メンションのみをオンにしました",
-    "chatViewMentionsSearchLabel": "{count}件のメンション — あなたへのメンションを含むメッセージを検索",
-    "chatViewMentionsSearchTooltip": "あなたへのメンションを含むメッセージを検索",
     "chatViewMessageBeingSentTooltip": "メッセージを送信しています",
     "chatViewMessageCopied": "メッセージをコピーしました",
     "chatViewMessageLengthTooltip": "メッセージの長さ",
@@ -2659,25 +972,16 @@
     "chatViewMessageSent": "メッセージを送信しました",
     "chatViewMessageVeryLong": "メッセージがとても長いです",
     "chatViewMessageWillSend": "{time}に送信されます",
-    "chatViewMessagesInRoom": "{count, plural, =1{このルームに1件のメッセージ} other{このルームに{count}件のメッセージ}}",
     "chatViewMessagesLoadAutomatically": "スクロールするとメッセージが自動的に読み込まれます",
-    "chatViewMessagesTodayHint": "{count, plural, =1{今日1件のメッセージ} other{今日{count}件のメッセージ}}・メッセージを入力、または/でコマンド",
-    "chatViewMessagesYesterday": "{count, plural, =1{昨日1件のメッセージ} other{昨日{count}件のメッセージ}}",
     "chatViewMostActivePrefix": "最も活発：{parts}",
-    "chatViewMostReactionsOn": "・最も多いのは{who}（{count}）",
     "chatViewMsgsCount": "・{count, plural, =1{1件のメッセージ} other{{count}件のメッセージ}}",
     "chatViewMuteItem": "ミュート（Ctrl+Shift+M）",
     "chatViewMuteRoomTooltip": "このルームをミュート",
-    "chatViewMutedLabel": "ミュート中 — タップで解除",
-    "chatViewMutedTooltip": "ミュート中・タップで解除（Ctrl+Shift+M）",
     "chatViewNewBadge": "新着",
-    "chatViewNewMessagesCount": "{count, plural, =1{1件の新着メッセージ} other{{count}件の新着メッセージ}}",
-    "chatViewNewerRoomHint": "{name}に新しい活動があります・タップでジャンプ・Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "最新（Ctrl+End）",
     "chatViewNewestTooltipBase": "最新に戻る・最新にジャンプ（Ctrl+End）・ルーム：{room}",
     "chatViewNewestTooltipSuffix": "・最新：{sender}",
     "chatViewNextMatchTooltip": "次の一致",
-    "chatViewNextUnreadTooltip": "次の未読（Ctrl+Shift+G）",
     "chatViewNickSet": "ニックネームを{nick}に設定しました",
     "chatViewNoAliasesDefined": "エイリアスが定義されていません。使い方：/alias 名前 コマンド",
     "chatViewNoMatches": "一致するものがありません",
@@ -2696,8 +1000,6 @@
     "chatViewOpenedNewestRoom": "最新のルームを開きました：{name}",
     "chatViewOpenedPrivateChat": "プライベートチャットを開きました",
     "chatViewOpeningContactCard": "連絡先カードをインポート用に開いています…",
-    "chatViewOpeningMarksReadTooltip": "このチャットを開くと既読になります（未読{count}件）",
-    "chatViewOrTryRoomDirectory": "またはルームディレクトリを試してください",
     "chatViewPeopleInRoomTooltip": "このルームにいる人",
     "chatViewPermalinkCopied": "パーマリンクをコピーしました",
     "chatViewPhotosCount": "{count, plural, =1{1枚の写真} other{{count}枚の写真}}",
@@ -2707,22 +1009,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1件のピン留めメッセージ} other{{count}件のピン留めメッセージ}}",
     "chatViewPinnedMessagesTitle": "ピン留めされたメッセージ",
     "chatViewPreviousMatchTooltip": "前の一致",
-    "chatViewPrivateChatTooltip": "プライベートチャット",
     "chatViewProfileItem": "プロフィール",
     "chatViewQuestionLabel": "質問",
     "chatViewQuestionRequired": "質問は必須です",
     "chatViewQuoteSelectedTooltip": "選択したものを引用",
     "chatViewQuoteSet": "引用を設定しました",
     "chatViewReactionsCount": "{count, plural, =1{1件のリアクション} other{{count}件のリアクション}}",
-    "chatViewReactionsLabel": "{summary} — タップで最もリアクションが多いメッセージにジャンプ",
-    "chatViewReactionsTooltip": "読み込まれたタイムライン全体のリアクション・タップで最もリアクションが多いメッセージにジャンプ",
     "chatViewReadReceiptsOff": "既読通知をオフにしました",
     "chatViewReadReceiptsOn": "既読通知をオンにしました",
     "chatViewReadUpToHereLabel": "ここまで読みました — 最初の未読にジャンプ",
     "chatViewReadUpToHereTooltip": "ここまで読みました",
     "chatViewRecordingStatus": "録音中・{label}・マイクを離すと送信されます",
     "chatViewRecordingVoiceMessageTooltip": "ボイスメッセージを録音中です",
-    "chatViewRefreshMessagesTooltip": "メッセージを更新（Ctrl+R）",
     "chatViewRejoinRoomTooltip": "ルームに再参加",
     "chatViewRejoinedRoom": "ルームに再参加しました",
     "chatViewRejoiningRoomEllipsis": "ルームに再参加中…",
@@ -2749,7 +1047,6 @@
     "chatViewRoomPrefixed": "ルーム：{name}",
     "chatViewRoomRenamed": "ルーム名を変更しました",
     "chatViewRoomSettingsLabel": "ルーム設定：{name}",
-    "chatViewRoomSettingsTooltip": "ルーム設定へ移動\nルームID：{roomId}",
     "chatViewRoomTopicLabel": "ルームのトピック：{topic} — タップでトピック全文を表示",
     "chatViewRoomUnmuted": "ルームのミュートを解除しました",
     "chatViewSaveToContacts": "連絡先に保存",
@@ -2758,7 +1055,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1件のメッセージが後で送信予定です} other{{count}件のメッセージが後で送信予定です}}",
     "chatViewScheduledMessagesTitle": "予約送信メッセージ",
     "chatViewScrollDownForNewer": "下にスクロールすると新しいメッセージが表示されます",
-    "chatViewScrollNewLoaded": "● 新着{count}件・読み込み済み{total}件",
     "chatViewScrollNewOnly": "● 新着",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "検索をクリアしました",
@@ -2768,7 +1064,6 @@
     "chatViewSearchMessagesTooltip2": "メッセージを検索",
     "chatViewSearchResultBadge": "検索結果",
     "chatViewSearchThisChatTooltip": "このチャットを検索",
-    "chatViewSearchingLabel": "検索中",
     "chatViewSearchingLoadedCount": "読み込み済みの{count}件のメッセージを検索しています。",
     "chatViewSearchingMatchOf": "{total}件中{index}件目を検索しています",
     "chatViewSelectMessagesTooltip": "メッセージを選択",
@@ -2778,7 +1073,6 @@
     "chatViewSendLaterPickTime": "後で送信 — 時刻を選択",
     "chatViewSendMessageTooltip": "メッセージを送信",
     "chatViewSendMessagesTo": "{count, plural, =1{1件のメッセージを「{name}」に送信しますか？} other{{count}件のメッセージを「{name}」に送信しますか？}}",
-    "chatViewSendOriginal": "元のまま送信",
     "chatViewSendingDisabledOffline": "送信不可・オフライン",
     "chatViewSendingEllipsis": "送信中…",
     "chatViewSendsAt": "{time}に送信",
@@ -2814,7 +1108,6 @@
     "chatViewShortcutPreviousMention": "自分へのメンションを含む前のメッセージ",
     "chatViewShortcutPreviousUnread": "前の未読",
     "chatViewShortcutRejoinLeftRoom": "退出したルームに再参加",
-    "chatViewShortcutReloadMessages": "メッセージを再読み込み",
     "chatViewShortcutReplyNewest": "最新のメッセージに返信",
     "chatViewShortcutSearchChat": "このチャット内を検索",
     "chatViewShortcutSelectAll": "すべてのメッセージを選択",
@@ -2830,8 +1123,6 @@
     "chatViewShowUnencryptedWarningItem": "未暗号化の警告を表示",
     "chatViewSlashCommandsHint": "スラッシュコマンド：/me、/msg、/topic、/help…",
     "chatViewSlashCommandsTitle": "スラッシュコマンド",
-    "chatViewSomeone": "誰か",
-    "chatViewSpaceChatTooltip": "これはスペース自体のチャットで、メンバールームではありません",
     "chatViewSpacesTooltip": "スペース",
     "chatViewStartGroupVideoCallTitle": "グループビデオ通話を開始しますか？",
     "chatViewStartVideoCallMessage": "ルームのメンバーとビデオ通話を開始しますか？",
@@ -2843,18 +1134,14 @@
     "chatViewSyncedJustNow": "たった今同期しました",
     "chatViewTapToSelectHint": "メッセージをタップして選択します。ツールバーで操作してください。",
     "chatViewTapToViewFullTopic": "タップしてトピック全文を表示",
-    "chatViewTimeSinceNewestTooltip": "最新のメッセージからの経過時間",
     "chatViewTimestampsAlwaysShown": "タイムスタンプを常に表示",
     "chatViewTimestampsHiddenUntilTapped": "タイムスタンプはタップするまで非表示",
     "chatViewTombstoneFallback": "このルームは新しいルームに置き換えられました。",
     "chatViewTombstoneTooltip": "このルームは新しいバージョンにアップグレードされました",
-    "chatViewTopSendersLabel": "{summary} — タップで最上位の送信者の最新メッセージにジャンプ",
-    "chatViewTopSendersTooltip": "読み込まれたメッセージの中で最も活発な送信者・タップ（またはCtrl+Shift+Y）で最も活発な送信者の最新メッセージにジャンプ",
     "chatViewTopicCopied": "トピックをコピーしました",
     "chatViewTopicUpdated": "トピックを更新しました",
     "chatViewTryFewerWords": "単語を減らすか、違う単語を試してください。",
     "chatViewTypeMessageBelowHint": "下にメッセージを入力・Ctrl+Fで検索",
-    "chatViewTypeMessageOrCommandHint": "メッセージを入力、または/でコマンド",
     "chatViewTypeMessageTooltip": "メッセージを入力",
     "chatViewTypingEllipsis": "入力中…",
     "chatViewTypingIndicator": "{names}が入力中",
@@ -2870,8 +1157,6 @@
     "chatViewUnmuteItem": "ミュート解除",
     "chatViewUnpinned": "ピン留めを解除しました",
     "chatViewUnreadCountSuffix": " ・未読{count}件",
-    "chatViewUnreadDivider": "-- {count, plural, =1{未読メッセージ1件} other{未読メッセージ{count}件}} --",
-    "chatViewUnreadFlagCleared": "未読フラグを解除しました",
     "chatViewUnreadMatchesHint": "{total}件中{unread}件が未読の一致・最初の未読：Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "下に未読メッセージがあります",
     "chatViewUnsupportedMessageType": "サポートされていないメッセージタイプ",
@@ -2885,7 +1170,6 @@
     "chatViewViewPinnedMessagesTooltip": "ピン留めされたメッセージを表示（Ctrl+Shift+P）",
     "chatViewViewSourceAction": "ソースを表示",
     "chatViewVoiceNotSupported": "このプラットフォームでは音声録音がサポートされていません",
-    "cameraNotSupportedOnThisPlatform": "このプラットフォームではカメラがサポートされていません",
     "cameraCaptureFailed": "カメラを開けませんでした",
     "chatViewVoicesCount": "{count, plural, =1{音声1件} other{音声{count}件}}",
     "chatWallpaperTitle": "チャットの壁紙",
@@ -2908,7 +1192,6 @@
     "clearSavedStickersTooltip": "保存したスタンプを消去",
     "clearSearch": "検索をクリア",
     "clearedMediaCache": "{size}分のキャッシュされたメディアを消去しました。",
-    "clientWellKnownInformation": "Client-Well-Known情報：",
     "colorAmber": "アンバー",
     "colorBlue": "ブルー",
     "colorCyan": "シアン",
@@ -2919,47 +1202,25 @@
     "colorPurple": "パープル",
     "colorRed": "レッド",
     "colorTeal": "ティール",
-    "commandHint_ignore": "指定したMatrix IDを無視する",
-    "commandHint_logout": "現在のデバイスをログアウトする",
-    "commandHint_logoutall": "すべてのアクティブなデバイスをログアウトする",
-    "commandHint_me": "自分について説明する",
-    "commandHint_unignore": "指定したMatrix IDの無視を解除する",
     "compactModeLabel": "コンパクトモード",
-    "completedKeyVerification": "{sender}が鍵の検証を完了しました",
-    "contactServerAdmin": "サーバー管理者に連絡",
-    "contactServerSecurity": "サーバーセキュリティ担当に連絡",
-    "couldNotBeSent": "送信できませんでした",
     "couldNotPrepareStoryRoom": "ストーリー用のルームを準備できませんでした",
     "couldNotReadSelectedFile": "選択したファイルを読み込めませんでした",
-    "countChats": "{chats}件のチャット",
     "countReplies": "{count, plural, =1{1件の返信} other{{count}件の返信}}",
-    "countUnverifiedDevices": "チャットに未検証のデバイスが{count}台あります。",
     "countVotes": "{count, plural, =1{1票} other{{count}票}}",
-    "createNewAccount": "新規アカウントを作成",
-    "createNewAddress": "新規アドレスを作成",
-    "createNewChat": "新規チャットを作成",
     "createNewRoomInSpaceTooltip": "このスペースに新しいルームを作成",
-    "createNewTag": "新規タグを作成",
-    "createSticker": "スタンプまたは絵文字を作成",
     "createSubSpaceTooltip": "サブスペースを作成",
     "crop": "切り抜き",
-    "crossVerifiedDevices": "クロス検証済みデバイス",
-    "crossVerifiedDevicesIfEnabled": "有効な場合はクロス検証済みデバイス",
     "customImageSet": "カスタム画像を設定しました",
-    "customReaction": "カスタムリアクション",
     "darkModeUsesLessLightExplanation": "ダークモードは光の量を抑え、バッテリーを節約します。",
     "decline": "辞退",
-    "declineInvitation": "招待を辞退",
     "decryptedAttachmentsOnThisDevice": "このデバイス上の復号済み添付ファイル：{size}",
     "deleteFromPack": "パックから削除",
     "deletePackMessage": "これにより「{name}」とそのスタンプがこのデバイスから削除されます。",
     "deletePackTitle": "パックを削除しますか？",
     "deletePackTooltip": "パックを削除",
-    "deletePushRuleCanNotBeUndone": "この通知設定を削除すると、元に戻せません。",
     "deleteThisEmojiMessage": "これにより、ルーム内の全員のパックから削除されます。今後の同期で再表示されることはありません。",
     "deleteThisEmojiTitle": "この絵文字を削除しますか？",
     "desktopSettings": "デスクトップ設定",
-    "deviceIdentityKey": "デバイスの識別キー",
     "devicesAcceptVerificationLabel": "検証を承認",
     "devicesAccessTokenCopiedMessage": "アクセストークンをコピーしました",
     "devicesAccessTokenUnavailable": "アクセストークンは利用できません",
@@ -3104,13 +1365,8 @@
     "devicesWhyVerifyTitle": "なぜ検証するのですか？",
     "devicesYourAccessTokenTitle": "あなたのアクセストークン",
     "disableAppLock": "アプリロックを無効にする",
-    "disableAppLockAreYouSure": "アプリロックを無効にしてもよろしいですか？",
-    "disableBiometrics": "生体認証を無効にする",
-    "discardEdits": "保存されていない変更があります。編集を破棄しますか？",
     "discardEditsAndSendOriginal": "編集を破棄して元のまま送信",
     "discover": "見つける",
-    "displayNavigationRail": "モバイルでナビゲーションレールを表示",
-    "doesNotSeemToBeAValidHomeserver": "互換性のあるホームサーバーではないようです。URLが間違っていませんか？",
     "done": "完了",
     "downloadHistoryEmptyExplanation": "チャットから保存したファイル（画像、動画、書類）がここに表示され、後で見つけて開くことができます。",
     "downloadingUsesYourDataConnection": "ダウンロードにはデータ通信を使用します。",
@@ -3119,13 +1375,9 @@
     "editImage": "画像を編集",
     "edited": "（編集済み）",
     "emojiDeletedFromPack": "パックから絵文字を削除しました",
-    "enableBiometrics": "生体認証を有効にする",
     "enableStoriesInSettingsToPost": "投稿するには設定でストーリーを有効にしてください。",
     "encryptedMessage": "暗号化されたメッセージ",
     "encrypting": "暗号化中",
-    "endPoll": "投票を終了",
-    "enterNewChat": "新しいチャットを開始",
-    "eraser": "消しゴム",
     "errorWithMessage": "エラー：{error}",
     "excludeAll": "すべて除外",
     "excludeBridgedAccountTooltip": "連携アカウントを除外",
@@ -3142,7 +1394,6 @@
     "failedToPostStory": "ストーリーの投稿に失敗しました",
     "failedToRemoveViewer": "閲覧者の削除に失敗しました",
     "failedToSetWallpaper": "壁紙の設定に失敗しました：{error}",
-    "federationBaseUrl": "フェデレーションベースURL",
     "fileNoLongerExistsAtSavedLocation": "ファイルは保存された場所に存在しません",
     "files": "ファイル",
     "filterBlackAndWhite": "白黒",
@@ -3157,15 +1408,8 @@
     "fontSizeAffectsReadability": "文字サイズは小さい画面での読みやすさに影響します。",
     "fontSizePixels": "{size}px",
     "fontSizePreviewShowsMessages": "文字サイズのプレビューにメッセージが表示されます。",
-    "formattedMessages": "書式付きメッセージ",
-    "formattedMessagesDescription": "Markdownを使って太字などのリッチなメッセージ内容を表示します。",
-    "forwardCountMessages": "{count, plural, =1{1件のメッセージ} other{{count}件のメッセージ}}を転送しますか？",
     "gallery": "ギャラリー",
-    "generatingThumbnail": "サムネイルを生成中",
-    "goToSpace": "スペースに移動：{space}",
-    "hideRoomsInSpaces": "スペースに含まれるルームを非表示にする",
     "highlightColorTooltip": "ハイライトカラー",
-    "identityServer": "アイデンティティサーバー：",
     "imagePreviewCopyUrl": "URLをコピー",
     "imagePreviewFailedToLoad": "画像の読み込みに失敗しました",
     "imagePreviewFailedToSave": "画像の保存に失敗しました：{error}",
@@ -3188,21 +1432,12 @@
     "importedPackCount": "インポートしたパック（{count}）",
     "importedStickersIntoPack": "「{packName}」に{count}個のスタンプをインポートしました",
     "importingStickerPackEllipsis": "スタンプパックをインポート中...",
-    "incomingMessages": "受信メッセージ",
-    "initAppError": "アプリの初期化中にエラーが発生しました",
-    "interactiveVerification": "対話型検証",
-    "interactiveVerificationDescription": "お互いに近くにいるか、安全な手段で連絡できる場合、セキュリティ番号や絵文字を見比べることで一度にすべてのデバイスを検証できます。",
-    "isReadyForKeyVerification": "{sender}が鍵の検証の準備ができました",
     "joinAllTooltip": "すべて参加",
     "joinFailedMessage": "参加に失敗しました：{error} — このルームはスペースのメンバーに限定されている可能性があります。",
-    "joinSpace": "スペースに参加",
     "joinToChat": "参加してチャットする",
     "joined": "参加済み",
     "joinedSomeRoomsFailedMessage": "{total}件中{joined}件のルームに参加しました — 一部失敗しました",
     "joiningRoomsProgress": "{count}件のルームに参加中...",
-    "kickUserDescription": "ユーザーはチャットからキックされますが、BANはされません。公開チャットの場合、ユーザーはいつでも再参加できます。",
-    "knownSince": "既知の期間：{date}から",
-    "leaveEmptyToClearStatus": "空欄のままにするとステータスがクリアされます。",
     "lessMotionInUI": "UIのアニメーションを減らす",
     "loadImagesAutomaticallyTooltip": "画像を自動的に読み込む",
     "loadThemeFromJsonTooltip": ".jsonファイルからテーマを読み込む",
@@ -3214,10 +1449,7 @@
     "loginAlreadyHaveAccount": "すでにアカウントをお持ちですか？ログイン",
     "loginAppBarTitle": "BareChatログイン",
     "loginAppTooltip": "BareChat — Matrixチャットアプリ",
-    "loginAskServerAdmin": "パスワードをお忘れですか？サーバー管理者にお尋ねください。",
-    "loginCapsLockWarning": "サインイン前にCaps Lockがオフになっていることを確認してください。",
     "loginCheckEmailForResetLink": "リセットリンクについてメールを確認し、ここに戻ってきてください。",
-    "loginCheckInboxResetLink": "メールで登録した場合は、受信箱でリセットリンクを確認してください。",
     "loginCheckInboxVerifyLink": "受信箱を確認して確認リンクをクリックし、その後「登録」をタップしてください。",
     "loginChooseASessionFile": "セッションファイルを選択",
     "loginChooseSessionFile": "セッションファイルを選択",
@@ -3225,7 +1457,6 @@
     "loginCountryExampleHint": "JP",
     "loginCountryLabel": "国",
     "loginCreateAccountButton": "アカウントを作成",
-    "loginDataStaysOnHomeserver": "あなたのデータはホームサーバーに残ります。",
     "loginDeviceIdOptionalLabel": "デバイスID（任意）",
     "loginDismissErrorTooltip": "エラーを閉じる",
     "loginDisplayNameHint": "例：山田太郎",
@@ -3248,13 +1479,9 @@
     "loginForgotPasswordTitle": "パスワードをお忘れですか？",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "ホームサーバー",
-    "loginHomeserverHostsAccount": "あなたのホームサーバーがアカウントをホストします — それがあなたのMatrixサーバーです。",
     "loginImportButton": "インポート",
     "loginImportSessionFile": "セッションファイルをインポート",
-    "loginKeepSessionTooltip": "このデバイスにセッションを保持する",
     "loginMatrixIdHint": "@user:server",
-    "loginMatrixIdTooltip": "あなたのMatrix ID（例：@alice:server）",
-    "loginNewToMatrix": "Matrixが初めてですか？まずホームサーバーで登録してください。",
     "loginNoAccountRegister": "アカウントをお持ちでない場合は登録",
     "loginNoLocalStoragePath": "利用可能なローカルストレージのパスがありません",
     "loginOpenInBrowser": "ブラウザで開く",
@@ -3264,16 +1491,12 @@
     "loginPasswordResetHelpTooltip": "パスワードリセットのヘルプ",
     "loginPasswordResetSuccess": "パスワードをリセットしました。新しいパスワードでサインインしてください。",
     "loginPasswordSentTooltip": "パスワードはホームサーバーにのみ送信されます",
-    "loginPasswordStaysDevice": "パスワードはこのデバイスに保存されます — 便利に使うにはパスワードマネージャーをご利用ください。",
     "loginPasswordsDontMatch": "パスワードが一致しません",
     "loginPhoneNumberLabel": "電話番号",
     "loginPhoneSignupLabel": "ユーザー名の代わりに電話番号で登録",
-    "loginPressEnterToSignIn": "Enterキーでサインインします。",
     "loginRegisterUnsupportedStage": "このホームサーバーは、BareChatがまだサポートしていない情報を登録時に必要としています。",
-    "loginRegistrationMayBeDisabled": "ホームサーバーによっては登録が無効になっている場合があります。",
     "loginRegistrationTokenLabel": "登録トークン（サーバーが要求する場合）",
     "loginRegistrationTokenRequired": "このホームサーバーは登録トークンを必要とします — 上に入力してもう一度お試しください。",
-    "loginRememberLastServer": "最後に使用したサーバーを記憶しています",
     "loginRequestSmsCodeAboveRetry": "上でSMS確認コードをリクエストしてもう一度お試しください。",
     "loginRequestSmsCodeFirst": "まずSMS確認コードをリクエストして入力してください",
     "loginResendCode": "コードを再送信",
@@ -3281,13 +1504,10 @@
     "loginRestoreSessionTooltip": "別のデバイスからエクスポートしたセッションを復元",
     "loginSendResetEmail": "リセットメールを送信",
     "loginSendVerificationCode": "確認コードを送信",
-    "loginServerAddressHint": "サーバーアドレスは通常、matrix.orgのようなドメインです。",
     "loginServerAddressTooltip": "あなたのMatrixサーバーアドレス",
     "loginServerErrorHint": "サーバーアドレスとパスワードをもう一度確認してください。接続の問題は通常一時的なものです。",
-    "loginServerLabel": "サーバー",
     "loginServerNeedsScheme": "これは生のアドレスのようで、サーバー名ではないようです。http://またはhttps://を追加してどちらを意図しているか指定してください — 誤って安全でない接続をしないよう、BareChatは推測しません。",
     "loginSessionTokenAvailableHint": "ホームサーバーが対応していれば、セッショントークンでもサインインできます。",
-    "loginSessionTokenStored": "サインインするとこのデバイスにセッショントークンが保存されます。",
     "loginSetNewPassword": "新しいパスワードを設定",
     "loginSignInAccountTooltip": "アカウントにサインイン",
     "loginSignInToBareChat": "BareChatにサインイン",
@@ -3295,13 +1515,8 @@
     "loginSignInWithSsoHost": "SSOでサインイン（{host}）",
     "loginSignInWithSsoTooltip": "SSOでサインイン",
     "loginSsoOpensInBrowser": "SSOは認証のためブラウザで開きます。",
-    "loginStaySignedIn": "サインイン状態を保持",
-    "loginStaySignedInKeepsSession": "サインイン状態を保持すると、再ログインせずに済みます。",
-    "loginTagline": "どのMatrixアカウントでも安全にサインインして使えます。",
-    "loginTapServerToFill": "サーバーをタップすると入力されます。",
     "loginUserIdLabel": "ユーザーID",
     "loginUsernameFieldLabel": "ユーザー名",
-    "loginUsernameIsMatrixId": "あなたのユーザー名はMatrix IDです。",
     "loginUsernameNoSpaces": "ユーザー名にはスペースを含められません",
     "loginVerificationCodeLabel": "確認コード",
     "loginVerificationNotCompleted": "確認が完了していません。",
@@ -3309,17 +1524,13 @@
     "loginVerifyEmailAboveRetry": "上でメールアドレスを入力・確認してからもう一度お試しください。",
     "loginVerifyEmailButton": "メールアドレスを確認",
     "loginVerifyingServer": "サーバーを確認中…",
-    "loginWelcomeTooltip": "BareChatへようこそ",
     "logs": "ログ",
     "longPressSavedToRemove": "保存済みのスタンプを長押しすると削除できます",
-    "longPressToRecordVoiceMessage": "長押しでボイスメッセージを録音します。",
     "makeAdmin": "管理者にする",
-    "makeAdminDescription": "このユーザーを管理者にすると、あなたと同じ権限を持つことになり、これを元に戻せない場合があります。",
     "makeModerator": "モデレーターにする",
     "manageImportedPacksTooltip": "インポートしたパックを管理",
     "manageStickerPacksTitle": "スタンプパックを管理",
     "markAsSuggestedTooltip": "おすすめとしてマーク",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "メディアと表示",
     "mediaCache": "メディアキャッシュ",
     "mediaCacheKeptUnder400MB": "自動的に400MB未満に保たれます — 最も長く開かれていない添付ファイルから削除されます。",
@@ -3381,31 +1592,18 @@
     "memberListUnignore": "無視を解除",
     "memberListUserIdCopied": "ユーザーIDをコピーしました",
     "memberListVerifyDevices": "デバイスを検証",
-    "messageCanOnlyBeReadByUser": "あなたのメッセージはエンドツーエンドで暗号化されており、このユーザーのみが読むことができます：",
-    "messageCanOnlyBeReadByUsers": "あなたのメッセージはエンドツーエンドで暗号化されており、これらのユーザーのみが読むことができます：",
     "messageFontSize": "メッセージの文字サイズ",
     "messageFontSizeInPixelsTooltip": "メッセージの文字サイズ（ピクセル単位）",
-    "messageNotDecryptable": "メッセージを復号できません",
     "messagePreviewLines": "メッセージプレビューの行数",
     "mirror": "反転",
     "more": "もっと見る",
-    "moreEvents": "他のイベント",
     "mute": "ミュート",
     "nameThisStickerPack": "このスタンプパックに名前を付ける",
-    "newPassphrase": "新しいパスフレーズ",
-    "newPassphraseDescription": "BareChatはエンドツーエンド暗号化を使用しています。メッセージを失わないよう、暗号アイデンティティと暗号化されたメッセージバックアップを保護するための強力なパスフレーズを選んでください。",
-    "newSpaceDescription": "スペースを使うと、チャットをまとめたり、プライベートまたは公開のコミュニティを作ったりできます。",
-    "newStickerPack": "新規スタンプパック",
     "newStory": "新規ストーリー",
     "noAppAvailableToOpenFile": "このファイルを開けるアプリがありません",
-    "noCurve25519KeyFound": "curve25519キーが見つかりません",
-    "noDatabaseEncryption": "このプラットフォームではデータベースの暗号化はサポートされていません",
     "noImportableFilesFound": "インポートできるファイルが見つかりません",
     "noImportedPacksYet": "まだインポートされたパックはありません。",
-    "noKeyForThisMessage": "これは、このデバイスでアカウントにサインインする前にメッセージが送信された場合に起こります。\n\nまた、送信者があなたのデバイスをブロックしていたり、インターネット接続に問題があったりする可能性もあります。\n\n他のセッションでこのメッセージを読めますか？その場合はそこから鍵を転送できます！設定 > デバイス で、お使いのデバイス同士が互いに検証済みであることを確認してください。次にこのルームを開いたとき、両方のセッションが前面にあれば、鍵は自動的に送信されます。\n\nログアウトやデバイスの切り替え時に鍵を失いたくない場合は、設定でチャットバックアップを有効にしていることを確認してください。",
-    "noKeysTransmitted": "鍵が送信されませんでした。もう一度お試しください。",
     "noMessagesYet": "まだメッセージがありません",
-    "noMoreResultsFound": "これ以上結果が見つかりません",
     "noOneCanSeeYourStoryYet": "まだ誰もあなたのストーリーを見ることができません。下から閲覧者を追加してください。",
     "noOtherRoomsAvailableToAdd": "追加できる他のルームがありません",
     "noProviderSelectedAutoPicked": "選択なし — 次回ログイン時に自動選択されます",
@@ -3414,42 +1612,10 @@
     "noStickersFound": "スタンプが見つかりません",
     "noStickersYetHint": "まだスタンプがありません — スタンプパックをインポートするか、絵文字ピッカーを使用してください。",
     "noUnifiedPushProviderFound": "このデバイスにUnifiedPushプロバイダー（ntfy、Gotifyなど）が見つかりません。",
-    "noUserKeyFound": "ユーザーキーが見つかりません",
-    "noUsersFoundWithQuery": "残念ながら「{query}」に一致するユーザーは見つかりませんでした。入力間違いがないかご確認ください。",
     "noWallpaperUsingBackgroundTint": "壁紙なし — 上の背景色を使用します",
     "notAValidThemeFile": "有効なBareChatテーマファイルではありません：{message}",
     "notJoined": "未参加",
-    "notSupportedOnThisDevice": "このデバイスではサポートされていません",
     "notificationRuleCall": "通話",
-    "notificationRuleCallDescription": "通話についてユーザーに通知します。",
-    "notificationRuleContainsDisplayName": "表示名を含む",
-    "notificationRuleContainsDisplayNameDescription": "メッセージにユーザーの表示名が含まれる場合に通知します。",
-    "notificationRuleEncryptedDescription": "暗号化されたルームのメッセージについてユーザーに通知します。",
-    "notificationRuleEncryptedRoomOneToOne": "暗号化された1対1ルーム",
-    "notificationRuleEncryptedRoomOneToOneDescription": "暗号化された1対1ルームのメッセージについてユーザーに通知します。",
-    "notificationRuleInviteForMe": "自分への招待",
-    "notificationRuleIsRoomMention": "ルームメンション",
-    "notificationRuleIsRoomMentionDescription": "ルームへのメンションがあった場合にユーザーに通知します。",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Jitsiウィジェットのイベントについてユーザーに通知します。",
-    "notificationRuleMemberEvent": "メンバーイベント",
-    "notificationRuleMemberEventDescription": "メンバーシップイベントの通知を抑制します。",
-    "notificationRuleMessage": "メッセージ",
-    "notificationRuleMessageDescription": "一般的なメッセージについてユーザーに通知します。",
-    "notificationRuleReaction": "リアクション",
-    "notificationRuleReactionDescription": "リアクションの通知を抑制します。",
-    "notificationRuleRoomOneToOne": "1対1ルーム",
-    "notificationRuleRoomOneToOneDescription": "1対1ルームのメッセージについてユーザーに通知します。",
-    "notificationRuleRoomServerAcl": "ルームサーバーACL",
-    "notificationRuleRoomServerAclDescription": "ルームのサーバーアクセス制御リスト（ACL）の通知を抑制します。",
-    "notificationRuleRoomnotif": "ルーム通知",
-    "notificationRuleRoomnotifDescription": "メッセージに「@room」が含まれる場合にユーザーに通知します。",
-    "notificationRuleServerAcl": "サーバーACLイベントを抑制",
-    "notificationRuleServerAclDescription": "サーバーACLイベントの通知を抑制します。",
-    "notificationRuleSuppressEdits": "編集を抑制",
-    "notificationRuleSuppressEditsDescription": "編集されたメッセージの通知を抑制します。",
-    "notificationRuleTombstone": "終了通知",
-    "notificationRuleTombstoneDescription": "ルームの終了メッセージについてユーザーに通知します。",
     "notificationSound": "通知音",
     "notificationSoundChime": "チャイム",
     "notificationSoundDefault": "デフォルト",
@@ -3463,8 +1629,6 @@
     "openFile": "ファイルを開く",
     "openThisRoom": "このルームを開く",
     "openThisSubSpace": "このサブスペースを開く",
-    "optionalMessage": "（任意）メッセージ...",
-    "otherPartyNotLoggedIn": "相手は現在ログインしていないため、メッセージを受信できません！",
     "owner": "オーナー",
     "packColonName": "パック：{name}",
     "packImportedSuccessfully": "パックを正常にインポートしました。",
@@ -3473,13 +1637,6 @@
     "packNameLabel": "パック名",
     "packsHave1To20Stickers": "パックには1〜20個のスタンプが含まれます。",
     "packsHaveUpTo20Stickers": "パックには最大20個のスタンプが含まれます。",
-    "passphraseLengthRequirement": "12文字以上。",
-    "passphraseNumberRequirement": "数字を1つ以上含む。",
-    "passphraseSpecialCharactersRequirement": "特殊文字を含む。",
-    "passphraseUpperAndLowerCaseRequirement": "大文字と小文字の両方を含む。",
-    "passphrasesMatch": "パスフレーズが一致しています",
-    "passwordIsWrong": "入力されたパスワードが違います",
-    "passwordsDoNotMatch": "パスワードが一致しません",
     "pause": "一時停止",
     "personalizeHowBareChatLooks": "BareChatの見た目をカスタマイズします。",
     "personalizeYourLook": "見た目をカスタマイズ",
@@ -3487,23 +1644,13 @@
     "platformSettingsTooltip": "プラットフォーム設定",
     "play": "再生",
     "playMediaAutomaticallyTooltip": "メディアを自動的に再生",
-    "playSoundOnNotification": "通知時に音を鳴らす",
     "pleaseChooseImageForWallpaper": "壁紙用の画像ファイルを選んでください",
-    "pleaseEnter6Digits": "アプリロックを有効にするには6桁を入力してください。",
-    "pleaseFillOut": "入力してください",
-    "pleaseWaitUntilInvited": "ルームの誰かに招待されるまでお待ちください。",
-    "pollHasBeenEnded": "投票は終了しました",
-    "pollQuestion": "投票の質問",
-    "possibleByYou": "このリリースはあなたのサポートのおかげで実現しました。BareChatは無料・オープンソースであり続け、完全にコミュニティによって支えられています。",
     "postAction": "投稿",
     "powerLevel": "権限レベル",
     "previewImagesLoadFaster": "プレビュー画像は速く読み込まれます。",
     "previewLabel": "プレビュー",
     "previewMessagesLookLike": "プレビュー：あなたのメッセージはこのように表示されます。",
     "previous": "前へ",
-    "publicChatAddresses": "公開チャットアドレス",
-    "publicKey": "公開鍵：{key}",
-    "publicSpaces": "公開スペース",
     "pushProvider": "プッシュプロバイダー",
     "pushProviderExplanation": "ここでプロバイダーを選んでおくと、BareChatが後で勝手に別のプロバイダーに切り替えることを防げます。",
     "recentEmojiCleared": "最近使った絵文字を消去しました",
@@ -3511,50 +1658,35 @@
     "recentStickersPersist": "最近使ったスタンプは再起動しても保持されます。",
     "recentlyUsedCount": "最近使用（{count}）",
     "recentlyUsedStickersTooltip": "最近使ったスタンプ",
-    "recordAVideo": "動画を撮影",
     "reduceAnimationsLabel": "アニメーションを減らす",
     "reducedMotionHelpsSomeUsers": "アニメーションの低減は一部のユーザーに役立ちます。",
     "reducedMotionTurnsOffAnimations": "アニメーションの低減はアニメーションをオフにします。",
     "reloadSpaceRoomsTooltip": "スペースのルームを再読み込み",
-    "removeAdminRights": "管理者権限を削除",
     "removeBackgroundsAction": "背景を削除",
     "removeBackgroundsAutomaticallyTitle": "背景を自動的に削除しますか？",
     "removeBackgroundsExplanation": "このパック内の画像で、単色またはほぼ単色の背景を透明にします。無地の背景のスタンプで最も効果を発揮します — 複雑な背景・写真の背景やすでに透明な画像は、推測で処理されず、そのまま残されます。",
     "removeFromHistory": "履歴から削除",
     "removeFromSpaceConfirmMessage": "「{name}」はこのスペースの一部ではなくなりますが、「すべてのルーム」には引き続き存在します。",
-    "removeFromSpaceDescription": "このチャットはスペースから削除されますが、チャットリストには引き続き表示されます。",
     "removeFromSpaceQuestion": "スペースから削除しますか？",
-    "removeModeratorRights": "モデレーター権限を削除",
     "removeSavedStickerMessage": "これにより、このデバイスの保存済みスタンプから削除されます。",
     "removeSavedStickerTitle": "保存したスタンプを削除しますか？",
-    "removeTag": "タグを削除",
     "removeViewer": "閲覧者を削除",
     "removeWallpaperLabel": "壁紙を削除",
     "removedFromSpace": "スペースから削除しました",
-    "repeatPassphrase": "パスフレーズを再入力",
     "replyToStory": "ストーリーに返信",
     "report": "報告",
     "reportDesktopIssue": "デスクトップの問題を報告",
     "reportIssueDescription": "問題を説明してください — 文字数制限はありません",
-    "requestedKeyVerification": "{sender}が鍵の検証をリクエストしました",
     "requiresSpaceMembershipTooltip": "参加にはスペースのメンバーであることが必要です",
     "reset": "リセット",
     "resetAccentColorToDefaultSemantics": "アクセントカラーをデフォルトにリセット",
-    "resetAccount": "アカウントをリセット",
-    "resetAccountWarning": "アカウントをリセットすると、古いメッセージへのアクセスを永久に失います。現在お使いのすべてのデバイスは再検証が必要になります。他に検証できるデバイスがなく、リカバリーキーとパスフレーズも紛失した場合にのみ、この操作を行ってください！",
     "resetChatBackgroundToDefault": "チャットの背景をデフォルトにリセット",
-    "resetCryptoIdentity": "暗号アイデンティティをリセット",
-    "resetPin": "PINをリセット",
     "resetRecoveryKey": "リカバリーキーをリセット",
     "resetThemeConfirmMessage": "すべてのテーマ設定をデフォルトにリセットしますか？",
     "resetThemeTitle": "テーマをリセット",
     "resetToDefaultAccentColorTooltip": "デフォルトのアクセントカラーにリセット",
     "resetToDefaultButton": "デフォルトにリセット",
     "restartToApplyChanges": "変更を適用するにはBareChatを再起動してください",
-    "restoreBootstrapDevicesDescription": "このセッションを検証するため、他のデバイスのいずれかを選んでください。",
-    "restoreBootstrapEmptyDevicesDescription": "このデバイスを検証し、暗号化されたメッセージバックアップにアクセスするため、パスフレーズまたはリカバリーキーを入力してください。",
-    "restoreCryptoIdentity": "暗号アイデンティティを復元",
-    "restoreSessionBody": "アプリはバックアップからセッションを復元しようとしています。このエラーを{url}の開発者に報告してください。エラーメッセージ：{error}",
     "resume": "再開",
     "retry": "再試行",
     "roomCreatedInSpace": "このスペースにルーム「{name}」を作成しました",
@@ -3624,8 +1756,6 @@
     "roomSettingsCanonicalAddress": "正規のアドレス",
     "roomSettingsChangeAvatar": "アバターを変更",
     "roomSettingsChangeRoomAvatar": "ルームのアバターを変更",
-    "roomSettingsChangesApplyOnSave": "名前とトピックの変更は「保存」をタップすると適用されます。",
-    "roomSettingsCharactersLeft": "残り文字数",
     "roomSettingsClearAllMessages": "すべてのメッセージを消去",
     "roomSettingsClearEntireRoomMessages": "ルーム全体のメッセージを消去",
     "roomSettingsClearEntireRoomMessagesSubtitle": "このルームの全履歴にわたり、削除可能なすべてのメッセージを全メンバーに対して恒久的に削除します。元に戻せません。",
@@ -3636,7 +1766,6 @@
     "roomSettingsClearRoomMessages": "ルームのメッセージを消去",
     "roomSettingsClearingRoomMessages": "ルームのメッセージを消去中",
     "roomSettingsCopyInviteLink": "招待リンクをコピー",
-    "roomSettingsCopyTheRoomAlias": "ルームエイリアスをコピー",
     "roomSettingsCopyTheRoomName": "ルーム名をコピー",
     "roomSettingsDefaultSound": "デフォルトの音",
     "roomSettingsDetails": "詳細",
@@ -3656,8 +1785,6 @@
     "roomSettingsFailedToForget": "退出・削除に失敗しました",
     "roomSettingsFailedToResetKeys": "キーのリセットに失敗しました",
     "roomSettingsFailedToSetAvatar": "アバターの設定に失敗しました",
-    "roomSettingsFailedToSetName": "名前の設定に失敗しました",
-    "roomSettingsFailedToSetTopic": "トピックの設定に失敗しました",
     "roomSettingsFailedToUpdate": "更新に失敗しました",
     "roomSettingsFailedToUpdateServerAcl": "サーバーACLの更新に失敗しました",
     "roomSettingsFilteredOfTotalMembers": "{total}人中{filtered}人のメンバー",
@@ -3666,7 +1793,6 @@
     "roomSettingsForgetRoomConfirm": "このルームを退出してリストから削除しますか？招待やリンクから後で再参加できます。",
     "roomSettingsForgetRoomConfirmEncrypted": "このルームを退出してリストから削除しますか？招待やリンクから後で再参加できます。このルームは暗号化されているため、削除されたメッセージは復元できない場合があります。",
     "roomSettingsForgetRoomRemovesFromList": "ルームを退出・削除するとリストから削除されます。後で再参加できます。",
-    "roomSettingsGoodNameHelpsFind": "わかりやすい名前は、人々がこのルームを見つける助けになります。",
     "roomSettingsInviteByUserId": "ユーザーIDで招待",
     "roomSettingsInviteLinkCopied": "招待リンクをコピーしました",
     "roomSettingsInviteUsingMatrixId": "@alice:example.orgのようなMatrixユーザーIDを使って招待してください。",
@@ -3678,7 +1804,6 @@
     "roomSettingsMembersAreThePeople": "メンバーはこのルームにいる人たちです。",
     "roomSettingsMembersUnavailableMessage": "メンバー一覧を読み込めませんでした。このルームにはまだメンバーがいる可能性があります — もう一度お試しください。",
     "roomSettingsMembersOpenList": "メンバー（{count}）— メンバー一覧を開く",
-    "roomSettingsMembersSeeThisName": "メンバーはこの名前をルームリストで見ます。",
     "roomSettingsMembershipKnocked": "ノック中",
     "roomSettingsMembershipLabel": "メンバーシップ：{status}",
     "roomSettingsMembershipLeft": "退出済み",
@@ -3687,10 +1812,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "メッセージは暗号化されています — {count}人のメンバーのセッションを検証してください。",
     "roomSettingsModerationToolsInMembersList": "モデレーションツールはメンバー一覧にあります。",
     "roomSettingsNameShownInRoomList": "ルームリストに表示される名前",
-    "roomSettingsNamesShownInRoomList": "名前はルームリストに表示されます",
     "roomSettingsNoAvailableSpaces": "利用可能なスペースがありません — 先に作成するか、このルームはすでにすべてのスペースに含まれています。",
     "roomSettingsNoServersBlocked": "ブロックされているサーバーはありません",
-    "roomSettingsNoTopicSetYet": "まだトピックが設定されていません — ルームの説明を追加してください。",
     "roomSettingsNotEncryptedAnyoneCanRead": "このルームは暗号化されていません — 誰でもメッセージを読むことができます。",
     "roomSettingsNotificationSettingsStoredOnDevice": "通知設定はこのデバイスに保存されます。",
     "roomSettingsNotificationsMuted": "通知をミュート中",
@@ -3703,25 +1826,18 @@
     "roomSettingsPermissionsInThisRoom": "このルームでの権限",
     "roomSettingsPhotosAndVideosShared": "このルームで共有された写真と動画",
     "roomSettingsRemovesCachedMessages": "このデバイス上のこのルームのキャッシュされたメッセージを削除します",
-    "roomSettingsRenameToFindEasily": "ルームを見つけやすくするため名前を変更してください。",
     "roomSettingsResetEncryptionKeys": "暗号化キーをリセット",
     "roomSettingsResetEncryptionKeysConfirm": "このルームの暗号化キーをローテーションしますか？過去のメッセージは引き続き読めますが、新しいメッセージには新しい鍵が使われます。",
     "roomSettingsRolesControlWhatMembersCanDo": "ロールはメンバーができることを制御します。",
-    "roomSettingsRoomAddressOthersCanUse": "他の人が使えるルームアドレス",
     "roomSettingsRoomIdLabel": "ルームID：{roomId}",
     "roomSettingsRoomLabel": "ルーム",
     "roomSettingsRoomName": "ルーム名",
     "roomSettingsRoomNameLabel": "ルーム名：{name}",
-    "roomSettingsRoomNameSaved": "ルーム名を保存しました",
-    "roomSettingsRoomNameTooLong": "255文字を超えるルーム名はサーバーに拒否される場合があります。",
-    "roomSettingsSaveName": "名前を保存",
-    "roomSettingsSaveTopic": "トピックを保存",
     "roomSettingsSearchFindsByNameOrId": "検索は名前またはユーザーIDでメンバーを見つけます。",
     "roomSettingsSearchMembers": "メンバーを検索",
     "roomSettingsSearchMembersHint": "メンバーを検索…",
     "roomSettingsServerAcl": "サーバーACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{ブロック済みサーバー1件} other{ブロック済みサーバー{count}件}}",
-    "roomSettingsSetATopicToDescribe": "ルームの説明となるトピックを設定してください",
     "roomSettingsShareLinkToInvite": "このリンクを共有して、このルームに人を招待してください。",
     "roomSettingsSilenceNotificationsForRoom": "このルームの通知を無効にする",
     "roomSettingsTapAvatarToChange": "アバターをタップして変更してください",
@@ -3730,9 +1846,6 @@
     "roomSettingsTipLongPressAvatar": "ヒント：アバターを長押しすると、そのユーザーIDをコピーできます。",
     "roomSettingsTitle": "ルーム設定",
     "roomSettingsTopicLabel": "トピック",
-    "roomSettingsTopicSaved": "トピックを保存しました",
-    "roomSettingsTopicTooLong": "255文字を超えるトピックは拒否される場合があります。",
-    "roomSettingsTopicsHelpFind": "トピックは他の人がこのルームを見つける助けになります。",
     "roomSettingsTypeToConfirmPrefix": "確認のため ",
     "roomSettingsTypeToConfirmSuffix": " と入力してください：",
     "roomSettingsUnblock": "ブロック解除",
@@ -3747,42 +1860,26 @@
     "roomsInThisSpace": "このスペースのルーム",
     "rotate": "回転",
     "rotate90Degrees": "90°回転",
-    "rotateLeft": "左に回転",
-    "rotateRight": "右に回転",
     "sampleMessage": "サンプルメッセージ",
     "save": "保存",
-    "saveAsFile": "ファイルとして保存",
-    "saveChanges": "変更を保存",
     "saveCurrentThemeToFileTooltip": "現在のテーマをファイルに保存",
     "saveCurrentThemeToJsonTooltip": "現在のテーマを.jsonファイルに保存",
     "savedCount": "保存済み（{count}）",
     "savedStickersTooltip": "すぐに再利用できるよう保存したスタンプ",
     "searchByEmojiOrName": "絵文字または名前で検索してください。",
-    "searchIn": "チャット「{chat}」内を検索...",
-    "searchMore": "さらに検索...",
-    "searchOrEnterHomeserverAddress": "検索するか、ホームサーバーのアドレスを入力してください",
     "searchStickersHint": "スタンプを検索...",
     "sendAsIs": "そのまま送信",
     "sendEdited": "編集して送信",
     "sendReadReceipts": "既読を送信",
-    "sendReadReceiptsDescription": "チャットの他の参加者は、あなたがメッセージを読んだことを確認できます。",
-    "sendRoomNotifications": "@room通知を送信",
     "sendSavedSticker": "保存したスタンプを送信",
     "sendSticker": "スタンプを送信",
     "sendStickerNamed": "スタンプを送信：{name}",
-    "sendTypingNotificationsDescription": "チャットの他の参加者は、あなたが新しいメッセージを入力していることを確認できます。",
     "sending": "送信中",
-    "sentVoiceMessage": "🎙️ {duration} - {sender}からのボイスメッセージ",
-    "sessionLostBody": "セッションが失われました。このエラーを{url}の開発者に報告してください。エラーメッセージ：{error}",
     "setLowPriority": "優先度を低く設定",
     "setPowerLevel": "権限レベルを設定",
-    "setPowerLevelDescription": "権限レベルはこのルームでメンバーが何を許可されるかを定義し、通常0〜100の範囲です。",
-    "setUpCryptoIdentity": "暗号アイデンティティを設定",
     "settingNotSet": "（未設定）",
     "settingsSpecificToThisDevice": "このデバイス固有の設定です。",
     "settingsStoredPerAccount": "設定はアカウントごとに保存されます",
-    "shareKeysWith": "鍵を共有する相手...",
-    "shareKeysWithDescription": "暗号化されたチャットであなたのメッセージを一緒に読めるよう、どのデバイスを信頼しますか？",
     "sharePackTooltip": "パックを共有",
     "sharePhotoOrVideoToStory": "写真や動画をストーリーに共有します。",
     "shareTargetFailedToShare": "共有に失敗しました：{error}",
@@ -3800,15 +1897,9 @@
     "showLinkPreviewsDescription": "メッセージ内のリンクのリッチプレビューを表示します",
     "showMore": "もっと見る",
     "showOrHideVideoPlaybackControls": "動画の再生コントロールを表示/非表示",
-    "showThumbnailsInTimeline": "画像や動画のサムネイルを表示",
     "showingMostRecent24": "最新の24件を表示中",
     "signIn": "サインイン",
-    "signInGreeting": "すでにMatrixのアカウントをお持ちですか？おかえりなさい！ホームサーバーを選んでサインインしてください。",
-    "signUpGreeting": "BareChatは分散型です！アカウントを作成したいサーバーを選んで始めましょう！",
-    "signedDevice": "署名済みデバイス",
     "skipAll": "すべてスキップ",
-    "skipChatBackup": "チャットバックアップをスキップ",
-    "skipChatBackupWarning": "本当によろしいですか？チャットバックアップを有効にしないと、デバイスを切り替えた際にメッセージへのアクセスを失う可能性があります。",
     "smallerLargerLabel": "小さく — 大きく",
     "someChangesRequireRestart": "一部の変更にはアプリの再起動が必要です",
     "sound": "サウンド",
@@ -3816,17 +1907,11 @@
     "spaceContents": "スペースの内容",
     "spaceContentsCount": "スペースの内容（{joined}/{total}ルーム）",
     "spaceIsEmpty": "このスペースは空です",
-    "spaceMemberOf": "{spaces}のスペースメンバー",
-    "spaceMemberOfCanKnock": "{spaces}のスペースメンバーはノックできます",
-    "startPoll": "投票を開始",
-    "startedKeyVerification": "{sender}が鍵の検証を開始しました",
     "stateOff": "オフ",
     "stateOn": "オン",
     "stickerCountLabel": "{count}個のスタンプ",
     "stickerLabel": "スタンプ",
     "stickerLabelNamed": "スタンプ：{name}",
-    "stickerPackName": "スタンプパック名",
-    "stickerPackNameAlreadyExists": "スタンプパック名はすでに使用されています",
     "stickerPacksLabel": "スタンプパック",
     "stickerPacksStoredLocally": "スタンプパックはローカルに保存されます。",
     "stickerSent": "スタンプを送信しました",
@@ -3839,7 +1924,6 @@
     "stickersTitleCount": "スタンプ（{count}）",
     "stopViewerFromSeeingStory": "{name}があなたのストーリーを見られないようにしますか？これによりただちにアクセス権が取り消されます。",
     "storage": "ストレージ",
-    "storeRecoveryKeyDescription": "暗号化されたメッセージと暗号アイデンティティを復元できるよう、リカバリーキーを控えておいてください。",
     "storiesAreTurnedOff": "ストーリーはオフになっています",
     "storyPosted": "ストーリーを投稿しました",
     "storyVisibilityExplanation": "ここで明示的に追加した人だけがあなたのストーリーを見ることができます。誰も自動的には提案されません。",
@@ -3847,14 +1931,9 @@
     "subSpaceCreated": "サブスペース「{name}」を作成しました",
     "suggestedByAdminTooltip": "スペース管理者によるおすすめ",
     "support": "サポート",
-    "supportFluffyChat": "BareChatを支援する",
-    "supposedMxid": "これは{mxid}であるはずです",
     "swipeUpToSend": "上にスワイプで送信",
     "systemFollowsOSExplanation": "システムはお使いのOSに従い、変更はすべてのページにすぐに適用されます。",
-    "tagName": "タグ名",
-    "takeAPhoto": "写真を撮る",
     "takePhoto": "写真を撮影",
-    "theProcessWasCanceled": "処理はキャンセルされました。",
     "themeExportedTo": "テーマを{path}にエクスポートしました",
     "themeFileLabel": "テーマファイル",
     "themeImported": "テーマをインポートしました",
@@ -3863,8 +1942,6 @@
     "themeSavedAutomatically": "テーマは自動的に保存されます。",
     "themeSavedLocally": "あなたのテーマはローカルに保存されます。",
     "themeTitle": "テーマ",
-    "thereAreCountUsersBlocked": "現在{count}人のユーザーがブロックされています。",
-    "thisDevice": "このデバイス：",
     "thread": "スレッド",
     "threadViewAppBarTitle": "{count, plural, =0{スレッド} =1{スレッド・返信1件} other{スレッド・返信{count}件}}",
     "threadViewFailedToSend": "送信に失敗しました：{error}",
@@ -3876,28 +1953,15 @@
     "threadViewSheetTitle": "スレッド",
     "tighterSpacingTooltip": "チャットとルーム一覧の間隔を詰める",
     "turnOffMotionEffectsTooltip": "モーションエフェクトをオフにする",
-    "unableToJoinChat": "チャットに参加できません。相手がすでに会話を終了している可能性があります。",
-    "unableToRegisterDeviceForFirebase": "Firebase Cloud Messaging用にデバイスを登録できません。",
     "undo": "元に戻す",
-    "unencryptedMessage": "未暗号化のメッセージ",
-    "unifiedPushDistributors": "Unified Pushディストリビューター：",
     "unifiedPushProvider": "UnifiedPushプロバイダー",
-    "unknownPushRule": "不明なプッシュルール「{rule}」",
     "unlock": "ロック解除",
-    "unlockWithBiometrics": "生体認証でロックを解除",
-    "unreadChatsInApp": "{appname}：未読チャット{unread}件",
     "unreadCountLabel": "未読{count}件",
     "unreadMessagesInSpaceTooltip": "このスペース内の未読メッセージ（サブルームを含む）",
-    "unsetLowPriority": "優先度低を解除",
-    "unsignedDevice": "未署名デバイス",
     "unsuggestTooltip": "おすすめ解除",
     "uploading": "アップロード中",
-    "useAppLock": "アプリロックを使用",
-    "useAsEmoji": "絵文字として使用",
-    "useAsSticker": "スタンプとして使用",
     "useDarkThemeTooltip": "ダークテーマを使用",
     "useLightColorsTooltip": "明るい色を使用",
-    "userSettingsAccountIdTooltip": "あなたのアカウントID",
     "userSettingsAddCustomField": "カスタム項目を追加",
     "userSettingsAddOrSwitchAccounts": "アカウントを追加または切り替え",
     "userSettingsAppLockDisabledButPinError": "アプリロックを無効にしましたが、古いPINを消去できませんでした：{error}",
@@ -3919,9 +1983,7 @@
     "userSettingsDeletingAccountPermanent": "アカウントの削除は永久的です — ログアウトとは異なり、ホームサーバーから完全に削除されます。",
     "userSettingsDisable": "無効にする",
     "userSettingsDisableAppLockConfirm": "PINが削除されます。アプリロックはいつでも再設定できます。",
-    "userSettingsDisplayNameIsPublic": "表示名は公開されます。",
     "userSettingsDisplayNameLabel": "表示名",
-    "userSettingsDisplayNamePublicInRooms": "あなたの表示名はルーム内で公開されます。",
     "userSettingsDisplayNameShownToMembers": "あなたの表示名はルームメンバーにメッセージと共に表示されます。",
     "userSettingsDisplayNameTooLong": "30文字を超える表示名はサーバーによって短縮される場合があります。",
     "userSettingsDisplayNameUpdated": "表示名を更新しました",
@@ -3945,7 +2007,6 @@
     "userSettingsLogoutConfirm": "{account}をサインアウトしますか？\nパスワードで再度サインインできます。",
     "userSettingsManageAccountsSessions": "アカウントとセッションを管理します。",
     "userSettingsNewPasswordsDontMatch": "新しいパスワードが一致しません",
-    "userSettingsOthersSeeThisName": "他の人はルームでこの名前を見ます。",
     "userSettingsPassphrasesDoNotMatch": "パスフレーズが一致しません",
     "userSettingsPasswordAndAppLockTooltip": "パスワードとアプリロック",
     "userSettingsPasswordChanged": "パスワードを変更しました",
@@ -3979,7 +2040,6 @@
     "userSettingsSyncStatusConnecting": "接続中",
     "userSettingsSyncStatusLabel": "同期状態：{status}",
     "userSettingsSyncStatusNoBackend": "利用不可 — アプリにネイティブコアがありません",
-    "userSettingsSyncStatusOffline": "オフライン",
     "userSettingsSyncStatusReady": "準備完了",
     "userSettingsSyncStatusTooltip": "同期接続の状態",
     "userSettingsTapAvatarToChange": "アバターをタップして変更してください — メッセージの横やルームメンバー一覧に表示されます。最大96×96px。",
@@ -3994,14 +2054,8 @@
     "userSettingsYourProfilePicture": "あなたのプロフィール画像",
     "userSettingsYourPublicProfile": "あなたの公開プロフィール",
     "usingProviderForPush": "プッシュ通知に{provider}を使用中",
-    "verifiedDevicesOnly": "検証済みデバイスのみ",
-    "verifyOtherDevice": "🔐 他のデバイスを検証",
-    "verifyOtherDeviceDescription": "他のデバイスを検証すると、それらのデバイスは鍵を交換でき、全体的なセキュリティが向上します。💪 検証を開始すると、両方のデバイスのアプリにポップアップが表示されます。そこで、絵文字や数字の並びを見比べていただきます。検証を始める前に、両方のデバイスを手元に用意しておくのが最適です。🤳",
-    "verifyOtherUser": "🔐 他のユーザーを検証",
-    "verifyOtherUserDescription": "他のユーザーを検証すると、実際に誰とやり取りしているのかを確認できます。💪\n\n検証を開始すると、あなたと相手のアプリにポップアップが表示されます。そこで、絵文字や数字の並びを見比べていただきます。\n\n直接会うかビデオ通話をするのが一番良い方法です。👭",
     "versionWithNumber": "バージョン：{version}",
     "videoReadyToPost": "動画は投稿の準備ができました",
-    "waitingForKeys": "鍵を待っています... 他のデバイスをアクティブなままにしておいてください。",
     "wallpaperAppliesImmediately": "壁紙はすぐに適用され、再起動後も設定が保持されます。",
     "whatsNewDismissTooltip": "新機能のお知らせを閉じる",
     "whatsNewFeatureCount": "{count, plural, =1{新機能1件} other{新機能{count}件}}",
@@ -4009,12 +2063,8 @@
     "whoCanViewMyStory": "誰が私のストーリーを見られるか",
     "windowTheme": "ウィンドウテーマ",
     "windowThemeDescription": "システムのタイトルバーの色に従う",
-    "wrongRecoveryKey": "申し訳ございません...これは正しいリカバリーキーではないようです。",
-    "youAreReadyToStart": "始める準備ができました！",
-    "youHaveKnocked": "あなたはノックしました",
     "chatViewWaitingToSend": "送信待ち…",
     "chatViewWaitingToSendTooltip": "接続を待っています — 接続でき次第自動的に送信されます",
-    "chatViewYourMessageTooltip": "これはあなたのメッセージです。",
     "chatViewSenderIdCopiedMessage": "送信者IDをコピーしました",
     "chatViewRedactedTag": "（削除済み）",
     "chatViewForwardedTooltip": "このメッセージは転送されたものです",
@@ -4030,8 +2080,6 @@
     "chatViewLiveLocationBadge": "ライブ位置情報",
     "chatViewSearchMatchTooltip": "検索結果",
     "chatViewCopyPlainTextTooltip": "プレーンテキストをコピー",
-    "chatViewReactionsChipsHintTooltip": "チップをタップして切り替え・吹き出しをダブルタップでリアクション",
-    "chatViewReactionsListLabel": "リアクション",
     "chatViewTapReactionToToggleHint": "リアクションをタップして切り替え",
     "chatViewDoubleTapToReactHint": "ダブルタップでリアクション",
     "chatViewEncryptedTooltip": "このメッセージはエンドツーエンドで暗号化されています",
@@ -4041,13 +2089,10 @@
     "chatViewSelectedLabel": "選択中",
     "chatViewCopyMessageIdAction": "メッセージIDをコピー",
     "chatViewMessageIdCopiedMessage": "メッセージIDをコピーしました",
-    "chatViewCopyPermalinkTooltip": "パーマリンクをコピー",
     "chatViewEditedTag": "編集済み",
     "chatViewSendStatusTooltip": "送信状況",
     "chatViewSendingMessageTooltip": "このメッセージを送信中...",
     "chatViewSendingLabel": "送信中...",
-    "chatViewSentDeliveredTooltip": "送信・配信済み",
-    "chatViewDeliveredLabel": "配信済み",
     "chatViewSwipeToHideHint": "スワイプで非表示",
     "chatViewTapToRetrySendingTooltip": "タップして送信を再試行",
     "chatViewTapToSelectTextTooltip": "タップしてテキストを選択",
@@ -4153,7 +2198,6 @@
     "chatViewOpenImageTooltip": "画像を開く",
     "chatViewQuotedMediaTooltip": "引用されたメディア",
     "chatViewOriginalMessageTooltip": "元のメッセージ",
-    "chatViewQuotedTextCopiedMessage": "引用テキストをコピーしました",
     "chatViewReadByLabel": "既読者",
     "chatViewNoReadReceiptsLabel": "まだ誰もこのメッセージを読んでいません。",
     "chatViewDeliveredExplanationNote": "Matrixにはホームサーバーがメッセージを受理した状態（上記の「送信済み」）以外に個別の「配信済み」状態はありません — ここには公開の既読通知のみが表示されます。",
@@ -4184,7 +2228,6 @@
     "chatViewHidePreviewLabel": "プレビューを非表示",
     "chatViewReactPickerTooltip": "リアクションピッカーを開く — 絵文字を選んでリアクションを追加/削除",
     "chatViewCopyReplyTooltip": "このメッセージを引用返信としてコピー — コンポーザーに貼り付けて返信できます",
-    "chatListRefreshTooltip": "更新",
     "chatListMarkAllReadTooltip": "すべて既読にする",
     "chatListSwitchAccountTooltip": "アカウントを切り替え",
     "chatListInvitesTooltip": "招待",
@@ -4192,13 +2235,9 @@
     "chatInputEmojiStickersTooltip": "絵文字とスタンプ",
     "chatInputStickersTooltip": "スタンプ",
     "chatInputAttachFileTooltip": "ファイルを添付",
-    "chatInputRecordingReleaseTooltip": "録音中 — 離すと送信",
-    "chatInputHoldRecordTooltip": "長押しでボイスメッセージを録音",
     "chatInputRecordVoiceTooltip": "ボイスメッセージを録音",
     "chatInputPasteImageTooltip": "クリップボードから画像を貼り付け",
     "chatViewCopyFilenameTooltip": "ファイル名をコピー",
-    "chatViewCopyMessageLinkTooltip2": "このメッセージへのリンクをコピー",
-    "chatViewCopyQuotedTextTooltip": "引用テキストをコピー",
     "settingLabelAllowErase": "消去を許可 / 履歴なし",
     "chatViewTickSentLabel": "送信済み",
     "chatViewTickDeliveredLabel": "相手に配信済み",
@@ -4206,7 +2245,6 @@
     "chatViewDeletedBySenderLabel": "送信者が自分側でこれを削除しました",
     "chatViewEditHistoryTitle": "編集履歴",
     "chatViewEditHistoryOriginal": "元のメッセージ",
-    "chatViewEditHistoryTooltip": "このメッセージの以前のバージョンを表示",
     "removeMetadata": "メタデータを削除",
     "mediaArchive": "メディアアーカイブ",
     "mediaArchiveSize": "送受信したメディア {size} をこの端末に永続的に保存しています",

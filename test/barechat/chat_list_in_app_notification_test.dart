@@ -40,7 +40,10 @@ void main() {
         notificationCount: 3,
         latestEvent: event(senderId: '@a:localhost', body: 'hi'),
       );
-      expect(inAppNotificationTextFor(room, null), isNull);
+      expect(
+        inAppNotificationTextFor(room, null, newMessageLabel: 'New message'),
+        isNull,
+      );
     },
   );
 
@@ -54,7 +57,10 @@ void main() {
         notificationCount: 1,
         latestEvent: event(senderId: '@alice:localhost', body: 'hello'),
       );
-      expect(inAppNotificationTextFor(room, 0), isNotNull);
+      expect(
+        inAppNotificationTextFor(room, 0, newMessageLabel: 'New message'),
+        isNotNull,
+      );
     },
   );
 
@@ -64,7 +70,10 @@ void main() {
       notificationCount: 3,
       latestEvent: event(senderId: '@alice:localhost', body: 'again'),
     );
-    expect(inAppNotificationTextFor(room, 2), isNotNull);
+    expect(
+      inAppNotificationTextFor(room, 2, newMessageLabel: 'New message'),
+      isNotNull,
+    );
   });
 
   test('a count that did not increase does not notify', () {
@@ -73,14 +82,20 @@ void main() {
       notificationCount: 2,
       latestEvent: event(senderId: '@alice:localhost', body: 'hi'),
     );
-    expect(inAppNotificationTextFor(room, 2), isNull);
+    expect(
+      inAppNotificationTextFor(room, 2, newMessageLabel: 'New message'),
+      isNull,
+    );
   });
 
   test(
     'a room with zero unread does not notify even if "previously" tracked at a negative-shaped edge',
     () {
       final room = BCRoom('!r:localhost', notificationCount: 0);
-      expect(inAppNotificationTextFor(room, 0), isNull);
+      expect(
+        inAppNotificationTextFor(room, 0, newMessageLabel: 'New message'),
+        isNull,
+      );
     },
   );
 
@@ -97,7 +112,11 @@ void main() {
           body: 'standup at 10',
         ),
       );
-      final text = inAppNotificationTextFor(room, 0)!;
+      final text = inAppNotificationTextFor(
+        room,
+        0,
+        newMessageLabel: 'New message',
+      )!;
       expect(text, contains('Alice'));
       expect(text, contains('standup at 10'));
       expect(
@@ -115,7 +134,11 @@ void main() {
       notificationCount: 1,
       latestEvent: event(senderId: '@bob:example.org', body: 'shipped it'),
     );
-    final text = inAppNotificationTextFor(room, 0)!;
+    final text = inAppNotificationTextFor(
+      room,
+      0,
+      newMessageLabel: 'New message',
+    )!;
     expect(text, contains('bob'));
     expect(
       text,
@@ -136,7 +159,11 @@ void main() {
         body: 'hey',
       ),
     );
-    final text = inAppNotificationTextFor(room, 0)!;
+    final text = inAppNotificationTextFor(
+      room,
+      0,
+      newMessageLabel: 'New message',
+    )!;
     expect(text, 'Alice: hey');
   });
 
@@ -151,7 +178,11 @@ void main() {
         body: 'standup at 10',
       ),
     );
-    final text = inAppNotificationTextFor(room, 0)!;
+    final text = inAppNotificationTextFor(
+      room,
+      0,
+      newMessageLabel: 'New message',
+    )!;
     expect(text, 'Project X · Alice: standup at 10');
   });
 
@@ -161,7 +192,11 @@ void main() {
       name: 'Mystery Room',
       notificationCount: 1,
     );
-    final text = inAppNotificationTextFor(room, 0)!;
+    final text = inAppNotificationTextFor(
+      room,
+      0,
+      newMessageLabel: 'New message',
+    )!;
     expect(text, 'Mystery Room: New message');
   });
 
@@ -177,7 +212,11 @@ void main() {
           body: '',
         ),
       );
-      final text = inAppNotificationTextFor(room, 0)!;
+      final text = inAppNotificationTextFor(
+        room,
+        0,
+        newMessageLabel: 'New message',
+      )!;
       expect(text, contains('New message'));
     },
   );

@@ -4,6 +4,7 @@
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -202,7 +203,7 @@ void main() {
     testWidgets('disabling the hapticFeedback setting silences vibration on '
         'long-press (REQ-PLAT-020 iPhone scenario) without disabling the '
         'gesture itself', (tester) async {
-      await AppState().setBool('hapticFeedback', false);
+      await AppState().setBool(SettingKeys.hapticFeedback, false);
       var longPresses = 0;
       await tester.pumpWidget(
         MaterialApp(

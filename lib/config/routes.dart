@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -82,6 +83,14 @@ String? routeQueryValue(GoRouterState state, String key) {
   return Uri.splitQueryString(tail)[key];
 }
 
+/// purpose: the route `/` leads to. Signed out is logged, so a relaunch that
+/// shows the sign-in form always leaves a restore line behind.
+String startupRoute(bool isLoggedIn) {
+  if (isLoggedIn) return '/bc/rooms';
+  restoreLog(restoreSignInShownLine);
+  return '/bc/login';
+}
+
 abstract class AppRoutes {
   AppRoutes();
 
@@ -89,13 +98,16 @@ abstract class AppRoutes {
     GoRoute(
       path: '/',
       redirect: (context, state) {
-        final bc = BareChatBackend();
-        return bc.isLoggedIn ? '/bc/rooms' : '/bc/login';
+        return startupRoute(BareChatBackend().isLoggedIn);
       },
     ),
     GoRoute(
       path: '/bc/login',
-      pageBuilder: (context, state) => MaterialPage(child: const BCLogin()),
+      pageBuilder: (context, state) => MaterialPage(
+        // `?add=1`: opened over a signed-in session to add one more account
+        // (pushed, so Back returns to where the user was).
+        child: BCLogin(addAccount: state.uri.queryParameters['add'] == '1'),
+      ),
     ),
     GoRoute(
       path: '/bc/rooms',

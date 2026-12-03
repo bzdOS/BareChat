@@ -15,9 +15,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/local_data_reset.dart';
 import 'package:barechat/barechat/features/session_end_router.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -201,7 +203,7 @@ void main(List<String> args) async {
   final prefs = await SharedPreferences.getInstance();
   final splashThemeMode =
       ThemeMode.values.singleWhereOrNull(
-        (m) => m.name == prefs.getString('theme_mode'),
+        (m) => m.name == prefs.getString(PrefKeys.themeMode),
       ) ??
       ThemeMode.system;
   // Debug-only introspection (see features/dev_diagnostics.dart). Registered
@@ -230,7 +232,7 @@ void main(List<String> args) async {
   final splashSeedColor = rawSplashColor != null
       ? Color(rawSplashColor)
       : Color(AppSettings.colorSchemeSeedInt.defaultValue);
-  final splashOledMode = bcReadBool(prefs, 'oledMode');
+  final splashOledMode = bcReadBool(prefs, SettingKeys.oledMode);
 
   // Show splash immediately — prevents black screen on desktop (#3312) —
   // now themed to match the persisted preference so dark-theme users never
@@ -256,17 +258,27 @@ void main(List<String> args) async {
   diagTrace('7 settings init done');
   String? dbPath;
   String? docsPath;
-  try {
-    final dir = await getApplicationDocumentsDirectory();
-    docsPath = dir.path;
-    dbPath = await resolveStartupDbPath(dir.path);
-  } catch (_) {}
+  // A missing or unreadable data directory (for example HOME moved) used to
+  // be swallowed here, leaving the store path unset and the splash up with no
+  // word on what was wrong: it now ends in the start-up error screen.
+  final dirError = await runStartupSteps([
+    () => startupStep(() async {
+      final dir = await getApplicationDocumentsDirectory();
+      docsPath = dir.path;
+      dbPath = await resolveStartupDbPath(dir.path);
+    }),
+  ], () => main(const []));
+  if (dirError != null) {
+    runApp(dirError);
+    return;
+  }
   // Freeze/delay diagnosis (lib/barechat/perf_trace.dart): started before the
   // first FFI call so every synchronous call of the Rust core is timed. In the
   // documents directory itself, not the store's: the store directory follows
   // the active account.
-  if (docsPath != null) unawaited(PerfTrace.start(docsPath));
-  if (docsPath != null) diagTraceDir = docsPath;
+  final docs = docsPath;
+  if (docs != null) unawaited(PerfTrace.start(docs));
+  if (docs != null) diagTraceDir = docs;
   diagTrace('7b dbPath=$dbPath');
 
   final initError = await runStartupSteps([
@@ -274,8 +286,11 @@ void main(List<String> args) async {
       () async => AppState().init(dbPath: dbPath),
       timeout: appInitStepTimeout,
     ),
-    () => startupStep(() async => AccountManager().load()),
-  ], () => main(const []));
+    () => startupStep(() async => AccountManager().load(docsDir: docs)),
+  ], () => main(const []), onReset: docs == null ? null : () async {
+    await resetLocalData(docsDir: docs, prefs: prefs);
+    main(const []);
+  });
   if (initError != null) {
     runApp(initError);
     return;
@@ -315,9 +330,9 @@ void main(List<String> args) async {
   // setting changes (ScreenSecurity.apply no-ops when the value is
   // unchanged, so this costs nothing on the many unrelated AppState
   // notifications — e.g. mute toggles, other settings — that fire too).
-  ScreenSecurity.apply(AppState().boolOf('hideRecentsPreview'));
+  ScreenSecurity.apply(AppState().boolOf(SettingKeys.hideRecentsPreview));
   AppState().addListener(() {
-    ScreenSecurity.apply(AppState().boolOf('hideRecentsPreview'));
+    ScreenSecurity.apply(AppState().boolOf(SettingKeys.hideRecentsPreview));
   });
 
   // Read the build-time switch that decides whether the accessibility overlay
@@ -336,22 +351,22 @@ void main(List<String> args) async {
   // whenever the setting is off (EdgeToEdgeNavBar.apply returns immediately
   // in that case, so this costs nothing on the many unrelated AppState
   // notifications that fire too, and leaves the off state untouched).
-  EdgeToEdgeNavBar.apply(AppState().boolOf('transparentNavBar'));
+  EdgeToEdgeNavBar.apply(AppState().boolOf(SettingKeys.transparentNavBar));
   AppState().addListener(() {
-    EdgeToEdgeNavBar.apply(AppState().boolOf('transparentNavBar'));
+    EdgeToEdgeNavBar.apply(AppState().boolOf(SettingKeys.transparentNavBar));
   });
 
   // REQ-PLAT-005 (#3319): re-apply the persisted "Window theme" choice on
   // every launch (a fresh process starts with GTK's own default, un-forced
   // theme regardless of what was chosen last time) — no-ops on every
   // platform but Linux, see WindowTheme.apply.
-  unawaited(WindowTheme.apply(AppState().stringOf('windowTheme')));
+  unawaited(WindowTheme.apply(AppState().stringOf(SettingKeys.windowTheme)));
 
   // REQ-PLAT-005 (#3319 remainder): same reasoning as the window-theme
   // re-apply above, for the "auto-hide title bar" convergent/mobile-Linux
   // mode setting — no-ops on every platform but Linux, see
   // AutoHideTitlebar.apply.
-  unawaited(AutoHideTitlebar.apply(AppState().boolOf('autoHideTitlebar')));
+  unawaited(AutoHideTitlebar.apply(AppState().boolOf(SettingKeys.autoHideTitlebar)));
 
   // REQ-MEDIA-031 (issue #2592): sweep media-related temp/cache files that
   // have no eviction of their own — the encrypted-media decrypt cache

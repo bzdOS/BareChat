@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/material.dart';
 
 /// OLED mode — persisted via the codegen settings pipeline
 /// (requirements/settings.xml → AppState.oledMode).
 class OledSettings {
-  static bool get enabled => AppState().boolOf('oledMode');
+  static bool get enabled => AppState().boolOf(SettingKeys.oledMode);
 }
 
 class BareChatTheme {

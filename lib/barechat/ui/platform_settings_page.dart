@@ -8,6 +8,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
 import 'package:barechat/barechat/features/window_theme.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
@@ -80,8 +81,8 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
           SwitchListTile(
             title: Text(l10n.oledDarkMode),
             subtitle: Text(l10n.oledDarkModeDescription),
-            value: _app.boolOf('oledMode'),
-            onChanged: (v) => _app.setBool('oledMode', v),
+            value: _app.boolOf(SettingKeys.oledMode),
+            onChanged: (v) => _app.setBool(SettingKeys.oledMode, v),
             secondary: const Icon(Icons.dark_mode),
           ),
           const Divider(),
@@ -93,7 +94,7 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
             // applies it immediately to the native GTK window chrome (see
             // WindowTheme.apply's doc for exactly what "applies" means).
             trailing: DropdownButton<String>(
-              value: _app.stringOf('windowTheme'),
+              value: _app.stringOf(SettingKeys.windowTheme),
               items: [
                 DropdownMenuItem(
                   value: 'system',
@@ -104,7 +105,7 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
               ],
               onChanged: (v) {
                 if (v == null) return;
-                _app.setString('windowTheme', v);
+                _app.setString(SettingKeys.windowTheme, v);
                 WindowTheme.apply(v);
               },
             ),
@@ -116,9 +117,9 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
             // REQ-PLAT-005: real, not a no-op — persists the choice and
             // applies it immediately to the native GTK window chrome (see
             // AutoHideTitlebar.apply's doc for exactly what "applies" means).
-            value: _app.boolOf('autoHideTitlebar'),
+            value: _app.boolOf(SettingKeys.autoHideTitlebar),
             onChanged: (v) {
-              _app.setBool('autoHideTitlebar', v);
+              _app.setBool(SettingKeys.autoHideTitlebar, v);
               AutoHideTitlebar.apply(v);
             },
             secondary: const Icon(Icons.fullscreen),

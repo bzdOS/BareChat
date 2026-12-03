@@ -4,12 +4,15 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/bounded_parallel.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_disambiguation.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/domain/room_store.dart'
     show
@@ -80,7 +83,11 @@ class BCChatList extends StatefulWidget {
 /// (see chat_list_layout_lifecycle_test.dart's own doc comment on the same
 /// constraint).
 @visibleForTesting
-String? inAppNotificationTextFor(BCRoom room, int? previousCount) {
+String? inAppNotificationTextFor(
+  BCRoom room,
+  int? previousCount, {
+  required String newMessageLabel,
+}) {
   final now = room.notificationCount;
   if (previousCount == null || now <= previousCount || now <= 0) return null;
   final ev = room.latestEvent;
@@ -89,7 +96,7 @@ String? inAppNotificationTextFor(BCRoom room, int? previousCount) {
       : ev?.senderId != null
       ? shortSenderId(ev!.senderId!)
       : null;
-  final body = ev?.body?.isNotEmpty == true ? ev!.body! : 'New message';
+  final body = ev?.body?.isNotEmpty == true ? ev!.body! : newMessageLabel;
   final roomLabel = room.displayName;
   // A 1:1 DM's sender IS the room, for the user's purposes — naming the
   // room too would just repeat the same person. A group room needs both, so
@@ -178,7 +185,7 @@ abstract class BCChatListState extends State<BCChatList>
 
   List<BCRoom> get _filteredRooms {
     var list = rooms;
-    if (_app.boolOf('autoAcceptInvites')) {
+    if (_app.boolOf(SettingKeys.autoAcceptInvites)) {
       // REQ-ROOM-032 (#2892): while auto-accept is on, an invite is about
       // to be silently joined by SyncUseCase's sync-driven auto-accept
       // (sync_usecase.dart's `_autoAcceptInvites`) well before a human
@@ -245,7 +252,7 @@ abstract class BCChatListState extends State<BCChatList>
     }
     // #576: hide read rooms / low-priority rooms from the all list.
     if (_filter == BCChatFilter.all && !_searchQuery.isNotEmpty) {
-      if (_app.boolOf('hideRead')) {
+      if (_app.boolOf(SettingKeys.hideRead)) {
         list = list
             .where(
               (r) =>
@@ -255,7 +262,7 @@ abstract class BCChatListState extends State<BCChatList>
             )
             .toList();
       }
-      if (_app.boolOf('hideLowPrio')) {
+      if (_app.boolOf(SettingKeys.hideLowPrio)) {
         list = list.where((r) => !r.isLowPriority).toList();
       }
       // REQ-FIND-009 (#2788): a room that's a child of some space already
@@ -356,7 +363,7 @@ abstract class BCChatListState extends State<BCChatList>
   // REQ-ROOM-032 (#2892): 0 while auto-accept is on — those rooms are about
   // to be silently joined (see [_filteredRooms]'s matching guard), so there
   // is nothing pending that actually needs the user's attention.
-  int get _inviteCount => _app.boolOf('autoAcceptInvites')
+  int get _inviteCount => _app.boolOf(SettingKeys.autoAcceptInvites)
       ? 0
       : rooms.where((r) => r.membership == BCMembership.invite).length;
 
@@ -724,9 +731,13 @@ mixin RoomJoining on BCChatListState {
 
   Future<void> _createRoom() async {
     final result =
-        await showDialog<({String name, String topic, List<String> invites})>(
+        await showDialog<
+          ({String name, String topic, List<String> invites, bool encrypt})
+        >(
           context: context,
-          builder: (ctx) => const BCCreateRoomDialog(),
+          builder: (ctx) => BCCreateRoomDialog(
+            initialEncrypt: _app.boolOf(SettingKeys.encryptNewRoomsByDefault),
+          ),
         );
     if (result == null) return;
     try {
@@ -734,6 +745,7 @@ mixin RoomJoining on BCChatListState {
         name: result.name,
         topic: result.topic.isNotEmpty ? result.topic : null,
         inviteUserIds: result.invites.isNotEmpty ? result.invites : null,
+        encrypt: result.encrypt,
       );
       await _refresh();
     } catch (e) {
@@ -1166,7 +1178,11 @@ class BCChatListController extends BCChatListState
     for (final room in rooms) {
       if (room.membership != BCMembership.join) continue;
       final prev = _lastNotificationCount[room.id];
-      final text = inAppNotificationTextFor(room, prev);
+      final text = inAppNotificationTextFor(
+        room,
+        prev,
+        newMessageLabel: L10n.of(context).chatViewNewMessageTooltip,
+      );
       if (text != null) {
         _notifDebounce?.cancel();
         _notifDebounce = Timer(const Duration(milliseconds: 400), () {
@@ -1201,7 +1217,7 @@ class BCChatListController extends BCChatListState
   /// own per-member presence load (`_loadMemberPresence`) — bounds the
   /// number of FFI round trips per refresh regardless of how many DMs exist.
   Future<void> _maybeLoadDirectPresence() async {
-    if (!_app.boolOf('showOnlineStatusInChatList')) return;
+    if (!_app.boolOf(SettingKeys.showOnlineStatusInChatList)) return;
     final now = DateTime.now();
     if (_lastDmPresenceLoad != null &&
         now.difference(_lastDmPresenceLoad!) < const Duration(seconds: 15)) {
@@ -1212,13 +1228,18 @@ class BCChatListController extends BCChatListState
     final directRooms = rooms
         .where((r) => r.isDirectChat && r.membership == BCMembership.join)
         .take(30);
-    for (final room in directRooms) {
+    // Bounded parallel, never one room after another: with a lazy-loaded
+    // first sync the local store may have nobody for a room, and each such
+    // room then costs one request.
+    await forEachBounded(directRooms.toList(), _presenceConcurrency, (
+      room,
+    ) async {
       try {
         // Display only: the local store first (no request); the full read
         // only when the store has nobody yet.
         var members = await _backend.getMembersLocal(room.id);
         if (members.isEmpty) members = await _backend.getMembers(room.id);
-        if (members.isEmpty) continue;
+        if (members.isEmpty) return;
         final other = members.firstWhere(
           (m) => m.userId != myId,
           orElse: () => members.first,
@@ -1232,14 +1253,17 @@ class BCChatListController extends BCChatListState
       } catch (e) {
         // Per-room presence is a nice-to-have status dot, not a fact the
         // user acts on — one room's lookup failing just leaves its dot
-        // absent/stale rather than showing a wrong presence, and the loop
-        // must keep going for the other 29 rooms either way.
+        // absent/stale rather than showing a wrong presence, and the other
+        // rooms go on either way.
         debugPrint(
           'BCChatListPage: DM presence lookup failed for ${room.id}: $e',
         );
       }
-    }
+    });
   }
+
+  /// At most this many direct rooms are looked up at the same time.
+  static const int _presenceConcurrency = 8;
 
   bool get _hasUnreadRooms {
     if (_app.unreadRooms.isNotEmpty) return true;
@@ -1307,7 +1331,7 @@ class BCChatListController extends BCChatListState
     setState(() => _highlightedSearchRoomId = roomId);
     final index = _filteredRooms.indexWhere((r) => r.id == roomId);
     if (index >= 0 && scrollController.hasClients) {
-      final rowHeight = _app.boolOf('compactMode') ? 56.0 : 76.0;
+      final rowHeight = _app.boolOf(SettingKeys.compactMode) ? 56.0 : 76.0;
       scrollController.animateTo(
         (rowHeight * index).clamp(
           0.0,
@@ -1580,11 +1604,11 @@ class BCChatListController extends BCChatListState
     final am = AccountManager();
     if (am.accounts.length < 2) {
       // Same route and call as the Add account button in Settings.
-      context.go('/bc/login');
+      context.push(addAccountRoute);
       return;
     }
-    showModalBottomSheet(
-      context: context,
+    showAdaptiveSheet<void>(
+      context,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1630,7 +1654,7 @@ class BCChatListController extends BCChatListState
               title: Text(l10n.addAccount),
               onTap: () {
                 Navigator.pop(ctx);
-                context.go('/bc/login');
+                context.push(addAccountRoute);
               },
             ),
             const Divider(),
@@ -1791,10 +1815,16 @@ class BCChatListController extends BCChatListState
     final more = withSemanticsId(ChatlistIds.moreFilters, PopupMenuButton<Object>(
       key: ChatlistKeys.moreFilters,
       tooltip: l10n.chatListMoreFiltersTooltip,
-      icon: Badge(
-        isLabelVisible: hiddenActive,
-        smallSize: 8,
-        child: const Icon(Icons.filter_list),
+      // The label sits on the icon the button already draws, so the button
+      // keeps its own tap action and gains a real name (same pattern as the
+      // room-options menu below); the tooltip stays for sighted hover.
+      icon: Semantics(
+        label: l10n.chatListMoreFiltersTooltip,
+        child: Badge(
+          isLabelVisible: hiddenActive,
+          smallSize: 8,
+          child: const Icon(Icons.filter_list),
+        ),
       ),
       onSelected: (v) {
         if (v is BCChatFilter) {
@@ -1942,6 +1972,10 @@ class BCChatListController extends BCChatListState
         Tooltip(
           key: ChatlistKeys.roomTooltip(room.id),
           message: L10n.of(context).chatListOpenChatTooltip,
+          // The row's own node already carries a real label (the chat name);
+          // a tooltip node here would be a tappable (long-press) node named
+          // only by its tooltip. The tooltip stays for mouse hover.
+          excludeFromSemantics: true,
           child: BCChatListItem(
             key: ValueKey(room.id),
             room: room,
@@ -2579,7 +2613,7 @@ class BCChatListController extends BCChatListState
                     title: Text(l10n.chatViewMarkAllReadTooltip),
                   ),
                 ),
-                if (_app.boolOf('publicGroups')) ...[
+                if (_app.boolOf(SettingKeys.publicGroups)) ...[
                   const PopupMenuDivider(),
                   // FC #243: public group browsing (room directory) is toggleable.
                   PopupMenuItem(

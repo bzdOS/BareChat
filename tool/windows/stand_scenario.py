@@ -35,7 +35,9 @@
 #   <reason>`, then the one summary line `SCENARIO: OK steps=N [skipped=K]` or
 #   `SCENARIO: FAIL step=<name> <reason> [skipped=K]`;
 #   exit 0/1; steps.tsv in the run directory (the line ends `table=<path>`): step, result, frame path (a frame is
-#   taken for every step, a step without its own gets one of side A)
+#   taken for every step, a step without its own gets one of side A), ms (the
+#   milliseconds a step measured, empty for the others: restart = relaunch ->
+#   room listed, restart_history = relaunch -> both texts of the history seen)
 # sideEffects:
 #   - registers no accounts: the fixed existing pair is signed in
 #   - drives the app in the guest (closes it first; if a session is found it
@@ -73,10 +75,11 @@ REQUIRED_ENV = ("STAND_HOMESERVER", "STAND_ACCOUNTS_FILE", "STAND_WIN_EXE_DIR",
 
 # Order of the scenario; the runner and the tests share this one list.
 BLOCKS = (
-    ("signin", ("reset_app", "login")),
+    ("signin", ("keep_awake", "reset_app", "stand_reach", "login")),
     ("messages", ("chat_list", "chat_open", "encrypt", "b_join", "recv_ba",
                   "send_ab", "edit", "reply", "settings")),
-    ("restart", ("restart", "e2ee_preview_after_restart", "restart_history")),
+    ("restart", ("unread_before_restart", "restart",
+                 "e2ee_preview_after_restart", "restart_history")),
     ("reconnect", ("net_cut", "b_send_offline", "net_restore",
                    "recv_after_restore", "send_after_restore")),
     ("reaction", ("e2ee_reaction", "e2ee_reaction_withdraw")),
@@ -86,6 +89,10 @@ STEPS = tuple(s for _, names in BLOCKS for s in names)
 # known defect, and what the withdrawal does to the app is a fact of its own.
 RUN_AFTER_FAILURE = ("e2ee_reaction_withdraw",)
 ROOM_CLEANUP_STEP = "room_cleanup"   # extra row, never part of the verdict
+# The guest must reach the stand before the app is launched; a slower first
+# connect than this is an environment fault, not a sign-in defect.
+REACH_CONNECT_MAX = 5.0
+REACH_FILE = "preflight.txt"
 FW_PREFIX = "bc-scn-"   # prefix of the one guest firewall rule of a run
 
 # Screen points of the guest (1280x720), measured on the release window.
@@ -125,7 +132,7 @@ PASSWORD_HINT = "ваш пароль"   # what the focused empty password field 
 SECRET_REFUSED = "sign-in form not filled as expected; password not typed"
 GROUP_NAME = (640, 284)
 GROUP_INVITE = (640, 396)
-GROUP_CREATE = (711, 464)
+GROUP_CREATE = (711, 464)   # Create of the narrow dialog: the fallback only
 FIRST_ROOM = (400, 376)
 BACK = (36, 67)
 ROOM_MENU_SETTINGS = (1096, 355)
@@ -194,6 +201,18 @@ EMOJI_MIN_ROW = 3                   # coloured glyphs that make a row of emoji
 EMOJI_SIZE = (10, 40)               # px a glyph of the row may measure
 HANG_WORDS = ("not responding", "stopped working", "problem caused",
               "не отвечает", "перестала работать", "прекращена")
+# Unread badge of the chat-list row (a filled rounded pill with the count, in
+# the theme's primary or, for a highlight, error colour; the row also says
+# "1 unread" in small grey text). Size limits tell it from the avatar (taller)
+# and from the lock icon (narrower than high, mostly empty).
+UNREAD_PROBE = "unread probe"        # text side B sends; + the run id
+UNREAD_SAT_MIN = 70                  # max-min of the channels of a pill pixel
+UNREAD_W = (16, 70)                  # px a pill may measure, width
+UNREAD_H = (12, 32)                  # px a pill may measure, height
+UNREAD_FILL_MIN = 0.5                # share of its box a pill fills
+UNREAD_X_MAX = 1230                  # right of this: the scrollbar / frame edge
+LIST_ROW_MIN_Y = 150                 # a room name above this is the header
+RESTART_POLL = 0.5                   # seconds between frames, restart block only
 STALE_PREVIEWS = ("no messages yet", "пока нет сообщений")
 PASSWORD_STEP = "guest_password_absent"   # last row of the table, after cleanup
 
@@ -329,6 +348,31 @@ def fw_sweep_script(prefix):
 def fw_count(text):
     found = re.findall(r"rules=(\d+)", text or "")
     return int(found[-1]) if found else None
+
+
+# CONTRACT: "LOCKED=<n>" line (LogonUI processes in session 1), "LOCKAPP=<n>"
+# line (LockApp processes in session 1: the clock lock screen runs no LogonUI)
+# plus curl -w output "<http_code> <time_connect> <time_total>" -> the env:
+# failure reason, or "" when the session is open and the stand answered 200
+# with a quick connect
+def reach_verdict(text):
+    locked = re.search(r"^LOCKED=(\d+)\s*$", text or "", re.M)
+    if locked and int(locked.group(1)) > 0:
+        return "env: guest session locked (LogonUI running)"
+    lockapp = re.search(r"^LOCKAPP=(\d+)\s*$", text or "", re.M)
+    if lockapp and int(lockapp.group(1)) > 0:
+        return "env: guest session locked (LockApp running)"
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    m = re.fullmatch(r"(\d{3}) ([\d.,]+) ([\d.,]+)", lines[-1]) if lines else None
+    if not m:
+        shown = " ".join((text or "").split())[:80] or "no output"
+        return f"env: stand unreachable from guest (curl: {shown})"
+    code, connect = m.group(1), float(m.group(2).replace(",", "."))
+    if code != "200":
+        return f"env: stand unreachable from guest (http {code})"
+    if connect > REACH_CONNECT_MAX:
+        return f"env: stand unreachable from guest (connect {connect:.1f}s)"
+    return ""
 
 
 # CONTRACT: (name -> callable) in order -> (ok, steps done, failed name, reason)
@@ -896,26 +940,91 @@ GROUP_FIELD_NAMES = ("name", "topic", "invite")
 GROUP_FIELD_LABELS = {"name": "Room name", "invite": "Invite users"}
 
 
+# The dialog grew wide when it got the Encrypt switch with its long subtitle
+# (about 735 px on a 1280 frame): its fields are then about 690 px wide and
+# fill the whole narrow search window, so every border line there measures the
+# window width and the width filter drops all of them. The wide search looks
+# at a window that lies inside the dialog (the dimmed page beside the dialog
+# is darker than a field border and would join every border line) and takes
+# only lines that end inside that window: a line touching the window edge is
+# the dimmed page above the dialog or the search bar, not a field.
+GROUP_DIALOG_WIDE_HALF = 355
+GROUP_FIELD_MIN_WIDTH = 200
+
+
 # CONTRACT: png path -> {"name", "topic", "invite": (x0, y0, x1, y1)} boxes of
 #   the three bordered fields of the New Group dialog, found on the frame (a
-#   stack of three boxes of one width 200..270 px inside the dialog columns);
-#   StepFail when the stack is not on the frame
+#   stack of three boxes of one width inside the dialog columns: first the
+#   narrow dialog, 200..270 px, then the wide one, whose fields end inside
+#   the cx +- GROUP_DIALOG_WIDE_HALF window); the boxes are the real extents
+#   of the fields; StepFail when the stack is not on the frame
 def find_group_fields(path):
     from PIL import Image
     img = Image.open(path).convert("RGB")
     cx = GROUP_NAME[0]
-    lines = [ln for ln in _border_lines(img, cx - GROUP_DIALOG_HALF,
-                                        cx + GROUP_DIALOG_HALF, 100, 600,
-                                        min_dark=150, dark=190)
-             if 200 <= ln[2] - ln[1] <= 270]
-    for k in range(len(lines)):   # a stray line above the stack is skipped
-        pairs = _field_pairs(lines, k)
-        if len(pairs) >= 3:
-            return dict(zip(GROUP_FIELD_NAMES, pairs))
-    boxes = _group_boxes_on_grid(lines)
+    narrow = [ln for ln in _border_lines(img, cx - GROUP_DIALOG_HALF,
+                                         cx + GROUP_DIALOG_HALF, 100, 600,
+                                         min_dark=150, dark=190)
+              if 200 <= ln[2] - ln[1] <= 270]
+    boxes = _group_stack(narrow)
+    if boxes is None:
+        wx0, wx1 = cx - GROUP_DIALOG_WIDE_HALF, cx + GROUP_DIALOG_WIDE_HALF
+        wide = [ln for ln in _border_lines(img, wx0, wx1, 100, 600,
+                                           min_dark=150, dark=190)
+                if ln[1] > wx0 + 2 and ln[2] < wx1 - 3
+                and ln[2] - ln[1] >= GROUP_FIELD_MIN_WIDTH]
+        boxes = _group_stack(wide)
     if boxes is None:
         raise StepFail("New Group dialog fields not found on the frame")
     return dict(zip(GROUP_FIELD_NAMES, boxes))
+
+
+# The Create button is a filled blue (focus colour) block at the bottom right of
+# the dialog; the Cancel text beside it is the same blue but thin, so the
+# button is read as the rightmost run of columns with a tall blue stack.
+GROUP_CREATE_BLUE_MIN = 80    # blue exceeds red by this much in the fill
+GROUP_CREATE_COL_MIN = 20     # blue pixels in a column of the button
+GROUP_CREATE_ROW_MIN = 40     # blue pixels in a row of the button
+GROUP_CREATE_AREA = (285, 380, 995, 620)   # inside the dialog, below the fields
+
+
+# CONTRACT: png path -> (x, y) centre of the filled blue Create button of the
+#   New Group dialog on the frame (the click space is the frame space); the
+#   button is at the dialog's bottom right, so its position follows the
+#   dialog's width; StepFail when no such button is on the frame
+def find_group_create(path):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    x0, y0, x1, y1 = GROUP_CREATE_AREA
+    px = img.load()
+    blue = [[(px[x, y][2] - px[x, y][0] >= GROUP_CREATE_BLUE_MIN
+              and px[x, y][0] < 70) for x in range(x0, x1)]
+            for y in range(y0, y1)]
+    cols = [sum(blue[y][x] for y in range(y1 - y0)) >= GROUP_CREATE_COL_MIN
+            for x in range(x1 - x0)]
+    right = max((x for x in range(len(cols)) if cols[x]), default=None)
+    if right is None:
+        raise StepFail("Create button not found on the frame")
+    left = right
+    while left > 0 and cols[left - 1]:
+        left -= 1
+    if right - left < 40:
+        raise StepFail("Create button not found on the frame")
+    rows = [y for y in range(y1 - y0)
+            if sum(blue[y][left:right + 1]) >= GROUP_CREATE_ROW_MIN]
+    if not rows:
+        raise StepFail("Create button not found on the frame")
+    return (x0 + (left + right) // 2, y0 + (rows[0] + rows[-1]) // 2)
+
+
+# CONTRACT: border lines [(y, left, right)] -> three field boxes top to bottom
+#   or None
+def _group_stack(lines):
+    for k in range(len(lines)):   # a stray line above the stack is skipped
+        pairs = _field_pairs(lines, k)
+        if len(pairs) >= 3:
+            return pairs[:3]
+    return _group_boxes_on_grid(lines)
 
 
 # CONTRACT: border lines [(y, left, right)] -> three field boxes (x0, y0, x1,
@@ -1161,6 +1270,34 @@ def room_row_band(tsv, name):
         if name.lower() in text.lower():
             return (0, max(0, y0 - 10), 1280, y0 + 45)
     return None
+
+
+# CONTRACT: png path, row band (x0, y0, x1, y1) -> (x, y) centre of the unread
+#   badge in the band, or None. The badge is a saturated filled pill (see
+#   UNREAD_*): 4-connected saturated pixels whose box is within UNREAD_W/H, is
+#   at least as wide as high and is filled to UNREAD_FILL_MIN. An avatar (too
+#   high), a lock icon (narrow, hollow) and the frame edge are not one.
+def find_unread_badge(path, band):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    x0, y0, x1, y1 = band
+    px = img.load()
+    cells = {(x, y) for y in range(max(0, y0), min(h, y1))
+             for x in range(max(0, x0), min(w, x1, UNREAD_X_MAX))
+             if max(px[x, y]) - min(px[x, y]) >= UNREAD_SAT_MIN}
+    for cx0, cy0, cx1, cy1, n in components(cells):
+        bw, bh = cx1 - cx0 + 1, cy1 - cy0 + 1
+        if UNREAD_W[0] <= bw <= UNREAD_W[1] and UNREAD_H[0] <= bh <= UNREAD_H[1] \
+                and bw >= bh and n >= UNREAD_FILL_MIN * bw * bh:
+            return round((cx0 + cx1) / 2), round((cy0 + cy1) / 2)
+    return None
+
+
+# CONTRACT: ocr text of a room row -> True when it says "unread" (the small
+#   "1 unread" text next to the badge)
+def has_unread_word(text):
+    return contains(text, "unread")
 
 
 # CONTRACT: tesseract tsv text (scale 2), label, min x -> (x, y) centre on the
@@ -1547,8 +1684,14 @@ class Scenario:
         self.fw_name = None      # set before the rule is made, cleared when gone
         self.last_frame = None
         self.rows = []           # (step, result, frame path)
+        self.ms = {}             # step -> milliseconds it measured, not yet recorded
+        self.row_ms = {}         # step -> its ms column of steps.tsv
+        self.t_relaunch = None   # time.monotonic() right after start_app()
+        self.listed_ms = None    # relaunch -> room listed, restart's own
         self.env = dict(os.environ)
         self.env["STAND_USER_PREFIX"] = USER_PREFIX
+        # one tag per run: every process we spawn and the leftover checker carry it
+        self.env["LEFTOVER_RUN_TAG"] = f"stand-{self.run}-{os.getpid()}-{int(self.t0)}"
         for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY",
                   "ALL_PROXY"):
             self.env.pop(k, None)
@@ -1562,6 +1705,30 @@ class Scenario:
         import guest_agent
         return guest_agent.guest_read(path)
 
+    def read_shared_copy(self, path):
+        """Bytes of a guest file another process holds open for writing: copy
+        it in the guest with a share-tolerant open (FileShare.ReadWrite), read
+        the copy, delete the copy. Raises on any failure."""
+        snap = path + ".snap.txt"
+        q = lambda v: "'" + v.replace("'", "''") + "'"
+        rc, out = self.ps(
+            "$ErrorActionPreference='Stop'\n"
+            f"$s=[System.IO.File]::Open({q(path)},'Open','Read','ReadWrite')\n"
+            "try {\n"
+            f"  $d=[System.IO.File]::Create({q(snap)})\n"
+            "  try { $s.CopyTo($d) } finally { $d.Dispose() }\n"
+            "} finally { $s.Dispose() }\n")
+        if rc != 0:
+            raise RuntimeError(f"snapshot copy rc={rc}: {out.strip()[-160:]}")
+        try:
+            return self.read_guest(snap)
+        finally:
+            try:
+                self.ps(f"Remove-Item -LiteralPath {q(snap)} -Force "
+                        "-ErrorAction SilentlyContinue\n")
+            except Exception:
+                pass
+
     def fetch_app_log(self):
         """The app's stdout and stderr (redirected by guest_launch into the
         guest scratch) -> app.log in the run directory, logins masked. Never
@@ -1573,7 +1740,17 @@ class Scenario:
             for name in app_log_files(self.run, self.launches):
                 path = tmp + "\\" + name
                 try:
-                    raw = self.read_guest(path)
+                    try:
+                        raw = self.read_guest(path)
+                    except Exception as first:
+                        # The running app still holds the file open: the
+                        # agent's own open fails with a sharing violation.
+                        # Read a share-tolerant copy instead.
+                        try:
+                            raw = self.read_shared_copy(path)
+                        except Exception as second:
+                            raise type(first)(
+                                f"{first}; shared copy: {second}")
                 except Exception as exc:
                     self.say(f"app.log: guest file {path} could not be "
                              f"read: {mask_app_log(' '.join(str(exc).split()))[:200]}")
@@ -1604,6 +1781,9 @@ class Scenario:
             for extra in lines[:-1]:   # the whole diagnosis stays in the log
                 self.say(f"  {script}: {extra}")
         if res.returncode != 0 or not line.startswith("OK"):
+            env = re.search(r"\bENVIRONMENT: (.*)$", line)
+            if env:   # a tool's environment verdict is the step's "env:" reason
+                raise StepFail(f"env: {env.group(1)}")
             raise StepFail(f"{script}: {line or res.stderr.strip()[-120:]}")
         return line
 
@@ -1762,6 +1942,65 @@ class Scenario:
         self.tool("guest_launch.py", "--exe", exe, "--frame",
                   os.path.join(self.out, f"launch-{self.run}.png"),
                   "--wait", 15, "--log-tag", f"{self.run}_{self.launches}")
+
+    def keep_awake(self):
+        """First step: set the guest so session 1 does not lock by itself and
+        read every setting back; a session that is locked already is an
+        environment fault (the settings cannot unlock it), found before any
+        launch time is spent."""
+        self.tool("guest_keep_awake.py")
+
+    def stand_reach(self):
+        """Before the app is launched: the interactive session 1 must not be
+        locked (LogonUI or LockApp running there), and one request from inside the guest to
+        the homeserver the app will be given. The result line goes to the
+        run's preflight.txt. An unanswered or slow first connection fails the
+        run as an environment fault ("env: ..."); it is never retried."""
+        url = self.cfg["STAND_HOMESERVER"].rstrip("/") + "/_matrix/client/versions"
+        # Session 1 must sit on the console: a detached session (qwinsta
+        # state "Disc"/«Диск» — the column follows the guest locale, both
+        # spellings are matched) launches the app without a desktop and
+        # every frame comes back black. tscon from the guest agent (SYSTEM)
+        # rebinds it; the preflight line records what was seen.
+        try:
+            rc, s1_out = self.ps(
+                '$q = (qwinsta) -join "`n"\n'
+                "if ($q -notmatch '(?m)\\s1\\s+') { 'S1=?' }\n"
+                "elseif ($q -match '(?m)\\s1\\s+(Диск|Disc)\\s*$') {\n"
+                "  tscon 1 /dest:console 2>&1 | Out-Null\n"
+                "  Start-Sleep -Seconds 2\n"
+                '  $r = (qwinsta) -join "`n"\n'
+                "  if ($r -match '(?m)\\s1\\s+(Диск|Disc)\\s*$')"
+                " { 'S1=Disc tscon=fail' } else { 'S1=Disc tscon=ok' }\n"
+                "} else { 'S1=console' }\n")
+        except Exception as exc:
+            rc, s1_out = -1, f"{type(exc).__name__}: {exc}"
+        s1 = " ".join((s1_out or "").split())
+        if "tscon=fail" in s1:
+            raise StepFail("env: guest session 1 detached from console "
+                           "(qwinsta Disc) and tscon 1 /dest:console did "
+                           "not rebind it")
+        if "S1=?" in s1:
+            raise StepFail("env: guest session 1 row not found in qwinsta "
+                           "output; console binding unknown")
+        try:
+            rc, out = self.ps(
+                "'LOCKED=' + @(Get-Process LogonUI -ErrorAction "
+                "SilentlyContinue | Where-Object SessionId -eq 1).Count\n"
+                "'LOCKAPP=' + @(Get-Process LockApp -ErrorAction "
+                "SilentlyContinue | Where-Object SessionId -eq 1).Count\n"
+                'curl.exe -s -o NUL -w "%{http_code} %{time_connect} '
+                f'%{{time_total}}" --max-time 40 {url}')
+        except Exception as exc:
+            rc, out = -1, f"{type(exc).__name__}: {exc}"
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        reason = reach_verdict(out)
+        line = " ".join(s1.split() + (out or "").split()) or "no output"
+        with open(os.path.join(self.out, REACH_FILE), "w",
+                  encoding="utf-8") as fh:
+            fh.write(f"{stamp} {line}\n")
+        if reason:
+            raise StepFail(reason)
 
     def reset_app(self):
         """Close the app, then delete its persisted state in the session-1
@@ -1955,12 +2194,13 @@ class Scenario:
                              f", password still filled ({n} masks)")
                 raise StepFail(f"{what} after {waited}s{extra}")
 
-    def await_frame(self, shoot, ok, fail, noun, timeout=None):
+    def await_frame(self, shoot, ok, fail, noun, timeout=None,
+                    poll=STEP_POLL):
         """Bounded poll for a step that a single frame cannot decide: shoot()
         a frame every STEP_POLL seconds until ok(frame path) is true, for up
         to timeout seconds (STEP_WAIT when not given). ok may raise StepFail
         itself to fail at once. The elapsed time is the sum of the waits
-        (slow OCR only lengthens it)."""
+        (slow OCR only lengthens it). poll is the wait between frames."""
         limit = STEP_WAIT if timeout is None else timeout
         waited = 0
         while True:
@@ -1969,8 +2209,8 @@ class Scenario:
                 return
             if waited >= limit:
                 raise StepFail(f"{fail} after {waited}s")
-            time.sleep(STEP_POLL)
-            waited += STEP_POLL
+            time.sleep(poll)
+            waited += poll
 
     def await_text_a(self, name, needle, fail, noun=None):
         """await_frame on side A's frame: its OCR holds needle."""
@@ -2023,9 +2263,15 @@ class Scenario:
             if note:
                 raise StepFail(f"{exc} ({note})") from exc
             raise
-        self.frame_a("03a-group-dialog")   # for the record only
+        dialog = self.frame_a("03a-group-dialog")
         self.room_attempted = True
-        self.click(GROUP_CREATE)
+        try:
+            create = find_group_create(dialog)
+        except StepFail:   # the narrow dialog's button, where it was proven
+            create = GROUP_CREATE
+            self.say("Create button not found on the frame; clicking the "
+                     "fixed point")
+        self.click(create)
         time.sleep(2)
         shot = self.frame_a("03b-after-create")
         if self.group_dialog_open(shot):   # no retry: it would hide the defect
@@ -2590,17 +2836,47 @@ class Scenario:
         self.click(BACK)
         time.sleep(2)
 
+    def unread_before_restart(self):
+        """A is on the chat list, B sends one text into the room, and the
+        room's row on A's list must carry an unread badge."""
+        shot = self.frame_a("11t-list")
+        band = room_row_band(self.tsv_a(shot), self.room)
+        if band is None or band[1] < LIST_ROW_MIN_Y:   # not on the list yet
+            self.click(BACK)
+            time.sleep(2)
+        before = self.room_event_ids()
+        self.b_event = None
+        self.send_b(f"{UNREAD_PROBE} {self.run}", prefix="11")
+        self.frame_b("11b-b-sent")
+        self.await_b_event(before, "B's unread probe")
+
+        def badge(path):
+            band = room_row_band(self.tsv_a(path), self.room)
+            if band is None:
+                return False
+            if find_unread_badge(path, band) is not None:
+                return True
+            return has_unread_word(ocr(path, band, lang="rus+eng"))
+        self.await_frame(lambda: self.frame_a("11u-unread-list"), badge,
+                         "no unread badge on the room row of the list",
+                         "unread badge")
+
     def restart(self):
         self.gi("close", "barechat")
         time.sleep(4)
         self.start_app()
+        self.t_relaunch = time.monotonic()
+        self.listed_ms = None
         def room_listed(path):
             if login_form_visible(ocr(path, (0, 40, 1280, 665))):
                 raise StepFail("the sign-in form after the restart")
             return contains(ocr(path), self.room)
         self.await_frame(lambda: self.frame_a("12-restart"), room_listed,
                          "the room is not in the list after the restart",
-                         "room after restart")
+                         "room after restart", poll=RESTART_POLL)
+        self.listed_ms = round((time.monotonic() - self.t_relaunch) * 1000)
+        self.ms["restart"] = self.listed_ms
+        self.say(f"relaunch -> room listed: {self.listed_ms} ms")
 
     def restart_history(self):
         self.open_room()
@@ -2613,9 +2889,14 @@ class Scenario:
             return not seen
         try:
             self.await_frame(lambda: self.frame_a("12b-history"), both,
-                             "history", "history")
+                             "history", "history", poll=RESTART_POLL)
         except StepFail:
             raise StepFail(f"history after the restart lacks: {seen[0]}")
+        if self.t_relaunch is not None:
+            ms = round((time.monotonic() - self.t_relaunch) * 1000)
+            self.ms["restart_history"] = ms
+            self.say(f"relaunch -> history visible: {ms} ms "
+                     f"(room listed: {self.listed_ms} ms)")
 
     def api(self, method, path, token=None, body=None):
         """One call of the client API as a plain HTTP request -> parsed JSON."""
@@ -2688,7 +2969,8 @@ class Scenario:
         if preview_is_empty(text):
             raise StepFail("the encrypted room preview says there are no "
                            "messages after the restart")
-        if not contains(text, "reply from a") and not contains(text, "after"):
+        if not any(contains(text, w) for w in
+                   ("reply from a", "after", UNREAD_PROBE)):
             raise StepFail("the room preview does not show the last message")
 
     def e2ee_reaction(self):
@@ -3004,7 +3286,7 @@ class Scenario:
         """The shared leftover tool with these arguments -> (rc, its line)."""
         res = subprocess.run([sys.executable, os.path.join(
             REPO, "scripts", "leftover_check.py"), *args],
-            capture_output=True, text=True, timeout=60)
+            capture_output=True, text=True, timeout=60, env=self.env)
         return res.returncode, (res.stdout or res.stderr).strip()
 
     def end_check(self):
@@ -3057,15 +3339,18 @@ class Scenario:
 
     def record(self, name, result, frame, line):
         self.rows.append((name, result, frame or "-"))
+        # taken now: the re-check of the withdraw step restarts the app again
+        self.row_ms[name] = self.ms.pop(name, "")
         self.say(line)
         print(line, flush=True)
 
     def write_table(self):
         path = os.path.join(self.out, "steps.tsv")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write("step\tresult\tframe\n")
+            fh.write("step\tresult\tframe\tms\n")
             for row in self.rows:
-                fh.write("\t".join(row) + "\n")
+                fh.write("\t".join(row + (str(self.row_ms.get(row[0], "")),))
+                         + "\n")
         return path
 
     def steps(self):

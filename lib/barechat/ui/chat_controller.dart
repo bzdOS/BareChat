@@ -25,6 +25,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart'
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:flutter/foundation.dart';
@@ -78,7 +79,7 @@ String mediaBodyFor(String filename, String? caption) {
 /// The per-message "Show preview" affordance in message_bubble.dart
 /// (`_CollapsedLinkHint`) does its own on-demand fetch for exactly the one URL
 /// the user tapped, so opting in one link at a time still works.
-bool shouldPrefetchLinkPreviews() => AppState().boolOf('linkPreviews');
+bool shouldPrefetchLinkPreviews() => AppState().boolOf(SettingKeys.linkPreviews);
 
 /// REQ-MEDIA-044: `msgtype`s whose outgoing content carries an attachment
 /// (`url`/`file`/`info`) that the generic "Edit" action must not silently
@@ -176,9 +177,8 @@ class ChatController extends ChangeNotifier {
     _syncSub = _backend.onSync.listen((result) {
       final room = result.rooms.where((r) => r.id == roomId).firstOrNull;
       if (room == null) return;
-      final newTyping = room.typingUserIds
-          .where((u) => u != _backend.userId)
-          .toList();
+      // The core already drops the own account from typing_user_ids.
+      final newTyping = room.typingUserIds;
       final typingChanged = !listEquals(typingUserIds, newTyping);
       typingUserIds = newTyping;
       // START_SYNC_EDIT_REPAINT
@@ -192,12 +192,15 @@ class ChatController extends ChangeNotifier {
       final before = events;
       unawaited(refreshReadUpTo());
       _rememberReactions(room.newEvents);
+      final absorbed = <BCEvent>[];
       events = mergeIncomingEvents(
         events,
         room.newEvents,
         reactionIds: _reactionIds,
         myUserId: _backend.userId,
+        absorbedEchoes: absorbed,
       );
+      _noteAbsorbedEchoes(absorbed);
       var eventsChanged = !identical(events, before);
       if (eventsChanged && events.length == before.length) {
         eventsChanged = false;
@@ -223,7 +226,7 @@ class ChatController extends ChangeNotifier {
       if (eventsChanged) {
         _sweepSelfDestructed(notify: false);
         if (events.isNotEmpty) {
-          if (AppState().boolOf('sendReadReceipts')) {
+          if (AppState().boolOf(SettingKeys.sendReadReceipts)) {
             _backend.markRead(roomId, events.first.id);
           }
           _backend.cancelRoomNotification(roomId);
@@ -438,13 +441,25 @@ class ChatController extends ChangeNotifier {
   /// senders alone and needs this.
   int memberCount = 0;
 
+  /// Invited-member count as last reported by the room's sync entry: people
+  /// asked in who have not answered yet. Unlike [memberCount] a 0 is a real
+  /// value (the last invitee joined or declined), so it is always applied.
+  int invitedMemberCount = 0;
+
   /// Takes the member count from a room entry; a 0 says nothing (the core
   /// reports 0 for "not known yet"). Returns whether the value changed.
   bool _applyMemberCount(BCRoom? room) {
-    if (room == null || room.memberCount <= 0) return false;
-    if (room.memberCount == memberCount) return false;
-    memberCount = room.memberCount;
-    return true;
+    if (room == null) return false;
+    var changed = false;
+    if (room.invitedMemberCount != invitedMemberCount) {
+      invitedMemberCount = room.invitedMemberCount;
+      changed = true;
+    }
+    if (room.memberCount > 0 && room.memberCount != memberCount) {
+      memberCount = room.memberCount;
+      changed = true;
+    }
+    return changed;
   }
   // REQ-ROOM-010: whether the room this chat screen displays is itself a
   // space (a space has its own m.room.message-capable chat, distinct from
@@ -453,6 +468,49 @@ class ChatController extends ChangeNotifier {
   // to an ordinary room's chat once opened.
   bool isSpace = false;
   List<String> pinnedEventIds = [];
+
+  /// Pins and unpins the server has acknowledged but the synced room state
+  /// does not show yet (event id -> wanted pinned state). Until the next sync
+  /// echoes the pinned-events state, a read of the room still returns the old
+  /// list; without this overlay it would undo the change and a second toggle
+  /// would repeat the same request.
+  final Map<String, bool> _pendingPins = {};
+
+  /// The synced pinned list with acknowledged-but-unechoed changes applied.
+  /// A change the synced list already agrees with is dropped from the overlay.
+  List<String> _reconcilePins(List<String> synced) {
+    final out = List<String>.of(synced);
+    _pendingPins.removeWhere(
+      (id, wantPinned) => out.contains(id) == wantPinned,
+    );
+    _pendingPins.forEach((id, wantPinned) {
+      if (wantPinned) {
+        out.add(id);
+      } else {
+        out.remove(id);
+      }
+    });
+    return out;
+  }
+
+  /// purpose: Pin the message if it is not pinned, unpin it if it is.
+  ///   Returns the new state (true = pinned). The local state flips as soon
+  ///   as the server acknowledges the request; a failed request leaves it
+  ///   unchanged and rethrows so the caller can show the error.
+  Future<bool> togglePin(String eventId) async {
+    final wasPinned = pinnedEventIds.contains(eventId);
+    if (wasPinned) {
+      await _backend.unpinEvent(roomId, eventId);
+    } else {
+      await _backend.pinEvent(roomId, eventId);
+    }
+    _pendingPins[eventId] = !wasPinned;
+    pinnedEventIds = wasPinned
+        ? (List.of(pinnedEventIds)..remove(eventId))
+        : [...pinnedEventIds, eventId];
+    if (!_disposed) notifyListeners();
+    return !wasPinned;
+  }
   List<String> typingUserIds = [];
 
   // REQ-ROOM-014: room upgrade / tombstone. `m.room.tombstone` (empty state
@@ -537,25 +595,18 @@ class ChatController extends ChangeNotifier {
   /// local-history: newest event another member has a read receipt on.
   String? readUpToEventId;
 
-  /// Looks at the receipts of the newest few own messages and records the
-  /// newest one another member has read.
+  /// Asks the core which of this user's newest events another member has
+  /// read (`barechat_get_read_up_to`, local receipts, no network) and records
+  /// it as [readUpToEventId].
   Future<void> refreshReadUpTo() async {
-    final own = events
-        .where((e) => e.senderId == _backend.userId && !e.isReaction)
-        .take(5)
-        .toList();
-    for (final e in own) {
-      try {
-        final r = await _backend.getReceipts(roomId, e.id);
-        if (r.any((m) => m['user_id'] != _backend.userId)) {
-          if (readUpToEventId != e.id) {
-            readUpToEventId = e.id;
-            notifyListeners();
-          }
-          return;
-        }
-      } catch (_) {}
-    }
+    try {
+      final r = await _backend.getReadUpTo(roomId);
+      final id = r['read_up_to_event_id'] as String?;
+      if (id != null && readUpToEventId != id) {
+        readUpToEventId = id;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   // ── power levels (REQ-MOD-003) ──────────────────────────────────────
@@ -578,17 +629,12 @@ class ChatController extends ChangeNotifier {
   /// enforcement, surfacing a "Delete failed" error if it's rejected.
   bool canRedactOthers = false;
 
-  /// Loads the room's `m.room.power_levels` content via the same generic
-  /// `getStateEvent` FFI call [_loadTombstone] already uses for
-  /// `m.room.tombstone`, and computes [canRedactOthers] from it. Matrix spec
-  /// defaults used when a key is absent: `redact` = 50, `users_default` = 0
-  /// (see the spec's m.room.power_levels event schema).
+  /// Reads [canRedactOthers] from the room's `own_permissions`, which the core
+  /// computes from the room's power levels. Unknown or a failed read means no.
   Future<void> loadPowerLevels() async {
     try {
-      final raw = await _backend.getStateEvent(roomId, 'm.room.power_levels');
-      final myLevel = parseOwnPowerLevel(raw, _backend.userId);
-      final redactLevel = parseRedactPowerLevel(raw);
-      canRedactOthers = myLevel >= redactLevel;
+      final room = await _backend.getRoom(roomId);
+      canRedactOthers = room?.ownPermissions?.canRedactOther ?? false;
     } catch (e) {
       debugPrint('Failed to load power levels: $e');
       canRedactOthers = false;
@@ -666,6 +712,12 @@ class ChatController extends ChangeNotifier {
   List<BCEvent> get filteredEvents {
     // Reactions are rendered on their target, never as a bubble of their own.
     var result = events.where((e) => !_isReactionEvent(e));
+    // Thread replies live in the thread view (groupedThreadReplies reads
+    // [events], not this getter); the main timeline shows only the root with
+    // its summary. Search keeps them so they stay findable.
+    if (searchQuery.isEmpty) {
+      result = result.where((e) => e.threadRelationRootId == null);
+    }
     // REQ-MOD-002: hide messages from anyone on the ignore list. Unlike the
     // two toggles below, this one has no setting to disable — ignoring
     // someone is already an explicit, deliberate per-user action, unlike a
@@ -680,7 +732,7 @@ class ChatController extends ChangeNotifier {
     // changes, ...) out of the rendered timeline. Search already excludes
     // these unconditionally (FC #1999, see filterSearchResults), so this
     // only changes the plain (non-search) view.
-    if (AppState().boolOf('hideStateEvents')) {
+    if (AppState().boolOf(SettingKeys.hideStateEvents)) {
       result = result.where((e) => !isUnimportantStateEvent(e));
     }
     // REQ-CHAT-057 (FC #765): a narrower, independent toggle — every event
@@ -688,7 +740,7 @@ class ChatController extends ChangeNotifier {
     // covered by isUnimportantStateEvent above, so this only has an
     // additional effect when hideStateEvents is off and the user wants to
     // hide *just* join/leave/invite noise without the broader filter.
-    if (AppState().boolOf('hideAccountEvents')) {
+    if (AppState().boolOf(SettingKeys.hideAccountEvents)) {
       result = result.where((e) => !isAccountEvent(e));
     }
     if (searchQuery.isNotEmpty) {
@@ -808,9 +860,7 @@ class ChatController extends ChangeNotifier {
             !_isReactionEvent(e) &&
             !e.redacted &&
             !e.isRedaction &&
-            _isMessageEventType(e.eventType) &&
-            e.eventType != 'm.room.redacted' &&
-            !(e.body?.contains('~redacted~') ?? false),
+            _isMessageEventType(e.eventType),
       )
       .length;
 
@@ -912,7 +962,7 @@ class ChatController extends ChangeNotifier {
       if (!encryptionKnown) await _probeEncryptionState();
       if (memberCount <= 1) unawaited(_completeJoinedState());
       isSpace = room?.isSpace ?? false;
-      pinnedEventIds = room?.pinnedEventIds ?? [];
+      pinnedEventIds = _reconcilePins(room?.pinnedEventIds ?? const []);
       notifyListeners();
     } catch (e) {
       debugPrint('Failed to load room info: $e');
@@ -1067,7 +1117,7 @@ class ChatController extends ChangeNotifier {
       }
       notifyListeners();
       if (events.isNotEmpty) {
-        if (AppState().boolOf('sendReadReceipts')) {
+        if (AppState().boolOf(SettingKeys.sendReadReceipts)) {
           _backend.markRead(roomId, events.first.id);
         }
         _backend.cancelRoomNotification(roomId);
@@ -1556,13 +1606,32 @@ class ChatController extends ChangeNotifier {
   /// field entirely rather than sending an empty one.
   Future<Map<String, dynamic>?> _buildMentions(String text) async {
     if (!text.contains('@')) return null;
-    final userIds = mentionedUserIds(text, await _membersForMentions(text));
+    final userIds =
+        await _resolveMentions(text, await _membersForMentions(text), 'user_ids');
     final roomMention = text.contains('@room');
     if (userIds.isEmpty && !roomMention) return null;
     return {
       if (userIds.isNotEmpty) 'user_ids': userIds,
       if (roomMention) 'room': true,
     };
+  }
+
+  /// REQ-CHAT-045: the matching itself (which member ids a text mentions,
+  /// which `@token`s match nobody) lives in the core
+  /// (`barechat_resolve_mentions`); [key] is `user_ids` or `unmatched`. A core
+  /// failure means "no mentions found", never a failed send, as a failed
+  /// members fetch always did.
+  Future<List<String>> _resolveMentions(
+    String text,
+    List<BCUser> members,
+    String key,
+  ) async {
+    try {
+      final r = await _backend.resolveMentions(text, members);
+      return [for (final v in (r[key] as List? ?? const [])) v.toString()];
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<List<BCUser>> _safeMembers() async {
@@ -1580,8 +1649,9 @@ class ChatController extends ChangeNotifier {
   Future<List<BCUser>> _membersForMentions(String text) async {
     try {
       final local = await _backend.getMembersLocal(roomId);
-      if (local.isNotEmpty && unmatchedMentionTokens(text, local).isEmpty) {
-        return local;
+      if (local.isNotEmpty) {
+        final r = await _backend.resolveMentions(text, local);
+        if ((r['unmatched'] as List? ?? const []).isEmpty) return local;
       }
     } catch (_) {
       // Fall through to the full read.
@@ -1590,16 +1660,16 @@ class ChatController extends ChangeNotifier {
   }
 
   /// REQ-CHAT-045 (#2945, "confirm mentions with invalid syntax are either
-  /// fixed or reported"): the `@token`s in [text] that [mentionedUserIds]
-  /// (via [_buildMentions]) silently drops from `m.mentions` because they
-  /// don't match any current room member — see [unmatchedMentionTokens] for
-  /// exactly what counts as one. Exposed so the composer can warn the
+  /// fixed or reported"): the `@token`s in [text] that the core's
+  /// `resolve_mentions` (via [_buildMentions]) silently drops from `m.mentions`
+  /// because they don't match any current room member — see that function in
+  /// native/barechat_core/src/lib.rs for exactly what counts as one. Exposed so the composer can warn the
   /// sender right when they send, without blocking or altering the send
   /// itself. Returns an empty list (no members fetch at all) when [text]
   /// has no `@` to begin with, same short-circuit as [_buildMentions].
   Future<List<String>> unmatchedMentions(String text) async {
     if (!text.contains('@')) return const [];
-    return unmatchedMentionTokens(text, await _membersForMentions(text));
+    return _resolveMentions(text, await _membersForMentions(text), 'unmatched');
   }
 
   /// Sends a sticker (msgtype m.sticker). [mxcUrl] is the sticker's own
@@ -2079,6 +2149,26 @@ class ChatController extends ChangeNotifier {
   /// Deliberately tolerant of the backend call failing (e.g. an older
   /// backend/test fake with no real queue) — this is reconciliation on top
   /// of the timeline, never a hard dependency for it to render.
+  /// START_ECHO_ABSORBED
+  /// purpose: Remember which queue entries already arrived as real events.
+  /// intent: The confirmed event can reach sync before the send queue drops
+  ///   its entry; the entry must not bring the echo back on the next
+  ///   reconcile. An echo with a `queued-<txn>` id names its entry; a
+  ///   not-yet-renamed queued bubble is matched to its entry by body.
+  /// END_ECHO_ABSORBED
+  final Set<String> _absorbedTxns = <String>{};
+  final List<String> _absorbedBodies = <String>[];
+
+  void _noteAbsorbedEchoes(List<BCEvent> echoes) {
+    for (final e in echoes) {
+      if (e.id.startsWith('queued-')) {
+        _absorbedTxns.add(e.id.substring('queued-'.length));
+      } else {
+        _absorbedBodies.add(e.body ?? '');
+      }
+    }
+  }
+
   Future<void> _reconcilePendingSends() async {
     List<Map<String, dynamic>> pending;
     try {
@@ -2086,6 +2176,10 @@ class ChatController extends ChangeNotifier {
     } catch (_) {
       return;
     }
+    _absorbedTxns.retainAll(
+      pending.map((p) => p['transaction_id']?.toString() ?? ''),
+    );
+    if (pending.isEmpty) _absorbedBodies.clear();
     final pendingIds = pending
         .map((p) => 'queued-${p['transaction_id']}')
         .toSet();
@@ -2111,6 +2205,11 @@ class ChatController extends ChangeNotifier {
     for (final p in pending) {
       final id = 'queued-${p['transaction_id']}';
       if (events.any((e) => e.id == id)) continue;
+      if (_absorbedTxns.contains(p['transaction_id']?.toString())) continue;
+      if (_absorbedBodies.remove(p['body']?.toString() ?? '')) {
+        _absorbedTxns.add(p['transaction_id']?.toString() ?? '');
+        continue;
+      }
       if (inFlightBodies.remove(p['body']?.toString() ?? '')) continue;
       final wedged = p['wedged'] == true;
       events.insert(
@@ -2156,6 +2255,32 @@ class ChatController extends ChangeNotifier {
     // confirmation lag held its chip on screen for the whole window too,
     // so it drops out at once here — the mirror of the local echo
     // [sendReaction] inserts.
+    // START_DELETE_ECHO_TWIN
+    // purpose: A queued send can show twice for a moment, as the local echo
+    //   and as the confirmed event. Deleting either copy deletes the message
+    //   once: the echo goes away, and the confirmed copy is the one redacted.
+    // END_DELETE_ECHO_TWIN
+    if (!event.isReaction && event.senderId == _backend.userId) {
+      if (event.status == BCEventStatus.queued) {
+        final twin = events
+            .where(
+              (e) =>
+                  e.status != BCEventStatus.queued &&
+                  !e.redacted &&
+                  !e.isReaction &&
+                  _isQueuedEchoOf(event, e),
+            )
+            .firstOrNull;
+        if (twin != null) {
+          events = events.where((e) => e.id != event.id).toList();
+          notifyListeners();
+          return deleteMessage(twin, reason: reason);
+        }
+      } else if (events.any((e) => _isQueuedEchoOf(e, event))) {
+        events = events.where((e) => !_isQueuedEchoOf(e, event)).toList();
+        notifyListeners();
+      }
+    }
     BCEvent? swapped;
     BCEvent? original;
     final pre = events.indexWhere((e) => e.id == event.id);
@@ -2265,7 +2390,15 @@ class ChatController extends ChangeNotifier {
   ///   The temporary id keeps it apart from server ids; [mergeIncomingEvents]
   ///   swaps it for the echo by sender, target and key.
   /// END_SEND_REACTION_LOCAL_ECHO
-  Future<void> sendReaction(String eventId, String reaction) async {
+  ///
+  /// Returns true when the send was accepted. On failure it returns false and
+  /// hands the error to [onError] (the view shows it, as it does for
+  /// [deleteMessage]'s false) after the local chip is taken back.
+  Future<bool> sendReaction(
+    String eventId,
+    String reaction, {
+    void Function(Object error)? onError,
+  }) async {
     final myId = _backend.userId;
     final optimistic = myId == null
         ? null
@@ -2290,12 +2423,15 @@ class ChatController extends ChangeNotifier {
     }
     try {
       await _backend.sendReaction(roomId, eventId, reaction);
+      return true;
     } catch (e) {
       debugPrint('Reaction failed: $e');
       if (optimistic != null) {
-        events.removeWhere((e) => e.id == optimistic.id);
+        events.removeWhere((ev) => ev.id == optimistic.id);
         notifyListeners();
       }
+      onError?.call(e);
+      return false;
     }
   }
 
@@ -2303,8 +2439,13 @@ class ChatController extends ChangeNotifier {
   /// send. If the current user already has a reaction with this exact key
   /// on this event, redact *that* reaction event (an unreact) instead of
   /// sending a second, duplicate one. Returns true if a new reaction was
-  /// added, false if an existing one was removed.
-  Future<bool> toggleReaction(String eventId, String reaction) async {
+  /// added, false if an existing one was removed or the add failed (the
+  /// failure then goes to [onError]).
+  Future<bool> toggleReaction(
+    String eventId,
+    String reaction, {
+    void Function(Object error)? onError,
+  }) async {
     final myId = _backend.userId;
     final mine = myId == null
         ? null
@@ -2328,8 +2469,7 @@ class ChatController extends ChangeNotifier {
     // changes with how the user reacts. Recorded optimistically on the
     // local action, same as addRecentEmoji already does on emoji pick.
     unawaited(AppState().recordReactionUsed(reaction));
-    await sendReaction(eventId, reaction);
-    return true;
+    return sendReaction(eventId, reaction, onError: onError);
   }
 
   Future<void> votePoll(BCEvent pollEvent, String answerId) async {
@@ -2506,72 +2646,6 @@ class ChatController extends ChangeNotifier {
   }
 }
 
-/// REQ-CHAT-045: pure matching logic behind [ChatController._buildMentions],
-/// pulled out so it's testable without a live backend. Returns the distinct
-/// user ids of every room [member] whose display name or MXID local part
-/// appears as an `@<token>` substring of [text] — i.e. exactly what the
-/// composer's own mention-autocomplete (`_acceptSuggestion` in chat_view.dart)
-/// inserts, so a mention picked from that list is always recognized here.
-List<String> mentionedUserIds(String text, List<BCUser> members) {
-  final userIds = <String>{};
-  for (final m in members) {
-    final name = m.displayName;
-    if (name != null && name.isNotEmpty && text.contains('@$name')) {
-      userIds.add(m.userId);
-      continue;
-    }
-    final local = m.userId.startsWith('@')
-        ? m.userId.substring(1).split(':').first
-        : m.userId;
-    if (local.isNotEmpty && text.contains('@$local')) {
-      userIds.add(m.userId);
-    }
-  }
-  return userIds.toList();
-}
-
-/// REQ-CHAT-045 (#2945, "confirm mentions with invalid syntax are either
-/// fixed or reported"): single-word `@token`s in [text] — an `@` at the
-/// start of the message or right after whitespace, followed by a run of
-/// username-shaped characters, the same trigger shape the composer's own
-/// mention-autocomplete uses (see `ChatView._checkMention`) — that don't
-/// match any current room [member]'s MXID local part or single-word
-/// display name, and aren't the literal `@room`. These are exactly the
-/// tokens [mentionedUserIds] silently drops from `m.mentions` on every send
-/// path; surfacing them lets the composer warn the sender that a mention
-/// didn't resolve, instead of it vanishing unreported.
-///
-/// Multi-word display names (e.g. "Bob Smith") are intentionally not
-/// flagged from a bare first-word token alone — `@Bob` on its own is an
-/// incomplete mention, not an invalid one, and a genuine full match
-/// elsewhere in the same text (`text.contains('@Bob Smith')`) already
-/// covers the case where the sender did type the whole name.
-List<String> unmatchedMentionTokens(String text, List<BCUser> members) {
-  final tokenPattern = RegExp(r'(?:^|(?<=\s))@([A-Za-z0-9_][A-Za-z0-9_.-]*)');
-  final unmatched = <String>[];
-  for (final match in tokenPattern.allMatches(text)) {
-    final token = match.group(1)!;
-    if (token.toLowerCase() == 'room') continue;
-    final recognized = members.any((m) {
-      final local = m.userId.startsWith('@')
-          ? m.userId.substring(1).split(':').first
-          : m.userId;
-      if (local.isNotEmpty && local.toLowerCase() == token.toLowerCase())
-        return true;
-      final name = m.displayName;
-      if (name == null || name.isEmpty) return false;
-      if (!name.contains(' ') && name.toLowerCase() == token.toLowerCase())
-        return true;
-      // A single-word token that's just the leading word of a multi-word
-      // display name mentioned in full elsewhere isn't a typo — it's this
-      // same mention, matched via the fuller phrase.
-      return text.contains('@$name');
-    });
-    if (!recognized && !unmatched.contains(token)) unmatched.add(token);
-  }
-  return unmatched;
-}
-
 /// REQ-CHAT-049: client-side sanity cap for a single message attachment
 /// (image/video/file), checked in [ChatController.sendMedia] before any
 /// upload is attempted. There is no existing FFI call to ask the
@@ -2649,6 +2723,26 @@ String? _annotationKey(BCEvent e) {
   return relatesTo['key']?.toString();
 }
 
+/// START_QUEUED_ECHO_MATCH
+/// purpose: Is [echo] the local echo of the send that [real] confirms.
+/// intent: The core reports the transaction id of own events, and a queue echo
+///   is `queued-<txn>`, so that is an exact match: two identical texts sent
+///   in a row stay apart. Only an echo that has no txn in its id yet (the
+///   optimistic bubble, renamed on the next reconcile), or a real event that
+///   carries no transaction id, is matched by own sender and body.
+/// END_QUEUED_ECHO_MATCH
+bool _isQueuedEchoOf(BCEvent echo, BCEvent real) {
+  if (echo.status != BCEventStatus.queued ||
+      echo.senderId != real.senderId ||
+      echo.body != real.body ||
+      echo.messageType != (real.messageType ?? 'm.text')) {
+    return false;
+  }
+  final txn = real.transactionId;
+  if (txn == null || !echo.id.startsWith('queued-')) return true;
+  return echo.id == 'queued-$txn';
+}
+
 bool _isPendingLocalReaction(BCEvent e) =>
     e.eventType == 'm.reaction' &&
     e.status == BCEventStatus.sending &&
@@ -2668,7 +2762,7 @@ bool _sameAnnotation(BCEvent a, BCEvent b) =>
 /// round-trips back through sync with the same, already-known id.
 ///
 /// Pure and allocation-only (never mutates either input) so it's testable
-/// without a live backend, mirroring [groupThreadReplies]/[mentionedUserIds]
+/// without a live backend, mirroring [groupThreadReplies]
 /// below. Returns [current] unchanged (same instance) when nothing new was
 /// found, so a cheap `events.length` comparison at the call site can tell
 /// whether anything actually changed.
@@ -2677,6 +2771,7 @@ List<BCEvent> mergeIncomingEvents(
   List<BCEvent> incoming, {
   Set<String>? reactionIds,
   String? myUserId,
+  List<BCEvent>? absorbedEchoes,
 }) {
   if (incoming.isEmpty) return current;
   final knownIds = current.map((e) => e.id).toSet();
@@ -2721,6 +2816,24 @@ List<BCEvent> mergeIncomingEvents(
         out[i] = ev;
         knownIds.add(ev.id);
         continue;
+      }
+    }
+    // START_MERGE_ABSORB_ECHO
+    // purpose: Let the confirmed copy of this user's own queued text replace
+    //   the local echo of the same send, instead of showing both.
+    // intent: The echo has a local id, so id alone never matches it; own
+    //   sender + same body + still-queued status identify the same send. One
+    //   confirmed event absorbs one echo.
+    // END_MERGE_ABSORB_ECHO
+    if (myUserId != null &&
+        ev.senderId == myUserId &&
+        ev.body != null &&
+        (ev.eventType == null || ev.eventType == 'm.room.message')) {
+      final i = out.indexWhere((e) => _isQueuedEchoOf(e, ev));
+      if (i >= 0) {
+        if (identical(out, current)) out = [...current];
+        absorbedEchoes?.add(out[i]);
+        out.removeAt(i);
       }
     }
     knownIds.add(ev.id);
@@ -2787,7 +2900,7 @@ List<BCEvent> applyRedactions(
       reactionIds?.add(id);
       out.removeAt(i);
     } else if (!t.redacted &&
-        !(eraseLocal ?? AppState().boolOf('allowErase')) &&
+        !(eraseLocal ?? AppState().boolOf(SettingKeys.allowErase)) &&
         // Own deletion always erases; allowErase only governs others'.
         // Judged by the REDACTION sender (a moderator redacting my message
         // is someone else's redaction and is kept).
@@ -2858,7 +2971,7 @@ List<BCEvent> applyEdits(
   bool? eraseLocal,
   String? myUserId,
 }) {
-  final eraseOthers = eraseLocal ?? AppState().boolOf('allowErase');
+  final eraseOthers = eraseLocal ?? AppState().boolOf(SettingKeys.allowErase);
   // Own edits never keep history; allowErase only governs others' edits.
   bool keepHistoryFor(BCEvent e) =>
       !eraseOthers && !(myUserId != null && e.senderId == myUserId);
@@ -3184,46 +3297,12 @@ class TombstoneInfo {
   bool get hasTombstone => replacementRoomId != null;
 }
 
-/// REQ-MOD-003: [userId]'s own power level per a room's parsed
-/// `m.room.power_levels` content [raw] (as returned by
-/// `getStateEvent(roomId, 'm.room.power_levels')`) — `users[userId]` if
-/// present, else `users_default` (spec default 0). Pulled out of
-/// [ChatController.loadPowerLevels] so it's testable without a live backend.
-int parseOwnPowerLevel(String? raw, String? userId) {
-  if (raw == null || userId == null) return 0;
-  try {
-    final data = jsonDecode(raw) as Map<String, dynamic>;
-    final users = data['users'] as Map<String, dynamic>?;
-    final own = users?[userId];
-    if (own is num) return own.toInt();
-    final usersDefault = data['users_default'];
-    return usersDefault is num ? usersDefault.toInt() : 0;
-  } catch (_) {
-    return 0;
-  }
-}
-
-/// REQ-MOD-003: the power level required to redact *another* member's event
-/// per a room's parsed `m.room.power_levels` content [raw] — the `redact`
-/// key if present, else the spec default of 50. Pulled out of
-/// [ChatController.loadPowerLevels] so it's testable without a live backend.
-int parseRedactPowerLevel(String? raw) {
-  if (raw == null) return 50;
-  try {
-    final data = jsonDecode(raw) as Map<String, dynamic>;
-    final redact = data['redact'];
-    return redact is num ? redact.toInt() : 50;
-  } catch (_) {
-    return 50;
-  }
-}
-
 /// REQ-EMOJI-006/REQ-EMOJI-019: parses the merged MSC2545 `images` object
 /// (as returned by `getRoomImagePack`/`barechat_get_room_image_pack`) into a
 /// plain shortcode → `mxc://` URL map, ready for [customEmojiSpans]
 /// (ui/utils.dart). Pulled out of [ChatController.loadCustomEmoji] so it's
 /// testable without a live backend — same convention as
-/// [parseTombstone]/[parseOwnPowerLevel]/[parseRedactPowerLevel] above.
+/// [parseTombstone] above.
 ///
 /// Filters out any image whose `usage` array is present, non-empty, and
 /// does NOT include `"emoticon"`: per MSC2545's `PackUsage`

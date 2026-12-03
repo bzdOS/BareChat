@@ -163,14 +163,21 @@ class RoomStore {
         // tick that carries no new events (incremental sync). Keep the previous
         // count monotonic until the read marker (fullyRead) advances, so a
         // backlog of N doesn't collapse to the size of the last batch.
+        // When the core merged the unread state itself (room.unreadMerged),
+        // its values are authoritative and used verbatim, even if lower than
+        // what is stored (that is a real read reset). The rule below is the
+        // fallback for rows without merged_* fields (fake backends, old core).
+        final coreMerged = room.unreadMerged;
         final readMarkerAdvanced =
             existing.fullyRead != room.fullyRead;
-        final mergedNotificationCount = readMarkerAdvanced
+        final mergedNotificationCount = (coreMerged || readMarkerAdvanced)
             ? room.notificationCount
             : (room.notificationCount > existing.notificationCount
                 ? room.notificationCount
                 : existing.notificationCount);
-        final mergedHasNewMessages = readMarkerAdvanced
+        final mergedHasNewMessages = coreMerged
+            ? room.hasNewMessages
+            : readMarkerAdvanced
             ? room.hasNewMessages
             : (room.hasNewMessages || mergedNotificationCount > 0);
         _rooms[room.id] = existing.copyWith(
@@ -188,7 +195,7 @@ class RoomStore {
           membership: room.membership,
           notificationCount: mergedNotificationCount,
           highlightCount: room.highlightCount,
-          unreadCount: readMarkerAdvanced
+          unreadCount: (coreMerged || readMarkerAdvanced)
               ? room.unreadCount
               : (room.unreadCount > existing.unreadCount
                   ? room.unreadCount
@@ -208,9 +215,13 @@ class RoomStore {
               ? room.joinedAtTime
               : existing.joinedAtTime,
           memberCount: room.memberCount,
+          invitedMemberCount: room.invitedMemberCount,
           typingUserIds: room.typingUserIds,
           spaceChildren: room.spaceChildren,
           joinRule: room.joinRule,
+          // A tick whose power levels are not known yet carries no
+          // permissions (null, not "nothing allowed"): keep what was known.
+          ownPermissions: room.ownPermissions ?? existing.ownPermissions,
           restrictedAllowRoomIds: room.restrictedAllowRoomIds,
           newEvents: room.newEvents,
           // The truncation signal belongs to this tick's delta, like

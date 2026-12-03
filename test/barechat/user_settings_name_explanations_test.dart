@@ -33,11 +33,14 @@ const _explanations = <String>[
   'shownToMembers',
 ];
 
+// The three dropped sentences are literals on purpose: their arb keys were
+// deleted with the sentences (nothing rendered them), but the pin must still be
+// able to say "this text is not on screen" if someone writes it back.
 String _textFor(String which) => switch (which) {
   'whatOthersSee' => L10nEn().userSettingsDisplayNameWhatOthersSee,
-  'isPublic' => L10nEn().userSettingsDisplayNameIsPublic,
-  'othersSeeThisName' => L10nEn().userSettingsOthersSeeThisName,
-  'publicInRooms' => L10nEn().userSettingsDisplayNamePublicInRooms,
+  'isPublic' => 'Display name is public.',
+  'othersSeeThisName' => 'Others see this name in rooms.',
+  'publicInRooms' => 'Your display name is public in rooms.',
   'shownToMembers' => L10nEn().userSettingsDisplayNameShownToMembers,
   _ => throw ArgumentError('unknown explanation: $which'),
 };

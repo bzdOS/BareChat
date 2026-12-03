@@ -62,6 +62,8 @@ sync_wait="${WL_SYNC_WAIT:-40}"; net_wait="${WL_NET_WAIT:-90}"; wait_pct="${WL_W
 offline_re="${WL_OFFLINE_RE:-нет (сети|соединения|подключения)|без сети|не удалось|ошибка сети|офлайн|offline|no connection|переподключ|reconnect}"
 run="${WL_RUN_ID:-$(date +%H%M%S)}"
 out="$WL_OUT/scn-$(date +%Y%m%d-%H%M%S)"
+# one tag per run, inherited by every process we start and by the leftover checker
+export LEFTOVER_RUN_TAG="wl-$run-$$-$(date +%s)"
 umask 077
 mkdir -p "$out"; chmod 700 "$out"
 export STAND_WL_RUN="$out/run"; mkdir -p "$STAND_WL_RUN"
@@ -114,17 +116,25 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap cleanup EXIT
 
+# purpose: Mask logins in a step note: a Matrix user id (@name:server) or a bc_/be_ test login becomes one fixed token, so a published table or log carries none.
+#   input: $1 text. output: the text with <login> in place of each login.
+mask_logins() {
+  printf '%s' "$1" | sed -E "s/@[A-Za-z0-9._=\/-]+:[A-Za-z0-9.:-]+/<login>/g; s/b[ce]_[a-z]+_[a-z0-9]+/<login>/g"
+}
+
 # purpose: End the run with the one failure line. input: $1 step, $2 reason. sideEffects: exits 1.
 fail() {
-  steps_row "$table" "$1" FAIL "$last_frame" "${2:-step did not complete}"
-  say "FAIL $1 ${2:-}"
+  local why; why="$(mask_logins "${2:-step did not complete}")"
+  steps_row "$table" "$1" FAIL "$last_frame" "$why"
+  say "FAIL $1 ${2:+$why}"
   printf 'SCENARIO: FAIL step=%s table=%s\n' "$1" "$table"; exit 1
 }
 # purpose: Count a step that has a frame of its own. input: $1 name, $2 evidence text.
 step() {
   frame_fresh "$last_frame" "$prev_frame" || fail "$1" "no frame of its own for the step"
-  steps=$((steps + 1)); say "OK $1: ${2:-}"
-  steps_row "$table" "$1" OK "$last_frame" "${2:-}"; prev_frame="$last_frame"
+  local note; note="$(mask_logins "${2:-}")"
+  steps=$((steps + 1)); say "OK $1: $note"
+  steps_row "$table" "$1" OK "$last_frame" "$note"; prev_frame="$last_frame"
 }
 # purpose: One frame into $out/<name>.png; fails the step if grim gave none.
 shot() { last_frame=""; wl_frame "$out/$1.png" 2>>"$log" && [ -s "$out/$1.png" ] || fail "$2" "no frame could be taken"; last_frame="$out/$1.png"; }

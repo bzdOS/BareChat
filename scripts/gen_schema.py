@@ -30,6 +30,8 @@ DEFAULT_XML = os.path.join(ROOT, "schema", "barechat.xml")
 DEFAULT_XSD = os.path.join(ROOT, "schema", "barechat.xsd")
 DEFAULT_OUT = os.path.join(ROOT, "lib", "barechat", "ui", "generated", "keys.g.dart")
 
+# REUSE-IgnoreStart
+# Text the generator writes into its output, not this file's own licence line.
 HEADER = (
     "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
     "//\n"
@@ -39,7 +41,10 @@ HEADER = (
     "\n"
     "import 'package:flutter/foundation.dart' show ValueKey;\n"
 )
+# REUSE-IgnoreEnd
 
+# REUSE-IgnoreStart
+# Text the generator writes into its output, not this file's own licence line.
 FINDERS_HEADER = (
     "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
     "//\n"
@@ -48,9 +53,13 @@ FINDERS_HEADER = (
     "// SPDX-License-Identifier: AGPL-3.0-or-later\n"
     "\n"
     "import 'package:barechat/barechat/ui/generated/keys.g.dart';\n"
+    "import 'package:flutter/foundation.dart' show ValueKey;\n"
     "import 'package:flutter_test/flutter_test.dart';\n"
 )
+# REUSE-IgnoreEnd
 
+# REUSE-IgnoreStart
+# Text the generator writes into its output, not this file's own licence line.
 INSPECT_HEADER = (
     "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
     "//\n"
@@ -58,6 +67,7 @@ INSPECT_HEADER = (
     "//\n"
     "// SPDX-License-Identifier: AGPL-3.0-or-later\n"
 )
+# REUSE-IgnoreEnd
 
 DEFAULT_FINDERS = os.path.join(ROOT, "test", "barechat", "support", "finders.g.dart")
 
@@ -192,11 +202,24 @@ def generate_finders(xml):
         chunks.append(
             "abstract final class %sFinders {\n%s\n}\n" % (cls, "\n".join(lines))
         )
+    # semantics id -> ValueKey for every widget with a plain key, so the generic scenario test
+    # can resolve a step with by="key" from the id column alone
+    entries = []
+    for screen in root.findall("screen"):
+        cls = camel(screen.get("id"), upper=True)
+        for w in screen.findall("widget"):
+            if w.get("key") and not w.get("param"):
+                entries.append("  %sIds.%s: %sKeys.%s," % (cls, camel(w.get("id")), cls, camel(w.get("id"))))
+    chunks.append(
+        "const Map<String, ValueKey<String>> keysBySemanticsId = {\n%s\n};\n" % "\n".join(entries)
+    )
     return FINDERS_HEADER + "\n" + "\n".join(chunks)
 
 
 DEFAULT_HEADLESS_DIR = os.path.join(ROOT, "test", "barechat", "generated")
 
+# REUSE-IgnoreStart
+# Text the generator writes into its output, not this file's own licence line.
 HEADLESS_HEADER = (
     "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
     "//\n"
@@ -217,6 +240,7 @@ HEADLESS_HEADER = (
     "import '../../mocks/mock_matrix_backend.dart';\n"
     "import '../support/finders.g.dart';\n"
 )
+# REUSE-IgnoreEnd
 
 HEADLESS_PROLOGUE = """
 void main() {
@@ -253,6 +277,8 @@ void main() {
 """
 
 
+# REUSE-IgnoreStart
+# Text the generator writes into its output, not this file's own licence line.
 HEADLESS_LOGOUT_HEADER = (
     "// GENERATED — do not edit, run python3 scripts/gen_schema.py\n"
     "//\n"
@@ -274,6 +300,7 @@ HEADLESS_LOGOUT_HEADER = (
     "\n"
     "import '../support/finders.g.dart';\n"
 )
+# REUSE-IgnoreEnd
 
 HEADLESS_LOGOUT_PROLOGUE = """
 void main() {
@@ -313,6 +340,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 """
+
+# Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
+# reads their step tables: no generated Dart test for them, but their steps are still checked here.
+DRIVER_ONLY_SCENARIOS = {"open-room", "send-message"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -354,10 +385,10 @@ def generate_headless(xml):
         steps = [st for st in scn.findall("step") if "headless" in st.get("platforms").split()]
         if not steps:
             continue
-        if scn.get("id") not in HEADLESS_SCENARIOS:
+        if scn.get("id") not in HEADLESS_SCENARIOS and scn.get("id") not in DRIVER_ONLY_SCENARIOS:
             raise SystemExit("headless scenario %s: only %s are wired" % (
                 scn.get("id"), " and ".join(sorted(HEADLESS_SCENARIOS))))
-        header, prologue, tap_wait = HEADLESS_SCENARIOS[scn.get("id")]
+        header, prologue, tap_wait = HEADLESS_SCENARIOS.get(scn.get("id"), (None, None, []))
         body = []
         for st in steps:
             sid, act = st.get("semantics-id"), st.get("action")
@@ -380,12 +411,19 @@ def generate_headless(xml):
                     raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
                 body.append("    expect(%s, findsOneWidget);" % finder[sid])
             elif act == "expect-text":
-                text = "find.text(L10nEn().%s)" % camel(st.get("l10n-key"))
+                if st.get("l10n-key"):
+                    text = "find.text(L10nEn().%s)" % camel(st.get("l10n-key"))
+                elif st.get("value") is not None:
+                    text = "find.text(%s)" % quote(st.get("value"))
+                else:
+                    raise SystemExit("step %s: expect-text needs l10n-key or value" % st.get("id"))
                 if sid:
                     text = "find.descendant(of: %s, matching: %s)" % (finder[sid], text)
                 body.append("    expect(%s, findsOneWidget);" % text)
             else:
                 raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))
+        if scn.get("id") in DRIVER_ONLY_SCENARIOS:
+            continue
         out["%s_scenario_g_test.dart" % scn.get("id")] = (
             header + prologue.replace("SCN", scn.get("id"))
             + "\n".join(body) + "\n    handle.dispose();\n  });\n}\n")
@@ -394,7 +432,7 @@ def generate_headless(xml):
 
 DEFAULT_STEPS_DIR = os.path.join(ROOT, "tool", "scenario", "generated")
 STEP_COLUMNS = ("step", "action", "semantics-id", "assert", "l10n-key",
-                "within-semantics-id", "wired")
+                "within-semantics-id", "value", "by", "wired")
 
 
 # START_GENERATE_STEPS
@@ -417,7 +455,8 @@ def generate_steps(xml):
             wired = "yes" if all(i in wired_ids for i in ids) else "no"
             row = [st.get("id"), st.get("action"), st.get("semantics-id") or "-",
                    st.get("assert") or "-", st.get("l10n-key") or "-",
-                   st.get("within-semantics-id") or "-", wired]
+                   st.get("within-semantics-id") or "-", st.get("value") or "-",
+                   st.get("by") or "-", wired]
             for p in st.get("platforms").split():
                 by_platform.setdefault(p, []).append("\t".join(row))
         for p, rows in by_platform.items():

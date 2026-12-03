@@ -9,6 +9,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -966,7 +967,7 @@ class _BCInputBarState extends State<BCInputBar> {
                                     );
                                 return KeyEventResult.handled;
                               }
-                              if (AppState().boolOf('sendOnEnter')) {
+                              if (AppState().boolOf(SettingKeys.sendOnEnter)) {
                                 widget.onSend();
                                 return KeyEventResult.handled;
                               }

@@ -14,11 +14,13 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/push_usecase.dart';
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/foundation.dart';
@@ -136,7 +138,7 @@ class AppState extends ChangeNotifier {
   Future<void> setLocale(String value) async {
     _locale = value;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setString('app_locale', value);
+    (await SharedPreferences.getInstance()).setString(PrefKeys.appLocale, value);
   }
 
   /// Custom chat wallpaper image path (REQ-MEDIA-012, FC #783/#282) — null
@@ -152,9 +154,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final p = await SharedPreferences.getInstance();
     if (value == null) {
-      await p.remove('wallpaper_path');
+      await p.remove(PrefKeys.wallpaperPath);
     } else {
-      await p.setString('wallpaper_path', value);
+      await p.setString(PrefKeys.wallpaperPath, value);
     }
   }
 
@@ -182,7 +184,8 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Muted rooms (roomId → muted).
+  /// Muted rooms (roomId → muted). A cache of the server push-rule mode (the
+  /// only source of truth, see [setMuted]); never persisted locally.
   final Map<String, bool> _muted = {};
   bool isMuted(String roomId) => _muted[roomId] ?? false;
 
@@ -236,29 +239,6 @@ class AppState extends ChangeNotifier {
   /// it's read once per poll by SyncUseCase, so rebuilding every widget
   /// listening to AppState on every room open/close would be pure waste.
   String? activeRoomId;
-
-  /// Notify for this room's latest event? False when muted, or mentions-only
-  /// and the event isn't an @mention of me.
-  ///
-  /// [myUserId] identifies whose "me" a mentions-only check should use —
-  /// REQ-AUTH-004/REQ-PUSH-008: a background (non-active) account's own
-  /// SyncUseCase passes its OWN backend's userId here, since [backend]
-  /// below is always the singleton/active account, which would otherwise
-  /// silently check background messages for a mention of the WRONG
-  /// (foreground) user. Defaults to the active [backend]'s userId, so any
-  /// other/legacy caller keeps the exact previous behavior.
-  bool shouldNotify(
-    String roomId,
-    String? latestBody,
-    String? latestSender, {
-    String? myUserId,
-  }) {
-    if (isMuted(roomId)) return false;
-    if (!isMentionsOnly(roomId)) return true;
-    if (latestSender == null || latestBody == null) return false;
-    final myId = myUserId ?? backend.userId;
-    return myId != null && latestBody.contains('@$myId');
-  }
 
   /// Rooms explicitly marked unread.
   final Set<String> _unreadRooms = {};
@@ -362,7 +342,7 @@ class AppState extends ChangeNotifier {
   Future<void> setManualOrder(bool value) async {
     _manualOrder = value;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('manual_order', value);
+    (await SharedPreferences.getInstance()).setBool(PrefKeys.manualOrder, value);
   }
 
   /// REQ-ROOM-028: which room-list category filter (all/direct/groups/...)
@@ -376,7 +356,7 @@ class AppState extends ChangeNotifier {
     _roomListFilter = value;
     notifyListeners();
     (await SharedPreferences.getInstance()).setString(
-      'room_list_filter',
+      PrefKeys.roomListFilter,
       value,
     );
   }
@@ -571,7 +551,7 @@ class AppState extends ChangeNotifier {
         if (count != null) _reactionFrequency[entry.substring(0, i)] = count;
       }
     }
-    _unreadRooms.addAll(p.getStringList('unread_rooms') ?? []);
+    _unreadRooms.addAll(p.getStringList(PrefKeys.unreadRooms) ?? []);
     for (final entry in p.getStringList('room_folders') ?? const []) {
       final i = entry.indexOf(' ');
       if (i > 0 && i < entry.length - 1) {
@@ -595,18 +575,16 @@ class AppState extends ChangeNotifier {
     _favouritesSectionCollapsed =
         p.getBool('favourites_section_collapsed') ?? false;
     _customOrder.addAll(p.getStringList('custom_room_order') ?? const []);
-    _manualOrder = p.getBool('manual_order') ?? false;
-    _roomListFilter = p.getString('room_list_filter') ?? 'all';
-    _locale = p.getString('app_locale') ?? '';
-    _wallpaperPath = p.getString('wallpaper_path');
+    _manualOrder = p.getBool(PrefKeys.manualOrder) ?? false;
+    _roomListFilter = p.getString(PrefKeys.roomListFilter) ?? 'all';
+    _locale = p.getString(PrefKeys.appLocale) ?? '';
+    _wallpaperPath = p.getString(PrefKeys.wallpaperPath);
     _appLockEnabled = p.getBool('app_lock_enabled') ?? false;
     _appLockBiometricEnabled = p.getBool('app_lock_biometric_enabled') ?? false;
     _notificationSound = p.getString('notification_sound') ?? 'default';
     _pushUnavailableDialogDismissed =
         p.getBool('push_unavailable_dialog_dismissed') ?? false;
     for (final room in backend.rooms) {
-      _muted[room.id] = p.getBool('muted_${room.id}') ?? false;
-      _mentionsOnly[room.id] = p.getBool('mentions_only_${room.id}') ?? false;
       _roomSound[room.id] = p.getString('sound_${room.id}') ?? '';
     }
     notifyListeners();
@@ -638,33 +616,43 @@ class AppState extends ChangeNotifier {
     (await SharedPreferences.getInstance()).setString(key, v);
   }
 
-  /// Mute/unmute a room. Mirrors the server notification mode so the mute
-  /// survives reinstall (server-side push rule), with a local fallback so the
-  /// UI updates instantly even if the server round-trip is slow or offline.
-  Future<void> setMuted(String roomId, bool muted) async {
-    _muted[roomId] = muted;
-    for (final room in backend.rooms) {
-      if (room.id == roomId) room.isMuted = muted;
+  /// Mute/unmute a room. The server push rule is the only source of truth:
+  /// the in-memory flags are a cache that changes at once so the UI answers
+  /// instantly, the rule is written right after.
+  Future<void> setMuted(String roomId, bool muted) =>
+      _setMode(roomId, muted ? 'mute' : null);
+
+  /// Set "mentions only" notifications for a room (server push rule).
+  Future<void> setMentionsOnly(String roomId, bool enabled) =>
+      _setMode(roomId, enabled ? 'mentions' : null);
+
+  /// Apply [mode] (`'mute'`, `'mentions'` or null for the default) to the
+  /// in-memory flags and write it to the server. When the write fails the
+  /// room is marked stale, so the next [refreshMuted] reads the flags back
+  /// from the server instead of keeping a choice the server never got.
+  Future<void> _setMode(String roomId, String? mode) async {
+    _modeGeneration[roomId] = (_modeGeneration[roomId] ?? 0) + 1;
+    _applyModeFlags(roomId, mode);
+    final ok = await _syncNotificationMode(roomId, mode);
+    if (ok) {
+      _notificationModeLoaded.add(roomId);
+    } else {
+      _notificationModeLoaded.remove(roomId);
     }
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('muted_$roomId', muted);
-    unawaited(_syncNotificationMode(roomId, muted ? 'mute' : null));
   }
 
-  /// Set "mentions only" notifications for a room (persisted + server sync).
-  Future<void> setMentionsOnly(String roomId, bool enabled) async {
-    _mentionsOnly[roomId] = enabled;
+  void _applyModeFlags(String roomId, String? mode) {
+    _muted[roomId] = mode == 'mute';
+    _mentionsOnly[roomId] = mode == 'mentions';
+    for (final room in backend.rooms) {
+      if (room.id == roomId) room.isMuted = mode == 'mute';
+    }
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool(
-      'mentions_only_$roomId',
-      enabled,
-    );
-    if (enabled) unawaited(_syncNotificationMode(roomId, 'mentions'));
   }
 
   /// Push the current local mode to the server. `mode` is 'mute', 'mentions'
-  /// or null (restore the default). Fire-and-forget: failures are ignored.
-  Future<void> _syncNotificationMode(String roomId, String? mode) async {
+  /// or null (restore the default). True when the server accepted it.
+  Future<bool> _syncNotificationMode(String roomId, String? mode) async {
     try {
       final b = backend;
       if (mode == 'mute') {
@@ -685,8 +673,9 @@ class AppState extends ChangeNotifier {
           room?.isDirectChat ?? false,
         );
       }
+      return true;
     } catch (_) {
-      // server sync is best-effort; the local flag is already applied
+      return false;
     }
   }
 
@@ -752,22 +741,20 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Load the server-side notification mode for a room into the local cache.
-  /// Returns true when a user-defined mode was found and applied.
+  /// Load the server push-rule mode of a room into the in-memory flags (the
+  /// default mode clears them). Returns true when a user-defined mode was
+  /// found; false when none exists or the core could not be asked.
+  ///
+  /// An answer asked for before the user changed the mode locally (see
+  /// [_setMode]) is stale: it is dropped instead of overwriting the newer
+  /// local choice.
   Future<bool> syncFromServer(String roomId) async {
+    final generation = _modeGeneration[roomId] ?? 0;
     try {
       final mode = await backend.getRoomNotificationMode(roomId);
-      if (mode == null) return false;
-      if (mode == 'mute') {
-        _muted[roomId] = true;
-        for (final room in backend.rooms) {
-          if (room.id == roomId) room.isMuted = true;
-        }
-      } else if (mode == 'mentions') {
-        _mentionsOnly[roomId] = true;
-      }
-      notifyListeners();
-      return true;
+      if ((_modeGeneration[roomId] ?? 0) != generation) return mode != null;
+      _applyModeFlags(roomId, mode == 'mute' || mode == 'mentions' ? mode : null);
+      return mode != null;
     } catch (_) {
       return false;
     }
@@ -782,7 +769,7 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     (await SharedPreferences.getInstance()).setStringList(
-      'unread_rooms',
+      PrefKeys.unreadRooms,
       _unreadRooms.toList(),
     );
   }
@@ -792,7 +779,7 @@ class AppState extends ChangeNotifier {
     _unreadRooms.clear();
     notifyListeners();
     (await SharedPreferences.getInstance()).setStringList(
-      'unread_rooms',
+      PrefKeys.unreadRooms,
       _unreadRooms.toList(),
     );
   }
@@ -969,23 +956,39 @@ class AppState extends ChangeNotifier {
     (await SharedPreferences.getInstance()).remove('reaction_frequency');
   }
 
-  /// Refresh mute flags for new/unknown rooms (after sync adds rooms).
+  bool _notificationMigrationStarted = false;
+  final Set<String> _notificationModeLoaded = {};
+
+  /// Per room, how many local mode changes ([_setMode]) were made. A server
+  /// read compares it before and after its await to detect a stale answer.
+  final Map<String, int> _modeGeneration = {};
+
+  /// Refresh mute flags for new/unknown rooms (after sync adds rooms): once per
+  /// process (after the first sync gave rooms) the old local flags move to
+  /// the server ([migrateLocalNotificationModes]); every room not yet read
+  /// gets its flags from the server push-rule mode.
   void refreshMuted() {
-    SharedPreferences.getInstance().then((p) {
-      var changed = false;
-      for (final room in backend.rooms) {
-        final m = p.getBool('muted_${room.id}') ?? false;
-        if (room.isMuted != m) {
-          room.isMuted = m;
-          _muted[room.id] = m;
-          changed = true;
+    final rooms = backend.rooms.toList();
+    if (rooms.isEmpty) return;
+    unawaited(() async {
+      if (!_notificationMigrationStarted) {
+        _notificationMigrationStarted = true;
+        await migrateLocalNotificationModes(
+          await SharedPreferences.getInstance(),
+          backend.backend,
+        );
+      }
+      for (final room in rooms) {
+        if (_notificationModeLoaded.add(room.id)) {
+          await syncFromServer(room.id);
         }
         if (!_roomSound.containsKey(room.id)) {
-          _roomSound[room.id] = p.getString('sound_${room.id}') ?? '';
+          _roomSound[room.id] =
+              (await SharedPreferences.getInstance()).getString('sound_${room.id}') ??
+              '';
         }
       }
-      if (changed) notifyListeners();
-    });
+    }());
   }
 
   /// Forward sync state from backend listeners.

@@ -90,8 +90,11 @@ String _genSettings(File src, XmlElement root) {
   buf.writeln('/// All settings, grouped by settings-page section (generated).');
   buf.writeln('const List<BcSettingRow> kSettings = [');
 
+  final keyNames = <String>[];
+
   void emit(XmlElement s, {String page = 'settings'}) {
     final key = s.getAttribute('key')!;
+    keyNames.add(key);
     final type = s.getAttribute('type')!;
     final attrPage = s.getAttribute('page');
     page = attrPage ?? page;
@@ -125,6 +128,23 @@ String _genSettings(File src, XmlElement root) {
 
   buf
     ..writeln('];')
+    ..writeln()
+    ..writeln('/// Preference key of every setting in [kSettings] (generated).')
+    ..writeln('abstract final class SettingKeys {');
+  for (final k in keyNames) {
+    // Same wrapping `dart format` applies (80 columns), so the output is
+    // already format-stable.
+    final line = "  static const String $k = '$k';";
+    if (line.length <= 80) {
+      buf.writeln(line);
+    } else {
+      buf
+        ..writeln('  static const String $k =')
+        ..writeln("      '$k';");
+    }
+  }
+  buf
+    ..writeln('}')
     ..writeln()
     ..writeln('/// Reads a persisted bool setting (generated).')
     ..writeln('bool bcReadBool(SharedPreferences prefs, String key) => prefs.getBool(key) ?? (kSettings.firstWhere((s) => s.key == key).defaultValue == 1);')

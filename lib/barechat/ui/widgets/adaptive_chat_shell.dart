@@ -54,6 +54,7 @@ import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AdaptiveShellIds, AdaptiveShellKeys;
@@ -159,7 +160,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
   // AppState.doubleOf already falls back to kSettings' declared default
   // (340, requirements/settings.xml's `sidebarWidth` entry) whenever nothing
   // has been persisted yet, so this never needs its own sentinel/fallback.
-  double get _persistedWidth => AppState().doubleOf('sidebarWidth');
+  double get _persistedWidth => AppState().doubleOf(SettingKeys.sidebarWidth);
 
   void _onDragUpdate(DragUpdateDetails details, double maxAllowed) {
     final base = _dragWidth ?? _persistedWidth;
@@ -175,13 +176,13 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
   void _onDragEnd(DragEndDetails details) {
     final width = _dragWidth;
     if (width != null) {
-      AppState().setDouble('sidebarWidth', width);
+      AppState().setDouble(SettingKeys.sidebarWidth, width);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final settingEnabled = AppState().boolOf('roomListSidebar');
+    final settingEnabled = AppState().boolOf(SettingKeys.roomListSidebar);
     final totalWidth = MediaQuery.sizeOf(context).width;
     final wideByWidth = totalWidth >= AdaptiveChatShell.wideBreakpoint;
     // REQ-PLAT-039: a live "unfolded like a book" signal (real Android
@@ -275,7 +276,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.first_page, size: 18),
               onPressed: () {
-                AppState().setBool('roomListSidebar', false);
+                AppState().setBool(SettingKeys.roomListSidebar, false);
                 setState(() => _foldOverrideDismissed = true);
               },
             )),

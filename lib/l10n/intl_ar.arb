@@ -11,28 +11,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} قبل الدعوة",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "الحساب",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 تم تنشيط {username} التشفير من طرف إلى طرف",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "admin": "المدير",
     "@admin": {
@@ -44,27 +26,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName} أجاب على المكالمة",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "يمكن لأي أحد الدخول",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "archive": "الأرشيف",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "هل يُسمح للزوار الدخول",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -73,44 +36,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "لتتمكن من التأكد من الشخص الآخر، يرجى إدخال عبارة المرور أو مفتاح الاسترداد.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "أتقبل طلب تحقق {username}؟",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "حظر من المحادثة",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "محظور",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} حظر {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "أُحظر الجهاز",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -119,158 +46,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changedTheChatAvatar": "غيَّر {username} صورة المحادثة",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "غيَّر {username} أذون المحادثة",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} غير إسمه العلني إلى: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "غيّر {username} قواعد وصول الزوار",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "غيّر {username} قواعد وصول الزوار الى: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "غيَّر {username} مرئية التأريخ",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "غيَّر {username} مرئية التأريخ الى: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "غيَّر {username} قواعد الانضمام",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "غيَّر {username} قواعد الانضمام الى: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "غيّر {username} صورته الشخصية",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "غيّر {username} ألقاب الغرف",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "غيّر {username} رابط الدعوة",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheHomeserver": "غيّر الخادم",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "غيّر أسلوبك",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "غيِّر اسم المجموعة",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "فسُد التشفير",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chat": "محادثة",
     "@chat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDetails": "تفاصيل المحادثة",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "اختر كلمة سر قوية",
-    "@chooseAStrongPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -279,39 +56,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "compareEmojiMatch": "يرجى مقارنة الرموز التعبيرية",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "الرجاء مقارنة الأرقام",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "دعيَ المراسل للمجموعة",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "نُسخ للحافظة",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "انسخ",
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "couldNotDecryptMessage": "تعذر فك تشفير الرسالة: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} منتسبا",
     "@countParticipants": {
@@ -327,39 +75,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 أنشأ {username} المحادثة",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "نشطٌ حاليا",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "داكن",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "لا مجال للعودة، أتأكد تعطيل حسابك؟",
-    "@deactivateAccountWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -383,77 +100,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "displaynameHasBeenChanged": "غُيِّر الاسم العلني",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "نزِّل الملف",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "حرر الاسم العلني",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "الانفعالة موجودة مسبقا!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "رمز الانفعالة غير صالح!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "رمز الانفعالة",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "محادثة فارغة",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "لن يمكنك تعطيل التشفير أبدا، أمتأكد؟",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encryption": "التشفير",
     "@encryption": {
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "التشفير معطل",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "أنهى {senderName} المكالمة",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "forward": "أعد التوجيه",
     "@forward": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "من بعد الانضمام",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "من بعد الدعوة",
-    "@fromTheInvitation": {
         "type": "String",
         "placeholders": {}
     },
@@ -461,42 +114,6 @@
     "@group": {
         "type": "String",
         "placeholders": {}
-    },
-    "groupIsPublic": "المجموعة عامة",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "في مجموعة مع {displayname}",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "يمنع الزوار",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "يمكن للزوار الانضمام",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "سحب {username} دعوة {targetName}",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
     },
     "help": "المساعدة",
     "@help": {
@@ -508,72 +125,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "incorrectPassphraseOrKey": "عبارة مرور أو مفتاح استرداد خطأ",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "دعوة مراسل",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "أدعو مراسلا الى {groupName}",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "دُعيَ",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username} دعا {targetName}",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "المستخدمون المدعوون فقط",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "دعاك {username} إلى BareChat.\n1. قم بزيارة موقع barechat.im وقم بتثبيت التطبيق\n2. قم بإنشاءحساب أو تسجيل الدخول\n3. افتح رابط الدعوة:\n {link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "يكتب…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 انضم {username} إلى المحادثة",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "انضم للمحادثة",
     "@joinRoom": {
@@ -592,58 +147,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} ركل وحظر {targetName}",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "طرد من المحادثة",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "آخر نشاط: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "غادر",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "غادر المحادثة",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "فاتح",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "حمِّل {count} منتسبًا إضافيًا",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "يحمّل… يرجى الانتظار.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -657,15 +167,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "logInTo": "لِج ل {homeserver}",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "logout": "اخرج",
     "@logout": {
         "type": "String",
@@ -676,43 +177,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "أكتم الماحدثة",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 رسالة جديدة في BareChat",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "طلب تحقق جديد!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "no": "لا",
     "@no": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "لم يُعثر على انفعالة. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "يبدو أن خدمة Firebase Cloud Messaging غير متاحة على جهازك. لمواصلة تلقي الإشعارات، نوصي بتثبيت ntfy. باستخدام ntfy أو أي مزود خدمة Unified Push آخر، يمكنك تلقي إشعارات الدفع بطريقة آمنة للبيانات. يمكنك تنزيل ntfy من PlayStore أو من F-Droid.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "بدون اذن",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "لم يُعثر على غرف…",
-    "@noRoomsFound": {
         "type": "String",
         "placeholders": {}
     },
@@ -721,53 +187,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "onlineKeyBackupEnabled": "تم تفعيل النسخ الاحتياطي للمفاتيح عبر الإنترنت",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "عفوًا، حدث خطأ ما…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "افتح التطبيق لقراءة الرسائل",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "افتح الكميرا",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "عبارة المرور أو مفتاح الاستعادة",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "كلمة السر",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordHasBeenChanged": "غُيّرت كلمة السر",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "ثبِّت",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "أدخل كلمة السر",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "أدخل اسم المستخدم",
-    "@pleaseEnterYourUsername": {
         "type": "String",
         "placeholders": {}
     },
@@ -781,41 +207,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedAnEvent": "حذف {username} حدثًا",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "reject": "رفض",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "رفض {username} الدعوة",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "أزِل",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "أزِل كل الأجهزة الأخرى",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "فك حجبه من المحادثة",
-    "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -824,97 +222,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "roomHasBeenUpgraded": "رُقيّت الغرفة",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
     "send": "أرسل",
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAMessage": "أرسل رسالة",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "أرسل ملفًا صوتيًا",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "أرسل ملف",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "أرسل صورة",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "أرسل فيديو",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 أرسل {username} ملفا",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 أرسل {username} ملفا صوتيا",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username} أرسل صورة",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 أرسل {username} ملصقا",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 أرسل {username} مقطع فيديو",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "أرسل {senderName} معلومات مكالمة",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "عيّن الحالة",
-    "@setStatus": {
         "type": "String",
         "placeholders": {}
     },
@@ -928,15 +237,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sharedTheLocation": "شارك {username} موقعه",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "skip": "تخط",
     "@skip": {
         "type": "String",
@@ -944,20 +244,6 @@
     },
     "sourceCode": "الشفرة المصدرية",
     "@sourceCode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "بدأ {senderName} مكالمة",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "statusExampleMessage": "ماهو وضعك؟",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -981,123 +267,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "tryToSendAgain": "حاول إعادة الارسال",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "ألغى {username} حظر {targetName}",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "ألغ حظر الجهاز",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "جهز مجهول",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "خوارزمية تشفير مجهولة",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "حدث مجهول '{type}'",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "ألغِ كتم المحادثة",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "ألغِ التثبيت",
     "@unpin": {
         "type": "String",
         "placeholders": {}
     },
-    "userAndOthersAreTyping": "{username} و {count} أخرون يكتبون…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} و {username2} يكتبان…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} يكتب…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username} غادر المحادثة",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "أرسل {username} حدث {type}",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "verifyStart": "ابدأ التحقق",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "تُحقق منك بنجاح!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "يتحقق من الحساب الآخر",
-    "@verifyTitle": {
         "type": "String",
         "placeholders": {}
     },
@@ -1106,53 +282,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibilityOfTheChatHistory": "مرئية تأريخ المحادثة",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "مرئي لكل المنتسبين",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "مرئي للجميع",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "رسالة صوتية",
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "ينتظر قبول الشريك للطلب…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "ينتظر قبول الشريك لإيموجي…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "ينتظر قبول الشريك للأرقام…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "تحذير!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "من يسمح له الانضمام للمجموعة",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "اكتب رسالة…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1166,41 +302,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "لم تعد منتسبا لهذه المحادثة",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "حُظرت من هذه المحادثة",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "scanQrCode": "امسح رمز الاستجابة السريعة",
-    "noMatrixServer": "{server1} ليس خادم ماتريكس، بدلًا منه أتريد استخدام {server2}؟",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "noConnectionToTheServer": "انقطع الاتصال بالخادم",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
     "next": "التالي",
     "@next": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "محادثة جديدة",
-    "@newChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -1211,11 +314,6 @@
     },
     "mention": "اذكر",
     "@mention": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "iHaveClickedOnLink": "نقرت على الرابط",
-    "@iHaveClickedOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1239,11 +337,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "enterAnEmailAddress": "أدخل عنوان بريد إلكتروني",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encrypted": "مشفر",
     "@encrypted": {
         "type": "String",
@@ -1254,23 +347,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "editRoomAvatar": "عدّل الصورة الرمزية للغرفة",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBlockedServers": "عدّل الخوادم المحجوبة",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "edit": "عدّل",
     "@edit": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "directChats": "محادثات مباشرة",
-    "@directChats": {
         "type": "String",
         "placeholders": {}
     },
@@ -1279,96 +357,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "copyToClipboard": "انسخ الى الحافظة",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "أّرسل الابلاغ الى مدير الخادم",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandMissing": "{command} ليس بأمر.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "commandInvalid": "أمر غير صالح",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandHint_unban": "فك الحظر عن المستخدم المذكور في هذه الغرفة",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandHint_send": "أرسل نصًا",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_react": "أرسل ردًا كتفاعل",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_plain": "أرسل نصًا غير منسق",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_op": "عين مستوى نفوذ المستخدم في هذه الغرفة (الافتراضي: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_myroomnick": "عين اسمًا لك مخصص لهذه الغرفة",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_me": "صف نفسك",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
     "commandHint_leave": "تغادر هذه الغرفة",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_kick": "يزيل المستخدم المذكور من الغرفة",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_join": "تنضم الى الغرفة المذكورة",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_invite": "يدعو المستخدم المذكور الى الغرفة",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_html": "أرسل نصًا بتنسيق HTML",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_ban": "يحظر المستخدم المذكور من هذه الغرفة",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "clearArchive": "امسح الأرشيف",
     "chats": "المحادثات",
     "@chats": {
         "type": "String",
@@ -1389,31 +382,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "changeDeviceName": "غيّر اسم الجهاز",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "cantOpenUri": "تعذر فتح المسار {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
     "blocked": "محجوب",
     "@blocked": {
         "type": "String",
         "placeholders": {}
     },
     "sendOnEnter": "أرسل عند الدخول",
-    "autoplayImages": "شغِّل الملصقات والوجوه المتحركة تلقائيا",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "areYouSureYouWantToLogout": "أمتأكد من الخروج؟",
     "@areYouSureYouWantToLogout": {
         "type": "String",
@@ -1430,16 +404,6 @@
         "placeholders": {}
     },
     "addToSpace": "أضف إلى المساحة",
-    "addEmail": "أضف بريدًا إلكترونيًا",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "لم تضف أي طريقة لاستعادة كلمة السر.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "الإشعارات",
     "@notifications": {
         "type": "String",
@@ -1455,47 +419,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "locationDisabledNotice": "خدمات الموقع معطلة. مكنها لتتمكن من مشاركة موقعك.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "خطأ أثناء الحصول على الموقع: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "editRoomAliases": "عدّل الاسم المميز للغرفة",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "ضبط المحادثة",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "shareLocation": "شارك الموقع",
     "@shareLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "اختر رمز المرور",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "استعادة كلمة السر",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordForgotten": "نسيتَ كلمة السر",
-    "@passwordForgotten": {
         "type": "String",
         "placeholders": {}
     },
@@ -1515,62 +440,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "bundleName": "اسم الحزمة",
-    "removeFromBundle": "أزله من الحزمة",
-    "addToBundle": "أضفه الى حزمة",
-    "editBundlesForAccount": "عدّل حزم هذا الحساب",
     "addAccount": "أضف حسابًا",
-    "numUsersTyping": "{count} يكتبون…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "spaceIsPublic": "عام في المساحة",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "لماذا تريد الإبلاغ عنه؟",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "يمكنك استعادة كلمة السر بهذه العناوين.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
     "verified": "موثّق",
     "@verified": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "اسم المساحة",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWait": "يُزامن… يرجى الانتظار.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tooManyRequestsWarning": "طابات كثيرة. حاول مجددًا لاحقًا!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "أرسلنا لك رسالة بالبريد الإلكتروني",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "مفتاحك العمومي",
-    "@yourPublicKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -1589,692 +461,53 @@
         "type": "String",
         "placeholders": {}
     },
-    "removeYourAvatar": "أزل الصورة الرمزية",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "أرسل نصًا",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendMessages": "إرسال رسائل",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "استبدل الغرفة باصدار أحدث",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "obtainingLocation": "يحصل على الموقع…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "مستوى الأذونات الافتراضية للمستخدمين الجدد",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oneClientLoggedOut": "أُ خرج أحد العملاء الذي تسختدمها",
-    "redactMessage": "احذف رسالة",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reportMessage": "أبلغ عن الرسالة",
     "@reportMessage": {
         "type": "String",
         "placeholders": {}
     },
-    "roomVersion": "إصدار الغرفة",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "repeatPassword": "كرّر كلمة السر",
     "removeFromSpace": "أزل من المساحة",
     "unverified": "غير مؤكد",
-    "whoCanPerformWhichAction": "من يستطيع القيام بأي عمل",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messageInfo": "معلومات الرسالة",
     "sender": "المرسل",
-    "openGallery": "افتخ المعرض",
     "time": "الوقت",
-    "badServerLoginTypesException": "يدعم الخادم المستخدم أنواع تسجيل الدخول التالية:\n{serverVersions}\nلكن هذا التطبيق يدعم فقط:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_clearcache": "مسح الذاكرة المؤقتة",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "enableEmotesGlobally": "تفعيل حزمة التعبيرات بشكل عام",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_discardsession": "إنهاء الجلسة",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "locationPermissionDeniedNotice": "تم رفض إذن الموقع. الرجاء منح الإذن للقدرة على مشاركة موقعك.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "يمكنك فقط تفعيل التشفير عندما تصبح الغرفة غير متاحة للعامة.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
     "emojis": "إيموجي",
     "voiceCall": "مكالمة صوتية",
-    "unsupportedAndroidVersion": "نسخة أندرويد غير مدعومة",
-    "unsupportedAndroidVersionLong": "تتطلب هذه الميزة إصدار Android أحدث. يرجى التحقق من وجود تحديثات أو دعم Lineage OS.",
-    "experimentalVideoCalls": "مكالمات الفيديو التجريبية",
-    "commandHint_create": "أنشأ محادثة جماعية فارغة\nاستخدم --لا-تشفير لتعطيل التشفير",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_dm": "إبدأ محادثة مباشرة\nاستخدم --لا-تشفير لتعطيل التشفير",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "oopsPushError": "عذراً! للأسف، حدث خطأ أثناء إعداد الإشعارات.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "يرجى اتباع التعليمات الموجودة على الموقع والنقر على التالي.",
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_myroomavatar": "حدد صورتك لهذه الغرفة (عن طريق mxc-uri)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "videoCallsBetaWarning": "يرجى ملاحظة أن مكالمات الفيديو حالياً في مرحلة تجريبية. قد لا تعمل كما هو متوقع أو تعمل على الإطلاق على جميع المنصات.",
-    "placeCall": "إجراء مكالمة",
-    "setAsCanonicalAlias": "تعيين كاسم مستعار رئيسي",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "يرجى النقر على الرابط الموجود في البريد الإلكتروني ثم المتابعة.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "الرجاء إدخال رقم التعريف الشخصي الخاص بك",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "reactedWith": "{sender} تفاعل ب {reaction}",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
     "markAsRead": "حدد كمقروء",
-    "reportUser": "التبيلغ عن المستخدم",
-    "pinMessage": "تثبيت في الغرفة",
-    "confirmEventUnpin": "هل أنت متأكد من إلغاء تثبيت الحدث بشكل دائم؟",
-    "fileHasBeenSavedAt": "تم حفظ الملف في {path}",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
     "user": "مستخدم",
     "custom": "مُخصّص",
-    "googlyEyesContent": "{senderName} يرسل لك عيون googly",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "confirmMatrixId": "يرجى تأكيد معرف Matrix الخاص بك من أجل حذف حسابك.",
-    "supposedMxid": "يجب أن يكون هذا {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_googly": "أرسل بعض عيون googly",
-    "commandHint_cuddle": "أرسل عناق",
-    "commandHint_hug": "إرسال حضن",
-    "cuddleContent": "{senderName} يحتضنك",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasdm": "وضع علامة على أنها غرفة رسائل مباشرة لمعرف المصفوفة",
-    "dehydrate": "تصدير الجلسة ومسح الجهاز",
-    "dehydrateWarning": "لا يمكن التراجع عن هذا الإجراء. تأكد من تخزين ملف النسخ الاحتياطي بأمان.",
     "hydrate": "استعادة من ملف النسخ الاحتياطي",
-    "youRejectedTheInvitation": "لقد رفضت الدعوة",
-    "youJoinedTheChat": "لقد انضممت إلى المحادثة",
-    "youAcceptedTheInvitation": "👍 لقد قبلت الدعوة",
-    "youBannedUser": "لقد حظرت {user}",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "لقد سحبت الدعوة لـ {user}",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 لقد تمت دعوتك من قبل {user}",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "storeInAndroidKeystore": "تخزين في سجل مفاتيح اندرويد",
-    "storeInAppleKeyChain": "تخزين في سلسلة مفاتيح ابل",
-    "storeSecurlyOnThisDevice": "احفظه بأمان على هذا الجهاز",
-    "countFiles": "ملفات {count}",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "foregroundServiceRunning": "يظهر هذا الإشعار عند تشغيل الخدمة الأمامية.",
-    "screenSharingTitle": "مشاركة الشاشة",
-    "whyIsThisMessageEncrypted": "لماذا هذه الرسالة غير قابلة للقراءة؟",
-    "encryptThisChat": "تشفير هذه المحادثة",
-    "screenSharingDetail": "أنت تشارك شاشتك في FuffyChat",
-    "youKicked": "👞 لقد ركلت {user}",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "newSpace": "مساحة جديدة",
-    "commandHint_markasgroup": "وضع علامة كمجموعة",
-    "hugContent": "{senderName} يعانقك",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 لقد ركلت وحظرت {user}",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "قمت بإلغاء الحظر {user}",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 قمت بدعوة {user}",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "users": "المستخدمون",
     "jump": "قفز",
     "report": "الإبلاغ",
-    "noKeyForThisMessage": "يمكن أن يحدث هذا إذا تم إرسال الرسالة قبل تسجيل الدخول إلى حسابك على هذا الجهاز.\n\nمن الممكن أيضا أن يكون المرسل قد حظر جهازك أو حدث خطأ ما في الاتصال بالإنترنت.\n\nهل يمكنك قراءة الرسالة في جلسة أخرى؟ ثم يمكنك نقل الرسالة منه! انتقل إلى الإعدادات > الأجهزة وتأكد من أن أجهزتك قد تحققت من بعضها البعض. عندما تفتح الغرفة في المرة التالية وتكون كلتا الجلستين في المقدمة ، سيتم إرسال المفاتيح تلقائيا.\n\nألا تريد أن تفقد المفاتيح عند تسجيل الخروج أو تبديل الأجهزة؟ تأكد من تمكين النسخ الاحتياطي للدردشة في الإعدادات.",
-    "doNotShowAgain": "لا تظهر مرة أخرى",
-    "wasDirectChatDisplayName": "محادثة فارغة (كانت {oldDisplayName})",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "disableEncryptionWarning": "لأسباب أمنية ، لا يمكنك تعطيل التشفير في المحادثة ، حيث تم تمكينه من قبل.",
-    "reportErrorDescription": "😭 أوه لا. هناك خطأ ما. إذا كنت تريد، يمكنك الإبلاغ عن هذا الخطأ إلى المطورين.",
-    "newSpaceDescription": "يسمح لك تطبيق المساحات بتوحيد دردشاتك وبناء مجتمعات خاصة أو عامة.",
-    "sorryThatsNotPossible": "معذرة... هذا غير ممكن",
-    "openLinkInBrowser": "فتح الرابط في المتصفح",
-    "reopenChat": "إعادة فتح المحادثة",
-    "noBackupWarning": "تحذير! بدون تمكين النسخ الاحتياطي للدردشة ، ستفقد الوصول إلى رسائلك المشفرة. يوصى بشدة بتمكين النسخ الاحتياطي للدردشة أولاً قبل تسجيل الخروج.",
-    "noOtherDevicesFound": "لم يتم العثور على أجهزة أخرى",
-    "fileIsTooBigForServer": "تعذر الإرسال! لا يدعم الخادم سوى المرفقات التي تصل إلى {max}.",
-    "jumpToLastReadMessage": "الانتقال إلى آخر رسالة مقروءة",
     "readUpToHere": "اقرأ حتى هنا",
-    "importNow": "استيراد الآن",
-    "importEmojis": "استيراد الرموز التعبيرية",
-    "exportEmotePack": "تصدير حزمة الرموز التعبيرية بتنسيق zip",
-    "notAnImage": "ليس ملف صورة.",
-    "importFromZipFile": "الاستيراد من ملف .zip",
     "replace": "استبدال",
     "sendTypingNotifications": "إرسال إشعارات الكتابة",
-    "createGroup": "إنشاء مجموعة",
-    "messagesStyle": "الرسائل:",
-    "shareInviteLink": "شارك رابط الدعوة",
-    "setColorTheme": "تعيين لون السمة:",
-    "tryAgain": "أعد المحاولة",
-    "redactMessageDescription": "سيتم تنقيح الرسالة لجميع المشاركين في هذه المحادثة. هذا لا يمكن التراجع عنها.",
-    "optionalRedactReason": "(اختياري) سبب تنقيح هذه الرسالة ...",
-    "redactedBy": "منقح بواسطة {username}",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedByBecause": "تم حجبه بواسطة {username} بسبب: \"{reason}\"",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
     "invite": "دعوة",
-    "chatPermissions": "صلاحيات المحادثة",
-    "chatDescription": "وصف المحادثة",
-    "chatDescriptionHasBeenChanged": "تغير وصف المجموعة",
-    "noChatDescriptionYet": "لم يتم إنشاء وصف للمحادثة حتى الآن.",
-    "invalidServerName": "اسم الخادم غير متاح",
-    "setChatDescription": "تعيين وصفًا للدردشة",
-    "inviteGroupChat": "📨 دعوة للمحادثة الجماعية",
-    "emoteKeyboardNoRecents": "التعبيرات المستخدمة مؤخرًا ستظهر هنا ...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "invalidInput": "مدخل غير صالح!",
-    "wrongPinEntered": "تم إدخال رمز خاطئ! حاول مرة أخرى خلال {seconds} ثانية...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "hasKnocked": "🚪 لقد طرق {user}",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "pleaseEnterANumber": "الرجاء إدخال رقم أكبر من 0",
-    "banUserDescription": "سيتم حظر المستخدم من المحادثة ولن يتمكن من الدخول إلى المحادثة مرة أخرى حتى يتم رفع الحظر عنه.",
-    "removeDevicesDescription": "سيتم تسجيل خروجك من هذا الجهاز ولن تتمكن بعد ذلك من تلقي الرسائل.",
-    "unbanUserDescription": "سيتمكن المستخدم من الدخول إلى المحادثة مرة أخرى إذا حاول.",
     "pushNotificationsNotAvailable": "دفع الإخطارات غير متوفرة",
-    "makeAdminDescription": "بمجرد تعيين هذا المستخدم كمسؤول، قد لا تتمكن من التراجع عن هذا لأنه سيكون لديه نفس الأذونات التي تتمتع بها.",
-    "archiveRoomDescription": "سيتم نقل المحادثة إلى الأرشيف. سيتمكن المستخدمون الآخرون من رؤية أنك غادرت المحادثة.",
-    "learnMore": "تعلم المزيد",
-    "roomUpgradeDescription": "سيتم بعد ذلك إعادة إنشاء المحادثة باستخدام إصدار الغرفة الجديد. سيتم إخطار جميع المشاركين بأنهم بحاجة إلى التبديل إلى المحادثة الجديدة. يمكنك معرفة المزيد حول إصدارات الغرف على https://spec.matrix.org/latest/rooms/",
-    "kickUserDescription": "يتم طرد المستخدم من المحادثة ولكن لا يتم حظره. في المحادثات العامة، يمكن للمستخدم الانضمام مرة أخرى في أي وقت.",
-    "createGroupAndInviteUsers": "إنشاء مجموعة ودعوة المستخدمين",
-    "groupCanBeFoundViaSearch": "يمكن العثور على المجموعة عبر البحث",
-    "noUsersFoundWithQuery": "لسوء الحظ، لا يمكن العثور على مستخدم لديه \"{query}\". يرجى التحقق مما إذا كنت قد ارتكبت خطأ كتابي.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "yourGlobalUserIdIs": "معرف المستخدم العمومي الخاص بك هو: ",
-    "groupName": "أسم المجموعة",
-    "searchChatsRooms": "ابحث عن #الدردشات، @المستخدمين...",
-    "commandHint_sendraw": "إرسال جيسون الخام",
-    "wrongRecoveryKey": "عذرًا... لا يبدو أن هذا هو مفتاح الاسترداد الصحيح.",
-    "blockListDescription": "يمكنك حظر المستخدمين الذين يزعجونك. لن تتمكن من تلقي أي رسائل أو دعوات للغرفة من المستخدمين الموجودين في قائمة الحظر الشخصية الخاصة بك.",
-    "blockedUsers": "المستخدمون المحظورون",
     "block": "حظر",
-    "blockUsername": "تجاهل اسم المستخدم",
-    "databaseMigrationTitle": "تم تحسين قاعدة البيانات",
-    "databaseMigrationBody": "انتظر من فضلك. قد يستغرق ذلك بعض الوقت.",
-    "thisDevice": "هذا الجهاز:",
-    "publicSpaces": "مساحة عامة",
-    "passwordIsWrong": "كلمة السر للدخول خاطئة",
-    "pleaseEnterYourCurrentPassword": "من فضلك أدخل كلمة السر الحالية",
-    "nothingFound": "لم نجد شيئاً.",
     "newPassword": "كلمة المرور الجديدة",
-    "passwordsDoNotMatch": "كلمات المرور لا تتطابق",
     "select": "اختر",
-    "pleaseChooseAStrongPassword": "الرجاء اختيار كلمة مرور قوية",
-    "addChatOrSubSpace": "إضافة دردشة أو مساحة فرعية",
-    "leaveEmptyToClearStatus": "اتركه فارغًا لمسح حالتك.",
-    "joinSpace": "انضم إلى المساحة",
-    "searchForUsers": "ابحث عن @users...",
-    "initAppError": "حدث خطأ بداخل التطبيق",
-    "sessionLostBody": "جلستك مفقودة يرجى إبلاغ المطورين بهذا الخطأ في {url}. رسالة الخطأ هي: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "يحاول التطبيق الآن استعادة جلستك من النسخة الاحتياطية. الرجاء الإبلاغ عن هذا الخطأ للمطورين على {url}. رسالة الخطأ هي:{error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "completedKeyVerification": "أكمل {sender} عملية التحقق من المفتاح",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "طلب {sender} التحقق من المفتاح",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "formattedMessagesDescription": "عرض محتوى الرسالة الغنية مثل النص الغامق باستخدام الماركداون.",
-    "verifyOtherUserDescription": "إذا قمت بالتحقق من مستخدم آخر، فيمكنك التأكد من أنك تعرف من تكتب إليه حقًا. 💪\n\nعند بدء عملية التحقق، سترى أنت والمستخدم الآخر نافذة منبثقة في التطبيق. هناك سترى بعد ذلك سلسلة من الرموز التعبيرية أو الأرقام التي يتعين عليك مقارنتها مع بعضها البعض.\n\nأفضل طريقة للقيام بذلك هي الالتقاء أو بدء مكالمة فيديو. 👭",
-    "verifyOtherDeviceDescription": "عند التحقق من جهاز آخر، يمكن لهذه الأجهزة تبادل المفاتيح، مما يزيد من أمانك بشكل عام. 💪 عند بدء عملية التحقق، ستظهر نافذة منبثقة في التطبيق على كلا الجهازين. هناك سترى بعد ذلك سلسلة من الرموز التعبيرية أو الأرقام التي يتعين عليك مقارنتها مع بعضها البعض. من الأفضل أن يكون كلا الجهازين في متناول يديك قبل بدء عملية التحقق. 🤳",
-    "formattedMessages": "رسائل منسقة",
     "sendReadReceipts": "إرسال بالقراءة",
-    "verifyOtherDevice": "🔐 التحقق من الجهاز الآخر",
-    "sendTypingNotificationsDescription": "يستطيع المشاركون الآخرون في المحادثة رؤيتك عند كتابة رسالة جديدة.",
-    "sendReadReceiptsDescription": "يمكن للمشاركين الآخرين في المحادثة معرفة متى قرأت الرسالة.",
-    "verifyOtherUser": "🔐 التحقق من المستخدم الآخر",
-    "acceptedKeyVerification": "وافق {sender} على التحقق من المفتاح",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "canceledKeyVerification": "قام {sender} بإلغاء التحقق من المفتاح",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} جاهز للتحقق من المفتاح",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "بدأ {sender} عملية التحقق من المفتاح",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "الرسائل الواردة",
     "stickers": "الملصقات",
     "discover": "استكشف",
-    "commandHint_ignore": "تجاهل معرف المصفوفة المعطى",
-    "commandHint_unignore": "إلغاء تجاهل معرف المصفوفة المحدد",
-    "unreadChatsInApp": "{appname}: {unread} الدردشات غير المقروءة",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "noDatabaseEncryption": "تشفير قاعدة البيانات غير مدعوم على هذا النظام الأساسي",
-    "appLockDescription": "قفل التطبيق عند عدم استخدامه بالرمز السري",
-    "accessAndVisibility": "الوصول والرؤية",
     "calls": "المكالمات",
-    "customEmojisAndStickers": "الرموز التعبيرية والملصقات المخصصة",
-    "hideRedactedMessagesBody": "إذا قام شخص ما بتنقيح رسالة، فلن تكون هذه الرسالة مرئية في المحادثة بعد الآن.",
-    "hideInvalidOrUnknownMessageFormats": "إخفاء تنسيقات الرسائل غير الصالحة أو غير المعروفة",
-    "passwordRecoverySettings": "إعدادات استعادة كلمة المرور",
-    "globalChatId": "معرف المحادثة العامة",
-    "accessAndVisibilityDescription": "من المسموح له بالانضمام إلى هذه المحادثة وكيف يمكن اكتشاف المحادثة.",
-    "customEmojisAndStickersBody": "قم بإضافة أو مشاركة الرموز التعبيرية أو الملصقات المخصصة التي يمكن استخدامها في أي دردشة.",
-    "hideRedactedMessages": "إخفاء الرسائل المكررة",
-    "usersMustKnock": "المستخدم يجب أن يطرق الباب",
-    "chatCanBeDiscoveredViaSearchOnServer": "يمكن اكتشاف الشات عن طريق البحث في {server}",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "noOneCanJoin": "لا أحد يستطيع الانضمام",
     "knocking": "طرق",
     "knock": "دق",
-    "thereAreCountUsersBlocked": "يوجد حاليًا {count} من المستخدمين المحظورين.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "publicChatAddresses": "عناوين المحادثة العامة",
-    "createNewAddress": "إنشاء عنوان جديد",
-    "searchIn": "بحث في {chat}...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
     "files": "الملفات",
-    "searchMore": "ابحث أكثر...",
     "gallery": "المعرض",
-    "swipeRightToLeftToReply": "اسحب من اليمين إلى اليسار للرد",
-    "noMoreChatsFound": "لم يتم العثور على دردشات...",
     "unread": "غير المقروءة",
     "space": "المساحة",
-    "markAsUnread": "تحديد كغير مقروء",
-    "goToSpace": "انتقل إلى المساحة: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "userLevel": "{level} - مستخدم",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - مشرف",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - مدير",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "تغيير إعدادات الدردشة العامة",
-    "inviteOtherUsers": "دعوة مستخدمين آخرين إلى هذه الدردشة",
-    "changeTheChatPermissions": "تغيير أذونات الدردشة",
-    "changeTheVisibilityOfChatHistory": "تغيير رؤية سجل الدردشة",
-    "changeTheCanonicalRoomAlias": "تغيير عنوان الدردشة العامة الرئيسي",
-    "sendRoomNotifications": "إرسال إشعارات @room",
-    "changeTheDescriptionOfTheGroup": "تغيير وصف الدردشة",
-    "chatPermissionsDescription": "‪حدد مستوى الصلاحية الضروري لإجراءات معينة في هذه الدردشة. عادة ما تمثل مستويات الصلاحية 0 و 50 و 100 المستخدمين والمشرفين ولكن أي تدرج ممكن.",
-    "changelog": "سجل التغييرات",
-    "updateInstalled": "تم تثبيت🎉 تحديث {version}!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "sendCanceled": "تم إلغاء الإرسال",
-    "noChatsFoundHere": "لم يتم العثور على دردشات هنا حتى الآن. ابدأ محادثة جديدة مع شخص ما باستخدام الزر أدناه. ⤵️",
-    "loginWithMatrixId": "تسجيل الدخول باستخدام معرف ماتريكس",
-    "doesNotSeemToBeAValidHomeserver": "لا يبدو أنه خادم منزلي متوافق. عنوان URL غير صحيح ؟",
-    "calculatingFileSize": "جارٍ حساب حجم الملف...",
-    "sendingAttachment": "جارٍ إرسال المرفق...",
-    "oneOfYourDevicesIsNotVerified": "لم يتم التحقق من أحد أجهزتك",
-    "noticeChatBackupDeviceVerification": "ملاحظة: عند توصيل جميع أجهزتك بنسخة احتياطية للدردشة، يتم التحقق منها تلقائيًا.",
     "continueText": "استمرار",
     "blur": "الضبابية:",
-    "setWallpaper": "تعيين الخلفية",
     "opacity": "التعتيم:",
-    "manageAccount": "‫إدارة الحساب‬",
-    "noContactInformationProvided": "لا يقدم السيرفر أي معلومات اتصال صحيحة",
-    "contactServerAdmin": "اتصل بمسؤول الخادم",
-    "contactServerSecurity": "الاتصال بمسؤول أمان ااخادم",
-    "supportPage": "صفحة الدعم",
-    "serverInformation": "معلومات الخادم:",
     "name": "الإسم",
     "version": "اﻹصدار",
     "website": "الموقع اﻹلكتروني",
-    "aboutHomeserver": "حول {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "boldText": "خط غامق",
-    "italicText": "خط مائل",
     "strikeThrough": "يتوسطه خط",
-    "invalidUrl": "رابط غير صحيح",
-    "addLink": "إضافة رابط",
-    "pleaseFillOut": "من فضلك قم بتعبئته",
-    "unableToJoinChat": "يتعذر الانضمام إلى الدردشة. ربما يكون الطرف الآخر قد أغلق المحادثة بالفعل.",
-    "sendImages": "إرسال {count} صورة",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "compress": "ضغط",
     "previous": "السابق",
-    "otherPartyNotLoggedIn": "لم يقم الطرف الآخر بتسجيل الدخول حالياً وبالتالي لا يمكنه تلقي الرسائل!",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
     "@countReplies": {
         "type": "int",
         "placeholders": {
@@ -2291,81 +524,14 @@
             }
         }
     },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
     },
     "@countVotes": {
         "type": "int",
         "placeholders": {
             "count": {
                 "type": "int"
-            }
-        }
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
             }
         }
     },
@@ -2386,27 +552,17 @@
     "accessibilityLabel": "إمكانية الوصول",
     "addARoom": "إضافة غرفة",
     "addAStickerPackTooltip": "إضافة حزمة ملصقات",
-    "addAnswerOption": "إضافة خيار إجابة",
     "addAnyway": "أضِف على أي حال",
     "addCaptionSpoilerHint": "أضِف تعليقًا... ضع النص بين ||خطين مزدوجين|| لإخفائه كحرق للأحداث",
     "addRoomToSpaceTooltip": "إضافة غرفة إلى هذا الفضاء",
     "addRoomsToSpaceToSeeThemHere": "أضِف غرفًا إلى هذا الفضاء لتراها هنا.",
-    "addTag": "إضافة وسم",
     "addViewer": "إضافة مشاهد",
     "addedToSpace": "تمت إضافة {name} إلى الفضاء",
     "addedUser": "تمت إضافة {userId}",
     "adjustMessageTextSizeTooltip": "ضبط حجم نص الرسالة",
-    "advancedConfigs": "إعدادات متقدمة",
-    "advancedConfigurations": "إعدادات متقدمة",
-    "allDevices": "كل الأجهزة",
     "allRoomsAlreadyJoined": "لقد انضممت إلى كل الغرف بالفعل",
-    "allowMultipleAnswers": "السماح بإجابات متعددة",
     "alwaysDarkTheme": "المظهر الداكن دائمًا",
     "alwaysLightTheme": "المظهر الفاتح دائمًا",
-    "answerOption": "خيار إجابة",
-    "answersVisible": "الإجابات مرئية",
-    "answersWillBeVisibleWhenPollHasEnded": "ستكون الإجابات مرئية بعد انتهاء الاستطلاع",
-    "appDescription": "تواصل بشكل مشفّر عبر شبكة [matrix] اللامركزية بطريقة سهلة ومتاحة للجميع.",
     "appLockAccountPasswordLabel": "كلمة مرور الحساب",
     "appLockBiometricReason": "فتح BareChat",
     "appLockCheckPinError": "تعذّر التحقق من رمزك الآن. حاول مرة أخرى، أو اضغط \"نسيت الرمز؟\" أدناه.",
@@ -2429,11 +585,8 @@
     "appLockWrongPin": "الرمز خاطئ. حاول مرة أخرى.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "إعدادات التطبيق",
-    "appSubtitle": "تواصل آمن عبر [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "إصدار التطبيق",
-    "appWantsToUseForLogin": "استخدام '{server}' لتسجيل الدخول",
-    "appWantsToUseForLoginDescription": "بذلك أنت تسمح للتطبيق والموقع بمشاركة معلومات عنك.",
     "appearanceLabel": "المظهر",
     "applyCropAndSend": "تطبيق القص والإرسال",
     "approve": "موافقة",
@@ -2445,7 +598,6 @@
     "autoplayPlaysMediaWithoutTapping": "يشغّل التشغيل التلقائي الوسائط دون الحاجة إلى النقر.",
     "autoplayStatus": "التشغيل التلقائي: {status}",
     "back": "رجوع",
-    "backToMainChat": "العودة إلى الدردشة الرئيسية",
     "backgroundTintSubtitle": "لون الخلفية",
     "backupActiveTooltip": "النسخ الاحتياطي نشط",
     "backupAppliesThisAccountNote": "ينطبق النسخ الاحتياطي على هذا الحساب فقط — تحتفظ الحسابات الأخرى بنسخها الاحتياطي الخاص.",
@@ -2585,9 +737,7 @@
     "backupWordCount": "{count, plural, zero {{count} كلمة} one {{count} كلمة} two {{count} كلمة} few {{count} كلمة} many {{count} كلمة} other {{count} كلمة}}",
     "backupWordsInKeyTooltip": "الكلمات في مفتاحك",
     "backupYourRecoveryKeyTitle": "مفتاح الاسترداد الخاص بك",
-    "baseUrl": "الرابط الأساسي",
     "basedOnFluffyChat": "مبني على FluffyChat",
-    "biometricsDescription": "بالمصادقة الحيوية يمكنك فتح التطبيق باستخدام وجهك أو بصمتك. تعتمد الإمكانيات على جهازك.",
     "bridgeNameBridgedAccount": "حساب مربوط عبر {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} يبدو حسابًا مربوطًا عبر {bridge}، وليس شخصًا. أتريد إضافته كمشاهد للقصة على أي حال؟",
     "bridgedAccountTitle": "حساب مربوط",
@@ -2611,7 +761,6 @@
     "bugReportTitleFieldHint": "ملخص قصير للمشكلة",
     "bugReportTitleFieldLabel": "العنوان",
     "bugReportVersionAndPlatform": "إصدار التطبيق {version} · {platform}",
-    "buildDoesNotSupportFirebase": "هذا الإصدار لا يدعم خدمة Firebase للرسائل السحابية.",
     "calculatingEllipsis": "يحسب…",
     "callScreenAcceptCall": "قبول المكالمة",
     "callScreenCallDuration": "مدة المكالمة: {duration}",
@@ -2630,25 +779,19 @@
     "changeMedia": "تغيير الوسائط",
     "changeStickerSizeInSettings": "يمكنك تغيير حجم الملصقات في الإعدادات ← الدردشة.",
     "changeWallpaper": "تغيير الخلفية",
-    "changedTheChatDescription": "غيّر {username} وصف الدردشة",
-    "changedTheChatName": "غيّر {username} اسم الدردشة",
     "changesApplyImmediately": "تُطبَّق التغييرات فورًا.",
     "changesApplyToActiveAccountOnly": "تُطبَّق التغييرات على الحساب النشط فقط",
     "chatBackgroundColorSemanticsLabel": "لون خلفية الدردشة {hex}",
     "chatBackgroundColorTooltip": "خلفية الدردشة: #{hex}",
     "chatBackgroundTintExplanation": "تُضفي خلفية الدردشة صبغة على منطقة الرسائل خلف الفقاعات.",
     "chatBackgroundTitle": "خلفية الدردشة",
-    "chatListAddAccountsHint": "أضف حسابات في الإعدادات",
     "chatListAllCaughtUp": "لقد أنجزت كل شيء",
     "chatListAllMarkedAsRead": "تم وضع علامة مقروء على الكل",
     "chatListArchivedBadge": "مؤرشف",
     "chatListArchivedTooltip": "الدردشة مؤرشفة",
     "chatListBrowseRoomsMenuItem": "تصفّح الغرف",
-    "chatListClearFiltersTooltip": "مسح المرشحات",
-    "chatListFavouritesPinnedHint": "المفضلة مثبتة في الأعلى",
     "chatListFavouriteTooltip": "مفضلة",
     "chatListHideEmptyLabel": "إخفاء الفارغة",
-    "chatListHideEmptyTooltip": "إخفاء المساحات الفارغة الهادئة",
     "chatListInvitesAttentionHint": "الدعوات بحاجة إلى انتباهك",
     "chatListInvitesWaitingTooltip": "غرف تنتظر ردك",
     "chatListJoinRoomButton": "انضم إلى غرفة",
@@ -2658,7 +801,6 @@
     "chatListLastSuccessfulSyncTooltip": "آخر مزامنة ناجحة",
     "chatListLowPrioritySubtitle": "إخفاء هذه الغرفة عندما يكون \"إخفاء منخفضة الأولوية\" مفعّلًا",
     "chatListManualOrderLabel": "ترتيب يدوي",
-    "chatListManualOrderTooltip": "اسحب الغرف لتعيين ترتيب مخصص",
     "chatListMarkedUnreadTooltip": "وُضعت علامة غير مقروء",
     "chatListMentionedTooltip": "تمت الإشارة إليك",
     "chatListMentionsHighlightedHint": "الإشارات مميزة بالتظليل",
@@ -2699,13 +841,9 @@
     "chatListSyncNowMenuItem": "مزامنة الآن",
     "chatListTryDifferentSearchHint": "جرّب بحثًا مختلفًا، أو تحقق من مرشحاتك.",
     "chatListTypeNameHint": "اكتب اسمًا أو معرّف Matrix للبحث",
-    "chatListUnreadFirstHint": "غير المقروء أولًا",
-    "chatListUnreadMarkedBelowHint": "الدردشات غير المقروءة مُعلَّمة أدناه.",
     "chatListUnreadMessagesTooltip": "رسائل غير مقروءة",
-    "chatListUnreadRoomsCountTooltip": "عدد الغرف غير المقروءة",
     "chatListUseMatrixIdDirectly": "استخدم معرّف Matrix هذا مباشرة",
     "chatListYourConversationsTooltip": "محادثاتك",
-    "chatSearchedUntil": "بحثت الدردشة حتى {time}",
     "chatViewAddAnswer": "إضافة إجابة",
     "chatViewAddAtLeast2Answers": "أضف خيارين على الأقل",
     "chatViewAddToFavourites": "إضافة إلى المفضلة",
@@ -2719,7 +857,6 @@
     "chatViewCannotBeUndone": "لا يمكن التراجع عن هذا.",
     "chatViewCharacterLimitReached": "بلغت حد الأحرف",
     "chatViewCharsCount": "{count} حرفًا",
-    "chatViewClearUnreadMarkTooltip": "مسح علامة غير مقروء",
     "chatViewCmdAliasDesc": "إنشاء لقب أمر",
     "chatViewCmdBanDesc": "حظر مستخدم",
     "chatViewCmdForgetDesc": "مغادرة هذه الغرفة ونسيانها",
@@ -2742,9 +879,6 @@
     "chatViewCompactModeOff": "الوضع المضغوط متوقف",
     "chatViewCompactModeOn": "الوضع المضغوط مفعّل",
     "chatViewCompactSpacingItem": "تباعد مضغوط بين الرسائل",
-    "chatViewCompressAndSend": "ضغط وإرسال",
-    "chatViewCompressImagesBody": "لقد اخترت {count} صورة. يقلّل الضغط حجم ملفاتها لرفع أسرع — النسخ الأصلية على جهازك تبقى دون تغيير.",
-    "chatViewCompressImagesTitle": "ضغط الصور؟",
     "chatViewConfigureRoomTooltip": "تهيئة هذه الغرفة",
     "chatViewContentJsonLabel": "المحتوى (كائن JSON)",
     "chatViewContentMustBeJsonObject": "يجب أن يكون المحتوى كائن JSON",
@@ -2764,7 +898,6 @@
     "chatViewCouldNotExportContact": "تعذّر تصدير جهة الاتصال هذه",
     "chatViewCouldNotOpenJitsi": "تعذّر فتح Jitsi",
     "chatViewCreatePollTitle": "إنشاء استطلاع",
-    "chatViewCryptoNotE2ee": "غير مشفّرة من طرف إلى طرف",
     "chatViewCustomStateEventDesc": "ميزة متقدمة/للمطورين. يُرسل حدث حالة Matrix خامًا إلى هذه الغرفة — ستتلقاه العملاء الأخرى أيضًا. يتطلب مستوى نفوذ كافٍ في هذه الغرفة.",
     "chatViewCustomStateEventSent": "أُرسل حدث الحالة المخصص",
     "chatViewCustomStateEventTooltip": "متقدم: إرسال حدث حالة Matrix مخصص إلى هذه الغرفة",
@@ -2783,13 +916,11 @@
     "chatViewEditingCaption": "تعديل التسمية التوضيحية",
     "chatViewEditingLabel": "تعديل",
     "chatViewEmptyRoomShapeGroup": "تضم هذه الغرفة {count, plural, =1{عضوًا واحدًا} other{{count} أعضاء}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter للإرسال",
     "chatViewEventCopied": "نُسخ الحدث",
     "chatViewEventIdCopied": "نُسخ معرّف الحدث",
     "chatViewEventTypeLabel": "نوع الحدث",
     "chatViewEventTypeRequired": "نوع الحدث مطلوب",
-    "chatViewExitSelectionTooltip": "الخروج من التحديد (Esc)",
     "chatViewExpandHeaderTooltip": "توسيع الترويسة (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E لتصدير الدردشة",
     "chatViewExportChatItem": "تصدير الدردشة",
@@ -2812,12 +943,9 @@
     "chatViewInviteSomeoneToJoin": "دعوة شخص للانضمام",
     "chatViewInvitedUser": "دعا {user}",
     "chatViewJoinedRoom": "انضم إلى {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "ينضم…",
     "chatViewJumpFirstMessageOfDayTooltip": "اضغط للانتقال إلى أول رسالة في {day}",
     "chatViewJumpFirstMessageTodayTooltip": "اضغط للانتقال إلى أول رسالة اليوم · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "الانتقال إلى أول غير مقروء · Ctrl+Shift+G التالي غير مقروء · Ctrl+Alt+Shift+G السابق غير مقروء",
-    "chatViewJumpFirstUnreadTooltip": "الانتقال إلى أول غير مقروء (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "الانتقال إلى الغرفة الأحدث نشاطًا · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "الانتقال إلى الأحدث (Ctrl+End)",
     "chatViewKickUserTitle": "طرد المستخدم",
     "chatViewKickedUser": "طُرد {user}",
@@ -2839,23 +967,16 @@
     "chatViewLabelLiveLocation": "الموقع المباشر",
     "chatViewLabelStopSharing": "إيقاف المشاركة",
     "chatViewLabelUploadFailed": "فشل الرفع",
-    "chatViewLastActivityDays": "آخر نشاط · منذ {count, plural, =1{يوم واحد} other{{count} يوم}}",
-    "chatViewLastActivityHours": "آخر نشاط · منذ {count, plural, =1{ساعة واحدة} other{{count} ساعة}}",
-    "chatViewLastActivityJustNow": "آخر نشاط الآن",
-    "chatViewLastActivityMinutes": "آخر نشاط · منذ {count, plural, =1{دقيقة واحدة} other{{count} دقيقة}}",
     "chatViewLatitudeLabel": "خط العرض",
     "chatViewLeaveRoomTitle": "مغادرة الغرفة",
-    "chatViewLeftRoomLabel": "غادر الغرفة",
     "chatViewLeftRoomRejoinToSendMessages": "غادرت هذه الغرفة — أعد الانضمام لإرسال الرسائل",
     "chatViewLeftRoomRejoinToSendTooltip": "غادرت هذه الغرفة — أعد الانضمام للإرسال",
-    "chatViewLeftRoomTooltip": "غادرت هذه الغرفة",
     "chatViewLiveLocationDisclosure": "يشارك هذا إحداثياتك الدقيقة مرارًا كرسائل عادية في هذه الغرفة — مرئية للجميع هنا ومخزّنة على الخادم المضيف — حتى تُوقف المشاركة أو تنتهي المدة. فتح موقع مُشارك لاحقًا يرسل الإحداثيات إلى OpenStreetMap (خدمة طرف ثالث) لعرض الخريطة.",
     "chatViewLoadEarlier": "تحميل الأقدم",
     "chatViewLoadMoreHistoryTooltip": "تحميل المزيد من السجل",
     "chatViewLoadingEarlier": "يحمّل الأقدم…",
     "chatViewLongitudeLabel": "خط الطول",
     "chatViewManage": "إدارة",
-    "chatViewManuallyMarkedUnreadTooltip": "وُضعت علامة غير مقروء يدويًا · اضغط للمسح",
     "chatViewMarkAllReadTooltip": "وضع علامة مقروء على الكل",
     "chatViewMarkUnreadCtrlItem": "وضع علامة غير مقروء (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "وُضعت علامة مقروء",
@@ -2875,8 +996,6 @@
     "chatViewMentionsOnlyItem": "الإشارات فقط",
     "chatViewMentionsOnlyOff": "الإشارات فقط متوقفة",
     "chatViewMentionsOnlyOn": "الإشارات فقط مفعّلة",
-    "chatViewMentionsSearchLabel": "{count} إشارة — ابحث في الرسائل التي تشير إليك",
-    "chatViewMentionsSearchTooltip": "البحث في الرسائل التي تشير إليك",
     "chatViewMessageBeingSentTooltip": "يجري إرسال رسالتك",
     "chatViewMessageCopied": "نُسخت الرسالة",
     "chatViewMessageLengthTooltip": "طول الرسالة",
@@ -2884,25 +1003,16 @@
     "chatViewMessageSent": "أُرسلت الرسالة",
     "chatViewMessageVeryLong": "الرسالة طويلة جدًا",
     "chatViewMessageWillSend": "سترسل الرسالة {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{رسالة واحدة في هذه الغرفة} other{{count} رسالة في هذه الغرفة}}",
     "chatViewMessagesLoadAutomatically": "تُحمَّل الرسائل تلقائيًا أثناء التمرير",
-    "chatViewMessagesTodayHint": "{count, plural, =1{رسالة واحدة اليوم} other{{count} رسالة اليوم}} · اكتب رسالة، أو / للأوامر",
-    "chatViewMessagesYesterday": "{count, plural, =1{رسالة واحدة أمس} other{{count} رسالة أمس}}",
     "chatViewMostActivePrefix": "الأكثر نشاطًا: {parts}",
-    "chatViewMostReactionsOn": "· الأكثر على {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{رسالة واحدة} other{{count} رسالة}}",
     "chatViewMuteItem": "كتم (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "كتم هذه الغرفة",
-    "chatViewMutedLabel": "مكتومة — اضغط لإلغاء الكتم",
-    "chatViewMutedTooltip": "مكتومة · اضغط لإلغاء الكتم (Ctrl+Shift+M)",
     "chatViewNewBadge": "جديد",
-    "chatViewNewMessagesCount": "{count, plural, =1{رسالة جديدة واحدة} other{{count} رسالة جديدة}}",
-    "chatViewNewerRoomHint": "{name} لديها نشاط أحدث · اضغط للانتقال · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "الأحدث (Ctrl+End)",
     "chatViewNewestTooltipBase": "العودة إلى الأحدث · الانتقال إلى الأحدث (Ctrl+End) · الغرفة: {room}",
     "chatViewNewestTooltipSuffix": " · الأحدث: {sender}",
     "chatViewNextMatchTooltip": "التطابق التالي",
-    "chatViewNextUnreadTooltip": "التالي غير مقروء (Ctrl+Shift+G)",
     "chatViewNickSet": "عُيّن الاسم المستعار إلى {nick}",
     "chatViewNoAliasesDefined": "لا ألقاب معرّفة. الاستخدام: /alias الاسم الأمر",
     "chatViewNoMatches": "لا تطابقات",
@@ -2921,8 +1031,6 @@
     "chatViewOpenedNewestRoom": "فُتحت أحدث غرفة: {name}",
     "chatViewOpenedPrivateChat": "فُتحت دردشة خاصة",
     "chatViewOpeningContactCard": "يفتح بطاقة جهة الاتصال للاستيراد…",
-    "chatViewOpeningMarksReadTooltip": "فتح هذه الدردشة يضع عليها علامة مقروء ({count} غير مقروء)",
-    "chatViewOrTryRoomDirectory": "أو جرّب دليل الغرف",
     "chatViewPeopleInRoomTooltip": "الأشخاص في هذه الغرفة",
     "chatViewPermalinkCopied": "نُسخ الرابط الدائم",
     "chatViewPhotosCount": "{count, plural, =1{صورة واحدة} other{{count} صورة}}",
@@ -2932,22 +1040,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{رسالة مثبتة واحدة} other{{count} رسالة مثبتة}}",
     "chatViewPinnedMessagesTitle": "الرسائل المثبتة",
     "chatViewPreviousMatchTooltip": "التطابق السابق",
-    "chatViewPrivateChatTooltip": "دردشة خاصة",
     "chatViewProfileItem": "الملف الشخصي",
     "chatViewQuestionLabel": "السؤال",
     "chatViewQuestionRequired": "السؤال مطلوب",
     "chatViewQuoteSelectedTooltip": "اقتباس المحدد",
     "chatViewQuoteSet": "عُيّن الاقتباس",
     "chatViewReactionsCount": "{count, plural, =1{تفاعل واحد} other{{count} تفاعل}}",
-    "chatViewReactionsLabel": "{summary} — اضغط للانتقال إلى الرسالة الأكثر تفاعلًا",
-    "chatViewReactionsTooltip": "التفاعلات عبر الخط الزمني المحمّل · اضغط للانتقال إلى الرسالة الأكثر تفاعلًا",
     "chatViewReadReceiptsOff": "إيصالات القراءة متوقفة",
     "chatViewReadReceiptsOn": "إيصالات القراءة مفعّلة",
     "chatViewReadUpToHereLabel": "قرأت حتى هنا — الانتقال إلى أول غير مقروء",
     "chatViewReadUpToHereTooltip": "قرأت حتى هنا",
     "chatViewRecordingStatus": "تسجيل · {label} · حرّر الميكروفون للإرسال",
     "chatViewRecordingVoiceMessageTooltip": "تسجيل رسالة صوتية",
-    "chatViewRefreshMessagesTooltip": "تحديث الرسائل (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "إعادة الانضمام إلى الغرفة",
     "chatViewRejoinedRoom": "أُعيد الانضمام إلى الغرفة",
     "chatViewRejoiningRoomEllipsis": "يعيد الانضمام إلى الغرفة…",
@@ -2974,7 +1078,6 @@
     "chatViewRoomPrefixed": "الغرفة: {name}",
     "chatViewRoomRenamed": "أُعيدت تسمية الغرفة",
     "chatViewRoomSettingsLabel": "إعدادات الغرفة: {name}",
-    "chatViewRoomSettingsTooltip": "الانتقال إلى إعدادات الغرفة\nمعرّف الغرفة: {roomId}",
     "chatViewRoomTopicLabel": "موضوع الغرفة: {topic} — اضغط لعرض الموضوع كاملًا",
     "chatViewRoomUnmuted": "أُلغي كتم الغرفة",
     "chatViewSaveToContacts": "حفظ في جهات الاتصال",
@@ -2983,7 +1086,6 @@
     "chatViewScheduledCount": "{count, plural, =1{رسالة واحدة مجدولة للإرسال لاحقًا} other{{count} رسالة مجدولة للإرسال لاحقًا}}",
     "chatViewScheduledMessagesTitle": "الرسائل المجدولة",
     "chatViewScrollDownForNewer": "مرّر لأسفل لعرض رسائل أحدث",
-    "chatViewScrollNewLoaded": "● {count} جديدة · {total} محمّلة",
     "chatViewScrollNewOnly": "● جديدة",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "مُسح البحث",
@@ -2993,7 +1095,6 @@
     "chatViewSearchMessagesTooltip2": "بحث في الرسائل",
     "chatViewSearchResultBadge": "نتيجة بحث",
     "chatViewSearchThisChatTooltip": "البحث في هذه الدردشة",
-    "chatViewSearchingLabel": "يبحث",
     "chatViewSearchingLoadedCount": "يبحث في {count} رسالة محمّلة.",
     "chatViewSearchingMatchOf": "يبحث في التطابق {index} من {total}",
     "chatViewSelectMessagesTooltip": "تحديد الرسائل",
@@ -3003,7 +1104,6 @@
     "chatViewSendLaterPickTime": "الإرسال لاحقًا — اختر وقتًا",
     "chatViewSendMessageTooltip": "إرسال الرسالة",
     "chatViewSendMessagesTo": "{count, plural, =1{إرسال رسالة واحدة إلى \"{name}\"؟} other{إرسال {count} رسالة إلى \"{name}\"؟}}",
-    "chatViewSendOriginal": "إرسال الأصل",
     "chatViewSendingDisabledOffline": "الإرسال معطّل · غير متصل",
     "chatViewSendingEllipsis": "يرسل…",
     "chatViewSendsAt": "يُرسل {time}",
@@ -3039,7 +1139,6 @@
     "chatViewShortcutPreviousMention": "الرسالة السابقة التي تشير إليك",
     "chatViewShortcutPreviousUnread": "السابق غير مقروء",
     "chatViewShortcutRejoinLeftRoom": "إعادة الانضمام إلى غرفة غادرتها",
-    "chatViewShortcutReloadMessages": "إعادة تحميل الرسائل",
     "chatViewShortcutReplyNewest": "الرد على أحدث رسالة",
     "chatViewShortcutSearchChat": "البحث في هذه الدردشة",
     "chatViewShortcutSelectAll": "تحديد كل الرسائل",
@@ -3055,8 +1154,6 @@
     "chatViewShowUnencryptedWarningItem": "إظهار تحذير عدم التشفير",
     "chatViewSlashCommandsHint": "أوامر الشرطة المائلة: /me، /msg، /topic، /help…",
     "chatViewSlashCommandsTitle": "أوامر الشرطة المائلة",
-    "chatViewSomeone": "شخص ما",
-    "chatViewSpaceChatTooltip": "هذه دردشة المساحة نفسها، وليست غرفة عضو",
     "chatViewSpacesTooltip": "المساحات",
     "chatViewStartGroupVideoCallTitle": "بدء مكالمة فيديو جماعية؟",
     "chatViewStartVideoCallMessage": "بدء مكالمة فيديو مع أعضاء الغرفة؟",
@@ -3068,18 +1165,14 @@
     "chatViewSyncedJustNow": "زُومنت الآن",
     "chatViewTapToSelectHint": "اضغط على الرسائل لتحديدها. استخدم شريط الأدوات للتصرف.",
     "chatViewTapToViewFullTopic": "اضغط لعرض الموضوع كاملًا",
-    "chatViewTimeSinceNewestTooltip": "الوقت منذ أحدث رسالة",
     "chatViewTimestampsAlwaysShown": "الطوابع الزمنية معروضة دائمًا",
     "chatViewTimestampsHiddenUntilTapped": "الطوابع الزمنية مخفية حتى الضغط",
     "chatViewTombstoneFallback": "استُبدلت هذه الغرفة بغرفة جديدة.",
     "chatViewTombstoneTooltip": "رُقّيت هذه الغرفة إلى إصدار جديد",
-    "chatViewTopSendersLabel": "{summary} — اضغط للانتقال إلى أحدث رسالة من أكثر مرسل نشاطًا",
-    "chatViewTopSendersTooltip": "أكثر المرسلين نشاطًا بين الرسائل المحمّلة · اضغط (أو Ctrl+Shift+Y) للانتقال إلى أحدث رسالة من أكثر مرسل نشاطًا",
     "chatViewTopicCopied": "نُسخ الموضوع",
     "chatViewTopicUpdated": "حُدّث الموضوع",
     "chatViewTryFewerWords": "جرّب كلمات أقل أو مختلفة.",
     "chatViewTypeMessageBelowHint": "اكتب رسالة أدناه · Ctrl+F للبحث",
-    "chatViewTypeMessageOrCommandHint": "اكتب رسالة، أو / للأوامر",
     "chatViewTypeMessageTooltip": "اكتب رسالة",
     "chatViewTypingEllipsis": "يكتب…",
     "chatViewTypingIndicator": "{names} يكتب",
@@ -3095,8 +1188,6 @@
     "chatViewUnmuteItem": "إلغاء الكتم",
     "chatViewUnpinned": "أُلغي التثبيت",
     "chatViewUnreadCountSuffix": " · {count} غير مقروء",
-    "chatViewUnreadDivider": "-- {count, plural, =1{رسالة واحدة غير مقروءة} other{{count} رسالة غير مقروءة}} --",
-    "chatViewUnreadFlagCleared": "مُسحت علامة غير مقروء",
     "chatViewUnreadMatchesHint": "{unread} من {total} تطابق غير مقروء · أول غير مقروء: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "رسائل غير مقروءة أدناه",
     "chatViewUnsupportedMessageType": "نوع رسالة غير مدعوم",
@@ -3110,13 +1201,11 @@
     "chatViewViewPinnedMessagesTooltip": "عرض الرسائل المثبتة (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "عرض المصدر",
     "chatViewVoiceNotSupported": "التسجيل الصوتي غير مدعوم على هذه المنصة",
-    "cameraNotSupportedOnThisPlatform": "الكاميرا غير مدعومة على هذه المنصة",
     "cameraCaptureFailed": "تعذّر فتح الكاميرا",
     "chatViewVoicesCount": "{count, plural, =1{رسالة صوتية واحدة} other{{count} رسالة صوتية}}",
     "chatWallpaperTitle": "خلفية الدردشة",
     "chatViewTranslateFailedMessage": "تعذّرت ترجمة هذه الرسالة",
     "chatListMarkAllReadPartialFailure": "وُضعت علامة مقروء محليًا، لكن تعذّر تحديث {count} غرفة/غرف على الخادم — قد تظهر غير مقروءة مجددًا",
-    "checkList": "قائمة تحقق",
     "checkingEllipsis": "يتحقق…",
     "choosePhoto": "اختيار صورة",
     "chooseVideo": "اختيار فيديو",
@@ -3134,7 +1223,6 @@
     "clearSavedStickersTooltip": "مسح الملصقات المحفوظة",
     "clearSearch": "مسح البحث",
     "clearedMediaCache": "مُسح {size} من الوسائط المخزّنة مؤقتًا.",
-    "clientWellKnownInformation": "معلومات Client-Well-Known:",
     "colorAmber": "كهرماني",
     "colorBlue": "أزرق",
     "colorCyan": "سماوي",
@@ -3145,43 +1233,25 @@
     "colorPurple": "بنفسجي",
     "colorRed": "أحمر",
     "colorTeal": "أزرق مخضر",
-    "commandHint_logout": "تسجيل الخروج من جهازك الحالي",
-    "commandHint_logoutall": "تسجيل الخروج من جميع الأجهزة النشطة",
-    "commandHint_roomupgrade": "ترقية هذه الغرفة إلى إصدار الغرفة المحدد",
     "compactModeLabel": "الوضع المضغوط",
-    "contentNotificationSettings": "إعدادات إشعارات المحتوى",
-    "couldNotBeSent": "تعذّر الإرسال",
     "couldNotPrepareStoryRoom": "تعذّر تجهيز غرفة قصتك",
     "couldNotReadSelectedFile": "تعذّرت قراءة الملف المحدد",
-    "countChats": "{chats} دردشة",
-    "countInvited": "{count} مدعو",
     "countReplies": "{count, plural, =1{رد واحد} other{{count} رد}}",
-    "countUnverifiedDevices": "{count} جهاز غير موثّق في الدردشة.",
     "countVotes": "{count, plural, =1{صوت واحد} other{{count} صوت}}",
-    "createNewAccount": "إنشاء حساب جديد",
-    "createNewChat": "إنشاء دردشة جديدة",
     "createNewRoomInSpaceTooltip": "إنشاء غرفة جديدة في هذه المساحة",
-    "createNewTag": "إنشاء وسم جديد",
-    "createSticker": "إنشاء ملصق أو رمز تعبيري",
     "createSubSpaceTooltip": "إنشاء مساحة فرعية",
     "crop": "قص",
-    "crossVerifiedDevices": "أجهزة موثّقة تبادليًا",
-    "crossVerifiedDevicesIfEnabled": "أجهزة موثّقة تبادليًا إن كانت مفعّلة",
     "customImageSet": "عُيّنت صورة مخصصة",
-    "customReaction": "تفاعل مخصص",
     "darkModeUsesLessLightExplanation": "يستخدم الوضع الداكن ضوءًا أقل ويوفّر البطارية.",
     "decline": "رفض",
-    "declineInvitation": "رفض الدعوة",
     "decryptedAttachmentsOnThisDevice": "{size} من المرفقات المفكوكة التشفير على هذا الجهاز",
     "deleteFromPack": "حذف من الحزمة",
     "deletePackMessage": "يزيل هذا \"{name}\" وملصقاته من هذا الجهاز.",
     "deletePackTitle": "حذف الحزمة؟",
     "deletePackTooltip": "حذف الحزمة",
-    "deletePushRuleCanNotBeUndone": "إذا حذفت إعداد الإشعار هذا، فلا يمكن التراجع عن ذلك.",
     "deleteThisEmojiMessage": "يزيل هذا الرمز التعبيري من الحزمة للجميع في الغرفة. لن يظهر مجددًا في المزامنات القادمة.",
     "deleteThisEmojiTitle": "حذف هذا الرمز التعبيري؟",
     "desktopSettings": "إعدادات سطح المكتب",
-    "deviceIdentityKey": "مفتاح هوية الجهاز",
     "devicesAcceptVerificationLabel": "قبول التحقق",
     "devicesAccessTokenCopiedMessage": "نُسخ رمز الوصول",
     "devicesAccessTokenUnavailable": "رمز الوصول غير متوفر",
@@ -3326,11 +1396,7 @@
     "devicesWhyVerifyTitle": "لماذا التوثيق؟",
     "devicesYourAccessTokenTitle": "رمز الوصول الخاص بك",
     "disableAppLock": "تعطيل قفل التطبيق",
-    "disableAppLockAreYouSure": "هل أنت متأكد أنك تريد تعطيل قفل التطبيق؟",
-    "disableBiometrics": "تعطيل المصادقة البيومترية",
-    "discardEdits": "لديك تغييرات غير محفوظة. تجاهل تعديلاتك؟",
     "discardEditsAndSendOriginal": "تجاهل التعديلات وإرسال الأصل",
-    "displayNavigationRail": "إظهار شريط التنقل على الجوال",
     "done": "تم",
     "downloadHistoryEmptyExplanation": "تظهر هنا الملفات التي تحفظها من الدردشات (صور، فيديوهات، مستندات) لتجدها وتعيد فتحها لاحقًا.",
     "downloadingUsesYourDataConnection": "يستخدم التنزيل اتصال بياناتك.",
@@ -3339,13 +1405,9 @@
     "editImage": "تعديل الصورة",
     "edited": "(مُعدّلة)",
     "emojiDeletedFromPack": "حُذف الرمز التعبيري من الحزمة",
-    "enableBiometrics": "تفعيل المصادقة البيومترية",
     "enableStoriesInSettingsToPost": "فعّل القصص في الإعدادات لنشر واحدة.",
     "encryptedMessage": "رسالة مشفّرة",
     "encrypting": "يشفّر",
-    "endPoll": "إنهاء الاستطلاع",
-    "enterNewChat": "الدخول إلى دردشة جديدة",
-    "eraser": "ممحاة",
     "errorWithMessage": "خطأ: {error}",
     "excludeAll": "استبعاد الكل",
     "excludeBridgedAccountTooltip": "استبعاد حساب الجسر",
@@ -3362,7 +1424,6 @@
     "failedToPostStory": "فشل نشر القصة",
     "failedToRemoveViewer": "فشلت إزالة المشاهد",
     "failedToSetWallpaper": "فشل تعيين الخلفية: {error}",
-    "federationBaseUrl": "عنوان URL الأساسي للاتحاد",
     "fileNoLongerExistsAtSavedLocation": "الملف لم يعد موجودًا في موقعه المحفوظ",
     "filterBlackAndWhite": "أبيض وأسود",
     "filterBright": "ساطع",
@@ -3376,12 +1437,7 @@
     "fontSizeAffectsReadability": "يؤثر حجم الخط على وضوح القراءة على الشاشات الأصغر.",
     "fontSizePixels": "{size} بكسل",
     "fontSizePreviewShowsMessages": "تُظهر معاينة حجم الخط رسائل نموذجية.",
-    "forwardCountMessages": "إعادة توجيه {count, plural, =1{رسالة واحدة} other{{count} رسالة}}؟",
-    "generalNotificationSettings": "إعدادات الإشعارات العامة",
-    "generatingThumbnail": "يُنشئ صورة مصغّرة",
-    "hideRoomsInSpaces": "إخفاء الغرف الموجودة في مساحة",
     "highlightColorTooltip": "لون التمييز",
-    "identityServer": "خادم الهوية:",
     "imagePreviewCopyUrl": "نسخ الرابط",
     "imagePreviewFailedToLoad": "فشل تحميل الصورة",
     "imagePreviewFailedToSave": "فشل حفظ الصورة: {error}",
@@ -3404,8 +1460,6 @@
     "importedPackCount": "حزمة مستوردة ({count})",
     "importedStickersIntoPack": "استُوردت {count} ملصقات إلى \"{packName}\"",
     "importingStickerPackEllipsis": "يستورد حزمة الملصقات...",
-    "interactiveVerification": "التحقق التفاعلي",
-    "interactiveVerificationDescription": "إذا كنتما بجانب بعضكما أو تتواصلان عبر قناة آمنة، يمكنكما توثيق جميع الأجهزة دفعة واحدة بمقارنة رقم أمان أو رموز تعبيرية.",
     "join": "انضمام",
     "joinAllTooltip": "الانضمام إلى الكل",
     "joinFailedMessage": "فشل الانضمام: {error} — قد تكون هذه الغرفة مقيّدة على أعضاء المساحة.",
@@ -3413,7 +1467,6 @@
     "joined": "انضم",
     "joinedSomeRoomsFailedMessage": "انضممت إلى {joined} من {total} غرفة — فشل بعضها",
     "joiningRoomsProgress": "ينضم إلى {count} غرفة...",
-    "knownSince": "معروف منذ: {date}",
     "lessMotionInUI": "حركة أقل في الواجهة",
     "loadImagesAutomaticallyTooltip": "تحميل الصور تلقائيًا",
     "loadThemeFromJsonTooltip": "تحميل سمة من ملف .json",
@@ -3425,10 +1478,7 @@
     "loginAlreadyHaveAccount": "لديك حساب بالفعل؟ تسجيل الدخول",
     "loginAppBarTitle": "تسجيل الدخول إلى BareChat",
     "loginAppTooltip": "BareChat — تطبيق دردشة Matrix",
-    "loginAskServerAdmin": "نسيت كلمة المرور؟ اسأل مسؤول الخادم.",
-    "loginCapsLockWarning": "تحقق من أن Caps Lock متوقف قبل تسجيل الدخول.",
     "loginCheckEmailForResetLink": "تحقق من بريدك الإلكتروني للحصول على رابط إعادة التعيين، ثم عد إلى هنا.",
-    "loginCheckInboxResetLink": "إذا سجّلت باستخدام البريد الإلكتروني، تحقق من صندوق الوارد لرابط إعادة التعيين.",
     "loginCheckInboxVerifyLink": "تحقق من صندوق الوارد واضغط رابط التحقق، ثم اضغط تسجيل.",
     "loginChooseASessionFile": "اختر ملف جلسة",
     "loginChooseSessionFile": "اختيار ملف الجلسة",
@@ -3436,7 +1486,6 @@
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "الدولة",
     "loginCreateAccountButton": "إنشاء حساب",
-    "loginDataStaysOnHomeserver": "تبقى بياناتك على خادمك المضيف.",
     "loginDeviceIdOptionalLabel": "معرّف الجهاز (اختياري)",
     "loginDismissErrorTooltip": "إغلاق الخطأ",
     "loginDisplayNameHint": "مثال: أحمد محمد",
@@ -3459,13 +1508,9 @@
     "loginForgotPasswordTitle": "نسيت كلمة المرور؟",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "الخادم المضيف",
-    "loginHomeserverHostsAccount": "خادمك المضيف يستضيف حسابك — إنه خادم Matrix الخاص بك.",
     "loginImportButton": "استيراد",
     "loginImportSessionFile": "استيراد ملف الجلسة",
-    "loginKeepSessionTooltip": "الاحتفاظ بجلستك على هذا الجهاز",
     "loginMatrixIdHint": "@user:server",
-    "loginMatrixIdTooltip": "معرّف Matrix الخاص بك، مثل @alice:server",
-    "loginNewToMatrix": "جديد على Matrix؟ سجّل على خادمك المضيف أولاً.",
     "loginNoAccountRegister": "لا حساب لديك؟ سجّل",
     "loginNoLocalStoragePath": "لا مسار تخزين محلي متاح",
     "loginOpenInBrowser": "فتح في المتصفح",
@@ -3475,16 +1520,12 @@
     "loginPasswordResetHelpTooltip": "مساعدة إعادة تعيين كلمة المرور",
     "loginPasswordResetSuccess": "أُعيدت تعيين كلمة المرور. سجّل الدخول بكلمة مرورك الجديدة.",
     "loginPasswordSentTooltip": "تُرسل كلمة مرورك فقط إلى خادمك المضيف",
-    "loginPasswordStaysDevice": "تبقى كلمة مرورك على هذا الجهاز — استخدم مدير كلمات مرور لراحتك.",
     "loginPasswordsDontMatch": "كلمتا المرور غير متطابقتين",
     "loginPhoneNumberLabel": "رقم الهاتف",
     "loginPhoneSignupLabel": "سجّل برقم هاتف بدلاً من اسم مستخدم",
-    "loginPressEnterToSignIn": "اضغط Enter لتسجيل الدخول.",
     "loginRegisterUnsupportedStage": "يحتاج هذا الخادم المضيف معلومات للتسجيل أكثر مما يدعمه BareChat حاليًا.",
-    "loginRegistrationMayBeDisabled": "قد يكون التسجيل معطّلًا على بعض الخوادم المضيفة.",
     "loginRegistrationTokenLabel": "رمز التسجيل (إن كان خادمك يتطلب واحدًا)",
     "loginRegistrationTokenRequired": "يتطلب هذا الخادم المضيف رمز تسجيل — أدخل واحدًا أعلاه وحاول مجددًا.",
-    "loginRememberLastServer": "نتذكر آخر خادم استخدمته",
     "loginRequestSmsCodeAboveRetry": "اطلب رمز التحقق عبر الرسائل النصية أعلاه وحاول مجددًا.",
     "loginRequestSmsCodeFirst": "اطلب وأدخل رمز التحقق عبر الرسائل النصية أولاً",
     "loginResendCode": "إعادة إرسال الرمز",
@@ -3492,13 +1533,10 @@
     "loginRestoreSessionTooltip": "استعادة جلسة مُصدَّرة من جهاز آخر",
     "loginSendResetEmail": "إرسال بريد إعادة التعيين",
     "loginSendVerificationCode": "إرسال رمز التحقق",
-    "loginServerAddressHint": "عنوان الخادم عادة هو النطاق، مثل matrix.org.",
     "loginServerAddressTooltip": "عنوان خادم Matrix الخاص بك",
     "loginServerErrorHint": "تحقق من عنوان الخادم وكلمة مرورك. مشاكل الاتصال عادة مؤقتة.",
-    "loginServerLabel": "الخادم",
     "loginServerNeedsScheme": "يبدو هذا كعنوان خام، وليس اسم خادم. أضف http:// أو https:// لتحديد المقصود — لن يخمّن BareChat، إذ قد يعني التخمين الخاطئ اتصالًا غير آمن دون علمك.",
     "loginSessionTokenAvailableHint": "يمكنك أيضًا تسجيل الدخول برمز جلسة إذا كان خادمك المضيف يدعمه.",
-    "loginSessionTokenStored": "يخزّن تسجيل الدخول رمز جلسة على هذا الجهاز.",
     "loginSetNewPassword": "تعيين كلمة مرور جديدة",
     "loginSignInAccountTooltip": "سجّل الدخول إلى حسابك",
     "loginSignInToBareChat": "سجّل الدخول إلى BareChat",
@@ -3506,13 +1544,8 @@
     "loginSignInWithSsoHost": "سجّل الدخول عبر SSO ({host})",
     "loginSignInWithSsoTooltip": "سجّل الدخول عبر SSO",
     "loginSsoOpensInBrowser": "يفتح SSO في متصفحك للمصادقة.",
-    "loginStaySignedIn": "البقاء مسجّل الدخول",
-    "loginStaySignedInKeepsSession": "البقاء مسجّل الدخول يحتفظ بجلستك حتى لا تسجّل الدخول مجددًا.",
-    "loginTagline": "يعمل مع أي حساب Matrix، مسجّل الدخول بأمان.",
-    "loginTapServerToFill": "اضغط على خادم لملئه.",
     "loginUserIdLabel": "معرّف المستخدم",
     "loginUsernameFieldLabel": "اسم المستخدم",
-    "loginUsernameIsMatrixId": "اسم المستخدم هو معرّف Matrix الخاص بك.",
     "loginUsernameNoSpaces": "لا يمكن أن يحتوي اسم المستخدم على مسافات",
     "loginVerificationCodeLabel": "رمز التحقق",
     "loginVerificationNotCompleted": "لم يكتمل التحقق.",
@@ -3520,16 +1553,13 @@
     "loginVerifyEmailAboveRetry": "أدخل ووثّق بريدك الإلكتروني أعلاه، ثم حاول مجددًا.",
     "loginVerifyEmailButton": "توثيق البريد الإلكتروني",
     "loginVerifyingServer": "يتحقق من الخادم…",
-    "loginWelcomeTooltip": "مرحبًا بك في BareChat",
     "logs": "السجلات",
     "longPressSavedToRemove": "اضغط مطولًا على ملصق محفوظ لإزالته",
-    "longPressToRecordVoiceMessage": "اضغط مطولًا لتسجيل رسالة صوتية.",
     "makeAdmin": "جعله مسؤولاً",
     "makeModerator": "جعله مشرفًا",
     "manageImportedPacksTooltip": "إدارة الحزم المستوردة",
     "manageStickerPacksTitle": "إدارة حزم الملصقات",
     "markAsSuggestedTooltip": "وضع علامة مقترح",
-    "matrixId": "معرّف Matrix",
     "mediaAndDisplay": "الوسائط والعرض",
     "mediaCache": "ذاكرة التخزين المؤقت للوسائط",
     "mediaCacheKeptUnder400MB": "تُبقى تلقائيًا تحت 400 ميغابايت — تُزال المرفقات الأقل فتحًا مؤخرًا أولاً.",
@@ -3591,29 +1621,18 @@
     "memberListUnignore": "إلغاء التجاهل",
     "memberListUserIdCopied": "نُسخ معرّف المستخدم",
     "memberListVerifyDevices": "توثيق الأجهزة",
-    "messageCanOnlyBeReadByUser": "رسالتك مشفّرة من طرف إلى طرف ولا يمكن قراءتها إلا من قِبل هذا المستخدم:",
-    "messageCanOnlyBeReadByUsers": "رسالتك مشفّرة من طرف إلى طرف ولا يمكن قراءتها إلا من قِبل هؤلاء المستخدمين:",
     "messageFontSize": "حجم خط الرسائل",
     "messageFontSizeInPixelsTooltip": "حجم خط الرسائل بالبكسل",
-    "messageNotDecryptable": "الرسالة غير قابلة لفك التشفير",
     "messagePreviewLines": "أسطر معاينة الرسالة",
     "mirror": "عكس",
     "more": "المزيد",
-    "moreEvents": "المزيد من الأحداث",
     "mute": "كتم",
     "nameThisStickerPack": "سمّ حزمة الملصقات هذه",
-    "newChatRequest": "📩 طلب دردشة جديد",
-    "newPassphrase": "عبارة سرية جديدة",
-    "newPassphraseDescription": "يستخدم BareChat التشفير من طرف إلى طرف. لكي لا تفقد رسائلك، يرجى اختيار عبارة سرية قوية لتأمين هويتك التشفيرية ونسخة رسائلك المشفّرة الاحتياطية.",
-    "newStickerPack": "حزمة ملصقات جديدة",
     "newStory": "قصة جديدة",
     "noAppAvailableToOpenFile": "لا يوجد تطبيق متاح لفتح هذا الملف",
-    "noCurve25519KeyFound": "لم يُعثر على مفتاح curve25519",
     "noImportableFilesFound": "لم يُعثر على ملفات قابلة للاستيراد",
     "noImportedPacksYet": "لا حزم مستوردة بعد.",
-    "noKeysTransmitted": "لم تُنقل مفاتيح. يرجى المحاولة مجددًا.",
     "noMessagesYet": "لا رسائل بعد",
-    "noMoreResultsFound": "لا مزيد من النتائج",
     "noOneCanSeeYourStoryYet": "لا أحد يمكنه رؤية قصتك بعد. أضف مشاهدًا أدناه.",
     "noOtherRoomsAvailableToAdd": "لا غرف أخرى متاحة للإضافة",
     "noProviderSelectedAutoPicked": "لم يُحدد أي شيء — سيُختار تلقائيًا عند تسجيل الدخول التالي",
@@ -3622,50 +1641,10 @@
     "noStickersFound": "لم يُعثر على ملصقات",
     "noStickersYetHint": "لا ملصقات بعد — استورد حزمة ملصقات أو استخدم منتقي الرموز التعبيرية.",
     "noUnifiedPushProviderFound": "لم يُعثر على مزوّد UnifiedPush على هذا الجهاز (مثل ntfy أو Gotify).",
-    "noUserKeyFound": "لم يُعثر على مفتاح المستخدم",
     "noWallpaperUsingBackgroundTint": "لا خلفية — يُستخدم تدرج الخلفية أعلاه",
     "notAValidThemeFile": "ليس ملف سمة BareChat صالحًا: {message}",
     "notJoined": "لم ينضم",
-    "notSupportedOnThisDevice": "غير مدعوم على هذا الجهاز",
     "notificationRuleCall": "مكالمة",
-    "notificationRuleCallDescription": "يُنبّه المستخدم بشأن المكالمات.",
-    "notificationRuleContainsDisplayName": "يحتوي الاسم المعروض",
-    "notificationRuleContainsDisplayNameDescription": "يُنبّه المستخدم عندما تحتوي رسالة على اسمه المعروض.",
-    "notificationRuleContainsUserName": "يحتوي اسم المستخدم",
-    "notificationRuleContainsUserNameDescription": "يُنبّه المستخدم عندما تحتوي رسالة على اسم مستخدمه.",
-    "notificationRuleEncryptedDescription": "يُنبّه المستخدم بشأن الرسائل في الغرف المشفّرة.",
-    "notificationRuleEncryptedRoomOneToOne": "غرفة مشفّرة فردية",
-    "notificationRuleEncryptedRoomOneToOneDescription": "يُنبّه المستخدم بشأن الرسائل في الغرف المشفّرة الفردية.",
-    "notificationRuleInviteForMe": "دعوة لي",
-    "notificationRuleInviteForMeDescription": "يُنبّه المستخدم عندما يُدعى إلى غرفة.",
-    "notificationRuleIsRoomMention": "إشارة إلى الغرفة",
-    "notificationRuleIsRoomMentionDescription": "يُنبّه المستخدم عند وجود إشارة إلى الغرفة.",
-    "notificationRuleIsUserMention": "إشارة إلى المستخدم",
-    "notificationRuleIsUserMentionDescription": "يُنبّه المستخدم عندما تتم الإشارة إليه مباشرة في رسالة.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "يُنبّه المستخدم بشأن أحداث ودجت Jitsi.",
-    "notificationRuleMaster": "كتم جميع الإشعارات",
-    "notificationRuleMasterDescription": "يتجاوز كل القواعد الأخرى ويعطّل جميع الإشعارات.",
-    "notificationRuleMemberEvent": "حدث عضوية",
-    "notificationRuleMemberEventDescription": "يكبت الإشعارات لأحداث العضوية.",
-    "notificationRuleMessage": "رسالة",
-    "notificationRuleMessageDescription": "يُنبّه المستخدم بشأن الرسائل العامة.",
-    "notificationRuleReaction": "تفاعل",
-    "notificationRuleReactionDescription": "يكبت الإشعارات للتفاعلات.",
-    "notificationRuleRoomOneToOne": "غرفة فردية",
-    "notificationRuleRoomOneToOneDescription": "يُنبّه المستخدم بشأن الرسائل في الغرف الفردية.",
-    "notificationRuleRoomServerAcl": "قائمة تحكم وصول خادم الغرفة",
-    "notificationRuleRoomServerAclDescription": "يكبت الإشعارات لقوائم تحكم وصول خادم الغرفة (ACL).",
-    "notificationRuleRoomnotif": "إشعار الغرفة",
-    "notificationRuleRoomnotifDescription": "يُنبّه المستخدم عندما تحتوي رسالة على '@room'.",
-    "notificationRuleServerAcl": "كبت أحداث ACL الخادم",
-    "notificationRuleServerAclDescription": "يكبت الإشعارات لأحداث ACL الخادم.",
-    "notificationRuleSuppressEdits": "كبت التعديلات",
-    "notificationRuleSuppressEditsDescription": "يكبت الإشعارات للرسائل المعدّلة.",
-    "notificationRuleSuppressNotices": "كبت الرسائل الآلية",
-    "notificationRuleSuppressNoticesDescription": "يكبت الإشعارات من العملاء الآليين مثل البوتات.",
-    "notificationRuleTombstone": "شاهدة القبر",
-    "notificationRuleTombstoneDescription": "يُنبّه المستخدم بشأن رسائل إلغاء تفعيل الغرفة.",
     "notificationSound": "صوت الإشعار",
     "notificationSoundChime": "رنين",
     "notificationSoundDefault": "افتراضي",
@@ -3680,8 +1659,6 @@
     "openFile": "فتح الملف",
     "openThisRoom": "فتح هذه الغرفة",
     "openThisSubSpace": "فتح هذه المساحة الفرعية",
-    "optionalMessage": "(اختياري) رسالة...",
-    "otherNotificationSettings": "إعدادات إشعارات أخرى",
     "owner": "مالك",
     "packColonName": "الحزمة: {name}",
     "packImportedSuccessfully": "استُوردت الحزمة بنجاح.",
@@ -3690,11 +1667,6 @@
     "packNameLabel": "اسم الحزمة",
     "packsHave1To20Stickers": "تحتوي الحزم على 1-20 ملصقًا.",
     "packsHaveUpTo20Stickers": "تحتوي الحزم على ما يصل إلى 20 ملصقًا.",
-    "passphraseLengthRequirement": "12 حرفًا على الأقل.",
-    "passphraseNumberRequirement": "تحتوي على رقم واحد على الأقل.",
-    "passphraseSpecialCharactersRequirement": "تحتوي على أحرف خاصة.",
-    "passphraseUpperAndLowerCaseRequirement": "تحتوي على أحرف كبيرة وصغيرة.",
-    "passphrasesMatch": "العبارتان السريتان متطابقتان",
     "pause": "إيقاف مؤقت",
     "personalizeHowBareChatLooks": "خصّص مظهر BareChat.",
     "personalizeYourLook": "خصّص مظهرك",
@@ -3702,19 +1674,12 @@
     "platformSettingsTooltip": "إعدادات المنصة",
     "play": "تشغيل",
     "playMediaAutomaticallyTooltip": "تشغيل الوسائط تلقائيًا",
-    "playSoundOnNotification": "تشغيل صوت عند الإشعار",
     "pleaseChooseImageForWallpaper": "يرجى اختيار ملف صورة للخلفية",
-    "pleaseEnter6Digits": "يرجى إدخال 6 أرقام لتفعيل قفل التطبيق.",
-    "pleaseWaitUntilInvited": "يرجى الانتظار الآن، حتى يدعوك أحد من الغرفة.",
-    "pollHasBeenEnded": "انتهى الاستطلاع",
-    "pollQuestion": "سؤال الاستطلاع",
-    "possibleByYou": "لم يكن هذا الإصدار ممكنًا إلا بفضل دعمك. يبقى BareChat مجانيًا ومفتوح المصدر ومدفوعًا بالكامل من المجتمع.",
     "postAction": "نشر",
     "powerLevel": "مستوى النفوذ",
     "previewImagesLoadFaster": "تُحمَّل صور المعاينة بشكل أسرع.",
     "previewLabel": "معاينة",
     "previewMessagesLookLike": "معاينة: هكذا ستبدو رسائلك.",
-    "publicKey": "المفتاح العام: {key}",
     "pushProvider": "مزوّد الدفع",
     "pushProviderExplanation": "اختيار مزوّد هنا يمنع BareChat من التبديل بصمت إلى مزوّد آخر لاحقًا.",
     "recentEmojiCleared": "مُسحت الرموز التعبيرية الأخيرة",
@@ -3722,48 +1687,34 @@
     "recentStickersPersist": "تستمر الملصقات الأخيرة عبر إعادة التشغيل.",
     "recentlyUsedCount": "المستخدمة مؤخرًا ({count})",
     "recentlyUsedStickersTooltip": "الملصقات المستخدمة مؤخرًا",
-    "recordAVideo": "تسجيل فيديو",
     "reduceAnimationsLabel": "تقليل الرسوم المتحركة",
     "reducedMotionHelpsSomeUsers": "تقليل الحركة يساعد بعض المستخدمين.",
     "reducedMotionTurnsOffAnimations": "تقليل الحركة يعطّل الرسوم المتحركة.",
     "reloadSpaceRoomsTooltip": "إعادة تحميل غرف المساحة",
-    "removeAdminRights": "إزالة صلاحيات المسؤول",
     "removeBackgroundsAction": "إزالة الخلفيات",
     "removeBackgroundsAutomaticallyTitle": "إزالة الخلفيات تلقائيًا؟",
     "removeBackgroundsExplanation": "اجعل الخلفيات الصلبة أو شبه الصلبة شفافة على الصور في هذه الحزمة. يعمل هذا بأفضل شكل مع الملصقات ذات الخلفية البسيطة — تُترك الخلفيات المزدحمة/الصور الفوتوغرافية والصور الشفافة بالفعل دون تغيير بدلًا من التخمين.",
     "removeFromHistory": "إزالة من السجل",
     "removeFromSpaceConfirmMessage": "لن تكون \"{name}\" جزءًا من هذه المساحة بعد الآن، لكنها ستبقى موجودة في كل الغرف.",
-    "removeFromSpaceDescription": "ستُزال الدردشة من المساحة لكن ستبقى في قائمة دردشاتك.",
     "removeFromSpaceQuestion": "إزالة من المساحة؟",
-    "removeModeratorRights": "إزالة صلاحيات الإشراف",
     "removeSavedStickerMessage": "يزيل هذا الملصق من ملصقاتك المحفوظة على هذا الجهاز.",
     "removeSavedStickerTitle": "إزالة الملصق المحفوظ؟",
-    "removeTag": "إزالة الوسم",
     "removeViewer": "إزالة المشاهد",
     "removeWallpaperLabel": "إزالة الخلفية",
     "removedFromSpace": "أُزيلت من المساحة",
-    "repeatPassphrase": "كرر العبارة السرية",
-    "replyInThread": "الرد في مجرى",
     "replyToStory": "الرد على القصة",
     "reportDesktopIssue": "الإبلاغ عن مشكلة في سطح المكتب",
     "reportIssueDescription": "صف المشكلة — لا حد لطولها",
     "requiresSpaceMembershipTooltip": "يتطلب عضوية في مساحة للانضمام",
     "reset": "إعادة تعيين",
     "resetAccentColorToDefaultSemantics": "إعادة تعيين اللون المميز إلى الافتراضي",
-    "resetAccount": "إعادة تعيين الحساب",
-    "resetAccountWarning": "عند إعادة تعيين حسابك ستفقد الوصول إلى رسائلك القديمة إلى الأبد. ستحتاج جميع أجهزتك الحالية للتحقق مجددًا. يرجى تنفيذ هذا الإجراء فقط عندما لا تملك أجهزة أخرى للتحقق من جلستك وفقدت مفتاح الاسترداد والعبارة السرية!",
     "resetChatBackgroundToDefault": "إعادة تعيين خلفية الدردشة إلى الافتراضي",
-    "resetCryptoIdentity": "إعادة تعيين هوية التشفير",
-    "resetPin": "إعادة تعيين الرمز",
     "resetRecoveryKey": "إعادة تعيين مفتاح الاسترداد",
     "resetThemeConfirmMessage": "إعادة تعيين جميع إعدادات السمة إلى الافتراضية؟",
     "resetThemeTitle": "إعادة تعيين السمة",
     "resetToDefaultAccentColorTooltip": "إعادة تعيين إلى اللون المميز الافتراضي",
     "resetToDefaultButton": "إعادة تعيين إلى الافتراضي",
     "restartToApplyChanges": "أعد تشغيل BareChat لتطبيق التغييرات",
-    "restoreBootstrapDevicesDescription": "يرجى اختيار أحد أجهزتك الأخرى، للتحقق من هذه الجلسة:",
-    "restoreBootstrapEmptyDevicesDescription": "يرجى إدخال عبارتك السرية أو مفتاح الاسترداد للتحقق من هذا الجهاز والوصول إلى نسخة رسائلك المشفّرة الاحتياطية.",
-    "restoreCryptoIdentity": "استعادة هوية التشفير",
     "resume": "استئناف",
     "retry": "إعادة المحاولة",
     "roomCreatedInSpace": "أُنشئت الغرفة \"{name}\" في هذه المساحة",
@@ -3818,7 +1769,6 @@
     "roomDirectoryTitleTooltip": "الغرف العامة الموجودة",
     "roomDirectoryUpdatedAt": "حُدّث {hour}:{minute}",
     "roomEmojiFallback": "رمز تعبيري للغرفة",
-    "roomNotificationSettings": "إعدادات إشعارات الغرفة",
     "roomSettingsAddATopic": "إضافة موضوع",
     "roomSettingsAddedToSpace": "أُضيفت إلى \"{name}\"",
     "roomSettingsAliasCopied": "نُسخ اللقب",
@@ -3834,8 +1784,6 @@
     "roomSettingsCanonicalAddress": "العنوان الأساسي",
     "roomSettingsChangeAvatar": "تغيير الصورة الرمزية",
     "roomSettingsChangeRoomAvatar": "تغيير صورة الغرفة",
-    "roomSettingsChangesApplyOnSave": "تُطبَّق تغييرات الاسم والموضوع عند الضغط على حفظ.",
-    "roomSettingsCharactersLeft": "الأحرف المتبقية",
     "roomSettingsClearAllMessages": "مسح كل الرسائل",
     "roomSettingsClearEntireRoomMessages": "مسح رسائل الغرفة بأكملها",
     "roomSettingsClearEntireRoomMessagesSubtitle": "يحرّر بشكل دائم كل رسالة يمكنك إزالتها، عبر السجل الكامل لهذه الغرفة، لكل عضو. لا يمكن التراجع عنه.",
@@ -3846,7 +1794,6 @@
     "roomSettingsClearRoomMessages": "مسح رسائل الغرفة",
     "roomSettingsClearingRoomMessages": "يمسح رسائل الغرفة",
     "roomSettingsCopyInviteLink": "نسخ رابط الدعوة",
-    "roomSettingsCopyTheRoomAlias": "نسخ لقب الغرفة",
     "roomSettingsCopyTheRoomName": "نسخ اسم الغرفة",
     "roomSettingsDefaultSound": "الصوت الافتراضي",
     "roomSettingsDetails": "التفاصيل",
@@ -3866,8 +1813,6 @@
     "roomSettingsFailedToForget": "فشل النسيان",
     "roomSettingsFailedToResetKeys": "فشلت إعادة تعيين المفاتيح",
     "roomSettingsFailedToSetAvatar": "فشل تعيين الصورة الرمزية",
-    "roomSettingsFailedToSetName": "فشل تعيين الاسم",
-    "roomSettingsFailedToSetTopic": "فشل تعيين الموضوع",
     "roomSettingsFailedToUpdate": "فشل التحديث",
     "roomSettingsFailedToUpdateServerAcl": "فشل تحديث ACL الخادم",
     "roomSettingsFilteredOfTotalMembers": "{filtered} من {total} عضو",
@@ -3876,7 +1821,6 @@
     "roomSettingsForgetRoomConfirm": "مغادرة هذه الغرفة وإزالتها من قائمتك؟ يمكنك إعادة الانضمام لاحقًا عبر دعوة أو رابط.",
     "roomSettingsForgetRoomConfirmEncrypted": "مغادرة هذه الغرفة وإزالتها من قائمتك؟ يمكنك إعادة الانضمام لاحقًا عبر دعوة أو رابط. هذه الغرفة مشفّرة — قد لا تكون الرسائل المنسية قابلة للاسترداد.",
     "roomSettingsForgetRoomRemovesFromList": "نسيان الغرفة يزيلها من قائمتك؛ يمكنك إعادة الانضمام لاحقًا.",
-    "roomSettingsGoodNameHelpsFind": "يساعد الاسم الجيد الناس على العثور على هذه الغرفة.",
     "roomSettingsInviteByUserId": "دعوة بمعرّف المستخدم",
     "roomSettingsInviteLinkCopied": "نُسخ رابط الدعوة",
     "roomSettingsInviteUsingMatrixId": "ادعُ باستخدام معرّف مستخدم Matrix، مثل @alice:example.org.",
@@ -3888,7 +1832,6 @@
     "roomSettingsMembersAreThePeople": "الأعضاء هم الأشخاص الموجودون في هذه الغرفة.",
     "roomSettingsMembersUnavailableMessage": "تعذّر تحميل قائمة الأعضاء. قد لا تزال هذه الغرفة تحتوي أعضاء — حاول مجددًا.",
     "roomSettingsMembersOpenList": "الأعضاء ({count}) — فتح قائمة الأعضاء",
-    "roomSettingsMembersSeeThisName": "يرى الأعضاء هذا الاسم في قائمة غرفهم.",
     "roomSettingsMembershipKnocked": "طَرق الباب",
     "roomSettingsMembershipLabel": "العضوية: {status}",
     "roomSettingsMembershipLeft": "غادر",
@@ -3897,10 +1840,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "الرسائل مشفّرة — وثّق الجلسات لـ {count} عضو.",
     "roomSettingsModerationToolsInMembersList": "أدوات الإشراف موجودة في قائمة الأعضاء.",
     "roomSettingsNameShownInRoomList": "الاسم الظاهر في قائمة غرفك",
-    "roomSettingsNamesShownInRoomList": "تظهر الأسماء في قائمة الغرف",
     "roomSettingsNoAvailableSpaces": "لا مساحات متاحة — أنشئ واحدة أولاً، أو أن هذه الغرفة موجودة بالفعل في كل مساحاتك.",
     "roomSettingsNoServersBlocked": "لا خوادم محظورة",
-    "roomSettingsNoTopicSetYet": "لا موضوع معيّن بعد — أضف واحدًا لوصف الغرفة.",
     "roomSettingsNotEncryptedAnyoneCanRead": "هذه الغرفة غير مشفّرة — يمكن لأي شخص قراءة الرسائل.",
     "roomSettingsNotificationSettingsStoredOnDevice": "تُخزَّن إعدادات الإشعارات على هذا الجهاز.",
     "roomSettingsNotificationsMuted": "الإشعارات مكتومة",
@@ -3913,25 +1854,18 @@
     "roomSettingsPermissionsInThisRoom": "الصلاحيات في هذه الغرفة",
     "roomSettingsPhotosAndVideosShared": "الصور والفيديوهات المشارَكة في هذه الغرفة",
     "roomSettingsRemovesCachedMessages": "يزيل الرسائل المخزّنة مؤقتًا لهذه الغرفة على هذا الجهاز",
-    "roomSettingsRenameToFindEasily": "أعد التسمية للعثور على الغرف بسهولة.",
     "roomSettingsResetEncryptionKeys": "إعادة تعيين مفاتيح التشفير",
     "roomSettingsResetEncryptionKeysConfirm": "تدوير مفاتيح تشفير هذه الغرفة؟ تبقى الرسائل القديمة قابلة للقراءة لكن الجديدة تستخدم مفاتيح جديدة.",
     "roomSettingsRolesControlWhatMembersCanDo": "تتحكم الأدوار فيما يمكن للأعضاء فعله.",
-    "roomSettingsRoomAddressOthersCanUse": "عنوان الغرفة الذي يمكن للآخرين استخدامه",
     "roomSettingsRoomIdLabel": "معرّف الغرفة: {roomId}",
     "roomSettingsRoomLabel": "الغرفة",
     "roomSettingsRoomName": "اسم الغرفة",
     "roomSettingsRoomNameLabel": "اسم الغرفة: {name}",
-    "roomSettingsRoomNameSaved": "حُفظ اسم الغرفة",
-    "roomSettingsRoomNameTooLong": "قد يرفض الخادم أسماء الغرف الأطول من 255 حرفًا.",
-    "roomSettingsSaveName": "حفظ الاسم",
-    "roomSettingsSaveTopic": "حفظ الموضوع",
     "roomSettingsSearchFindsByNameOrId": "يجد البحث الأعضاء بالاسم أو معرّف المستخدم.",
     "roomSettingsSearchMembers": "بحث عن أعضاء",
     "roomSettingsSearchMembersHint": "بحث عن أعضاء…",
     "roomSettingsServerAcl": "ACL الخادم",
     "roomSettingsServersBlockedCount": "{count, plural, =1{خادم واحد محظور} other{{count} خادم محظور}}",
-    "roomSettingsSetATopicToDescribe": "عيّن موضوعًا لوصف الغرفة",
     "roomSettingsShareLinkToInvite": "شارك هذا الرابط لدعوة أشخاص إلى هذه الغرفة.",
     "roomSettingsSilenceNotificationsForRoom": "كتم إشعارات هذه الغرفة",
     "roomSettingsTapAvatarToChange": "اضغط على الصورة الرمزية لتغييرها",
@@ -3940,9 +1874,6 @@
     "roomSettingsTipLongPressAvatar": "نصيحة: اضغط مطولًا على صورة رمزية لنسخ معرّف مستخدمها.",
     "roomSettingsTitle": "إعدادات الغرفة",
     "roomSettingsTopicLabel": "الموضوع",
-    "roomSettingsTopicSaved": "حُفظ الموضوع",
-    "roomSettingsTopicTooLong": "قد تُرفض المواضيع الأطول من 255 حرفًا.",
-    "roomSettingsTopicsHelpFind": "تساعد المواضيع الآخرين على العثور على الغرفة.",
     "roomSettingsTypeToConfirmPrefix": "اكتب ",
     "roomSettingsTypeToConfirmSuffix": " للتأكيد:",
     "roomSettingsUnblock": "إلغاء الحظر",
@@ -3957,18 +1888,13 @@
     "roomsInThisSpace": "الغرف في هذه المساحة",
     "rotate": "تدوير",
     "rotate90Degrees": "تدوير 90°",
-    "rotateLeft": "تدوير لليسار",
-    "rotateRight": "تدوير لليمين",
     "sampleMessage": "رسالة نموذجية",
     "save": "حفظ",
-    "saveAsFile": "حفظ كملف",
-    "saveChanges": "حفظ التغييرات",
     "saveCurrentThemeToFileTooltip": "احفظ سمتك الحالية في ملف",
     "saveCurrentThemeToJsonTooltip": "احفظ السمة الحالية في ملف .json",
     "savedCount": "محفوظة ({count})",
     "savedStickersTooltip": "الملصقات التي حفظتها لإعادة استخدام سريعة",
     "searchByEmojiOrName": "ابحث بالرمز التعبيري أو الاسم.",
-    "searchOrEnterHomeserverAddress": "ابحث أو أدخل عنوان الخادم المضيف",
     "searchStickersHint": "بحث عن ملصقات...",
     "sendAsIs": "إرسال كما هي",
     "sendEdited": "إرسال المعدّل",
@@ -3976,16 +1902,11 @@
     "sendSticker": "إرسال ملصق",
     "sendStickerNamed": "إرسال ملصق: {name}",
     "sending": "يرسل",
-    "sentVoiceMessage": "🎙️ {duration} - رسالة صوتية من {sender}",
     "setLowPriority": "تعيين أولوية منخفضة",
     "setPowerLevel": "تعيين مستوى النفوذ",
-    "setPowerLevelDescription": "تحدّد مستويات النفوذ ما يُسمح للعضو بفعله في هذه الغرفة، وعادة تتراوح بين 0 و100.",
-    "setUpCryptoIdentity": "إعداد هوية التشفير",
     "settingNotSet": "(غير معيّن)",
     "settingsSpecificToThisDevice": "إعدادات خاصة بهذا الجهاز.",
     "settingsStoredPerAccount": "تُخزَّن الإعدادات لكل حساب",
-    "shareKeysWith": "مشاركة المفاتيح مع...",
-    "shareKeysWithDescription": "ما الأجهزة التي ينبغي الوثوق بها لتتمكن من قراءة رسائلك في الدردشات المشفّرة؟",
     "sharePackTooltip": "مشاركة الحزمة",
     "sharePhotoOrVideoToStory": "شارك صورة أو فيديو في قصتك.",
     "shareTargetFailedToShare": "فشلت المشاركة: {error}",
@@ -4003,15 +1924,9 @@
     "showLinkPreviewsDescription": "إظهار معاينات غنية للروابط في الرسائل",
     "showMore": "إظهار المزيد",
     "showOrHideVideoPlaybackControls": "إظهار أو إخفاء عناصر التحكم في تشغيل الفيديو",
-    "showThumbnailsInTimeline": "إظهار صور مصغّرة للصور والفيديوهات",
     "showingMostRecent24": "يعرض أحدث 24",
     "signIn": "تسجيل الدخول",
-    "signInGreeting": "لديك حساب بالفعل في Matrix؟ أهلًا بعودتك! اختر خادمك المضيف وسجّل الدخول.",
-    "signUpGreeting": "BareChat لامركزي! اختر خادمًا تريد إنشاء حسابك عليه ولننطلق!",
-    "signedDevice": "جهاز موقَّع",
     "skipAll": "تخطي الكل",
-    "skipChatBackup": "تخطي النسخ الاحتياطي للدردشة",
-    "skipChatBackupWarning": "هل أنت متأكد؟ دون تفعيل النسخ الاحتياطي للدردشة قد تفقد الوصول إلى رسائلك إذا غيّرت جهازك.",
     "smallerLargerLabel": "أصغر — أكبر",
     "someChangesRequireRestart": "بعض التغييرات تتطلب إعادة تشغيل التطبيق",
     "sound": "الصوت",
@@ -4019,16 +1934,11 @@
     "spaceContents": "محتويات المساحة",
     "spaceContentsCount": "محتويات المساحة ({joined}/{total} غرفة)",
     "spaceIsEmpty": "هذه المساحة فارغة",
-    "spaceMemberOf": "عضو في مساحة {spaces}",
-    "spaceMemberOfCanKnock": "عضو مساحة {spaces} يمكنه طرق الباب",
-    "startPoll": "بدء الاستطلاع",
     "stateOff": "متوقف",
     "stateOn": "مفعّل",
     "stickerCountLabel": "{count} ملصق",
     "stickerLabel": "ملصق",
     "stickerLabelNamed": "ملصق: {name}",
-    "stickerPackName": "اسم حزمة الملصقات",
-    "stickerPackNameAlreadyExists": "اسم حزمة الملصقات موجود بالفعل",
     "stickerPacksLabel": "حزم الملصقات",
     "stickerPacksStoredLocally": "تُخزَّن حزم الملصقات محليًا.",
     "stickerSent": "أُرسل الملصق",
@@ -4040,21 +1950,15 @@
     "stickersTitleCount": "الملصقات ({count})",
     "stopViewerFromSeeingStory": "منع {name} من رؤية قصتك؟ يُلغي هذا وصوله فورًا.",
     "storage": "التخزين",
-    "storeRecoveryKeyDescription": "يرجى تدوين مفتاح الاسترداد الخاص بك لتتمكن من استعادة رسائلك المشفّرة وهويتك التشفيرية عليه.",
     "storiesAreTurnedOff": "القصص متوقفة",
     "storyPosted": "نُشرت القصة",
     "storyVisibilityExplanation": "فقط الأشخاص الذين تضيفهم صراحة هنا يمكنهم رؤية قصتك. لا يُقترح أحد تلقائيًا.",
     "subSpaceCreated": "أُنشئت المساحة الفرعية \"{name}\"",
     "suggestedByAdminTooltip": "مقترحة من مسؤول المساحة",
     "support": "الدعم",
-    "supportFluffyChat": "ادعم BareChat",
     "swipeUpToSend": "اسحب لأعلى للإرسال",
-    "synchronizingPleaseWaitCounter": " يزامن… ({percentage}%)",
     "systemFollowsOSExplanation": "يتبع النظام إعداد نظام التشغيل الخاص بك؛ تُطبَّق التغييرات فورًا عبر كل الصفحات.",
-    "tagName": "اسم الوسم",
-    "takeAPhoto": "التقاط صورة",
     "takePhoto": "التقاط صورة",
-    "theProcessWasCanceled": "أُلغيت العملية.",
     "themeExportedTo": "صُدّرت السمة إلى {path}",
     "themeFileLabel": "ملف السمة",
     "themeImported": "استُوردت السمة",
@@ -4075,26 +1979,15 @@
     "tighterSpacingTooltip": "تباعد أضيق في الدردشة وقائمة الغرف",
     "today": "اليوم",
     "turnOffMotionEffectsTooltip": "إيقاف تأثيرات الحركة",
-    "unableToRegisterDeviceForFirebase": "تعذّر تسجيل الجهاز لخدمة Firebase للرسائل السحابية.",
     "undo": "تراجع",
-    "unencryptedMessage": "رسالة غير مشفّرة",
-    "unifiedPushDistributors": "موزّعو Unified Push:",
     "unifiedPushProvider": "مزوّد UnifiedPush",
-    "unknownPushRule": "قاعدة دفع غير معروفة '{rule}'",
     "unlock": "فتح القفل",
-    "unlockWithBiometrics": "فتح القفل بالمصادقة البيومترية",
     "unreadCountLabel": "{count} غير مقروء",
     "unreadMessagesInSpaceTooltip": "رسائل غير مقروءة في هذه المساحة (بما فيها الغرف الفرعية)",
-    "unsetLowPriority": "إلغاء الأولوية المنخفضة",
-    "unsignedDevice": "جهاز غير موقَّع",
     "unsuggestTooltip": "إلغاء الاقتراح",
     "uploading": "يرفع",
-    "useAppLock": "استخدام قفل التطبيق",
-    "useAsEmoji": "استخدام كرمز تعبيري",
-    "useAsSticker": "استخدام كملصق",
     "useDarkThemeTooltip": "استخدام السمة الداكنة",
     "useLightColorsTooltip": "استخدام الألوان الفاتحة",
-    "userSettingsAccountIdTooltip": "معرّف حسابك",
     "userSettingsAddCustomField": "إضافة حقل مخصص",
     "userSettingsAddOrSwitchAccounts": "إضافة أو تبديل الحسابات",
     "userSettingsAppLockDisabledButPinError": "عُطّل قفل التطبيق، لكن تعذّر مسح الرمز القديم: {error}",
@@ -4116,9 +2009,7 @@
     "userSettingsDeletingAccountPermanent": "حذف حسابك دائم — يزيلك تمامًا من الخادم المضيف، خلافًا لتسجيل الخروج.",
     "userSettingsDisable": "تعطيل",
     "userSettingsDisableAppLockConfirm": "سيُزال رمزك. يمكنك إعداد قفل التطبيق مجددًا في أي وقت.",
-    "userSettingsDisplayNameIsPublic": "الاسم المعروض عام.",
     "userSettingsDisplayNameLabel": "الاسم المعروض",
-    "userSettingsDisplayNamePublicInRooms": "اسمك المعروض عام في الغرف.",
     "userSettingsDisplayNameShownToMembers": "يظهر اسمك المعروض لأعضاء الغرفة بجانب رسائلك.",
     "userSettingsDisplayNameTooLong": "قد تختصر الخوادم الأسماء المعروضة الأطول من 30 حرفًا.",
     "userSettingsDisplayNameUpdated": "حُدّث الاسم المعروض",
@@ -4142,7 +2033,6 @@
     "userSettingsLogoutConfirm": "تسجيل الخروج من {account}؟\nيمكنك تسجيل الدخول مجددًا بكلمة مرورك.",
     "userSettingsManageAccountsSessions": "إدارة حساباتك وجلساتك.",
     "userSettingsNewPasswordsDontMatch": "كلمتا المرور الجديدتان غير متطابقتين",
-    "userSettingsOthersSeeThisName": "يرى الآخرون هذا الاسم في الغرف.",
     "userSettingsPassphrasesDoNotMatch": "العبارتان السريتان غير متطابقتين",
     "userSettingsPasswordAndAppLockTooltip": "كلمة المرور وقفل التطبيق",
     "userSettingsPasswordChanged": "تُغيّرت كلمة المرور",
@@ -4176,7 +2066,6 @@
     "userSettingsSyncStatusConnecting": "يتصل",
     "userSettingsSyncStatusLabel": "حالة المزامنة: {status}",
     "userSettingsSyncStatusNoBackend": "غير متاحة — يفتقد التطبيق نواته الأصلية",
-    "userSettingsSyncStatusOffline": "غير متصل",
     "userSettingsSyncStatusReady": "جاهز",
     "userSettingsSyncStatusTooltip": "حالة اتصال مزامنتك",
     "userSettingsTapAvatarToChange": "اضغط على الصورة الرمزية لتغييرها — تظهر بجانب رسائلك وفي قوائم أعضاء الغرفة، بحد أقصى 96×96 بكسل.",
@@ -4190,13 +2079,9 @@
     "userSettingsYourDisplayNameHint": "اسمك المعروض",
     "userSettingsYourProfilePicture": "صورة ملفك الشخصي",
     "userSettingsYourPublicProfile": "ملفك الشخصي العام",
-    "userSpecificNotificationSettings": "إعدادات إشعارات خاصة بالمستخدم",
     "usingProviderForPush": "يستخدم {provider} للإشعارات الفورية",
-    "verifiedDevicesOnly": "الأجهزة الموثّقة فقط",
     "versionWithNumber": "الإصدار: {version}",
     "videoReadyToPost": "الفيديو جاهز للنشر",
-    "waitingForKeys": "بانتظار المفاتيح... يرجى إبقاء الجهاز الآخر نشطًا.",
-    "waitingForServer": "بانتظار الخادم...",
     "wallpaperAppliesImmediately": "تُطبَّق الخلفية فورًا وتبقى معيّنة عبر عمليات إعادة التشغيل.",
     "whatsNewDismissTooltip": "إغلاق ما الجديد",
     "whatsNewFeatureCount": "{count, plural, =1{ميزة جديدة واحدة} other{{count} ميزة جديدة}}",
@@ -4205,11 +2090,8 @@
     "windowTheme": "سمة النافذة",
     "windowThemeDescription": "اتباع ألوان شريط العنوان في النظام",
     "yesterday": "أمس",
-    "youAreReadyToStart": "أنت جاهز للبدء!",
-    "youHaveKnocked": "لقد طرقت الباب",
     "chatViewWaitingToSend": "بانتظار الإرسال…",
     "chatViewWaitingToSendTooltip": "بانتظار اتصال — سيُرسل تلقائيًا",
-    "chatViewYourMessageTooltip": "هذه رسالتك.",
     "chatViewSenderIdCopiedMessage": "نُسخ معرّف المرسل",
     "chatViewRedactedTag": "(مُحرَّرة)",
     "chatViewForwardedTooltip": "أُعيد توجيه هذه الرسالة",
@@ -4225,8 +2107,6 @@
     "chatViewLiveLocationBadge": "موقع مباشر",
     "chatViewSearchMatchTooltip": "تطابق بحث",
     "chatViewCopyPlainTextTooltip": "نسخ النص العادي",
-    "chatViewReactionsChipsHintTooltip": "اضغط على شريحة للتبديل · اضغط مرتين على الفقاعة للتفاعل",
-    "chatViewReactionsListLabel": "التفاعلات",
     "chatViewTapReactionToToggleHint": "اضغط على تفاعل للتبديل",
     "chatViewDoubleTapToReactHint": "اضغط مرتين للتفاعل",
     "chatViewEncryptedTooltip": "هذه الرسالة مشفّرة من طرف إلى طرف",
@@ -4236,13 +2116,10 @@
     "chatViewSelectedLabel": "محدَّدة",
     "chatViewCopyMessageIdAction": "نسخ معرّف الرسالة",
     "chatViewMessageIdCopiedMessage": "نُسخ معرّف الرسالة",
-    "chatViewCopyPermalinkTooltip": "نسخ الرابط الدائم",
     "chatViewEditedTag": "مُعدَّلة",
     "chatViewSendStatusTooltip": "حالة الإرسال",
     "chatViewSendingMessageTooltip": "يرسل هذه الرسالة...",
     "chatViewSendingLabel": "يرسل...",
-    "chatViewSentDeliveredTooltip": "أُرسلت وسُلّمت",
-    "chatViewDeliveredLabel": "سُلّمت",
     "chatViewSwipeToHideHint": "اسحب للإخفاء",
     "chatViewTapToRetrySendingTooltip": "اضغط لإعادة محاولة الإرسال",
     "chatViewTapToSelectTextTooltip": "اضغط لتحديد النص",
@@ -4348,7 +2225,6 @@
     "chatViewOpenImageTooltip": "فتح الصورة",
     "chatViewQuotedMediaTooltip": "وسائط مقتبسة",
     "chatViewOriginalMessageTooltip": "الرسالة الأصلية",
-    "chatViewQuotedTextCopiedMessage": "نُسخ النص المقتبس",
     "chatViewReadByLabel": "قرأها",
     "chatViewNoReadReceiptsLabel": "لم يقرأ أحد هذه الرسالة بعد.",
     "chatViewDeliveredExplanationNote": "لا تملك Matrix حالة \"تم التسليم\" منفصلة بخلاف قبول الخادم المضيف للرسالة (أُرسلت، أعلاه) — تُعرض هنا فقط إيصالات القراءة العامة.",
@@ -4379,7 +2255,6 @@
     "chatViewHidePreviewLabel": "إخفاء المعاينة",
     "chatViewReactPickerTooltip": "يفتح منتقي التفاعلات — اختر رمزًا تعبيريًا لإضافة أو إزالة تفاعل",
     "chatViewCopyReplyTooltip": "ينسخ هذه الرسالة كرد مقتبس — الصقه في المحرر للرد",
-    "chatListRefreshTooltip": "تحديث",
     "chatListMarkAllReadTooltip": "وضع علامة مقروء على الكل",
     "chatListSwitchAccountTooltip": "تبديل الحساب",
     "chatListInvitesTooltip": "الدعوات",
@@ -4387,13 +2262,9 @@
     "chatInputEmojiStickersTooltip": "الرموز التعبيرية والملصقات",
     "chatInputStickersTooltip": "الملصقات",
     "chatInputAttachFileTooltip": "إرفاق ملف",
-    "chatInputRecordingReleaseTooltip": "تسجيل — حرّر للإرسال",
-    "chatInputHoldRecordTooltip": "اضغط مطولًا لتسجيل رسالة صوتية",
     "chatInputRecordVoiceTooltip": "تسجيل رسالة صوتية",
     "chatInputPasteImageTooltip": "لصق صورة من الحافظة",
     "chatViewCopyFilenameTooltip": "نسخ اسم الملف",
-    "chatViewCopyMessageLinkTooltip2": "نسخ رابط لهذه الرسالة",
-    "chatViewCopyQuotedTextTooltip": "نسخ النص المقتبس",
     "settingLabelAllowErase": "السماح بالمسح / بدون سجل",
     "chatViewTickSentLabel": "تم الإرسال",
     "chatViewTickDeliveredLabel": "تم التسليم للطرف الآخر",
@@ -4401,7 +2272,6 @@
     "chatViewDeletedBySenderLabel": "حذف المرسل هذه الرسالة من جهته",
     "chatViewEditHistoryTitle": "سجل التعديلات",
     "chatViewEditHistoryOriginal": "الأصلية",
-    "chatViewEditHistoryTooltip": "عرض الإصدارات السابقة من هذه الرسالة",
     "removeMetadata": "إزالة البيانات الوصفية",
     "mediaArchive": "أرشيف الوسائط",
     "mediaArchiveSize": "{size} من الوسائط المرسلة والمستلمة محفوظة بشكل دائم على هذا الجهاز",

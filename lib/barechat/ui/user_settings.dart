@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -401,8 +402,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
     final l10n = L10n.of(context);
     final am = AccountManager();
     if (am.accounts.length < 2) return;
-    final index = await showModalBottomSheet<int>(
-      context: context,
+    final index = await showAdaptiveSheet<int>(
+      context,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1138,229 +1139,111 @@ class BCUserSettingsState extends State<BCUserSettings> {
       // spinner in the profile section instead.
       body: _error != null
           ? Center(child: Text(l10n.errorWithMessage(_error!)))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              // Один стиль на всю страницу: подпись над содержимым,
-              // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
-              // _fullWidth ниже — иначе выравнивание приходит из дефолта
-              // ScrollView (по центру), и одни и те же секции выглядят
-              // прижатыми влево, а другие — по центру.
-              children: [
-                if (_loading)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+          : Center(
+              // A wide window must not stretch the buttons across it.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  // Один стиль на всю страницу: подпись над содержимым,
+                  // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
+                  // _fullWidth ниже — иначе выравнивание приходит из дефолта
+                  // ScrollView (по центру), и одни и те же секции выглядят
+                  // прижатыми влево, а другие — по центру.
+                  children: [
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                Text(
-                  l10n.userSettingsYourPublicProfile,
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsYourProfilePicture,
-                    child: Text(
-                      l10n.userSettingsAvatarLabel,
+                    Text(
+                      l10n.userSettingsYourPublicProfile,
                       style: TextStyle(
-                        fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // REQ-THEME-019: was a bare GestureDetector — reachable
-                // by mouse/touch only, invisible to keyboard focus
-                // traversal despite being the only way to change the
-                // avatar. Same fix as theme_settings.dart's swatches:
-                // Material + InkWell is focusable and Enter/Space-
-                // activatable by default, keeping the exact same
-                // visuals (Semantics > Tooltip > Material > InkWell,
-                // same nesting order).
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Semantics(
-                    button: true,
-                    label: l10n.changeYourAvatar,
-                    child: Tooltip(
-                      message: l10n.changeYourAvatar,
-                      child: Material(
-                        type: MaterialType.circle,
-                        color: Colors.transparent,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: _pickAvatar,
-                          child: Stack(
-                            children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: theme.colorScheme.primary,
-                                    width: 2,
-                                  ),
-                                ),
-                                padding: const EdgeInsets.all(2),
-                                child: BCAvatar(
-                                  radius: 48,
-                                  avatarUrl: _avatarUrl,
-                                  // Заглушка «?» появлялась, когда имя
-                                  // с сервера ещё не пришло (или не
-                                  // пришло вовсе): BCAvatar рисует
-                                  // первую букву `name`, а при null это
-                                  // «?». Берём локальную часть MXID — он
-                                  // есть всегда, и инициал получается
-                                  // настоящий, а не вопросительный знак.
-                                  name: _avatarInitialSource,
-                                ),
-                              ),
-                              Positioned(
-                                bottom: 0,
-                                right: 0,
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.camera_alt,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Tooltip(
+                        message: l10n.userSettingsYourProfilePicture,
+                        child: Text(
+                          l10n.userSettingsAvatarLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l10n.userSettingsTapAvatarToChange,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                if (_uploading) ...[
-                  const SizedBox(height: 8),
-                  const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 2),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l10n.userSettingsProfileInfoVisible,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                if (_avatarUrl != null) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: TextButton.icon(
-                        onPressed: _removeAvatar,
-                        icon: const Icon(Icons.remove_circle_outline),
-                        label: Text(l10n.userSettingsRemoveAvatar),
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                // REQ-THEME-019: same bare-GestureDetector bug as the
-                // avatar above. The visible user-ID Text/copy Icon are
-                // wrapped in ExcludeSemantics: without it, Text's own
-                // default semantics label would merge into this outer
-                // Semantics node (Flutter merges unless a descendant is
-                // its own boundary), turning the clean "Copy user ID:
-                // $userId" a screen reader announces into a duplicated
-                // "Copy user ID: $userId\n$userId" (same fix applied to
-                // image_filter_editor.dart's filter-preset chips).
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Semantics(
-                    button: true,
-                    label: l10n.userSettingsCopyUserIdSemantics(
-                      _backend.userId ?? '',
-                    ),
-                    child: Tooltip(
-                      message: l10n.memberListCopyUserId,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            await Clipboard.setData(
-                              ClipboardData(text: _backend.userId ?? ''),
-                            );
-                            if (!mounted) return;
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(l10n.memberListUserIdCopied),
-                              ),
-                            );
-                          },
-                          child: ExcludeSemantics(
-                            // Tap-target gate: this row rendered 1232.0x28.5
-                            // where Material requires 48x48 — the same shape
-                            // as chat_view.dart's room-name/topic header
-                            // targets, fixed there with an identical
-                            // ConstrainedBox minimum.
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                    const SizedBox(height: 4),
+                    // REQ-THEME-019: was a bare GestureDetector — reachable
+                    // by mouse/touch only, invisible to keyboard focus
+                    // traversal despite being the only way to change the
+                    // avatar. Same fix as theme_settings.dart's swatches:
+                    // Material + InkWell is focusable and Enter/Space-
+                    // activatable by default, keeping the exact same
+                    // visuals (Semantics > Tooltip > Material > InkWell,
+                    // same nesting order).
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Semantics(
+                        button: true,
+                        label: l10n.changeYourAvatar,
+                        child: Tooltip(
+                          message: l10n.changeYourAvatar,
+                          child: Material(
+                            type: MaterialType.circle,
+                            color: Colors.transparent,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _pickAvatar,
+                              child: Stack(
                                 children: [
-                                  Text(
-                                    _backend.userId ?? '',
-                                    style: TextStyle(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontSize: 13,
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: theme.colorScheme.primary,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.all(2),
+                                    child: BCAvatar(
+                                      radius: 48,
+                                      avatarUrl: _avatarUrl,
+                                      // Заглушка «?» появлялась, когда имя
+                                      // с сервера ещё не пришло (или не
+                                      // пришло вовсе): BCAvatar рисует
+                                      // первую букву `name`, а при null это
+                                      // «?». Берём локальную часть MXID — он
+                                      // есть всегда, и инициал получается
+                                      // настоящий, а не вопросительный знак.
+                                      name: _avatarInitialSource,
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.copy,
-                                    size: 14,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                  Positioned(
+                                    bottom: 0,
+                                    right: 0,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.camera_alt,
+                                        size: 18,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1369,770 +1252,910 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // The session facts (caption, server, sync status, sync
-                // policy) are one status panel; as separate siblings they
-                // were four stops and read as four lines of restating copy.
-                // One merged node reads them in order and stops once.
-                MergeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.userSettingsTapAvatarToChange,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    if (_uploading) ...[
+                      const SizedBox(height: 8),
+                      const Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 2),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.userSettingsProfileInfoVisible,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    if (_avatarUrl != null) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: TextButton.icon(
+                            onPressed: _removeAvatar,
+                            icon: const Icon(Icons.remove_circle_outline),
+                            label: Text(l10n.userSettingsRemoveAvatar),
+                            style: TextButton.styleFrom(
+                              foregroundColor: theme.colorScheme.error,
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    // REQ-THEME-019: same bare-GestureDetector bug as the
+                    // avatar above. The visible user-ID Text/copy Icon are
+                    // wrapped in ExcludeSemantics: without it, Text's own
+                    // default semantics label would merge into this outer
+                    // Semantics node (Flutter merges unless a descendant is
+                    // its own boundary), turning the clean "Copy user ID:
+                    // $userId" a screen reader announces into a duplicated
+                    // "Copy user ID: $userId\n$userId" (same fix applied to
+                    // image_filter_editor.dart's filter-preset chips).
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Semantics(
+                        button: true,
+                        label: l10n.userSettingsCopyUserIdSemantics(
+                          _backend.userId ?? '',
+                        ),
+                        child: Tooltip(
+                          message: l10n.memberListCopyUserId,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                await Clipboard.setData(
+                                  ClipboardData(text: _backend.userId ?? ''),
+                                );
+                                if (!mounted) return;
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(l10n.memberListUserIdCopied),
+                                  ),
+                                );
+                              },
+                              child: ExcludeSemantics(
+                                // Tap-target gate: this row rendered 1232.0x28.5
+                                // where Material requires 48x48 — the same shape
+                                // as chat_view.dart's room-name/topic header
+                                // targets, fixed there with an identical
+                                // ConstrainedBox minimum.
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _backend.userId ?? '',
+                                        style: TextStyle(
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.copy,
+                                        size: 14,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // The session facts (caption, server, sync status, sync
+                    // policy) are one status panel; as separate siblings they
+                    // were four stops and read as four lines of restating copy.
+                    // One merged node reads them in order and stops once.
+                    MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Tooltip(
+                              message: l10n.userSettingsSessionTooltip,
+                              child: Text(
+                                l10n.userSettingsSessionLabel,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Tooltip(
+                              message: l10n.userSettingsHomeserverTooltip,
+                              child: Text(
+                                l10n.userSettingsServerLabel(
+                                  _backend.homeserver ??
+                                      l10n.userSettingsUnknown,
+                                ),
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Tooltip(
+                              message: l10n.userSettingsBackendConnectedTooltip,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Tooltip(
+                                    message: l10n.userSettingsSyncStatusTooltip,
+                                    child: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: syncStatus == 'ready'
+                                            ? theme.colorScheme.primary
+                                            : theme.colorScheme.error,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  // Flexible: the "unavailable — the app is missing its
+                                  // native core" wording is ~760px wide at 12pt, so on a
+                                  // phone-width window the unbounded Text overflowed the
+                                  // Row and the end of the sentence was cut off.
+                                  Flexible(
+                                    child: Text(
+                                      l10n.userSettingsSyncStatusLabel(
+                                        syncStatusLabel,
+                                      ),
+                                      style: TextStyle(
+                                        color: syncStatus == 'ready'
+                                            ? theme.colorScheme.onSurfaceVariant
+                                            : theme.colorScheme.error,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // MXID больше не дублируется: строки «Вы вошли как …»
+                          // под копируемым идентификатором убраны — одно и то же
+                          // дважды подряд, и копируемая строка выше уже несёт
+                          // подпись-тултип этого поля.
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              l10n.userSettingsSyncAutomaticExplanation,
+                              style: TextStyle(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        l10n.userSettingsDisplayNameWhatOthersSee,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    // Tooltip с тем же смыслом, что заголовок секции выше,
+                    // убран: два объяснения одного и того же на расстоянии
+                    // одного поля — на экране это читалось как пять строк
+                    // об одном. Имя поля несёт hintText (оно нужно полю и
+                    // для скринридера), заголовок остаётся подписью секции.
+                    TextField(
+                      controller: _nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: l10n.userSettingsDisplayNameLabel,
+                        hintText: l10n.userSettingsYourDisplayNameHint,
+                        border: const OutlineInputBorder(),
+                        // REQ-MISC-030: field-level indication that the
+                        // fetch failed, distinguishable from the field
+                        // genuinely being empty. Deliberately on this
+                        // field only, not a page-level banner -- that
+                        // would reintroduce the whole-page-error problem
+                        // REQ-MISC-028 fixed. The save action is left
+                        // enabled rather than disabled: saving is already
+                        // guarded against writing a blank name
+                        // (_saveDisplayName returns early on an empty
+                        // trimmed value), so the real risk is the user
+                        // mistaking "could not load" for "no name set" and
+                        // typing a replacement without knowing the
+                        // existing server-side name wasn't shown -- which
+                        // this warning addresses directly.
+                        error: _displayNameFetchFailed
+                            // `error:` (a widget), not `errorText:` (a
+                            // string). InputDecorator draws a string with
+                            // `overflow: TextOverflow.ellipsis` on ONE line
+                            // whatever the width — measured on Flutter
+                            // 3.44.8: at 1280px this sentence lays out as a
+                            // single 1248px line with the tail cut off,
+                            // which is exactly the finding this sentence
+                            // came from. A plain Text wraps.
+                            ? Text(
+                                _displayNameFetchTimedOut
+                                    ? l10n.userSettingsDisplayNameFetchTimedOut
+                                    : l10n.userSettingsDisplayNameFetchFailed,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.error,
+                                ),
+                              )
+                            : null,
+                        prefixIcon: _displayNameFetchFailed
+                            ? Icon(
+                                Icons.error_outline,
+                                color: theme.colorScheme.error,
+                              )
+                            : null,
+                      ),
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _saveDisplayName(),
+                    ),
+                    if (_nameCtrl.text.length > 30)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Tooltip(
-                          message: l10n.userSettingsSessionTooltip,
-                          child: Text(
-                            l10n.userSettingsSessionLabel,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Tooltip(
-                          message: l10n.userSettingsHomeserverTooltip,
-                          child: Text(
-                            l10n.userSettingsServerLabel(
-                              _backend.homeserver ?? l10n.userSettingsUnknown,
-                            ),
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Tooltip(
-                          message: l10n.userSettingsBackendConnectedTooltip,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Tooltip(
-                                message: l10n.userSettingsSyncStatusTooltip,
-                                child: Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: syncStatus == 'ready'
-                                        ? theme.colorScheme.primary
-                                        : theme.colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              // Flexible: the "unavailable — the app is missing its
-                              // native core" wording is ~760px wide at 12pt, so on a
-                              // phone-width window the unbounded Text overflowed the
-                              // Row and the end of the sentence was cut off.
-                              Flexible(
-                                child: Text(
-                                  l10n.userSettingsSyncStatusLabel(
-                                    syncStatusLabel,
-                                  ),
-                                  style: TextStyle(
-                                    color: syncStatus == 'ready'
-                                        ? theme.colorScheme.onSurfaceVariant
-                                        : theme.colorScheme.error,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      // MXID больше не дублируется: строки «Вы вошли как …»
-                      // под копируемым идентификатором убраны — одно и то же
-                      // дважды подряд, и копируемая строка выше уже несёт
-                      // подпись-тултип этого поля.
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          l10n.userSettingsSyncAutomaticExplanation,
+                          l10n.userSettingsDisplayNameTooLong,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    l10n.userSettingsDisplayNameWhatOthersSee,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                // Tooltip с тем же смыслом, что заголовок секции выше,
-                // убран: два объяснения одного и того же на расстоянии
-                // одного поля — на экране это читалось как пять строк
-                // об одном. Имя поля несёт hintText (оно нужно полю и
-                // для скринридера), заголовок остаётся подписью секции.
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: InputDecoration(
-                    labelText: l10n.userSettingsDisplayNameLabel,
-                    hintText: l10n.userSettingsYourDisplayNameHint,
-                    border: const OutlineInputBorder(),
-                    // REQ-MISC-030: field-level indication that the
-                    // fetch failed, distinguishable from the field
-                    // genuinely being empty. Deliberately on this
-                    // field only, not a page-level banner -- that
-                    // would reintroduce the whole-page-error problem
-                    // REQ-MISC-028 fixed. The save action is left
-                    // enabled rather than disabled: saving is already
-                    // guarded against writing a blank name
-                    // (_saveDisplayName returns early on an empty
-                    // trimmed value), so the real risk is the user
-                    // mistaking "could not load" for "no name set" and
-                    // typing a replacement without knowing the
-                    // existing server-side name wasn't shown -- which
-                    // this warning addresses directly.
-                    error: _displayNameFetchFailed
-                        // `error:` (a widget), not `errorText:` (a
-                        // string). InputDecorator draws a string with
-                        // `overflow: TextOverflow.ellipsis` on ONE line
-                        // whatever the width — measured on Flutter
-                        // 3.44.8: at 1280px this sentence lays out as a
-                        // single 1248px line with the tail cut off,
-                        // which is exactly the finding this sentence
-                        // came from. A plain Text wraps.
-                        ? Text(
-                            _displayNameFetchTimedOut
-                                ? l10n.userSettingsDisplayNameFetchTimedOut
-                                : l10n.userSettingsDisplayNameFetchFailed,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
-                          )
-                        : null,
-                    prefixIcon: _displayNameFetchFailed
-                        ? Icon(
-                            Icons.error_outline,
-                            color: theme.colorScheme.error,
-                          )
-                        : null,
-                  ),
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _saveDisplayName(),
-                ),
-                if (_nameCtrl.text.length > 30)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      l10n.userSettingsDisplayNameTooLong,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                // REQ-MISC-030: this hint asserts the user genuinely has
-                // no display name set, which is not known when the fetch
-                // itself failed -- the errorText above already covers
-                // that case, so this must not also fire and contradict it.
-                if (_displayName == null && !_displayNameFetchFailed)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Text(
-                      l10n.userSettingsSetADisplayName,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                // Где именно имя видно — вторая из двух оставленных
-                // строк. Это не дубль заголовка: заголовок говорит, ЧТО
-                // такое имя, эта — ГДЕ оно появляется (рядом с
-                // сообщениями). Строка запинена тестом
-                // user_settings_name_explanations_test, и снимать её было
-                // бы ровно тем «косметическим» движением, которого этот
-                // тест и сторожит.
-                const SizedBox(height: 2),
-                Text(
-                  l10n.userSettingsDisplayNameShownToMembers,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${_nameCtrl.text.length}/100',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: FilledButton.tonal(
-                      onPressed: _saving ? null : _saveDisplayName,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 0,
+                    // REQ-MISC-030: this hint asserts the user genuinely has
+                    // no display name set, which is not known when the fetch
+                    // itself failed -- the errorText above already covers
+                    // that case, so this must not also fire and contradict it.
+                    if (_displayName == null && !_displayNameFetchFailed)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          l10n.userSettingsSetADisplayName,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
-                      child: _saving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(l10n.save),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsExtraFieldsTooltip,
-                    child: Text(
-                      l10n.userSettingsCustomProfileFields,
+                    // Где именно имя видно — вторая из двух оставленных
+                    // строк. Это не дубль заголовка: заголовок говорит, ЧТО
+                    // такое имя, эта — ГДЕ оно появляется (рядом с
+                    // сообщениями). Строка запинена тестом
+                    // user_settings_name_explanations_test, и снимать её было
+                    // бы ровно тем «косметическим» движением, которого этот
+                    // тест и сторожит.
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.userSettingsDisplayNameShownToMembers,
                       style: TextStyle(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                ),
-                if (_fieldsLoading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: LinearProgressIndicator(),
-                  )
-                else if (_fieldsUnsupported)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      l10n.userSettingsHomeserverNoExtendedFields,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else ...[
-                  for (final field in _customFields)
-                    Card(
-                      child: ListTile(
-                        dense: true,
-                        title: Text(field['key'] ?? ''),
-                        subtitle: Text(field['value'] ?? ''),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit, size: 18),
-                              tooltip: l10n.edit,
-                              onPressed: () => _editCustomField(
-                                existingKey: field['key'],
-                                existingValue: field['value'],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 18),
-                              tooltip: l10n.remove,
-                              onPressed: () =>
-                                  _deleteCustomField(field['key']!),
-                            ),
-                          ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${_nameCtrl.text.length}/100',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                ],
-                if (!_fieldsUnsupported)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      height: 48,
-                      child: TextButton.icon(
-                        onPressed: _editCustomField,
-                        icon: const Icon(Icons.add),
-                        label: Text(l10n.userSettingsAddCustomField),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 0,
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: FilledButton.tonal(
+                          onPressed: _saving ? null : _saveDisplayName,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 0,
+                            ),
+                          ),
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(l10n.save),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Tooltip(
+                        message: l10n.userSettingsExtraFieldsTooltip,
+                        child: Text(
+                          l10n.userSettingsCustomProfileFields,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                const SizedBox(height: 16),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/devices'),
-                    icon: const Icon(Icons.devices),
-                    label: Text(l10n.devices),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/notifications'),
-                    icon: const Icon(Icons.notifications_outlined),
-                    label: Text(l10n.notifications),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/backup'),
-                    icon: const Icon(Icons.cloud_outlined),
-                    label: Text(l10n.chatBackup),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/platform'),
-                    icon: const Icon(Icons.desktop_windows),
-                    label: Text(l10n.desktopSettings),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/downloads'),
-                    icon: const Icon(Icons.download_outlined),
-                    label: Text(l10n.downloads),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // REQ-MEDIA-034: BCMediaSettings's "Auto-load images"
-                // toggle (and link previews, captions, sticker size,
-                // media cache) existed but had no way to reach it from
-                // the running app.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/media'),
-                    icon: const Icon(Icons.perm_media_outlined),
-                    label: Text(l10n.mediaAndDisplay),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // REQ-MISC-018/FC #265/#268/#272: explicit, manual
-                // invite-only story-viewer management — see
-                // story_visibility_settings.dart.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        context.push('/bc/settings/story-visibility'),
-                    // The longest word of the ru label
-                    // ("просматривать") plus its neighbour must fit one
-                    // line at 400 px, or the label takes three lines; the
-                    // default 24 px side padding leaves too little.
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    icon: const Icon(Icons.auto_stories_outlined),
-                    label: Text(l10n.whoCanViewMyStory),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every
-                // generated `page="settings"` row — "Hide app content in
-                // recents", "Room list sidebar on wide screens", and
-                // ~30 others with no dedicated screen of their own) was
-                // fully implemented but unreachable from anywhere in the
-                // running app — the same class of gap REQ-MEDIA-034
-                // already fixed once for the "Media & Display" button
-                // above, just missed for this second settings screen.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/app'),
-                    icon: const Icon(Icons.tune),
-                    label: Text(l10n.appSettingsTitle),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsHowTheAppLooks,
-                    child: Text(
-                      l10n.appearanceLabel,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsThemeFollowsSettings,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsAppearanceShared,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // The app theme's entry point lives in the Appearance
-                // section itself, where a user looking for it will look.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/theme'),
-                    icon: const Icon(Icons.palette),
-                    label: Text(l10n.themeTitle),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/whatsnew'),
-                    icon: const Icon(Icons.new_releases),
-                    label: Text(l10n.userSettingsWhatsNew),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsPreferencesTooltip,
-                    child: Text(
-                      l10n.userSettingsPreferences,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final languagePicker = DropdownButton<String>(
-                      isExpanded: true,
-                      value: AppState().locale.isEmpty
-                          ? 'system'
-                          : AppState().locale,
-                      // REQ-L10N-001: offer every locale BareChat ships a
-                      // translation for, not just System/English/Russian —
-                      // labeled with each language's own native name so a
-                      // user can find it without already reading English.
-                      // REQ-L10N-005: every locale translates 100% of the
-                      // template's keys, but that was produced by
-                      // translation agents, not reviewed by a speaker —
-                      // LocaleReviewBadge marks the ones nobody has read
-                      // yet so the picker doesn't show them identically
-                      // to a genuinely reviewed one.
-                      items: [
-                        DropdownMenuItem(
-                          value: 'system',
-                          child: Text(l10n.systemTheme),
+                    if (_fieldsLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: LinearProgressIndicator(),
+                      )
+                    else if (_fieldsUnsupported)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
                         ),
-                        for (final l in L10n.supportedLocales)
-                          DropdownMenuItem(
-                            value: l.toString(),
-                            child: Row(
+                        child: Text(
+                          l10n.userSettingsHomeserverNoExtendedFields,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      for (final field in _customFields)
+                        Card(
+                          child: ListTile(
+                            dense: true,
+                            title: Text(field['key'] ?? ''),
+                            subtitle: Text(field['value'] ?? ''),
+                            trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    localeNativeName(l),
-                                    overflow: TextOverflow.ellipsis,
+                                IconButton(
+                                  icon: const Icon(Icons.edit, size: 18),
+                                  tooltip: l10n.edit,
+                                  onPressed: () => _editCustomField(
+                                    existingKey: field['key'],
+                                    existingValue: field['value'],
                                   ),
                                 ),
-                                LocaleReviewBadge(locale: l),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 18,
+                                  ),
+                                  tooltip: l10n.remove,
+                                  onPressed: () =>
+                                      _deleteCustomField(field['key']!),
+                                ),
                               ],
                             ),
                           ),
-                      ],
-                      onChanged: (v) {
-                        if (v != null)
-                          AppState().setLocale(v == 'system' ? '' : v);
-                      },
-                    );
-                    // Beside the title the picker may only take what the
-                    // tile can spare: at 266 dp the title was squeezed to a
-                    // single letter per line. On a narrow tile the picker
-                    // moves under the title and uses the full width instead.
-                    final narrow = box.maxWidth < _kLanguageNarrowWidth;
-                    return ListTile(
-                      leading: const Icon(Icons.language),
-                      title: Text(l10n.userSettingsLanguage),
-                      subtitle: narrow ? languagePicker : null,
-                      // ListTile throws in layout (blanking the whole screen
-                      // in release) when the trailing widget takes the full
-                      // tile width, and the unbounded dropdown does on
-                      // narrow or large-text screens. Bound it and let it
-                      // ellipsize.
-                      trailing: narrow
-                          ? null
-                          : ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 140),
-                              child: languagePicker,
+                        ),
+                    ],
+                    if (!_fieldsUnsupported)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          height: 48,
+                          child: TextButton.icon(
+                            onPressed: _editCustomField,
+                            icon: const Icon(Icons.add),
+                            label: Text(l10n.userSettingsAddCustomField),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 0,
+                              ),
                             ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsPasswordAndAppLockTooltip,
-                    child: Text(
-                      l10n.security,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.password),
-                  title: Text(l10n.changePassword),
-                  subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
-                  onTap: _showChangePasswordDialog,
-                ),
-                if (PlatformInfos.supportsAppLock) ...[
-                  SwitchListTile(
-                    secondary: const Icon(Icons.lock_outline),
-                    title: Text(l10n.appLock),
-                    subtitle: Text(l10n.userSettingsRequirePinSubtitle),
-                    value: AppState().appLockEnabled,
-                    onChanged: _toggleAppLock,
-                  ),
-                  if (AppState().appLockEnabled) ...[
-                    if (_biometricAvailable)
-                      SwitchListTile(
-                        secondary: const Icon(Icons.fingerprint),
-                        title: Text(l10n.appLockUnlockWithBiometrics),
-                        subtitle: Text(l10n.userSettingsUseFingerprintSubtitle),
-                        value: AppState().appLockBiometricEnabled,
-                        onChanged: (v) =>
-                            AppState().setAppLockBiometricEnabled(v),
-                      ),
-                    ListTile(
-                      leading: const Icon(Icons.pin_outlined),
-                      title: Text(l10n.userSettingsChangePin),
-                      onTap: _changePin,
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsYourAccountsTooltip,
-                    child: Text(
-                      l10n.account,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    l10n.userSettingsManageAccountsSessions,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                // REQ-THEME-019-adjacent: no Tooltip here on purpose — a
-                // 'Add another account' tooltip on an already-visible
-                // "Add Account" label restated the label in different
-                // words rather than adding information, producing two
-                // near-identical accessible names for the same control
-                // (device accessibility-tree pass on the Android test device).
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        context.go('/bc/login'), // FC #169: second account
-                    icon: const Icon(Icons.person_add),
-                    label: Text(l10n.addAccount),
-                  ),
-                ),
-                if (AccountManager().accounts.length > 1) ...[
-                  const SizedBox(height: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Tooltip(
-                      message: l10n.userSettingsAddOrSwitchAccounts,
+                    const SizedBox(height: 16),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
-                        onPressed: _switchAccount,
-                        icon: const Icon(Icons.swap_horiz),
-                        label: Text(l10n.userSettingsSwitchAccount),
+                        onPressed: () => context.push('/bc/settings/devices'),
+                        icon: const Icon(Icons.devices),
+                        label: Text(l10n.devices),
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsSwitchBetweenAccounts(accountCount),
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsSwitchingKeepsSignedIn,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // REQ-ROOM-025: export this account's session (homeserver +
-                // tokens, encrypted with a passphrase — NOT message
-                // history or E2EE keys) so it can be moved to another
-                // device/reinstall without re-entering credentials. See
-                // login.dart's "Import session file" for the other half.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Tooltip(
-                    message: l10n.userSettingsSaveEncryptedCopyTooltip,
-                    child: OutlinedButton.icon(
-                      onPressed: _exportSessionBusy ? null : _exportSession,
-                      icon: _exportSessionBusy
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.file_upload_outlined),
-                      label: Text(l10n.userSettingsExportSessionTitle),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // No Tooltip here on purpose — 'Sign out' just restated
-                // the visible 'Logout' label, producing a second,
-                // synonymous accessible name (see the Add Account fix
-                // above for the same pattern).
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
-                    onPressed: _logout,
-                    icon: const Icon(Icons.logout),
-                    label: Text(l10n.logout),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsPasswordStaysWithHomeserver,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsSigningOutExplanation,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // REQ-AUTH-006: server-side account deletion, distinct
-                // from the client-only Logout above.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Tooltip(
-                    message: l10n.userSettingsPermanentlyDeleteTooltip,
-                    child: OutlinedButton.icon(
-                      onPressed: _showDeleteAccountDialog,
-                      icon: const Icon(Icons.delete_forever),
-                      label: Text(l10n.deleteAccount),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
-                        side: BorderSide(color: theme.colorScheme.error),
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            context.push('/bc/settings/notifications'),
+                        icon: const Icon(Icons.notifications_outlined),
+                        label: Text(l10n.notifications),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    l10n.userSettingsDeletingAccountPermanent,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/settings/backup'),
+                        icon: const Icon(Icons.cloud_outlined),
+                        label: Text(l10n.chatBackup),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/settings/platform'),
+                        icon: const Icon(Icons.desktop_windows),
+                        label: Text(l10n.desktopSettings),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/settings/downloads'),
+                        icon: const Icon(Icons.download_outlined),
+                        label: Text(l10n.downloads),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // REQ-MEDIA-034: BCMediaSettings's "Auto-load images"
+                    // toggle (and link previews, captions, sticker size,
+                    // media cache) existed but had no way to reach it from
+                    // the running app.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/settings/media'),
+                        icon: const Icon(Icons.perm_media_outlined),
+                        label: Text(l10n.mediaAndDisplay),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // REQ-MISC-018/FC #265/#268/#272: explicit, manual
+                    // invite-only story-viewer management — see
+                    // story_visibility_settings.dart.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            context.push('/bc/settings/story-visibility'),
+                        // The longest word of the ru label
+                        // ("просматривать") plus its neighbour must fit one
+                        // line at 400 px, or the label takes three lines; the
+                        // default 24 px side padding leaves too little.
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        icon: const Icon(Icons.auto_stories_outlined),
+                        label: Text(l10n.whoCanViewMyStory),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every
+                    // generated `page="settings"` row — "Hide app content in
+                    // recents", "Room list sidebar on wide screens", and
+                    // ~30 others with no dedicated screen of their own) was
+                    // fully implemented but unreachable from anywhere in the
+                    // running app — the same class of gap REQ-MEDIA-034
+                    // already fixed once for the "Media & Display" button
+                    // above, just missed for this second settings screen.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/settings/app'),
+                        icon: const Icon(Icons.tune),
+                        label: Text(l10n.appSettingsTitle),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Tooltip(
+                        message: l10n.userSettingsHowTheAppLooks,
+                        child: Text(
+                          l10n.appearanceLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsThemeFollowsSettings,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsAppearanceShared,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // The app theme's entry point lives in the Appearance
+                    // section itself, where a user looking for it will look.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/settings/theme'),
+                        icon: const Icon(Icons.palette),
+                        label: Text(l10n.themeTitle),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/whatsnew'),
+                        icon: const Icon(Icons.new_releases),
+                        label: Text(l10n.userSettingsWhatsNew),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Tooltip(
+                        message: l10n.userSettingsPreferencesTooltip,
+                        child: Text(
+                          l10n.userSettingsPreferences,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final languagePicker = DropdownButton<String>(
+                          isExpanded: true,
+                          value: AppState().locale.isEmpty
+                              ? 'system'
+                              : AppState().locale,
+                          // REQ-L10N-001: offer every locale BareChat ships a
+                          // translation for, not just System/English/Russian —
+                          // labeled with each language's own native name so a
+                          // user can find it without already reading English.
+                          // REQ-L10N-005: every locale translates 100% of the
+                          // template's keys, but that was produced by
+                          // translation agents, not reviewed by a speaker —
+                          // LocaleReviewBadge marks the ones nobody has read
+                          // yet so the picker doesn't show them identically
+                          // to a genuinely reviewed one.
+                          items: [
+                            DropdownMenuItem(
+                              value: 'system',
+                              child: Text(l10n.systemTheme),
+                            ),
+                            for (final l in L10n.supportedLocales)
+                              DropdownMenuItem(
+                                value: l.toString(),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        localeNativeName(l),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    LocaleReviewBadge(locale: l),
+                                  ],
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null)
+                              AppState().setLocale(v == 'system' ? '' : v);
+                          },
+                        );
+                        // Beside the title the picker may only take what the
+                        // tile can spare: at 266 dp the title was squeezed to a
+                        // single letter per line. On a narrow tile the picker
+                        // moves under the title and uses the full width instead.
+                        final narrow = box.maxWidth < _kLanguageNarrowWidth;
+                        return ListTile(
+                          leading: const Icon(Icons.language),
+                          title: Text(l10n.userSettingsLanguage),
+                          subtitle: narrow ? languagePicker : null,
+                          // ListTile throws in layout (blanking the whole screen
+                          // in release) when the trailing widget takes the full
+                          // tile width, and the unbounded dropdown does on
+                          // narrow or large-text screens. Bound it and let it
+                          // ellipsize.
+                          trailing: narrow
+                              ? null
+                              : ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 140,
+                                  ),
+                                  child: languagePicker,
+                                ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Tooltip(
+                        message: l10n.userSettingsPasswordAndAppLockTooltip,
+                        child: Text(
+                          l10n.security,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.password),
+                      title: Text(l10n.changePassword),
+                      subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
+                      onTap: _showChangePasswordDialog,
+                    ),
+                    if (PlatformInfos.supportsAppLock) ...[
+                      SwitchListTile(
+                        secondary: const Icon(Icons.lock_outline),
+                        title: Text(l10n.appLock),
+                        subtitle: Text(l10n.userSettingsRequirePinSubtitle),
+                        value: AppState().appLockEnabled,
+                        onChanged: _toggleAppLock,
+                      ),
+                      if (AppState().appLockEnabled) ...[
+                        if (_biometricAvailable)
+                          SwitchListTile(
+                            secondary: const Icon(Icons.fingerprint),
+                            title: Text(l10n.appLockUnlockWithBiometrics),
+                            subtitle: Text(
+                              l10n.userSettingsUseFingerprintSubtitle,
+                            ),
+                            value: AppState().appLockBiometricEnabled,
+                            onChanged: (v) =>
+                                AppState().setAppLockBiometricEnabled(v),
+                          ),
+                        ListTile(
+                          leading: const Icon(Icons.pin_outlined),
+                          title: Text(l10n.userSettingsChangePin),
+                          onTap: _changePin,
+                        ),
+                      ],
+                    ],
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Tooltip(
+                        message: l10n.userSettingsYourAccountsTooltip,
+                        child: Text(
+                          l10n.account,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // REQ-THEME-019-adjacent: no Tooltip here on purpose — a
+                    // 'Add another account' tooltip on an already-visible
+                    // "Add Account" label restated the label in different
+                    // words rather than adding information, producing two
+                    // near-identical accessible names for the same control
+                    // (device accessibility-tree pass on the Android test device).
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        // FC #169: second account. Pushed, so Back returns here.
+                        onPressed: () => context.push(addAccountRoute),
+                        icon: const Icon(Icons.person_add),
+                        label: Text(l10n.addAccount),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        l10n.userSettingsManageAccountsSessions,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    if (AccountManager().accounts.length > 1) ...[
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Tooltip(
+                          message: l10n.userSettingsAddOrSwitchAccounts,
+                          child: OutlinedButton.icon(
+                            onPressed: _switchAccount,
+                            icon: const Icon(Icons.swap_horiz),
+                            label: Text(l10n.userSettingsSwitchAccount),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsSwitchBetweenAccounts(accountCount),
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsSwitchingKeepsSignedIn,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // REQ-ROOM-025: export this account's session (homeserver +
+                    // tokens, encrypted with a passphrase — NOT message
+                    // history or E2EE keys) so it can be moved to another
+                    // device/reinstall without re-entering credentials. See
+                    // login.dart's "Import session file" for the other half.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Tooltip(
+                        message: l10n.userSettingsSaveEncryptedCopyTooltip,
+                        child: OutlinedButton.icon(
+                          onPressed: _exportSessionBusy ? null : _exportSession,
+                          icon: _exportSessionBusy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.file_upload_outlined),
+                          label: Text(l10n.userSettingsExportSessionTitle),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // No Tooltip here on purpose — 'Sign out' just restated
+                    // the visible 'Logout' label, producing a second,
+                    // synonymous accessible name (see the Add Account fix
+                    // above for the same pattern).
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: _logout,
+                        icon: const Icon(Icons.logout),
+                        label: Text(l10n.logout),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsPasswordStaysWithHomeserver,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsSigningOutExplanation,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // REQ-AUTH-006: server-side account deletion, distinct
+                    // from the client-only Logout above.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Tooltip(
+                        message: l10n.userSettingsPermanentlyDeleteTooltip,
+                        child: OutlinedButton.icon(
+                          onPressed: _showDeleteAccountDialog,
+                          icon: const Icon(Icons.delete_forever),
+                          label: Text(l10n.deleteAccount),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.colorScheme.error,
+                            side: BorderSide(color: theme.colorScheme.error),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        l10n.userSettingsDeletingAccountPermanent,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ].map(_fullWidth).toList(),
                 ),
-              ].map(_fullWidth).toList(),
+              ),
             ),
     );
   }

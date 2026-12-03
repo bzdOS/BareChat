@@ -156,5 +156,51 @@ class RunScoped(unittest.TestCase):
         self.assertEqual(code, 1, out)
 
 
+ROOT = (
+    "import os,subprocess,sys,time\n"
+    "mine=None\n"
+    "if sys.argv[2]=='own':\n"
+    "    mine=subprocess.Popen(['bash','-c','exec -a \"$0\" sleep 60','flutter_tester'])\n"
+    "    time.sleep(0.3)\n"
+    "r=subprocess.run([sys.executable,sys.argv[1],'check','--since',sys.argv[3]],capture_output=True,text=True)\n"
+    "print(r.returncode,r.stdout.strip())\n"
+    "if mine: mine.kill(); mine.wait()\n")
+
+
+class KinOnly(RunScoped):
+    """Run root = the process that calls the checker; no --within given."""
+
+    def root(self, mode, env=None, snap=True):
+        if snap:
+            self.snapshot()
+        r = subprocess.run([sys.executable, "-c", ROOT, TOOL, mode, self.snap],
+                           capture_output=True, text=True, env=env)
+        code, _, out = r.stdout.strip().partition(" ")
+        return int(code), out
+
+    def test_foreign_same_name_is_not_leftover(self):
+        self.snapshot()
+        self.mk("flutter_tester")  # started after snapshot, not under the root
+        self.assertEqual(self.root("none", snap=False), (0, "LEFTOVER: none"))
+
+    def test_own_descendant_is_leftover(self):
+        code, out = self.root("own")
+        self.assertEqual(code, 1, out)
+        self.assertTrue(out.startswith("LEFTOVER: n=1 pid="), out)
+
+    def test_tagged_outside_chain_is_kin_untagged_is_not(self):
+        env = dict(os.environ, LEFTOVER_RUN_TAG="t1")
+        self.snapshot()
+        p = subprocess.Popen(["bash", "-c", 'exec -a "$0" sleep 60', "flutter_tester"], env=env)
+        self.procs.append(p)
+        time.sleep(0.3)
+        r = subprocess.run([sys.executable, "-c", ROOT, TOOL, "none", self.snap],
+                           capture_output=True, text=True, env=env)
+        self.assertTrue(r.stdout.startswith("1 LEFTOVER: n=1"), r.stdout)
+        r = subprocess.run([sys.executable, "-c", ROOT, TOOL, "none", self.snap],
+                           capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "0 LEFTOVER: none")
+
+
 if __name__ == "__main__":
     unittest.main()

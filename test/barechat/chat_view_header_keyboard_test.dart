@@ -197,8 +197,6 @@ void main() {
     testWidgets(
       'room options reachable via Tab, opened with Enter; its unmute item unmutes the room',
       (tester) async {
-        await AppState().setMuted(_roomId, true);
-
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
@@ -209,6 +207,14 @@ void main() {
         await tester.pump(); // let L10n's deferred load resolve
         await tester.pump(const Duration(milliseconds: 500));
         drainKnownExceptions(tester);
+
+        // BCChatView.initState asks the server for the room's notification
+        // mode (AppState.syncFromServer) and applies it, so a mute set
+        // before the first pump is overwritten by the (login-less, hence
+        // empty) server answer. The server is the source of truth for the
+        // flag now, so mute the room after that initial sync has landed.
+        await tester.runAsync(() => AppState().setMuted(_roomId, true));
+        await tester.pump();
 
         await openRoomOptionsByKeyboard(tester);
         final unmuteItem = find.text('Room unmuted');

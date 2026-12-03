@@ -31,7 +31,12 @@
 #     leftover_check.py check --since-epoch <t>   fallback: begun at or after t
 #     (--within and --kill-own work as below; old processes are only never
 #     reported, never touched)
-#   --within <pid>   optional: look only among descendants of that pid
+#   --within <pid>   optional: look only among descendants of that pid; in
+#     `check` mode without it the root is the caller (the run's own process),
+#     so another party's process of the same name on a shared host is never
+#     a leftover. A daemon that went to init is still kin when it carries the
+#     run's tag: the value of RUN_TAG_ENV in the environment of the checker
+#     and of the process (same user only; no tag set means chain only)
 #   exit 2 on a bad argument
 # sideEffects: reads /proc only; with --kill-own signals the listed pids
 # usedBy: [scenarios, build runners, operators]
@@ -70,6 +75,17 @@ def is_ours(argv):
         return "--components=secrets" in joined
     return False
 # END_IS_OURS
+
+
+RUN_TAG_ENV = "LEFTOVER_RUN_TAG"
+
+
+def _has_tag(proc, pid, tag):
+    try:
+        with open(f"{proc}/{pid}/environ", "rb") as f:
+            return f"{RUN_TAG_ENV}={tag}".encode() in f.read().split(b"\0")
+    except OSError:
+        return False
 
 
 def _parse_start(s):
@@ -164,7 +180,8 @@ def scan(start, within=None, proc="/proc", known=None, since_epoch=None):
                     break
                 if not q or q == 1:
                     break
-            if not ok:
+            tag = os.environ.get(RUN_TAG_ENV)
+            if not ok and not (tag and _has_tag(proc, name, tag)):
                 continue
         if known is not None:
             fresh = (int(name), ticks) not in known
@@ -209,6 +226,8 @@ def main(argv):
             print("leftover_check: check needs --since or --since-epoch", file=sys.stderr)
             return 2
         args.insert(0, "0")
+        if "--within" not in args:
+            args += ["--within", str(os.getppid())]
     if "--within" in args:
         i = args.index("--within")
         try:

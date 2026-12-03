@@ -21,6 +21,7 @@
 // stands in for the picker itself; the `StateError` it throws is the real
 // one from `image_picker_platform_interface`.
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/story_composer.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await AppState().setBool('storiesEnabled', true);
+    await AppState().setBool(SettingKeys.storiesEnabled, true);
   });
 
   // covers: REQ-MEDIA-052

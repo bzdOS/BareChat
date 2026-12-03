@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
 abstract final class LoginFinders {
@@ -15,8 +16,6 @@ abstract final class LoginFinders {
   static Finder get usernameByKey => find.byKey(LoginKeys.username);
   static Finder get password => find.bySemanticsIdentifier(LoginIds.password);
   static Finder get passwordByKey => find.byKey(LoginKeys.password);
-  static Finder get staySignedIn =>
-      find.bySemanticsIdentifier(LoginIds.staySignedIn);
   static Finder get signIn => find.bySemanticsIdentifier(LoginIds.signIn);
   static Finder get signInByKey => find.byKey(LoginKeys.signIn);
   static Finder get forgotPassword =>
@@ -25,6 +24,13 @@ abstract final class LoginFinders {
   static Finder get error => find.bySemanticsIdentifier(LoginIds.error);
   static Finder get logo => find.bySemanticsIdentifier(LoginIds.logo);
   static Finder get logoByKey => find.byKey(LoginKeys.logo);
+  static Finder get addAccountClose =>
+      find.bySemanticsIdentifier(LoginIds.addAccountClose);
+  static Finder get addAccountCloseByKey =>
+      find.byKey(LoginKeys.addAccountClose);
+  static Finder get addAccountNote =>
+      find.bySemanticsIdentifier(LoginIds.addAccountNote);
+  static Finder get addAccountNoteByKey => find.byKey(LoginKeys.addAccountNote);
   static Finder get signInFocusRing =>
       find.bySemanticsIdentifier(LoginIds.signInFocusRing);
   static Finder get signInFocusRingByKey =>
@@ -274,9 +280,25 @@ abstract final class ChatFinders {
   static Finder get xTickSentByKey => find.byKey(ChatKeys.xTickSent);
 }
 
+abstract final class StartupErrorFinders {
+  static Finder get title => find.bySemanticsIdentifier(StartupErrorIds.title);
+  static Finder get titleByKey => find.byKey(StartupErrorKeys.title);
+  static Finder get details =>
+      find.bySemanticsIdentifier(StartupErrorIds.details);
+  static Finder get detailsByKey => find.byKey(StartupErrorKeys.details);
+  static Finder get retry => find.bySemanticsIdentifier(StartupErrorIds.retry);
+  static Finder get retryByKey => find.byKey(StartupErrorKeys.retry);
+  static Finder get reset => find.bySemanticsIdentifier(StartupErrorIds.reset);
+  static Finder get resetByKey => find.byKey(StartupErrorKeys.reset);
+}
+
 abstract final class DialogFinders {
   static Finder get confirm => find.bySemanticsIdentifier(DialogIds.confirm);
   static Finder get cancel => find.bySemanticsIdentifier(DialogIds.cancel);
+  static Finder get newGroupEncryptSwitch =>
+      find.bySemanticsIdentifier(DialogIds.newGroupEncryptSwitch);
+  static Finder get newGroupEncryptSwitchByKey =>
+      find.byKey(DialogKeys.newGroupEncryptSwitch);
 }
 
 abstract final class StoryViewerFinders {
@@ -478,3 +500,95 @@ abstract final class AdaptiveShellFinders {
   static Finder get sidebarCollapseButtonByKey =>
       find.byKey(AdaptiveShellKeys.sidebarCollapseButton);
 }
+
+const Map<String, ValueKey<String>> keysBySemanticsId = {
+  LoginIds.homeserver: LoginKeys.homeserver,
+  LoginIds.username: LoginKeys.username,
+  LoginIds.password: LoginKeys.password,
+  LoginIds.signIn: LoginKeys.signIn,
+  LoginIds.logo: LoginKeys.logo,
+  LoginIds.addAccountClose: LoginKeys.addAccountClose,
+  LoginIds.addAccountNote: LoginKeys.addAccountNote,
+  LoginIds.signInFocusRing: LoginKeys.signInFocusRing,
+  LoginIds.connectionNote: LoginKeys.connectionNote,
+  LoginIds.connectionWarning: LoginKeys.connectionWarning,
+  LoginIds.wideForm: LoginKeys.wideForm,
+  ChatlistIds.bcChatListItemHighlightContainer: ChatlistKeys.bcChatListItemHighlightContainer,
+  ChatlistIds.chatListItemDisambiguator: ChatlistKeys.chatListItemDisambiguator,
+  ChatlistIds.moreFilters: ChatlistKeys.moreFilters,
+  ChatlistIds.favouritesSectionHeader: ChatlistKeys.favouritesSectionHeader,
+  ChatlistIds.popupRoomOptions: ChatlistKeys.popupRoomOptions,
+  ChatlistIds.menuJoinRoom: ChatlistKeys.menuJoinRoom,
+  ChatlistIds.menuNewDm: ChatlistKeys.menuNewDm,
+  ChatlistIds.menuNewGroup: ChatlistKeys.menuNewGroup,
+  ChatlistIds.menuNewSpace: ChatlistKeys.menuNewSpace,
+  ChatlistIds.menuHideEmpty: ChatlistKeys.menuHideEmpty,
+  ChatlistIds.menuManualOrder: ChatlistKeys.menuManualOrder,
+  ChatlistIds.menuLogout: ChatlistKeys.menuLogout,
+  AppSettingsIds.agentSettingsTile: AppSettingsKeys.agentSettingsTile,
+  AppSettingsIds.agentHubTile: AppSettingsKeys.agentHubTile,
+  MediaSettingsIds.mediaArchiveTile: MediaSettingsKeys.mediaArchiveTile,
+  MediaSettingsIds.mediaArchiveDelete: MediaSettingsKeys.mediaArchiveDelete,
+  RoomSettingsIds.autoSaveMedia: RoomSettingsKeys.autoSaveMedia,
+  ChatIds.bcTimestampText: ChatKeys.bcTimestampText,
+  ChatIds.chatHeaderRoomName: ChatKeys.chatHeaderRoomName,
+  ChatIds.chatHeaderSubtitle: ChatKeys.chatHeaderSubtitle,
+  ChatIds.chatComposerAttachFile: ChatKeys.chatComposerAttachFile,
+  ChatIds.chatComposerEmojiEntry: ChatKeys.chatComposerEmojiEntry,
+  ChatIds.chatComposerField: ChatKeys.chatComposerField,
+  ChatIds.chatComposerStickerEntry: ChatKeys.chatComposerStickerEntry,
+  ChatIds.chatSendButton: ChatKeys.chatSendButton,
+  ChatIds.removeMetadataToggle: ChatKeys.removeMetadataToggle,
+  ChatIds.timelineBox: ChatKeys.timelineBox,
+  ChatIds.xEditHistoryDialog: ChatKeys.xEditHistoryDialog,
+  ChatIds.xEditHistoryOpen: ChatKeys.xEditHistoryOpen,
+  ChatIds.xTickDeleted: ChatKeys.xTickDeleted,
+  ChatIds.xTickDelivered: ChatKeys.xTickDelivered,
+  ChatIds.xTickRead: ChatKeys.xTickRead,
+  ChatIds.xTickSent: ChatKeys.xTickSent,
+  StartupErrorIds.title: StartupErrorKeys.title,
+  StartupErrorIds.details: StartupErrorKeys.details,
+  StartupErrorIds.retry: StartupErrorKeys.retry,
+  StartupErrorIds.reset: StartupErrorKeys.reset,
+  DialogIds.newGroupEncryptSwitch: DialogKeys.newGroupEncryptSwitch,
+  StoryViewerIds.storyHeader: StoryViewerKeys.storyHeader,
+  StoryViewerIds.storyProgressBar: StoryViewerKeys.storyProgressBar,
+  StoryViewerIds.storyDeleteButton: StoryViewerKeys.storyDeleteButton,
+  StoryViewerIds.storyOverlayText: StoryViewerKeys.storyOverlayText,
+  StoryViewerIds.storyReplyAffordance: StoryViewerKeys.storyReplyAffordance,
+  StoriesBarIds.storyRing: StoriesBarKeys.storyRing,
+  StoriesBarIds.addStorySlot: StoriesBarKeys.addStorySlot,
+  SpacesSidebarIds.railResizeHandle: SpacesSidebarKeys.railResizeHandle,
+  SpacesSidebarIds.railCollapseButton: SpacesSidebarKeys.railCollapseButton,
+  AgentHubIds.hubUnavailable: AgentHubKeys.hubUnavailable,
+  AgentHubIds.hubNode: AgentHubKeys.hubNode,
+  AgentHubIds.hubNotFound: AgentHubKeys.hubNotFound,
+  AgentHubIds.hubCreate: AgentHubKeys.hubCreate,
+  AgentHubIds.hubSync: AgentHubKeys.hubSync,
+  AgentHubIds.hubSettings: AgentHubKeys.hubSettings,
+  AgentHubIds.hubFolder: AgentHubKeys.hubFolder,
+  AgentHubIds.hubError: AgentHubKeys.hubError,
+  AgentHubIds.hubSyncMsg: AgentHubKeys.hubSyncMsg,
+  AgentChatIds.agentToolRow: AgentChatKeys.agentToolRow,
+  AgentChatIds.agentConfirmCard: AgentChatKeys.agentConfirmCard,
+  AgentChatIds.agentConfirmDecline: AgentChatKeys.agentConfirmDecline,
+  AgentChatIds.agentConfirmSend: AgentChatKeys.agentConfirmSend,
+  AgentChatIds.agentInput: AgentChatKeys.agentInput,
+  AgentChatIds.agentSend: AgentChatKeys.agentSend,
+  AgentChatIds.agentClear: AgentChatKeys.agentClear,
+  AgentChatIds.agentConfirmText: AgentChatKeys.agentConfirmText,
+  AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
+  AgentSettingsIds.agentKeyInput: AgentSettingsKeys.agentKeyInput,
+  AgentSettingsIds.agentKeySave: AgentSettingsKeys.agentKeySave,
+  AgentSettingsIds.agentKeyMasked: AgentSettingsKeys.agentKeyMasked,
+  AgentSettingsIds.agentKeyRemove: AgentSettingsKeys.agentKeyRemove,
+  StoryComposerIds.storyPickCamera: StoryComposerKeys.storyPickCamera,
+  StoryComposerIds.storyPickPhoto: StoryComposerKeys.storyPickPhoto,
+  StoryComposerIds.storyPickVideo: StoryComposerKeys.storyPickVideo,
+  StoryComposerIds.storyPreviewGesture: StoryComposerKeys.storyPreviewGesture,
+  StoryComposerIds.storyCaptionField: StoryComposerKeys.storyCaptionField,
+  StoryComposerIds.storyPostButton: StoryComposerKeys.storyPostButton,
+  StoryComposerIds.storyChangeMedia: StoryComposerKeys.storyChangeMedia,
+  AdaptiveShellIds.sidebarResizeHandle: AdaptiveShellKeys.sidebarResizeHandle,
+  AdaptiveShellIds.sidebarCollapseButton: AdaptiveShellKeys.sidebarCollapseButton,
+};

@@ -3,23 +3,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseEnterYourPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -27,31 +11,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@chats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@noEncryptionForPublicRooms": {
         "type": "String",
         "placeholders": {}
     },
@@ -59,23 +19,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "@close": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@configureChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -83,35 +27,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
     "@device": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@blockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "@youAreNoLongerParticipatingInThisChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -135,68 +51,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@requestPermission": {
         "type": "String",
         "placeholders": {}
     },
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
     },
     "@warning": {
         "type": "String",
@@ -206,112 +67,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@videoCall": {
         "type": "String",
         "placeholders": {}
     },
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@writeAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@changeTheme": {
         "type": "String",
         "placeholders": {}
     },
@@ -342,36 +102,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@saveFile": {
         "type": "String",
         "placeholders": {}
@@ -396,43 +126,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@next": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@editRoomAliases": {
         "type": "String",
         "placeholders": {}
     },
@@ -445,26 +139,6 @@
         "placeholders": {}
     },
     "@publicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@incorrectPassphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -488,51 +162,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@all": {
         "type": "String",
         "placeholders": {}
-    },
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
     },
     "@shareLocation": {
         "type": "String",
@@ -542,44 +174,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
-    },
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
     },
     "@hideRedactedEvents": {
         "type": "String",
@@ -588,37 +185,6 @@
     "@online": {
         "type": "String",
         "placeholders": {}
-    },
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
     },
     "@needPantalaimonWarning": {
         "type": "String",
@@ -632,41 +198,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@pushRules": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
     },
     "@none": {
         "type": "String",
@@ -676,46 +214,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@or": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emptyChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -723,43 +222,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@submit": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "@compareEmojiMatch": {
         "type": "String",
         "placeholders": {}
     },
@@ -767,66 +230,15 @@
         "type": "String",
         "placeholders": {}
     },
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "@yes": {
         "type": "String",
         "placeholders": {}
-    },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
     },
     "@username": {
         "type": "String",
         "placeholders": {}
     },
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
     "@help": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -834,35 +246,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@delete": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@downloadFile": {
         "type": "String",
         "placeholders": {}
     },
@@ -874,97 +258,19 @@
         "type": "String",
         "placeholders": {}
     },
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
     "@recording": {
         "type": "String",
         "placeholders": {}
-    },
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "@moderator": {
         "type": "String",
         "placeholders": {}
     },
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "@ok": {
         "type": "String",
         "placeholders": {}
     },
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noRoomsFound": {
         "type": "String",
         "placeholders": {}
     },
@@ -974,9 +280,6 @@
     "@banned": {
         "type": "String",
         "placeholders": {}
-    },
-    "@sendAsText": {
-        "type": "String"
     },
     "@changedTheChatNameTo": {
         "type": "String",
@@ -993,21 +296,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@removedBy": {
         "type": "String",
         "placeholders": {
@@ -1016,35 +304,11 @@
             }
         }
     },
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
     "@emoteSettings": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsAreForbidden": {
         "type": "String",
         "placeholders": {}
     },
@@ -1055,36 +319,6 @@
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
-    },
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
     },
     "@chat": {
         "type": "String",
@@ -1102,117 +336,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@areYouSure": {
         "type": "String",
         "placeholders": {}
     },
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@allChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "@redactMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1220,62 +348,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
     "@offline": {
         "type": "String",
         "placeholders": {}
     },
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@compareNumbersMatch": {
         "type": "String",
         "placeholders": {}
     },
@@ -1285,10 +362,6 @@
                 "type": "String"
             }
         }
-    },
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
     },
     "@verifyStart": {
         "type": "String",
@@ -1302,50 +375,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@theyDontMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@editRoomAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1353,101 +383,19 @@
         "type": "String",
         "placeholders": {}
     },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
-    },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
     },
     "@cancel": {
         "type": "String",
         "placeholders": {}
     },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@appLock": {
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -1455,47 +403,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@fontSize": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@iHaveClickedOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1507,174 +415,27 @@
         "type": "String",
         "placeholders": {}
     },
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
     "@sourceCode": {
         "type": "String",
         "placeholders": {}
-    },
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "@logout": {
         "type": "String",
         "placeholders": {}
     },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@areYouSureYouWantToLogout": {
         "type": "String",
         "placeholders": {}
     },
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "@messages": {
         "type": "String",
         "placeholders": {}
     },
     "@login": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@emoteInvalid": {
         "type": "String",
         "placeholders": {}
     },
@@ -1686,15 +447,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@settings": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@changeTheHomeserver": {
         "type": "String",
         "placeholders": {}
     },
@@ -1706,101 +459,15 @@
             }
         }
     },
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@statusExampleMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@security": {
         "type": "String",
         "placeholders": {}
-    },
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
     },
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1816,37 +483,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@countVotes": {
         "type": "int",
         "placeholders": {
@@ -1859,14 +495,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@privacy": {
         "type": "String",
         "placeholders": {}
@@ -1875,31 +503,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@verify": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendVideo": {
         "type": "String",
         "placeholders": {}
     },
@@ -1911,10 +515,6 @@
             }
         }
     },
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@pin": {
         "type": "String",
         "placeholders": {}
@@ -1923,51 +523,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@emotePacks": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -1979,7 +535,6 @@
     "yesterdayAt": "Dje në {time}",
     "about": "Rreth",
     "aboutBareChatTooltip": "Rreth BareChat",
-    "aboutHomeserver": "Rreth {homeserver}",
     "accentAppliesToAllScreens": "Ngjyra theksuese zbatohet në të gjitha ekranet.",
     "accentColorSemanticsLabel": "Ngjyra theksuese {name}",
     "accentColorTitle": "Ngjyra theksuese",
@@ -1988,48 +543,26 @@
     "accentTintsBubblesAndHighlights": "Theksi ngjyros flluskat dhe theksimet e tua.",
     "accentTintsWholeUI": "Theksi ngjyros gjithë ndërfaqen.",
     "accept": "Prano",
-    "acceptedKeyVerification": "{sender} pranoi verifikimin e çelësave",
-    "acceptedTheInvitation": "👍 {username} pranoi ftesën",
-    "accessAndVisibility": "Qasja dhe dukshmëria",
-    "accessAndVisibilityDescription": "Kush lejohet të bashkohet me këtë bisedë dhe si mund të gjendet biseda.",
     "accessibilityLabel": "Qasshmëria",
     "account": "Llogaria",
-    "activatedEndToEndEncryption": "🔐 {username} aktivizoi enkriptimin nga fundi në fund",
     "addARoom": "Shto një dhomë",
     "addAStickerPackTooltip": "Shto një paketë stikerësh",
     "addAccount": "Shto llogari",
-    "addAnswerOption": "Shto opsion përgjigjeje",
     "addAnyway": "Shto sido që të jetë",
     "addCaptionSpoilerHint": "Shto një përshkrim... rrethoje tekstin me ||shufra të dyfishta|| për ta fshehur si spoiler",
-    "addChatOrSubSpace": "Shto bisedë ose nën-hapësirë",
-    "addEmail": "Shto email",
-    "addLink": "Shto lidhje",
     "addRoomToSpaceTooltip": "Shto një dhomë në këtë hapësirë",
     "addRoomsToSpaceToSeeThemHere": "Shto dhoma në këtë hapësirë për t'i parë këtu.",
-    "addTag": "Shto etiketë",
-    "addToBundle": "Shto në këtë paketë",
     "addToSpace": "Shto në hapësirë",
     "addViewer": "Shto shikues",
     "addedToSpace": "{name} u shtua në hapësirë",
     "addedUser": "U shtua {userId}",
     "adjustMessageTextSizeTooltip": "Rregullo madhësinë e tekstit të mesazheve",
     "admin": "Administrator",
-    "adminLevel": "{level} - Administrator",
-    "advancedConfigs": "Konfigurime të avancuara",
-    "advancedConfigurations": "Konfigurime të avancuara",
     "alias": "alias",
     "all": "Të gjitha",
-    "allDevices": "Të gjitha pajisjet",
     "allRoomsAlreadyJoined": "Je bashkuar tashmë me të gjitha dhomat",
-    "allowMultipleAnswers": "Lejo përgjigje të shumëfishta",
     "alwaysDarkTheme": "Gjithmonë tema e errët",
     "alwaysLightTheme": "Gjithmonë tema e çelët",
-    "answerOption": "Opsion përgjigjeje",
-    "answeredTheCall": "{senderName} iu përgjigj thirrjes",
-    "answersVisible": "Përgjigjet të dukshme",
-    "answersWillBeVisibleWhenPollHasEnded": "Përgjigjet do të jenë të dukshme kur pyetësori të përfundojë",
-    "anyoneCanJoin": "Kushdo mund të bashkohet",
-    "appDescription": "Komuniko i enkriptuar përmes rrjetit të decentralizuar [matrix] në një mënyrë të thjeshtë dhe të arritshme për të gjithë.",
     "appLock": "Kyçja e aplikacionit",
     "appLockAccountPasswordLabel": "Fjalëkalimi i llogarisë",
     "appLockBiometricReason": "Shkyç BareChat",
@@ -2037,7 +570,6 @@
     "appLockChoosePinPrompt": "Zgjidh një PIN me 4-8 shifra",
     "appLockConfirmButton": "Konfirmo",
     "appLockConfirmPinTitle": "Konfirmo PIN-in",
-    "appLockDescription": "Kyç aplikacionin kur nuk përdoret, me anë të një kodi PIN",
     "appLockEnterAccountPassword": "Shkruaj fjalëkalimin e llogarisë tënde",
     "appLockEnterPinPrompt": "Shkruaj PIN-in tënd për të vazhduar",
     "appLockForgotPin": "Harrove PIN-in?",
@@ -2054,31 +586,22 @@
     "appLockWrongPin": "PIN i gabuar. Provo përsëri.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Cilësimet e aplikacionit",
-    "appSubtitle": "Komunikim i sigurt [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Versioni i aplikacionit",
-    "appWantsToUseForLogin": "Përdor '{server}' për të hyrë",
-    "appWantsToUseForLoginDescription": "Me këtë ti lejon aplikacionin dhe faqen e internetit të shkëmbejnë informacione për ty.",
     "appearanceLabel": "Pamja",
     "applyCropAndSend": "Apliko prerjen dhe dërgo",
     "approve": "Miratoje",
     "archive": "Arkivi",
-    "archiveRoomDescription": "Biseda do të kalojë në arkiv. Përdoruesit e tjerë do të mund të shohin që ke dalë nga biseda.",
-    "areGuestsAllowedToJoin": "A lejohen përdoruesit e ftuar të bashkohen?",
     "areYouSure": "Je i sigurt?",
     "areYouSureYouWantToLogout": "Je i sigurt që dëshiron të dalësh?",
-    "askSSSSSign": "Që të mund ta nënshkruash personin tjetër, shkruaj frazëkalimin ose çelësin e rikuperimit të depozitës tënde të sigurt.",
-    "askVerificationRequest": "Pranon këtë kërkesë verifikimi nga {username}?",
     "attachmentsReDownloadedExplanation": "Bashkëngjitjet shkarkohen dhe dekriptohen përsëri automatikisht herën tjetër që i hap — asgjë nuk humbet.",
     "attribution": "Falënderime",
     "autoHideTitleBar": "Fshih automatikisht shiritin e titullit",
     "autoHideTitleBarDescription": "Modaliteti konvergjent/Linux-mobil — më shumë ekran për ekranet e vogla",
     "autoLoadImages": "Ngarko automatikisht imazhet",
-    "autoplayImages": "Luaj automatikisht stikerat dhe emotet e animuara",
     "autoplayPlaysMediaWithoutTapping": "Riprodhimi automatik luan median pa prekur.",
     "autoplayStatus": "Riprodhimi automatik: {status}",
     "back": "Prapa",
-    "backToMainChat": "Kthehu në bisedën kryesore",
     "backgroundTintSubtitle": "Nuanca e sfondit",
     "backupActiveTooltip": "Kopja rezervë është aktive",
     "backupAppliesThisAccountNote": "Kopja rezervë vlen vetëm për këtë llogari — llogaritë e tjera mbajnë kopjen e tyre rezervë.",
@@ -2218,22 +741,11 @@
     "backupWordCount": "{count, plural, one {{count} fjalë} other {{count} fjalë}}",
     "backupWordsInKeyTooltip": "Fjalët në çelësin tënd",
     "backupYourRecoveryKeyTitle": "Çelësi yt i rikuperimit",
-    "badServerLoginTypesException": "Serveri amë mbështet llojet e hyrjes:\n{serverVersions}\nPor ky aplikacion mbështet vetëm:\n{supportedVersions}",
-    "banFromChat": "Përjashto nga biseda",
-    "banUserDescription": "Përdoruesi do të përjashtohet nga biseda dhe nuk do të mund të hyjë përsëri derisa t'i hiqet përjashtimi.",
     "banned": "I përjashtuar",
-    "bannedUser": "{username} përjashtoi {targetName}",
-    "baseUrl": "URL bazë",
     "basedOnFluffyChat": "Bazuar në FluffyChat",
-    "biometricsDescription": "Me anë të autentikimit biometrik mund ta shkyçësh aplikacionin me fytyrën ose gishtin tënd. Mundësitë varen nga pajisja jote.",
     "block": "Blloko",
-    "blockDevice": "Blloko pajisjen",
-    "blockListDescription": "Mund të bllokosh përdorues që të shqetësojnë. Nuk do të mund të marrësh mesazhe ose ftesa dhome nga përdoruesit në listën tënde personale të bllokuar.",
-    "blockUsername": "Injoro emrin e përdoruesit",
     "blocked": "I bllokuar",
-    "blockedUsers": "Përdoruesit e bllokuar",
     "blur": "Turbullim:",
-    "boldText": "Tekst i trashë",
     "bridgeNameBridgedAccount": "Llogari e lidhur përmes {bridge}",
     "bridgedAccountAddAnywayMessage": "{userId} duket si një llogari e lidhur përmes {bridge}, jo si një person. Ta shtoj sido si shikues të historisë?",
     "bridgedAccountTitle": "Llogari e lidhur",
@@ -2257,10 +769,7 @@
     "bugReportTitleFieldHint": "Përmbledhje e shkurtër e problemit",
     "bugReportTitleFieldLabel": "Titulli",
     "bugReportVersionAndPlatform": "Versioni i aplikacionit {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Kjo ndërtesë nuk mbështet Firebase Cloud Messaging.",
-    "bundleName": "Emri i paketës",
     "calculatingEllipsis": "Duke llogaritur…",
-    "calculatingFileSize": "Duke llogaritur madhësinë e skedarit...",
     "callScreenAcceptCall": "Prano thirrjen",
     "callScreenCallDuration": "Kohëzgjatja e thirrjes: {duration}",
     "callScreenCallEnded": "Thirrja përfundoi",
@@ -2276,62 +785,27 @@
     "calls": "Thirrjet",
     "cancel": "Anulo",
     "cancelCrop": "Anulo prerjen",
-    "canceledKeyVerification": "{sender} anuloi verifikimin e çelësave",
-    "cantOpenUri": "Nuk mund të hapet URI {uri}",
     "change": "Ndrysho",
-    "changeDeviceName": "Ndrysho emrin e pajisjes",
-    "changeGeneralChatSettings": "Ndrysho cilësimet e përgjithshme të bisedës",
     "changeMedia": "Ndrysho median",
     "changePassword": "Ndrysho fjalëkalimin",
     "changeStickerSizeInSettings": "Mund ta ndryshosh madhësinë e stikerave te Cilësimet → Biseda.",
-    "changeTheCanonicalRoomAlias": "Ndrysho adresën kryesore publike të bisedës",
-    "changeTheChatPermissions": "Ndrysho lejet e bisedës",
-    "changeTheDescriptionOfTheGroup": "Ndrysho përshkrimin e bisedës",
-    "changeTheHomeserver": "Ndrysho serverin amë",
-    "changeTheNameOfTheGroup": "Ndrysho emrin e grupit",
-    "changeTheVisibilityOfChatHistory": "Ndrysho dukshmërinë e historikut të bisedës",
-    "changeTheme": "Ndrysho stilin tënd",
     "changeWallpaper": "Ndrysho sfondin",
     "changeYourAvatar": "Ndrysho avatarin tënd",
-    "changedTheChatAvatar": "{username} ndryshoi avatarin e bisedës",
-    "changedTheChatDescription": "{username} ndryshoi përshkrimin e bisedës",
-    "changedTheChatName": "{username} ndryshoi emrin e bisedës",
-    "changedTheChatPermissions": "{username} ndryshoi lejet e bisedës",
-    "changedTheDisplaynameTo": "{username} ndryshoi emrin e vet të shfaqur në: '{displayname}'",
-    "changedTheGuestAccessRules": "{username} ndryshoi rregullat e qasjes për të ftuarit",
-    "changedTheGuestAccessRulesTo": "{username} ndryshoi rregullat e qasjes për të ftuarit në: {rules}",
-    "changedTheHistoryVisibility": "{username} ndryshoi dukshmërinë e historikut",
-    "changedTheHistoryVisibilityTo": "{username} ndryshoi dukshmërinë e historikut në: {rules}",
-    "changedTheJoinRules": "{username} ndryshoi rregullat e bashkimit",
-    "changedTheJoinRulesTo": "{username} ndryshoi rregullat e bashkimit në: {joinRules}",
-    "changedTheProfileAvatar": "{username} ndryshoi avatarin e tij",
-    "changedTheRoomAliases": "{username} ndryshoi aliaset e dhomës",
-    "changedTheRoomInvitationLink": "{username} ndryshoi lidhjen e ftesës",
-    "changelog": "Ditari i ndryshimeve",
     "changesApplyImmediately": "Ndryshimet zbatohen menjëherë.",
     "changesApplyToActiveAccountOnly": "Ndryshimet zbatohen vetëm për llogarinë aktive",
-    "channelCorruptedDecryptError": "Enkriptimi është dëmtuar",
     "chat": "Biseda",
     "chatBackgroundColorSemanticsLabel": "Ngjyra e sfondit të bisedës {hex}",
     "chatBackgroundColorTooltip": "Sfondi i bisedës: #{hex}",
     "chatBackgroundTintExplanation": "Sfondi i bisedës ngjyros zonën e mesazheve pas flluskave.",
     "chatBackgroundTitle": "Sfondi i bisedës",
     "chatBackup": "Kopja rezervë e bisedës",
-    "chatCanBeDiscoveredViaSearchOnServer": "Biseda mund të gjendet përmes kërkimit në {server}",
-    "chatDescription": "Përshkrimi i bisedës",
-    "chatDescriptionHasBeenChanged": "Përshkrimi i bisedës u ndryshua",
-    "chatDetails": "Detajet e bisedës",
-    "chatListAddAccountsHint": "Shto llogari te Cilësimet",
     "chatListAllCaughtUp": "Ke lexuar gjithçka",
     "chatListAllMarkedAsRead": "Të gjitha u shënuan si të lexuara",
     "chatListArchivedBadge": "E arkivuar",
     "chatListArchivedTooltip": "Biseda është e arkivuar",
     "chatListBrowseRoomsMenuItem": "Shfleto dhomat",
-    "chatListClearFiltersTooltip": "Pastro filtrat",
-    "chatListFavouritesPinnedHint": "Të preferuarat janë të fiksuara në krye",
     "chatListFavouriteTooltip": "E preferuar",
     "chatListHideEmptyLabel": "Fshih të zbrazëtat",
-    "chatListHideEmptyTooltip": "Fshih hapësirat e qeta të zbrazëta",
     "chatListInvitesAttentionHint": "Ftesat kërkojnë vëmendjen tënde",
     "chatListInvitesWaitingTooltip": "Dhoma që presin përgjigjen tënde",
     "chatListJoinRoomButton": "Bashkohu me një dhomë",
@@ -2341,7 +815,6 @@
     "chatListLastSuccessfulSyncTooltip": "Sinkronizimi i fundit i suksesshëm",
     "chatListLowPrioritySubtitle": "Fshihe këtë dhomë kur \"Fshih prioritetin e ulët\" është aktive",
     "chatListManualOrderLabel": "Renditje manuale",
-    "chatListManualOrderTooltip": "Tërhiq dhomat për të vendosur një renditje të personalizuar",
     "chatListMarkedUnreadTooltip": "E shënuar si e palexuar",
     "chatListMentionedTooltip": "U përmende",
     "chatListMentionsHighlightedHint": "Përmendjet janë të theksuara",
@@ -2382,15 +855,9 @@
     "chatListSyncNowMenuItem": "Sinkronizo tani",
     "chatListTryDifferentSearchHint": "Provo një kërkim tjetër, ose kontrollo filtrat e tu.",
     "chatListTypeNameHint": "Shkruaj një emër ose ID Matrix për të kërkuar",
-    "chatListUnreadFirstHint": "Të palexuarat së pari",
-    "chatListUnreadMarkedBelowHint": "Bisedat e palexuara janë të shënuara më poshtë.",
     "chatListUnreadMessagesTooltip": "Mesazhe të palexuara",
-    "chatListUnreadRoomsCountTooltip": "Numri i dhomave të palexuara",
     "chatListUseMatrixIdDirectly": "Përdor këtë ID Matrix direkt",
     "chatListYourConversationsTooltip": "Bisedat e tua",
-    "chatPermissions": "Lejet e bisedës",
-    "chatPermissionsDescription": "Përcakto çfarë niveli fuqie nevojitet për veprime të caktuara në këtë bisedë. Nivelet e fuqisë 0, 50 dhe 100 zakonisht përfaqësojnë përdoruesit, moderatorët dhe administratorët, por çdo gradim është i mundur.",
-    "chatSearchedUntil": "Biseda u kërkua deri në {time}",
     "chatViewAddAnswer": "Shto përgjigje",
     "chatViewAddAtLeast2Answers": "Shto të paktën 2 opsione përgjigjeje",
     "chatViewAddToFavourites": "Shto te të preferuarat",
@@ -2404,7 +871,6 @@
     "chatViewCannotBeUndone": "Kjo nuk mund të zhbëhet.",
     "chatViewCharacterLimitReached": "U arrit kufiri i karaktereve",
     "chatViewCharsCount": "{count} karaktere",
-    "chatViewClearUnreadMarkTooltip": "Pastro shenjën e palexuar",
     "chatViewCmdAliasDesc": "Krijo një alias komande",
     "chatViewCmdBanDesc": "Përjashto një përdorues",
     "chatViewCmdForgetDesc": "Largohu dhe harroje këtë dhomë",
@@ -2427,9 +893,6 @@
     "chatViewCompactModeOff": "Modaliteti kompakt joaktiv",
     "chatViewCompactModeOn": "Modaliteti kompakt aktiv",
     "chatViewCompactSpacingItem": "Hapësirë kompakte mes mesazheve",
-    "chatViewCompressAndSend": "Ngjesh dhe dërgo",
-    "chatViewCompressImagesBody": "Ke zgjedhur {count} imazhe. Ngjeshja zvogëlon madhësinë e skedarëve për një ngarkim më të shpejtë — origjinalet në pajisjen tënde mbeten të paprekura.",
-    "chatViewCompressImagesTitle": "Ngjesh imazhet?",
     "chatViewConfigureRoomTooltip": "Konfiguro këtë dhomë",
     "chatViewContentJsonLabel": "Përmbajtja (objekt JSON)",
     "chatViewContentMustBeJsonObject": "Përmbajtja duhet të jetë një objekt JSON",
@@ -2449,7 +912,6 @@
     "chatViewCouldNotExportContact": "Nuk u arrit të eksportohej ky kontakt",
     "chatViewCouldNotOpenJitsi": "Nuk u arrit të hapej Jitsi",
     "chatViewCreatePollTitle": "Krijo pyetësor",
-    "chatViewCryptoNotE2ee": "jo e enkriptuar nga fundi në fund",
     "chatViewCustomStateEventDesc": "Veçori e avancuar/zhvilluesi. Dërgon një ngjarje gjendjeje të papërpunuar Matrix në këtë dhomë — do ta marrin edhe klientët e tjerë. Kërkon nivel të mjaftueshëm fuqie në këtë dhomë.",
     "chatViewCustomStateEventSent": "Ngjarja e gjendjes e personalizuar u dërgua",
     "chatViewCustomStateEventTooltip": "E avancuar: dërgo në këtë dhomë një ngjarje gjendjeje Matrix të personalizuar",
@@ -2468,13 +930,11 @@
     "chatViewEditingCaption": "Duke redaktuar përshkrimin",
     "chatViewEditingLabel": "Duke redaktuar",
     "chatViewEmptyRoomShapeGroup": "Kjo dhomë ka {count, plural, =1{1 anëtar} other{{count} anëtarë}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter për të dërguar",
     "chatViewEventCopied": "Ngjarja u kopjua",
     "chatViewEventIdCopied": "ID e ngjarjes u kopjua",
     "chatViewEventTypeLabel": "Lloji i ngjarjes",
     "chatViewEventTypeRequired": "Lloji i ngjarjes është i detyrueshëm",
-    "chatViewExitSelectionTooltip": "Dil nga përzgjedhja (Esc)",
     "chatViewExpandHeaderTooltip": "Shpalos titullin (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E për të eksportuar bisedën",
     "chatViewExportChatItem": "Eksporto bisedën",
@@ -2497,12 +957,9 @@
     "chatViewInviteSomeoneToJoin": "Fto dikë të bashkohet",
     "chatViewInvitedUser": "I ftuar {user}",
     "chatViewJoinedRoom": "U bashkua me {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Duke u bashkuar…",
     "chatViewJumpFirstMessageOfDayTooltip": "Prek për të kaluar te mesazhi i parë i {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Prek për të kaluar te mesazhi i parë sot · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Kalo te i palexuari i parë · Ctrl+Shift+G tjetri i palexuar · Ctrl+Alt+Shift+G i mëparshmi i palexuar",
-    "chatViewJumpFirstUnreadTooltip": "Kalo te i palexuari i parë (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Kalo te dhoma më e fundit aktive · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Kalo te më i fundit (Ctrl+End)",
     "chatViewKickUserTitle": "Përjashto përkohësisht përdoruesin",
     "chatViewKickedUser": "I përjashtuar përkohësisht {user}",
@@ -2524,23 +981,16 @@
     "chatViewLabelLiveLocation": "Vendndodhje e drejtpërdrejtë",
     "chatViewLabelStopSharing": "Ndalo ndarjen",
     "chatViewLabelUploadFailed": "Ngarkimi dështoi",
-    "chatViewLastActivityDays": "Aktiviteti i fundit · {count, plural, =1{1 ditë} other{{count} ditë}} më parë",
-    "chatViewLastActivityHours": "Aktiviteti i fundit · {count, plural, =1{1 orë} other{{count} orë}} më parë",
-    "chatViewLastActivityJustNow": "Aktiviteti i fundit tani",
-    "chatViewLastActivityMinutes": "Aktiviteti i fundit · {count, plural, =1{1 minutë} other{{count} minuta}} më parë",
     "chatViewLatitudeLabel": "Gjerësia gjeografike",
     "chatViewLeaveRoomTitle": "Largohu nga dhoma",
-    "chatViewLeftRoomLabel": "U largua nga dhoma",
     "chatViewLeftRoomRejoinToSendMessages": "U largove nga kjo dhomë — ribashkohu për të dërguar mesazhe",
     "chatViewLeftRoomRejoinToSendTooltip": "U largove nga kjo dhomë — ribashkohu për të dërguar",
-    "chatViewLeftRoomTooltip": "U largove nga kjo dhomë",
     "chatViewLiveLocationDisclosure": "Kjo ndan vazhdimisht koordinatat e tua të sakta si mesazhe të zakonshme në këtë dhomë — të dukshme për këdo këtu dhe të ruajtura në serverin amë — derisa ta ndalësh ndarjen ose të mbarojë kohëzgjatja. Hapja e një pozicioni të ndarë më vonë dërgon koordinatat te OpenStreetMap (një shërbim i palës së tretë) për të shfaqur hartën.",
     "chatViewLoadEarlier": "Ngarko më të hershmet",
     "chatViewLoadMoreHistoryTooltip": "Ngarko më shumë historik",
     "chatViewLoadingEarlier": "Duke ngarkuar më të hershmet…",
     "chatViewLongitudeLabel": "Gjatësia gjeografike",
     "chatViewManage": "Menaxho",
-    "chatViewManuallyMarkedUnreadTooltip": "E shënuar manualisht si e palexuar · prek për ta pastruar",
     "chatViewMarkAllReadTooltip": "Shëno të gjitha si të lexuara",
     "chatViewMarkUnreadCtrlItem": "Shëno si të palexuar (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "U shënua si e lexuar",
@@ -2560,8 +1010,6 @@
     "chatViewMentionsOnlyItem": "Vetëm përmendjet",
     "chatViewMentionsOnlyOff": "Vetëm përmendjet joaktiv",
     "chatViewMentionsOnlyOn": "Vetëm përmendjet aktiv",
-    "chatViewMentionsSearchLabel": "{count} përmendje — kërko mesazhe që të përmendin",
-    "chatViewMentionsSearchTooltip": "Kërko mesazhe që të përmendin",
     "chatViewMessageBeingSentTooltip": "Mesazhi yt po dërgohet",
     "chatViewMessageCopied": "Mesazhi u kopjua",
     "chatViewMessageLengthTooltip": "Gjatësia e mesazhit",
@@ -2569,25 +1017,16 @@
     "chatViewMessageSent": "Mesazhi u dërgua",
     "chatViewMessageVeryLong": "Mesazhi është shumë i gjatë",
     "chatViewMessageWillSend": "Mesazhi do të dërgohet {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 mesazh në këtë dhomë} other{{count} mesazhe në këtë dhomë}}",
     "chatViewMessagesLoadAutomatically": "Mesazhet ngarkohen automatikisht ndërkohë që lëviz",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 mesazh sot} other{{count} mesazhe sot}} · Shkruaj një mesazh, ose / për komanda",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 mesazh dje} other{{count} mesazhe dje}}",
     "chatViewMostActivePrefix": "Më aktivi: {parts}",
-    "chatViewMostReactionsOn": "· më shumë te {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 mesazh} other{{count} mesazhe}}",
     "chatViewMuteItem": "Hesht (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Hesht këtë dhomë",
-    "chatViewMutedLabel": "E heshtur — prek për ta zëshme",
-    "chatViewMutedTooltip": "E heshtur · prek për ta zëshme (Ctrl+Shift+M)",
     "chatViewNewBadge": "E re",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 mesazh i ri} other{{count} mesazhe të reja}}",
-    "chatViewNewerRoomHint": "{name} ka aktivitet më të ri · prek për të kaluar · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Më e reja (Ctrl+End)",
     "chatViewNewestTooltipBase": "Kthehu te më e reja · Kalo te më e fundit (Ctrl+End) · Dhoma: {room}",
     "chatViewNewestTooltipSuffix": " · më i riu: {sender}",
     "chatViewNextMatchTooltip": "Përputhja tjetër",
-    "chatViewNextUnreadTooltip": "I palexuari tjetër (Ctrl+Shift+G)",
     "chatViewNickSet": "Nofka u vendos si {nick}",
     "chatViewNoAliasesDefined": "Asnjë alias i përcaktuar. Përdorimi: /alias emri komanda",
     "chatViewNoMatches": "Asnjë përputhje",
@@ -2606,8 +1045,6 @@
     "chatViewOpenedNewestRoom": "U hap dhoma më e re: {name}",
     "chatViewOpenedPrivateChat": "U hap biseda private",
     "chatViewOpeningContactCard": "Duke hapur kartën e kontaktit për importim…",
-    "chatViewOpeningMarksReadTooltip": "Hapja e kësaj bisede e shënon si të lexuar ({count} të palexuara)",
-    "chatViewOrTryRoomDirectory": "Ose provo direktorinë e dhomave",
     "chatViewPeopleInRoomTooltip": "Njerëzit në këtë dhomë",
     "chatViewPermalinkCopied": "Lidhja e përhershme u kopjua",
     "chatViewPhotosCount": "{count, plural, =1{1 foto} other{{count} foto}}",
@@ -2617,22 +1054,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 mesazh i fiksuar} other{{count} mesazhe të fiksuara}}",
     "chatViewPinnedMessagesTitle": "Mesazhet e fiksuara",
     "chatViewPreviousMatchTooltip": "Përputhja e mëparshme",
-    "chatViewPrivateChatTooltip": "Bisedë private",
     "chatViewProfileItem": "Profili",
     "chatViewQuestionLabel": "Pyetja",
     "chatViewQuestionRequired": "Pyetja është e detyrueshme",
     "chatViewQuoteSelectedTooltip": "Cito të zgjedhurën",
     "chatViewQuoteSet": "Citimi u vendos",
     "chatViewReactionsCount": "{count, plural, =1{1 reagim} other{{count} reagime}}",
-    "chatViewReactionsLabel": "{summary} — prek për të kaluar te mesazhi me më shumë reagime",
-    "chatViewReactionsTooltip": "Reagimet në rrjedhën kohore të ngarkuar · prek për të kaluar te mesazhi me më shumë reagime",
     "chatViewReadReceiptsOff": "Konfirmimet e leximit joaktiv",
     "chatViewReadReceiptsOn": "Konfirmimet e leximit aktiv",
     "chatViewReadUpToHereLabel": "Ke lexuar deri këtu — kalo te i palexuari i parë",
     "chatViewReadUpToHereTooltip": "Ke lexuar deri këtu",
     "chatViewRecordingStatus": "Duke regjistruar · {label} · lësho mikrofonin për të dërguar",
     "chatViewRecordingVoiceMessageTooltip": "Duke regjistruar një mesazh zanor",
-    "chatViewRefreshMessagesTooltip": "Rifresko mesazhet (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Ribashkohu me dhomën",
     "chatViewRejoinedRoom": "U ribashkua me dhomën",
     "chatViewRejoiningRoomEllipsis": "Duke u ribashkuar me dhomën…",
@@ -2659,7 +1092,6 @@
     "chatViewRoomPrefixed": "Dhoma: {name}",
     "chatViewRoomRenamed": "Dhoma u riemërtua",
     "chatViewRoomSettingsLabel": "Cilësimet e dhomës: {name}",
-    "chatViewRoomSettingsTooltip": "Shko te cilësimet e dhomës\nID e dhomës: {roomId}",
     "chatViewRoomTopicLabel": "Tema e dhomës: {topic} — prek për të parë temën e plotë",
     "chatViewRoomUnmuted": "Dhoma nuk është më e heshtur",
     "chatViewSaveToContacts": "Ruaj te Kontaktet",
@@ -2668,7 +1100,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 mesazh i planifikuar për t'u dërguar më vonë} other{{count} mesazhe të planifikuara për t'u dërguar më vonë}}",
     "chatViewScheduledMessagesTitle": "Mesazhet e planifikuara",
     "chatViewScrollDownForNewer": "Lëviz poshtë për mesazhe më të reja",
-    "chatViewScrollNewLoaded": "● {count} të reja · {total} të ngarkuara",
     "chatViewScrollNewOnly": "● të reja",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Kërkimi u pastrua",
@@ -2678,7 +1109,6 @@
     "chatViewSearchMessagesTooltip2": "Kërko mesazhet",
     "chatViewSearchResultBadge": "Rezultati i kërkimit",
     "chatViewSearchThisChatTooltip": "Kërko në këtë bisedë",
-    "chatViewSearchingLabel": "Duke kërkuar",
     "chatViewSearchingLoadedCount": "Duke kërkuar në {count} mesazhe të ngarkuara.",
     "chatViewSearchingMatchOf": "Duke kërkuar {index} nga {total} përputhje",
     "chatViewSelectMessagesTooltip": "Zgjidh mesazhet",
@@ -2688,7 +1118,6 @@
     "chatViewSendLaterPickTime": "Dërgo më vonë — zgjidh një kohë",
     "chatViewSendMessageTooltip": "Dërgo mesazhin",
     "chatViewSendMessagesTo": "{count, plural, =1{Dërgo 1 mesazh te \"{name}\"?} other{Dërgo {count} mesazhe te \"{name}\"?}}",
-    "chatViewSendOriginal": "Dërgo origjinalin",
     "chatViewSendingDisabledOffline": "Dërgimi i çaktivizuar · jashtë linje",
     "chatViewSendingEllipsis": "Duke dërguar…",
     "chatViewSendsAt": "Dërgohet {time}",
@@ -2724,7 +1153,6 @@
     "chatViewShortcutPreviousMention": "Mesazhi i mëparshëm që të përmend",
     "chatViewShortcutPreviousUnread": "I palexuari i mëparshëm",
     "chatViewShortcutRejoinLeftRoom": "Ribashkohu me një dhomë të lënë",
-    "chatViewShortcutReloadMessages": "Ringarko mesazhet",
     "chatViewShortcutReplyNewest": "Përgjigju mesazhit më të ri",
     "chatViewShortcutSearchChat": "Kërko në këtë bisedë",
     "chatViewShortcutSelectAll": "Zgjidh të gjitha mesazhet",
@@ -2740,8 +1168,6 @@
     "chatViewShowUnencryptedWarningItem": "Shfaq paralajmërimin për moenkriptimin",
     "chatViewSlashCommandsHint": "Komandat me pjerrëz: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Komandat me pjerrëz",
-    "chatViewSomeone": "dikush",
-    "chatViewSpaceChatTooltip": "Kjo është biseda e vet e hapësirës, jo një dhomë anëtare",
     "chatViewSpacesTooltip": "Hapësirat",
     "chatViewStartGroupVideoCallTitle": "Fillo një video-thirrje grupi?",
     "chatViewStartVideoCallMessage": "Fillo një video-thirrje me anëtarët e dhomës?",
@@ -2753,18 +1179,14 @@
     "chatViewSyncedJustNow": "U sinkronizua tani",
     "chatViewTapToSelectHint": "Prek mesazhet për t'i zgjedhur. Përdor shiritin e veglave për të vepruar.",
     "chatViewTapToViewFullTopic": "Prek për të parë temën e plotë",
-    "chatViewTimeSinceNewestTooltip": "Koha që nga mesazhi më i ri",
     "chatViewTimestampsAlwaysShown": "Vulat kohore gjithmonë të shfaqura",
     "chatViewTimestampsHiddenUntilTapped": "Vulat kohore të fshehura derisa të preken",
     "chatViewTombstoneFallback": "Kjo dhomë është zëvendësuar nga një dhomë e re.",
     "chatViewTombstoneTooltip": "Kjo dhomë është përditësuar në një version të ri",
-    "chatViewTopSendersLabel": "{summary} — prek për të kaluar te mesazhi më i ri nga dërguesi kryesor",
-    "chatViewTopSendersTooltip": "Dërguesit kryesorë mes mesazheve të ngarkuara · prek (ose Ctrl+Shift+Y) për të kaluar te mesazhi më i ri nga dërguesi më aktiv",
     "chatViewTopicCopied": "Tema u kopjua",
     "chatViewTopicUpdated": "Tema u përditësua",
     "chatViewTryFewerWords": "Provo më pak fjalë ose fjalë të tjera.",
     "chatViewTypeMessageBelowHint": "Shkruaj një mesazh më poshtë · Ctrl+F për të kërkuar",
-    "chatViewTypeMessageOrCommandHint": "Shkruaj një mesazh, ose / për komanda",
     "chatViewTypeMessageTooltip": "Shkruaj një mesazh",
     "chatViewTypingEllipsis": "Duke shkruar…",
     "chatViewTypingIndicator": "{names} po shkruan",
@@ -2780,8 +1202,6 @@
     "chatViewUnmuteItem": "Hiq heshtimin",
     "chatViewUnpinned": "U shfiksua",
     "chatViewUnreadCountSuffix": " · {count} të palexuara",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 mesazh i palexuar} other{{count} mesazhe të palexuara}} --",
-    "chatViewUnreadFlagCleared": "Shenja e palexuar u pastrua",
     "chatViewUnreadMatchesHint": "{unread} nga {total} përputhje janë të palexuara · e para e palexuar: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Mesazhe të palexuara më poshtë",
     "chatViewUnsupportedMessageType": "Lloj mesazhi i pambështetur",
@@ -2795,21 +1215,17 @@
     "chatViewViewPinnedMessagesTooltip": "Shiko mesazhet e fiksuara (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Shiko burimin",
     "chatViewVoiceNotSupported": "Regjistrimi zanor nuk mbështetet në këtë platformë",
-    "cameraNotSupportedOnThisPlatform": "Kamera nuk mbështetet në këtë platformë",
     "cameraCaptureFailed": "Nuk u arrit të hapej kamera",
     "chatViewVoicesCount": "{count, plural, =1{1 mesazh zanor} other{{count} mesazhe zanore}}",
     "chatWallpaperTitle": "Sfondi i bisedës",
     "chats": "Bisedat",
     "chatViewTranslateFailedMessage": "Nuk u arrit të përkthehej ky mesazh",
     "chatListMarkAllReadPartialFailure": "U shënuan si të lexuara lokalisht, por {count} dhoma nuk u përditësuan në server — mund të shfaqen përsëri si të palexuara",
-    "checkList": "Listë kontrolli",
     "checkingEllipsis": "Duke kontrolluar…",
-    "chooseAStrongPassword": "Zgjidh një fjalëkalim të fortë",
     "choosePhoto": "Zgjidh fotografinë",
     "chooseVideo": "Zgjidh videon",
     "chooseWallpaperImage": "Zgjidh imazhin e sfondit",
     "clear": "Pastro",
-    "clearArchive": "Pastro arkivin",
     "clearDownloadHistory": "Pastro historikun e shkarkimeve",
     "clearMediaCacheNow": "Pastro tani kujtesën e fshehtë të medias",
     "clearRecentEmoji": "Pastro emotikonet e fundit",
@@ -2822,7 +1238,6 @@
     "clearSavedStickersTooltip": "Pastro stikerat e ruajtur",
     "clearSearch": "Pastro kërkimin",
     "clearedMediaCache": "U pastruan {size} media të ruajtura përkohësisht.",
-    "clientWellKnownInformation": "Informacioni Client-Well-Known:",
     "close": "Mbyll",
     "colorAmber": "Qelibar",
     "colorBlue": "Blu",
@@ -2834,99 +1249,27 @@
     "colorPurple": "Vjollcë",
     "colorRed": "E kuqe",
     "colorTeal": "Bruz",
-    "commandHint_ban": "Përjashto përdoruesin e dhënë nga kjo dhomë",
-    "commandHint_clearcache": "Pastro kujtesën e fshehtë",
-    "commandHint_create": "Krijo një bisedë grupi bosh\nPërdor --no-encryption për të çaktivizuar enkriptimin",
-    "commandHint_cuddle": "Dërgo një përqafim të butë",
-    "commandHint_discardsession": "Hidh poshtë sesionin",
-    "commandHint_dm": "Fillo një bisedë direkte\nPërdor --no-encryption për të çaktivizuar enkriptimin",
-    "commandHint_googly": "Dërgo sy të fryrë",
-    "commandHint_html": "Dërgo tekst të formatuar në HTML",
-    "commandHint_hug": "Dërgo një përqafim",
-    "commandHint_ignore": "Injoro ID-në e dhënë Matrix",
-    "commandHint_invite": "Fto përdoruesin e dhënë në këtë dhomë",
-    "commandHint_join": "Bashkohu me dhomën e dhënë",
-    "commandHint_kick": "Hiq përdoruesin e dhënë nga kjo dhomë",
     "commandHint_leave": "Largohu nga kjo dhomë",
-    "commandHint_logout": "Dil nga pajisja jote aktuale",
-    "commandHint_logoutall": "Dil nga të gjitha pajisjet aktive",
-    "commandHint_markasdm": "Shëno si dhomë mesazhesh direkte për ID-në e dhënë Matrix",
-    "commandHint_markasgroup": "Shëno si grup",
-    "commandHint_me": "Përshkruaj veten",
-    "commandHint_myroomavatar": "Vendos figurën tënde për këtë dhomë (sipas mxc-uri)",
-    "commandHint_myroomnick": "Vendos emrin tënd të shfaqur për këtë dhomë",
-    "commandHint_op": "Vendos nivelin e fuqisë të përdoruesit të dhënë (parazgjedhje: 50)",
-    "commandHint_plain": "Dërgo tekst të paformatuar",
-    "commandHint_react": "Dërgo përgjigjen si reagim",
-    "commandHint_roomupgrade": "Përditëso këtë dhomë në versionin e dhënë të dhomës",
-    "commandHint_send": "Dërgo tekst",
-    "commandHint_sendraw": "Dërgo json të papërpunuar",
-    "commandHint_unban": "Hiq përjashtimin e përdoruesit të dhënë nga kjo dhomë",
-    "commandHint_unignore": "Hiq injorimin e ID-së së dhënë Matrix",
-    "commandInvalid": "Komandë e pavlefshme",
-    "commandMissing": "{command} nuk është komandë.",
     "compactModeLabel": "Modaliteti kompakt",
-    "compareEmojiMatch": "Krahaso emotikonet",
-    "compareNumbersMatch": "Krahaso numrat",
-    "completedKeyVerification": "{sender} përfundoi verifikimin e çelësave",
     "compress": "Ngjesh",
-    "configureChat": "Konfiguro bisedën",
-    "confirmEventUnpin": "Je i sigurt që dëshiron ta shfiksosh përgjithmonë ngjarjen?",
-    "confirmMatrixId": "Konfirmo ID-në tënde Matrix për të fshirë llogarinë tënde.",
-    "contactHasBeenInvitedToTheGroup": "Kontakti është ftuar në grup",
-    "contactServerAdmin": "Kontakto administratorin e serverit",
-    "contactServerSecurity": "Kontakto sigurinë e serverit",
-    "contentHasBeenReported": "Përmbajtja iu raportua administratorëve të serverit",
-    "contentNotificationSettings": "Cilësimet e njoftimeve për përmbajtjen",
     "continueText": "Vazhdo",
-    "copiedToClipboard": "U kopjua në kujtesën e fragmenteve",
     "copy": "Kopjo",
-    "copyToClipboard": "Kopjo në kujtesën e fragmenteve",
-    "couldNotBeSent": "Nuk mund të dërgohej",
-    "couldNotDecryptMessage": "Nuk mund të dekriptohej mesazhi: {error}",
     "couldNotPrepareStoryRoom": "Nuk u arrit të përgatitej dhoma jote e historive",
     "couldNotReadSelectedFile": "Nuk u arrit të lexohej skedari i zgjedhur",
-    "countChats": "{chats} biseda",
-    "countFiles": "{count} skedarë",
-    "countInvited": "{count} të ftuar",
     "countParticipants": "{count, plural, =1{1 pjesëmarrës} other{{count} pjesëmarrës}}",
     "countReplies": "{count, plural, =1{Një përgjigje} other{{count} përgjigje}}",
-    "countUnverifiedDevices": "{count} pajisje të paverifikuara në bisedë.",
     "countVotes": "{count, plural, =1{Një votë} other{{count} vota}}",
     "create": "Krijo",
-    "createGroup": "Krijo grup",
-    "createGroupAndInviteUsers": "Krijo një grup dhe fto përdorues",
-    "createNewAccount": "Krijo llogari të re",
-    "createNewAddress": "Krijo adresë të re",
-    "createNewChat": "Krijo bisedë të re",
     "createNewRoomInSpaceTooltip": "Krijo një dhomë të re në këtë hapësirë",
     "createNewSpace": "Hapësirë e re",
-    "createNewTag": "Krijo etiketë të re",
-    "createSticker": "Krijo stiker ose emotikon",
     "createSubSpaceTooltip": "Krijo një nën-hapësirë",
-    "createdTheChat": "💬 {username} krijoi bisedën",
     "crop": "Preje",
-    "crossVerifiedDevices": "Pajisje të verifikuara ndër-njëra-tjetrës",
-    "crossVerifiedDevicesIfEnabled": "Pajisje të verifikuara ndër-njëra-tjetrës, nëse aktivizohet",
-    "cuddleContent": "{senderName} të përqafon butësisht",
-    "currentlyActive": "Aktualisht aktiv",
     "custom": "E personalizuar",
-    "customEmojisAndStickers": "Emotikone dhe stikera të personalizuar",
-    "customEmojisAndStickersBody": "Shto ose ndaj emotikone ose stikera të personalizuar që mund të përdoren në çdo bisedë.",
     "customImageSet": "Grup imazhesh i personalizuar",
-    "customReaction": "Reagim i personalizuar",
     "darkModeUsesLessLightExplanation": "Modaliteti i errët përdor më pak dritë dhe kursen baterinë.",
     "darkTheme": "E errët",
-    "databaseMigrationBody": "Prit, të lutem. Kjo mund të zgjasë pak.",
-    "databaseMigrationTitle": "Baza e të dhënave po optimizohet",
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "deactivateAccountWarning": "Kjo do të çaktivizojë llogarinë tënde të përdoruesit. Kjo nuk mund të zhbëhet! Je i sigurt?",
     "decline": "Refuzo",
-    "declineInvitation": "Refuzo ftesën",
     "decryptedAttachmentsOnThisDevice": "{size} bashkëngjitje të dekriptuara në këtë pajisje",
-    "defaultPermissionLevel": "Niveli i parazgjedhur i lejeve për përdorues të rinj",
-    "dehydrate": "Eksporto sesionin dhe pastro pajisjen",
-    "dehydrateWarning": "Ky veprim nuk mund të zhbëhet. Sigurohu që ta ruash skedarin e kopjes rezervë me kujdes.",
     "delete": "Fshij",
     "deleteAccount": "Fshij llogarinë",
     "deleteFromPack": "Fshij nga paketa",
@@ -2934,11 +1277,9 @@
     "deletePackMessage": "Kjo heq \"{name}\" dhe stikerat e tij nga kjo pajisje.",
     "deletePackTitle": "Fshij paketën?",
     "deletePackTooltip": "Fshij paketën",
-    "deletePushRuleCanNotBeUndone": "Nëse e fshin këtë cilësim njoftimesh, kjo nuk mund të zhbëhet.",
     "deleteThisEmojiMessage": "Kjo e heq atë nga paketa për të gjithë në dhomë. Nuk do të rishfaqet në sinkronizimet e ardhshme.",
     "deleteThisEmojiTitle": "Fshij këtë emotikon?",
     "desktopSettings": "Cilësimet e desktopit",
-    "deviceIdentityKey": "Çelësi i identitetit të pajisjes",
     "devices": "Pajisjet",
     "devicesAcceptVerificationLabel": "Prano verifikimin",
     "devicesAccessTokenCopiedMessage": "Toka e qasjes u kopjua",
@@ -3083,63 +1424,30 @@
     "devicesWhyVerifyExplanation": "Verifikimi i pajisjeve dëshmon se ato të përkasin. Pajisjet e verifikuara mund të dekriptojnë mesazhet e tua të enkriptuara; ato të paverifikuara mund të jenë një sulmues.",
     "devicesWhyVerifyTitle": "Pse të verifikosh?",
     "devicesYourAccessTokenTitle": "Toka jote e qasjes",
-    "directChats": "Bisedat direkte",
     "disableAppLock": "Çaktivizo kyçjen e aplikacionit",
-    "disableAppLockAreYouSure": "Je i sigurt që dëshiron ta çaktivizosh kyçjen e aplikacionit?",
-    "disableBiometrics": "Çaktivizo autentikimin biometrik",
-    "disableEncryptionWarning": "Për arsye sigurie, nuk mund të çaktivizosh enkriptimin në një bisedë ku është aktivizuar më parë.",
-    "discardEdits": "Ke ndryshime të paruajtura. Hedh poshtë redaktimet e tua?",
     "discardEditsAndSendOriginal": "Hidh poshtë redaktimet dhe dërgo origjinalin",
     "discover": "Zbulo",
-    "displayNavigationRail": "Shfaq shiritin e navigimit në celular",
-    "displaynameHasBeenChanged": "Emri i shfaqur u ndryshua",
-    "doNotShowAgain": "Mos e shfaq përsëri",
-    "doesNotSeemToBeAValidHomeserver": "Nuk duket si një server amë i përputhshëm. Adresë URL e gabuar?",
     "done": "U krye",
-    "downloadFile": "Shkarko skedarin",
     "downloadHistoryEmptyExplanation": "Skedarët që ruan nga bisedat (imazhe, video, dokumente) shfaqen këtu që të mund t'i gjesh dhe rihapësh më vonë.",
     "downloadingUsesYourDataConnection": "Shkarkimi përdor lidhjen tënde të të dhënave.",
     "downloads": "Shkarkimet",
     "draw": "Vizato",
     "edit": "Redakto",
-    "editBlockedServers": "Redakto serverët e bllokuar",
-    "editBundlesForAccount": "Redakto paketat për këtë llogari",
-    "editDisplayname": "Redakto emrin e shfaqur",
     "editImage": "Redakto imazhin",
-    "editRoomAliases": "Redakto aliaset e dhomës",
-    "editRoomAvatar": "Redakto avatarin e dhomës",
     "edited": "(e redaktuar)",
     "emojiDeletedFromPack": "Emotikoni u fshi nga paketa",
     "emojis": "Emotikonet",
-    "emoteExists": "Emote-i ekziston tashmë!",
-    "emoteInvalid": "Kod i shkurtër emote i pavlefshëm!",
-    "emoteKeyboardNoRecents": "Emote-t e përdorura së fundmi do të shfaqen këtu...",
-    "emoteShortcode": "Kodi i shkurtër i emote-it",
-    "emptyChat": "Bisedë e zbrazët",
-    "enableBiometrics": "Aktivizo autentikimin biometrik",
-    "enableEmotesGlobally": "Aktivizo paketën e emote-ve globalisht",
     "enableEncryption": "Aktivizo enkriptimin",
-    "enableEncryptionWarning": "Nuk do të mund ta çaktivizosh më enkriptimin. Je i sigurt?",
     "enableStoriesInSettingsToPost": "Aktivizo Historitë te Cilësimet për të postuar një.",
-    "encryptThisChat": "Enkripto këtë bisedë",
     "encrypted": "E enkriptuar",
     "encryptedMessage": "Mesazh i enkriptuar",
     "encrypting": "Duke enkriptuar",
     "encryption": "Enkriptimi",
-    "encryptionNotEnabled": "Enkriptimi nuk është aktivizuar",
-    "endPoll": "Përfundo pyetësorin",
-    "endedTheCall": "{senderName} e përfundoi thirrjen",
-    "enterAnEmailAddress": "Shkruaj një adresë email",
-    "enterNewChat": "Hyr në bisedë të re",
-    "eraser": "Fshirëse",
-    "errorObtainingLocation": "Gabim gjatë marrjes së vendndodhjes: {error}",
     "errorWithMessage": "Gabim: {error}",
     "excludeAll": "Përjashto të gjithë",
     "excludeBridgedAccountTooltip": "Përjashto llogarinë e lidhur",
     "excludeBridgedAccountsMessage": "{count, plural, =1{Heq 1 llogari të lidhur/bot nga lista e shikuesve të historisë tënde? Kjo i heq menjëherë qasjen.} other{Heq {count} llogari të lidhura/bot nga lista e shikuesve të historisë tënde? Kjo u heq menjëherë qasjen.}}",
     "excludeBridgedAccountsTitle": "Përjashto llogaritë e lidhura",
-    "experimentalVideoCalls": "Video-thirrje eksperimentale",
-    "exportEmotePack": "Eksporto paketën e emote-ve si .zip",
     "exportFailedMessage": "Eksportimi dështoi: {error}",
     "exportThemeToFile": "Eksporto temën në skedar",
     "failedToAddViewer": "Shtimi i shikuesit dështoi",
@@ -3151,9 +1459,6 @@
     "failedToPostStory": "Postimi i historisë dështoi",
     "failedToRemoveViewer": "Heqja e shikuesit dështoi",
     "failedToSetWallpaper": "Vendosja e sfondit dështoi: {error}",
-    "federationBaseUrl": "URL bazë e federimit",
-    "fileHasBeenSavedAt": "Skedari u ruajt te {path}",
-    "fileIsTooBigForServer": "Nuk mund të dërgohet! Serveri mbështet bashkëngjitje vetëm deri në {max}.",
     "fileNoLongerExistsAtSavedLocation": "Skedari nuk ekziston më te vendi i ruajtjes",
     "files": "Skedarët",
     "filterBlackAndWhite": "B&W",
@@ -3169,39 +1474,13 @@
     "fontSizeAffectsReadability": "Madhësia e shkronjave ndikon në lexueshmërinë në ekrane më të vogla.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Parapamja e madhësisë së shkronjave shfaq mesazhe.",
-    "foregroundServiceRunning": "Ky njoftim shfaqet kur shërbimi në plan të parë është duke funksionuar.",
-    "formattedMessages": "Mesazhe të formatuara",
-    "formattedMessagesDescription": "Shfaq përmbajtje të pasur mesazhesh si tekst i trashë duke përdorur markdown.",
     "forward": "Përcill",
-    "forwardCountMessages": "Përcill {count, plural, =1{një mesazh} other{{count} mesazhe}}?",
-    "fromJoining": "Nga bashkimi",
-    "fromTheInvitation": "Nga ftesa",
     "gallery": "Galeria",
-    "generalNotificationSettings": "Cilësimet e përgjithshme të njoftimeve",
-    "generatingThumbnail": "Duke krijuar miniaturën",
-    "globalChatId": "ID globale e bisedës",
-    "goToSpace": "Shko te hapësira: {space}",
-    "googlyEyesContent": "{senderName} të dërgon sy të fryrë",
     "group": "Grupi",
-    "groupCanBeFoundViaSearch": "Grupi mund të gjendet përmes kërkimit",
-    "groupIsPublic": "Grupi është publik",
-    "groupName": "Emri i grupit",
-    "groupWith": "Grup me {displayname}",
     "groups": "Grupet",
-    "guestsAreForbidden": "Të ftuarit janë të ndaluar",
-    "guestsCanJoin": "Të ftuarit mund të bashkohen",
-    "hasKnocked": "🚪 {user} trokiti",
-    "hasWithdrawnTheInvitationFor": "{username} tërhoqi ftesën për {targetName}",
     "help": "Ndihmë",
-    "hideInvalidOrUnknownMessageFormats": "Fshih formate mesazhesh të pavlefshme ose të panjohura",
-    "hideRedactedMessages": "Fshih mesazhet e redaktuara",
-    "hideRedactedMessagesBody": "Nëse dikush redakton një mesazh, ky mesazh nuk do të jetë më i dukshëm në bisedë.",
-    "hideRoomsInSpaces": "Fshih dhomat që janë në një hapësirë",
     "highlightColorTooltip": "Ngjyra e theksimit",
-    "hugContent": "{senderName} të përqafon",
     "hydrate": "Rikupero nga skedari i kopjes rezervë",
-    "iHaveClickedOnLink": "Kam klikuar në lidhje",
-    "identityServer": "Serveri i identitetit:",
     "imagePreviewCopyUrl": "Kopjo URL-në",
     "imagePreviewFailedToLoad": "Ngarkimi i imazhit dështoi",
     "imagePreviewFailedToSave": "Ruajtja e imazhit dështoi: {error}",
@@ -3214,12 +1493,9 @@
     "imagesLoadAsThumbnails": "Imazhet ngarkohen si miniatura.",
     "imagesLoadAsThumbnailsForSpeed": "Imazhet ngarkohen si miniatura për shpejtësi.",
     "imagesLoadInFullWhenMessagesArrive": "Imazhet ngarkohen plotësisht kur mbërrijnë mesazhet.",
-    "importEmojis": "Importo emotikone",
     "importFailedLabel": "Importimi dështoi",
     "importFailedMessage": "Importimi dështoi: {error}",
     "importFromZip": "Importo nga zip",
-    "importFromZipFile": "Importo nga skedari .zip",
-    "importNow": "Importo tani",
     "importStickerPackTooltip": "Importo paketën e stikerave (.zip)",
     "importThemeFromFile": "Importo temën nga skedari",
     "importZipHint": "Importo një .zip me skedarë PNG/WebP si paketë stikerash.",
@@ -3227,62 +1503,28 @@
     "importedPackCount": "Paketë e importuar ({count})",
     "importedStickersIntoPack": "U importuan {count} stikera në \"{packName}\"",
     "importingStickerPackEllipsis": "Duke importuar paketën e stikerave...",
-    "incomingMessages": "Mesazhe hyrëse",
-    "incorrectPassphraseOrKey": "Frazëkalim ose çelës rikuperimi i pasaktë",
-    "initAppError": "Ndodhi një gabim gjatë nisjes së aplikacionit",
-    "interactiveVerification": "Verifikim interaktiv",
-    "interactiveVerificationDescription": "Nëse jeni pranë njëri-tjetrit ose komunikoni përmes një kanali të sigurt, atëherë mund të verifikoni të gjitha pajisjet menjëherë duke krahasuar një numër sigurie ose emotikone.",
-    "invalidInput": "Të dhëna të pavlefshme!",
-    "invalidServerName": "Emër serveri i pavlefshëm",
-    "invalidUrl": "URL e pavlefshme",
     "invite": "Fto",
-    "inviteContact": "Fto kontaktin",
-    "inviteContactToGroup": "Fto kontaktin në {groupName}",
-    "inviteGroupChat": "📨 Ftesë për bisedë grupi",
-    "inviteOtherUsers": "Fto përdorues të tjerë në këtë bisedë",
-    "inviteText": "{username} të ftoi në BareChat.\n1. Vizito barechat.im dhe instalo aplikacionin \n2. Regjistrohu ose identifikohu \n3. Hap lidhjen e ftesës: \n {link}",
     "invited": "I ftuar",
-    "invitedUser": "📩 {username} ftoi {targetName}",
-    "invitedUsersOnly": "Vetëm përdoruesit e ftuar",
-    "isReadyForKeyVerification": "{sender} është gati për verifikimin e çelësave",
-    "isTyping": "po shkruan…",
-    "italicText": "Tekst kursiv",
     "join": "Bashkohu",
     "joinAllTooltip": "Bashkohu me të gjitha",
     "joinFailedMessage": "Bashkimi dështoi: {error} — kjo dhomë mund të jetë e kufizuar vetëm për anëtarët e hapësirës.",
     "joinRoom": "Bashkohu me dhomën",
-    "joinSpace": "Bashkohu me hapësirën",
     "joinToChat": "Bashkohu me bisedën",
     "joined": "I bashkuar",
     "joinedSomeRoomsFailedMessage": "U bashkua me {joined} nga {total} dhoma — disa dështuan",
-    "joinedTheChat": "👋 {username} u bashkua me bisedën",
     "joiningRoomsProgress": "Duke u bashkuar me {count} dhoma...",
     "jump": "Kalo",
-    "jumpToLastReadMessage": "Kalo te mesazhi i fundit i lexuar",
-    "kickFromChat": "Përjashto përkohësisht nga biseda",
-    "kickUserDescription": "Përdoruesi përjashtohet përkohësisht nga biseda por nuk ndalohet. Në biseda publike, përdoruesi mund të ribashkohet kurdo.",
     "kicked": "👞 {username} përjashtoi përkohësisht {targetName}",
-    "kickedAndBanned": "🙅 {username} përjashtoi përkohësisht dhe ndaloi {targetName}",
     "knock": "Trokit",
     "knocking": "Duke trokitur",
-    "knownSince": "I njohur që nga: {date}",
-    "lastActiveAgo": "Aktiv së fundmi: {localizedTimeShort}",
-    "learnMore": "Mëso më shumë",
     "leave": "Largohu",
-    "leaveEmptyToClearStatus": "Lëre bosh për të pastruar statusin tënd.",
-    "leftTheChat": "U largua nga biseda",
     "lessMotionInUI": "Më pak lëvizje në ndërfaqe",
     "lightTheme": "E çelët",
     "link": "Lidhja",
-    "loadCountMoreParticipants": "Ngarko {count} pjesëmarrës të tjerë",
     "loadImagesAutomaticallyTooltip": "Ngarko imazhet automatikisht",
     "loadMore": "Ngarko më shumë…",
     "loadThemeFromJsonTooltip": "Ngarko një temë nga një skedar .json",
     "loadingMessages": "Duke ngarkuar mesazhet...",
-    "loadingPleaseWait": "Duke ngarkuar… Prit, të lutem.",
-    "locationDisabledNotice": "Shërbimet e vendndodhjes janë të çaktivizuara. Aktivizoji për të ndarë vendndodhjen tënde.",
-    "locationPermissionDeniedNotice": "Leja e vendndodhjes u refuzua. Jepe atë për të ndarë vendndodhjen tënde.",
-    "logInTo": "Identifikohu në {homeserver}",
     "login": "Identifikohu",
     "loginAccessTokenLabel": "Toka e qasjes",
     "loginAdditionalVerificationDescription": "Ky server amë kërkon një hap shtesë ({stage}) për të cilin BareChat nuk ka formular të integruar. Përfundoje në shfletuesin tënd, pastaj kthehu dhe prek Vazhdo.",
@@ -3291,10 +1533,7 @@
     "loginAlreadyHaveAccount": "Ke tashmë një llogari? Identifikohu",
     "loginAppBarTitle": "Identifikimi në BareChat",
     "loginAppTooltip": "BareChat — një aplikacion bisedash Matrix",
-    "loginAskServerAdmin": "Harrove fjalëkalimin? Pyet administratorin e serverit tënd.",
-    "loginCapsLockWarning": "Kontrollo që Caps Lock të jetë i fikur para se të identifikohesh.",
     "loginCheckEmailForResetLink": "Kontrollo emailin tënd për një lidhje rivendosjeje, pastaj kthehu këtu.",
-    "loginCheckInboxResetLink": "Nëse je regjistruar me email, kontrollo kutinë tënde postare për një lidhje rivendosjeje.",
     "loginCheckInboxVerifyLink": "Kontrollo kutinë tënde postare dhe kliko lidhjen e verifikimit, pastaj prek Regjistrohu.",
     "loginChooseASessionFile": "Zgjidh një skedar sesioni",
     "loginChooseSessionFile": "Zgjidh skedarin e sesionit",
@@ -3302,7 +1541,6 @@
     "loginCountryExampleHint": "AL",
     "loginCountryLabel": "Shteti",
     "loginCreateAccountButton": "Krijo llogari",
-    "loginDataStaysOnHomeserver": "Të dhënat e tua qëndrojnë në serverin tënd amë.",
     "loginDeviceIdOptionalLabel": "ID e pajisjes (opsionale)",
     "loginDismissErrorTooltip": "Hiq gabimin",
     "loginDisplayNameHint": "p.sh. Agron Krasniqi",
@@ -3325,13 +1563,9 @@
     "loginForgotPasswordTitle": "Harrove fjalëkalimin?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Serveri amë",
-    "loginHomeserverHostsAccount": "Serveri yt amë strehon llogarinë tënde — është serveri yt Matrix.",
     "loginImportButton": "Importo",
     "loginImportSessionFile": "Importo skedarin e sesionit",
-    "loginKeepSessionTooltip": "Mbaj sesionin tënd në këtë pajisje",
     "loginMatrixIdHint": "@perdorues:server",
-    "loginMatrixIdTooltip": "ID-ja jote Matrix, si @ana:server",
-    "loginNewToMatrix": "I ri në Matrix? Regjistrohu së pari në serverin tënd amë.",
     "loginNoAccountRegister": "Nuk ke llogari? Regjistrohu",
     "loginNoLocalStoragePath": "Asnjë shteg ruajtjeje lokale i disponueshëm",
     "loginOpenInBrowser": "Hap në shfletues",
@@ -3341,16 +1575,12 @@
     "loginPasswordResetHelpTooltip": "Ndihmë për rivendosjen e fjalëkalimit",
     "loginPasswordResetSuccess": "Fjalëkalimi u rivendos. Identifikohu me fjalëkalimin tënd të ri.",
     "loginPasswordSentTooltip": "Fjalëkalimi yt dërgohet vetëm te serveri yt amë",
-    "loginPasswordStaysDevice": "Fjalëkalimi yt qëndron në këtë pajisje — përdor një menaxhues fjalëkalimesh për komoditet.",
     "loginPasswordsDontMatch": "Fjalëkalimet nuk përputhen",
     "loginPhoneNumberLabel": "Numri i telefonit",
     "loginPhoneSignupLabel": "Regjistrohu me një numër telefoni në vend të një emri përdoruesi",
-    "loginPressEnterToSignIn": "Shtyp Enter për t'u identifikuar.",
     "loginRegisterUnsupportedStage": "Ky server amë kërkon më shumë informacion për regjistrim sesa mbështet ende BareChat.",
-    "loginRegistrationMayBeDisabled": "Regjistrimi mund të jetë i çaktivizuar në disa serverë amë.",
     "loginRegistrationTokenLabel": "Toka e regjistrimit (nëse serveri yt kërkon një)",
     "loginRegistrationTokenRequired": "Ky server amë kërkon një tokë regjistrimi — shkruaj një më sipër dhe provo përsëri.",
-    "loginRememberLastServer": "Mbajmë mend serverin e fundit që përdore",
     "loginRequestSmsCodeAboveRetry": "Kërko më sipër kodin e verifikimit SMS dhe provo përsëri.",
     "loginRequestSmsCodeFirst": "Kërko dhe shkruaj së pari kodin e verifikimit SMS",
     "loginResendCode": "Ridërgo kodin",
@@ -3358,13 +1588,10 @@
     "loginRestoreSessionTooltip": "Rikupero një sesion të eksportuar nga një pajisje tjetër",
     "loginSendResetEmail": "Dërgo emailin e rivendosjes",
     "loginSendVerificationCode": "Dërgo kodin e verifikimit",
-    "loginServerAddressHint": "Adresa e serverit zakonisht është domeni, si matrix.org.",
     "loginServerAddressTooltip": "Adresa e serverit tënd Matrix",
     "loginServerErrorHint": "Rikontrollo adresën e serverit dhe fjalëkalimin tënd. Problemet e lidhjes zakonisht janë të përkohshme.",
-    "loginServerLabel": "Serveri",
     "loginServerNeedsScheme": "Kjo duket si një adresë e papërpunuar, jo si emër serveri. Shto http:// ose https:// për të thënë cilin nënkupton — BareChat nuk do të hamendësojë, pasi një hamendësim i gabuar mund të nënkuptojë lidhje të pasigurt në heshtje.",
     "loginSessionTokenAvailableHint": "Mund të identifikohesh gjithashtu me një tokë sesioni nëse serveri yt amë e mbështet.",
-    "loginSessionTokenStored": "Identifikimi ruan një tokë sesioni në këtë pajisje.",
     "loginSetNewPassword": "Vendos fjalëkalim të ri",
     "loginSignInAccountTooltip": "Identifikohu në llogarinë tënde",
     "loginSignInToBareChat": "Identifikohu në BareChat",
@@ -3372,13 +1599,8 @@
     "loginSignInWithSsoHost": "Identifikohu me SSO ({host})",
     "loginSignInWithSsoTooltip": "Identifikohu me SSO",
     "loginSsoOpensInBrowser": "SSO hapet në shfletuesin tënd për t'u autentikuar.",
-    "loginStaySignedIn": "Qëndro i identifikuar",
-    "loginStaySignedInKeepsSession": "Qëndro i identifikuar mban sesionin tënd që të mos identifikohesh përsëri.",
-    "loginTagline": "Funksionon me çdo llogari Matrix, i identifikuar në mënyrë të sigurt.",
-    "loginTapServerToFill": "Prek një server për ta plotësuar.",
     "loginUserIdLabel": "ID e përdoruesit",
     "loginUsernameFieldLabel": "Emri i përdoruesit",
-    "loginUsernameIsMatrixId": "Emri yt i përdoruesit është ID-ja jote Matrix.",
     "loginUsernameNoSpaces": "Emri i përdoruesit nuk mund të përmbajë hapësira",
     "loginVerificationCodeLabel": "Kodi i verifikimit",
     "loginVerificationNotCompleted": "Verifikimi nuk u përfundua.",
@@ -3386,22 +1608,15 @@
     "loginVerifyEmailAboveRetry": "Shkruaj dhe verifiko emailin tënd më sipër, pastaj provo përsëri.",
     "loginVerifyEmailButton": "Verifiko emailin",
     "loginVerifyingServer": "Duke verifikuar serverin…",
-    "loginWelcomeTooltip": "Mirë se erdhe në BareChat",
-    "loginWithMatrixId": "Identifikohu me Matrix-ID",
     "logout": "Dil",
     "logs": "Regjistrat",
     "longPressSavedToRemove": "Shtyp gjatë mbi një stiker të ruajtur për ta hequr",
-    "longPressToRecordVoiceMessage": "Shtyp gjatë për të regjistruar mesazh zanor.",
     "makeAdmin": "Bëje administrator",
-    "makeAdminDescription": "Sapo ta bësh këtë përdorues administrator, mund të mos jesh në gjendje ta zhbësh këtë pasi ai/ajo do të ketë atëherë të njëjtat leje si ti.",
     "makeModerator": "Bëje moderator",
-    "manageAccount": "Menaxho llogarinë",
     "manageImportedPacksTooltip": "Menaxho paketat e importuara",
     "manageStickerPacksTitle": "Menaxho paketat e stikerave",
     "markAsRead": "Shëno si të lexuar",
     "markAsSuggestedTooltip": "Shëno si të sugjeruar",
-    "markAsUnread": "Shëno si të palexuar",
-    "matrixId": "ID Matrix",
     "mediaAndDisplay": "Media dhe ekrani",
     "mediaCache": "Kujtesa e fshehtë e medias",
     "mediaCacheKeptUnder400MB": "Mbahet automatikisht nën 400 MB — bashkëngjitjet e hapura më kohë më parë hiqen së pari.",
@@ -3464,150 +1679,56 @@
     "memberListUserIdCopied": "ID e përdoruesit u kopjua",
     "memberListVerifyDevices": "Verifiko pajisjet",
     "mention": "Përmend",
-    "messageCanOnlyBeReadByUser": "Mesazhi yt është i enkriptuar nga fundi në fund dhe mund të lexohet vetëm nga ky përdorues:",
-    "messageCanOnlyBeReadByUsers": "Mesazhi yt është i enkriptuar nga fundi në fund dhe mund të lexohet vetëm nga këta përdorues:",
     "messageFontSize": "Madhësia e shkronjave të mesazheve",
     "messageFontSizeInPixelsTooltip": "Madhësia e shkronjave të mesazheve në piksela",
     "messageInfo": "Informacioni i mesazhit",
-    "messageNotDecryptable": "Mesazhi nuk mund të dekriptohet",
     "messagePreviewLines": "Rreshtat e parapamjes së mesazhit",
     "messages": "Mesazhet",
-    "messagesStyle": "Mesazhet:",
     "mirror": "Pasqyro",
     "moderator": "Moderator",
-    "moderatorLevel": "{level} - Moderator",
     "more": "Më shumë",
-    "moreEvents": "Ngjarje të tjera",
     "mute": "Hesht",
-    "muteChat": "Hesht bisedën",
     "name": "Emri",
     "nameThisStickerPack": "Emërto këtë paketë stikerash",
-    "newChat": "Bisedë e re",
-    "newChatRequest": "📩 Kërkesë e re për bisedë",
-    "newMessageInFluffyChat": "💬 Mesazh i ri në BareChat",
-    "newPassphrase": "Frazëkalim i ri",
-    "newPassphraseDescription": "BareChat përdor enkriptim nga fundi në fund. Për të mos humbur mesazhet e tua, zgjidh një frazëkalim të fortë për të siguruar identitetin tënd kripto dhe kopjen rezervë të mesazheve të enkriptuara.",
     "newPassword": "Fjalëkalim i ri",
-    "newSpaceDescription": "Hapësirat të lejojnë të bashkosh bisedat e tua dhe të ndërtosh komunitete private ose publike.",
-    "newStickerPack": "Paketë e re stikerash",
     "newStory": "Histori e re",
-    "newVerificationRequest": "Kërkesë e re verifikimi!",
     "next": "Tjetra",
     "no": "Jo",
     "noAppAvailableToOpenFile": "Asnjë aplikacion i disponueshëm për të hapur këtë skedar",
-    "noBackupWarning": "Kujdes! Pa aktivizuar kopjen rezervë të bisedës, do të humbësh qasjen te mesazhet e tua të enkriptuara. Rekomandohet fuqimisht të aktivizosh së pari kopjen rezervë të bisedës para se të dalësh.",
-    "noChatDescriptionYet": "Ende nuk është krijuar përshkrim bisede.",
-    "noChatsFoundHere": "Ende nuk u gjetën biseda këtu. Fillo një bisedë të re me dikë duke përdorur butonin më poshtë. ⤵️",
-    "noConnectionToTheServer": "Asnjë lidhje me serverin",
-    "noContactInformationProvided": "Serveri nuk ofron asnjë informacion kontakti të vlefshëm",
-    "noCurve25519KeyFound": "Nuk u gjet asnjë çelës curve25519",
-    "noDatabaseEncryption": "Enkriptimi i bazës së të dhënave nuk mbështetet në këtë platformë",
-    "noEmotesFound": "Nuk u gjetën emote. 😕",
-    "noEncryptionForPublicRooms": "Mund ta aktivizosh enkriptimin vetëm sapo dhoma të mos jetë më publikisht e arritshme.",
-    "noGoogleServicesWarning": "Duket se Firebase Cloud Messaging nuk është i disponueshëm në pajisjen tënde. Për të vazhduar të marrësh njoftime push, rekomandojmë instalimin e ntfy. Me ntfy ose një ofrues tjetër Unified Push mund të marrësh njoftime push në mënyrë të sigurt për të dhënat. Mund ta shkarkosh ntfy nga PlayStore ose F-Droid.",
     "noImportableFilesFound": "Nuk u gjetën skedarë të importueshëm",
     "noImportedPacksYet": "Ende asnjë paketë e importuar.",
-    "noKeyForThisMessage": "Kjo mund të ndodhë nëse mesazhi u dërgua para se të identifikoheshe në llogarinë tënde në këtë pajisje.\n\nËshtë gjithashtu e mundur që dërguesi ta ketë bllokuar pajisjen tënde ose diçka të ketë shkuar keq me lidhjen e internetit.\n\nA je në gjendje ta lexosh mesazhin në një sesion tjetër? Atëherë mund ta transferosh mesazhin prej andej! Shko te Cilësimet > Pajisjet dhe sigurohu që pajisjet e tua të kenë verifikuar njëra-tjetrën. Kur ta hapësh dhomën herën tjetër dhe të dy sesionet janë në plan të parë, çelësat do të transmetohen automatikisht.\n\nNuk dëshiron t'i humbësh çelësat kur dalesh ose kalon pajisje? Sigurohu që ke aktivizuar kopjen rezervë të bisedës te cilësimet.",
-    "noKeysTransmitted": "Asnjë çelës nuk u transmetua. Provo përsëri.",
-    "noMatrixServer": "{server1} nuk është server matrix, të përdor {server2} në vend të tij?",
     "noMessagesYet": "Ende asnjë mesazh",
-    "noMoreChatsFound": "Nuk u gjetën më biseda...",
-    "noMoreResultsFound": "Nuk u gjetën më rezultate",
-    "noOneCanJoin": "Askush nuk mund të bashkohet",
     "noOneCanSeeYourStoryYet": "Ende askush nuk mund ta shohë historinë tënde. Shto një shikues më poshtë.",
-    "noOtherDevicesFound": "Nuk u gjetën pajisje të tjera",
     "noOtherRoomsAvailableToAdd": "Asnjë dhomë tjetër e disponueshme për të shtuar",
-    "noPasswordRecoveryDescription": "Ende nuk ke shtuar një mënyrë për të rikuperuar fjalëkalimin tënd.",
-    "noPermission": "Asnjë leje",
     "noProviderSelectedAutoPicked": "Asgjë e zgjedhur — do të zgjidhet automatikisht në identifikimin tjetër",
-    "noRoomsFound": "Nuk u gjetën dhoma…",
     "noRoomsMatch": "Asnjë dhomë nuk përputhet",
     "noStickerPacksYet": "Ende asnjë paketë stikerash",
     "noStickersFound": "Nuk u gjetën stikera",
     "noStickersYetHint": "Ende asnjë stiker — importo një paketë stikerash ose përdor zgjedhësin e emotikoneve.",
     "noUnifiedPushProviderFound": "Nuk u gjet asnjë ofrues UnifiedPush në këtë pajisje (p.sh. ntfy, Gotify).",
-    "noUserKeyFound": "Nuk u gjet asnjë çelës përdoruesi",
-    "noUsersFoundWithQuery": "Fatkeqësisht nuk u gjet asnjë përdorues me \"{query}\". Kontrollo nëse ke bërë ndonjë gabim shtypi.",
     "noWallpaperUsingBackgroundTint": "Asnjë sfond — duke përdorur nuancën e sfondit më sipër",
     "notAValidThemeFile": "Nuk është skedar i vlefshëm teme BareChat: {message}",
-    "notAnImage": "Nuk është skedar imazhi.",
     "notJoined": "I pabashkuar",
-    "notSupportedOnThisDevice": "Nuk mbështetet në këtë pajisje",
-    "nothingFound": "Asgjë nuk u gjet...",
-    "noticeChatBackupDeviceVerification": "Shënim: Kur i lidh të gjitha pajisjet e tua me kopjen rezervë të bisedës, ato verifikohen automatikisht.",
     "notificationRuleCall": "Thirrja",
-    "notificationRuleCallDescription": "Njofton përdoruesin për thirrje.",
-    "notificationRuleContainsDisplayName": "Përmban emrin e shfaqur",
-    "notificationRuleContainsDisplayNameDescription": "Njofton përdoruesin kur një mesazh përmban emrin e tij të shfaqur.",
-    "notificationRuleContainsUserName": "Përmban emrin e përdoruesit",
-    "notificationRuleContainsUserNameDescription": "Njofton përdoruesin kur një mesazh përmban emrin e tij të përdoruesit.",
-    "notificationRuleEncryptedDescription": "Njofton përdoruesin për mesazhe në dhoma të enkriptuara.",
-    "notificationRuleEncryptedRoomOneToOne": "Dhomë e enkriptuar një-me-një",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Njofton përdoruesin për mesazhe në dhoma të enkriptuara një-me-një.",
-    "notificationRuleInviteForMe": "Ftesë për mua",
-    "notificationRuleInviteForMeDescription": "Njofton përdoruesin kur ftohet në një dhomë.",
-    "notificationRuleIsRoomMention": "Përmendje dhome",
-    "notificationRuleIsRoomMentionDescription": "Njofton përdoruesin kur ka një përmendje dhome.",
-    "notificationRuleIsUserMention": "Përmendje përdoruesi",
-    "notificationRuleIsUserMentionDescription": "Njofton përdoruesin kur përmendet drejtpërdrejt në një mesazh.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Njofton përdoruesin për ngjarje të pajisjes Jitsi.",
-    "notificationRuleMaster": "Hesht të gjitha njoftimet",
-    "notificationRuleMasterDescription": "Anulon të gjitha rregullat e tjera dhe çaktivizon të gjitha njoftimet.",
-    "notificationRuleMemberEvent": "Ngjarje anëtarësimi",
-    "notificationRuleMemberEventDescription": "Shtyp njoftimet për ngjarje anëtarësimi.",
-    "notificationRuleMessage": "Mesazhi",
-    "notificationRuleMessageDescription": "Njofton përdoruesin për mesazhe të përgjithshme.",
-    "notificationRuleReaction": "Reagimi",
-    "notificationRuleReactionDescription": "Shtyp njoftimet për reagime.",
-    "notificationRuleRoomOneToOne": "Dhomë një-me-një",
-    "notificationRuleRoomOneToOneDescription": "Njofton përdoruesin për mesazhe në dhoma një-me-një.",
-    "notificationRuleRoomServerAcl": "ACL i serverit të dhomës",
-    "notificationRuleRoomServerAclDescription": "Shtyp njoftimet për listat e kontrollit të qasjes së serverit të dhomës (ACL).",
-    "notificationRuleRoomnotif": "Njoftimi i dhomës",
-    "notificationRuleRoomnotifDescription": "Njofton përdoruesin kur një mesazh përmban '@room'.",
-    "notificationRuleServerAcl": "Shtyp ngjarjet ACL të serverit",
-    "notificationRuleServerAclDescription": "Shtyp njoftimet për ngjarje ACL të serverit.",
-    "notificationRuleSuppressEdits": "Shtyp redaktimet",
-    "notificationRuleSuppressEditsDescription": "Shtyp njoftimet për mesazhe të redaktuara.",
-    "notificationRuleSuppressNotices": "Shtyp mesazhet e automatizuara",
-    "notificationRuleSuppressNoticesDescription": "Shtyp njoftimet nga klientë të automatizuar si botë.",
-    "notificationRuleTombstone": "Gur varri",
-    "notificationRuleTombstoneDescription": "Njofton përdoruesin për mesazhe çaktivizimi dhome.",
     "notificationSound": "Zëri i njoftimit",
     "notificationSoundChime": "Ziling",
     "notificationSoundDefault": "I parazgjedhur",
     "notificationSoundDescription": "Zëri i parazgjedhur për gjithë aplikacionin — dhomat mund ta anulojnë këtë",
     "notificationSoundSilent": "I heshtur",
     "notifications": "Njoftimet",
-    "numUsersTyping": "{count} përdorues po shkruajnë…",
-    "obtainingLocation": "Duke marrë vendndodhjen…",
     "ok": "Në rregull",
     "oledDarkMode": "Modaliteti i errët OLED",
     "oledDarkModeDescription": "Sfond vërtet i zi",
     "oledDarkPureBlack": "OLED i errët (e zezë e pastër)",
     "oledUsesPureBlackExplanation": "Përdor të zezën e pastër për të kursyer baterinë në ekranet OLED.",
-    "oneClientLoggedOut": "Njëri prej klientëve të tu është çidentifikuar",
-    "oneOfYourDevicesIsNotVerified": "Njëra prej pajisjeve të tua nuk është e verifikuar",
-    "onlineKeyBackupEnabled": "Kopja rezervë e çelësit në linjë është aktive",
     "onlyModsCanManageSpaceRooms": "Vetëm moderatorët/administratorët e hapësirës mund të shtojnë, heqin ose sugjerojnë dhoma këtu.",
-    "oopsPushError": "Ups! Fatkeqësisht, ndodhi një gabim gjatë konfigurimit të njoftimeve push.",
-    "oopsSomethingWentWrong": "Ups, diçka shkoi keq…",
     "opacity": "Patejdukshmëria:",
     "open": "Hap",
-    "openAppToReadMessages": "Hap aplikacionin për të lexuar mesazhet",
-    "openCamera": "Hap kamerën",
     "openFile": "Hap skedarin",
-    "openGallery": "Hap galerinë",
     "openInMaps": "Hap në Harta",
-    "openLinkInBrowser": "Hap lidhjen në shfletues",
     "openThisRoom": "Hap këtë dhomë",
     "openThisSubSpace": "Hap këtë nën-hapësirë",
-    "optionalMessage": "(Opsionale) mesazhi...",
-    "optionalRedactReason": "(Opsionale) Arsyeja për redaktimin e këtij mesazhi...",
     "or": "Ose",
-    "otherNotificationSettings": "Cilësime të tjera njoftimesh",
-    "otherPartyNotLoggedIn": "Pala tjetër aktualisht nuk është e identifikuar dhe për këtë arsye nuk mund të marrë mesazhe!",
     "owner": "Pronari",
     "packColonName": "Paketa: {name}",
     "packImportedSuccessfully": "Paketa u importua me sukses.",
@@ -3617,46 +1738,16 @@
     "packsHave1To20Stickers": "Paketat kanë 1-20 stikera.",
     "packsHaveUpTo20Stickers": "Paketat kanë deri në 20 stikera.",
     "participant": "Pjesëmarrësi",
-    "passphraseLengthRequirement": "Të paktën 12 karaktere e gjatë.",
-    "passphraseNumberRequirement": "Përmban një numër.",
-    "passphraseOrKey": "frazëkalim ose çelës rikuperimi",
-    "passphraseSpecialCharactersRequirement": "Përmban karaktere të veçanta.",
-    "passphraseUpperAndLowerCaseRequirement": "Përmban shkronja të mëdha dhe të vogla.",
-    "passphrasesMatch": "Frazëkalimet përputhen",
     "password": "Fjalëkalimi",
-    "passwordForgotten": "Fjalëkalim i harruar",
-    "passwordHasBeenChanged": "Fjalëkalimi u ndryshua",
-    "passwordIsWrong": "Fjalëkalimi që shkrove është i gabuar",
-    "passwordRecovery": "Rikuperimi i fjalëkalimit",
-    "passwordRecoverySettings": "Cilësimet e rikuperimit të fjalëkalimit",
-    "passwordsDoNotMatch": "Fjalëkalimet nuk përputhen",
     "pause": "Pauzë",
     "personalizeHowBareChatLooks": "Personalizo si duket BareChat.",
     "personalizeYourLook": "Personalizo pamjen tënde",
     "pickAccentColorExplanation": "Zgjidh një ngjyrë theksuese për flluskat dhe theksimet e bisedës.",
     "pin": "Fikso",
-    "pinMessage": "Fikso në dhomë",
-    "placeCall": "Bëj një thirrje",
     "platformSettingsTooltip": "Cilësimet e platformës",
     "play": "Luaj",
     "playMediaAutomaticallyTooltip": "Luaj median automatikisht",
-    "playSoundOnNotification": "Luaj një zë me njoftimin",
-    "pleaseChooseAPasscode": "Zgjidh një kod kalimi",
-    "pleaseChooseAStrongPassword": "Zgjidh një fjalëkalim të fortë",
     "pleaseChooseImageForWallpaper": "Zgjidh një skedar imazhi për sfondin",
-    "pleaseClickOnLink": "Kliko lidhjen në email dhe pastaj vazhdo.",
-    "pleaseEnter6Digits": "Shkruaj 6 shifra për të aktivizuar kyçjen e aplikacionit.",
-    "pleaseEnterANumber": "Shkruaj një numër më të madh se 0",
-    "pleaseEnterYourCurrentPassword": "Shkruaj fjalëkalimin tënd aktual",
-    "pleaseEnterYourPassword": "Shkruaj fjalëkalimin tënd",
-    "pleaseEnterYourPin": "Shkruaj PIN-in tënd",
-    "pleaseEnterYourUsername": "Shkruaj emrin tënd të përdoruesit",
-    "pleaseFillOut": "Plotëso",
-    "pleaseFollowInstructionsOnWeb": "Ndiq udhëzimet në faqen e internetit dhe prek tjetra.",
-    "pleaseWaitUntilInvited": "Prit tani, derisa dikush nga dhoma të të ftojë.",
-    "pollHasBeenEnded": "Pyetësori ka përfunduar",
-    "pollQuestion": "Pyetja e pyetësorit",
-    "possibleByYou": "Ky version ishte i mundur vetëm falë mbështetjes tënde. BareChat mbetet falas, me kod të hapur, dhe plotësisht i drejtuar nga komuniteti.",
     "postAction": "Posto",
     "powerLevel": "Niveli i fuqisë",
     "previewImagesLoadFaster": "Imazhet e parapamjes ngarkohen më shpejt.",
@@ -3664,14 +1755,10 @@
     "previewMessagesLookLike": "Parapamja: kështu do të duken mesazhet e tua.",
     "previous": "E mëparshme",
     "privacy": "Privatësia",
-    "publicChatAddresses": "Adresat publike të bisedës",
-    "publicKey": "Çelësi publik: {key}",
     "publicRooms": "Dhomat publike",
-    "publicSpaces": "Hapësirat publike",
     "pushNotificationsNotAvailable": "Njoftimet push nuk janë të disponueshme",
     "pushProvider": "Ofruesi i njoftimeve push",
     "pushProviderExplanation": "Zgjedhja e një ofruesi këtu e ndalon BareChat nga kalimi në heshtje te një tjetër më vonë.",
-    "reactedWith": "{sender} reagoi me {reaction}",
     "readUpToHere": "lexuar deri këtu",
     "reason": "Arsyeja",
     "recentEmojiCleared": "Emotikonet e fundit u pastruan",
@@ -3679,72 +1766,41 @@
     "recentStickersPersist": "Stikerat e fundit vazhdojnë të ekzistojnë pas rinisjeve.",
     "recentlyUsedCount": "Të përdorura së fundmi ({count})",
     "recentlyUsedStickersTooltip": "Stikerat e përdorur së fundmi",
-    "recordAVideo": "Regjistro një video",
-    "redactMessage": "Redakto mesazhin",
-    "redactMessageDescription": "Mesazhi do të redaktohet për të gjithë pjesëmarrësit në këtë bisedë. Kjo nuk mund të zhbëhet.",
-    "redactedAnEvent": "{username} redaktoi një ngjarje",
-    "redactedBy": "I redaktuar nga {username}",
-    "redactedByBecause": "I redaktuar nga {username} sepse: \"{reason}\"",
     "reduceAnimationsLabel": "Zvogëlo animacionet",
     "reducedMotionHelpsSomeUsers": "Lëvizja e zvogëluar ndihmon disa përdorues.",
     "reducedMotionTurnsOffAnimations": "Lëvizja e zvogëluar fik animacionet.",
     "reject": "Refuzo",
-    "rejectedTheInvitation": "{username} refuzoi ftesën",
     "reloadSpaceRoomsTooltip": "Ringarko dhomat e hapësirës",
     "remove": "Hiq",
-    "removeAdminRights": "Hiq të drejtat e administratorit",
-    "removeAllOtherDevices": "Hiq të gjitha pajisjet e tjera",
     "removeBackgroundsAction": "Hiq sfondet",
     "removeBackgroundsAutomaticallyTitle": "Heq sfondet automatikisht?",
     "removeBackgroundsExplanation": "Bëj sfonde të plota ose gati të plota transparente në imazhet e kësaj pakete. Kjo funksionon më së miri për stikera me sfond të thjeshtë — sfondet e ngjeshura/fotografike dhe imazhet që janë tashmë transparente lihen të paprekura në vend që të hamendësohen.",
-    "removeDevicesDescription": "Do të çidentifikohesh nga kjo pajisje dhe nuk do të mund të marrësh më mesazhe.",
-    "removeFromBundle": "Hiq nga kjo paketë",
     "removeFromHistory": "Hiq nga historiku",
     "removeFromSpace": "Hiq nga hapësira",
     "removeFromSpaceConfirmMessage": "\"{name}\" nuk do të jetë më pjesë e kësaj hapësire, por ende ekziston te Të gjitha Dhomat.",
-    "removeFromSpaceDescription": "Biseda do të hiqet nga hapësira por ende do të shfaqet në listën tënde të bisedave.",
     "removeFromSpaceQuestion": "Heq nga hapësira?",
-    "removeModeratorRights": "Hiq të drejtat e moderatorit",
     "removeSavedStickerMessage": "Kjo e heq nga stikerat e tu të ruajtur në këtë pajisje.",
     "removeSavedStickerTitle": "Heq stikerin e ruajtur?",
-    "removeTag": "Hiq etiketën",
     "removeViewer": "Hiq shikuesin",
     "removeWallpaperLabel": "Hiq sfondin",
-    "removeYourAvatar": "Hiq avatarin tënd",
     "removedFromSpace": "U hoq nga hapësira",
-    "reopenChat": "Rihap bisedën",
-    "repeatPassphrase": "Përsërit frazëkalimin",
-    "repeatPassword": "Përsërit fjalëkalimin",
     "replace": "Zëvendëso",
-    "replaceRoomWithNewerVersion": "Zëvendëso dhomën me një version më të ri",
     "reply": "Përgjigju",
-    "replyInThread": "Përgjigju në fije",
     "replyToStory": "Përgjigju historisë",
     "report": "raporto",
     "reportDesktopIssue": "Raporto një problem të desktopit",
-    "reportErrorDescription": "😭 Oh jo. Diçka shkoi keq. Nëse dëshiron, mund t'ia raportosh këtë defekt zhvilluesve.",
     "reportIssueDescription": "Përshkruaj një problem — pa kufi gjatësie",
     "reportMessage": "Raporto mesazhin",
-    "reportUser": "Raporto përdoruesin",
-    "requestedKeyVerification": "{sender} kërkoi verifikimin e çelësave",
     "requiresSpaceMembershipTooltip": "Kërkon anëtarësim në një hapësirë për t'u bashkuar",
     "reset": "Rivendos",
     "resetAccentColorToDefaultSemantics": "Rivendos ngjyrën theksuese në të parazgjedhurën",
-    "resetAccount": "Rivendos llogarinë",
-    "resetAccountWarning": "Kur e rivendos llogarinë tënde, do të humbasësh përgjithmonë qasjen te mesazhet e tua të vjetra. Të gjitha pajisjet e tua aktuale do të duhet të verifikohen përsëri. Kryeje këtë veprim vetëm kur nuk të kanë mbetur pajisje të tjera për të verifikuar sesionin tënd dhe ke humbur çelësin tënd të rikuperimit dhe frazëkalimin!",
     "resetChatBackgroundToDefault": "Rivendos sfondin e bisedës në të parazgjedhurin",
-    "resetCryptoIdentity": "Rivendos identitetin kripto",
-    "resetPin": "Rivendos PIN-in",
     "resetRecoveryKey": "Rivendos çelësin e rikuperimit",
     "resetThemeConfirmMessage": "Rivendos të gjitha cilësimet e temës në ato të parazgjedhura?",
     "resetThemeTitle": "Rivendos temën",
     "resetToDefaultAccentColorTooltip": "Rivendos në ngjyrën theksuese të parazgjedhur",
     "resetToDefaultButton": "Rivendos në të parazgjedhur",
     "restartToApplyChanges": "Rinis BareChat për të zbatuar ndryshimet",
-    "restoreBootstrapDevicesDescription": "Zgjidh një nga pajisjet e tua të tjera për të verifikuar këtë sesion:",
-    "restoreBootstrapEmptyDevicesDescription": "Shkruaj frazëkalimin tënd ose çelësin e rikuperimit për të verifikuar këtë pajisje dhe për të fituar qasje te kopja rezervë e mesazheve të tua të enkriptuara.",
-    "restoreCryptoIdentity": "Rikupero identitetin kripto",
-    "restoreSessionBody": "Aplikacioni tani po përpiqet të rikuperojë sesionin tënd nga kopja rezervë. Raportoja këtë gabim zhvilluesve në {url}. Mesazhi i gabimit është: {error}",
     "resume": "Vazhdo",
     "retry": "Riprovo",
     "roomCreatedInSpace": "Dhoma \"{name}\" u krijua në këtë hapësirë",
@@ -3799,8 +1855,6 @@
     "roomDirectoryTitleTooltip": "Dhoma publike të gjetura",
     "roomDirectoryUpdatedAt": "U përditësua {hour}:{minute}",
     "roomEmojiFallback": "Emotikoni i dhomës",
-    "roomHasBeenUpgraded": "Dhoma është përditësuar",
-    "roomNotificationSettings": "Cilësimet e njoftimeve të dhomës",
     "roomSettingsAddATopic": "Shto një temë",
     "roomSettingsAddedToSpace": "U shtua në \"{name}\"",
     "roomSettingsAliasCopied": "Aliasi u kopjua",
@@ -3816,8 +1870,6 @@
     "roomSettingsCanonicalAddress": "Adresa kanonike",
     "roomSettingsChangeAvatar": "Ndrysho avatarin",
     "roomSettingsChangeRoomAvatar": "Ndrysho avatarin e dhomës",
-    "roomSettingsChangesApplyOnSave": "Ndryshimet e emrit dhe temës zbatohen kur prek Ruaj.",
-    "roomSettingsCharactersLeft": "Karaktere të mbetura",
     "roomSettingsClearAllMessages": "Pastro të gjitha mesazhet",
     "roomSettingsClearEntireRoomMessages": "Pastro të gjitha mesazhet e dhomës",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redakton përgjithmonë çdo mesazh që mund të heqësh, në të gjithë historikun e plotë të kësaj dhome, për çdo anëtar. Nuk mund të zhbëhet.",
@@ -3828,7 +1880,6 @@
     "roomSettingsClearRoomMessages": "Pastro mesazhet e dhomës",
     "roomSettingsClearingRoomMessages": "Duke pastruar mesazhet e dhomës",
     "roomSettingsCopyInviteLink": "Kopjo lidhjen e ftesës",
-    "roomSettingsCopyTheRoomAlias": "Kopjo aliasin e dhomës",
     "roomSettingsCopyTheRoomName": "Kopjo emrin e dhomës",
     "roomSettingsDefaultSound": "Zëri i parazgjedhur",
     "roomSettingsDetails": "Detajet",
@@ -3848,8 +1899,6 @@
     "roomSettingsFailedToForget": "Harrimi dështoi",
     "roomSettingsFailedToResetKeys": "Rivendosja e çelësave dështoi",
     "roomSettingsFailedToSetAvatar": "Vendosja e avatarit dështoi",
-    "roomSettingsFailedToSetName": "Vendosja e emrit dështoi",
-    "roomSettingsFailedToSetTopic": "Vendosja e temës dështoi",
     "roomSettingsFailedToUpdate": "Përditësimi dështoi",
     "roomSettingsFailedToUpdateServerAcl": "Përditësimi i ACL të serverit dështoi",
     "roomSettingsFilteredOfTotalMembers": "{filtered} nga {total} anëtarë",
@@ -3858,7 +1907,6 @@
     "roomSettingsForgetRoomConfirm": "Largohu nga kjo dhomë dhe hiqe nga lista jote? Mund të ribashkohesh më vonë përmes një ftese ose lidhjeje.",
     "roomSettingsForgetRoomConfirmEncrypted": "Largohu nga kjo dhomë dhe hiqe nga lista jote? Mund të ribashkohesh më vonë përmes një ftese ose lidhjeje. Kjo dhomë është e enkriptuar — mesazhet e harruara mund të mos jenë të rikuperueshme.",
     "roomSettingsForgetRoomRemovesFromList": "Harro dhomën e heq atë nga lista jote; mund të ribashkohesh më vonë.",
-    "roomSettingsGoodNameHelpsFind": "Një emër i mirë i ndihmon njerëzit ta gjejnë këtë dhomë.",
     "roomSettingsInviteByUserId": "Fto sipas ID-së së përdoruesit",
     "roomSettingsInviteLinkCopied": "Lidhja e ftesës u kopjua",
     "roomSettingsInviteUsingMatrixId": "Fto duke përdorur një ID përdoruesi Matrix, si @ana:example.org.",
@@ -3870,7 +1918,6 @@
     "roomSettingsMembersAreThePeople": "Anëtarët janë njerëzit në këtë dhomë.",
     "roomSettingsMembersUnavailableMessage": "Lista e anëtarëve nuk u ngarkua dot. Kjo dhomë mund të ketë ende anëtarë — provo përsëri.",
     "roomSettingsMembersOpenList": "Anëtarët ({count}) — hap listën e anëtarëve",
-    "roomSettingsMembersSeeThisName": "Anëtarët e shohin këtë emër në listën e tyre të dhomave.",
     "roomSettingsMembershipKnocked": "trokiti",
     "roomSettingsMembershipLabel": "Anëtarësimi: {status}",
     "roomSettingsMembershipLeft": "u largua",
@@ -3879,10 +1926,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Mesazhet janë të enkriptuara — verifiko sesionet për {count} anëtarë.",
     "roomSettingsModerationToolsInMembersList": "Mjetet e moderimit janë në listën e anëtarëve.",
     "roomSettingsNameShownInRoomList": "Emri i shfaqur në listën tënde të dhomave",
-    "roomSettingsNamesShownInRoomList": "Emrat shfaqen në listën e dhomave",
     "roomSettingsNoAvailableSpaces": "Nuk ka hapësira të disponueshme — krijo një së pari, ose kjo dhomë është tashmë në të gjitha hapësirat e tua.",
     "roomSettingsNoServersBlocked": "Asnjë server i bllokuar",
-    "roomSettingsNoTopicSetYet": "Ende asnjë temë e vendosur — shto një për të përshkruar dhomën.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Kjo dhomë nuk është e enkriptuar — kushdo mund të lexojë mesazhet.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Cilësimet e njoftimeve ruhen në këtë pajisje.",
     "roomSettingsNotificationsMuted": "Njoftimet u heshtën",
@@ -3895,25 +1940,18 @@
     "roomSettingsPermissionsInThisRoom": "Lejet në këtë dhomë",
     "roomSettingsPhotosAndVideosShared": "Fotot dhe videot e ndara në këtë dhomë",
     "roomSettingsRemovesCachedMessages": "Heq mesazhet e ruajtura përkohësisht të kësaj dhome në këtë pajisje",
-    "roomSettingsRenameToFindEasily": "Riemërto për t'i gjetur dhomat lehtësisht.",
     "roomSettingsResetEncryptionKeys": "Rivendos çelësat e enkriptimit",
     "roomSettingsResetEncryptionKeysConfirm": "Rrotullo çelësat e enkriptimit të kësaj dhome? Mesazhet e vjetra mbeten të lexueshme, por të rejat përdorin çelësa të rinj.",
     "roomSettingsRolesControlWhatMembersCanDo": "Rolet kontrollojnë çfarë mund të bëjnë anëtarët.",
-    "roomSettingsRoomAddressOthersCanUse": "Adresa e dhomës që të tjerët mund të përdorin",
     "roomSettingsRoomIdLabel": "ID e dhomës: {roomId}",
     "roomSettingsRoomLabel": "Dhoma",
     "roomSettingsRoomName": "Emri i dhomës",
     "roomSettingsRoomNameLabel": "Emri i dhomës: {name}",
-    "roomSettingsRoomNameSaved": "Emri i dhomës u ruajt",
-    "roomSettingsRoomNameTooLong": "Emrat e dhomave më të gjatë se 255 karaktere mund të refuzohen nga serveri.",
-    "roomSettingsSaveName": "Ruaj emrin",
-    "roomSettingsSaveTopic": "Ruaj temën",
     "roomSettingsSearchFindsByNameOrId": "Kërkimi gjen anëtarë sipas emrit ose ID-së së përdoruesit.",
     "roomSettingsSearchMembers": "Kërko anëtarë",
     "roomSettingsSearchMembersHint": "Kërko anëtarë…",
     "roomSettingsServerAcl": "ACL i serverit",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 server i bllokuar} other{{count} serverë të bllokuar}}",
-    "roomSettingsSetATopicToDescribe": "Vendos një temë për të përshkruar dhomën",
     "roomSettingsShareLinkToInvite": "Ndaj këtë lidhje për të ftuar njerëz në këtë dhomë.",
     "roomSettingsSilenceNotificationsForRoom": "Hesht njoftimet për këtë dhomë",
     "roomSettingsTapAvatarToChange": "Prek avatarin për ta ndryshuar",
@@ -3922,9 +1960,6 @@
     "roomSettingsTipLongPressAvatar": "Këshillë: shtyp gjatë mbi një avatar për të kopjuar ID-në e tij të përdoruesit.",
     "roomSettingsTitle": "Cilësimet e dhomës",
     "roomSettingsTopicLabel": "Tema",
-    "roomSettingsTopicSaved": "Tema u ruajt",
-    "roomSettingsTopicTooLong": "Temat më të gjata se 255 karaktere mund të refuzohen.",
-    "roomSettingsTopicsHelpFind": "Temat i ndihmojnë të tjerët ta gjejnë dhomën.",
     "roomSettingsTypeToConfirmPrefix": "Shkruaj ",
     "roomSettingsTypeToConfirmSuffix": " për të konfirmuar:",
     "roomSettingsUnblock": "Zhblloko",
@@ -3936,85 +1971,39 @@
     "roomSettingsYourRoleAdmin": "Roli yt: Administrator\nMund të moderosh: kontrollet e administratorit",
     "roomSettingsYourRoleMember": "Roli yt: Anëtar\nMund të moderosh: qasje bazë",
     "roomSettingsYourRoleModerator": "Roli yt: Moderator\nMund të moderosh: moderimin e mesazheve",
-    "roomUpgradeDescription": "Biseda do të rikrijohet atëherë me versionin e ri të dhomës. Të gjithë pjesëmarrësit do të njoftohen se duhet të kalojnë te biseda e re. Mund të mësosh më shumë rreth versioneve të dhomave në https://spec.matrix.org/latest/rooms/",
-    "roomVersion": "Versioni i dhomës",
     "roomsInThisSpace": "Dhomat në këtë hapësirë",
     "rotate": "Rrotullo",
     "rotate90Degrees": "Rrotullo 90°",
-    "rotateLeft": "Rrotullo majtas",
-    "rotateRight": "Rrotullo djathtas",
     "sampleMessage": "Mesazh shembull",
     "save": "Ruaj",
-    "saveAsFile": "Ruaj si skedar",
-    "saveChanges": "Ruaj ndryshimet",
     "saveCurrentThemeToFileTooltip": "Ruaj temën tënde aktuale në një skedar",
     "saveCurrentThemeToJsonTooltip": "Ruaj temën aktuale në një skedar .json",
     "saveFile": "Ruaj skedarin",
     "savedCount": "Të ruajtura ({count})",
     "savedStickersTooltip": "Stikera që ke ruajtur për ripërdorim të shpejtë",
-    "scanQrCode": "Skano kodin QR",
-    "screenSharingDetail": "Po ndan ekranin tënd në BareChat",
-    "screenSharingTitle": "ndarja e ekranit",
     "search": "Kërko",
     "searchByEmojiOrName": "Kërko sipas emotikonit ose emrit.",
-    "searchChatsRooms": "Kërko #biseda, @përdorues...",
-    "searchForUsers": "Kërko @përdorues...",
-    "searchIn": "Kërko në bisedën \"{chat}\"...",
-    "searchMore": "Kërko më shumë...",
-    "searchOrEnterHomeserverAddress": "Kërko ose shkruaj adresën e serverit amë",
     "searchStickersHint": "Kërko stikera...",
     "security": "Siguria",
     "select": "Zgjidh",
     "send": "Dërgo",
-    "sendAMessage": "Dërgo një mesazh",
     "sendAsIs": "Dërgo siç është",
-    "sendAsText": "Dërgo si tekst",
-    "sendAudio": "Dërgo zë",
-    "sendCanceled": "Dërgimi u anulua",
     "sendEdited": "Dërgo të redaktuarën",
-    "sendFile": "Dërgo skedar",
-    "sendImage": "Dërgo imazh",
-    "sendImages": "Dërgo {count} imazh",
-    "sendMessages": "Dërgo mesazhe",
     "sendOnEnter": "Dërgo me Enter",
     "sendReadReceipts": "Dërgo konfirmime leximi",
-    "sendReadReceiptsDescription": "Pjesëmarrësit e tjerë në një bisedë mund të shohin kur ke lexuar një mesazh.",
-    "sendRoomNotifications": "Dërgo njoftime @room",
     "sendSavedSticker": "Dërgo stiker të ruajtur",
     "sendSticker": "Dërgo stiker",
     "sendStickerNamed": "Dërgo stiker: {name}",
     "sendTypingNotifications": "Dërgo njoftime shkrimi",
-    "sendTypingNotificationsDescription": "Pjesëmarrësit e tjerë në një bisedë mund të shohin kur po shkruan një mesazh të ri.",
-    "sendVideo": "Dërgo video",
     "sender": "Dërguesi",
     "sending": "Duke dërguar",
-    "sendingAttachment": "Duke dërguar bashkëngjitjen...",
-    "sentAFile": "📁 {username} dërgoi një skedar",
-    "sentAPicture": "🖼️ {username} dërgoi një foto",
-    "sentASticker": "😊 {username} dërgoi një stiker",
-    "sentAVideo": "🎥 {username} dërgoi një video",
-    "sentAnAudio": "🎤 {username} dërgoi një zë",
-    "sentCallInformations": "{senderName} dërgoi informacione për thirrjen",
-    "sentVoiceMessage": "🎙️ {duration} - Mesazh zanor nga {sender}",
-    "serverInformation": "Informacioni i serverit:",
-    "sessionLostBody": "Sesioni yt u humb. Raportoja këtë gabim zhvilluesve në {url}. Mesazhi i gabimit është: {error}",
-    "setAsCanonicalAlias": "Vendos si alias kryesor",
-    "setChatDescription": "Vendos përshkrimin e bisedës",
-    "setColorTheme": "Vendos temën me ngjyra:",
     "setLowPriority": "Vendos prioritet të ulët",
     "setPowerLevel": "Vendos nivelin e fuqisë",
-    "setPowerLevelDescription": "Nivelet e fuqisë përcaktojnë çfarë lejohet të bëjë një anëtar në këtë dhomë dhe zakonisht variojnë mes 0 dhe 100.",
-    "setStatus": "Vendos statusin",
-    "setUpCryptoIdentity": "Konfiguro identitetin kripto",
-    "setWallpaper": "Vendos sfondin",
     "settingNotSet": "(i pavendosur)",
     "settings": "Cilësimet",
     "settingsSpecificToThisDevice": "Cilësime specifike për këtë pajisje.",
     "settingsStoredPerAccount": "Cilësimet ruhen për çdo llogari veç e veç",
     "share": "Ndaj",
-    "shareInviteLink": "Ndaj lidhjen e ftesës",
-    "shareKeysWith": "Ndaj çelësat me...",
-    "shareKeysWithDescription": "Cilat pajisje duhet t'u besohet që të mund të lexojnë mesazhet e tua në biseda të enkriptuara?",
     "shareLocation": "Ndaj vendndodhjen",
     "sharePackTooltip": "Ndaj paketën",
     "sharePhotoOrVideoToStory": "Ndaj një foto ose video në historinë tënde.",
@@ -4025,7 +2014,6 @@
     "shareTargetPageTitle": "Ndaj në...",
     "shareTargetSearchRoomsHint": "Kërko dhoma...",
     "shareTargetSendingProgress": "Duke dërguar te {name}… ({sent}/{total})",
-    "sharedTheLocation": "{username} ndau vendndodhjen e tij",
     "showHidePassword": "Shfaq/fshih fjalëkalimin",
     "showImageCaptions": "Shfaq përshkrimet e imazheve",
     "showImageCaptionsDescription": "Shfaq përshkrime nën imazhet në mesazhe",
@@ -4034,19 +2022,12 @@
     "showLinkPreviewsDescription": "Shfaq parapamje të pasura për lidhjet në mesazhe",
     "showMore": "Shfaq më shumë",
     "showOrHideVideoPlaybackControls": "Shfaq ose fshih kontrollet e riprodhimit të videos",
-    "showThumbnailsInTimeline": "Shfaq miniatura të imazheve dhe videove",
     "showingMostRecent24": "Duke shfaqur 24 më të fundit",
     "signIn": "Identifikohu",
-    "signInGreeting": "Ke tashmë një llogari në Matrix? Mirë se erdhe përsëri! Zgjidh serverin tënd amë dhe identifikohu.",
-    "signUpGreeting": "BareChat është i decentralizuar! Zgjidh një server ku dëshiron të krijosh llogarinë tënde dhe le të fillojmë!",
-    "signedDevice": "Pajisje e nënshkruar",
     "skip": "Kalo",
     "skipAll": "Kalo të gjitha",
-    "skipChatBackup": "Kalo kopjen rezervë të bisedës",
-    "skipChatBackupWarning": "Je i sigurt? Pa aktivizuar kopjen rezervë të bisedës mund të humbësh qasjen te mesazhet e tua nëse ndryshon pajisjen.",
     "smallerLargerLabel": "Më e vogël — Më e madhe",
     "someChangesRequireRestart": "Disa ndryshime kërkojnë rinisje të aplikacionit",
-    "sorryThatsNotPossible": "Na vjen keq... kjo nuk është e mundur",
     "sound": "Zëri",
     "sourceCode": "Kodi burimor",
     "space": "Hapësira",
@@ -4054,22 +2035,12 @@
     "spaceContents": "Përmbajtja e hapësirës",
     "spaceContentsCount": "Përmbajtja e hapësirës ({joined}/{total} dhoma)",
     "spaceIsEmpty": "Kjo hapësirë është e zbrazët",
-    "spaceIsPublic": "Hapësira është publike",
-    "spaceMemberOf": "Anëtar i hapësirës {spaces}",
-    "spaceMemberOfCanKnock": "Anëtari i hapësirës {spaces} mund të trokasë",
-    "spaceName": "Emri i hapësirës",
-    "startPoll": "Fillo pyetësorin",
-    "startedACall": "{senderName} filloi një thirrje",
-    "startedKeyVerification": "{sender} filloi verifikimin e çelësave",
     "stateOff": "e fikur",
     "stateOn": "e ndezur",
     "status": "Statusi",
-    "statusExampleMessage": "Si je sot?",
     "stickerCountLabel": "{count} stikera",
     "stickerLabel": "Stiker",
     "stickerLabelNamed": "Stiker: {name}",
-    "stickerPackName": "Emri i paketës së stikerave",
-    "stickerPackNameAlreadyExists": "Emri i paketës së stikerave ekziston tashmë",
     "stickerPacksLabel": "Paketat e stikerave",
     "stickerPacksStoredLocally": "Paketat e stikerave ruhen lokalisht.",
     "stickerSent": "Stikeri u dërgua",
@@ -4082,10 +2053,6 @@
     "stickersTitleCount": "Stikerat ({count})",
     "stopViewerFromSeeingStory": "Ndal {name} nga shikimi i historisë tënde? Kjo i heq menjëherë qasjen.",
     "storage": "Ruajtja",
-    "storeInAndroidKeystore": "Ruaj në Android KeyStore",
-    "storeInAppleKeyChain": "Ruaj në Apple KeyChain",
-    "storeRecoveryKeyDescription": "Shënoje çelësin tënd të rikuperimit që të mund të rikuperosh mesazhet e tua të enkriptuara dhe identitetin tënd kripto.",
-    "storeSecurlyOnThisDevice": "Ruaj në mënyrë të sigurt në këtë pajisje",
     "storiesAreTurnedOff": "Historitë janë të fikura",
     "storyPosted": "Historia u postua",
     "storyVisibilityExplanation": "Vetëm njerëzit që i shton shprehimisht këtu mund të shohin historinë tënde. Askush nuk sugjerohet automatikisht.",
@@ -4094,19 +2061,10 @@
     "submit": "Dërgo",
     "suggestedByAdminTooltip": "Sugjeruar nga një administrator hapësire",
     "support": "Mbështetja",
-    "supportFluffyChat": "Mbështet BareChat",
-    "supportPage": "Faqja e mbështetjes",
-    "supposedMxid": "Ky duhet të jetë {mxid}",
-    "swipeRightToLeftToReply": "Rrëshqit nga e djathta në të majtë për t'u përgjigjur",
     "swipeUpToSend": "Rrëshqit lart për të dërguar",
-    "synchronizingPleaseWait": "Duke sinkronizuar… Prit, të lutem.",
-    "synchronizingPleaseWaitCounter": " Duke sinkronizuar… ({percentage}%)",
     "systemFollowsOSExplanation": "Sistemi ndjek sistemin tënd operativ; ndryshimet zbatohen menjëherë në çdo faqe.",
     "systemTheme": "Sistemi",
-    "tagName": "Emri i etiketës",
-    "takeAPhoto": "Bëj një fotografi",
     "takePhoto": "Bëj fotografi",
-    "theProcessWasCanceled": "Procesi u anulua.",
     "themeExportedTo": "Tema u eksportua në {path}",
     "themeFileLabel": "Skedari i temës",
     "themeImported": "Tema u importua",
@@ -4115,10 +2073,8 @@
     "themeSavedAutomatically": "Tema ruhet automatikisht.",
     "themeSavedLocally": "Tema jote ruhet lokalisht.",
     "themeTitle": "Tema",
-    "thereAreCountUsersBlocked": "Aktualisht janë {count} përdorues të bllokuar.",
     "theyDontMatch": "Nuk përputhen",
     "theyMatch": "Përputhen",
-    "thisDevice": "Kjo pajisje:",
     "thread": "Fija",
     "threadViewAppBarTitle": "{count, plural, =0{Fija} =1{Fija · 1 përgjigje} other{Fija · {count} përgjigje}}",
     "threadViewFailedToSend": "Dërgimi dështoi: {error}",
@@ -4131,53 +2087,20 @@
     "tighterSpacingTooltip": "Hapësirë më e ngjeshur në bisedë dhe listën e dhomave",
     "time": "Koha",
     "today": "Sot",
-    "tooManyRequestsWarning": "Shumë kërkesa. Provo përsëri më vonë!",
-    "tryAgain": "Provo përsëri",
-    "tryToSendAgain": "Provo të dërgosh përsëri",
     "turnOffMotionEffectsTooltip": "Fik efektet e lëvizjes",
-    "unableToJoinChat": "Bashkimi me bisedën nuk është i mundur. Ndoshta pala tjetër e ka mbyllur tashmë bisedën.",
-    "unableToRegisterDeviceForFirebase": "Nuk mund të regjistrohet pajisja për Firebase Cloud Messaging.",
-    "unbanFromChat": "Hiq ndalimin nga biseda",
-    "unbanUserDescription": "Përdoruesi do të mund të hyjë përsëri në bisedë nëse provon.",
-    "unbannedUser": "{username} hoqi ndalimin për {targetName}",
-    "unblockDevice": "Zhblloko pajisjen",
     "undo": "Zhbëj",
-    "unencryptedMessage": "Mesazh i paenkriptuar",
-    "unifiedPushDistributors": "Shpërndarës Unified Push:",
     "unifiedPushProvider": "Ofruesi UnifiedPush",
-    "unknownDevice": "Pajisje e panjohur",
-    "unknownEncryptionAlgorithm": "Algoritëm enkriptimi i panjohur",
-    "unknownEvent": "Ngjarje e panjohur '{type}'",
-    "unknownPushRule": "Rregull push i panjohur '{rule}'",
     "unlock": "Shkyç",
-    "unlockWithBiometrics": "Shkyç me autentikim biometrik",
-    "unmuteChat": "Hiq heshtimin e bisedës",
     "unpin": "Shfikso",
     "unread": "I palexuar",
-    "unreadChatsInApp": "{appname}: {unread} biseda të palexuara",
     "unreadCountLabel": "{count} të palexuara",
     "unreadMessagesInSpaceTooltip": "Mesazhe të palexuara në këtë hapësirë (duke përfshirë nën-dhomat)",
-    "unsetLowPriority": "Hiq prioritetin e ulët",
-    "unsignedDevice": "Pajisje e panënshkruar",
     "unsuggestTooltip": "Hiq sugjerimin",
-    "unsupportedAndroidVersion": "Version Android i pambështetur",
-    "unsupportedAndroidVersionLong": "Kjo veçori kërkon një version më të ri Android. Kontrollo për përditësime ose mbështetje Lineage OS.",
     "unverified": "I paverifikuar",
-    "updateInstalled": "🎉 Përditësimi {version} u instalua!",
     "uploading": "Duke ngarkuar",
-    "useAppLock": "Përdor kyçjen e aplikacionit",
-    "useAsEmoji": "Përdor si emotikon",
-    "useAsSticker": "Përdor si stiker",
     "useDarkThemeTooltip": "Përdor temën e errët",
     "useLightColorsTooltip": "Përdor ngjyra të çelëta",
     "user": "Përdoruesi",
-    "userAndOthersAreTyping": "{username} dhe {count} të tjerë po shkruajnë…",
-    "userAndUserAreTyping": "{username} dhe {username2} po shkruajnë…",
-    "userIsTyping": "{username} po shkruan…",
-    "userLeftTheChat": "🚪 {username} u largua nga biseda",
-    "userLevel": "{level} - Përdorues",
-    "userSentUnknownEvent": "{username} dërgoi një ngjarje {type}",
-    "userSettingsAccountIdTooltip": "ID e llogarisë tënde",
     "userSettingsAddCustomField": "Shto fushë të personalizuar",
     "userSettingsAddOrSwitchAccounts": "Shto ose kalo llogari",
     "userSettingsAppLockDisabledButPinError": "Kyçja e aplikacionit u çaktivizua, por PIN-i i vjetër nuk u pastrua dot: {error}",
@@ -4199,9 +2122,7 @@
     "userSettingsDeletingAccountPermanent": "Fshirja e llogarisë tënde është e përhershme — të heq plotësisht nga serveri amë, ndryshe nga dalja.",
     "userSettingsDisable": "Çaktivizo",
     "userSettingsDisableAppLockConfirm": "PIN-i yt do të hiqet. Mund ta konfigurosh përsëri kyçjen e aplikacionit kurdo.",
-    "userSettingsDisplayNameIsPublic": "Emri i shfaqur është publik.",
     "userSettingsDisplayNameLabel": "Emri i shfaqur",
-    "userSettingsDisplayNamePublicInRooms": "Emri yt i shfaqur është publik në dhoma.",
     "userSettingsDisplayNameShownToMembers": "Emri yt i shfaqur u tregohet anëtarëve të dhomës pranë mesazheve të tua.",
     "userSettingsDisplayNameTooLong": "Emrat e shfaqur më të gjatë se 30 karaktere mund të shkurtohen nga serverët.",
     "userSettingsDisplayNameUpdated": "Emri i shfaqur u përditësua",
@@ -4225,7 +2146,6 @@
     "userSettingsLogoutConfirm": "Dil nga {account}?\nMund të identifikohesh përsëri me fjalëkalimin tënd.",
     "userSettingsManageAccountsSessions": "Menaxho llogaritë dhe sesionet e tua.",
     "userSettingsNewPasswordsDontMatch": "Fjalëkalimet e reja nuk përputhen",
-    "userSettingsOthersSeeThisName": "Të tjerët e shohin këtë emër në dhoma.",
     "userSettingsPassphrasesDoNotMatch": "Frazëkalimet nuk përputhen",
     "userSettingsPasswordAndAppLockTooltip": "Fjalëkalimi dhe kyçja e aplikacionit",
     "userSettingsPasswordChanged": "Fjalëkalimi u ndryshua",
@@ -4259,7 +2179,6 @@
     "userSettingsSyncStatusConnecting": "duke u lidhur",
     "userSettingsSyncStatusLabel": "Statusi i sinkronizimit: {status}",
     "userSettingsSyncStatusNoBackend": "i padisponueshëm — aplikacionit i mungon bërthama e tij vendase",
-    "userSettingsSyncStatusOffline": "jashtë linje",
     "userSettingsSyncStatusReady": "gati",
     "userSettingsSyncStatusTooltip": "Statusi i lidhjes tënde të sinkronizimit",
     "userSettingsTapAvatarToChange": "Prek avatarin për ta ndryshuar — shfaqet pranë mesazheve të tua dhe në listat e anëtarëve të dhomave, maksimumi 96×96 px.",
@@ -4273,75 +2192,30 @@
     "userSettingsYourDisplayNameHint": "Emri yt i shfaqur",
     "userSettingsYourProfilePicture": "Foto jote e profilit",
     "userSettingsYourPublicProfile": "Profili yt publik",
-    "userSpecificNotificationSettings": "Cilësime njoftimesh specifike për përdoruesin",
     "users": "Përdoruesit",
-    "usersMustKnock": "Përdoruesit duhet të trokasin",
     "usingProviderForPush": "Duke përdorur {provider} për njoftime push",
     "verified": "I verifikuar",
-    "verifiedDevicesOnly": "Vetëm pajisje të verifikuara",
-    "verifyOtherDevice": "🔐 Verifiko pajisjen tjetër",
-    "verifyOtherDeviceDescription": "Kur verifikon një pajisje tjetër, ato pajisje mund të shkëmbejnë çelësa, duke rritur sigurinë tënde të përgjithshme. 💪 Kur fillon një verifikim, në aplikacion do të shfaqet një dritare kërcyese në të dyja pajisjet. Atje do të shohësh një seri emotikonesh ose numrash që duhet t'i krahasosh me njëri-tjetrin. Është më mirë t'i kesh të dyja pajisjet pranë para se të fillosh verifikimin. 🤳",
-    "verifyOtherUser": "🔐 Verifiko përdoruesin tjetër",
-    "verifyOtherUserDescription": "Nëse verifikon një përdorues tjetër, mund të jesh i sigurt që di me kë po flet vërtet. 💪\n\nKur fillon një verifikim, ti dhe përdoruesi tjetër do të shihni një dritare kërcyese në aplikacion. Atje do të shihni një seri emotikonesh ose numrash që duhet t'i krahasoni me njëri-tjetrin.\n\nMënyra më e mirë për ta bërë këtë është të takoheni ose të filloni një video-thirrje. 👭",
     "verifyStart": "Fillo verifikimin",
-    "verifySuccess": "U verifikove me sukses!",
-    "verifyTitle": "Duke verifikuar llogarinë tjetër",
     "version": "Versioni",
     "versionWithNumber": "Versioni: {version}",
     "videoCall": "Video-thirrje",
-    "videoCallsBetaWarning": "Ki parasysh që video-thirrjet aktualisht janë në beta. Mund të mos funksionojnë siç pritet ose fare në të gjitha platformat.",
     "videoReadyToPost": "Videoja gati për t'u postuar",
-    "visibilityOfTheChatHistory": "Dukshmëria e historikut të bisedës",
-    "visibleForAllParticipants": "E dukshme për të gjithë pjesëmarrësit",
-    "visibleForEveryone": "E dukshme për të gjithë",
     "voiceCall": "Thirrje zanore",
     "voiceMessage": "Mesazh zanor",
-    "waitingForKeys": "Duke pritur për çelësa... Mbaje pajisjen tjetër aktive.",
-    "waitingForServer": "Duke pritur për serverin...",
-    "waitingPartnerAcceptRequest": "Duke pritur që partneri të pranojë kërkesën…",
-    "waitingPartnerEmoji": "Duke pritur që partneri të pranojë emotikonin…",
-    "waitingPartnerNumbers": "Duke pritur që partneri të pranojë numrat…",
     "wallpaperAppliesImmediately": "Sfondi zbatohet menjëherë dhe mbetet i vendosur pas rinisjeve.",
     "warning": "Kujdes!",
-    "wasDirectChatDisplayName": "Bisedë e zbrazët (ishte {oldDisplayName})",
-    "weSentYouAnEmail": "Të dërguam një email",
     "website": "Faqja e internetit",
     "whatsNewDismissTooltip": "Hiq Ç'ka të re",
     "whatsNewFeatureCount": "{count, plural, =1{1 veçori e re} other{{count} veçori të reja}}",
     "whatsNewInThisVersion": "E re në këtë version",
-    "whoCanPerformWhichAction": "Kush mund të kryejë çfarë veprimi",
     "whoCanViewMyStory": "Kush mund ta shohë historinë time",
-    "whoIsAllowedToJoinThisGroup": "Kush lejohet të bashkohet me këtë grup",
-    "whyDoYouWantToReportThis": "Pse dëshiron ta raportosh këtë?",
-    "whyIsThisMessageEncrypted": "Pse ky mesazh nuk mund të lexohet?",
     "windowTheme": "Tema e dritares",
     "windowThemeDescription": "Ndiq ngjyrat e shiritit të titullit të sistemit",
-    "withTheseAddressesRecoveryDescription": "Me këto adresa mund të rikuperosh fjalëkalimin tënd.",
-    "writeAMessage": "Shkruaj një mesazh…",
-    "wrongPinEntered": "U shkrua PIN i gabuar! Provo përsëri pas {seconds} sekondash...",
-    "wrongRecoveryKey": "Na vjen keq... ky nuk duket si çelësi i saktë i rikuperimit.",
     "yes": "Po",
     "yesterday": "Dje",
     "you": "Ti",
-    "youAcceptedTheInvitation": "👍 Ti e pranove ftesën",
-    "youAreNoLongerParticipatingInThisChat": "Nuk po merr pjesë më në këtë bisedë",
-    "youAreReadyToStart": "Je gati për të filluar!",
-    "youBannedUser": "Ti ndalove {user}",
-    "youHaveBeenBannedFromThisChat": "U ndalove nga kjo bisedë",
-    "youHaveKnocked": "Ke trokitur",
-    "youHaveWithdrawnTheInvitationFor": "Ke tërhequr ftesën për {user}",
-    "youInvitedBy": "📩 Je ftuar nga {user}",
-    "youInvitedUser": "📩 Ti ftove {user}",
-    "youJoinedTheChat": "U bashkove me bisedën",
-    "youKicked": "👞 Ti përjashtove përkohësisht {user}",
-    "youKickedAndBanned": "🙅 Ti përjashtove përkohësisht dhe ndalove {user}",
-    "youRejectedTheInvitation": "Ti refuzove ftesën",
-    "youUnbannedUser": "Ti hoqe ndalimin për {user}",
-    "yourGlobalUserIdIs": "ID-ja jote globale e përdoruesit është: ",
-    "yourPublicKey": "Çelësi yt publik",
     "chatViewWaitingToSend": "Duke pritur për të dërguar…",
     "chatViewWaitingToSendTooltip": "Duke pritur për një lidhje — do të dërgohet automatikisht",
-    "chatViewYourMessageTooltip": "Ky është mesazhi yt.",
     "chatViewSenderIdCopiedMessage": "ID e dërguesit u kopjua",
     "chatViewRedactedTag": "(i redaktuar)",
     "chatViewForwardedTooltip": "Ky mesazh u përcoll",
@@ -4357,8 +2231,6 @@
     "chatViewLiveLocationBadge": "VENDNDODHJE E DREJTPËRDREJTË",
     "chatViewSearchMatchTooltip": "Përputhje kërkimi",
     "chatViewCopyPlainTextTooltip": "Kopjo tekst të thjeshtë",
-    "chatViewReactionsChipsHintTooltip": "Prek një çip për të ndryshuar · dyfishtprek flluskën për të reaguar",
-    "chatViewReactionsListLabel": "Reagimet",
     "chatViewTapReactionToToggleHint": "Prek një reagim për ta ndryshuar",
     "chatViewDoubleTapToReactHint": "Dyfishtprek për të reaguar",
     "chatViewEncryptedTooltip": "Ky mesazh është i enkriptuar nga fundi në fund",
@@ -4368,13 +2240,10 @@
     "chatViewSelectedLabel": "I zgjedhur",
     "chatViewCopyMessageIdAction": "Kopjo ID-në e mesazhit",
     "chatViewMessageIdCopiedMessage": "ID e mesazhit u kopjua",
-    "chatViewCopyPermalinkTooltip": "Kopjo lidhjen e përhershme",
     "chatViewEditedTag": "e redaktuar",
     "chatViewSendStatusTooltip": "Statusi i dërgimit",
     "chatViewSendingMessageTooltip": "Duke dërguar këtë mesazh...",
     "chatViewSendingLabel": "Duke dërguar...",
-    "chatViewSentDeliveredTooltip": "I dërguar dhe i shpërndarë",
-    "chatViewDeliveredLabel": "I shpërndarë",
     "chatViewSwipeToHideHint": "Rrëshqit për ta fshehur",
     "chatViewTapToRetrySendingTooltip": "Prek për të riprovuar dërgimin",
     "chatViewTapToSelectTextTooltip": "Prek për të zgjedhur tekstin",
@@ -4480,7 +2349,6 @@
     "chatViewOpenImageTooltip": "Hap imazhin",
     "chatViewQuotedMediaTooltip": "Media e cituar",
     "chatViewOriginalMessageTooltip": "Mesazhi origjinal",
-    "chatViewQuotedTextCopiedMessage": "Teksti i cituar u kopjua",
     "chatViewReadByLabel": "Lexuar nga",
     "chatViewNoReadReceiptsLabel": "Ende askush nuk e ka lexuar këtë mesazh.",
     "chatViewDeliveredExplanationNote": "Matrix nuk ka një gjendje të veçantë \"të shpërndarë\" përveç pranimit të mesazhit nga serveri amë (I dërguar, më sipër) — këtu shfaqen vetëm konfirmimet publike të leximit.",
@@ -4511,7 +2379,6 @@
     "chatViewHidePreviewLabel": "Fshih parapamjen",
     "chatViewReactPickerTooltip": "Hap zgjedhësin e reagimeve — zgjidh një emotikon për të shtuar ose hequr një reagim",
     "chatViewCopyReplyTooltip": "Kopjon këtë mesazh si përgjigje e cituar — ngjite në editor për t'iu përgjigjur",
-    "chatListRefreshTooltip": "Rifresko",
     "chatListMarkAllReadTooltip": "Shëno të gjitha si të lexuara",
     "chatListSwitchAccountTooltip": "Kalo llogarinë",
     "chatListInvitesTooltip": "Ftesat",
@@ -4519,13 +2386,9 @@
     "chatInputEmojiStickersTooltip": "Emotikone dhe stikera",
     "chatInputStickersTooltip": "Stikerat",
     "chatInputAttachFileTooltip": "Bashkëngjit një skedar",
-    "chatInputRecordingReleaseTooltip": "Duke regjistruar — lësho për të dërguar",
-    "chatInputHoldRecordTooltip": "Mbaj shtypur për të regjistruar një mesazh zanor",
     "chatInputRecordVoiceTooltip": "Regjistro mesazh zanor",
     "chatInputPasteImageTooltip": "Ngjit imazh nga kujtesa e fragmenteve",
     "chatViewCopyFilenameTooltip": "Kopjo emrin e skedarit",
-    "chatViewCopyMessageLinkTooltip2": "Kopjo lidhjen e këtij mesazhi",
-    "chatViewCopyQuotedTextTooltip": "Kopjo tekstin e cituar",
     "settingLabelAllowErase": "Lejo fshirjen / pa histori",
     "chatViewTickSentLabel": "U dërgua",
     "chatViewTickDeliveredLabel": "U dorëzua te pala tjetër",
@@ -4533,7 +2396,6 @@
     "chatViewDeletedBySenderLabel": "Dërguesi e fshiu këtë nga ana e tij",
     "chatViewEditHistoryTitle": "Historiku i redaktimeve",
     "chatViewEditHistoryOriginal": "Origjinali",
-    "chatViewEditHistoryTooltip": "Shfaq versionet e mëparshme të këtij mesazhi",
     "removeMetadata": "Hiq metadatat",
     "mediaArchive": "Arkivi i medias",
     "mediaArchiveSize": "{size} media të dërguara dhe të marra ruhen përgjithmonë në këtë pajisje",

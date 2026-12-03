@@ -46,6 +46,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/proximity_wake_lock.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
@@ -178,11 +179,11 @@ class CallUseCase {
     final servers = <Map<String, dynamic>>[
       {'urls': 'stun:stun.l.google.com:19302'},
     ];
-    final turnUrl = app.stringOf('turnServerUrl');
+    final turnUrl = app.stringOf(SettingKeys.turnServerUrl);
     if (turnUrl.isNotEmpty) {
       final entry = <String, dynamic>{'urls': turnUrl};
-      final user = app.stringOf('turnServerUsername');
-      final cred = app.stringOf('turnServerCredential');
+      final user = app.stringOf(SettingKeys.turnServerUsername);
+      final cred = app.stringOf(SettingKeys.turnServerCredential);
       if (user.isNotEmpty) entry['username'] = user;
       if (cred.isNotEmpty) entry['credential'] = cred;
       servers.add(entry);

@@ -22,6 +22,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'notification_l10n_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -164,6 +165,7 @@ Future<String?> _sendTextMessageRetrying(
 }
 
 void main() {
+  setUpAll(loadEnL10n);
   TestWidgetsFlutterBinding.ensureInitialized();
   // TestWidgetsFlutterBinding installs a mock HttpOverrides (returns a bare
   // 400 for anything it doesn't recognize, to keep widget tests from making
@@ -307,6 +309,7 @@ void main() {
           roomId,
           conversationTitle: 'test',
           isGroup: true,
+          l10n: enL10n,
         );
         return style != null;
       }, timeout: const Duration(seconds: 60));

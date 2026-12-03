@@ -11,28 +11,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username}(e)k gonbidapena onartu du",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Kontua",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username}(e)k ertzetik ertzerako zifratzea gaitu du",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "admin": "Administratzailea",
     "@admin": {
@@ -44,27 +26,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "answeredTheCall": "{senderName}(e)k deia erantzun du",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Edonor batu daiteke",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "archive": "Fitxategia",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Batu al daitezke bisitan dauden erabiltzaileak?",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -73,44 +36,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Beste pertsona egiaztatzeko, sartu zure biltegiratze segururako pasaesaldia edo berreskuratze-gakoa.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "{username}(r)en egiaztaketa-eskaera onartu?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Txatera batzeko debekua ezarri",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Kanporatuta",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username}(e)k {targetName}(r)i debekua ezarri dio",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Blokeatu gailua",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -119,158 +46,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "changedTheChatAvatar": "{username}(e)k txataren abatarra aldatu du",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username}(e)k txataren baimenak aldatu ditu",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username}(e)k bere ezizena aldatu du. Aurrerantzean '{displayname}' izango da",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username}(e)k bisitarien sarbide-arauak aldatu ditu",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username}(e)k bisitarien arauak aldatu ditu: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username}(e)k historiaren ikusgaitasuna aldatu du",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username}(e)k historiaren ikusgaitasuna {rules}-(e)ra aldatu du",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username}(e)k batzeko arauak aldatu ditu",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username}(e)k batzeko arauak aldatu ditu: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username}(e)k profileko abatarra aldatu du",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomAliases": "{username}(e)k gelaren ezizena aldatu du",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username}(e)k gonbidapen-esteka aldatu du",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changeTheHomeserver": "Aldatu zerbitzaria",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Aldatu itxura",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Taldearen izena aldatu",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Zifratzea hondatu egin da",
-    "@channelCorruptedDecryptError": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chat": "Txata",
     "@chat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDetails": "Txataren xehetasunak",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Aukeratu pasahitz sendo bat",
-    "@chooseAStrongPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -279,39 +56,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "compareEmojiMatch": "Konparatu emojiak",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Konparatu zenbakiak",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontaktua taldera gonbidatu da",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Arbelera kopiatu da",
-    "@copiedToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
     "copy": "Kopiatu",
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Ezin izan da mezua deszifratu: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "countParticipants": "{count} partaide",
     "@countParticipants": {
@@ -327,36 +75,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username}(e)k txata sortu du",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "currentlyActive": "Une honetan aktibo",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Iluna",
     "@darkTheme": {
         "type": "String",
         "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
     },
     "delete": "Ezabatu",
     "@delete": {
@@ -373,77 +95,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "displaynameHasBeenChanged": "Ezizena aldatu da",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Deskargatu fitxategia",
-    "@downloadFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editDisplayname": "Editatu ezizena",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Emotea badago lehendik ere!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Emotearen laburdura ez da baliozkoa!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteShortcode": "Laburdura",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Txata hutsik dago",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Ezingo duzu zifratzea ezgaitu. Ziur zaude?",
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
     "encryption": "Zifratzea",
     "@encryption": {
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Zifratzea ez dago gaituta",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName}(e)k deia amaitu du",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "forward": "Birbidali",
     "@forward": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromJoining": "Batzeaz geroztik",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Gonbidapenaz geroztik",
-    "@fromTheInvitation": {
         "type": "String",
         "placeholders": {}
     },
@@ -452,113 +110,15 @@
         "type": "String",
         "placeholders": {}
     },
-    "groupIsPublic": "Taldea publikoa da",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "groupWith": "{displayname} duen taldea",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Ez, bisitariak ez daude baimenduta",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Bai, bisitariak batu daitezke",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username}(e)k {targetName}(r)en gonbidapena atzera bota du",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
     "help": "Laguntza",
     "@help": {
         "type": "String",
         "placeholders": {}
     },
-    "incorrectPassphraseOrKey": "Pasaesaldi edo berreskuratze-gakoa ez da zuzena",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Kontaktuak gonbidatu",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Gonbidatu kontaktua {groupName}(e)ra",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
     "invited": "Gonbidatuta",
     "@invited": {
         "type": "String",
         "placeholders": {}
-    },
-    "invitedUser": "📩 {username}(e)k {targetName} gonbidatu du",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Gonbidatutako erabiltzaileak solik",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username}(e)k BareChatera gonbidatu zaitu.\n1. Bisitatu https://barechat.im eta instalatu aplikazioa\n2. Eman izena edo hasi saioa\n3. Ireki gonbidapen-esteka:\n{link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "idazten ari da…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "joinedTheChat": "👋 {username} txatera batu da",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Batu gelara",
     "@joinRoom": {
@@ -577,58 +137,13 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username}(e)k {targetName} kanporatu eta debekua ezarri dio",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Txatetik kanporatu",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Azkenekoz aktibo: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Irten",
     "@leave": {
         "type": "String",
         "placeholders": {}
     },
-    "leftTheChat": "Txatetik irten da",
-    "@leftTheChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "lightTheme": "Argia",
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "loadCountMoreParticipants": "Kargatu {count} partaide gehiago",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loadingPleaseWait": "Kargatzen… itxaron.",
-    "@loadingPleaseWait": {
         "type": "String",
         "placeholders": {}
     },
@@ -642,15 +157,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "logInTo": "Hasi saioa {homeserver}(e)n",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "logout": "Amaitu saioa",
     "@logout": {
         "type": "String",
@@ -661,73 +167,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "muteChat": "Mututu txata",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 Mezu berria BareChaten",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Egiaztaketa-eskaera berria!",
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
     "no": "Ez",
     "@no": {
         "type": "String",
         "placeholders": {}
     },
-    "noEmotesFound": "Ez da emoterik aurkitu. 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Ez dirudi Firebase Cloud Messaging zure mugikorrean erabilgarri dagoenik. Jakinarazpenak jasotzeko ntfy instalatzea gomendatzen dugu. ntfy edo beste Unified Push hornitzaileren batekin, push jakinarazpenak jaso ditzazkezu datuentzako segurua den modu batean. ntfy PlayStore edo F-Droid dendetatik deskarga dezakezu.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Baimenik gabe",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Ez da gelarik aurkitu…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "ok": "Ados",
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "onlineKeyBackupEnabled": "Gakoen online babeskopia gaituta dago",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Hara, zerbaitek huts egin du…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Ireki aplikazioa mezuak irakurtzeko",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Ireki kamera",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseOrKey": "pasaesaldia edo berreskuratze-gakoa",
-    "@passphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -741,56 +187,18 @@
         "type": "String",
         "placeholders": {}
     },
-    "pleaseEnterYourPassword": "Sartu zure pasahitza",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Sartu zure erabiltzaile-izena",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
     "publicRooms": "Gela publikoak",
     "@publicRooms": {
         "type": "String",
         "placeholders": {}
-    },
-    "redactedAnEvent": "{username}(e)k gertaera bat atzera bota du",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "reject": "Baztertu",
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "rejectedTheInvitation": "{username}(e)k gonbidapena baztertu du",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "remove": "Kendu",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeAllOtherDevices": "Kendu gainerako gailu guztiak",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Kendu txatean duen debekua",
-    "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -799,97 +207,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "roomHasBeenUpgraded": "Gela bertsio-berritu da",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
     "send": "Bidali",
     "@send": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAMessage": "Bidali mezua",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAudio": "Bidali audioa",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Bidali fitxategia",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Bidali irudia",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Bidali bideoa",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username}(e)k fitxategia bidali du",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username}(e)k audioa bidali du",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "🖼️ {username}(e)k irudia bidali du",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username}(e)k pegatina bidali du",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username}(e)k bideoa bidali du",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName}(e)k deiaren informazioa bidali du",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setStatus": "Ezarri egoera",
-    "@setStatus": {
         "type": "String",
         "placeholders": {}
     },
@@ -903,15 +222,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sharedTheLocation": "{username}(e)k kokapena partekatu du",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "skip": "Saltatu",
     "@skip": {
         "type": "String",
@@ -919,20 +229,6 @@
     },
     "sourceCode": "Iturburu kodea",
     "@sourceCode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName}(e)k deia hasi du",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "statusExampleMessage": "Zer moduz zaude gaur?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -956,123 +252,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "tryToSendAgain": "Saiatu berriro bidaltzen",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username}(e)k {targetName}(r)i debekua kendu dio",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Desblokeatu gailua",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Gailu ezezaguna",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Zifratze-algoritmo ezezaguna",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "'{type}' gertaera ezezaguna",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Utzi txata mututzeari",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Utzi finkatzeari",
     "@unpin": {
         "type": "String",
         "placeholders": {}
     },
-    "userAndOthersAreTyping": "{username} eta beste {count} idazten ari dira…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} eta {username2} idazten ari dira…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} idazten ari da…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username}(e)k txata utzi du",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username}(e)k {type} gertaera bat bidali du",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
-    },
     "verifyStart": "Abiarazi egiaztaketa",
     "@verifyStart": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifySuccess": "Ondo egiaztatu duzu!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Beste kontua egiaztatzen",
-    "@verifyTitle": {
         "type": "String",
         "placeholders": {}
     },
@@ -1081,48 +267,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "visibilityOfTheChatHistory": "Txat-historiaren ikusgaitasuna",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Partaide guztientzat ikusgai",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Edonorentzat ikusgai",
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "voiceMessage": "Ahozko mezua",
     "@voiceMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerAcceptRequest": "Kideak eskaera onartuko zain…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Kideak emojia onartuko zain…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Kideak zenbakiak onartuko zain…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Nor batu daiteke talde honetara",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Idatzi mezua…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1136,78 +282,15 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Ez duzu txat honetan parte hartzen honezkero",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Txat honetan debekua ezarri dizute",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Editatu gelaren aliasak",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Txatak",
     "@chats": {
         "type": "String",
         "placeholders": {}
     },
     "emojis": "Emojiak",
-    "placeCall": "Egin deia",
     "voiceCall": "Ahozko deia",
-    "unsupportedAndroidVersion": "Android bertsioa ez da bateragarria",
-    "unsupportedAndroidVersionLong": "Funtzio honek Android bertsio berriago bat behar du. Egiaztatu eguneraketak ote dauden edo begiratu Lineage OS-ek zure gailuarentzat aukerarik eskaintzen duen.",
-    "commandHint_ban": "Debekatu erabiltzailea gela honetan",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Ezabatu katxea",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_create": "Sortu taldeko-txat huts bat\nErabili --no-encyption zifratzea desgaitzeko",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_op": "Zehaztu erabiltzaile honen botere-maila (defektuz: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_plain": "Bidali formaturik gabeko testua",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "Bidali erantzuna erreakzio gisa",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Bidali testua",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
     "createNewSpace": "Espazio berria",
     "@createNewSpace": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editBlockedServers": "Editatu blokeatutako zerbitzariak",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Gelaren abatarra editatu",
-    "@editRoomAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1215,20 +298,6 @@
     "@encrypted": {
         "type": "String",
         "placeholders": {}
-    },
-    "enterAnEmailAddress": "Sartu helbide elektroniko bat",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Errorea kokapena lortzerakoan: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "groups": "Taldeak",
     "@groups": {
@@ -1240,34 +309,17 @@
         "type": "String",
         "placeholders": {}
     },
-    "numUsersTyping": "{count} erabiltzaile idazten ari dira…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "notifications": "Jakinarazpenak",
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "oneClientLoggedOut": "Zure gailuetako batek saioa amaitu du",
     "addAccount": "Gehitu kontua",
-    "editBundlesForAccount": "Editatu kontu honetarako sortak",
-    "oopsPushError": "Hara! Zoritxarrez, errore bat gertatu da push jakinarazpenak ezartzerakoan.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
     "saveFile": "Gorde fitxategia",
     "@saveFile": {
         "type": "String",
         "placeholders": {}
     },
-    "videoCallsBetaWarning": "Kontuan izan bideo-deiak beta fasean daudela. Litekeena da behar bezala erabili ezin izatea —erabili ahal badira—.",
     "all": "Guztia",
     "@all": {
         "type": "String",
@@ -1278,8 +330,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "experimentalVideoCalls": "Bideo-dei esperimentalak",
-    "removeFromBundle": "Kendu sorta honetatik",
     "or": "Edo",
     "@or": {
         "type": "String",
@@ -1288,16 +338,6 @@
     "link": "Esteka",
     "privacy": "Pribatutasuna",
     "@privacy": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "redactMessage": "Bota mezua atzera",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Jarraitu webguneko argibideak eta sakatu 'Hurrengoa'.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1316,11 +356,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "yourPublicKey": "Zure gako publikoa",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "time": "Ordua",
     "edit": "Editatu",
     "@edit": {
@@ -1332,19 +367,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "repeatPassword": "Idatzi berriro pasahitza",
-    "addEmail": "Gehitu ePosta",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
     "areYouSureYouWantToLogout": "Ziur zaude saioa amaitu nahi duzula?",
     "@areYouSureYouWantToLogout": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copyToClipboard": "Kopiatu arbelera",
-    "@copyToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -1358,26 +382,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "autoplayImages": "Automatikoki abiarazi pegatina eta emote animatuak",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "sendOnEnter": "Bidali enter sakatuz",
-    "cantOpenUri": "Ezin da {uri} URIa ireki",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changeDeviceName": "Aldatu gailuaren izena",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
     "changePassword": "Aldatu pasahitza",
     "@changePassword": {
         "type": "String",
@@ -1393,44 +398,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "configureChat": "Txata konfiguratu",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Edukia zerbitzariko administratzaileei jakinarazi zaie",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setAsCanonicalAlias": "Ezarri alias nagusi bezala",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Aplikazioa blokeatzea",
     "@appLock": {
         "type": "String",
         "placeholders": {}
     },
     "addToSpace": "Gehitu espaziora",
-    "badServerLoginTypesException": "Zerbitzariak ondorengo aukerak onartzen ditu saioa hasteko:\n{serverVersions}\nBaina aplikazioak hauek onartzen ditu bakarrik:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_dm": "Hasi banakako txat bat\nErabili --no-encyption zifratzea desgaitzeko",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
     "commandHint_leave": "Utzi gela hau",
     "@commandHint_leave": {
         "type": "String",
@@ -1441,27 +414,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandInvalid": "Komandoa ez da baliozkoa",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandHint_myroomnick": "Ezarri zure ezizena gela honetarako",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
     "ignore": "Ezikusi",
     "@ignore": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Kokapen zerbitzuak ezgaituta daude. Gaitu zure kokapena partekatu ahal izateko.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "directChats": "Banakako txatak",
-    "@directChats": {
         "type": "String",
         "placeholders": {}
     },
@@ -1470,120 +424,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "iHaveClickedOnLink": "Estekan sakatu dut",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPasswordRecoveryDescription": "Oraindik ez duzu pasahitza berreskuratzeko modurik gehitu.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Ordezkatu gela bertsio berriago batekin",
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "search": "Bilatu",
     "@search": {
         "type": "String",
         "placeholders": {}
     },
-    "withTheseAddressesRecoveryDescription": "Helbide hauekin pasahitza berreskuratu dezakezu.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Zergatik salatu nahi duzu?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openGallery": "Ireki bilduma",
-    "pinMessage": "Finkatu gelan",
-    "reactedWith": "{sender}(e)k {reaction}(r)ekin erreakzionatu du",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "confirmEventUnpin": "Ziur zaude gertaera finaktzeari utzi nahi diozula?",
     "markAsRead": "Markatu irakurritzat",
-    "clearArchive": "Ezabatu artxiboa",
-    "commandHint_html": "Bidali testua HTML formatuan",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Gonbidatu erabiltzailea gela honetara",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Batu adierazitako gelara",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Kendu erabiltzaile hori gela honetatik",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "commandHint_me": "Deskribatu zure burua",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Ezarri zure irudia gela honetarako (mxc-uri bidez)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_unban": "Kendu erabiltzaileak gela honetan duen debekua",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandMissing": "{command} ez da komandoa.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "commandHint_discardsession": "Baztertu saioa",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "deactivateAccountWarning": "Honek zure kontua desaktibatuko du. Ezin da desegin! Ziur zaude?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Erabiltzaile berrien defektuzko botere-maila",
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
     "deleteAccount": "Ezabatu kontua",
     "@deleteAccount": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Gaitu emote-sorta txat guztietarako",
-    "@enableEmotesGlobally": {
         "type": "String",
         "placeholders": {}
     },
@@ -1592,51 +440,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "locationPermissionDeniedNotice": "Kokapen baimena ukatu da. Eman zure kokapena partekatzeko baimena.",
-    "@locationPermissionDeniedNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messages": "Mezuak",
     "@messages": {
         "type": "String",
         "placeholders": {}
     },
-    "newChat": "Txat berria",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noConnectionToTheServer": "Ez dago konexiorik zerbitzariarekin",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Zifratzea aktiba dezakezu soilik gelak publikoa izateari utzi badio.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} ez da matrix zerbitzari bat, {server2} erabili nahi duzu haren ordez?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "scanQrCode": "Eskaneatu QR kodea",
-    "obtainingLocation": "Kokapena atzitzen…",
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "addToBundle": "Gehitu sortara",
-    "bundleName": "Sortaren izena",
     "openInMaps": "Ireki mapen aplikazioan",
     "@openInMaps": {
         "type": "String",
@@ -1647,77 +455,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Pasahitza ahaztu dut",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Pasahitza aldatu da",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecovery": "Pasahitzaren berreskurapena",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Aukeratu sartzeko kode bat",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Sakatu ePostako estekan eta ondoren jarraitu.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Sartu zure PINa",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Kendu zure abatarra",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Gelaren bertsioa",
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Bidali testu bezala",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendMessages": "Mezuak bidali",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
     "shareLocation": "Partekatu kokapena",
     "@shareLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceIsPublic": "Espazioa publikoa da",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Espazioaren izena",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWait": "Sinkronizatzen… itxaron.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tooManyRequestsWarning": "Eskaera gehiegi. Saiatu berriro geroago!",
-    "@tooManyRequestsWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -1732,702 +471,51 @@
         "type": "String",
         "placeholders": {}
     },
-    "weSentYouAnEmail": "ePosta bat bidali dizugu",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Nork zer egin dezakeen",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messageInfo": "Mezuaren xehetasunak",
     "sender": "Igorlea",
     "removeFromSpace": "Kendu espaziotik",
-    "reportUser": "Salatu erabiltzailea",
-    "youJoinedTheChat": "Txatera batu zara",
-    "youAcceptedTheInvitation": "👍 Gonbidapena onartu duzu",
-    "youBannedUser": "{user}(r)i debekua ezarri diozu",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "{user}(r)i luzatutako gonbidapena baliogabetu duzu",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 {user}(e)k gonbidatu zaitu",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 {user} gonbidatu duzu",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 {user} kanporatu duzu",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 {user} kanporatu eta debekua ezarri diozu",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "{user}(r)i debekua kendu diozu",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youRejectedTheInvitation": "Gonbidapena baztertu duzu",
     "users": "Erabiltzaileak",
-    "storeInAndroidKeystore": "Gorde Android KeyStore-n",
-    "dehydrate": "Esportatu saioa eta ezabatu gailua",
-    "dehydrateWarning": "Ekintza hau ezin da desegin. Egiaztatu babeskopia toki seguruan gorde duzula.",
     "hydrate": "Lehengoratu babeskopia bat erabiliz",
-    "storeSecurlyOnThisDevice": "Gorde gailu honetan modu seguruan",
-    "countFiles": "{count} fitxategi",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "user": "Erabiltzailea",
     "custom": "Neurrira egindakoa",
-    "storeInAppleKeyChain": "Gorde Apple KeyChain-en",
-    "confirmMatrixId": "Baieztatu zure Matrix IDa kontua ezabatu ahal izateko.",
     "newSpace": "Gune berria",
-    "whyIsThisMessageEncrypted": "Zergatik ezin da mezu hau irakurri?",
-    "screenSharingTitle": "pantaila-partekatzea",
-    "screenSharingDetail": "Pantaila BareChaten partekatzen ari zara",
-    "noKeyForThisMessage": "Mezua gailu honetan saioa hasi baino lehen bidali bazen gertatu daiteke.\n\nBeste aukera bat igorleak zure gailua blokeatu izana da, edo zerbaitek huts egin izana interneteko konexioan.\n\nMezua beste saio batean irakur dezakezu? Hala bada, mezua transferitu dezakezu! Zoaz Ezrpenetara > Gailuak eta baieztatu zure gailuek bata bestea egiaztatu dutela. Gela irekiko duzun hurrengo aldian eta bi saioak aurreko planoan irekita daudenean, gakoak automatikoki partekatuko dira.\n\nEz duzu gakorik galdu nahi saioa amaitu edo gailuak aldatzen dituzunean? Baieztatu ezarpenetan txaten babeskopiak gaituta dituzula.",
-    "supposedMxid": "Hau {mxid} izan behar da",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_markasgroup": "Markatu talde bezala",
-    "foregroundServiceRunning": "Jakinarazpen hau zerbitzua martxan dagoenean agertzen da.",
-    "commandHint_markasdm": "Markatu mezu-zuzen gela bezala Matrix ID jakin honentzat",
-    "wasDirectChatDisplayName": "Txata hutsik dago ({oldDisplayName} zen lehen)",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "noBackupWarning": "Adi! Txataren babeskopia gaitzen ez baduzu, ezingo dituzu zifratutako txatak atzitu. Oso gomendagarria da txaten babeskopia gaitzea saioa amaitu baino lehen.",
-    "doNotShowAgain": "Ez erakutsi berriro",
-    "fileIsTooBigForServer": "Ezin da bidali! Zerbitzariak gehienez {max}-ko eranskinak onartzen ditu.",
-    "noOtherDevicesFound": "Ez da beste gailurik aurkitu",
-    "newSpaceDescription": "Espazioek txatak taldekatzea ahalbidetzen dute eta komunitate pribatu edo publikoak osatzea.",
-    "disableEncryptionWarning": "Segurtasun arrazoiak direla-eta, ezin duzu lehendik zifratuta zegoen txat bateko zifratzea ezgaitu.",
-    "encryptThisChat": "Zifratu txata",
-    "commandHint_hug": "Bidali besarkada",
-    "hugContent": "{senderName}(e)k besarkatu zaitu",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "sorryThatsNotPossible": "Barka… hori ez da posible",
-    "reopenChat": "Ireki txata berriro",
-    "commandHint_googly": "Bidali begi dibertigarri batzuk",
-    "commandHint_cuddle": "Bidali besarkada samurra",
-    "googlyEyesContent": "{senderName}(e)k begi dibertigarri batzuk bidali dizkizu",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Joan irakurritako azken mezura",
-    "reportErrorDescription": "😭 O ez! Zerbaitek huts egin du. Nahi izanez gero, eman garatzaileei errorearen berri.",
-    "cuddleContent": "{senderName}(e)k samurki besarkatu zaitu",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "readUpToHere": "Honaino irakurrita",
-    "fileHasBeenSavedAt": "Fitxategia {path}(e)n gorde da",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
     "jump": "Joan",
-    "openLinkInBrowser": "Ireki esteka nabigatzailean",
     "report": "salatu",
-    "notAnImage": "Ez da irudi-fitxategia.",
-    "importNow": "Inportatu orain",
-    "importEmojis": "Inportatu emojiak",
-    "importFromZipFile": "Inportatu .zip fitxategi batetik",
-    "exportEmotePack": "Esportatu emote-sorta .zip gisa",
     "replace": "Ordezkatu",
     "sendTypingNotifications": "Jakinarazi idazten nagoela",
-    "setColorTheme": "Ezarri kolore-gaia:",
-    "tryAgain": "Saiatu berriro",
-    "messagesStyle": "Mezuak:",
-    "chatDescription": "Txataren deskribapena",
-    "invalidServerName": "Zerbitzari-izenak ez du balio",
-    "chatPermissions": "Txataren baimenak",
-    "setChatDescription": "Ezarri txataren deskribapena",
-    "redactedBy": "{username}(e)k atzera bota du",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "optionalRedactReason": "(Aukerakoa) Mezua atzera botatzearen arrazoia…",
-    "redactedByBecause": "{username}(e)k atzera bota du \"{reason}\" dela-eta",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessageDescription": "Mezua elkarrizketa honetako partaide guztientzat botako da atzera. Ezin da desegin.",
-    "wrongPinEntered": "PIN okerra! Saiatu berriro {seconds} segundu barru…",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "noChatDescriptionYet": "Ez da txaterako deskribapenik sortu oraindik.",
-    "chatDescriptionHasBeenChanged": "Txataren deskribapena aldatu da",
-    "shareInviteLink": "Partekatu gonbidapen-esteka",
-    "emoteKeyboardNoRecents": "Oraintsu erabilitako emoteak hemen ageriko dira…",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "createGroup": "Sortu taldea",
     "invite": "Gonbidatu",
-    "invalidInput": "Sartu duzunak ez du balio!",
-    "inviteGroupChat": "📨 Taldeko txatera gonbidapena",
-    "banUserDescription": "Erabiltzailea txatetik kanporatu eta berriro sartzeko debekua ezarriko zaio; ezingo da berriro sartu debekua kendu arte.",
-    "removeDevicesDescription": "Gailu honetako saioa amaituko da eta ezingo duzu mezurik jaso aurrerantzean.",
-    "unbanUserDescription": "Erabiltzailea txatera berriro sartu ahal izango da berak nahi izanez gero.",
     "pushNotificationsNotAvailable": "Push jakinarazpenak ez daude erabilgarri",
-    "makeAdminDescription": "Behin erabiltzaile hau administratzaile eginda, litekeena da desegin ezin izatea zuk dituzun baimenak izango dituelako.",
-    "archiveRoomDescription": "Txata artxibategira mugituko da. Beste erabiltzaileek txatetik alde egin duzula ikusi ahal izango dute.",
-    "hasKnocked": "🚪 {user}(e)k baimena eskatu du",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "learnMore": "Gehiago irakurri",
-    "roomUpgradeDescription": "Gela bertsio berri gisa birsortuko da txata. Partaide guztiei jakinaraziko zaie txat berrira aldatu behar direla. Gehiago irakur dezakezu gela bertsioei buruz ondorengo estekan: https://spec.matrix.org/latest/rooms/",
-    "pleaseEnterANumber": "Sartu 0 baino zenbaki handiago bat",
-    "kickUserDescription": "Erabiltzailea txatetik kanporatu da baina ez zaio debekua ezarri. Txat publikoen kasuan, edozein momentutan batu daiteke berriro.",
-    "createGroupAndInviteUsers": "Sortu talde bat eta gonbidatu partaideak",
-    "groupCanBeFoundViaSearch": "Bilaketa erabiliz aurkitu daiteke taldea",
-    "noUsersFoundWithQuery": "Zoritxarrez ez da \"{query}\" duen erabiltzailerik aurkitu. Egiaztatu zuzen idatzi duzula.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
-    "yourGlobalUserIdIs": "Zure erabiltzaile-ID orokorra: ",
-    "commandHint_sendraw": "Bidali json gordina",
-    "wrongRecoveryKey": "Barka baina ez dirudi berreskuratze-gako zuzena denik.",
-    "groupName": "Taldearen izena",
-    "searchChatsRooms": "Bilatu #txatak, @erabiltzaileak…",
-    "blockListDescription": "Gogaitzen zaituzten erabiltzaileak blokeatu ditzakezu. Ez duzu blokeatutakoen zerrendan dituzun erabiltzaileen mezurik edo gelara batzeko gonbidapenik jasoko.",
-    "blockedUsers": "Blokeatutako erabiltzaileak",
     "block": "Blokeatu",
-    "blockUsername": "Ezikusi erabiltzaile-izena",
-    "databaseMigrationTitle": "Datu-basea optimizatu da",
-    "databaseMigrationBody": "Itxaron, litekeena da tarte bat behar izatea.",
-    "publicSpaces": "Espazio publikoak",
-    "passwordIsWrong": "Sartu duzun pasahitza okerra da",
-    "pleaseEnterYourCurrentPassword": "Sartu oraingo pasahitza",
-    "nothingFound": "Ez da ezer aurkitu…",
     "newPassword": "Pasahitz berria",
-    "passwordsDoNotMatch": "Pasahitzak ez datoz bat",
     "select": "Hautatu",
-    "pleaseChooseAStrongPassword": "Aukeratu pasahitz sendo bat",
-    "addChatOrSubSpace": "Gehitu txata edo azpiespazioa",
-    "leaveEmptyToClearStatus": "Utzi hutsik zure egoera garbitzeko.",
-    "joinSpace": "Batu espaziora",
-    "searchForUsers": "Bilatu @erabiltzaileak…",
-    "thisDevice": "Gailu hau:",
-    "initAppError": "Errorea aplikazioa abiaraztean",
-    "sessionLostBody": "Zure saioa galdu da. Jakinarazi errorea garatzaileei {url} helbidean. Errorearen mezua ondorengoa da: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Aplikazioa babeskopia erabiliz saioa leheneratzen saiatuko da. Jakinarazi errorea garatzaileei {url} helbidean. Errorearen mezua ondorengoa da: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Bidali irakurri izanaren agiria",
-    "formattedMessages": "Formatua duten mezuak",
-    "verifyOtherDevice": "🔐 Egiaztatu beste gailu bat",
-    "acceptedKeyVerification": "{sender}(e)k gakoaren egiaztapena onartu du",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "canceledKeyVerification": "{sender}(e)k gakoen egiaztapena ezeztatu du",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "{sender}(e)k gakoen egiaztapena galdegin du",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "sendReadReceiptsDescription": "Txateko beste partaideek mezu bat irakurri duzula ikus dezakete.",
-    "completedKeyVerification": "{sender}(e)k gakoen egiaztapena osatu du",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} gakoak egiaztatzeko prest dago",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "verifyOtherDeviceDescription": "Beste gailu bat egiaztatzean, gailu horiek gakoak truka ditzakete, eta segurtasun orokorra handitu. 💪 Egiaztapena hasten duzunean, laster-leiho bat agertuko da bi gailuetan. Bertan, elkarrekin alderatu behar diren emoji edo zenbaki batzuk ikusiko dituzu. Hobe da bi gailuak eskura izatea egiaztapena hasi aurretik. 🤳",
-    "verifyOtherUserDescription": "Beste erabiltzaile bat egiaztatzen baduzu, ziur egon zaitezke nori idazten ari zaren. 💪\n\nEgiaztapena hasten duzunean, zuk eta beste erabiltzaileak laster-leiho bat ikusiko duzue aplikazioan. Bertan, elkarrekin alderatu behar diren emoji edo zenbaki batzuk erakutsiko dira.\n\nBideo-dei bat hastea edo aurrez-aurre batzea da horretarako modurik onena. 👭",
-    "formattedMessagesDescription": "Erakutsi mezu aberatsen edukia markdown erabiliz, testu lodia esaterako.",
-    "sendTypingNotificationsDescription": "Txateko beste partaideek mezu berri bat idazten ari zarela ikus dezakete.",
-    "verifyOtherUser": "🔐 Egiaztatu beste erabiltzaile bat",
-    "startedKeyVerification": "{sender}(e)k gakoen egiaztapena hasi du",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "Jasotako mezuak",
     "discover": "Arakatu",
     "stickers": "Pegatinak",
-    "commandHint_unignore": "Utzi Matrix ID honi muzin egiteari",
-    "commandHint_ignore": "Muzin egin Matrix ID honi",
-    "unreadChatsInApp": "{appname}: {unread} mezu irakurri gabe",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "noDatabaseEncryption": "Plataforma honetan ezin da datu-basea zifratu",
-    "usersMustKnock": "Erabiltzaileek baimena eskatu behar dute",
     "knock": "Eskatu baimena",
     "knocking": "Baimena eskatzen",
-    "chatCanBeDiscoveredViaSearchOnServer": "Txata {server}(e)n bilaketa eginez aurkitu daiteke",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "thereAreCountUsersBlocked": "Une honetan {count} erabiltzaile daude blokeatuta.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "appLockDescription": "Blokeatu aplikazioa pin kode batekin erabiltzen ari ez zarenean",
-    "accessAndVisibility": "Sarbidea eta ikusgaitasuna",
-    "accessAndVisibilityDescription": "Nork du txat honetara batzeko baimena eta nola aurkitu daiteke txata.",
-    "customEmojisAndStickers": "Emoji eta pegatina propioak",
-    "customEmojisAndStickersBody": "Gehitu edo partekatu edozein txatetan erabil daitezkeen emoji edo pegatina propioak.",
-    "hideRedactedMessages": "Ezkutatu atzera botatako mezuak",
-    "hideRedactedMessagesBody": "Norbaitek mezuren bat atzera botaz gero, mezua txatetik kenduko da, abisurik gabe.",
-    "hideInvalidOrUnknownMessageFormats": "Ezkutatu mezuen formatu ezezagun edo baliogabea",
-    "passwordRecoverySettings": "Pasahitza berreskuratzeko ezarpenak",
-    "globalChatId": "Txat ID orokorra",
     "calls": "Deiak",
-    "noOneCanJoin": "Ezin da inor batu",
-    "publicChatAddresses": "Txataren helbide publikoak",
-    "createNewAddress": "Sortu helbide berria",
     "files": "Fitxategiak",
     "gallery": "Galeria",
-    "searchIn": "Bilatu {chat} txatean...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "searchMore": "Bilatu gehiago...",
-    "swipeRightToLeftToReply": "Herrestatu eskuin-ezker erantzuteko",
-    "noMoreChatsFound": "Ez da beste txatik aurkitu...",
     "unread": "Irakurtzeke",
     "space": "Espazioa",
-    "goToSpace": "Joan {space} espaziora",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "markAsUnread": "Markatu irakurri gabetzat",
-    "adminLevel": "{level} - Administratzailea",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "changeTheChatPermissions": "Aldatu txataren baimenak",
-    "inviteOtherUsers": "Gonbidatu beste erabiltzaileak txat honetara",
-    "userLevel": "{level} - Erabiltzailea",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - Moderatzailea",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "sendRoomNotifications": "Bidali @gela jakinarazpena",
-    "changeTheDescriptionOfTheGroup": "Aldatu txataren deskribapena",
-    "changeGeneralChatSettings": "Aldatu txataren ezarpen orokorrak",
-    "changeTheVisibilityOfChatHistory": "Aldatu txataren historiaren ikusgaitasuna",
-    "changeTheCanonicalRoomAlias": "Aldatu txataren helbide publiko nagusia",
-    "updateInstalled": "🎉 {version} bertsioa instalatu da!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "changelog": "Aldaketak",
-    "chatPermissionsDescription": "Definitu zer botere-maila behar den txat honetako ekintza jakinetarako. 0, 50 eta 100 botere-mailek erabiltzaileak, moderatzaileak eta administratzaileak ordezkatzen dituzte, baina edozein graduazio posible da.",
-    "sendCanceled": "Bidalketa bertan behera utzi da",
-    "noChatsFoundHere": "Ez da txatik aurkitu. Hasi norbaitekin txateatzen beheko botoia erabiliz. ⤵️",
-    "loginWithMatrixId": "Hasi saioa Matrix IDarekin",
-    "doesNotSeemToBeAValidHomeserver": "Ez dirudi zerbitzaria bateragarria denik. Zuzena da URLa?",
-    "calculatingFileSize": "Fitxategiaren tamaina kalkulatzen…",
-    "sendingAttachment": "Eranskina bidaltzen…",
-    "oneOfYourDevicesIsNotVerified": "Zure gailuetako bat ez dago egiaztatuta",
-    "noticeChatBackupDeviceVerification": "Oharra: gailu guztiak txat-babeskopiarekin konektatzen dituzunean, automatikoki egiaztatzen dira.",
     "opacity": "Opakutasuna:",
-    "manageAccount": "Kudeatu kontua",
-    "setWallpaper": "Ezarri horma-irudia",
     "blur": "Lausotu:",
     "continueText": "Jarraitu",
-    "contactServerAdmin": "Jarri harremanetan zerbitzariaren administratzailearekin",
-    "aboutHomeserver": "{homeserver}(e)ri buruz",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "supportPage": "Laguntza orria",
-    "serverInformation": "Zerbitzariaren informazioa:",
     "name": "Izena",
     "version": "Bertsioa",
     "website": "Webgunea",
-    "contactServerSecurity": "Jakinarazi segurtasun arazo bat",
-    "noContactInformationProvided": "Zerbitzariak ez du harremanetarako informaziorik zehaztu",
-    "boldText": "Testu lodia",
-    "italicText": "Testu etzana",
-    "invalidUrl": "URL baliogabea",
-    "addLink": "Gehitu esteka",
     "strikeThrough": "Zirrimarra",
-    "pleaseFillOut": "Bete ezazu",
-    "unableToJoinChat": "Ezin da txatera batu. Agian besteak elkarrizketa itxiko zuen honezkero.",
-    "sendImages": "Bidali {count} irudi",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "compress": "Konprimatu",
     "previous": "Aurrekoa",
-    "otherPartyNotLoggedIn": "Besteak ez du saiorik hasita eta, beraz, ezin du mezurik jaso!",
-    "appWantsToUseForLogin": "Erabili '{server}' saioa hasteko",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Honenbestez, aplikazioak eta webguneak zuri buruzko informazioa partekatzea baimentzen duzu.",
     "open": "Ireki",
-    "generalNotificationSettings": "Jakinarazpen orokorren ezarpenak",
-    "notificationRuleContainsUserName": "Erabiltzaile-izena dauka",
-    "notificationRuleMaster": "Isilarazi jakinarazpen guztiak",
-    "userSpecificNotificationSettings": "Erabiltzaile zehatzen jakinarazpenen ezarpenak",
     "more": "Gehiago",
-    "newChatRequest": "📩 Txat-eskaera berria",
-    "contentNotificationSettings": "Edukiaren jakinarazpenen ezarpenak",
-    "notificationRuleContainsUserNameDescription": "Mezuan erabiltzaile-izena aipatzen denean jakinarazten du.",
-    "notificationRuleMasterDescription": "Gainerako arauak gainidatzi eta jakinarazpenak ezgaitzen ditu.",
-    "roomNotificationSettings": "Gelen jakinarazpenen ezarpenak",
-    "otherNotificationSettings": "Beste jakinarazpenen ezarpenak",
-    "waitingForServer": "Zerbitzariaren zain…",
-    "synchronizingPleaseWaitCounter": " Sinkronizatzen… (%{percentage})",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "notificationRuleInviteForMe": "Gonbidapena niretzat",
-    "notificationRuleInviteForMeDescription": "Erabiltzailea gela batera gonbidatzen dutenean jakinarazten du.",
-    "notificationRuleSuppressNotices": "Ezkutatu mezu automatikoak",
-    "notificationRuleSuppressNoticesDescription": "BOTen eta bestelako bezero automatikoen jakinarazpenak ezkutatzen ditu.",
-    "notificationRuleMemberEvent": "Kideen gertaera",
-    "notificationRuleMemberEventDescription": "Kideen gertaeren jakinarazpenak ezkutatzen ditu.",
-    "notificationRuleIsUserMention": "Erabiltzailea aipatzea",
-    "notificationRuleContainsDisplayName": "Pantaila-izena dauka",
-    "notificationRuleIsUserMentionDescription": "Erabiltzailea mezu zuzen batean aipatzen dutenean jakinarazten du.",
-    "notificationRuleContainsDisplayNameDescription": "Mezu batek erabiltzailearen pantaila-izena duenean jakinarazten du.",
-    "notificationRuleIsRoomMention": "Gelaren aipamena",
-    "notificationRuleIsRoomMentionDescription": "Gela aipatzen denean erabiltzailea jakinarazten du.",
-    "notificationRuleRoomnotif": "Gelaren jakinarazpena",
-    "notificationRuleRoomnotifDescription": "Mezu batek '@room' duenean erabiltzaileari jakinarazten dio.",
-    "notificationRuleTombstone": "Hilarria",
-    "notificationRuleReaction": "Erreakzioa",
-    "notificationRuleReactionDescription": "Erreakzioen jakinarazpenak ezkutatzen ditu.",
-    "notificationRuleTombstoneDescription": "Gela desaktibatzeko mezuei buruz jakinarazten dio erabiltzaileari.",
-    "notificationRuleRoomServerAcl": "Gelaren zerbitzariaren ACLa",
-    "notificationRuleSuppressEdits": "Ezkutatu edizioak",
     "notificationRuleCall": "Deia",
-    "notificationRuleEncryptedRoomOneToOne": "Zifratutako bien arteko gela",
-    "notificationRuleSuppressEditsDescription": "Editatutako mezuen jakinarazpenak ezkutatzen ditu.",
-    "notificationRuleCallDescription": "Erabiltzaileari deiei buruz jakinarazten dio.",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Erabiltzailea jakinarazten du zifratutako bien arteko geletako mezuei buruz.",
-    "notificationRuleRoomOneToOne": "Bien arteko gela",
-    "notificationRuleRoomOneToOneDescription": "Erabiltzailea jakinarazten du bien arteko geletako mezuei buruz.",
-    "notificationRuleMessage": "Mezua",
-    "notificationRuleMessageDescription": "Erabiltzailea jakinarazten du mezu orokorrei buruz.",
     "notificationRuleEncrypted": "Zifratuak",
-    "notificationRuleEncryptedDescription": "Erabiltzailea jakinarazten du zifratutako geletako mezuei buruz.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Erabiltzailea jakinarazten du Jitsi widgetaren gertaerei buruz.",
-    "notificationRuleServerAcl": "Ezkutatu zerbitzariaren ACL gertaerak",
-    "notificationRuleServerAclDescription": "Zerbitzariaren ACL gertaerak ezkutatzen ditu.",
-    "unknownPushRule": "Push arau ezezaguna '{rule}'",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "deletePushRuleCanNotBeUndone": "Jakinarazpen ezarpen hau ezabatzen baduzu, ezin da desegin.",
-    "shareKeysWith": "Partekatu gakoak…",
-    "allDevices": "Gailu guztiekin",
-    "shareKeysWithDescription": "Zein gailu hartu beharko litzateke fidagarritzat zifratutako txaten mezuak irakur ditzaten?",
-    "crossVerifiedDevicesIfEnabled": "Egiaztapen gurutzatuko gailuekin, gaituta badaude",
-    "verifiedDevicesOnly": "Egiaztatutako gailuekin soilik",
-    "crossVerifiedDevices": "Egiaztapen gurutzatuko gailuekin",
-    "takeAPhoto": "Egin argazkia",
-    "recordAVideo": "Grabatu bideoa",
-    "optionalMessage": "Mezua (aukerakoa)…",
-    "notSupportedOnThisDevice": "Ez da gailu honekin bateragarria",
-    "commandHint_roomupgrade": "Bertsio-berritu gela adierazitako gela-bertsiora",
-    "enterNewChat": "Sartu txat berrira",
-    "notificationRuleRoomServerAclDescription": "Gela-zerbitzarirako sarbide-kontroleko zerrenden (ACL) jakinarazpenak ezkutatzen ditu.",
     "approve": "Onetsi",
-    "youHaveKnocked": "Sartzeko baimena eskatu duzu",
-    "pleaseWaitUntilInvited": "Orain itxaron gelako norbaitek gonbidatzen zaituen arte.",
-    "checkList": "Kontrol-zerrenda",
-    "countInvited": "{count} gonbidatu",
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sentVoiceMessage": "🎙️ {duration} - {sender}(r)en ahots-mezua",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_logout": "Amaitu saioa gailu honetan",
-    "commandHint_logoutall": "Amaitu saioa aktibo dauden gailu guztietan",
-    "moreEvents": "Gertaera gehiago",
-    "displayNavigationRail": "Erakutsi nabigazio-barra mugikorrean",
-    "customReaction": "Erreakzio pertsonalizatua",
-    "declineInvitation": "Uko egin gonbidapenari",
     "noMessagesYet": "Mezurik ez oraingoz",
-    "longPressToRecordVoiceMessage": "Sakatuta mantendu ahots-mezua grabatzeko.",
     "pause": "Gelditu",
     "resume": "Jarraitu",
-    "removeFromSpaceDescription": "Txata espaziotik kenduko da, baina txaten zerrendan mantenduko da.",
-    "countChats": "{chats} txat",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "spaceMemberOf": "{spaces} espazioko kidea",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceMemberOfCanKnock": "{spaces} espazioko kideak sartzeko baimena eska dezake",
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "startPoll": "Hasi bozketa",
-    "endPoll": "Amaitu bozketa",
-    "answersVisible": "Erakutsi emaitzak",
-    "pollQuestion": "Bozketako galdera",
-    "answerOption": "Erantzun-aukera",
-    "addAnswerOption": "Gehitu erantzun-aukera",
-    "allowMultipleAnswers": "Baimendu erantzun bat baino gehiago",
-    "pollHasBeenEnded": "Bozketa amaitu da",
     "countVotes": "{count, plural, =1{Bozka bat} other{{count} bozka}}",
     "@countVotes": {
         "type": "int",
@@ -2437,8 +525,6 @@
             }
         }
     },
-    "answersWillBeVisibleWhenPollHasEnded": "Emaitzak bozketak amaitu duenean egongo dira ikusgai",
-    "replyInThread": "Erantzun harian",
     "countReplies": "{count, plural, =1{Erantzun bat} other{{count} erantzun}}",
     "@countReplies": {
         "type": "int",
@@ -2449,30 +535,7 @@
         }
     },
     "thread": "Haria",
-    "backToMainChat": "Joan txat nagusira",
-    "changedTheChatDescription": "{username}(e)k txataren deskribapena aldatu du",
-    "changedTheChatName": "{username}(e)k txataren izena aldatu du",
-    "saveChanges": "Gorde aldaketak",
-    "createSticker": "Sortu pegatina edo emojia",
     "attribution": "Sortzailea",
-    "skipChatBackup": "Ez egin txataren babeskopia",
-    "skipChatBackupWarning": "Ziur? Txataren babeskopia gaitzen ez baduzu, gailuz aldatuz gero mezuen sarbidea gal zenezake.",
-    "useAsSticker": "Erabili pegatina gisa",
-    "stickerPackNameAlreadyExists": "Pegatina-sortaren izena badago lehendik ere",
-    "newStickerPack": "Pegatina-sorta berria",
-    "stickerPackName": "Pegatina-sortaren izena",
-    "useAsEmoji": "Erabili emoji gisa",
-    "noMoreResultsFound": "Ez da beste emaitzarik aurkitu",
-    "chatSearchedUntil": "Txatean bilatu da {time} arte",
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "clientWellKnownInformation": "Bezeroaren Well-Known informazioa:",
     "versionWithNumber": "Bertsioa: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2483,109 +546,25 @@
         }
     },
     "logs": "Erregistroak",
-    "advancedConfigs": "Konfigurazio aurreratua",
-    "advancedConfigurations": "Konfigurazio aurreratua",
-    "federationBaseUrl": "Federatzeko URL oinarria",
-    "baseUrl": "URL oinarria",
-    "identityServer": "Identitate-zerbitzaria:",
     "signIn": "Hasi saioa",
-    "createNewAccount": "Sortu kontu berria",
-    "signUpGreeting": "BareChat deszentralizatua da! Hautatu zure kontua zein zerbitzaritan sortu nahi duzun, eta hasi erabiltzen!",
-    "signInGreeting": "Baduzu dagoeneko Matrix kontu bat? Ongi etorri berriro ere! Hautatu zure zerbitzaria eta hasi saioa.",
-    "theProcessWasCanceled": "Eragiketa bertan behera utzi da.",
     "join": "Batu",
-    "searchOrEnterHomeserverAddress": "Bilatu edo sartu zerbitzariaren helbidea",
-    "matrixId": "Matrix IDa",
     "setPowerLevel": "Ezarri botere-maila",
     "makeModerator": "Izendatu moderatzaile",
     "makeAdmin": "Izendatu administrari",
-    "removeModeratorRights": "Kendu moderatzaile eskubideak",
-    "removeAdminRights": "Kendu administratzaile eskubideak",
     "powerLevel": "Botere-maila",
-    "setPowerLevelDescription": "Botere-mailek zehazten dute kide batek zer egin dezakeen gela honetan, eta tartea 0tik 100era artekoa izan ohi da.",
     "owner": "Jabea",
     "mute": "Mututu",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
-    "createNewChat": "Sortu txat berria",
     "reset": "Berrezarri",
-    "supportFluffyChat": "Eman babesa BareChat-i",
     "support": "Lagundu",
     "setLowPriority": "Ezarri lehentasun baxua",
-    "unsetLowPriority": "Kendu lehentasun baxua",
-    "playSoundOnNotification": "Jo soinua jakinarazpenekin",
-    "createNewTag": "Sortu etiketa berria",
-    "tagName": "Etiketaren izena",
-    "addTag": "Gehitu etiketa",
-    "removeTag": "Kendu etiketa",
-    "discardEdits": "Gorde gabeko aldaketak daude. Baztertu nahi dituzu?",
-    "@discardEdits": {
-        "type": "String",
-        "placeholders": {}
-    },
     "showMore": "Erakutsi gehiago",
     "showLess": "Erakutsi gutxiago",
-    "hideRoomsInSpaces": "Ezkutatu espazio batean dauden gelak",
-    "possibleByYou": "Bertsio hau zure laguntzari esker izan da posible. BareChat-ek doakoa, kode irekikoa eta guztiz komunitarioa izaten jarraitzen du.",
-    "showThumbnailsInTimeline": "Erakutsi irudi eta bideoen iruditxoa",
-    "appSubtitle": "[matrix] komunikazio segurua",
-    "appDescription": "Komunikatu [matrix] sare deszentralizatuaren bidez, era zifratuan, mundu guztiarentzat modu erraz eta eskuragarrian.",
-    "interactiveVerification": "Egiaztapen interaktiboa",
-    "interactiveVerificationDescription": "Elkarren ondoan bazaudete edo kanal seguru baten bidez komunikatzen bazarete, gailu guztiak batera egiazta ditzakezu, segurtasun-zenbaki bat edo emoji bat konparatuz.",
-    "countUnverifiedDevices": "Egiaztatu gabeko {count} gailu txatean.",
-    "@countUnverifiedDevices": {
-        "type": "int",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "encryptedMessage": "Zifratutako mezua",
-    "unencryptedMessage": "Zifratu gabeko mezua",
-    "publicKey": "Gako publikoa: {key}",
-    "@publicKey": {
-        "type": "String",
-        "placeholders": {
-            "key": {
-                "type": "String"
-            }
-        }
-    },
-    "deviceIdentityKey": "Gailuaren identitate-gakoa",
-    "waitingForKeys": "Gakoen zain… Mantendu aktibo beste gailua.",
-    "@waitingForKeys": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noKeysTransmitted": "Ez da gakorik igorri. Saiatu berriro.",
-    "@noKeysTransmitted": {
-        "type": "String",
-        "placeholders": {}
-    },
     "openFile": "Ireki fitxategia",
     "@openFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseLengthRequirement": "Gutxienez 12 karaktere behar ditu.",
-    "@passphraseLengthRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseUpperAndLowerCaseRequirement": "Karaktere larriak eta xeheak ditu.",
-    "@passphraseUpperAndLowerCaseRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseSpecialCharactersRequirement": "Karaktere bereziak dauzka.",
-    "@passphraseSpecialCharactersRequirement": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passphraseNumberRequirement": "Zenbaki bat dauka.",
-    "@passphraseNumberRequirement": {
         "type": "String",
         "placeholders": {}
     },
@@ -2813,13 +792,11 @@
     "bugReportTitleFieldHint": "Arazoaren laburpen laburra",
     "bugReportTitleFieldLabel": "Izenburua",
     "bugReportVersionAndPlatform": "Aplikazioaren bertsioa {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Bertsio honek ez du firebase cloud messaging onartzen.",
     "calculatingEllipsis": "Kalkulatzen…",
     "callScreenAcceptCall": "Deia onartu",
     "callScreenCallDuration": "Deiaren iraupena: {duration}",
     "callScreenCallEnded": "Deia amaitu da",
     "callScreenConnected": "Konektatuta",
-    "biometricsDescription": "Autentifikazio biometrikoarekin aplikazioa desblokea dezakezu aurpegiarekin edo hatz-markarekin. Ahalmenak zure gailuaren araberakoak dira.",
     "callScreenConnecting": "Konektatzen…",
     "callScreenEndCall": "Deia amaitu",
     "callScreenIncomingCall": "Deia sartzen ari da...",
@@ -2839,17 +816,13 @@
     "chatBackgroundColorTooltip": "Txataren atzeko planoa: #{hex}",
     "chatBackgroundTintExplanation": "Txataren atzeko planoak burbuilen atzeko mezu-eremua margotzen du.",
     "chatBackgroundTitle": "Txataren atzeko planoa",
-    "chatListAddAccountsHint": "Gehitu kontuak Ezarpenetan",
     "chatListAllCaughtUp": "Dena eguneratuta",
     "chatListAllMarkedAsRead": "Guztiak irakurritzat markatuta",
     "chatListArchivedBadge": "Artxibatuta",
     "chatListArchivedTooltip": "Txata artxibatuta dago",
     "chatListBrowseRoomsMenuItem": "Gelak arakatu",
-    "chatListClearFiltersTooltip": "Iragazkiak garbitu",
-    "chatListFavouritesPinnedHint": "Gogokoak goian finkatuta daude",
     "chatListFavouriteTooltip": "Gogokoa",
     "chatListHideEmptyLabel": "Hutsak ezkutatu",
-    "chatListHideEmptyTooltip": "Ezkutatu espazio hutsak",
     "chatListInvitesAttentionHint": "Gonbidapenek zure arreta behar dute",
     "chatListInvitesWaitingTooltip": "Zure erantzunaren zain dauden gelak",
     "chatListJoinRoomButton": "Batu gela batera",
@@ -2859,7 +832,6 @@
     "chatListLastSuccessfulSyncTooltip": "Azken sinkronizazio arrakastatsua",
     "chatListLowPrioritySubtitle": "Ezkutatu gela hau \"Lehentasun baxua ezkutatu\" aktibatuta dagoenean",
     "chatListManualOrderLabel": "Ordena eskuz",
-    "chatListManualOrderTooltip": "Arrastatu gelak ordena pertsonalizatua ezartzeko",
     "chatListMarkedUnreadTooltip": "Irakurri gabe markatuta",
     "chatListMentionedTooltip": "Aipatu zaituzte",
     "chatListMentionsHighlightedHint": "Aipamenak nabarmenduta daude",
@@ -2900,10 +872,7 @@
     "chatListSyncNowMenuItem": "Sinkronizatu orain",
     "chatListTryDifferentSearchHint": "Saiatu bestelako bilaketa bat, edo egiaztatu zure iragazkiak.",
     "chatListTypeNameHint": "Idatzi izen bat edo Matrix ID bat bilatzeko",
-    "chatListUnreadFirstHint": "Irakurri gabeak lehenik",
-    "chatListUnreadMarkedBelowHint": "Irakurri gabeko txatak behean markatuta daude.",
     "chatListUnreadMessagesTooltip": "Irakurri gabeko mezuak",
-    "chatListUnreadRoomsCountTooltip": "Irakurri gabeko gelen kopurua",
     "chatListUseMatrixIdDirectly": "Erabili Matrix ID hau zuzenean",
     "chatListYourConversationsTooltip": "Zure elkarrizketak",
     "chatViewAddAnswer": "Erantzuna gehitu",
@@ -2919,7 +888,6 @@
     "chatViewCannotBeUndone": "Hau ezin da desegin.",
     "chatViewCharacterLimitReached": "Karaktere-muga lortu da",
     "chatViewCharsCount": "{count} karaktere",
-    "chatViewClearUnreadMarkTooltip": "Kendu irakurri gabeko marka",
     "chatViewCmdAliasDesc": "Sortu komando-ezizen bat",
     "chatViewCmdBanDesc": "Kanporatu erabiltzaile bat",
     "chatViewCmdForgetDesc": "Utzi eta ahaztu gela hau",
@@ -2942,9 +910,6 @@
     "chatViewCompactModeOff": "Modu trinkoa itzalita",
     "chatViewCompactModeOn": "Modu trinkoa piztuta",
     "chatViewCompactSpacingItem": "Mezuen tarte trinkoa",
-    "chatViewCompressAndSend": "Konprimitu eta bidali",
-    "chatViewCompressImagesBody": "{count} irudi hautatu dituzu. Konprimitzeak fitxategiaren tamaina murrizten du igoera azkarrago egiteko — zure gailuko jatorrizkoak ukitu gabe geratzen dira.",
-    "chatViewCompressImagesTitle": "Irudiak konprimitu?",
     "chatViewConfigureRoomTooltip": "Konfiguratu gela hau",
     "chatViewContentJsonLabel": "Edukia (JSON objektua)",
     "chatViewContentMustBeJsonObject": "Edukiak JSON objektu bat izan behar du",
@@ -2964,7 +929,6 @@
     "chatViewCouldNotExportContact": "Ezin izan da kontaktu hau esportatu",
     "chatViewCouldNotOpenJitsi": "Ezin izan da Jitsi ireki",
     "chatViewCreatePollTitle": "Sortu inkesta",
-    "chatViewCryptoNotE2ee": "ez dago ertzetik ertzera zifratuta",
     "chatViewCustomStateEventDesc": "Funtzio aurreratua/garatzailearentzat. Matrix egoera-gertaera gordina bidaltzen dio gela honi — beste bezeroek ere jasoko dute. Gela honetan behar adina indar-maila eskatzen du.",
     "chatViewCustomStateEventSent": "Egoera-gertaera pertsonalizatua bidali da",
     "chatViewCustomStateEventTooltip": "Aurreratua: bidali Matrix egoera-gertaera pertsonalizatu bat gela honi",
@@ -2983,13 +947,11 @@
     "chatViewEditingCaption": "Epigrafea editatzen",
     "chatViewEditingLabel": "Editatzen",
     "chatViewEmptyRoomShapeGroup": "Gela honek {count, plural, =1{kide 1} other{{count} kide}} ditu",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter bidaltzeko",
     "chatViewEventCopied": "Gertaera kopiatu da",
     "chatViewEventIdCopied": "Gertaeraren IDa kopiatu da",
     "chatViewEventTypeLabel": "Gertaera mota",
     "chatViewEventTypeRequired": "Gertaera mota beharrezkoa da",
-    "chatViewExitSelectionTooltip": "Irten hautapenetik (Esc)",
     "chatViewExpandHeaderTooltip": "Zabaldu goiburua (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E txata esportatzeko",
     "chatViewExportChatItem": "Esportatu txata",
@@ -3012,12 +974,9 @@
     "chatViewInviteSomeoneToJoin": "Gonbidatu norbait batzeko",
     "chatViewInvitedUser": "{user} gonbidatu da",
     "chatViewJoinedRoom": "{roomIdOrAlias}-ra batu zara",
-    "chatViewJoiningEllipsis": "Batzen…",
     "chatViewJumpFirstMessageOfDayTooltip": "Sakatu {day}-ko lehen mezura jauzi egiteko",
     "chatViewJumpFirstMessageTodayTooltip": "Sakatu gaurko lehen mezura jauzi egiteko · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Jauzi lehen irakurri gabera · Ctrl+Shift+G hurrengo irakurri gabea · Ctrl+Alt+Shift+G aurreko irakurri gabea",
-    "chatViewJumpFirstUnreadTooltip": "Jauzi lehen irakurri gabera (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Jauzi azken aldiz aktibo egon den gelara · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Jauzi azkenera (Ctrl+End)",
     "chatViewKickUserTitle": "Erabiltzailea bota",
     "chatViewKickedUser": "{user} bota da",
@@ -3039,23 +998,16 @@
     "chatViewLabelLiveLocation": "Kokapena zuzenean",
     "chatViewLabelStopSharing": "Partekatzeari utzi",
     "chatViewLabelUploadFailed": "Igoerak huts egin du",
-    "chatViewLastActivityDays": "Azken jarduera · duela {count, plural, =1{egun 1} other{{count} egun}}",
-    "chatViewLastActivityHours": "Azken jarduera · duela {count, plural, =1{ordu 1} other{{count} ordu}}",
-    "chatViewLastActivityJustNow": "Azken jarduera orain bertan",
-    "chatViewLastActivityMinutes": "Azken jarduera · duela {count, plural, =1{minutu 1} other{{count} minutu}}",
     "chatViewLatitudeLabel": "Latitudea",
     "chatViewLeaveRoomTitle": "Utzi gela",
-    "chatViewLeftRoomLabel": "Utzitako gela",
     "chatViewLeftRoomRejoinToSendMessages": "Gela hau utzi duzu — batu berriro mezuak bidaltzeko",
     "chatViewLeftRoomRejoinToSendTooltip": "Gela hau utzi duzu — batu berriro bidaltzeko",
-    "chatViewLeftRoomTooltip": "Gela hau utzi duzu",
     "chatViewLiveLocationDisclosure": "Honek zure koordenatu zehatzak behin eta berriz partekatzen ditu gela honetako mezu arrunt gisa — hemen dagoen edonorentzat ikusgai eta ostalari-zerbitzarian gordeta — partekatzeari utzi arte edo iraupena amaitu arte. Partekatutako kokapen bat geroago irekitzeak koordenatuak OpenStreetMap-era (hirugarrenen zerbitzu bat) bidaltzen ditu mapa erakusteko.",
     "chatViewLoadEarlier": "Kargatu lehenagokoak",
     "chatViewLoadMoreHistoryTooltip": "Kargatu historia gehiago",
     "chatViewLoadingEarlier": "Lehenagokoak kargatzen…",
     "chatViewLongitudeLabel": "Longitudea",
     "chatViewManage": "Kudeatu",
-    "chatViewManuallyMarkedUnreadTooltip": "Eskuz irakurri gabe markatuta · sakatu garbitzeko",
     "chatViewMarkAllReadTooltip": "Markatu guztiak irakurritzat",
     "chatViewMarkUnreadCtrlItem": "Markatu irakurri gabetzat (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Irakurritzat markatuta",
@@ -3075,8 +1027,6 @@
     "chatViewMentionsOnlyItem": "Aipamenak soilik",
     "chatViewMentionsOnlyOff": "Aipamenak soilik itzalita",
     "chatViewMentionsOnlyOn": "Aipamenak soilik piztuta",
-    "chatViewMentionsSearchLabel": "{count} aipamen — bilatu zu aipatzen zaituzten mezuak",
-    "chatViewMentionsSearchTooltip": "Bilatu zu aipatzen zaituzten mezuak",
     "chatViewMessageBeingSentTooltip": "Zure mezua bidaltzen ari da",
     "chatViewMessageCopied": "Mezua kopiatu da",
     "chatViewMessageLengthTooltip": "Mezuaren luzera",
@@ -3084,25 +1034,16 @@
     "chatViewMessageSent": "Mezua bidali da",
     "chatViewMessageVeryLong": "Mezua oso luzea da",
     "chatViewMessageWillSend": "Mezua {time} bidaliko da",
-    "chatViewMessagesInRoom": "{count, plural, =1{Mezu 1 gela honetan} other{{count} mezu gela honetan}}",
     "chatViewMessagesLoadAutomatically": "Mezuak automatikoki kargatzen dira mugitzen zaren bitartean",
-    "chatViewMessagesTodayHint": "{count, plural, =1{Mezu 1 gaur} other{{count} mezu gaur}} · Idatzi mezu bat, edo / komandoetarako",
-    "chatViewMessagesYesterday": "{count, plural, =1{Mezu 1 atzo} other{{count} mezu atzo}}",
     "chatViewMostActivePrefix": "Aktiboena: {parts}",
-    "chatViewMostReactionsOn": "· gehien {who}-n ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{mezu 1} other{{count} mezu}}",
     "chatViewMuteItem": "Mututu (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Mututu gela hau",
-    "chatViewMutedLabel": "Mutututa — sakatu mutura kentzeko",
-    "chatViewMutedTooltip": "Mutututa · sakatu mutura kentzeko (Ctrl+Shift+M)",
     "chatViewNewBadge": "Berria",
-    "chatViewNewMessagesCount": "{count, plural, =1{Mezu berri 1} other{{count} mezu berri}}",
-    "chatViewNewerRoomHint": "{name}-k jarduera berriagoa du · sakatu jauzi egiteko · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Berriena (Ctrl+End)",
     "chatViewNewestTooltipBase": "Itzuli berrienera · Jauzi azkenera (Ctrl+End) · Gela: {room}",
     "chatViewNewestTooltipSuffix": " · berriena: {sender}",
     "chatViewNextMatchTooltip": "Hurrengo emaitza",
-    "chatViewNextUnreadTooltip": "Hurrengo irakurri gabea (Ctrl+Shift+G)",
     "chatViewNickSet": "Ezizena {nick}-ra ezarri da",
     "chatViewNoAliasesDefined": "Ez dago ezizenik definituta. Erabilera: /alias izena komandoa",
     "chatViewNoMatches": "Ez dago emaitzarik",
@@ -3121,8 +1062,6 @@
     "chatViewOpenedNewestRoom": "Gela berriena ireki da: {name}",
     "chatViewOpenedPrivateChat": "Txat pribatua ireki da",
     "chatViewOpeningContactCard": "Kontaktu-txartela irekitzen inportatzeko…",
-    "chatViewOpeningMarksReadTooltip": "Txat hau irekitzeak irakurritzat markatzen du ({count} irakurri gabe)",
-    "chatViewOrTryRoomDirectory": "Edo saiatu gelen direktorioarekin",
     "chatViewPeopleInRoomTooltip": "Gela honetako jendea",
     "chatViewPermalinkCopied": "Esteka iraunkorra kopiatu da",
     "chatViewPhotosCount": "{count, plural, =1{Argazki 1} other{{count} argazki}}",
@@ -3132,22 +1071,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{Mezu finkatu 1} other{{count} mezu finkatu}}",
     "chatViewPinnedMessagesTitle": "Finkatutako mezuak",
     "chatViewPreviousMatchTooltip": "Aurreko emaitza",
-    "chatViewPrivateChatTooltip": "Txat pribatua",
     "chatViewProfileItem": "Profila",
     "chatViewQuestionLabel": "Galdera",
     "chatViewQuestionRequired": "Galdera beharrezkoa da",
     "chatViewQuoteSelectedTooltip": "Aipatu hautatutakoa",
     "chatViewQuoteSet": "Aipua ezarrita",
     "chatViewReactionsCount": "{count, plural, =1{Erreakzio 1} other{{count} erreakzio}}",
-    "chatViewReactionsLabel": "{summary} — sakatu erreakzio gehien duen mezura jauzi egiteko",
-    "chatViewReactionsTooltip": "Kargatutako denbora-lerroko erreakzioak · sakatu erreakzio gehien duen mezura jauzi egiteko",
     "chatViewReadReceiptsOff": "Irakurri-berrespenak itzalita",
     "chatViewReadReceiptsOn": "Irakurri-berrespenak piztuta",
     "chatViewReadUpToHereLabel": "Hemeraino irakurri duzu — jauzi lehen irakurri gabera",
     "chatViewReadUpToHereTooltip": "Hemeraino irakurri duzu",
     "chatViewRecordingStatus": "Grabatzen · {label} · askatu mikrofonoa bidaltzeko",
     "chatViewRecordingVoiceMessageTooltip": "Ahots-mezu bat grabatzen",
-    "chatViewRefreshMessagesTooltip": "Berritu mezuak (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Batu berriro gelara",
     "chatViewRejoinedRoom": "Gelara berriro batu zara",
     "chatViewRejoiningRoomEllipsis": "Gelara berriro batzen…",
@@ -3174,7 +1109,6 @@
     "chatViewRoomPrefixed": "Gela: {name}",
     "chatViewRoomRenamed": "Gela berrizendatu da",
     "chatViewRoomSettingsLabel": "Gelaren ezarpenak: {name}",
-    "chatViewRoomSettingsTooltip": "Joan gelaren ezarpenetara\nGelaren IDa: {roomId}",
     "chatViewRoomTopicLabel": "Gelaren gaia: {topic} — sakatu gai osoa ikusteko",
     "chatViewRoomUnmuted": "Gelari mutua kendu zaio",
     "chatViewSaveToContacts": "Gorde kontaktuetan",
@@ -3183,7 +1117,6 @@
     "chatViewScheduledCount": "{count, plural, =1{Mezu 1 programatuta geroago bidaltzeko} other{{count} mezu programatuta geroago bidaltzeko}}",
     "chatViewScheduledMessagesTitle": "Programatutako mezuak",
     "chatViewScrollDownForNewer": "Mugitu behera mezu berriagoetarako",
-    "chatViewScrollNewLoaded": "● {count} berri · {total} kargatuta",
     "chatViewScrollNewOnly": "● berria",
     "chatViewScrollPercent": "▲ %{percent}",
     "chatViewSearchCleared": "Bilaketa garbitu da",
@@ -3193,7 +1126,6 @@
     "chatViewSearchMessagesTooltip2": "Bilatu mezuak",
     "chatViewSearchResultBadge": "Bilaketaren emaitza",
     "chatViewSearchThisChatTooltip": "Bilatu txat honetan",
-    "chatViewSearchingLabel": "Bilatzen",
     "chatViewSearchingLoadedCount": "Kargatutako {count} mezutan bilatzen.",
     "chatViewSearchingMatchOf": "{total}-tik {index} emaitza bilatzen",
     "chatViewSelectMessagesTooltip": "Hautatu mezuak",
@@ -3203,7 +1135,6 @@
     "chatViewSendLaterPickTime": "Bidali geroago — aukeratu ordua",
     "chatViewSendMessageTooltip": "Bidali mezua",
     "chatViewSendMessagesTo": "{count, plural, =1{Bidali mezu 1 \"{name}\"-ri?} other{Bidali {count} mezu \"{name}\"-ri?}}",
-    "chatViewSendOriginal": "Bidali jatorrizkoa",
     "chatViewSendingDisabledOffline": "Bidaltzea desgaituta · lineaz kanpo",
     "chatViewSendingEllipsis": "Bidaltzen…",
     "chatViewSendsAt": "{time}-etan bidaliko da",
@@ -3239,7 +1170,6 @@
     "chatViewShortcutPreviousMention": "Zu aipatzen zaituen aurreko mezua",
     "chatViewShortcutPreviousUnread": "Aurreko irakurri gabea",
     "chatViewShortcutRejoinLeftRoom": "Batu berriro utzitako gela batera",
-    "chatViewShortcutReloadMessages": "Birkargatu mezuak",
     "chatViewShortcutReplyNewest": "Erantzun mezu berrienari",
     "chatViewShortcutSearchChat": "Bilatu txat honetan",
     "chatViewShortcutSelectAll": "Hautatu mezu guztiak",
@@ -3255,8 +1185,6 @@
     "chatViewShowUnencryptedWarningItem": "Erakutsi zifratu gabearen abisua",
     "chatViewSlashCommandsHint": "Barra-komandoak: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Barra-komandoak",
-    "chatViewSomeone": "norbait",
-    "chatViewSpaceChatTooltip": "Hau espazio baten berezko txata da, ez kide-gela bat",
     "chatViewSpacesTooltip": "Espazioak",
     "chatViewStartGroupVideoCallTitle": "Talde-bideodei bat hasi?",
     "chatViewStartVideoCallMessage": "Bideodei bat hasi gelako kideekin?",
@@ -3268,18 +1196,14 @@
     "chatViewSyncedJustNow": "Orain sinkronizatu da",
     "chatViewTapToSelectHint": "Sakatu mezuak hautatzeko. Erabili tresna-barra ekiteko.",
     "chatViewTapToViewFullTopic": "Sakatu gai osoa ikusteko",
-    "chatViewTimeSinceNewestTooltip": "Azken mezutik igarotako denbora",
     "chatViewTimestampsAlwaysShown": "Ordu-markak beti erakusten dira",
     "chatViewTimestampsHiddenUntilTapped": "Ordu-markak ezkutatuta sakatu arte",
     "chatViewTombstoneFallback": "Gela hau gela berri batekin ordezkatu da.",
     "chatViewTombstoneTooltip": "Gela hau bertsio berri batera eguneratu da",
-    "chatViewTopSendersLabel": "{summary} — sakatu bidaltzaile nagusiaren mezu berrienera jauzi egiteko",
-    "chatViewTopSendersTooltip": "Kargatutako mezuen artean bidaltzaile nagusiak · sakatu (edo Ctrl+Shift+Y) bidaltzaile aktiboenaren mezu berrienera jauzi egiteko",
     "chatViewTopicCopied": "Gaia kopiatu da",
     "chatViewTopicUpdated": "Gaia eguneratu da",
     "chatViewTryFewerWords": "Saiatu hitz gutxiagorekin edo bestelakoekin.",
     "chatViewTypeMessageBelowHint": "Idatzi mezu bat behean · Ctrl+F bilatzeko",
-    "chatViewTypeMessageOrCommandHint": "Idatzi mezu bat, edo / komandoetarako",
     "chatViewTypeMessageTooltip": "Idatzi mezu bat",
     "chatViewTypingEllipsis": "Idazten…",
     "chatViewTypingIndicator": "{names} idazten",
@@ -3295,8 +1219,6 @@
     "chatViewUnmuteItem": "Kendu mutua",
     "chatViewUnpinned": "Desfinkatuta",
     "chatViewUnreadCountSuffix": " · {count} irakurri gabe",
-    "chatViewUnreadDivider": "-- {count, plural, =1{Irakurri gabeko mezu 1} other{Irakurri gabeko {count} mezu}} --",
-    "chatViewUnreadFlagCleared": "Irakurri gabeko marka garbitu da",
     "chatViewUnreadMatchesHint": "{total}-tik {unread} emaitza irakurri gabe daude · lehen irakurri gabea: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Irakurri gabeko mezuak behean",
     "chatViewUnsupportedMessageType": "Onartzen ez den mezu mota",
@@ -3310,7 +1232,6 @@
     "chatViewViewPinnedMessagesTooltip": "Ikusi finkatutako mezuak (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Ikusi iturburua",
     "chatViewVoiceNotSupported": "Ahots-grabaketa ez da plataforma honetan onartzen",
-    "cameraNotSupportedOnThisPlatform": "Kamera ez da plataforma honetan onartzen",
     "cameraCaptureFailed": "Ezin izan da kamera ireki",
     "chatViewVoicesCount": "{count, plural, =1{Ahots 1} other{{count} ahots}}",
     "chatWallpaperTitle": "Txataren horma-papera",
@@ -3344,7 +1265,6 @@
     "colorRed": "Gorria",
     "colorTeal": "Berde-urdina",
     "compactModeLabel": "Modu trinkoa",
-    "couldNotBeSent": "Ezin izan da bidali",
     "couldNotPrepareStoryRoom": "Ezin izan da zure istorio-gela prestatu",
     "couldNotReadSelectedFile": "Ezin izan da hautatutako fitxategia irakurri",
     "createNewRoomInSpaceTooltip": "Sortu gela berri bat espazio honetan",
@@ -3505,8 +1425,6 @@
     "devicesWhyVerifyTitle": "Zergatik egiaztatu?",
     "devicesYourAccessTokenTitle": "Zure sarbide-tokena",
     "disableAppLock": "Desgaitu aplikazio-blokeoa",
-    "disableAppLockAreYouSure": "Ziur zaude aplikazio-blokeoa desgaitu nahi duzula?",
-    "disableBiometrics": "Desgaitu autentifikazio biometrikoa",
     "discardEditsAndSendOriginal": "Baztertu edizioak eta bidali jatorrizkoa",
     "done": "Eginda",
     "downloadHistoryEmptyExplanation": "Txatetatik gordetzen dituzun fitxategiak (irudiak, bideoak, dokumentuak) hemen agertzen dira geroago aurkitu eta berriro irekitzeko.",
@@ -3516,10 +1434,8 @@
     "editImage": "Editatu irudia",
     "edited": "(editatuta)",
     "emojiDeletedFromPack": "Emojia paketetik ezabatu da",
-    "enableBiometrics": "Gaitu autentifikazio biometrikoa",
     "enableStoriesInSettingsToPost": "Gaitu istorioak Ezarpenetan bat argitaratzeko.",
     "encrypting": "Zifratzen",
-    "eraser": "Ezabagoma",
     "errorWithMessage": "Errorea: {error}",
     "excludeAll": "Baztertu guztiak",
     "excludeBridgedAccountTooltip": "Baztertu zubi-kontua",
@@ -3549,8 +1465,6 @@
     "fontSizeAffectsReadability": "Letra-tamainak irakurgarritasunari eragiten dio pantaila txikietan.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Letra-tamainaren aurrebistak mezuak erakusten ditu.",
-    "forwardCountMessages": "Birbidali {count, plural, =1{mezu bat} other{{count} mezu}}?",
-    "generatingThumbnail": "Miniatura sortzen",
     "highlightColorTooltip": "Nabarmentze-kolorea",
     "imagePreviewCopyUrl": "Kopiatu URLa",
     "imagePreviewFailedToLoad": "Irudia kargatzeak huts egin du",
@@ -3580,7 +1494,6 @@
     "joined": "Batuta",
     "joinedSomeRoomsFailedMessage": "{total}-tik {joined} gelatara batu zara — batzuek huts egin dute",
     "joiningRoomsProgress": "{count} gelatara batzen...",
-    "knownSince": "Ezaguna: {date}-tik",
     "lessMotionInUI": "Mugimendu gutxiago interfazean",
     "loadImagesAutomaticallyTooltip": "Kargatu irudiak automatikoki",
     "loadThemeFromJsonTooltip": "Kargatu gai bat .json fitxategi batetik",
@@ -3592,10 +1505,7 @@
     "loginAlreadyHaveAccount": "Jada kontu bat duzu? Hasi saioa",
     "loginAppBarTitle": "BareChat saio-hasiera",
     "loginAppTooltip": "BareChat — Matrix txat aplikazio bat",
-    "loginAskServerAdmin": "Pasahitza ahaztu duzu? Galdetu zure zerbitzariko administratzaileari.",
-    "loginCapsLockWarning": "Egiaztatu Bloq Mayus itzalita dagoela saioa hasi aurretik.",
     "loginCheckEmailForResetLink": "Egiaztatu zure posta elektronikoa berrezartzeko esteka baterako, eta itzuli hona.",
-    "loginCheckInboxResetLink": "Posta elektronikoarekin izena eman baduzu, egiaztatu zure sarrera-ontzia berrezartzeko esteka baterako.",
     "loginCheckInboxVerifyLink": "Egiaztatu zure sarrera-ontzia eta klikatu egiaztapen-estekan, ondoren sakatu Erregistratu.",
     "loginChooseASessionFile": "Aukeratu saio-fitxategi bat",
     "loginChooseSessionFile": "Aukeratu saio-fitxategia",
@@ -3603,7 +1513,6 @@
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Herrialdea",
     "loginCreateAccountButton": "Sortu kontua",
-    "loginDataStaysOnHomeserver": "Zure datuak zure ostalari-zerbitzarian geratzen dira.",
     "loginDeviceIdOptionalLabel": "Gailuaren IDa (aukerakoa)",
     "loginDismissErrorTooltip": "Baztertu errorea",
     "loginDisplayNameHint": "adib. Jon Doe",
@@ -3626,13 +1535,9 @@
     "loginForgotPasswordTitle": "Pasahitza ahaztu duzu?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Ostalari-zerbitzaria",
-    "loginHomeserverHostsAccount": "Zure ostalari-zerbitzariak zure kontua ostatatzen du — zure Matrix zerbitzaria da.",
     "loginImportButton": "Inportatu",
     "loginImportSessionFile": "Inportatu saio-fitxategia",
-    "loginKeepSessionTooltip": "Mantendu zure saioa gailu honetan",
     "loginMatrixIdHint": "@erabiltzailea:zerbitzaria",
-    "loginMatrixIdTooltip": "Zure Matrix IDa, adib. @alice:zerbitzaria",
-    "loginNewToMatrix": "Berria zara Matrix-en? Erregistratu zure ostalari-zerbitzarian lehenik.",
     "loginNoAccountRegister": "Konturik ez? Erregistratu",
     "loginNoLocalStoragePath": "Ez dago biltegiratze lokaleko biderik eskuragarri",
     "loginOpenInBrowser": "Ireki nabigatzailean",
@@ -3642,16 +1547,12 @@
     "loginPasswordResetHelpTooltip": "Pasahitza berrezartzeko laguntza",
     "loginPasswordResetSuccess": "Pasahitza berrezarrita. Hasi saioa zure pasahitz berriarekin.",
     "loginPasswordSentTooltip": "Zure pasahitza zure ostalari-zerbitzarira soilik bidaltzen da",
-    "loginPasswordStaysDevice": "Zure pasahitza gailu honetan geratzen da — erabili pasahitz-kudeatzaile bat erosotasunerako.",
     "loginPasswordsDontMatch": "Pasahitzak ez datoz bat",
     "loginPhoneNumberLabel": "Telefono-zenbakia",
     "loginPhoneSignupLabel": "Eman izena telefono-zenbaki batekin erabiltzaile-izen baten ordez",
-    "loginPressEnterToSignIn": "Sakatu Enter saioa hasteko.",
     "loginRegisterUnsupportedStage": "Ostalari-zerbitzari honek erregistratzeko informazio gehiago behar du BareChat-ek oraindik onartzen duena baino.",
-    "loginRegistrationMayBeDisabled": "Baliteke erregistroa desgaituta egotea ostalari-zerbitzari batzuetan.",
     "loginRegistrationTokenLabel": "Erregistro-tokena (zure zerbitzariak bat eskatzen badu)",
     "loginRegistrationTokenRequired": "Ostalari-zerbitzari honek erregistro-token bat eskatzen du — sartu bat goian eta saiatu berriro.",
-    "loginRememberLastServer": "Erabili duzun azken zerbitzaria gogoratzen dugu",
     "loginRequestSmsCodeAboveRetry": "Eskatu SMS egiaztapen-kodea goian eta saiatu berriro.",
     "loginRequestSmsCodeFirst": "Eskatu eta sartu SMS egiaztapen-kodea lehenik",
     "loginResendCode": "Bidali kodea berriro",
@@ -3659,13 +1560,10 @@
     "loginRestoreSessionTooltip": "Berreskuratu beste gailu batetik esportatutako saio bat",
     "loginSendResetEmail": "Bidali berrezartzeko posta elektronikoa",
     "loginSendVerificationCode": "Bidali egiaztapen-kodea",
-    "loginServerAddressHint": "Zerbitzariaren helbidea normalean domeinua da, adib. matrix.org.",
     "loginServerAddressTooltip": "Zure Matrix zerbitzariaren helbidea",
     "loginServerErrorHint": "Egiaztatu berriro zerbitzariaren helbidea eta zure pasahitza. Konexio-arazoak normalean aldi baterakoak dira.",
-    "loginServerLabel": "Zerbitzaria",
     "loginServerNeedsScheme": "Honek helbide gordin baten itxura du, ez zerbitzari-izen batena. Gehitu http:// edo https:// zein den adierazteko — BareChat-ek ez du asmatuko, asmatzen okertzeak isilpean modu ez-segururako konexioa esan lezakeelako.",
     "loginSessionTokenAvailableHint": "Saio-tokenarekin ere hasi dezakezu saioa zure ostalari-zerbitzariak onartzen badu.",
-    "loginSessionTokenStored": "Saioa hastean saio-token bat gordetzen da gailu honetan.",
     "loginSetNewPassword": "Ezarri pasahitz berria",
     "loginSignInAccountTooltip": "Hasi saioa zure kontuan",
     "loginSignInToBareChat": "Hasi saioa BareChat-en",
@@ -3673,13 +1571,8 @@
     "loginSignInWithSsoHost": "Hasi saioa SSOrekin ({host})",
     "loginSignInWithSsoTooltip": "Hasi saioa SSOrekin",
     "loginSsoOpensInBrowser": "SSOk zure nabigatzailea irekitzen du autentifikatzeko.",
-    "loginStaySignedIn": "Egon saioa hasita",
-    "loginStaySignedInKeepsSession": "Saioa hasita egoteak zure saioa mantentzen du berriro saioa hasi behar ez izateko.",
-    "loginTagline": "Edozein Matrix kontukin funtzionatzen du, seguru saioa hasita.",
-    "loginTapServerToFill": "Sakatu zerbitzari bat betetzeko.",
     "loginUserIdLabel": "Erabiltzaile-IDa",
     "loginUsernameFieldLabel": "Erabiltzaile-izena",
-    "loginUsernameIsMatrixId": "Zure erabiltzaile-izena zure Matrix IDa da.",
     "loginUsernameNoSpaces": "Erabiltzaile-izenak ezin du zuriunerik izan",
     "loginVerificationCodeLabel": "Egiaztapen-kodea",
     "loginVerificationNotCompleted": "Egiaztapena ez da osatu.",
@@ -3687,7 +1580,6 @@
     "loginVerifyEmailAboveRetry": "Sartu eta egiaztatu zure posta elektronikoa goian, ondoren saiatu berriro.",
     "loginVerifyEmailButton": "Egiaztatu posta elektronikoa",
     "loginVerifyingServer": "Zerbitzaria egiaztatzen…",
-    "loginWelcomeTooltip": "Ongi etorri BareChat-era",
     "longPressSavedToRemove": "Sakatu luze gordetako eranskailu bat kentzeko",
     "manageImportedPacksTooltip": "Kudeatu inportatutako paketeak",
     "manageStickerPacksTitle": "Kudeatu eranskailu-paketeak",
@@ -3753,19 +1645,13 @@
     "memberListUnignore": "Kendu ezikustea",
     "memberListUserIdCopied": "Erabiltzaile-IDa kopiatu da",
     "memberListVerifyDevices": "Egiaztatu gailuak",
-    "messageCanOnlyBeReadByUser": "Zure mezua ertzetik ertzera zifratuta dago eta erabiltzaile honek bakarrik irakur dezake:",
-    "messageCanOnlyBeReadByUsers": "Zure mezua ertzetik ertzera zifratuta dago eta erabiltzaile hauek bakarrik irakur dezakete:",
     "messageFontSize": "Mezuen letra-tamaina",
     "messageFontSizeInPixelsTooltip": "Mezuen letra-tamaina pixeletan",
-    "messageNotDecryptable": "Mezua ezin da deszifratu",
     "messagePreviewLines": "Mezuen aurrebistako lerroak",
     "mirror": "Ispilatu",
     "nameThisStickerPack": "Izendatu eranskailu-pakete hau",
-    "newPassphrase": "Pasaesaldi berria",
-    "newPassphraseDescription": "BareChat-ek ertzetik ertzerako zifratzea erabiltzen du. Zure mezuak ez galtzeko, aukeratu pasaesaldi sendo bat zure kripto-identitatea eta zure mezu-babeskopia zifratua babesteko.",
     "newStory": "Istorio berria",
     "noAppAvailableToOpenFile": "Ez dago fitxategi hau irekitzeko aplikaziorik eskuragarri",
-    "noCurve25519KeyFound": "Ez da curve25519 gakorik aurkitu",
     "noImportableFilesFound": "Ez da inportatzeko fitxategirik aurkitu",
     "noImportedPacksYet": "Oraindik ez dago inportatutako paketerik.",
     "noOneCanSeeYourStoryYet": "Inork ezin du zure istorioa ikusi oraindik. Gehitu ikusle bat behean.",
@@ -3776,7 +1662,6 @@
     "noStickersFound": "Ez da eranskailurik aurkitu",
     "noStickersYetHint": "Oraindik ez dago eranskailurik — inportatu eranskailu-pakete bat edo erabili emoji-hautatzailea.",
     "noUnifiedPushProviderFound": "Ez da UnifiedPush hornitzailerik aurkitu gailu honetan (adib. ntfy, Gotify).",
-    "noUserKeyFound": "Ez da erabiltzaile-gakorik aurkitu",
     "noWallpaperUsingBackgroundTint": "Horma-paperik ez — goiko atzeko planoaren tonua erabiltzen",
     "notAValidThemeFile": "Ez da baliozko BareChat gai-fitxategia: {message}",
     "notJoined": "Batu gabe",
@@ -3799,7 +1684,6 @@
     "packNameLabel": "Pakete-izena",
     "packsHave1To20Stickers": "Paketeek 1-20 eranskailu dituzte.",
     "packsHaveUpTo20Stickers": "Paketeek gehienez 20 eranskailu dituzte.",
-    "passphrasesMatch": "Pasaesaldiak bat datoz",
     "personalizeHowBareChatLooks": "Pertsonalizatu BareChat-en itxura.",
     "personalizeYourLook": "Pertsonalizatu zure itxura",
     "pickAccentColorExplanation": "Aukeratu azentu-kolore bat txat-burbuiletarako eta nabarmentzeetarako.",
@@ -3807,7 +1691,6 @@
     "play": "Erreproduzitu",
     "playMediaAutomaticallyTooltip": "Erreproduzitu edukia automatikoki",
     "pleaseChooseImageForWallpaper": "Aukeratu irudi-fitxategi bat horma-paperarako",
-    "pleaseEnter6Digits": "Sartu 6 digitu aplikazio-blokeoa gaitzeko.",
     "postAction": "Argitaratu",
     "previewImagesLoadFaster": "Aurrebistako irudiak azkarrago kargatzen dira.",
     "previewLabel": "Aurrebista",
@@ -3834,26 +1717,18 @@
     "removeViewer": "Kendu ikuslea",
     "removeWallpaperLabel": "Kendu horma-papera",
     "removedFromSpace": "Espaziotik kendu da",
-    "repeatPassphrase": "Errepikatu pasaesaldia",
     "replyToStory": "Erantzun istorioari",
     "reportDesktopIssue": "Jakinarazi mahaigaineko arazo bat",
     "reportIssueDescription": "Deskribatu arazo bat — muga luzerarik gabe",
     "requiresSpaceMembershipTooltip": "Batzeko espazio bateko kide izatea eskatzen du",
     "resetAccentColorToDefaultSemantics": "Berrezarri azentu-kolorea lehenetsira",
-    "resetAccount": "Berrezarri kontua",
-    "resetAccountWarning": "Zure kontua berrezartzean, zure mezu zaharretarako sarbidea betiko galduko duzu. Zure uneko gailu guztiak berriro egiaztatu behar dira. Egin ekintza hau soilik zure saioa egiaztatzeko beste gailurik ez duzunean eta zure berreskuratze-gakoa eta pasaesaldia galdu badituzu!",
     "resetChatBackgroundToDefault": "Berrezarri txataren atzeko planoa lehenetsira",
-    "resetCryptoIdentity": "Berrezarri kripto-identitatea",
-    "resetPin": "Berrezarri PINa",
     "resetRecoveryKey": "Berrezarri berreskuratze-gakoa",
     "resetThemeConfirmMessage": "Berrezarri gai-ezarpen guztiak lehenetsietara?",
     "resetThemeTitle": "Berrezarri gaia",
     "resetToDefaultAccentColorTooltip": "Berrezarri azentu-kolore lehenetsira",
     "resetToDefaultButton": "Berrezarri lehenetsira",
     "restartToApplyChanges": "Berrabiarazi BareChat aldaketak aplikatzeko",
-    "restoreBootstrapDevicesDescription": "Aukeratu zure beste gailuetako bat, saio hau egiaztatzeko:",
-    "restoreBootstrapEmptyDevicesDescription": "Sartu zure pasaesaldia edo berreskuratze-gakoa gailu hau egiaztatzeko eta zure mezu-babeskopia zifratura sartzeko.",
-    "restoreCryptoIdentity": "Berrezarri kripto-identitatea",
     "retry": "Saiatu berriro",
     "roomCreatedInSpace": "\"{name}\" gela espazio honetan sortu da",
     "roomDirectoryAllJoined": "Hemengo gela guztietara batuta zaude",
@@ -3922,8 +1797,6 @@
     "roomSettingsCanonicalAddress": "Helbide kanonikoa",
     "roomSettingsChangeAvatar": "Aldatu Avatarra",
     "roomSettingsChangeRoomAvatar": "Aldatu gelaren avatarra",
-    "roomSettingsChangesApplyOnSave": "Izena eta gaia aldatzeak Gorde sakatzean aplikatzen dira.",
-    "roomSettingsCharactersLeft": "Gainerako karaktereak",
     "roomSettingsClearAllMessages": "Garbitu mezu guztiak",
     "roomSettingsClearEntireRoomMessages": "Garbitu gela osoaren mezuak",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Betiko iluntzen ditu kendu ditzakezun mezu guztiak, gela honen historia osoan, kide guztientzat. Ezin da desegin.",
@@ -3934,7 +1807,6 @@
     "roomSettingsClearRoomMessages": "Garbitu gelaren mezuak",
     "roomSettingsClearingRoomMessages": "Gelaren mezuak garbitzen",
     "roomSettingsCopyInviteLink": "Kopiatu gonbidapen-esteka",
-    "roomSettingsCopyTheRoomAlias": "Kopiatu gelaren ezizena",
     "roomSettingsCopyTheRoomName": "Kopiatu gelaren izena",
     "roomSettingsDefaultSound": "Soinu lehenetsia",
     "roomSettingsDetails": "Xehetasunak",
@@ -3954,8 +1826,6 @@
     "roomSettingsFailedToForget": "Ahazteak huts egin du",
     "roomSettingsFailedToResetKeys": "Gakoak berrezartzeak huts egin du",
     "roomSettingsFailedToSetAvatar": "Avatarra ezartzeak huts egin du",
-    "roomSettingsFailedToSetName": "Izena ezartzeak huts egin du",
-    "roomSettingsFailedToSetTopic": "Gaia ezartzeak huts egin du",
     "roomSettingsFailedToUpdate": "Eguneratzeak huts egin du",
     "roomSettingsFailedToUpdateServerAcl": "Zerbitzariaren ACLa eguneratzeak huts egin du",
     "roomSettingsFilteredOfTotalMembers": "{total}-tik {filtered} kide",
@@ -3964,7 +1834,6 @@
     "roomSettingsForgetRoomConfirm": "Utzi gela hau eta kendu zure zerrendatik? Geroago berriro batu zaitezke gonbidapen edo esteka baten bidez.",
     "roomSettingsForgetRoomConfirmEncrypted": "Utzi gela hau eta kendu zure zerrendatik? Geroago berriro batu zaitezke gonbidapen edo esteka baten bidez. Gela hau zifratuta dago — ahaztutako mezuak agian ezin izango dira berreskuratu.",
     "roomSettingsForgetRoomRemovesFromList": "Gela ahazteak zure zerrendatik kentzen du; geroago berriro batu zaitezke.",
-    "roomSettingsGoodNameHelpsFind": "Izen on batek jendeari gela hau aurkitzen laguntzen dio.",
     "roomSettingsInviteByUserId": "Gonbidatu erabiltzaile-IDaren bidez",
     "roomSettingsInviteLinkCopied": "Gonbidapen-esteka kopiatu da",
     "roomSettingsInviteUsingMatrixId": "Gonbidatu Matrix erabiltzaile-ID bat erabiliz, adib. @alice:example.org.",
@@ -3976,7 +1845,6 @@
     "roomSettingsMembersAreThePeople": "Kideak gela honetako pertsonak dira.",
     "roomSettingsMembersUnavailableMessage": "Ezin izan da kide-zerrenda kargatu. Baliteke gela honek oraindik kideak izatea — saiatu berriro.",
     "roomSettingsMembersOpenList": "Kideak ({count}) — ireki kide-zerrenda",
-    "roomSettingsMembersSeeThisName": "Kideek izen hau ikusten dute beren gela-zerrendan.",
     "roomSettingsMembershipKnocked": "jo du",
     "roomSettingsMembershipLabel": "Kidetza: {status}",
     "roomSettingsMembershipLeft": "utzi du",
@@ -3985,10 +1853,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Mezuak zifratuta daude — egiaztatu {count} kideren saioak.",
     "roomSettingsModerationToolsInMembersList": "Moderazio-tresnak kide-zerrendan daude.",
     "roomSettingsNameShownInRoomList": "Zure gela-zerrendan agertzen den izena",
-    "roomSettingsNamesShownInRoomList": "Izenak gela-zerrendan erakusten dira",
     "roomSettingsNoAvailableSpaces": "Ez dago espazio eskuragarririk — sortu bat lehenik, edo gela hau jada zure espazio guztietan dago.",
     "roomSettingsNoServersBlocked": "Ez dago zerbitzaririk blokeatuta",
-    "roomSettingsNoTopicSetYet": "Oraindik ez da gairik ezarri — gehitu bat gela deskribatzeko.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Gela hau ez dago zifratuta — edonork irakur ditzake mezuak.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Jakinarazpen-ezarpenak gailu honetan gordetzen dira.",
     "roomSettingsNotificationsMuted": "Jakinarazpenak mutututa",
@@ -4001,25 +1867,18 @@
     "roomSettingsPermissionsInThisRoom": "Baimenak gela honetan",
     "roomSettingsPhotosAndVideosShared": "Gela honetan partekatutako argazkiak eta bideoak",
     "roomSettingsRemovesCachedMessages": "Gela honetako cacheko mezuak kentzen ditu gailu honetan",
-    "roomSettingsRenameToFindEasily": "Aldatu izena gelak erraz aurkitzeko.",
     "roomSettingsResetEncryptionKeys": "Berrezarri zifratze-gakoak",
     "roomSettingsResetEncryptionKeysConfirm": "Errotatu gela honen zifratze-gakoak? Mezu zaharrak irakurgarri jarraitzen dute baina berriek gako berriak erabiliko dituzte.",
     "roomSettingsRolesControlWhatMembersCanDo": "Rolek kideek zer egin dezaketen kontrolatzen dute.",
-    "roomSettingsRoomAddressOthersCanUse": "Beste batzuek erabil dezaketen gela-helbidea",
     "roomSettingsRoomIdLabel": "Gelaren IDa: {roomId}",
     "roomSettingsRoomLabel": "Gela",
     "roomSettingsRoomName": "Gelaren Izena",
     "roomSettingsRoomNameLabel": "Gelaren Izena: {name}",
-    "roomSettingsRoomNameSaved": "Gelaren izena gorde da",
-    "roomSettingsRoomNameTooLong": "255 karaktere baino luzeagoak diren gela-izenak zerbitzariak ukatu ditzake.",
-    "roomSettingsSaveName": "Gorde Izena",
-    "roomSettingsSaveTopic": "Gorde Gaia",
     "roomSettingsSearchFindsByNameOrId": "Bilaketak kideak izenaren edo erabiltzaile-IDaren arabera aurkitzen ditu.",
     "roomSettingsSearchMembers": "Bilatu kideak",
     "roomSettingsSearchMembersHint": "Bilatu kideak…",
     "roomSettingsServerAcl": "Zerbitzariaren ACLa",
     "roomSettingsServersBlockedCount": "{count, plural, =1{Zerbitzari 1 blokeatuta} other{{count} zerbitzari blokeatuta}}",
-    "roomSettingsSetATopicToDescribe": "Ezarri gai bat gela deskribatzeko",
     "roomSettingsShareLinkToInvite": "Partekatu esteka hau gela honetara jendea gonbidatzeko.",
     "roomSettingsSilenceNotificationsForRoom": "Isilarazi gela honentzako jakinarazpenak",
     "roomSettingsTapAvatarToChange": "Sakatu avatarra aldatzeko",
@@ -4028,9 +1887,6 @@
     "roomSettingsTipLongPressAvatar": "Aholkua: sakatu luze avatar bat haien erabiltzaile-IDa kopiatzeko.",
     "roomSettingsTitle": "Gelaren Ezarpenak",
     "roomSettingsTopicLabel": "Gaia",
-    "roomSettingsTopicSaved": "Gaia gorde da",
-    "roomSettingsTopicTooLong": "255 karaktere baino luzeagoak diren gaiak ukatu daitezke.",
-    "roomSettingsTopicsHelpFind": "Gaiek besteei gela aurkitzen laguntzen diete.",
     "roomSettingsTypeToConfirmPrefix": "Idatzi ",
     "roomSettingsTypeToConfirmSuffix": " berresteko:",
     "roomSettingsUnblock": "Kendu blokeoa",
@@ -4045,11 +1901,8 @@
     "roomsInThisSpace": "Espazio honetako gelak",
     "rotate": "Biratu",
     "rotate90Degrees": "Biratu 90°",
-    "rotateLeft": "Biratu ezkerrera",
-    "rotateRight": "Biratu eskuinera",
     "sampleMessage": "Adibidezko mezua",
     "save": "Gorde",
-    "saveAsFile": "Gorde fitxategi gisa",
     "saveCurrentThemeToFileTooltip": "Gorde zure uneko gaia fitxategi batean",
     "saveCurrentThemeToJsonTooltip": "Gorde uneko gaia .json fitxategi batean",
     "savedCount": "Gordeta ({count})",
@@ -4062,7 +1915,6 @@
     "sendSticker": "Bidali eranskailua",
     "sendStickerNamed": "Bidali eranskailua: {name}",
     "sending": "Bidaltzen",
-    "setUpCryptoIdentity": "Konfiguratu kripto-identitatea",
     "settingNotSet": "(ezarri gabe)",
     "settingsSpecificToThisDevice": "Gailu honi berariaz dagozkion ezarpenak.",
     "settingsStoredPerAccount": "Ezarpenak konturen arabera gordetzen dira",
@@ -4082,7 +1934,6 @@
     "showLinkPreviewsDescription": "Erakutsi aurrebista aberatsak mezuetako esteketarako",
     "showOrHideVideoPlaybackControls": "Erakutsi edo ezkutatu bideoaren erreprodukzio-kontrolak",
     "showingMostRecent24": "Azken 24ak erakusten",
-    "signedDevice": "Sinatutako gailua",
     "skipAll": "Saltatu Guztiak",
     "smallerLargerLabel": "Txikiagoa — Handiagoa",
     "someChangesRequireRestart": "Aldaketa batzuek aplikazioa berrabiaraztea eskatzen dute",
@@ -4107,7 +1958,6 @@
     "stickersTitleCount": "Eranskailuak ({count})",
     "stopViewerFromSeeingStory": "Eragotzi {name}-ri zure istorioa ikustea? Honek berehala kentzen dio sarbidea.",
     "storage": "Biltegiratzea",
-    "storeRecoveryKeyDescription": "Idatzi zure berreskuratze-gakoa zure mezu zifratuak eta zure kripto-identitatea berreskuratu ahal izateko.",
     "storiesAreTurnedOff": "Istorioak itzalita daude",
     "storyPosted": "Istorioa argitaratu da",
     "storyVisibilityExplanation": "Hemen esplizituki gehitzen dituzun pertsonek soilik ikus dezakete zure istorioa. Inor ez da automatikoki iradokitzen.",
@@ -4135,21 +1985,15 @@
     "tighterSpacingTooltip": "Tarte trinkoagoa txatean eta gela-zerrendan",
     "today": "Gaur",
     "turnOffMotionEffectsTooltip": "Itzali mugimendu-efektuak",
-    "unableToRegisterDeviceForFirebase": "Ezin izan da gailua Firebase cloud messaging-en erregistratu.",
     "undo": "Desegin",
-    "unifiedPushDistributors": "Unified Push banatzaileak:",
     "unifiedPushProvider": "UnifiedPush hornitzailea",
     "unlock": "Desblokeatu",
-    "unlockWithBiometrics": "Desblokeatu autentifikazio biometrikoarekin",
     "unreadCountLabel": "{count} irakurri gabe",
     "unreadMessagesInSpaceTooltip": "Espazio honetako irakurri gabeko mezuak (azpigelak barne)",
-    "unsignedDevice": "Sinatu gabeko gailua",
     "unsuggestTooltip": "Kendu iradokitzat markatzea",
     "uploading": "Igotzen",
-    "useAppLock": "Erabili aplikazio-blokeoa",
     "useDarkThemeTooltip": "Erabili gai iluna",
     "useLightColorsTooltip": "Erabili kolore argiak",
-    "userSettingsAccountIdTooltip": "Zure kontuaren IDa",
     "userSettingsAddCustomField": "Gehitu eremu pertsonalizatua",
     "userSettingsAddOrSwitchAccounts": "Gehitu edo aldatu kontuak",
     "userSettingsAppLockDisabledButPinError": "Aplikazio-blokeoa desgaituta, baina ezin izan da PIN zaharra garbitu: {error}",
@@ -4171,9 +2015,7 @@
     "userSettingsDeletingAccountPermanent": "Zure kontua ezabatzea iraunkorra da — ostalari-zerbitzaritik erabat kentzen zaitu, saioa ixtea ez bezala.",
     "userSettingsDisable": "Desgaitu",
     "userSettingsDisableAppLockConfirm": "Zure PINa kenduko da. Aplikazio-blokeoa noiznahi berriro konfigura dezakezu.",
-    "userSettingsDisplayNameIsPublic": "Pantaila-izena publikoa da.",
     "userSettingsDisplayNameLabel": "Pantaila-izena",
-    "userSettingsDisplayNamePublicInRooms": "Zure pantaila-izena publikoa da geletan.",
     "userSettingsDisplayNameShownToMembers": "Zure pantaila-izena gelako kideei erakusten zaie zure mezuen ondoan.",
     "userSettingsDisplayNameTooLong": "30 karaktere baino luzeagoak diren pantaila-izenak zerbitzariek labur ditzakete.",
     "userSettingsDisplayNameUpdated": "Pantaila-izena eguneratu da",
@@ -4197,7 +2039,6 @@
     "userSettingsLogoutConfirm": "Itxi {account}-en saioa?\nZure pasahitzarekin berriro hasi ahal izango duzu saioa.",
     "userSettingsManageAccountsSessions": "Kudeatu zure kontuak eta saioak.",
     "userSettingsNewPasswordsDontMatch": "Pasahitz berriak ez datoz bat",
-    "userSettingsOthersSeeThisName": "Besteek izen hau ikusten dute geletan.",
     "userSettingsPassphrasesDoNotMatch": "Pasaesaldiak ez datoz bat",
     "userSettingsPasswordAndAppLockTooltip": "Pasahitza eta aplikazio-blokeoa",
     "userSettingsPasswordChanged": "Pasahitza aldatu da",
@@ -4231,7 +2072,6 @@
     "userSettingsSyncStatusConnecting": "konektatzen",
     "userSettingsSyncStatusLabel": "Sinkronizazio-egoera: {status}",
     "userSettingsSyncStatusNoBackend": "eskuragarri ez — aplikazioari bere nukleo natiboa falta zaio",
-    "userSettingsSyncStatusOffline": "lineaz kanpo",
     "userSettingsSyncStatusReady": "prest",
     "userSettingsSyncStatusTooltip": "Zure sinkronizazio-konexioaren egoera",
     "userSettingsTapAvatarToChange": "Sakatu avatarra aldatzeko — zure mezuen ondoan eta gelako kide-zerrendetan erakusten da, gehienez 96×96 px.",
@@ -4255,10 +2095,8 @@
     "windowTheme": "Leihoaren gaia",
     "windowThemeDescription": "Jarraitu sistemaren titulu-barraren koloreak",
     "yesterday": "Atzo",
-    "youAreReadyToStart": "Prest zaude hasteko!",
     "chatViewWaitingToSend": "Bidaltzeko zain…",
     "chatViewWaitingToSendTooltip": "Konexioaren zain — automatikoki bidaliko da",
-    "chatViewYourMessageTooltip": "Hau zure mezua da.",
     "chatViewSenderIdCopiedMessage": "Bidaltzailearen IDa kopiatu da",
     "chatViewRedactedTag": "(iluntua)",
     "chatViewForwardedTooltip": "Mezu hau birbidalia izan da",
@@ -4274,8 +2112,6 @@
     "chatViewLiveLocationBadge": "KOKAPENA ZUZENEAN",
     "chatViewSearchMatchTooltip": "Bilaketaren bat-etortzea",
     "chatViewCopyPlainTextTooltip": "Kopiatu testu laua",
-    "chatViewReactionsChipsHintTooltip": "Sakatu txip bat txandakatzeko · sakatu birritan burbuila erreakzionatzeko",
-    "chatViewReactionsListLabel": "Erreakzioak",
     "chatViewTapReactionToToggleHint": "Sakatu erreakzio bat txandakatzeko",
     "chatViewDoubleTapToReactHint": "Sakatu birritan erreakzionatzeko",
     "chatViewEncryptedTooltip": "Mezu hau ertzetik ertzera zifratuta dago",
@@ -4285,13 +2121,10 @@
     "chatViewSelectedLabel": "Hautatuta",
     "chatViewCopyMessageIdAction": "Kopiatu mezuaren IDa",
     "chatViewMessageIdCopiedMessage": "Mezuaren IDa kopiatu da",
-    "chatViewCopyPermalinkTooltip": "Kopiatu esteka iraunkorra",
     "chatViewEditedTag": "editatuta",
     "chatViewSendStatusTooltip": "Bidalketaren egoera",
     "chatViewSendingMessageTooltip": "Mezu hau bidaltzen...",
     "chatViewSendingLabel": "Bidaltzen...",
-    "chatViewSentDeliveredTooltip": "Bidalia eta emana",
-    "chatViewDeliveredLabel": "Emana",
     "chatViewSwipeToHideHint": "Pasatu hatza ezkutatzeko",
     "chatViewTapToRetrySendingTooltip": "Sakatu bidaltzen berriro saiatzeko",
     "chatViewTapToSelectTextTooltip": "Sakatu testua hautatzeko",
@@ -4397,7 +2230,6 @@
     "chatViewOpenImageTooltip": "Ireki irudia",
     "chatViewQuotedMediaTooltip": "Aipatutako edukia",
     "chatViewOriginalMessageTooltip": "Jatorrizko mezua",
-    "chatViewQuotedTextCopiedMessage": "Aipatutako testua kopiatu da",
     "chatViewReadByLabel": "Honek irakurria",
     "chatViewNoReadReceiptsLabel": "Inork ez du mezu hau irakurri oraindik.",
     "chatViewDeliveredExplanationNote": "Matrix-ek ez du \"emana\" egoera bereizirik ostalari-zerbitzariak mezua onartzeaz gain (Bidalia, gainean) — irakurri-berrespen publikoak bakarrik erakusten dira hemen.",
@@ -4428,7 +2260,6 @@
     "chatViewHidePreviewLabel": "Ezkutatu aurrebista",
     "chatViewReactPickerTooltip": "Erreakzio-hautatzailea irekitzen du — aukeratu emoji bat erreakzio bat gehitzeko edo kentzeko",
     "chatViewCopyReplyTooltip": "Mezu hau aipatutako erantzun gisa kopiatzen du — itsatsi konpositorean erantzuteko",
-    "chatListRefreshTooltip": "Freskatu",
     "chatListMarkAllReadTooltip": "Markatu guztiak irakurritzat",
     "chatListSwitchAccountTooltip": "Aldatu kontuz",
     "chatListInvitesTooltip": "Gonbidapenak",
@@ -4436,13 +2267,9 @@
     "chatInputEmojiStickersTooltip": "Emojiak eta eranskailuak",
     "chatInputStickersTooltip": "Eranskailuak",
     "chatInputAttachFileTooltip": "Erantsi fitxategi bat",
-    "chatInputRecordingReleaseTooltip": "Grabatzen — askatu bidaltzeko",
-    "chatInputHoldRecordTooltip": "Eutsi ahots-mezua grabatzeko",
     "chatInputRecordVoiceTooltip": "Grabatu ahots-mezua",
     "chatInputPasteImageTooltip": "Itsatsi irudia arbeletik",
     "chatViewCopyFilenameTooltip": "Kopiatu fitxategi-izena",
-    "chatViewCopyMessageLinkTooltip2": "Kopiatu mezu honetarako esteka",
-    "chatViewCopyQuotedTextTooltip": "Kopiatu aipatutako testua",
     "settingLabelAllowErase": "Onartu ezabatzea / historiarik ez",
     "chatViewTickSentLabel": "Bidalita",
     "chatViewTickDeliveredLabel": "Beste aldeari entregatuta",
@@ -4450,7 +2277,6 @@
     "chatViewDeletedBySenderLabel": "Bidaltzaileak bere aldetik ezabatu du",
     "chatViewEditHistoryTitle": "Edizio-historia",
     "chatViewEditHistoryOriginal": "Jatorrizkoa",
-    "chatViewEditHistoryTooltip": "Erakutsi mezu honen aurreko bertsioak",
     "removeMetadata": "Kendu metadatuak",
     "mediaArchive": "Multimedia artxiboa",
     "mediaArchiveSize": "Bidalitako eta jasotako multimediaren {size} betiko gordetzen da gailu honetan",

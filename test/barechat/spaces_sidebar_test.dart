@@ -25,6 +25,7 @@ import 'dart:async';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/spaces_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -606,14 +607,14 @@ void main() {
 
   group('BCSpacesRailShell', () {
     setUp(() async {
-      await AppState().setBool('spacesSidebar', false);
+      await AppState().setBool(SettingKeys.spacesSidebar, false);
       // AppState() is a process-wide singleton whose in-memory `_doubles`
       // cache isn't reset by `SharedPreferences.setMockInitialValues` alone
       // — reset the resize target explicitly so each test starts from a
       // known width regardless of what an earlier test in this file left it
       // at (same precaution as adaptive_chat_shell_test.dart's own setUp).
       await AppState().setDouble(
-        'spacesSidebarWidth',
+        SettingKeys.spacesSidebarWidth,
         BCSpacesRailShell.defaultRailWidth,
       );
     });
@@ -623,7 +624,7 @@ void main() {
       required bool enabled,
       required Size size,
     }) async {
-      await AppState().setBool('spacesSidebar', enabled);
+      await AppState().setBool(SettingKeys.spacesSidebar, enabled);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -732,7 +733,7 @@ void main() {
           // Persisted (not just a live drag value that would snap back on a
           // fresh mount) — verified via the real AppState().doubleOf, the
           // same getter BCSpacesRailShell itself reads.
-          expect(AppState().doubleOf('spacesSidebarWidth'), 270);
+          expect(AppState().doubleOf(SettingKeys.spacesSidebarWidth), 270);
         },
       );
 
@@ -749,7 +750,7 @@ void main() {
           tester.getSize(find.byKey(const Key('rail-content'))).width,
           180,
         );
-        expect(AppState().doubleOf('spacesSidebarWidth'), 180);
+        expect(AppState().doubleOf(SettingKeys.spacesSidebarWidth), 180);
       });
 
       testWidgets('cannot be dragged narrower than minRailWidth', (
@@ -788,7 +789,7 @@ void main() {
           'spacesSidebarWidth on the very first frame (survives "restart")', (
         tester,
       ) async {
-        await AppState().setDouble('spacesSidebarWidth', 280);
+        await AppState().setDouble(SettingKeys.spacesSidebarWidth, 280);
         await pump(tester, enabled: true, size: const Size(1600, 900));
 
         expect(
@@ -817,7 +818,7 @@ void main() {
 
           expect(find.byKey(const Key('rail-content')), findsNothing);
           expect(find.byKey(const Key('chat-content')), findsOneWidget);
-          expect(AppState().boolOf('spacesSidebar'), isFalse);
+          expect(AppState().boolOf(SettingKeys.spacesSidebar), isFalse);
         },
       );
 

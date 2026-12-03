@@ -8,6 +8,7 @@ import 'dart:math' show pow;
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show shortSenderId;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart'
@@ -226,7 +227,24 @@ void main() {
         );
         expect(richTextContaining('Bot says hi'), findsOneWidget);
         expect(find.text('Unsupported message type'), findsNothing);
-        expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
+        // The notice is distinguished by a muted text colour and an
+        // "Automated notice message" tooltip (the bot icon and tinted box
+        // were dropped on purpose when notices were muted), not by an icon.
+        expect(
+          find.byTooltip('Automated notice message'),
+          findsOneWidget,
+          reason: 'm.notice must be marked as an automated notice',
+        );
+        final noticeText = tester.widget<RichText>(
+          richTextContaining('Bot says hi'),
+        );
+        expect(
+          noticeText.text.style?.color,
+          Theme.of(
+            tester.element(find.byType(Scaffold)),
+          ).colorScheme.onSurfaceVariant,
+          reason: 'an incoming m.notice is rendered in the muted colour',
+        );
       },
     );
 
@@ -514,7 +532,7 @@ void main() {
     // is a process-wide singleton (same convention as the REQ-CHAT-027
     // "Always show timestamps" group above).
     tearDown(() async {
-      await AppState().setBool('doubleTapToEdit', false);
+      await AppState().setBool(SettingKeys.doubleTapToEdit, false);
     });
 
     // Invoked directly on the BCLongPress widget's onDoubleTap callback
@@ -554,7 +572,7 @@ void main() {
     testWidgets(
       'on + outgoing: double-tapping edits instead, and does not also react',
       (tester) async {
-        await AppState().setBool('doubleTapToEdit', true);
+        await AppState().setBool(SettingKeys.doubleTapToEdit, true);
 
         String? reacted;
         var edited = 0;
@@ -581,7 +599,7 @@ void main() {
       'message was never offered (the long-press menu\'s own Edit entry is '
       'outgoing-only too)',
       (tester) async {
-        await AppState().setBool('doubleTapToEdit', true);
+        await AppState().setBool(SettingKeys.doubleTapToEdit, true);
 
         String? reacted;
         var edited = 0;
@@ -777,7 +795,7 @@ void main() {
     // Don't leak this override into later tests in this file — AppState()
     // is a process-wide singleton.
     tearDown(() async {
-      await AppState().setBool('showTimestamps', true);
+      await AppState().setBool(SettingKeys.showTimestamps, true);
     });
 
     Finder timestampOpacity(WidgetTester tester) {
@@ -788,7 +806,7 @@ void main() {
     testWidgets(
       'on (the default — matches every install\'s pre-existing always-visible behavior): fully visible',
       (tester) async {
-        await AppState().setBool('showTimestamps', true);
+        await AppState().setBool(SettingKeys.showTimestamps, true);
         await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
         await tester.pump();
         final opacity = tester.widget<Opacity>(timestampOpacity(tester).first);
@@ -800,7 +818,7 @@ void main() {
       'off: the label is hidden (opacity 0), not removed — so its Tooltip hover region and '
       'tap-to-reveal snackbar (and the surrounding layout) are unaffected',
       (tester) async {
-        await AppState().setBool('showTimestamps', false);
+        await AppState().setBool(SettingKeys.showTimestamps, false);
         await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
         await tester.pump();
 
@@ -1149,8 +1167,8 @@ void main() {
         // added above a full MaterialApp — confirmed by testing both ways
         // and matching motion_prefs_test.dart's own established use of the
         // AppState toggle for this exact reason).
-        await AppState().setBool('reduceAnimations', true);
-        addTearDown(() => AppState().setBool('reduceAnimations', false));
+        await AppState().setBool(SettingKeys.reduceAnimations, true);
+        addTearDown(() => AppState().setBool(SettingKeys.reduceAnimations, false));
 
         await tester.pumpWidget(
           bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () {}),
@@ -1168,8 +1186,8 @@ void main() {
     testWidgets(
       'reduce motion never prevents onReply from firing on a triggering swipe',
       (tester) async {
-        await AppState().setBool('reduceAnimations', true);
-        addTearDown(() => AppState().setBool('reduceAnimations', false));
+        await AppState().setBool(SettingKeys.reduceAnimations, true);
+        addTearDown(() => AppState().setBool(SettingKeys.reduceAnimations, false));
 
         var replied = 0;
         await tester.pumpWidget(
@@ -1633,6 +1651,15 @@ void main() {
       'actual localized relative-time wording, not the English literal',
       (tester) async {
         final timestampText = find.byKey(ChatKeys.bcTimestampText);
+
+        // Load both deferred locales outside the fake-async zone first: the
+        // backend init in setUpAll already loaded the English one, after
+        // which a first load of another locale no longer completes under
+        // pumpAndSettle alone.
+        await tester.runAsync(() async {
+          await L10n.delegate.load(const Locale('de', 'DE'));
+          await L10n.delegate.load(const Locale('fr', 'FR'));
+        });
 
         await tester.pumpWidget(
           translatedBubbleOf(
@@ -2114,7 +2141,7 @@ void main() {
     // long-press menu's "Font: N px" label, which reads AppState live,
     // would show the new number) — a real, previously undetected
     // regression. `_fontSize` is now a live getter reading
-    // AppState().doubleOf('fontSize') on every use.
+    // AppState().doubleOf(SettingKeys.fontSize) on every use.
     testWidgets('default (14.5) renders at 14.5', (tester) async {
       await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
       final text = tester.widget<Text>(find.text('hi'));
@@ -2125,7 +2152,7 @@ void main() {
       'a non-default persisted setting is honored on first render — not '
       'stuck at the old 14.5 default',
       (tester) async {
-        await AppState().setDouble('fontSize', 20);
+        await AppState().setDouble(SettingKeys.fontSize, 20);
         await tester.pumpWidget(bubbleOf(event('2', body: 'hello')));
         final text = tester.widget<Text>(find.text('hello'));
         expect(text.style?.fontSize, 20);
@@ -2136,11 +2163,11 @@ void main() {
       'changing the setting and rebuilding reflects the new size — not '
       'frozen at whatever value was cached on the previous build',
       (tester) async {
-        await AppState().setDouble('fontSize', 11);
+        await AppState().setDouble(SettingKeys.fontSize, 11);
         await tester.pumpWidget(bubbleOf(event('3', body: 'resize me')));
         expect(tester.widget<Text>(find.text('resize me')).style?.fontSize, 11);
 
-        await AppState().setDouble('fontSize', 22);
+        await AppState().setDouble(SettingKeys.fontSize, 22);
         await tester.pumpWidget(bubbleOf(event('3', body: 'resize me')));
         expect(tester.widget<Text>(find.text('resize me')).style?.fontSize, 22);
       },
@@ -2222,14 +2249,14 @@ void main() {
     // semantics node reachable by long-pressing THAT text never carries the
     // outer bubble-wide longPress action (verified directly against the
     // semantics tree: querying the caption/filename text resolves to a
-    // child node with only `tap`/`focus`, not `longPress`). The status text
-    // (the status icon, a check mark) has no such wrapper of its own — only a
-    // Tooltip (which, unlike GestureDetector-family widgets, adds no
-    // semantics boundary) — so it reliably merges all the way up into the
-    // real long-press-owning node regardless of the message's content type.
+    // child node with only `tap`/`focus`, not `longPress`). The status icon
+    // used to be a reliable anchor, but it is now wrapped in its own
+    // semantics-id node (withSemanticsId) and no longer merges up, so the
+    // helper asks for the bubble's own BCLongPress node, which owns the
+    // longPress action regardless of the message's content type.
     Future<void> openBubbleMenu(WidgetTester tester) async {
       final semantics = tester.ensureSemantics();
-      final node = tester.getSemantics(find.byIcon(Icons.check));
+      final node = tester.getSemantics(find.byType(BCLongPress).first);
       tester.binding.pipelineOwner.semanticsOwner!.performAction(
         node.id,
         SemanticsAction.longPress,
@@ -2882,10 +2909,10 @@ void main() {
   // covers: REQ-MEDIA-001
   group('REQ-CHAT-056: a preview card per link, not just the first', () {
     setUp(() async {
-      await AppState().setBool('linkPreviews', true);
+      await AppState().setBool(SettingKeys.linkPreviews, true);
     });
     tearDown(() async {
-      await AppState().setBool('linkPreviews', false);
+      await AppState().setBool(SettingKeys.linkPreviews, false);
     });
 
     testWidgets('two links each get their own distinct preview card', (
@@ -3628,7 +3655,7 @@ void main() {
     tester,
   ) async {
     // REQ-CHAT-014: "adjust message font size; verify text is larger or smaller"
-    await AppState().setDouble('fontSize', 22.0);
+    await AppState().setDouble(SettingKeys.fontSize, 22.0);
     await tester.pumpWidget(bubbleOf(event('1', body: 'sized text')));
     final textWidget = tester.widget<Text>(find.text('sized text'));
     expect(
@@ -3636,7 +3663,7 @@ void main() {
       22.0,
       reason: 'message text must use the fontSize from AppState',
     );
-    await AppState().setDouble('fontSize', 11.0);
+    await AppState().setDouble(SettingKeys.fontSize, 11.0);
     await tester.pumpWidget(bubbleOf(event('2', body: 'small text')));
     final smallWidget = tester.widget<Text>(find.text('small text'));
     expect(
@@ -3661,7 +3688,7 @@ void main() {
     );
     // Open the options sheet via long-press on the status text
     final semantics = tester.ensureSemantics();
-    final node = tester.getSemantics(find.byIcon(Icons.check));
+    final node = tester.getSemantics(find.byType(BCLongPress).first);
     tester.binding.pipelineOwner.semanticsOwner!.performAction(
       node.id,
       SemanticsAction.longPress,

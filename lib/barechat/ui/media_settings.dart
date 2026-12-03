@@ -9,6 +9,7 @@
 
 /// Media settings: auto-display images (#1747), sticker size (#2491), GIF autoplay
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show MediaSettingsIds, MediaSettingsKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -134,7 +135,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               message: l10n.playMediaAutomaticallyTooltip,
               child: Text(
                 l10n.autoplayStatus(
-                  _app.boolOf('autoImages') ? l10n.stateOn : l10n.stateOff,
+                  _app.boolOf(SettingKeys.autoImages) ? l10n.stateOn : l10n.stateOff,
                 ),
                 style: TextStyle(
                   fontSize: 12,
@@ -145,14 +146,14 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ),
           ListTile(
             title: Text(l10n.messageFontSize),
-            subtitle: Text('${_app.doubleOf('fontSize')}'),
+            subtitle: Text('${_app.doubleOf(SettingKeys.fontSize)}'),
             trailing: SizedBox(
               width: 150,
               child: withSemanticsId(MediaSettingsIds.fontSizeSlider, Slider(
-                value: _app.doubleOf('fontSize'),
+                value: _app.doubleOf(SettingKeys.fontSize),
                 min: 11,
                 max: 22,
-                onChanged: (v) => _app.setDouble('fontSize', v),
+                onChanged: (v) => _app.setDouble(SettingKeys.fontSize, v),
                 divisions: 11,
               )),
             ),
@@ -162,8 +163,8 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             message: l10n.loadImagesAutomaticallyTooltip,
             child: withSemanticsId(MediaSettingsIds.autoLoadImages, SwitchListTile(
               title: Text(l10n.autoLoadImages),
-              value: _app.boolOf('autoImages'),
-              onChanged: (v) => _app.setBool('autoImages', v),
+              value: _app.boolOf(SettingKeys.autoImages),
+              onChanged: (v) => _app.setBool(SettingKeys.autoImages, v),
               secondary: const Icon(Icons.image),
             )),
           ),
@@ -180,7 +181,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
             child: Text(
-              _app.boolOf('autoImages')
+              _app.boolOf(SettingKeys.autoImages)
                   ? l10n.imagesLoadInFullWhenMessagesArrive
                   : l10n.imagesLoadAsThumbnails,
               style: TextStyle(
@@ -222,27 +223,27 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           withSemanticsId(MediaSettingsIds.linkPreviews, SwitchListTile(
             title: Text(l10n.showLinkPreviews),
             subtitle: Text(l10n.showLinkPreviewsDescription),
-            value: _app.boolOf('linkPreviews'),
-            onChanged: (v) => _app.setBool('linkPreviews', v),
+            value: _app.boolOf(SettingKeys.linkPreviews),
+            onChanged: (v) => _app.setBool(SettingKeys.linkPreviews, v),
             secondary: const Icon(Icons.link),
           )),
           withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
             title: Text(l10n.showImageCaptions),
             subtitle: Text(l10n.showImageCaptionsDescription),
-            value: _app.boolOf('showCaptions'),
-            onChanged: (v) => _app.setBool('showCaptions', v),
+            value: _app.boolOf(SettingKeys.showCaptions),
+            onChanged: (v) => _app.setBool(SettingKeys.showCaptions, v),
             secondary: const Icon(Icons.subtitles),
           )),
           ListTile(
             title: Text(l10n.stickerSize),
-            subtitle: Text('${_app.doubleOf('stickerSize').toInt()}%'),
+            subtitle: Text('${_app.doubleOf(SettingKeys.stickerSize).toInt()}%'),
             trailing: SizedBox(
               width: 150,
               child: withSemanticsId(MediaSettingsIds.stickerSizeSlider, Slider(
-                value: _app.doubleOf('stickerSize'),
+                value: _app.doubleOf(SettingKeys.stickerSize),
                 min: 50,
                 max: 150,
-                onChanged: (v) => _app.setDouble('stickerSize', v),
+                onChanged: (v) => _app.setDouble(SettingKeys.stickerSize, v),
                 divisions: 10,
               )),
             ),
@@ -250,16 +251,16 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ),
           ListTile(
             title: Text(l10n.messagePreviewLines),
-            subtitle: Text('${_app.doubleOf('previewLines').toInt()}'),
+            subtitle: Text('${_app.doubleOf(SettingKeys.previewLines).toInt()}'),
             trailing: SizedBox(
               width: 150,
               child: withSemanticsId(MediaSettingsIds.previewLinesSlider, Slider(
-                value: _app.doubleOf('previewLines') == 0
+                value: _app.doubleOf(SettingKeys.previewLines) == 0
                     ? 8
-                    : _app.doubleOf('previewLines'),
+                    : _app.doubleOf(SettingKeys.previewLines),
                 min: 1,
                 max: 15,
-                onChanged: (v) => _app.setDouble('previewLines', v),
+                onChanged: (v) => _app.setDouble(SettingKeys.previewLines, v),
                 divisions: 14,
               )),
             ),
@@ -268,17 +269,17 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ListTile(
             title: Text(l10n.bubbleRadius),
             subtitle: Text(
-              '${_app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius')}',
+              '${_app.doubleOf(SettingKeys.bubbleRadius) == 0 ? 12 : _app.doubleOf(SettingKeys.bubbleRadius)}',
             ),
             trailing: SizedBox(
               width: 150,
               child: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, Slider(
-                value: _app.doubleOf('bubbleRadius') == 0
+                value: _app.doubleOf(SettingKeys.bubbleRadius) == 0
                     ? 12
-                    : _app.doubleOf('bubbleRadius'),
+                    : _app.doubleOf(SettingKeys.bubbleRadius),
                 min: 4,
                 max: 20,
-                onChanged: (v) => _app.setDouble('bubbleRadius', v),
+                onChanged: (v) => _app.setDouble(SettingKeys.bubbleRadius, v),
                 divisions: 8,
               )),
             ),

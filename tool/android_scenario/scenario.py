@@ -99,6 +99,33 @@ class Device:
         r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
+    def adb_full(self, *args):
+        """Like adb(), but returns (returncode, stdout, stderr) as text."""
+        r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+    def adb_state(self):
+        """State of this serial in `adb devices` ('device', 'offline', ...), '' when absent."""
+        r = subprocess.run(["adb", "devices"], capture_output=True, timeout=60)
+        for line in r.stdout.decode("utf-8", "replace").splitlines()[1:]:
+            f = line.split()
+            if len(f) >= 2 and f[0] == self.serial:
+                return f[1]
+        return ""
+
+    def ensure_attached(self):
+        """For a host:port serial not in state 'device', run one `adb connect`, then re-check.
+        Returns '' when attached (or the serial is not host:port), else the reason."""
+        if ":" not in self.serial:
+            return ""
+        state = self.adb_state()
+        if state != "device":
+            subprocess.run(["adb", "connect", self.serial], capture_output=True, timeout=60)
+            state = self.adb_state()
+        if state != "device":
+            return "device %s not attached (adb state: %s)" % (self.serial, state or "absent")
+        return ""
+
     def save_accept_logcat(self, since, kind="accept"):
         """Accept-related app log from `since` (device time) to now, user names scrubbed."""
         self.seq += 1
@@ -190,6 +217,9 @@ REACTION_REDACT_LIMIT_MS = 10000
 # How long past the limit the step keeps looking, only to record a late arrival.
 LATE_WINDOW_S = 20
 DELETE_SHOW_LIMIT_MS = 10000
+# The phone's send can lag its own screen: poll the server view this long, once a second.
+WIRE_POLL_BUDGET_S = 15
+WIRE_POLL_STEP_S = 1
 ENV_DELETE_LIMIT = "SCENARIO_DELETE_SHOW_LIMIT_MS"
 ENV_SHOW_LIMIT = "SCENARIO_REACTION_SHOW_LIMIT_MS"
 ENV_REDACT_LIMIT = "SCENARIO_REACTION_REDACT_LIMIT_MS"
@@ -211,6 +241,52 @@ class Runner:
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
                            env=self.peer_env, capture_output=True, text=True, timeout=400)
         return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1]
+
+    def peer_full(self, *args):
+        """Whole stdout of a peer command (evidence only)."""
+        r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
+                           env=self.peer_env, capture_output=True, text=True, timeout=400)
+        return r.returncode == 0, r.stdout
+
+    def failure_evidence(self, label):
+        """Never raises: a broken evidence write must not change or hide the step's verdict."""
+        try:
+            return self._failure_evidence(label)
+        except Exception as e:
+            return "; evidence not saved: %s" % type(e).__name__
+
+    def _failure_evidence(self, label):
+        """Evidence only, never a verdict: peer's last 200 events (type, sender, event_id), the app's
+        logcat (its pid, last 2000 lines) and the phone's UI tree. Names the files in a note suffix."""
+        d = self.dev
+        names = []
+
+        def put(kind, text):
+            d.seq += 1
+            fn = "%02d-%s-%s.txt" % (d.seq, label, kind)
+            with open(os.path.join(d.outdir, fn), "w", encoding="utf-8") as f:
+                f.write(text)
+            d.made.append(fn)
+            names.append(fn)
+        try:
+            ok, out = self.peer_full("rawlist", "enc")
+            put("peer-raw", out if ok else "# peer rawlist failed\n" + out)
+        except Exception as e:
+            put("peer-raw", "# peer rawlist not taken: %s\n" % type(e).__name__)
+        try:
+            pid = lib.parse_pid(d.adb("shell", "pidof", PKG))
+            args = ["logcat", "-d"] + (["--pid=" + pid] if pid else [])
+            text = d.adb(*args)
+            head = "# pid=%s%s\n" % (pid or "-", "" if pid else " (app not running: whole log)")
+            put("logcat", head + lib.app_log_evidence(text))
+        except Exception as e:
+            put("logcat", "# logcat not taken: %s\n" % type(e).__name__)
+        try:
+            d.nodes()
+            put("ui", getattr(d, "last_xml", "") or "# no UI dump\n")
+        except Exception as e:
+            put("ui", "# ui dump not taken: %s\n" % type(e).__name__)
+        return "; evidence: " + ", ".join(names)
 
     def record(self, name, ok, files, note=""):
         self.rows.append((name, ok, files, note))
@@ -397,6 +473,7 @@ class Runner:
                 if ok:
                     d.tap_node(ok)
             elif lib.is_chat_list(ns):
+                self.list_reached_at = time.time()
                 break
             time.sleep(2)
         name, ns = d.evidence("after-login")
@@ -430,8 +507,12 @@ class Runner:
         d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
         return True, name, ""
 
-    def s_accept_invite(self, want=1, label="invites-accepted"):
+    def s_accept_invite(self, want=1, label="invites-accepted", room=None):
         d = self.dev
+        want_room = room
+        step_start = time.time()
+        # Seconds the list has been up without a sync: from the login step when it ran.
+        waited_from = getattr(self, "list_reached_at", None) or step_start
         window_start = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
         time.sleep(4)
         ns = d.nodes()
@@ -449,13 +530,17 @@ class Runner:
         how = lib.open_invites_filter(d, time.sleep) if shown else None
         if not how:
             name, _ = d.evidence("invites-no-chip")
-            return False, name, "no pending-invites filter" + self.accept_fail_evidence(window_start)
+            reason = lib.no_invites_filter_reason(d.nodes(), time.time() - waited_from)
+            return False, name, reason + self.accept_fail_evidence(window_start)
         time.sleep(2)
         accepted = 0
         stuck = False
+        accepted_rooms = []
+        seen_invites = set()
         for _ in range(30):
             ns = d.nodes()
-            acc_btn = lib.find(ns, lib.N_ACCEPT, cls="Button")
+            acc_btn, names = lib.accept_button_for(ns, want_room)
+            seen_invites.update(names)
             if acc_btn:
                 room = lib.invite_row_name(ns, acc_btn)
                 stamp = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
@@ -477,18 +562,30 @@ class Runner:
                     stuck = True
                     break
                 accepted += 1
+                accepted_rooms.append(room)
                 if accepted == want:
                     break
                 continue
             d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
             time.sleep(2.5)
         name, ns = d.evidence(label)
-        verdict = lib.accept_ok(ns, accepted, want)  # frame still showing an invite is FAIL
+        if want_room:
+            # Only the named room's invite counts; a leftover invite of another room must not
+            # fail (or pass) this step.
+            verdict = accepted == want and not lib.room_still_invite(ns, want_room)
+        else:
+            verdict = lib.accept_ok(ns, accepted, want)  # frame still showing an invite is FAIL
         # Turn the filter off again (Clear button on older builds, the All chip on newer ones).
         clear_fail = lib.clear_invites_filter(d)
         if clear_fail:
             verdict = False
         why = "accepted %d invite(s)" % accepted
+        if accepted_rooms:
+            why += " (room: %s)" % ", ".join(repr(r) for r in accepted_rooms)
+        if want_room and not accepted:
+            others = sorted(r for r in seen_invites if r)
+            why += "; no Accept button for room %r; invites seen: %s" % (
+                want_room, ", ".join(repr(r) for r in others) or "none")
         if stuck:
             why += "; invite still shown 19 s after the Accept tap (tap sent once, not repeated)"
         if clear_fail:
@@ -567,7 +664,7 @@ class Runner:
         if back:
             self.dev.tap_node(back)
             time.sleep(2)
-        return self.s_accept_invite(1, "new-room-invite-accepted")
+        return self.s_accept_invite(1, "new-room-invite-accepted", room=self.rooms["names"]["new"])
 
     def s_new_room_phone(self):
         d = self.dev
@@ -687,18 +784,44 @@ class Runner:
         return ok, name, note
 
     def s_reaction_wire(self):
-        ok, line = self.peer("raw", "enc", os.environ["SCENARIO_PHONE"])
-        after = lib.parse_raw_line(line) if ok else None
+        ok, name, note = self._reaction_wire()
+        if not ok:
+            note += self.failure_evidence("reaction-wire-fail")
+        return ok, name, note
+
+    def _reaction_wire(self):
+        # The phone's send can lag the visible reaction: poll the server view instead of one read.
+        start = time.monotonic()
+        attempts, after, line = 0, None, ""
+        while True:
+            attempts += 1
+            ok, line = self.peer("raw", "enc", os.environ["SCENARIO_PHONE"])
+            after = lib.parse_raw_line(line) if ok else None
+            if after and self.raw_before and (
+                    after["plain_reactions"] > self.raw_before["plain_reactions"]
+                    or after["encrypted_from_sender"] > self.raw_before["encrypted_from_sender"]):
+                break
+            if time.monotonic() - start >= WIRE_POLL_BUDGET_S or not self.raw_before:
+                break
+            time.sleep(WIRE_POLL_STEP_S)
+        elapsed_ms = int((time.monotonic() - start) * 1000)
         name, _ = self.dev.evidence("reaction-wire")
         if not after or not self.raw_before:
             return False, name, "raw /messages not read: %s" % line
         plain = after["plain_reactions"] - self.raw_before["plain_reactions"]
         enc = after["encrypted_from_sender"] - self.raw_before["encrypted_from_sender"]
+        grew = enc >= 1
+        self.latency.append(("reaction_wire_encrypted_only", elapsed_ms if grew else None,
+                             WIRE_POLL_BUDGET_S * 1000))
         if plain > 0:
             return False, name, "reaction left the phone as cleartext m.reaction (%d new)" % plain
-        if enc < 1:
-            return False, name, "no new m.room.encrypted event from the phone after the reaction"
-        return True, name, "plain_reactions=0 new_encrypted=%d" % enc
+        if not grew:
+            return False, name, ("no new m.room.encrypted event from the phone after the reaction; "
+                                 "encrypted_from_sender before=%d after=%d, %d polls over %d ms"
+                                 % (self.raw_before["encrypted_from_sender"],
+                                    after["encrypted_from_sender"], attempts, elapsed_ms))
+        return True, name, "plain_reactions=0 new_encrypted=%d after %d polls, %d ms" % (
+            enc, attempts, elapsed_ms)
 
     def s_reaction_no_empty_bubble(self):
         ns = self.dev.nodes()
@@ -747,6 +870,12 @@ class Runner:
         return ok, name, why
 
     def s_delete_message(self):
+        ok, name, note = self._delete_message()
+        if not ok:
+            note += self.failure_evidence("delete-fail")
+        return ok, name, note
+
+    def _delete_message(self):
         d = self.dev
         text = "delete-me %s" % self.stamp
         self.compose(text)
@@ -770,8 +899,12 @@ class Runner:
         time.sleep(1.5)
         confirm_keys = lib.arb_strings(lib.DELETE_CONFIRM_KEYS)
         confirm = self.menu_item(confirm_keys, pick=lambda n: lib.delete_button(n, confirm_keys, hide))
-        if confirm is not None:
-            d.tap_node(confirm)
+        if confirm is None:
+            # No confirm tap means no deletion; going on would only end as a misleading
+            # "peer does not see the message as redacted". Keep the dialog dump and stop here.
+            name, _ = d.evidence("delete-confirm-missing")
+            return False, name, "delete confirm button not found in dialog; evidence: %s" % name
+        d.tap_node(confirm)
         limit = lib.latency_limit_ms(os.environ, ENV_DELETE_LIMIT, DELETE_SHOW_LIMIT_MS)
         start = time.monotonic()
         delay, _ = lib.measure_latency(
@@ -779,9 +912,15 @@ class Runner:
             time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
         name, ns2 = d.evidence("delete-message")
         screen_ok, screen_why = lib.own_deleted_state(ns2, text, markers, deleted_before)
-        ok_a, line_a = self.peer("redacted", "enc", os.environ["SCENARIO_PHONE"])
-        after = lib.parse_redacted_line(line_a) if ok_a else None
-        peer_ok = lib.peer_saw_redaction(before, after)
+        # The peer's server view can lag the phone's own label: poll it like the wire check.
+        peer_start = time.monotonic()
+        while True:
+            ok_a, line_a = self.peer("redacted", "enc", os.environ["SCENARIO_PHONE"])
+            after = lib.parse_redacted_line(line_a) if ok_a else None
+            peer_ok = lib.peer_saw_redaction(before, after)
+            if peer_ok or before is None or time.monotonic() - peer_start >= WIRE_POLL_BUDGET_S:
+                break
+            time.sleep(WIRE_POLL_STEP_S)
         self.latency.append(("delete_message", delay, limit))
         ok, note = lib.delete_verdict(screen_ok, screen_why, peer_ok, delay, limit)
         return ok, name, note
@@ -810,6 +949,25 @@ class Runner:
         d = self.dev
         return (lib.chain3_enabled(d.adb("shell", "cmd", "connectivity", "get-chain3-enabled")),
                 lib.pkg_networking_allowed(d.adb("shell", "cmd", "connectivity", "get-package-networking-enabled", PKG)))
+
+    def logcat_on_fail(self, step, fn):
+        """Wrap a step: remember the device time at its start; when it fails (or raises), save the
+        app log from that time with kind net-<step> and name the file in the note. Nothing on OK."""
+        kind = "net-" + (step[4:] if step.startswith("net_") else step)
+
+        def run():
+            d = self.dev
+            stamp = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
+            try:
+                ok, name, note = fn()
+            except Exception:
+                d.save_accept_logcat(stamp, kind)
+                raise
+            if not ok:
+                d.save_accept_logcat(stamp, kind)
+                note = "%s; evidence: %s" % (note, d.made[-1])
+            return ok, name, note
+        return run
 
     def s_net_cut(self):
         d = self.dev
@@ -944,11 +1102,13 @@ class Runner:
               e("reaction_redacted_no_trace_after_restart", self.s_reaction_redacted_no_trace_after_restart,
                 ["reaction_redacted_no_trace"]),
               e("delete_message_both_sides", self.s_delete_message, ["reopen_encrypted_chat"]),
-              e("net_cut", self.s_net_cut, ["reopen_encrypted_chat"]),
-              e("net_offline_peer_message", self.s_net_offline_peer_message, ["net_cut"]),
-              e("net_restore", self.s_net_restore, cleanup_for="net_cut"),
-              e("net_peer_message_after_restore", self.s_net_peer_after, ["net_restore"]),
-              e("net_phone_message_after_restore", self.s_net_phone_after, ["net_restore"])]
+              e("net_cut", self.logcat_on_fail("net_cut", self.s_net_cut), ["reopen_encrypted_chat"]),
+              e("net_offline_peer_message", self.logcat_on_fail("net_offline_peer_message", self.s_net_offline_peer_message), ["net_cut"]),
+              e("net_restore", self.logcat_on_fail("net_restore", self.s_net_restore), cleanup_for="net_cut"),
+              e("net_peer_message_after_restore", self.logcat_on_fail("net_peer_message_after_restore", self.s_net_peer_after),
+                ["net_restore", "encrypted_peer_to_phone"]),
+              e("net_phone_message_after_restore", self.logcat_on_fail("net_phone_message_after_restore", self.s_net_phone_after),
+                ["net_restore", "encrypted_phone_to_peer"])]
         return p
 
 
@@ -990,13 +1150,13 @@ def install(dev):
         if want and not got.startswith(want.lower()):
             print("scenario: apk sha256 mismatch", file=sys.stderr)
             return ""
-        why = reset_app(dev)
+        why = dev.ensure_attached() or reset_app(dev)
         if why:
             dev.reset_failure = why
             return ""
-        out = dev.adb("install", "-r", apk)
+        rc, out, err = dev.adb_full("install", "-r", apk)
         if "Success" not in out:
-            dev.reset_failure = "adb install failed: %s" % " ".join(out.split())[:120]
+            dev.reset_failure = "adb install failed rc=%s: %s" % (rc, " ".join((out + " " + err).split())[:160])
             return ""
         on_dev = installed_sha(dev)
         return on_dev if on_dev == got else ""
@@ -1095,18 +1255,8 @@ def run_main(parent, outdir):
     dev.mode = mode
     # Provenance step: pm path + sha256sum of installed base.apk without run-as, FAIL on mismatch.
     expected_sha = _expected_sha_from_env()
-    # When APK_PATH not given, fall back to local release artifact for x86_64 the Android test device
-    # (so the step is green on the canonical install and red on a foreign one).
-    if not expected_sha:
-        for cand in ("build/app/outputs/flutter-apk/app-x86_64-release.apk",
-                     "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"):
-            try:
-                if os.path.isfile(cand):
-                    import hashlib as _hl2
-                    expected_sha = _hl2.sha256(open(cand, "rb").read()).hexdigest().lower()
-                    break
-            except Exception:
-                pass
+    # expected_sha comes only from APK_SHA256 / APK_PATH; there is no default path in code, so
+    # a stale file under build/ can never decide the verdict (no expected sha means nothing to compare).
     # Build the Runner early so the provenance step enters steps.tsv like every other step.
     rid = os.environ.get("SCENARIO_ACCOUNT_SUFFIX", "")
     ok, failed = prepare_accounts(rid, os.environ)

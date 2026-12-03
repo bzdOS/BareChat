@@ -1,50 +1,11 @@
 {
-    "hugContent": "{senderName} σε αγκαλιάζει",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_cuddle": "Στείλε μια αγκαλιά",
     "admin": "Διαχειριστής",
     "@admin": {
         "type": "String",
         "placeholders": {}
     },
-    "blockDevice": "Αποκλεισμός Συσκευής",
-    "@blockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "supposedMxid": "Αυτό θα πρέπει να είναι {mxid}",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
-    },
-    "banFromChat": "Αποκλεισμός από τη συνομιλία",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askSSSSSign": "Για να μπορέσεις να υπογράψεις το άλλο άτομο, πληκτρολόγησε τη συνθηματική φράση ασφαλούς αποθήκευσης ή το κλειδί ανάκτησης.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
     "remove": "Αφαίρεση",
     "@remove": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Επιτρέπεται στους επισκέπτες χρήστες να συμμετάσχουν",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -54,15 +15,6 @@
         "placeholders": {}
     },
     "sendOnEnter": "Αποστολή με enter",
-    "answeredTheCall": "{senderName} απάντησε στην κλήση",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "alias": "ψευδώνυμο",
     "@alias": {
         "type": "String",
@@ -73,49 +25,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "badServerLoginTypesException": "Ο οικιακός διακομιστής υποστηρίζει τους τύπους σύνδεσης:\n{serverVersions}\nΑλλά αυτή η εφαρμογή υποστηρίζει μόνο:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
-    "cantOpenUri": "Δεν μπορεί να ανοίξει το URI {uri}",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "importFromZipFile": "Εισαγωγή από αρχείο .zip",
-    "autoplayImages": "Αυτόματη αναπαραγωγή κινούμενων αυτοκόλλητων και emotes",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
-    "repeatPassword": "Επανάληψη κωδικού πρόσβασης",
-    "acceptedTheInvitation": "👍 {username} αποδέχτηκε την πρόσκληση",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "banned": "Αποκλείστηκε",
     "@banned": {
         "type": "String",
         "placeholders": {}
     },
-    "exportEmotePack": "Εξαγωγή πακέτου Emote ως .zip",
     "account": "Λογαριασμός",
     "@account": {
         "type": "String",
@@ -132,24 +46,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "activatedEndToEndEncryption": "🔐 {username} ενεργοποίησε την κρυπτογράφηση από άκρο σε άκρο",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "googlyEyesContent": "{senderName} σού στέλνει αστεία μάτια",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "cancel": "Ακύρωση",
     "@cancel": {
         "type": "String",
@@ -161,50 +57,11 @@
         "placeholders": {}
     },
     "sendTypingNotifications": "Αποστολή ειδοποιήσεων πληκτρολόγησης",
-    "importEmojis": "Εισαγωγή Emojis",
-    "confirmMatrixId": "Παρακαλούμε επιβεβαίωσε το Matrix ID σου για να διαγράψεις τον λογαριασμό σου.",
-    "notAnImage": "Δεν είναι αρχείο εικόνας.",
     "areYouSureYouWantToLogout": "Σίγουρα θες να αποσυνδεθείς;",
     "@areYouSureYouWantToLogout": {
         "type": "String",
         "placeholders": {}
     },
-    "bannedUser": "{username} απέκλεισε {targetName}",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "{senderName} σέ αγκαλιάζει",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "askVerificationRequest": "Αποδοχή αυτού του αιτήματος επαλήθευσης από {username};",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Προσθήκη email",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "commandHint_hug": "Στείλτε μια αγκαλιά",
     "replace": "Αντικατάσταση",
     "archive": "Αρχείο",
     "@archive": {
@@ -216,143 +73,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_googly": "Στείλε αστεία μάτια",
-    "importNow": "Εισαγωγή τώρα",
-    "anyoneCanJoin": "Οποιοσδήποτε μπορεί να συμμετάσχει",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "aboutHomeserver": "Σχετικά με {homeserver}",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
-    "commandHint_roomupgrade": "Αναβάθμιση αυτού του δωματίου στην δεδομένη έκδοση δωματίου",
-    "appLockDescription": "Κλείδωμα εφαρμογής όταν δεν χρησιμοποιείται με κωδικό PIN",
-    "swipeRightToLeftToReply": "Σύρσιμο δεξιά προς αριστερά για απάντηση",
-    "noMoreChatsFound": "Δεν βρέθηκαν άλλες συνομιλίες...",
-    "noChatsFoundHere": "Δεν υπάρχουν συνομιλίες ακόμα. Ξεκίνα μια νέα συνομιλία με κάποιον χρησιμοποιώντας το κουμπί παρακάτω. ⤵️",
     "unread": "Μη αναγνωσμένα",
     "space": "Χώρος",
-    "changeDeviceName": "Αλλαγή ονόματος συσκευής",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} άλλαξε το άβαταρ συνομιλίας",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} άλλαξε τα δικαιώματα συνομιλίας",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} άλλαξε το εμφανιζόμενο όνομά του σε: '{displayname}'",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} άλλαξε τους κανόνες πρόσβασης των επισκεπτών",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} άλλαξε τους κανόνες πρόσβασης των επισκεπτών σε: {rules}",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} άλλαξε την ορατότητα ιστορικού",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} άλλαξε την ορατότητα ιστορικού σε: {rules}",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} άλλαξε τους κανόνες συμμετοχής",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} άλλαξε τους κανόνες συμμετοχής σε: {joinRules}",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "Ο χρήστης {username} άλλαξε την εικόνα προφίλ του",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Αλλαγή κωδικού πρόσβασης",
     "@changePassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Άλλαξε το στυλ σου",
-    "@changeTheme": {
         "type": "String",
         "placeholders": {}
     },
@@ -366,18 +90,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Λεπτομέρειες συνομιλίας",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Συνομιλίες",
     "@chats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chooseAStrongPassword": "Εισάγετε ένα δυνατό κωδικό πρόσβασης",
-    "@chooseAStrongPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -386,30 +100,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_ban": "Αποκλεισμός χρήστη από το δωμάτιο",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Εκκαθάριση προσωρινής μνήμης",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_invite": "Πρόσκληση αυτού του χρήστη στο δωμάτιο",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseEnterYourPassword": {
         "type": "String",
         "placeholders": {}
     },
@@ -417,63 +108,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@obtainingLocation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@reply": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "@youAreNoLongerParticipatingInThisChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -492,34 +127,6 @@
             }
         }
     },
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
-    },
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newVerificationRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@invited": {
         "type": "String",
         "placeholders": {}
@@ -532,88 +139,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@roomVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -624,36 +150,6 @@
                 "type": "int"
             }
         }
-    },
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
     },
     "@saveFile": {
         "type": "String",
@@ -675,51 +171,11 @@
             }
         }
     },
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@next": {
         "type": "String",
         "placeholders": {}
     },
-    "@pleaseFollowInstructionsOnWeb": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@publicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "@incorrectPassphraseOrKey": {
         "type": "String",
         "placeholders": {}
     },
@@ -739,48 +195,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@enableEncryptionWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
     "@shareLocation": {
         "type": "String",
         "placeholders": {}
@@ -789,45 +203,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@replaceRoomWithNewerVersion": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@voiceMessage": {
         "type": "String",
         "placeholders": {}
-    },
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
     },
     "@edit": {
         "type": "String",
@@ -837,114 +215,19 @@
         "type": "String",
         "placeholders": {}
     },
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@copy": {
         "type": "String",
         "placeholders": {}
-    },
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
     },
     "@enableEncryption": {
         "type": "String",
         "placeholders": {}
     },
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
     "@or": {
         "type": "String",
         "placeholders": {}
     },
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "@submit": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@compareEmojiMatch": {
         "type": "String",
         "placeholders": {}
     },
@@ -952,39 +235,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "@yes": {
         "type": "String",
         "placeholders": {}
     },
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
     "@help": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -992,35 +247,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@delete": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@downloadFile": {
         "type": "String",
         "placeholders": {}
     },
@@ -1028,27 +255,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@ok": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
@@ -1056,67 +263,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    },
-    "@sendAsText": {
-        "type": "String"
-    },
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
     },
     "@notifications": {
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
     "@emoteSettings": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@guestsAreForbidden": {
         "type": "String",
         "placeholders": {}
     },
@@ -1127,36 +281,6 @@
     "@openInMaps": {
         "type": "String",
         "placeholders": {}
-    },
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
     },
     "@group": {
         "type": "String",
@@ -1170,152 +294,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@forward": {
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -1327,42 +310,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@theyDontMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@editRoomAvatar": {
         "type": "String",
         "placeholders": {}
     },
@@ -1370,85 +318,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
     "@lightTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
-    },
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -1456,43 +330,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "@defaultPermissionLevel": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@fontSize": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@iHaveClickedOnLink": {
         "type": "String",
         "placeholders": {}
     },
@@ -1504,123 +342,23 @@
         "type": "String",
         "placeholders": {}
     },
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
     "@sourceCode": {
         "type": "String",
         "placeholders": {}
-    },
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "@logout": {
         "type": "String",
         "placeholders": {}
     },
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
     "@groups": {
         "type": "String",
         "placeholders": {}
-    },
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
     },
     "@messages": {
         "type": "String",
         "placeholders": {}
     },
     "@login": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@emoteInvalid": {
         "type": "String",
         "placeholders": {}
     },
@@ -1632,39 +370,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@settings": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1672,100 +378,11 @@
         "type": "String",
         "placeholders": {}
     },
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
     "@reject": {
         "type": "String",
         "placeholders": {}
     },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "@visibleForEveryone": {
-        "type": "String",
-        "placeholders": {}
-    },
     "@devices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "@pleaseEnterYourPin": {
         "type": "String",
         "placeholders": {}
     },
@@ -1781,43 +398,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
     "@privacy": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@sendAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1826,54 +407,6 @@
         "placeholders": {}
     },
     "@deleteAccount": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "@countInvited": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -1891,38 +424,21 @@
     "accentLabel": "Τόνος",
     "accentTintsBubblesAndHighlights": "Ο τόνος χρωματίζει τις φούσκες και τις επισημάνσεις σου.",
     "accentTintsWholeUI": "Ο τόνος χρωματίζει ολόκληρο το περιβάλλον της εφαρμογής.",
-    "acceptedKeyVerification": "{sender} αποδέχτηκε την επαλήθευση κλειδιού",
-    "accessAndVisibility": "Πρόσβαση και ορατότητα",
-    "accessAndVisibilityDescription": "Ποιος επιτρέπεται να συμμετάσχει σε αυτή τη συνομιλία και πώς μπορεί να ανακαλυφθεί η συνομιλία.",
     "accessibilityLabel": "Προσβασιμότητα",
     "addARoom": "Προσθήκη δωματίου",
     "addAStickerPackTooltip": "Προσθήκη πακέτου αυτοκόλλητων",
     "addAccount": "Προσθήκη λογαριασμού",
-    "addAnswerOption": "Προσθήκη επιλογής απάντησης",
     "addAnyway": "Προσθήκη ούτως ή άλλως",
     "addCaptionSpoilerHint": "Πρόσθεσε μια λεζάντα... τύλιξε το κείμενο σε ||διπλές γραμμές|| για spoiler",
-    "addChatOrSubSpace": "Προσθήκη συνομιλίας ή υπο-χώρου",
-    "addLink": "Προσθήκη συνδέσμου",
     "addRoomToSpaceTooltip": "Προσθήκη δωματίου σε αυτόν τον χώρο",
     "addRoomsToSpaceToSeeThemHere": "Πρόσθεσε δωμάτια σε αυτόν τον χώρο για να τα δεις εδώ.",
-    "addTag": "Προσθήκη ετικέτας",
-    "addToBundle": "Προσθήκη στο πακέτο",
     "addViewer": "Προσθήκη Θεατή",
     "addedToSpace": "{name} προστέθηκε στον χώρο",
     "addedUser": "Προστέθηκε {userId}",
     "adjustMessageTextSizeTooltip": "Προσαρμογή του μεγέθους κειμένου μηνυμάτων",
-    "adminLevel": "{level} - Διαχειριστής",
-    "advancedConfigs": "Ρυθμίσεις για Προχωρημένους",
-    "advancedConfigurations": "Ρυθμίσεις για προχωρημένους",
-    "allDevices": "Όλες οι συσκευές",
     "allRoomsAlreadyJoined": "Έχεις ήδη συμμετάσχει σε όλα τα δωμάτια",
-    "allowMultipleAnswers": "Να επιτρέπονται πολλαπλές απαντήσεις",
     "alwaysDarkTheme": "Πάντα σκούρο θέμα",
     "alwaysLightTheme": "Πάντα ανοιχτόχρωμο θέμα",
-    "answerOption": "Επιλογή απάντησης",
-    "answersVisible": "Οι απαντήσεις είναι ορατές",
-    "answersWillBeVisibleWhenPollHasEnded": "Οι απαντήσεις θα είναι ορατές όταν λήξει η ψηφοφορία",
-    "appDescription": "Επικοινώνησε κρυπτογραφημένα μέσω του αποκεντρωμένου δικτύου [matrix] με έναν εύκολο και προσβάσιμο τρόπο για όλους.",
     "appLockAccountPasswordLabel": "Κωδικός πρόσβασης λογαριασμού",
     "appLockBiometricReason": "Ξεκλείδωμα του BareChat",
     "appLockCheckPinError": "Δεν μπορέσαμε να ελέγξουμε το PIN σου αυτή τη στιγμή. Δοκίμασε ξανά, ή πάτησε \"Ξέχασες το PIN;\" παρακάτω.",
@@ -1945,15 +461,11 @@
     "appLockWrongPin": "Λάθος PIN. Δοκίμασε ξανά.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Ρυθμίσεις Εφαρμογής",
-    "appSubtitle": "Ασφαλής Επικοινωνία [matrix]",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Έκδοση εφαρμογής",
-    "appWantsToUseForLogin": "Χρήση του '{server}' για σύνδεση",
-    "appWantsToUseForLoginDescription": "Με το παρόν επιτρέπεις στην εφαρμογή και τον ιστότοπο να μοιράζονται πληροφορίες για εσένα.",
     "appearanceLabel": "Εμφάνιση",
     "applyCropAndSend": "Εφαρμογή περικοπής & αποστολή",
     "approve": "Έγκριση",
-    "archiveRoomDescription": "Η συνομιλία θα μεταφερθεί στο αρχείο. Οι άλλοι χρήστες θα μπορούν να δουν ότι έχεις αποχωρήσει από τη συνομιλία.",
     "attachmentsReDownloadedExplanation": "Τα συνημμένα κατεβαίνουν και αποκρυπτογραφούνται ξανά αυτόματα την επόμενη φορά που τα ανοίγεις — τίποτα δεν χάνεται.",
     "attribution": "Αναφορά προέλευσης",
     "autoHideTitleBar": "Αυτόματη απόκρυψη γραμμής τίτλου",
@@ -1962,7 +474,6 @@
     "autoplayPlaysMediaWithoutTapping": "Η αυτόματη αναπαραγωγή παίζει πολυμέσα χωρίς να χρειάζεται πάτημα.",
     "autoplayStatus": "Αυτόματη αναπαραγωγή: {status}",
     "back": "Πίσω",
-    "backToMainChat": "Πίσω στην κύρια συνομιλία",
     "backgroundTintSubtitle": "Χρωματισμός φόντου",
     "backupActiveTooltip": "Το αντίγραφο ασφαλείας είναι ενεργό",
     "backupAppliesThisAccountNote": "Το αντίγραφο ασφαλείας ισχύει μόνο για αυτόν τον λογαριασμό — οι άλλοι λογαριασμοί κρατούν το δικό τους αντίγραφο.",
@@ -2102,16 +613,9 @@
     "backupWordCount": "{count, plural, one {{count} λέξεις} other {{count} λέξεις}}",
     "backupWordsInKeyTooltip": "Λέξεις στο κλειδί σου",
     "backupYourRecoveryKeyTitle": "Το κλειδί ανάκτησής σου",
-    "banUserDescription": "Ο χρήστης θα αποκλειστεί από τη συνομιλία και δεν θα μπορεί να ξαναμπεί μέχρι να αρθεί ο αποκλεισμός του.",
-    "baseUrl": "Βασικό URL",
     "basedOnFluffyChat": "Βασισμένο στο FluffyChat",
-    "biometricsDescription": "Με τη βιομετρική ταυτοποίηση μπορείς να ξεκλειδώσεις την εφαρμογή με το πρόσωπο ή το δαχτυλικό σου αποτύπωμα. Οι δυνατότητες εξαρτώνται από τη συσκευή σου.",
     "block": "Αποκλεισμός",
-    "blockListDescription": "Μπορείς να αποκλείσεις χρήστες που σε ενοχλούν. Δεν θα μπορείς να λαμβάνεις μηνύματα ή προσκλήσεις δωματίων από τους χρήστες στην προσωπική σου λίστα αποκλεισμένων.",
-    "blockUsername": "Αγνόησε το όνομα χρήστη",
-    "blockedUsers": "Αποκλεισμένοι χρήστες",
     "blur": "Θόλωμα:",
-    "boldText": "Έντονο κείμενο",
     "bridgeNameBridgedAccount": "Λογαριασμός γεφυρωμένος μέσω {bridge}",
     "bridgedAccountAddAnywayMessage": "Ο/Η {userId} μοιάζει με λογαριασμό γεφυρωμένο μέσω {bridge}, όχι με άτομο. Να προστεθεί ούτως ή άλλως ως θεατής ιστορίας;",
     "bridgedAccountTitle": "Γεφυρωμένος λογαριασμός",
@@ -2135,10 +639,7 @@
     "bugReportTitleFieldHint": "Σύντομη περίληψη του ζητήματος",
     "bugReportTitleFieldLabel": "Τίτλος",
     "bugReportVersionAndPlatform": "Έκδοση εφαρμογής {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Αυτή η έκδοση δεν υποστηρίζει το firebase cloud messaging.",
-    "bundleName": "Όνομα πακέτου",
     "calculatingEllipsis": "Υπολογισμός…",
-    "calculatingFileSize": "Υπολογισμός μεγέθους αρχείου...",
     "callScreenAcceptCall": "Αποδοχή κλήσης",
     "callScreenCallDuration": "Διάρκεια κλήσης: {duration}",
     "callScreenCallEnded": "Η κλήση έληξε",
@@ -2153,45 +654,24 @@
     "callScreenToggleCamera": "Εναλλαγή κάμερας",
     "calls": "Κλήσεις",
     "cancelCrop": "Ακύρωση περικοπής",
-    "canceledKeyVerification": "{sender} ακύρωσε την επαλήθευση κλειδιού",
     "change": "Αλλαγή",
-    "changeGeneralChatSettings": "Αλλαγή γενικών ρυθμίσεων συνομιλίας",
     "changeMedia": "Αλλαγή πολυμέσου",
     "changeStickerSizeInSettings": "Μπορείς να αλλάξεις το μέγεθος αυτοκόλλητων στο Ρυθμίσεις → Συνομιλία.",
-    "changeTheCanonicalRoomAlias": "Αλλαγή της κύριας δημόσιας διεύθυνσης συνομιλίας",
-    "changeTheChatPermissions": "Αλλαγή των δικαιωμάτων συνομιλίας",
-    "changeTheDescriptionOfTheGroup": "Αλλαγή της περιγραφής της συνομιλίας",
-    "changeTheHomeserver": "Αλλαγή του διακομιστή",
-    "changeTheNameOfTheGroup": "Αλλαγή του ονόματος της ομάδας",
-    "changeTheVisibilityOfChatHistory": "Αλλαγή της ορατότητας του ιστορικού συνομιλίας",
     "changeWallpaper": "Αλλαγή ταπετσαρίας",
-    "changedTheChatDescription": "{username} άλλαξε την περιγραφή της συνομιλίας",
-    "changedTheChatName": "{username} άλλαξε το όνομα της συνομιλίας",
-    "changedTheRoomAliases": "{username} άλλαξε τα ψευδώνυμα του δωματίου",
-    "changedTheRoomInvitationLink": "{username} άλλαξε τον σύνδεσμο πρόσκλησης",
-    "changelog": "Ιστορικό αλλαγών",
     "changesApplyImmediately": "Οι αλλαγές εφαρμόζονται αμέσως.",
     "changesApplyToActiveAccountOnly": "Οι αλλαγές εφαρμόζονται μόνο στον ενεργό λογαριασμό",
-    "channelCorruptedDecryptError": "Η κρυπτογράφηση έχει καταστραφεί",
     "chat": "Συνομιλία",
     "chatBackgroundColorSemanticsLabel": "Χρώμα φόντου συνομιλίας {hex}",
     "chatBackgroundColorTooltip": "Φόντο συνομιλίας: #{hex}",
     "chatBackgroundTintExplanation": "Το φόντο συνομιλίας χρωματίζει την περιοχή μηνυμάτων πίσω από τις φούσκες.",
     "chatBackgroundTitle": "Φόντο συνομιλίας",
-    "chatCanBeDiscoveredViaSearchOnServer": "Η συνομιλία μπορεί να ανακαλυφθεί μέσω αναζήτησης στο {server}",
-    "chatDescription": "Περιγραφή συνομιλίας",
-    "chatDescriptionHasBeenChanged": "Η περιγραφή της συνομιλίας άλλαξε",
-    "chatListAddAccountsHint": "Πρόσθεσε λογαριασμούς στις Ρυθμίσεις",
     "chatListAllCaughtUp": "Τα διάβασες όλα",
     "chatListAllMarkedAsRead": "Όλα σημειώθηκαν ως αναγνωσμένα",
     "chatListArchivedBadge": "Αρχειοθετημένο",
     "chatListArchivedTooltip": "Η συνομιλία είναι αρχειοθετημένη",
     "chatListBrowseRoomsMenuItem": "Περιήγηση Δωματίων",
-    "chatListClearFiltersTooltip": "Καθαρισμός φίλτρων",
-    "chatListFavouritesPinnedHint": "Τα αγαπημένα είναι καρφιτσωμένα στην κορυφή",
     "chatListFavouriteTooltip": "Αγαπημένο",
     "chatListHideEmptyLabel": "Απόκρυψη κενών",
-    "chatListHideEmptyTooltip": "Απόκρυψη ήσυχων κενών χώρων",
     "chatListInvitesAttentionHint": "Οι προσκλήσεις χρειάζονται την προσοχή σου",
     "chatListInvitesWaitingTooltip": "Δωμάτια που περιμένουν την απάντησή σου",
     "chatListJoinRoomButton": "Συμμετοχή σε Δωμάτιο",
@@ -2201,7 +681,6 @@
     "chatListLastSuccessfulSyncTooltip": "Τελευταίος επιτυχής συγχρονισμός",
     "chatListLowPrioritySubtitle": "Απόκρυψη αυτού του δωματίου όταν είναι ενεργό το \"Απόκρυψη χαμηλής προτεραιότητας\"",
     "chatListManualOrderLabel": "Χειροκίνητη σειρά",
-    "chatListManualOrderTooltip": "Σύρε τα δωμάτια για να ορίσεις προσαρμοσμένη σειρά",
     "chatListMarkedUnreadTooltip": "Σημειώθηκε ως μη αναγνωσμένο",
     "chatListMentionedTooltip": "Σε ανέφεραν",
     "chatListMentionsHighlightedHint": "Οι αναφορές επισημαίνονται",
@@ -2242,15 +721,9 @@
     "chatListSyncNowMenuItem": "Συγχρονισμός τώρα",
     "chatListTryDifferentSearchHint": "Δοκίμασε διαφορετική αναζήτηση, ή έλεγξε τα φίλτρα σου.",
     "chatListTypeNameHint": "Πληκτρολόγησε ένα όνομα ή Matrix ID για αναζήτηση",
-    "chatListUnreadFirstHint": "Πρώτα τα μη αναγνωσμένα",
-    "chatListUnreadMarkedBelowHint": "Οι μη αναγνωσμένες συνομιλίες σημειώνονται παρακάτω.",
     "chatListUnreadMessagesTooltip": "Μη αναγνωσμένα μηνύματα",
-    "chatListUnreadRoomsCountTooltip": "Αριθμός μη αναγνωσμένων δωματίων",
     "chatListUseMatrixIdDirectly": "Χρήση αυτού του Matrix ID απευθείας",
     "chatListYourConversationsTooltip": "Οι συνομιλίες σου",
-    "chatPermissions": "Δικαιώματα συνομιλίας",
-    "chatPermissionsDescription": "Όρισε ποιο επίπεδο ισχύος απαιτείται για συγκεκριμένες ενέργειες σε αυτή τη συνομιλία. Τα επίπεδα ισχύος 0, 50 και 100 συνήθως αντιπροσωπεύουν χρήστες, συντονιστές και διαχειριστές, αλλά είναι δυνατή οποιαδήποτε διαβάθμιση.",
-    "chatSearchedUntil": "Η συνομιλία αναζητήθηκε μέχρι {time}",
     "chatViewAddAnswer": "Προσθήκη απάντησης",
     "chatViewAddAtLeast2Answers": "Πρόσθεσε τουλάχιστον 2 επιλογές απάντησης",
     "chatViewAddToFavourites": "Προσθήκη στα αγαπημένα",
@@ -2264,7 +737,6 @@
     "chatViewCannotBeUndone": "Αυτό δεν μπορεί να αναιρεθεί.",
     "chatViewCharacterLimitReached": "Το όριο χαρακτήρων εξαντλήθηκε",
     "chatViewCharsCount": "{count} χαρακτήρες",
-    "chatViewClearUnreadMarkTooltip": "Καθαρισμός σημείωσης μη αναγνωσμένου",
     "chatViewCmdAliasDesc": "Δημιουργία ψευδωνύμου εντολής",
     "chatViewCmdBanDesc": "Αποκλεισμός χρήστη",
     "chatViewCmdForgetDesc": "Έξοδος και λήθη αυτού του δωματίου",
@@ -2287,9 +759,6 @@
     "chatViewCompactModeOff": "Συμπαγής λειτουργία ανενεργή",
     "chatViewCompactModeOn": "Συμπαγής λειτουργία ενεργή",
     "chatViewCompactSpacingItem": "Συμπαγές διάστημα μηνυμάτων",
-    "chatViewCompressAndSend": "Συμπίεση & αποστολή",
-    "chatViewCompressImagesBody": "Επέλεξες {count} εικόνες. Η συμπίεση μειώνει το μέγεθος αρχείου τους για ταχύτερη μεταφόρτωση — τα πρωτότυπα στη συσκευή σου παραμένουν ανέπαφα.",
-    "chatViewCompressImagesTitle": "Συμπίεση εικόνων;",
     "chatViewConfigureRoomTooltip": "Ρύθμιση αυτού του δωματίου",
     "chatViewContentJsonLabel": "Περιεχόμενο (αντικείμενο JSON)",
     "chatViewContentMustBeJsonObject": "Το περιεχόμενο πρέπει να είναι αντικείμενο JSON",
@@ -2309,7 +778,6 @@
     "chatViewCouldNotExportContact": "Δεν ήταν δυνατή η εξαγωγή αυτής της επαφής",
     "chatViewCouldNotOpenJitsi": "Δεν ήταν δυνατό το άνοιγμα του Jitsi",
     "chatViewCreatePollTitle": "Δημιουργία ψηφοφορίας",
-    "chatViewCryptoNotE2ee": "όχι κρυπτογράφηση από άκρο σε άκρο",
     "chatViewCustomStateEventDesc": "Λειτουργία για προχωρημένους/προγραμματιστές. Στέλνει ένα ακατέργαστο Matrix state event σε αυτό το δωμάτιο — και άλλοι πελάτες θα το λάβουν. Απαιτεί επαρκές επίπεδο ισχύος σε αυτό το δωμάτιο.",
     "chatViewCustomStateEventSent": "Το προσαρμοσμένο state event στάλθηκε",
     "chatViewCustomStateEventTooltip": "Για προχωρημένους: αποστολή προσαρμοσμένου Matrix state event σε αυτό το δωμάτιο",
@@ -2328,13 +796,11 @@
     "chatViewEditingCaption": "Επεξεργασία λεζάντας",
     "chatViewEditingLabel": "Επεξεργασία",
     "chatViewEmptyRoomShapeGroup": "Αυτό το δωμάτιο έχει {count, plural, =1{1 μέλος} other{{count} μέλη}}",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Enter για αποστολή",
     "chatViewEventCopied": "Το συμβάν αντιγράφηκε",
     "chatViewEventIdCopied": "Το ID συμβάντος αντιγράφηκε",
     "chatViewEventTypeLabel": "Τύπος συμβάντος",
     "chatViewEventTypeRequired": "Ο τύπος συμβάντος είναι υποχρεωτικός",
-    "chatViewExitSelectionTooltip": "Έξοδος από την επιλογή (Esc)",
     "chatViewExpandHeaderTooltip": "Επέκταση κεφαλίδας (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E για εξαγωγή συνομιλίας",
     "chatViewExportChatItem": "Εξαγωγή συνομιλίας",
@@ -2357,12 +823,9 @@
     "chatViewInviteSomeoneToJoin": "Πρόσκληση κάποιου να συμμετάσχει",
     "chatViewInvitedUser": "Προσκλήθηκε ο/η {user}",
     "chatViewJoinedRoom": "Έγινε συμμετοχή στο {roomIdOrAlias}",
-    "chatViewJoiningEllipsis": "Συμμετοχή…",
     "chatViewJumpFirstMessageOfDayTooltip": "Πάτησε για μετάβαση στο πρώτο μήνυμα του/της {day}",
     "chatViewJumpFirstMessageTodayTooltip": "Πάτησε για μετάβαση στο πρώτο σημερινό μήνυμα · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Μετάβαση στο πρώτο μη αναγνωσμένο · Ctrl+Shift+G επόμενο μη αναγνωσμένο · Ctrl+Alt+Shift+G προηγούμενο μη αναγνωσμένο",
-    "chatViewJumpFirstUnreadTooltip": "Μετάβαση στο πρώτο μη αναγνωσμένο (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Μετάβαση στο πιο πρόσφατα ενεργό δωμάτιο · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Μετάβαση στο πιο πρόσφατο (Ctrl+End)",
     "chatViewKickUserTitle": "Αποβολή χρήστη",
     "chatViewKickedUser": "Αποβλήθηκε ο/η {user}",
@@ -2384,23 +847,16 @@
     "chatViewLabelLiveLocation": "Ζωντανή τοποθεσία",
     "chatViewLabelStopSharing": "Διακοπή κοινοποίησης",
     "chatViewLabelUploadFailed": "Η μεταφόρτωση απέτυχε",
-    "chatViewLastActivityDays": "Τελευταία δραστηριότητα · {count, plural, =1{πριν 1 ημέρα} other{πριν {count} ημέρες}}",
-    "chatViewLastActivityHours": "Τελευταία δραστηριότητα · {count, plural, =1{πριν 1 ώρα} other{πριν {count} ώρες}}",
-    "chatViewLastActivityJustNow": "Τελευταία δραστηριότητα μόλις τώρα",
-    "chatViewLastActivityMinutes": "Τελευταία δραστηριότητα · {count, plural, =1{πριν 1 λεπτό} other{πριν {count} λεπτά}}",
     "chatViewLatitudeLabel": "Γεωγραφικό πλάτος",
     "chatViewLeaveRoomTitle": "Έξοδος από το Δωμάτιο",
-    "chatViewLeftRoomLabel": "Αποχώρησες από το δωμάτιο",
     "chatViewLeftRoomRejoinToSendMessages": "Αποχώρησες από αυτό το δωμάτιο — επανασυνδέσου για να στείλεις μηνύματα",
     "chatViewLeftRoomRejoinToSendTooltip": "Αποχώρησες από αυτό το δωμάτιο — επανασυνδέσου για αποστολή",
-    "chatViewLeftRoomTooltip": "Αποχώρησες από αυτό το δωμάτιο",
     "chatViewLiveLocationDisclosure": "Αυτό μοιράζεται επανειλημμένα τις ακριβείς συντεταγμένες σου ως κανονικά μηνύματα σε αυτό το δωμάτιο — ορατά σε όλους εδώ και αποθηκευμένα στον διακομιστή — μέχρι να σταματήσεις την κοινοποίηση ή να λήξει η διάρκεια. Το άνοιγμα μιας κοινοποιημένης θέσης αργότερα στέλνει τις συντεταγμένες στο OpenStreetMap (υπηρεσία τρίτου) για να εμφανιστεί ο χάρτης.",
     "chatViewLoadEarlier": "Φόρτωση παλαιότερων",
     "chatViewLoadMoreHistoryTooltip": "Φόρτωση περισσότερου ιστορικού",
     "chatViewLoadingEarlier": "Φόρτωση παλαιότερων…",
     "chatViewLongitudeLabel": "Γεωγραφικό μήκος",
     "chatViewManage": "Διαχείριση",
-    "chatViewManuallyMarkedUnreadTooltip": "Σημειώθηκε χειροκίνητα ως μη αναγνωσμένο · πάτησε για καθαρισμό",
     "chatViewMarkAllReadTooltip": "Σήμανση όλων ως αναγνωσμένων",
     "chatViewMarkUnreadCtrlItem": "Σήμανση ως μη αναγνωσμένο (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "Σημειώθηκε ως αναγνωσμένο",
@@ -2420,8 +876,6 @@
     "chatViewMentionsOnlyItem": "Μόνο αναφορές",
     "chatViewMentionsOnlyOff": "Μόνο αναφορές ανενεργό",
     "chatViewMentionsOnlyOn": "Μόνο αναφορές ενεργό",
-    "chatViewMentionsSearchLabel": "{count} αναφορές — αναζήτηση μηνυμάτων που σε αναφέρουν",
-    "chatViewMentionsSearchTooltip": "Αναζήτηση μηνυμάτων που σε αναφέρουν",
     "chatViewMessageBeingSentTooltip": "Το μήνυμά σου στέλνεται",
     "chatViewMessageCopied": "Το μήνυμα αντιγράφηκε",
     "chatViewMessageLengthTooltip": "Μήκος μηνύματος",
@@ -2429,25 +883,16 @@
     "chatViewMessageSent": "Το μήνυμα στάλθηκε",
     "chatViewMessageVeryLong": "Το μήνυμα είναι πολύ μεγάλο",
     "chatViewMessageWillSend": "Το μήνυμα θα σταλεί {time}",
-    "chatViewMessagesInRoom": "{count, plural, =1{1 μήνυμα σε αυτό το δωμάτιο} other{{count} μηνύματα σε αυτό το δωμάτιο}}",
     "chatViewMessagesLoadAutomatically": "Τα μηνύματα φορτώνονται αυτόματα καθώς κάνεις κύλιση",
-    "chatViewMessagesTodayHint": "{count, plural, =1{1 μήνυμα σήμερα} other{{count} μηνύματα σήμερα}} · Πληκτρολόγησε μήνυμα, ή / για εντολές",
-    "chatViewMessagesYesterday": "{count, plural, =1{1 μήνυμα χθες} other{{count} μηνύματα χθες}}",
     "chatViewMostActivePrefix": "Πιο ενεργό: {parts}",
-    "chatViewMostReactionsOn": "· τα περισσότερα στο {who} ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 μήνυμα} other{{count} μηνύματα}}",
     "chatViewMuteItem": "Σίγαση (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Σίγαση αυτού του δωματίου",
-    "chatViewMutedLabel": "Σε σίγαση — πάτησε για κατάργηση σίγασης",
-    "chatViewMutedTooltip": "Σε σίγαση · πάτησε για κατάργηση σίγασης (Ctrl+Shift+M)",
     "chatViewNewBadge": "Νέο",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 νέο μήνυμα} other{{count} νέα μηνύματα}}",
-    "chatViewNewerRoomHint": "Το {name} έχει νεότερη δραστηριότητα · πάτησε για μετάβαση · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Νεότερα (Ctrl+End)",
     "chatViewNewestTooltipBase": "Επιστροφή στα νεότερα · Μετάβαση στο πιο πρόσφατο (Ctrl+End) · Δωμάτιο: {room}",
     "chatViewNewestTooltipSuffix": " · νεότερο: {sender}",
     "chatViewNextMatchTooltip": "Επόμενο αποτέλεσμα",
-    "chatViewNextUnreadTooltip": "Επόμενο μη αναγνωσμένο (Ctrl+Shift+G)",
     "chatViewNickSet": "Το ψευδώνυμο ορίστηκε σε {nick}",
     "chatViewNoAliasesDefined": "Δεν έχουν οριστεί ψευδώνυμα. Χρήση: /alias όνομα εντολή",
     "chatViewNoMatches": "Κανένα αποτέλεσμα",
@@ -2466,8 +911,6 @@
     "chatViewOpenedNewestRoom": "Άνοιξε το νεότερο δωμάτιο: {name}",
     "chatViewOpenedPrivateChat": "Άνοιξε ιδιωτική συνομιλία",
     "chatViewOpeningContactCard": "Άνοιγμα κάρτας επαφής για εισαγωγή…",
-    "chatViewOpeningMarksReadTooltip": "Το άνοιγμα αυτής της συνομιλίας τη σημειώνει ως αναγνωσμένη ({count} μη αναγνωσμένα)",
-    "chatViewOrTryRoomDirectory": "Ή δοκίμασε τον κατάλογο δωματίων",
     "chatViewPeopleInRoomTooltip": "Άτομα σε αυτό το δωμάτιο",
     "chatViewPermalinkCopied": "Ο μόνιμος σύνδεσμος αντιγράφηκε",
     "chatViewPhotosCount": "{count, plural, =1{1 φωτογραφία} other{{count} φωτογραφίες}}",
@@ -2477,22 +920,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 καρφιτσωμένο μήνυμα} other{{count} καρφιτσωμένα μηνύματα}}",
     "chatViewPinnedMessagesTitle": "Καρφιτσωμένα μηνύματα",
     "chatViewPreviousMatchTooltip": "Προηγούμενο αποτέλεσμα",
-    "chatViewPrivateChatTooltip": "Ιδιωτική συνομιλία",
     "chatViewProfileItem": "Προφίλ",
     "chatViewQuestionLabel": "Ερώτηση",
     "chatViewQuestionRequired": "Η ερώτηση είναι υποχρεωτική",
     "chatViewQuoteSelectedTooltip": "Παράθεση επιλεγμένου",
     "chatViewQuoteSet": "Ορίστηκε παράθεση",
     "chatViewReactionsCount": "{count, plural, =1{1 αντίδραση} other{{count} αντιδράσεις}}",
-    "chatViewReactionsLabel": "{summary} — πάτησε για μετάβαση στο μήνυμα με τις περισσότερες αντιδράσεις",
-    "chatViewReactionsTooltip": "Αντιδράσεις σε όλο το φορτωμένο χρονολόγιο · πάτησε για μετάβαση στο μήνυμα με τις περισσότερες αντιδράσεις",
     "chatViewReadReceiptsOff": "Αποδείξεις ανάγνωσης ανενεργές",
     "chatViewReadReceiptsOn": "Αποδείξεις ανάγνωσης ενεργές",
     "chatViewReadUpToHereLabel": "Έχεις διαβάσει μέχρι εδώ — μετάβαση στο πρώτο μη αναγνωσμένο",
     "chatViewReadUpToHereTooltip": "Έχεις διαβάσει μέχρι εδώ",
     "chatViewRecordingStatus": "Εγγραφή · {label} · άφησε το μικρόφωνο για αποστολή",
     "chatViewRecordingVoiceMessageTooltip": "Εγγραφή φωνητικού μηνύματος",
-    "chatViewRefreshMessagesTooltip": "Ανανέωση μηνυμάτων (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Επανασύνδεση στο δωμάτιο",
     "chatViewRejoinedRoom": "Έγινε επανασύνδεση στο δωμάτιο",
     "chatViewRejoiningRoomEllipsis": "Επανασύνδεση στο δωμάτιο…",
@@ -2519,7 +958,6 @@
     "chatViewRoomPrefixed": "Δωμάτιο: {name}",
     "chatViewRoomRenamed": "Το δωμάτιο μετονομάστηκε",
     "chatViewRoomSettingsLabel": "Ρυθμίσεις δωματίου: {name}",
-    "chatViewRoomSettingsTooltip": "Μετάβαση στις ρυθμίσεις δωματίου\nID δωματίου: {roomId}",
     "chatViewRoomTopicLabel": "Θέμα δωματίου: {topic} — πάτησε για προβολή πλήρους θέματος",
     "chatViewRoomUnmuted": "Καταργήθηκε η σίγαση δωματίου",
     "chatViewSaveToContacts": "Αποθήκευση στις Επαφές",
@@ -2528,7 +966,6 @@
     "chatViewScheduledCount": "{count, plural, =1{1 μήνυμα προγραμματισμένο για αποστολή αργότερα} other{{count} μηνύματα προγραμματισμένα για αποστολή αργότερα}}",
     "chatViewScheduledMessagesTitle": "Προγραμματισμένα μηνύματα",
     "chatViewScrollDownForNewer": "Κύλισε προς τα κάτω για νεότερα μηνύματα",
-    "chatViewScrollNewLoaded": "● {count} νέα · {total} φορτωμένα",
     "chatViewScrollNewOnly": "● νέα",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Η αναζήτηση καθαρίστηκε",
@@ -2538,7 +975,6 @@
     "chatViewSearchMessagesTooltip2": "Αναζήτηση μηνυμάτων",
     "chatViewSearchResultBadge": "Αποτέλεσμα αναζήτησης",
     "chatViewSearchThisChatTooltip": "Αναζήτηση σε αυτή τη συνομιλία",
-    "chatViewSearchingLabel": "Αναζήτηση",
     "chatViewSearchingLoadedCount": "Αναζήτηση σε {count} φορτωμένα μηνύματα.",
     "chatViewSearchingMatchOf": "Αναζήτηση {index} από {total} αποτελέσματα",
     "chatViewSelectMessagesTooltip": "Επιλογή μηνυμάτων",
@@ -2548,7 +984,6 @@
     "chatViewSendLaterPickTime": "Αποστολή αργότερα — επίλεξε ώρα",
     "chatViewSendMessageTooltip": "Αποστολή μηνύματος",
     "chatViewSendMessagesTo": "{count, plural, =1{Αποστολή 1 μηνύματος στο \"{name}\";} other{Αποστολή {count} μηνυμάτων στο \"{name}\";}}",
-    "chatViewSendOriginal": "Αποστολή πρωτότυπου",
     "chatViewSendingDisabledOffline": "Η αποστολή είναι απενεργοποιημένη · εκτός σύνδεσης",
     "chatViewSendingEllipsis": "Αποστολή…",
     "chatViewSendsAt": "Θα σταλεί {time}",
@@ -2584,7 +1019,6 @@
     "chatViewShortcutPreviousMention": "Προηγούμενο μήνυμα που σε αναφέρει",
     "chatViewShortcutPreviousUnread": "Προηγούμενο μη αναγνωσμένο",
     "chatViewShortcutRejoinLeftRoom": "Επανασύνδεση σε δωμάτιο που εγκατέλειψες",
-    "chatViewShortcutReloadMessages": "Επαναφόρτωση μηνυμάτων",
     "chatViewShortcutReplyNewest": "Απάντηση στο νεότερο μήνυμα",
     "chatViewShortcutSearchChat": "Αναζήτηση σε αυτή τη συνομιλία",
     "chatViewShortcutSelectAll": "Επιλογή όλων των μηνυμάτων",
@@ -2600,8 +1034,6 @@
     "chatViewShowUnencryptedWarningItem": "Εμφάνιση προειδοποίησης μη κρυπτογράφησης",
     "chatViewSlashCommandsHint": "Εντολές με κάθετο: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Εντολές με Κάθετο",
-    "chatViewSomeone": "κάποιος",
-    "chatViewSpaceChatTooltip": "Αυτή είναι η δική του συνομιλία ενός χώρου, όχι δωμάτιο μέλους",
     "chatViewSpacesTooltip": "Χώροι",
     "chatViewStartGroupVideoCallTitle": "Έναρξη ομαδικής βιντεοκλήσης;",
     "chatViewStartVideoCallMessage": "Έναρξη βιντεοκλήσης με τα μέλη του δωματίου;",
@@ -2613,18 +1045,14 @@
     "chatViewSyncedJustNow": "Συγχρονίστηκε μόλις τώρα",
     "chatViewTapToSelectHint": "Πάτησε μηνύματα για επιλογή. Χρησιμοποίησε τη γραμμή εργαλείων για ενέργειες.",
     "chatViewTapToViewFullTopic": "Πάτησε για να δεις το πλήρες θέμα",
-    "chatViewTimeSinceNewestTooltip": "Χρόνος από το νεότερο μήνυμα",
     "chatViewTimestampsAlwaysShown": "Οι χρονοσφραγίδες εμφανίζονται πάντα",
     "chatViewTimestampsHiddenUntilTapped": "Οι χρονοσφραγίδες κρύβονται μέχρι να πατηθούν",
     "chatViewTombstoneFallback": "Αυτό το δωμάτιο έχει αντικατασταθεί από νέο δωμάτιο.",
     "chatViewTombstoneTooltip": "Αυτό το δωμάτιο έχει αναβαθμιστεί σε νέα έκδοση",
-    "chatViewTopSendersLabel": "{summary} — πάτησε για μετάβαση στο νεότερο μήνυμα από τον κορυφαίο αποστολέα",
-    "chatViewTopSendersTooltip": "Κορυφαίοι αποστολείς μεταξύ των φορτωμένων μηνυμάτων · πάτησε (ή Ctrl+Shift+Y) για μετάβαση στο νεότερο μήνυμα από τον πιο ενεργό αποστολέα",
     "chatViewTopicCopied": "Το θέμα αντιγράφηκε",
     "chatViewTopicUpdated": "Το θέμα ενημερώθηκε",
     "chatViewTryFewerWords": "Δοκίμασε λιγότερες ή διαφορετικές λέξεις.",
     "chatViewTypeMessageBelowHint": "Πληκτρολόγησε μήνυμα παρακάτω · Ctrl+F για αναζήτηση",
-    "chatViewTypeMessageOrCommandHint": "Πληκτρολόγησε μήνυμα, ή / για εντολές",
     "chatViewTypeMessageTooltip": "Πληκτρολόγησε μήνυμα",
     "chatViewTypingEllipsis": "Πληκτρολογεί…",
     "chatViewTypingIndicator": "{names} πληκτρολογεί",
@@ -2640,8 +1068,6 @@
     "chatViewUnmuteItem": "Κατάργηση σίγασης",
     "chatViewUnpinned": "Ξεκαρφιτσώθηκε",
     "chatViewUnreadCountSuffix": " · {count} μη αναγνωσμένα",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 μη αναγνωσμένο μήνυμα} other{{count} μη αναγνωσμένα μηνύματα}} --",
-    "chatViewUnreadFlagCleared": "Η σήμανση μη αναγνωσμένου καθαρίστηκε",
     "chatViewUnreadMatchesHint": "{unread} από {total} αποτελέσματα είναι μη αναγνωσμένα · πρώτο μη αναγνωσμένο: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Μη αναγνωσμένα μηνύματα παρακάτω",
     "chatViewUnsupportedMessageType": "Μη υποστηριζόμενος τύπος μηνύματος",
@@ -2655,19 +1081,16 @@
     "chatViewViewPinnedMessagesTooltip": "Προβολή καρφιτσωμένων μηνυμάτων (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Προβολή πηγής",
     "chatViewVoiceNotSupported": "Η φωνητική εγγραφή δεν υποστηρίζεται σε αυτή την πλατφόρμα",
-    "cameraNotSupportedOnThisPlatform": "Η κάμερα δεν υποστηρίζεται σε αυτή την πλατφόρμα",
     "cameraCaptureFailed": "Δεν ήταν δυνατό το άνοιγμα της κάμερας",
     "chatViewVoicesCount": "{count, plural, =1{1 φωνητικό} other{{count} φωνητικά}}",
     "chatWallpaperTitle": "Ταπετσαρία συνομιλίας",
     "chatViewTranslateFailedMessage": "Δεν ήταν δυνατή η μετάφραση αυτού του μηνύματος",
     "chatListMarkAllReadPartialFailure": "Σημειώθηκαν ως αναγνωσμένα τοπικά, αλλά {count} δωμάτιο/α δεν μπόρεσαν να ενημερωθούν στον διακομιστή — μπορεί να εμφανιστούν ξανά ως μη αναγνωσμένα",
-    "checkList": "Λίστα ελέγχου",
     "checkingEllipsis": "Έλεγχος…",
     "choosePhoto": "Επιλογή Φωτογραφίας",
     "chooseVideo": "Επιλογή Βίντεο",
     "chooseWallpaperImage": "Επιλογή εικόνας ταπετσαρίας",
     "clear": "Καθαρισμός",
-    "clearArchive": "Καθαρισμός αρχείου",
     "clearDownloadHistory": "Καθαρισμός ιστορικού λήψεων",
     "clearMediaCacheNow": "Καθαρισμός προσωρινής μνήμης πολυμέσων τώρα",
     "clearRecentEmoji": "Καθαρισμός πρόσφατων emoji",
@@ -2680,7 +1103,6 @@
     "clearSavedStickersTooltip": "Καθαρισμός αποθηκευμένων αυτοκόλλητων",
     "clearSearch": "Καθαρισμός αναζήτησης",
     "clearedMediaCache": "Καθαρίστηκαν {size} προσωρινά αποθηκευμένων πολυμέσων.",
-    "clientWellKnownInformation": "Πληροφορίες Client-Well-Known:",
     "colorAmber": "Κεχριμπαρί",
     "colorBlue": "Μπλε",
     "colorCyan": "Κυανό",
@@ -2691,90 +1113,27 @@
     "colorPurple": "Μοβ",
     "colorRed": "Κόκκινο",
     "colorTeal": "Γαλαζοπράσινο",
-    "commandHint_create": "Δημιουργία κενής ομαδικής συνομιλίας\nΧρησιμοποίησε --no-encryption για απενεργοποίηση της κρυπτογράφησης",
-    "commandHint_discardsession": "Απόρριψη συνεδρίας",
-    "commandHint_dm": "Έναρξη άμεσης συνομιλίας\nΧρησιμοποίησε --no-encryption για απενεργοποίηση της κρυπτογράφησης",
-    "commandHint_html": "Αποστολή κειμένου με μορφοποίηση HTML",
-    "commandHint_ignore": "Αγνόηση του δεδομένου matrix ID",
-    "commandHint_join": "Συμμετοχή στο δεδομένο δωμάτιο",
-    "commandHint_kick": "Αφαίρεση του δεδομένου χρήστη από αυτό το δωμάτιο",
     "commandHint_leave": "Έξοδος από αυτό το δωμάτιο",
-    "commandHint_logout": "Αποσύνδεση της τρέχουσας συσκευής σου",
-    "commandHint_logoutall": "Αποσύνδεση όλων των ενεργών συσκευών",
-    "commandHint_markasdm": "Σήμανση ως δωμάτιο άμεσων μηνυμάτων για το δεδομένο Matrix ID",
-    "commandHint_markasgroup": "Σήμανση ως ομάδα",
-    "commandHint_me": "Περιέγραψε τον εαυτό σου",
-    "commandHint_myroomavatar": "Ορισμός της εικόνας σου για αυτό το δωμάτιο (μέσω mxc-uri)",
-    "commandHint_myroomnick": "Ορισμός του εμφανιζόμενου ονόματός σου για αυτό το δωμάτιο",
-    "commandHint_op": "Ορισμός του επιπέδου ισχύος του δεδομένου χρήστη (προεπιλογή: 50)",
-    "commandHint_plain": "Αποστολή κειμένου χωρίς μορφοποίηση",
-    "commandHint_react": "Αποστολή απάντησης ως αντίδραση",
-    "commandHint_send": "Αποστολή κειμένου",
-    "commandHint_sendraw": "Αποστολή ακατέργαστου json",
-    "commandHint_unban": "Άρση αποκλεισμού του δεδομένου χρήστη από αυτό το δωμάτιο",
-    "commandHint_unignore": "Κατάργηση αγνόησης του δεδομένου matrix ID",
-    "commandInvalid": "Μη έγκυρη εντολή",
-    "commandMissing": "Το {command} δεν είναι εντολή.",
     "compactModeLabel": "Συμπαγής λειτουργία",
-    "compareEmojiMatch": "Παρακαλούμε σύγκρινε τα emoji",
-    "compareNumbersMatch": "Παρακαλούμε σύγκρινε τους αριθμούς",
-    "completedKeyVerification": "{sender} ολοκλήρωσε την επαλήθευση κλειδιού",
     "compress": "Συμπίεση",
-    "configureChat": "Ρύθμιση συνομιλίας",
-    "confirmEventUnpin": "Είσαι σίγουρος/η ότι θες να ξεκαρφιτσώσεις μόνιμα το συμβάν;",
-    "contactHasBeenInvitedToTheGroup": "Η επαφή προσκλήθηκε στην ομάδα",
-    "contactServerAdmin": "Επικοινωνία με διαχειριστή διακομιστή",
-    "contactServerSecurity": "Επικοινωνία με την ασφάλεια του διακομιστή",
-    "contentHasBeenReported": "Το περιεχόμενο αναφέρθηκε στους διαχειριστές του διακομιστή",
-    "contentNotificationSettings": "Ρυθμίσεις ειδοποιήσεων περιεχομένου",
     "continueText": "Συνέχεια",
-    "copiedToClipboard": "Αντιγράφηκε στο πρόχειρο",
     "copy": "Αντιγραφή",
-    "copyToClipboard": "Αντιγραφή στο πρόχειρο",
-    "couldNotBeSent": "Δεν ήταν δυνατή η αποστολή",
-    "couldNotDecryptMessage": "Δεν ήταν δυνατή η αποκρυπτογράφηση του μηνύματος: {error}",
     "couldNotPrepareStoryRoom": "Δεν ήταν δυνατή η προετοιμασία του δωματίου ιστορίας σου",
     "couldNotReadSelectedFile": "Δεν ήταν δυνατή η ανάγνωση του επιλεγμένου αρχείου",
-    "countChats": "{chats} συνομιλίες",
-    "countFiles": "{count} αρχεία",
-    "countInvited": "{count} προσκλήθηκαν",
     "countParticipants": "{count, plural, =1{1 συμμετέχων} other{{count} συμμετέχοντες}}",
     "countReplies": "{count, plural, =1{Μία απάντηση} other{{count} απαντήσεις}}",
-    "countUnverifiedDevices": "{count} μη επαληθευμένες συσκευές στη συνομιλία.",
     "countVotes": "{count, plural, =1{Μία ψήφος} other{{count} ψήφοι}}",
     "create": "Δημιουργία",
-    "createGroup": "Δημιουργία ομάδας",
-    "createGroupAndInviteUsers": "Δημιούργησε μια ομάδα και πρόσκαλε χρήστες",
-    "createNewAccount": "Δημιουργία νέου λογαριασμού",
-    "createNewAddress": "Δημιουργία νέας διεύθυνσης",
-    "createNewChat": "Δημιουργία νέας συνομιλίας",
     "createNewRoomInSpaceTooltip": "Δημιουργία νέου δωματίου σε αυτόν τον χώρο",
     "createNewSpace": "Νέος χώρος",
-    "createNewTag": "Δημιουργία νέας ετικέτας",
-    "createSticker": "Δημιουργία αυτοκόλλητου ή emoji",
     "createSubSpaceTooltip": "Δημιουργία υπο-χώρου",
-    "createdTheChat": "💬 {username} δημιούργησε τη συνομιλία",
     "crop": "Περικοπή",
-    "crossVerifiedDevices": "Διασταυρούμενα επαληθευμένες συσκευές",
-    "crossVerifiedDevicesIfEnabled": "Διασταυρούμενα επαληθευμένες συσκευές αν είναι ενεργοποιημένο",
-    "currentlyActive": "Ενεργός/ή τώρα",
     "custom": "Προσαρμοσμένο",
-    "customEmojisAndStickers": "Προσαρμοσμένα emoji και αυτοκόλλητα",
-    "customEmojisAndStickersBody": "Πρόσθεσε ή μοιράσου προσαρμοσμένα emoji ή αυτοκόλλητα που μπορούν να χρησιμοποιηθούν σε οποιαδήποτε συνομιλία.",
     "customImageSet": "Προσαρμοσμένο σύνολο εικόνων",
-    "customReaction": "Προσαρμοσμένη αντίδραση",
     "darkModeUsesLessLightExplanation": "Η σκούρα λειτουργία χρησιμοποιεί λιγότερο φως και εξοικονομεί μπαταρία.",
     "darkTheme": "Σκούρο",
-    "databaseMigrationBody": "Παρακαλούμε περίμενε. Αυτό μπορεί να πάρει λίγο χρόνο.",
-    "databaseMigrationTitle": "Η βάση δεδομένων βελτιστοποιείται",
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "deactivateAccountWarning": "Αυτό θα απενεργοποιήσει τον λογαριασμό χρήστη σου. Αυτό δεν μπορεί να αναιρεθεί! Είσαι σίγουρος/η;",
     "decline": "Απόρριψη",
-    "declineInvitation": "Απόρριψη πρόσκλησης",
     "decryptedAttachmentsOnThisDevice": "{size} αποκρυπτογραφημένων συνημμένων σε αυτή τη συσκευή",
-    "defaultPermissionLevel": "Προεπιλεγμένο επίπεδο δικαιωμάτων για νέους χρήστες",
-    "dehydrate": "Εξαγωγή συνεδρίας και διαγραφή συσκευής",
-    "dehydrateWarning": "Αυτή η ενέργεια δεν μπορεί να αναιρεθεί. Βεβαιώσου ότι αποθηκεύεις με ασφάλεια το αρχείο αντιγράφου ασφαλείας.",
     "delete": "Διαγραφή",
     "deleteAccount": "Διαγραφή λογαριασμού",
     "deleteFromPack": "Διαγραφή από το πακέτο",
@@ -2782,11 +1141,9 @@
     "deletePackMessage": "Αυτό αφαιρεί το \"{name}\" και τα αυτοκόλλητά του από αυτή τη συσκευή.",
     "deletePackTitle": "Διαγραφή πακέτου;",
     "deletePackTooltip": "Διαγραφή πακέτου",
-    "deletePushRuleCanNotBeUndone": "Αν διαγράψεις αυτή τη ρύθμιση ειδοποίησης, αυτό δεν μπορεί να αναιρεθεί.",
     "deleteThisEmojiMessage": "Αυτό το αφαιρεί από το πακέτο για όλους στο δωμάτιο. Δεν θα ξαναεμφανιστεί σε μελλοντικούς συγχρονισμούς.",
     "deleteThisEmojiTitle": "Διαγραφή αυτού του emoji;",
     "desktopSettings": "Ρυθμίσεις Επιτραπέζιου Υπολογιστή",
-    "deviceIdentityKey": "Κλειδί ταυτότητας συσκευής",
     "devices": "Συσκευές",
     "devicesAcceptVerificationLabel": "Αποδοχή επαλήθευσης",
     "devicesAccessTokenCopiedMessage": "Το token πρόσβασης αντιγράφηκε",
@@ -2931,62 +1288,30 @@
     "devicesWhyVerifyExplanation": "Η επαλήθευση συσκευών αποδεικνύει ότι ανήκουν σε εσένα. Οι επαληθευμένες συσκευές μπορούν να αποκρυπτογραφήσουν τα κρυπτογραφημένα μηνύματά σου· οι μη επαληθευμένες μπορεί να είναι επιτιθέμενος.",
     "devicesWhyVerifyTitle": "Γιατί να επαληθεύσω;",
     "devicesYourAccessTokenTitle": "Το token πρόσβασής σου",
-    "directChats": "Άμεσες Συνομιλίες",
     "disableAppLock": "Απενεργοποίηση κλειδώματος εφαρμογής",
-    "disableAppLockAreYouSure": "Είσαι σίγουρος/η ότι θες να απενεργοποιήσεις το κλείδωμα εφαρμογής;",
-    "disableBiometrics": "Απενεργοποίηση βιομετρικής ταυτοποίησης",
-    "disableEncryptionWarning": "Για λόγους ασφαλείας δεν μπορείς να απενεργοποιήσεις την κρυπτογράφηση σε μια συνομιλία, όπου έχει ήδη ενεργοποιηθεί.",
-    "discardEdits": "Έχεις μη αποθηκευμένες αλλαγές. Απόρριψη των επεξεργασιών σου;",
     "discardEditsAndSendOriginal": "Απόρριψη επεξεργασιών & αποστολή πρωτότυπου",
     "discover": "Ανακάλυψη",
-    "displayNavigationRail": "Εμφάνιση ράγας πλοήγησης σε κινητό",
-    "displaynameHasBeenChanged": "Το εμφανιζόμενο όνομα άλλαξε",
-    "doNotShowAgain": "Να μην εμφανιστεί ξανά",
-    "doesNotSeemToBeAValidHomeserver": "Δεν φαίνεται να είναι συμβατός διακομιστής. Λάθος URL;",
     "done": "Ολοκληρώθηκε",
-    "downloadFile": "Λήψη αρχείου",
     "downloadHistoryEmptyExplanation": "Τα αρχεία που αποθηκεύεις από συνομιλίες (εικόνες, βίντεο, έγγραφα) εμφανίζονται εδώ ώστε να μπορείς να τα βρεις και να τα ξανανοίξεις αργότερα.",
     "downloadingUsesYourDataConnection": "Η λήψη χρησιμοποιεί τη σύνδεση δεδομένων σου.",
     "downloads": "Λήψεις",
     "draw": "Σχέδιο",
     "edit": "Επεξεργασία",
-    "editBlockedServers": "Επεξεργασία αποκλεισμένων διακομιστών",
-    "editBundlesForAccount": "Επεξεργασία πακέτων για αυτόν τον λογαριασμό",
-    "editDisplayname": "Επεξεργασία εμφανιζόμενου ονόματος",
     "editImage": "Επεξεργασία εικόνας",
-    "editRoomAliases": "Επεξεργασία ψευδωνύμων δωματίου",
-    "editRoomAvatar": "Επεξεργασία άβαταρ δωματίου",
     "edited": "(επεξεργασμένο)",
     "emojiDeletedFromPack": "Το emoji διαγράφηκε από το πακέτο",
     "emojis": "Emoji",
-    "emoteExists": "Το emote υπάρχει ήδη!",
-    "emoteInvalid": "Μη έγκυρος κωδικός emote!",
-    "emoteKeyboardNoRecents": "Τα πρόσφατα χρησιμοποιημένα emotes θα εμφανιστούν εδώ...",
-    "emoteShortcode": "Κωδικός emote",
-    "emptyChat": "Κενή συνομιλία",
-    "enableBiometrics": "Ενεργοποίηση βιομετρικής ταυτοποίησης",
-    "enableEmotesGlobally": "Ενεργοποίηση πακέτου emote παγκοσμίως",
     "enableEncryption": "Ενεργοποίηση κρυπτογράφησης",
-    "enableEncryptionWarning": "Δεν θα μπορείς πια να απενεργοποιήσεις την κρυπτογράφηση. Είσαι σίγουρος/η;",
     "enableStoriesInSettingsToPost": "Ενεργοποίησε τις Ιστορίες στις Ρυθμίσεις για να δημοσιεύσεις μία.",
-    "encryptThisChat": "Κρυπτογράφηση αυτής της συνομιλίας",
     "encrypted": "Κρυπτογραφημένο",
     "encryptedMessage": "Κρυπτογραφημένο μήνυμα",
     "encrypting": "Κρυπτογράφηση",
     "encryption": "Κρυπτογράφηση",
-    "encryptionNotEnabled": "Η κρυπτογράφηση δεν είναι ενεργοποιημένη",
-    "endPoll": "Λήξη ψηφοφορίας",
-    "endedTheCall": "{senderName} τερμάτισε την κλήση",
-    "enterAnEmailAddress": "Πληκτρολόγησε μια διεύθυνση email",
-    "enterNewChat": "Είσοδος σε νέα συνομιλία",
-    "eraser": "Γόμα",
-    "errorObtainingLocation": "Σφάλμα λήψης τοποθεσίας: {error}",
     "errorWithMessage": "Σφάλμα: {error}",
     "excludeAll": "Εξαίρεση όλων",
     "excludeBridgedAccountTooltip": "Εξαίρεση γεφυρωμένου λογαριασμού",
     "excludeBridgedAccountsMessage": "{count, plural, =1{Αφαίρεση 1 γεφυρωμένου/bot λογαριασμού από τη λίστα θεατών της ιστορίας σου; Αυτό ανακαλεί την πρόσβασή του αμέσως.} other{Αφαίρεση {count} γεφυρωμένων/bot λογαριασμών από τη λίστα θεατών της ιστορίας σου; Αυτό ανακαλεί την πρόσβασή τους αμέσως.}}",
     "excludeBridgedAccountsTitle": "Εξαίρεση γεφυρωμένων λογαριασμών",
-    "experimentalVideoCalls": "Πειραματικές βιντεοκλήσεις",
     "exportFailedMessage": "Η εξαγωγή απέτυχε: {error}",
     "exportThemeToFile": "Εξαγωγή θέματος σε αρχείο",
     "failedToAddViewer": "Αποτυχία προσθήκης θεατή",
@@ -2998,9 +1323,6 @@
     "failedToPostStory": "Αποτυχία δημοσίευσης ιστορίας",
     "failedToRemoveViewer": "Αποτυχία αφαίρεσης θεατή",
     "failedToSetWallpaper": "Αποτυχία ορισμού ταπετσαρίας: {error}",
-    "federationBaseUrl": "Βασικό URL Ομοσπονδίας",
-    "fileHasBeenSavedAt": "Το αρχείο αποθηκεύτηκε στο {path}",
-    "fileIsTooBigForServer": "Δεν είναι δυνατή η αποστολή! Ο διακομιστής υποστηρίζει συνημμένα μέχρι {max}.",
     "fileNoLongerExistsAtSavedLocation": "Το αρχείο δεν υπάρχει πια στην αποθηκευμένη τοποθεσία του",
     "files": "Αρχεία",
     "filterBlackAndWhite": "Α&Μ",
@@ -3016,37 +1338,13 @@
     "fontSizeAffectsReadability": "Το μέγεθος γραμματοσειράς επηρεάζει την αναγνωσιμότητα σε μικρότερες οθόνες.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Η προεπισκόπηση μεγέθους γραμματοσειράς δείχνει μηνύματα.",
-    "foregroundServiceRunning": "Αυτή η ειδοποίηση εμφανίζεται όταν εκτελείται η υπηρεσία προσκηνίου.",
-    "formattedMessages": "Μορφοποιημένα μηνύματα",
-    "formattedMessagesDescription": "Εμφάνιση εμπλουτισμένου περιεχομένου μηνυμάτων όπως έντονο κείμενο με χρήση markdown.",
     "forward": "Προώθηση",
-    "forwardCountMessages": "Προώθηση {count, plural, =1{ενός μηνύματος} other{{count} μηνυμάτων}};",
-    "fromJoining": "Από τη συμμετοχή",
-    "fromTheInvitation": "Από την πρόσκληση",
     "gallery": "Συλλογή",
-    "generalNotificationSettings": "Γενικές ρυθμίσεις ειδοποιήσεων",
-    "generatingThumbnail": "Δημιουργία μικρογραφίας",
-    "globalChatId": "Καθολικό ID συνομιλίας",
-    "goToSpace": "Μετάβαση στον χώρο: {space}",
     "group": "Ομάδα",
-    "groupCanBeFoundViaSearch": "Η ομάδα μπορεί να βρεθεί μέσω αναζήτησης",
-    "groupIsPublic": "Η ομάδα είναι δημόσια",
-    "groupName": "Όνομα ομάδας",
-    "groupWith": "Ομάδα με {displayname}",
     "groups": "Ομάδες",
-    "guestsAreForbidden": "Οι επισκέπτες απαγορεύονται",
-    "guestsCanJoin": "Οι επισκέπτες μπορούν να συμμετάσχουν",
-    "hasKnocked": "🚪 {user} χτύπησε",
-    "hasWithdrawnTheInvitationFor": "{username} απέσυρε την πρόσκληση για {targetName}",
     "help": "Βοήθεια",
-    "hideInvalidOrUnknownMessageFormats": "Απόκρυψη μη έγκυρων ή άγνωστων μορφών μηνυμάτων",
-    "hideRedactedMessages": "Απόκρυψη λογοκριμένων μηνυμάτων",
-    "hideRedactedMessagesBody": "Αν κάποιος λογοκρίνει ένα μήνυμα, αυτό το μήνυμα δεν θα είναι πια ορατό στη συνομιλία.",
-    "hideRoomsInSpaces": "Απόκρυψη δωματίων που βρίσκονται σε χώρο",
     "highlightColorTooltip": "Χρώμα επισήμανσης",
     "hydrate": "Επαναφορά από αρχείο αντιγράφου ασφαλείας",
-    "iHaveClickedOnLink": "Έχω πατήσει τον σύνδεσμο",
-    "identityServer": "Διακομιστής Ταυτότητας:",
     "imagePreviewCopyUrl": "Αντιγραφή URL",
     "imagePreviewFailedToLoad": "Αποτυχία φόρτωσης εικόνας",
     "imagePreviewFailedToSave": "Αποτυχία αποθήκευσης εικόνας: {error}",
@@ -3069,62 +1367,28 @@
     "importedPackCount": "Εισαγόμενο πακέτο ({count})",
     "importedStickersIntoPack": "Εισήχθησαν {count} αυτοκόλλητα στο \"{packName}\"",
     "importingStickerPackEllipsis": "Εισαγωγή πακέτου αυτοκόλλητων...",
-    "incomingMessages": "Εισερχόμενα μηνύματα",
-    "incorrectPassphraseOrKey": "Λανθασμένη φράση πρόσβασης ή κλειδί ανάκτησης",
-    "initAppError": "Παρουσιάστηκε σφάλμα κατά την αρχικοποίηση της εφαρμογής",
-    "interactiveVerification": "Διαδραστική επαλήθευση",
-    "interactiveVerificationDescription": "Αν βρίσκεστε ο ένας δίπλα στον άλλο ή επικοινωνείτε μέσω ασφαλούς καναλιού, μπορείτε να επαληθεύσετε όλες τις συσκευές ταυτόχρονα συγκρίνοντας έναν αριθμό ασφαλείας ή emoji.",
-    "invalidInput": "Μη έγκυρη είσοδος!",
-    "invalidServerName": "Μη έγκυρο όνομα διακομιστή",
-    "invalidUrl": "Μη έγκυρο url",
     "invite": "Πρόσκληση",
-    "inviteContact": "Πρόσκληση επαφής",
-    "inviteContactToGroup": "Πρόσκληση επαφής στο {groupName}",
-    "inviteGroupChat": "📨 Πρόσκληση ομαδικής συνομιλίας",
-    "inviteOtherUsers": "Πρόσκληση άλλων χρηστών σε αυτή τη συνομιλία",
-    "inviteText": "{username} σε προσκάλεσε στο BareChat.\n1. Επισκέψου το barechat.im και εγκατέστησε την εφαρμογή \n2. Εγγράψου ή συνδέσου \n3. Άνοιξε τον σύνδεσμο πρόσκλησης: \n {link}",
     "invited": "Προσκλήθηκε",
-    "invitedUser": "📩 {username} προσκάλεσε τον/την {targetName}",
-    "invitedUsersOnly": "Μόνο προσκεκλημένοι χρήστες",
-    "isReadyForKeyVerification": "{sender} είναι έτοιμος/η για επαλήθευση κλειδιού",
-    "isTyping": "πληκτρολογεί…",
-    "italicText": "Πλάγιο κείμενο",
     "join": "Συμμετοχή",
     "joinAllTooltip": "Συμμετοχή σε όλα",
     "joinFailedMessage": "Η συμμετοχή απέτυχε: {error} — αυτό το δωμάτιο μπορεί να είναι περιορισμένο σε μέλη του χώρου.",
     "joinRoom": "Συμμετοχή σε δωμάτιο",
-    "joinSpace": "Συμμετοχή σε χώρο",
     "joinToChat": "Συμμετοχή στη συνομιλία",
     "joined": "Έγινε συμμετοχή",
     "joinedSomeRoomsFailedMessage": "Έγινε συμμετοχή σε {joined} από {total} δωμάτια — μερικά απέτυχαν",
-    "joinedTheChat": "👋 {username} συμμετείχε στη συνομιλία",
     "joiningRoomsProgress": "Συμμετοχή σε {count} δωμάτια...",
     "jump": "Μετάβαση",
-    "jumpToLastReadMessage": "Μετάβαση στο τελευταίο αναγνωσμένο μήνυμα",
-    "kickFromChat": "Αποβολή από τη συνομιλία",
-    "kickUserDescription": "Ο χρήστης αποβάλλεται από τη συνομιλία αλλά δεν αποκλείεται. Σε δημόσιες συνομιλίες, ο χρήστης μπορεί να ξανασυμμετάσχει οποιαδήποτε στιγμή.",
     "kicked": "👞 {username} απέβαλε τον/την {targetName}",
-    "kickedAndBanned": "🙅 {username} απέβαλε και απέκλεισε τον/την {targetName}",
     "knock": "Χτύπημα",
     "knocking": "Χτύπημα",
-    "knownSince": "Γνωστός/ή από: {date}",
-    "lastActiveAgo": "Τελευταία ενεργός/ή: {localizedTimeShort}",
-    "learnMore": "Μάθε περισσότερα",
     "leave": "Έξοδος",
-    "leaveEmptyToClearStatus": "Άφησέ το κενό για να καθαρίσεις την κατάστασή σου.",
-    "leftTheChat": "Αποχώρησε από τη συνομιλία",
     "lessMotionInUI": "Λιγότερη κίνηση στο περιβάλλον εφαρμογής",
     "lightTheme": "Ανοιχτόχρωμο",
     "link": "Σύνδεσμος",
-    "loadCountMoreParticipants": "Φόρτωση {count} ακόμα συμμετεχόντων",
     "loadImagesAutomaticallyTooltip": "Αυτόματη φόρτωση εικόνων",
     "loadMore": "Φόρτωση περισσότερων…",
     "loadThemeFromJsonTooltip": "Φόρτωση θέματος από αρχείο .json",
     "loadingMessages": "Φόρτωση μηνυμάτων...",
-    "loadingPleaseWait": "Φόρτωση… Παρακαλούμε περίμενε.",
-    "locationDisabledNotice": "Οι υπηρεσίες τοποθεσίας είναι απενεργοποιημένες. Παρακαλούμε ενεργοποίησέ τες για να μπορείς να μοιραστείς την τοποθεσία σου.",
-    "locationPermissionDeniedNotice": "Η άδεια τοποθεσίας απορρίφθηκε. Παρακαλούμε παραχώρησέ τη για να μπορείς να μοιραστείς την τοποθεσία σου.",
-    "logInTo": "Σύνδεση στο {homeserver}",
     "login": "Σύνδεση",
     "loginAccessTokenLabel": "Token πρόσβασης",
     "loginAdditionalVerificationDescription": "Αυτός ο διακομιστής απαιτεί ένα επιπλέον βήμα ({stage}) για το οποίο το BareChat δεν έχει ενσωματωμένη φόρμα. Ολοκλήρωσέ το στον browser σου, και μετά επίστρεψε και πάτησε Συνέχεια.",
@@ -3133,10 +1397,7 @@
     "loginAlreadyHaveAccount": "Έχεις ήδη λογαριασμό; Σύνδεση",
     "loginAppBarTitle": "Σύνδεση BareChat",
     "loginAppTooltip": "BareChat — μια εφαρμογή συνομιλίας Matrix",
-    "loginAskServerAdmin": "Ξέχασες τον κωδικό πρόσβασής σου; Ρώτησε τον διαχειριστή του διακομιστή σου.",
-    "loginCapsLockWarning": "Έλεγξε ότι το Caps Lock είναι απενεργοποιημένο πριν συνδεθείς.",
     "loginCheckEmailForResetLink": "Έλεγξε το email σου για έναν σύνδεσμο επαναφοράς, και μετά επίστρεψε εδώ.",
-    "loginCheckInboxResetLink": "Αν εγγράφηκες με email, έλεγξε τα εισερχόμενά σου για έναν σύνδεσμο επαναφοράς.",
     "loginCheckInboxVerifyLink": "Έλεγξε τα εισερχόμενά σου και πάτησε τον σύνδεσμο επαλήθευσης, και μετά πάτησε Εγγραφή.",
     "loginChooseASessionFile": "Επίλεξε ένα αρχείο συνεδρίας",
     "loginChooseSessionFile": "Επιλογή αρχείου συνεδρίας",
@@ -3144,7 +1405,6 @@
     "loginCountryExampleHint": "GR",
     "loginCountryLabel": "Χώρα",
     "loginCreateAccountButton": "Δημιουργία λογαριασμού",
-    "loginDataStaysOnHomeserver": "Τα δεδομένα σου παραμένουν στον διακομιστή σου.",
     "loginDeviceIdOptionalLabel": "ID συσκευής (προαιρετικό)",
     "loginDismissErrorTooltip": "Απόρριψη σφάλματος",
     "loginDisplayNameHint": "π.χ. Γιάννης Παπαδόπουλος",
@@ -3167,13 +1427,9 @@
     "loginForgotPasswordTitle": "Ξέχασες τον κωδικό πρόσβασης;",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Διακομιστής",
-    "loginHomeserverHostsAccount": "Ο διακομιστής σου φιλοξενεί τον λογαριασμό σου — είναι ο διακομιστής σου Matrix.",
     "loginImportButton": "Εισαγωγή",
     "loginImportSessionFile": "Εισαγωγή αρχείου συνεδρίας",
-    "loginKeepSessionTooltip": "Διατήρησε τη συνεδρία σου σε αυτή τη συσκευή",
     "loginMatrixIdHint": "@χρήστης:διακομιστής",
-    "loginMatrixIdTooltip": "Το Matrix ID σου, όπως @alice:server",
-    "loginNewToMatrix": "Νέος/α στο Matrix; Εγγράψου πρώτα στον διακομιστή σου.",
     "loginNoAccountRegister": "Δεν έχεις λογαριασμό; Εγγραφή",
     "loginNoLocalStoragePath": "Δεν υπάρχει διαθέσιμη διαδρομή τοπικής αποθήκευσης",
     "loginOpenInBrowser": "Άνοιγμα στον browser",
@@ -3183,16 +1439,12 @@
     "loginPasswordResetHelpTooltip": "Βοήθεια επαναφοράς κωδικού πρόσβασης",
     "loginPasswordResetSuccess": "Ο κωδικός πρόσβασης επαναφέρθηκε. Συνδέσου με τον νέο σου κωδικό.",
     "loginPasswordSentTooltip": "Ο κωδικός πρόσβασής σου στέλνεται μόνο στον διακομιστή σου",
-    "loginPasswordStaysDevice": "Ο κωδικός πρόσβασής σου παραμένει σε αυτή τη συσκευή — χρησιμοποίησε έναν διαχειριστή κωδικών για ευκολία.",
     "loginPasswordsDontMatch": "Οι κωδικοί πρόσβασης δεν ταιριάζουν",
     "loginPhoneNumberLabel": "Αριθμός τηλεφώνου",
     "loginPhoneSignupLabel": "Εγγραφή με αριθμό τηλεφώνου αντί για όνομα χρήστη",
-    "loginPressEnterToSignIn": "Πάτησε Enter για να συνδεθείς.",
     "loginRegisterUnsupportedStage": "Αυτός ο διακομιστής χρειάζεται περισσότερες πληροφορίες για εγγραφή απ' όσες υποστηρίζει ακόμα το BareChat.",
-    "loginRegistrationMayBeDisabled": "Η εγγραφή μπορεί να είναι απενεργοποιημένη σε μερικούς διακομιστές.",
     "loginRegistrationTokenLabel": "Token εγγραφής (αν ο διακομιστής σου το απαιτεί)",
     "loginRegistrationTokenRequired": "Αυτός ο διακομιστής απαιτεί token εγγραφής — εισήγαγε ένα παραπάνω και δοκίμασε ξανά.",
-    "loginRememberLastServer": "Θυμόμαστε τον τελευταίο διακομιστή που χρησιμοποίησες",
     "loginRequestSmsCodeAboveRetry": "Ζήτησε τον κωδικό επαλήθευσης SMS παραπάνω και δοκίμασε ξανά.",
     "loginRequestSmsCodeFirst": "Ζήτησε και εισήγαγε πρώτα τον κωδικό επαλήθευσης SMS",
     "loginResendCode": "Επαναποστολή κωδικού",
@@ -3200,13 +1452,10 @@
     "loginRestoreSessionTooltip": "Επαναφορά συνεδρίας που έχει εξαχθεί από άλλη συσκευή",
     "loginSendResetEmail": "Αποστολή email επαναφοράς",
     "loginSendVerificationCode": "Αποστολή κωδικού επαλήθευσης",
-    "loginServerAddressHint": "Η διεύθυνση διακομιστή είναι συνήθως ο τομέας, όπως matrix.org.",
     "loginServerAddressTooltip": "Η διεύθυνση του διακομιστή σου Matrix",
     "loginServerErrorHint": "Έλεγξε ξανά τη διεύθυνση διακομιστή και τον κωδικό πρόσβασής σου. Τα προβλήματα σύνδεσης είναι συνήθως προσωρινά.",
-    "loginServerLabel": "Διακομιστής",
     "loginServerNeedsScheme": "Αυτό μοιάζει με ακατέργαστη διεύθυνση, όχι με όνομα διακομιστή. Πρόσθεσε http:// ή https:// για να δηλώσεις ποιο εννοείς — το BareChat δεν θα μαντέψει, αφού μια λανθασμένη εικασία θα μπορούσε να σημαίνει σιωπηρή ανασφαλή σύνδεση.",
     "loginSessionTokenAvailableHint": "Μπορείς επίσης να συνδεθείς με token συνεδρίας αν ο διακομιστής σου το υποστηρίζει.",
-    "loginSessionTokenStored": "Η σύνδεση αποθηκεύει ένα token συνεδρίας σε αυτή τη συσκευή.",
     "loginSetNewPassword": "Ορισμός νέου κωδικού πρόσβασης",
     "loginSignInAccountTooltip": "Σύνδεση στον λογαριασμό σου",
     "loginSignInToBareChat": "Σύνδεση στο BareChat",
@@ -3214,13 +1463,8 @@
     "loginSignInWithSsoHost": "Σύνδεση με SSO ({host})",
     "loginSignInWithSsoTooltip": "Σύνδεση με SSO",
     "loginSsoOpensInBrowser": "Το SSO ανοίγει στον browser σου για ταυτοποίηση.",
-    "loginStaySignedIn": "Παραμονή συνδεδεμένος/η",
-    "loginStaySignedInKeepsSession": "Η παραμονή συνδεδεμένος/η διατηρεί τη συνεδρία σου ώστε να μην χρειάζεται να επανασυνδεθείς.",
-    "loginTagline": "Λειτουργεί με οποιονδήποτε λογαριασμό Matrix, με ασφαλή σύνδεση.",
-    "loginTapServerToFill": "Πάτησε έναν διακομιστή για να τον συμπληρώσεις.",
     "loginUserIdLabel": "ID χρήστη",
     "loginUsernameFieldLabel": "Όνομα χρήστη",
-    "loginUsernameIsMatrixId": "Το όνομα χρήστη σου είναι το Matrix ID σου.",
     "loginUsernameNoSpaces": "Το όνομα χρήστη δεν μπορεί να περιέχει κενά",
     "loginVerificationCodeLabel": "Κωδικός επαλήθευσης",
     "loginVerificationNotCompleted": "Η επαλήθευση δεν ολοκληρώθηκε.",
@@ -3228,22 +1472,15 @@
     "loginVerifyEmailAboveRetry": "Εισήγαγε και επαλήθευσε το email σου παραπάνω, και μετά δοκίμασε ξανά.",
     "loginVerifyEmailButton": "Επαλήθευση email",
     "loginVerifyingServer": "Επαλήθευση διακομιστή…",
-    "loginWelcomeTooltip": "Καλώς ήρθες στο BareChat",
-    "loginWithMatrixId": "Σύνδεση με Matrix-ID",
     "logout": "Αποσύνδεση",
     "logs": "Καταγραφές",
     "longPressSavedToRemove": "Κράτησε πατημένο ένα αποθηκευμένο αυτοκόλλητο για να το αφαιρέσεις",
-    "longPressToRecordVoiceMessage": "Κράτησε πατημένο για εγγραφή φωνητικού μηνύματος.",
     "makeAdmin": "Ορισμός ως διαχειριστή",
-    "makeAdminDescription": "Αφού ορίσεις αυτόν τον χρήστη ως διαχειριστή, μπορεί να μην μπορείς να το αναιρέσεις, καθώς θα έχει τα ίδια δικαιώματα με εσένα.",
     "makeModerator": "Ορισμός ως συντονιστή",
-    "manageAccount": "Διαχείριση λογαριασμού",
     "manageImportedPacksTooltip": "Διαχείριση εισαγόμενων πακέτων",
     "manageStickerPacksTitle": "Διαχείριση πακέτων αυτοκόλλητων",
     "markAsRead": "Σήμανση ως αναγνωσμένο",
     "markAsSuggestedTooltip": "Σήμανση ως προτεινόμενο",
-    "markAsUnread": "Σήμανση ως μη αναγνωσμένο",
-    "matrixId": "Matrix ID",
     "mediaAndDisplay": "Πολυμέσα & Οθόνη",
     "mediaCache": "Προσωρινή μνήμη πολυμέσων",
     "mediaCacheKeptUnder400MB": "Διατηρείται κάτω από 400 MB αυτόματα — τα λιγότερο πρόσφατα ανοιγμένα συνημμένα αφαιρούνται πρώτα.",
@@ -3306,147 +1543,56 @@
     "memberListUserIdCopied": "Το ID χρήστη αντιγράφηκε",
     "memberListVerifyDevices": "Επαλήθευση συσκευών",
     "mention": "Αναφορά",
-    "messageCanOnlyBeReadByUser": "Το μήνυμά σου είναι κρυπτογραφημένο από άκρο σε άκρο και μπορεί να διαβαστεί μόνο από αυτόν τον χρήστη:",
-    "messageCanOnlyBeReadByUsers": "Το μήνυμά σου είναι κρυπτογραφημένο από άκρο σε άκρο και μπορεί να διαβαστεί μόνο από αυτούς τους χρήστες:",
     "messageFontSize": "Μέγεθος γραμματοσειράς μηνύματος",
     "messageFontSizeInPixelsTooltip": "Μέγεθος γραμματοσειράς μηνύματος σε pixel",
     "messageInfo": "Πληροφορίες Μηνύματος",
-    "messageNotDecryptable": "Το μήνυμα δεν αποκρυπτογραφείται",
     "messagePreviewLines": "Γραμμές προεπισκόπησης μηνύματος",
     "messages": "Μηνύματα",
-    "messagesStyle": "Μηνύματα:",
     "mirror": "Καθρέφτισμα",
     "moderator": "Συντονιστής",
-    "moderatorLevel": "{level} - Συντονιστής",
     "more": "Περισσότερα",
-    "moreEvents": "Περισσότερα συμβάντα",
     "mute": "Σίγαση",
-    "muteChat": "Σίγαση συνομιλίας",
     "name": "Όνομα",
     "nameThisStickerPack": "Ονόμασε αυτό το πακέτο αυτοκόλλητων",
-    "newChat": "Νέα συνομιλία",
-    "newChatRequest": "📩 Νέο αίτημα συνομιλίας",
-    "newMessageInFluffyChat": "💬 Νέο μήνυμα στο BareChat",
-    "newPassphrase": "Νέα φράση πρόσβασης",
-    "newPassphraseDescription": "Το BareChat χρησιμοποιεί κρυπτογράφηση από άκρο σε άκρο. Για να μην χάσεις τα μηνύματά σου, παρακαλούμε επίλεξε μια ισχυρή φράση πρόσβασης για να ασφαλίσεις την κρυπτογραφική σου ταυτότητα και το αντίγραφο ασφαλείας των κρυπτογραφημένων μηνυμάτων σου.",
     "newPassword": "Νέος κωδικός πρόσβασης",
-    "newSpaceDescription": "Οι χώροι σου επιτρέπουν να ενοποιείς τις συνομιλίες σου και να χτίζεις ιδιωτικές ή δημόσιες κοινότητες.",
-    "newStickerPack": "Νέο πακέτο αυτοκόλλητων",
     "newStory": "Νέα ιστορία",
-    "newVerificationRequest": "Νέο αίτημα επαλήθευσης!",
     "next": "Επόμενο",
     "no": "Όχι",
     "noAppAvailableToOpenFile": "Δεν υπάρχει διαθέσιμη εφαρμογή για το άνοιγμα αυτού του αρχείου",
-    "noBackupWarning": "Προσοχή! Χωρίς την ενεργοποίηση του αντιγράφου ασφαλείας συνομιλίας, θα χάσεις την πρόσβαση στα κρυπτογραφημένα μηνύματά σου. Συνιστάται ιδιαίτερα να ενεργοποιήσεις πρώτα το αντίγραφο ασφαλείας συνομιλίας πριν αποσυνδεθείς.",
-    "noChatDescriptionYet": "Δεν έχει δημιουργηθεί ακόμα περιγραφή συνομιλίας.",
-    "noConnectionToTheServer": "Δεν υπάρχει σύνδεση με τον διακομιστή",
-    "noContactInformationProvided": "Ο διακομιστής δεν παρέχει έγκυρες πληροφορίες επικοινωνίας",
-    "noCurve25519KeyFound": "Δεν βρέθηκε κλειδί curve25519",
-    "noDatabaseEncryption": "Η κρυπτογράφηση βάσης δεδομένων δεν υποστηρίζεται σε αυτή την πλατφόρμα",
-    "noEmotesFound": "Δεν βρέθηκαν emotes. 😕",
-    "noEncryptionForPublicRooms": "Μπορείς να ενεργοποιήσεις την κρυπτογράφηση μόνο αφού το δωμάτιο δεν είναι πια δημόσια προσβάσιμο.",
-    "noGoogleServicesWarning": "Το Firebase Cloud Messaging δεν φαίνεται να είναι διαθέσιμο στη συσκευή σου. Για να λαμβάνεις ακόμα ειδοποιήσεις push, συνιστούμε την εγκατάσταση του ntfy. Με το ntfy ή άλλον πάροχο Unified Push μπορείς να λαμβάνεις ειδοποιήσεις push με ασφάλεια δεδομένων. Μπορείς να κατεβάσεις το ntfy από το PlayStore ή από το F-Droid.",
     "noImportableFilesFound": "Δεν βρέθηκαν εισαγώγιμα αρχεία",
     "noImportedPacksYet": "Δεν υπάρχουν ακόμα εισαγόμενα πακέτα.",
-    "noKeyForThisMessage": "Αυτό μπορεί να συμβεί αν το μήνυμα στάλθηκε πριν συνδεθείς στον λογαριασμό σου σε αυτή τη συσκευή.\n\nΕίναι επίσης πιθανό ο αποστολέας να έχει αποκλείσει τη συσκευή σου ή κάτι να πήγε στραβά με τη σύνδεση στο διαδίκτυο.\n\nΜπορείς να διαβάσεις το μήνυμα σε άλλη συνεδρία; Τότε μπορείς να μεταφέρεις το μήνυμα από εκεί! Πήγαινε στις Ρυθμίσεις > Συσκευές και βεβαιώσου ότι οι συσκευές σου έχουν επαληθεύσει η μία την άλλη. Όταν ανοίξεις το δωμάτιο την επόμενη φορά και και οι δύο συνεδρίες είναι στο προσκήνιο, τα κλειδιά θα μεταδοθούν αυτόματα.\n\nΔεν θέλεις να χάσεις τα κλειδιά κατά την αποσύνδεση ή την αλλαγή συσκευών; Βεβαιώσου ότι έχεις ενεργοποιήσει το αντίγραφο ασφαλείας συνομιλίας στις ρυθμίσεις.",
-    "noKeysTransmitted": "Δεν μεταδόθηκαν κλειδιά. Παρακαλούμε δοκίμασε ξανά.",
-    "noMatrixServer": "Το {server1} δεν είναι διακομιστής matrix, χρήση του {server2} αντ' αυτού;",
     "noMessagesYet": "Δεν υπάρχουν ακόμα μηνύματα",
-    "noMoreResultsFound": "Δεν βρέθηκαν άλλα αποτελέσματα",
-    "noOneCanJoin": "Κανείς δεν μπορεί να συμμετάσχει",
     "noOneCanSeeYourStoryYet": "Κανείς δεν μπορεί να δει την ιστορία σου ακόμα. Πρόσθεσε έναν θεατή παρακάτω.",
-    "noOtherDevicesFound": "Δεν βρέθηκαν άλλες συσκευές",
     "noOtherRoomsAvailableToAdd": "Δεν υπάρχουν άλλα διαθέσιμα δωμάτια για προσθήκη",
-    "noPasswordRecoveryDescription": "Δεν έχεις προσθέσει ακόμα έναν τρόπο για να ανακτήσεις τον κωδικό πρόσβασής σου.",
-    "noPermission": "Καμία άδεια",
     "noProviderSelectedAutoPicked": "Κανένας επιλεγμένος — αυτόματη επιλογή στην επόμενη σύνδεση",
-    "noRoomsFound": "Δεν βρέθηκαν δωμάτια…",
     "noRoomsMatch": "Κανένα δωμάτιο δεν ταιριάζει",
     "noStickerPacksYet": "Δεν υπάρχουν ακόμα πακέτα αυτοκόλλητων",
     "noStickersFound": "Δεν βρέθηκαν αυτοκόλλητα",
     "noStickersYetHint": "Δεν υπάρχουν ακόμα αυτοκόλλητα — εισήγαγε ένα πακέτο αυτοκόλλητων ή χρησιμοποίησε τον επιλογέα emoji.",
     "noUnifiedPushProviderFound": "Δεν βρέθηκε πάροχος UnifiedPush σε αυτή τη συσκευή (π.χ. ntfy, Gotify).",
-    "noUserKeyFound": "Δεν βρέθηκε κλειδί χρήστη",
-    "noUsersFoundWithQuery": "Δυστυχώς δεν βρέθηκε χρήστης με \"{query}\". Παρακαλούμε έλεγξε αν έκανες κάποιο τυπογραφικό λάθος.",
     "noWallpaperUsingBackgroundTint": "Καμία ταπετσαρία — χρήση του χρωματισμού φόντου παραπάνω",
     "notAValidThemeFile": "Δεν είναι έγκυρο αρχείο θέματος BareChat: {message}",
     "notJoined": "Δεν έγινε συμμετοχή",
-    "notSupportedOnThisDevice": "Δεν υποστηρίζεται σε αυτή τη συσκευή",
-    "nothingFound": "Δεν βρέθηκε τίποτα...",
-    "noticeChatBackupDeviceVerification": "Σημείωση: Όταν συνδέεις όλες τις συσκευές σου στο αντίγραφο ασφαλείας συνομιλίας, επαληθεύονται αυτόματα.",
     "notificationRuleCall": "Κλήση",
-    "notificationRuleCallDescription": "Ειδοποιεί τον χρήστη για κλήσεις.",
-    "notificationRuleContainsDisplayName": "Περιέχει Εμφανιζόμενο Όνομα",
-    "notificationRuleContainsDisplayNameDescription": "Ειδοποιεί τον χρήστη όταν ένα μήνυμα περιέχει το εμφανιζόμενο όνομά του.",
-    "notificationRuleContainsUserName": "Περιέχει Όνομα Χρήστη",
-    "notificationRuleContainsUserNameDescription": "Ειδοποιεί τον χρήστη όταν ένα μήνυμα περιέχει το όνομα χρήστη του.",
-    "notificationRuleEncryptedDescription": "Ειδοποιεί τον χρήστη για μηνύματα σε κρυπτογραφημένα δωμάτια.",
-    "notificationRuleEncryptedRoomOneToOne": "Κρυπτογραφημένο Δωμάτιο Ένα-προς-Ένα",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Ειδοποιεί τον χρήστη για μηνύματα σε κρυπτογραφημένα δωμάτια ένα-προς-ένα.",
-    "notificationRuleInviteForMe": "Πρόσκληση για Εμένα",
-    "notificationRuleInviteForMeDescription": "Ειδοποιεί τον χρήστη όταν προσκαλείται σε δωμάτιο.",
-    "notificationRuleIsRoomMention": "Αναφορά Δωματίου",
-    "notificationRuleIsRoomMentionDescription": "Ειδοποιεί τον χρήστη όταν υπάρχει αναφορά δωματίου.",
-    "notificationRuleIsUserMention": "Αναφορά Χρήστη",
-    "notificationRuleIsUserMentionDescription": "Ειδοποιεί τον χρήστη όταν αναφέρεται απευθείας σε μήνυμα.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Ειδοποιεί τον χρήστη για συμβάντα widget Jitsi.",
-    "notificationRuleMaster": "Σίγαση όλων των ειδοποιήσεων",
-    "notificationRuleMasterDescription": "Παρακάμπτει όλους τους άλλους κανόνες και απενεργοποιεί όλες τις ειδοποιήσεις.",
-    "notificationRuleMemberEvent": "Συμβάν Μέλους",
-    "notificationRuleMemberEventDescription": "Καταστέλλει τις ειδοποιήσεις για συμβάντα συμμετοχής.",
-    "notificationRuleMessage": "Μήνυμα",
-    "notificationRuleMessageDescription": "Ειδοποιεί τον χρήστη για γενικά μηνύματα.",
-    "notificationRuleReaction": "Αντίδραση",
-    "notificationRuleReactionDescription": "Καταστέλλει τις ειδοποιήσεις για αντιδράσεις.",
-    "notificationRuleRoomOneToOne": "Δωμάτιο Ένα-προς-Ένα",
-    "notificationRuleRoomOneToOneDescription": "Ειδοποιεί τον χρήστη για μηνύματα σε δωμάτια ένα-προς-ένα.",
-    "notificationRuleRoomServerAcl": "ACL Διακομιστή Δωματίου",
-    "notificationRuleRoomServerAclDescription": "Καταστέλλει τις ειδοποιήσεις για λίστες ελέγχου πρόσβασης διακομιστή δωματίου (ACL).",
-    "notificationRuleRoomnotif": "Ειδοποίηση Δωματίου",
-    "notificationRuleRoomnotifDescription": "Ειδοποιεί τον χρήστη όταν ένα μήνυμα περιέχει '@room'.",
-    "notificationRuleServerAcl": "Καταστολή Συμβάντων Server ACL",
-    "notificationRuleServerAclDescription": "Καταστέλλει τις ειδοποιήσεις για συμβάντα Server ACL.",
-    "notificationRuleSuppressEdits": "Καταστολή Επεξεργασιών",
-    "notificationRuleSuppressEditsDescription": "Καταστέλλει τις ειδοποιήσεις για επεξεργασμένα μηνύματα.",
-    "notificationRuleSuppressNotices": "Καταστολή Αυτοματοποιημένων Μηνυμάτων",
-    "notificationRuleSuppressNoticesDescription": "Καταστέλλει τις ειδοποιήσεις από αυτοματοποιημένους πελάτες όπως bots.",
-    "notificationRuleTombstone": "Ταφόπλακα",
-    "notificationRuleTombstoneDescription": "Ειδοποιεί τον χρήστη για μηνύματα απενεργοποίησης δωματίου.",
     "notificationSound": "Ήχος ειδοποίησης",
     "notificationSoundChime": "Καμπανάκι",
     "notificationSoundDefault": "Προεπιλογή",
     "notificationSoundDescription": "Προεπιλεγμένος ήχος για όλη την εφαρμογή — τα δωμάτια μπορούν να τον παρακάμψουν",
     "notificationSoundSilent": "Σιωπηλό",
     "notifications": "Ειδοποιήσεις",
-    "numUsersTyping": "{count} χρήστες πληκτρολογούν…",
-    "obtainingLocation": "Λήψη τοποθεσίας…",
     "ok": "Εντάξει",
     "oledDarkMode": "Σκούρα λειτουργία OLED",
     "oledDarkModeDescription": "Αληθινό μαύρο φόντο",
     "oledDarkPureBlack": "Σκούρο OLED (καθαρό μαύρο)",
     "oledUsesPureBlackExplanation": "Χρησιμοποιεί καθαρό μαύρο για εξοικονόμηση μπαταρίας σε οθόνες OLED.",
-    "oneClientLoggedOut": "Ένας από τους πελάτες σου αποσυνδέθηκε",
-    "oneOfYourDevicesIsNotVerified": "Μία από τις συσκευές σου δεν είναι επαληθευμένη",
-    "onlineKeyBackupEnabled": "Το Online Αντίγραφο Ασφαλείας Κλειδιού είναι ενεργοποιημένο",
     "onlyModsCanManageSpaceRooms": "Μόνο οι συντονιστές/διαχειριστές χώρου μπορούν να προσθέτουν, αφαιρούν ή προτείνουν δωμάτια εδώ.",
-    "oopsPushError": "Ουπς! Δυστυχώς, παρουσιάστηκε σφάλμα κατά τη ρύθμιση των ειδοποιήσεων push.",
-    "oopsSomethingWentWrong": "Ουπς, κάτι πήγε στραβά…",
     "opacity": "Αδιαφάνεια:",
     "open": "Άνοιγμα",
-    "openAppToReadMessages": "Άνοιξε την εφαρμογή για να διαβάσεις μηνύματα",
-    "openCamera": "Άνοιγμα κάμερας",
     "openFile": "Άνοιγμα αρχείου",
-    "openGallery": "Άνοιγμα συλλογής",
     "openInMaps": "Άνοιγμα στους Χάρτες",
-    "openLinkInBrowser": "Άνοιγμα συνδέσμου στον browser",
     "openThisRoom": "Άνοιγμα αυτού του δωματίου",
     "openThisSubSpace": "Άνοιγμα αυτού του υπο-χώρου",
-    "optionalMessage": "(Προαιρετικό) μήνυμα...",
-    "optionalRedactReason": "(Προαιρετικό) Αιτία λογοκρισίας αυτού του μηνύματος...",
     "or": "Ή",
-    "otherNotificationSettings": "Άλλες ρυθμίσεις ειδοποιήσεων",
-    "otherPartyNotLoggedIn": "Το άλλο μέρος δεν είναι αυτή τη στιγμή συνδεδεμένο και επομένως δεν μπορεί να λάβει μηνύματα!",
     "owner": "Ιδιοκτήτης",
     "packColonName": "Πακέτο: {name}",
     "packImportedSuccessfully": "Το πακέτο εισήχθη επιτυχώς.",
@@ -3456,46 +1602,16 @@
     "packsHave1To20Stickers": "Τα πακέτα έχουν 1-20 αυτοκόλλητα.",
     "packsHaveUpTo20Stickers": "Τα πακέτα έχουν έως 20 αυτοκόλλητα.",
     "participant": "Συμμετέχων",
-    "passphraseLengthRequirement": "Τουλάχιστον 12 χαρακτήρες.",
-    "passphraseNumberRequirement": "Περιέχει έναν αριθμό.",
-    "passphraseOrKey": "φράση πρόσβασης ή κλειδί ανάκτησης",
-    "passphraseSpecialCharactersRequirement": "Περιέχει ειδικούς χαρακτήρες.",
-    "passphraseUpperAndLowerCaseRequirement": "Περιέχει κεφαλαίους και πεζούς χαρακτήρες.",
-    "passphrasesMatch": "Οι φράσεις πρόσβασης ταιριάζουν",
     "password": "Κωδικός πρόσβασης",
-    "passwordForgotten": "Ξεχασμένος κωδικός πρόσβασης",
-    "passwordHasBeenChanged": "Ο κωδικός πρόσβασης άλλαξε",
-    "passwordIsWrong": "Ο κωδικός πρόσβασης που εισήγαγες είναι λάθος",
-    "passwordRecovery": "Ανάκτηση κωδικού πρόσβασης",
-    "passwordRecoverySettings": "Ρυθμίσεις ανάκτησης κωδικού πρόσβασης",
-    "passwordsDoNotMatch": "Οι κωδικοί πρόσβασης δεν ταιριάζουν",
     "pause": "Παύση",
     "personalizeHowBareChatLooks": "Εξατομίκευσε την εμφάνιση του BareChat.",
     "personalizeYourLook": "Εξατομίκευσε την εμφάνισή σου",
     "pickAccentColorExplanation": "Επίλεξε ένα χρώμα τόνου για τις φούσκες συνομιλίας και τις επισημάνσεις.",
     "pin": "Καρφίτσωμα",
-    "pinMessage": "Καρφίτσωμα στο δωμάτιο",
-    "placeCall": "Πραγματοποίηση κλήσης",
     "platformSettingsTooltip": "Ρυθμίσεις πλατφόρμας",
     "play": "Αναπαραγωγή",
     "playMediaAutomaticallyTooltip": "Αυτόματη αναπαραγωγή πολυμέσων",
-    "playSoundOnNotification": "Αναπαραγωγή ήχου σε ειδοποίηση",
-    "pleaseChooseAPasscode": "Παρακαλούμε επίλεξε έναν κωδικό πρόσβασης",
-    "pleaseChooseAStrongPassword": "Παρακαλούμε επίλεξε έναν ισχυρό κωδικό πρόσβασης",
     "pleaseChooseImageForWallpaper": "Παρακαλούμε επίλεξε ένα αρχείο εικόνας για την ταπετσαρία",
-    "pleaseClickOnLink": "Παρακαλούμε πάτησε τον σύνδεσμο στο email και μετά συνέχισε.",
-    "pleaseEnter6Digits": "Παρακαλούμε εισήγαγε 6 ψηφία για να ενεργοποιήσεις το κλείδωμα εφαρμογής.",
-    "pleaseEnterANumber": "Παρακαλούμε εισήγαγε έναν αριθμό μεγαλύτερο από 0",
-    "pleaseEnterYourCurrentPassword": "Παρακαλούμε εισήγαγε τον τρέχοντα κωδικό πρόσβασής σου",
-    "pleaseEnterYourPassword": "Παρακαλούμε εισήγαγε τον κωδικό πρόσβασής σου",
-    "pleaseEnterYourPin": "Παρακαλούμε εισήγαγε το PIN σου",
-    "pleaseEnterYourUsername": "Παρακαλούμε εισήγαγε το όνομα χρήστη σου",
-    "pleaseFillOut": "Παρακαλούμε συμπλήρωσε",
-    "pleaseFollowInstructionsOnWeb": "Παρακαλούμε ακολούθησε τις οδηγίες στον ιστότοπο και πάτησε επόμενο.",
-    "pleaseWaitUntilInvited": "Παρακαλούμε περίμενε τώρα, μέχρι κάποιος από το δωμάτιο να σε προσκαλέσει.",
-    "pollHasBeenEnded": "Η ψηφοφορία έληξε",
-    "pollQuestion": "Ερώτηση ψηφοφορίας",
-    "possibleByYou": "Αυτή η έκδοση ήταν δυνατή μόνο χάρη στην υποστήριξή σου. Το BareChat παραμένει ελεύθερο, ανοιχτού κώδικα και εξ ολοκλήρου καθοδηγούμενο από την κοινότητα.",
     "postAction": "Δημοσίευση",
     "powerLevel": "Επίπεδο ισχύος",
     "previewImagesLoadFaster": "Οι εικόνες προεπισκόπησης φορτώνονται γρηγορότερα.",
@@ -3503,14 +1619,10 @@
     "previewMessagesLookLike": "Προεπισκόπηση: έτσι θα φαίνονται τα μηνύματά σου.",
     "previous": "Προηγούμενο",
     "privacy": "Απόρρητο",
-    "publicChatAddresses": "Δημόσιες διευθύνσεις συνομιλίας",
-    "publicKey": "Δημόσιο κλειδί: {key}",
     "publicRooms": "Δημόσια Δωμάτια",
-    "publicSpaces": "Δημόσιοι χώροι",
     "pushNotificationsNotAvailable": "Οι ειδοποιήσεις push δεν είναι διαθέσιμες",
     "pushProvider": "Πάροχος push",
     "pushProviderExplanation": "Επιλέγοντας έναν πάροχο εδώ εμποδίζεις το BareChat να αλλάξει σιωπηρά σε άλλον αργότερα.",
-    "reactedWith": "{sender} αντέδρασε με {reaction}",
     "readUpToHere": "διαβασμένο μέχρι εδώ",
     "reason": "Αιτία",
     "recentEmojiCleared": "Τα πρόσφατα emoji καθαρίστηκαν",
@@ -3518,69 +1630,39 @@
     "recentStickersPersist": "Τα πρόσφατα αυτοκόλλητα παραμένουν μετά από επανεκκίνηση.",
     "recentlyUsedCount": "Πρόσφατα χρησιμοποιημένα ({count})",
     "recentlyUsedStickersTooltip": "Πρόσφατα χρησιμοποιημένα αυτοκόλλητα",
-    "recordAVideo": "Εγγραφή βίντεο",
-    "redactMessage": "Λογοκρισία μηνύματος",
-    "redactMessageDescription": "Το μήνυμα θα λογοκριθεί για όλους τους συμμετέχοντες σε αυτή τη συνομιλία. Αυτό δεν μπορεί να αναιρεθεί.",
-    "redactedAnEvent": "{username} λογοκρίνει ένα συμβάν",
-    "redactedBy": "Λογοκρίθηκε από {username}",
-    "redactedByBecause": "Λογοκρίθηκε από {username} επειδή: \"{reason}\"",
     "reduceAnimationsLabel": "Μείωση κινούμενων εφέ",
     "reducedMotionHelpsSomeUsers": "Η μειωμένη κίνηση βοηθά μερικούς χρήστες.",
     "reducedMotionTurnsOffAnimations": "Η μειωμένη κίνηση απενεργοποιεί τα κινούμενα εφέ.",
     "reject": "Απόρριψη",
-    "rejectedTheInvitation": "{username} απέρριψε την πρόσκληση",
     "reloadSpaceRoomsTooltip": "Επαναφόρτωση δωματίων χώρου",
-    "removeAdminRights": "Αφαίρεση δικαιωμάτων διαχειριστή",
-    "removeAllOtherDevices": "Αφαίρεση όλων των άλλων συσκευών",
     "removeBackgroundsAction": "Αφαίρεση φόντων",
     "removeBackgroundsAutomaticallyTitle": "Αυτόματη αφαίρεση φόντων;",
     "removeBackgroundsExplanation": "Κάνε συμπαγή ή σχεδόν συμπαγή φόντα διαφανή στις εικόνες αυτού του πακέτου. Αυτό λειτουργεί καλύτερα για αυτοκόλλητα με απλό φόντο — γεμάτα/φωτογραφικά φόντα και εικόνες που είναι ήδη διαφανείς παραμένουν ανέπαφα αντί να μαντεύονται.",
-    "removeDevicesDescription": "Θα αποσυνδεθείς από αυτή τη συσκευή και δεν θα μπορείς πια να λαμβάνεις μηνύματα.",
-    "removeFromBundle": "Αφαίρεση από αυτό το πακέτο",
     "removeFromHistory": "Αφαίρεση από το ιστορικό",
     "removeFromSpace": "Αφαίρεση από τον χώρο",
     "removeFromSpaceConfirmMessage": "Το \"{name}\" δεν θα είναι πια μέρος αυτού του χώρου, αλλά εξακολουθεί να υπάρχει στο Όλα τα Δωμάτια.",
-    "removeFromSpaceDescription": "Η συνομιλία θα αφαιρεθεί από τον χώρο αλλά θα εξακολουθήσει να εμφανίζεται στη λίστα συνομιλιών σου.",
     "removeFromSpaceQuestion": "Αφαίρεση από τον χώρο;",
-    "removeModeratorRights": "Αφαίρεση δικαιωμάτων συντονιστή",
     "removeSavedStickerMessage": "Αυτό το αφαιρεί από τα αποθηκευμένα αυτοκόλλητά σου σε αυτή τη συσκευή.",
     "removeSavedStickerTitle": "Αφαίρεση αποθηκευμένου αυτοκόλλητου;",
-    "removeTag": "Αφαίρεση ετικέτας",
     "removeViewer": "Αφαίρεση θεατή",
     "removeWallpaperLabel": "Αφαίρεση ταπετσαρίας",
-    "removeYourAvatar": "Αφαίρεση του άβαταρ σου",
     "removedFromSpace": "Αφαιρέθηκε από τον χώρο",
-    "reopenChat": "Επανάνοιγμα συνομιλίας",
-    "repeatPassphrase": "Επανάλαβε τη φράση πρόσβασης",
-    "replaceRoomWithNewerVersion": "Αντικατάσταση δωματίου με νεότερη έκδοση",
     "reply": "Απάντηση",
-    "replyInThread": "Απάντηση σε νήμα",
     "replyToStory": "Απάντηση σε ιστορία",
     "report": "αναφορά",
     "reportDesktopIssue": "Αναφορά ζητήματος επιτραπέζιου υπολογιστή",
-    "reportErrorDescription": "😭 Ωχ όχι. Κάτι πήγε στραβά. Αν θέλεις, μπορείς να αναφέρεις αυτό το σφάλμα στους προγραμματιστές.",
     "reportIssueDescription": "Περίγραψε ένα πρόβλημα — χωρίς όριο μήκους",
     "reportMessage": "Αναφορά μηνύματος",
-    "reportUser": "Αναφορά χρήστη",
-    "requestedKeyVerification": "{sender} ζήτησε επαλήθευση κλειδιού",
     "requiresSpaceMembershipTooltip": "Απαιτεί συμμετοχή σε χώρο για συμμετοχή",
     "reset": "Επαναφορά",
     "resetAccentColorToDefaultSemantics": "Επαναφορά χρώματος τόνου στην προεπιλογή",
-    "resetAccount": "Επαναφορά λογαριασμού",
-    "resetAccountWarning": "Όταν επαναφέρεις τον λογαριασμό σου θα χάσεις για πάντα την πρόσβαση στα παλιά σου μηνύματα. Όλες οι τρέχουσες συσκευές σου θα χρειαστεί να επαληθευτούν ξανά. Παρακαλούμε εκτέλεσε αυτή την ενέργεια μόνο όταν δεν έχεις άλλες συσκευές για να επαληθεύσεις τη συνεδρία σου και έχεις χάσει το κλειδί ανάκτησης και τη φράση πρόσβασής σου!",
     "resetChatBackgroundToDefault": "Επαναφορά φόντου συνομιλίας στην προεπιλογή",
-    "resetCryptoIdentity": "Επαναφορά Κρυπτογραφικής Ταυτότητας",
-    "resetPin": "Επαναφορά PIN",
     "resetRecoveryKey": "Επαναφορά κλειδιού ανάκτησης",
     "resetThemeConfirmMessage": "Επαναφορά όλων των ρυθμίσεων θέματος στις προεπιλογές τους;",
     "resetThemeTitle": "Επαναφορά θέματος",
     "resetToDefaultAccentColorTooltip": "Επαναφορά στο προεπιλεγμένο χρώμα τόνου",
     "resetToDefaultButton": "Επαναφορά στην προεπιλογή",
     "restartToApplyChanges": "Επανεκκίνησε το BareChat για να εφαρμοστούν οι αλλαγές",
-    "restoreBootstrapDevicesDescription": "Παρακαλούμε επίλεξε μία από τις άλλες συσκευές σου, για να επαληθεύσεις αυτή τη συνεδρία:",
-    "restoreBootstrapEmptyDevicesDescription": "Παρακαλούμε εισήγαγε τη φράση πρόσβασης ή το κλειδί ανάκτησής σου για να επαληθεύσεις αυτή τη συσκευή και να αποκτήσεις πρόσβαση στο αντίγραφο ασφαλείας κρυπτογραφημένων μηνυμάτων σου.",
-    "restoreCryptoIdentity": "Επαναφορά Κρυπτογραφικής Ταυτότητας",
-    "restoreSessionBody": "Η εφαρμογή τώρα προσπαθεί να επαναφέρει τη συνεδρία σου από το αντίγραφο ασφαλείας. Παρακαλούμε ανάφερε αυτό το σφάλμα στους προγραμματιστές στο {url}. Το μήνυμα σφάλματος είναι: {error}",
     "resume": "Συνέχιση",
     "retry": "Επανάληψη",
     "roomCreatedInSpace": "Το δωμάτιο \"{name}\" δημιουργήθηκε σε αυτόν τον χώρο",
@@ -3635,8 +1717,6 @@
     "roomDirectoryTitleTooltip": "Δημόσια δωμάτια που βρέθηκαν",
     "roomDirectoryUpdatedAt": "Ενημερώθηκε {hour}:{minute}",
     "roomEmojiFallback": "Emoji δωματίου",
-    "roomHasBeenUpgraded": "Το δωμάτιο αναβαθμίστηκε",
-    "roomNotificationSettings": "Ρυθμίσεις ειδοποιήσεων δωματίου",
     "roomSettingsAddATopic": "Προσθήκη θέματος",
     "roomSettingsAddedToSpace": "Προστέθηκε στο \"{name}\"",
     "roomSettingsAliasCopied": "Το ψευδώνυμο αντιγράφηκε",
@@ -3652,8 +1732,6 @@
     "roomSettingsCanonicalAddress": "Κύρια διεύθυνση",
     "roomSettingsChangeAvatar": "Αλλαγή Άβαταρ",
     "roomSettingsChangeRoomAvatar": "Αλλαγή άβαταρ δωματίου",
-    "roomSettingsChangesApplyOnSave": "Οι αλλαγές ονόματος και θέματος εφαρμόζονται όταν πατήσεις Αποθήκευση.",
-    "roomSettingsCharactersLeft": "Χαρακτήρες που απομένουν",
     "roomSettingsClearAllMessages": "Καθαρισμός όλων των μηνυμάτων",
     "roomSettingsClearEntireRoomMessages": "Καθαρισμός όλων των μηνυμάτων του δωματίου",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Λογοκρίνει μόνιμα κάθε μήνυμα που μπορείς να αφαιρέσεις, σε όλο το ιστορικό αυτού του δωματίου, για κάθε μέλος. Δεν μπορεί να αναιρεθεί.",
@@ -3664,7 +1742,6 @@
     "roomSettingsClearRoomMessages": "Καθαρισμός μηνυμάτων δωματίου",
     "roomSettingsClearingRoomMessages": "Καθαρισμός μηνυμάτων δωματίου",
     "roomSettingsCopyInviteLink": "Αντιγραφή συνδέσμου πρόσκλησης",
-    "roomSettingsCopyTheRoomAlias": "Αντιγραφή του ψευδωνύμου δωματίου",
     "roomSettingsCopyTheRoomName": "Αντιγραφή του ονόματος δωματίου",
     "roomSettingsDefaultSound": "Προεπιλεγμένος ήχος",
     "roomSettingsDetails": "Λεπτομέρειες",
@@ -3684,8 +1761,6 @@
     "roomSettingsFailedToForget": "Αποτυχία λήθης",
     "roomSettingsFailedToResetKeys": "Αποτυχία επαναφοράς κλειδιών",
     "roomSettingsFailedToSetAvatar": "Αποτυχία ορισμού άβαταρ",
-    "roomSettingsFailedToSetName": "Αποτυχία ορισμού ονόματος",
-    "roomSettingsFailedToSetTopic": "Αποτυχία ορισμού θέματος",
     "roomSettingsFailedToUpdate": "Αποτυχία ενημέρωσης",
     "roomSettingsFailedToUpdateServerAcl": "Αποτυχία ενημέρωσης server ACL",
     "roomSettingsFilteredOfTotalMembers": "{filtered} από {total} μέλη",
@@ -3694,7 +1769,6 @@
     "roomSettingsForgetRoomConfirm": "Έξοδος από αυτό το δωμάτιο και αφαίρεσή του από τη λίστα σου; Μπορείς να ξανασυμμετάσχεις αργότερα μέσω πρόσκλησης ή συνδέσμου.",
     "roomSettingsForgetRoomConfirmEncrypted": "Έξοδος από αυτό το δωμάτιο και αφαίρεσή του από τη λίστα σου; Μπορείς να ξανασυμμετάσχεις αργότερα μέσω πρόσκλησης ή συνδέσμου. Αυτό το δωμάτιο είναι κρυπτογραφημένο — τα ξεχασμένα μηνύματα μπορεί να μην είναι ανακτήσιμα.",
     "roomSettingsForgetRoomRemovesFromList": "Η λήθη δωματίου το αφαιρεί από τη λίστα σου· μπορείς να ξανασυμμετάσχεις αργότερα.",
-    "roomSettingsGoodNameHelpsFind": "Ένα καλό όνομα βοηθά τους ανθρώπους να βρουν αυτό το δωμάτιο.",
     "roomSettingsInviteByUserId": "Πρόσκληση με ID χρήστη",
     "roomSettingsInviteLinkCopied": "Ο σύνδεσμος πρόσκλησης αντιγράφηκε",
     "roomSettingsInviteUsingMatrixId": "Προσκάλεσε χρησιμοποιώντας ένα Matrix ID χρήστη, όπως @alice:example.org.",
@@ -3706,7 +1780,6 @@
     "roomSettingsMembersAreThePeople": "Τα μέλη είναι οι άνθρωποι σε αυτό το δωμάτιο.",
     "roomSettingsMembersUnavailableMessage": "Δεν ήταν δυνατή η φόρτωση της λίστας μελών. Αυτό το δωμάτιο μπορεί ακόμα να έχει μέλη — δοκίμασε ξανά.",
     "roomSettingsMembersOpenList": "Μέλη ({count}) — άνοιγμα λίστας μελών",
-    "roomSettingsMembersSeeThisName": "Τα μέλη βλέπουν αυτό το όνομα στη λίστα δωματίων τους.",
     "roomSettingsMembershipKnocked": "χτύπησε",
     "roomSettingsMembershipLabel": "Συμμετοχή: {status}",
     "roomSettingsMembershipLeft": "αποχώρησε",
@@ -3715,10 +1788,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Τα μηνύματα είναι κρυπτογραφημένα — επαλήθευσε συνεδρίες για {count} μέλη.",
     "roomSettingsModerationToolsInMembersList": "Τα εργαλεία συντονισμού βρίσκονται στη λίστα μελών.",
     "roomSettingsNameShownInRoomList": "Το όνομα που εμφανίζεται στη λίστα δωματίων σου",
-    "roomSettingsNamesShownInRoomList": "Τα ονόματα εμφανίζονται στη λίστα δωματίων",
     "roomSettingsNoAvailableSpaces": "Δεν υπάρχουν διαθέσιμοι χώροι — δημιούργησε έναν πρώτα, ή αυτό το δωμάτιο βρίσκεται ήδη σε όλους τους χώρους σου.",
     "roomSettingsNoServersBlocked": "Δεν έχει αποκλειστεί κανένας διακομιστής",
-    "roomSettingsNoTopicSetYet": "Δεν έχει οριστεί ακόμα θέμα — πρόσθεσε ένα για να περιγράψεις το δωμάτιο.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Αυτό το δωμάτιο δεν είναι κρυπτογραφημένο — οποιοσδήποτε μπορεί να διαβάσει μηνύματα.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Οι ρυθμίσεις ειδοποιήσεων αποθηκεύονται σε αυτή τη συσκευή.",
     "roomSettingsNotificationsMuted": "Οι ειδοποιήσεις σε σίγαση",
@@ -3731,25 +1802,18 @@
     "roomSettingsPermissionsInThisRoom": "Δικαιώματα σε αυτό το δωμάτιο",
     "roomSettingsPhotosAndVideosShared": "Φωτογραφίες και βίντεο που κοινοποιήθηκαν σε αυτό το δωμάτιο",
     "roomSettingsRemovesCachedMessages": "Αφαιρεί τα προσωρινά αποθηκευμένα μηνύματα αυτού του δωματίου σε αυτή τη συσκευή",
-    "roomSettingsRenameToFindEasily": "Μετονόμασε για να βρίσκεις δωμάτια εύκολα.",
     "roomSettingsResetEncryptionKeys": "Επαναφορά κλειδιών κρυπτογράφησης",
     "roomSettingsResetEncryptionKeysConfirm": "Εναλλαγή των κλειδιών κρυπτογράφησης αυτού του δωματίου; Τα παλιά μηνύματα παραμένουν αναγνώσιμα αλλά τα νέα χρησιμοποιούν νέα κλειδιά.",
     "roomSettingsRolesControlWhatMembersCanDo": "Οι ρόλοι ελέγχουν τι μπορούν να κάνουν τα μέλη.",
-    "roomSettingsRoomAddressOthersCanUse": "Διεύθυνση δωματίου που μπορούν να χρησιμοποιήσουν άλλοι",
     "roomSettingsRoomIdLabel": "ID δωματίου: {roomId}",
     "roomSettingsRoomLabel": "Δωμάτιο",
     "roomSettingsRoomName": "Όνομα Δωματίου",
     "roomSettingsRoomNameLabel": "Όνομα Δωματίου: {name}",
-    "roomSettingsRoomNameSaved": "Το όνομα δωματίου αποθηκεύτηκε",
-    "roomSettingsRoomNameTooLong": "Ονόματα δωματίων μεγαλύτερα από 255 χαρακτήρες μπορεί να απορριφθούν από τον διακομιστή.",
-    "roomSettingsSaveName": "Αποθήκευση Ονόματος",
-    "roomSettingsSaveTopic": "Αποθήκευση Θέματος",
     "roomSettingsSearchFindsByNameOrId": "Η αναζήτηση βρίσκει μέλη με όνομα ή ID χρήστη.",
     "roomSettingsSearchMembers": "Αναζήτηση μελών",
     "roomSettingsSearchMembersHint": "Αναζήτηση μελών…",
     "roomSettingsServerAcl": "ACL Διακομιστή",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 αποκλεισμένος διακομιστής} other{{count} αποκλεισμένοι διακομιστές}}",
-    "roomSettingsSetATopicToDescribe": "Όρισε ένα θέμα για να περιγράψεις το δωμάτιο",
     "roomSettingsShareLinkToInvite": "Μοιράσου αυτόν τον σύνδεσμο για να προσκαλέσεις άτομα σε αυτό το δωμάτιο.",
     "roomSettingsSilenceNotificationsForRoom": "Σίγαση ειδοποιήσεων για αυτό το δωμάτιο",
     "roomSettingsTapAvatarToChange": "Πάτησε το άβαταρ για να το αλλάξεις",
@@ -3758,9 +1822,6 @@
     "roomSettingsTipLongPressAvatar": "Συμβουλή: κράτησε πατημένο ένα άβαταρ για να αντιγράψεις το ID χρήστη του.",
     "roomSettingsTitle": "Ρυθμίσεις Δωματίου",
     "roomSettingsTopicLabel": "Θέμα",
-    "roomSettingsTopicSaved": "Το θέμα αποθηκεύτηκε",
-    "roomSettingsTopicTooLong": "Θέματα μεγαλύτερα από 255 χαρακτήρες μπορεί να απορριφθούν.",
-    "roomSettingsTopicsHelpFind": "Τα θέματα βοηθούν άλλους να βρουν το δωμάτιο.",
     "roomSettingsTypeToConfirmPrefix": "Πληκτρολόγησε ",
     "roomSettingsTypeToConfirmSuffix": " για επιβεβαίωση:",
     "roomSettingsUnblock": "Άρση αποκλεισμού",
@@ -3772,83 +1833,37 @@
     "roomSettingsYourRoleAdmin": "Ο ρόλος σου: Διαχειριστής\nΜπορείς να συντονίζεις: έλεγχος διαχειριστή",
     "roomSettingsYourRoleMember": "Ο ρόλος σου: Μέλος\nΜπορείς να συντονίζεις: βασική πρόσβαση",
     "roomSettingsYourRoleModerator": "Ο ρόλος σου: Συντονιστής\nΜπορείς να συντονίζεις: συντονισμός μηνυμάτων",
-    "roomUpgradeDescription": "Η συνομιλία θα αναδημιουργηθεί με τη νέα έκδοση δωματίου. Όλοι οι συμμετέχοντες θα ειδοποιηθούν ότι πρέπει να μεταβούν στη νέα συνομιλία. Μπορείς να μάθεις περισσότερα για τις εκδόσεις δωματίων στο https://spec.matrix.org/latest/rooms/",
-    "roomVersion": "Έκδοση δωματίου",
     "roomsInThisSpace": "Δωμάτια σε αυτόν τον χώρο",
     "rotate": "Περιστροφή",
     "rotate90Degrees": "Περιστροφή 90°",
-    "rotateLeft": "Περιστροφή αριστερά",
-    "rotateRight": "Περιστροφή δεξιά",
     "sampleMessage": "Δείγμα μηνύματος",
     "save": "Αποθήκευση",
-    "saveAsFile": "Αποθήκευση ως αρχείο",
-    "saveChanges": "Αποθήκευση αλλαγών",
     "saveCurrentThemeToFileTooltip": "Αποθήκευσε το τρέχον θέμα σου σε αρχείο",
     "saveCurrentThemeToJsonTooltip": "Αποθήκευση του τρέχοντος θέματος σε αρχείο .json",
     "saveFile": "Αποθήκευση αρχείου",
     "savedCount": "Αποθηκευμένα ({count})",
     "savedStickersTooltip": "Αυτοκόλλητα που αποθήκευσες για γρήγορη επαναχρησιμοποίηση",
-    "scanQrCode": "Σάρωση κωδικού QR",
-    "screenSharingDetail": "Μοιράζεσαι την οθόνη σου στο BareChat",
-    "screenSharingTitle": "κοινοποίηση οθόνης",
     "search": "Αναζήτηση",
     "searchByEmojiOrName": "Αναζήτηση με emoji ή όνομα.",
-    "searchChatsRooms": "Αναζήτηση για #συνομιλίες, @χρήστες...",
-    "searchForUsers": "Αναζήτηση για @χρήστες...",
-    "searchIn": "Αναζήτηση στη συνομιλία \"{chat}\"...",
-    "searchMore": "Αναζήτηση περισσότερων...",
-    "searchOrEnterHomeserverAddress": "Αναζήτηση ή εισαγωγή διεύθυνσης διακομιστή",
     "searchStickersHint": "Αναζήτηση αυτοκόλλητων...",
     "security": "Ασφάλεια",
     "select": "Επιλογή",
     "send": "Αποστολή",
-    "sendAMessage": "Αποστολή μηνύματος",
     "sendAsIs": "Αποστολή ως έχει",
-    "sendAsText": "Αποστολή ως κείμενο",
-    "sendAudio": "Αποστολή ήχου",
-    "sendCanceled": "Η αποστολή ακυρώθηκε",
     "sendEdited": "Αποστολή επεξεργασμένου",
-    "sendFile": "Αποστολή αρχείου",
-    "sendImage": "Αποστολή εικόνας",
-    "sendImages": "Αποστολή {count} εικόνας",
-    "sendMessages": "Αποστολή μηνυμάτων",
     "sendReadReceipts": "Αποστολή αποδείξεων ανάγνωσης",
-    "sendReadReceiptsDescription": "Οι άλλοι συμμετέχοντες σε μια συνομιλία μπορούν να δουν πότε έχεις διαβάσει ένα μήνυμα.",
-    "sendRoomNotifications": "Αποστολή ειδοποιήσεων @room",
     "sendSavedSticker": "Αποστολή αποθηκευμένου αυτοκόλλητου",
     "sendSticker": "Αποστολή αυτοκόλλητου",
     "sendStickerNamed": "Αποστολή αυτοκόλλητου: {name}",
-    "sendTypingNotificationsDescription": "Οι άλλοι συμμετέχοντες σε μια συνομιλία μπορούν να δουν πότε πληκτρολογείς νέο μήνυμα.",
-    "sendVideo": "Αποστολή βίντεο",
     "sender": "Αποστολέας",
     "sending": "Αποστολή",
-    "sendingAttachment": "Αποστολή συνημμένου...",
-    "sentAFile": "📁 {username} έστειλε ένα αρχείο",
-    "sentAPicture": "🖼️ {username} έστειλε μια εικόνα",
-    "sentASticker": "😊 {username} έστειλε ένα αυτοκόλλητο",
-    "sentAVideo": "🎥 {username} έστειλε ένα βίντεο",
-    "sentAnAudio": "🎤 {username} έστειλε έναν ήχο",
-    "sentCallInformations": "{senderName} έστειλε πληροφορίες κλήσης",
-    "sentVoiceMessage": "🎙️ {duration} - Φωνητικό μήνυμα από {sender}",
-    "serverInformation": "Πληροφορίες διακομιστή:",
-    "sessionLostBody": "Η συνεδρία σου χάθηκε. Παρακαλούμε ανάφερε αυτό το σφάλμα στους προγραμματιστές στο {url}. Το μήνυμα σφάλματος είναι: {error}",
-    "setAsCanonicalAlias": "Ορισμός ως κύριου ψευδωνύμου",
-    "setChatDescription": "Ορισμός περιγραφής συνομιλίας",
-    "setColorTheme": "Ορισμός χρωματικού θέματος:",
     "setLowPriority": "Ορισμός χαμηλής προτεραιότητας",
     "setPowerLevel": "Ορισμός επιπέδου ισχύος",
-    "setPowerLevelDescription": "Τα επίπεδα ισχύος καθορίζουν τι επιτρέπεται να κάνει ένα μέλος σε αυτό το δωμάτιο και συνήθως κυμαίνονται μεταξύ 0 και 100.",
-    "setStatus": "Ορισμός κατάστασης",
-    "setUpCryptoIdentity": "Ρύθμιση Κρυπτογραφικής Ταυτότητας",
-    "setWallpaper": "Ορισμός ταπετσαρίας",
     "settingNotSet": "(δεν έχει οριστεί)",
     "settings": "Ρυθμίσεις",
     "settingsSpecificToThisDevice": "Ρυθμίσεις ειδικές για αυτή τη συσκευή.",
     "settingsStoredPerAccount": "Οι ρυθμίσεις αποθηκεύονται ανά λογαριασμό",
     "share": "Κοινοποίηση",
-    "shareInviteLink": "Κοινοποίηση συνδέσμου πρόσκλησης",
-    "shareKeysWith": "Κοινοποίηση κλειδιών με...",
-    "shareKeysWithDescription": "Ποιες συσκευές πρέπει να είναι έμπιστες ώστε να μπορούν να διαβάζουν τα μηνύματά σου σε κρυπτογραφημένες συνομιλίες;",
     "shareLocation": "Κοινοποίηση τοποθεσίας",
     "sharePackTooltip": "Κοινοποίηση πακέτου",
     "sharePhotoOrVideoToStory": "Μοιράσου μια φωτογραφία ή βίντεο στην ιστορία σου.",
@@ -3859,7 +1874,6 @@
     "shareTargetPageTitle": "Κοινοποίηση σε...",
     "shareTargetSearchRoomsHint": "Αναζήτηση δωματίων...",
     "shareTargetSendingProgress": "Αποστολή στο {name}… ({sent}/{total})",
-    "sharedTheLocation": "{username} κοινοποίησε την τοποθεσία του",
     "showHidePassword": "Εμφάνιση/απόκρυψη κωδικού πρόσβασης",
     "showImageCaptions": "Εμφάνιση λεζαντών εικόνων",
     "showImageCaptionsDescription": "Εμφάνιση λεζαντών κάτω από εικόνες σε μηνύματα",
@@ -3868,41 +1882,24 @@
     "showLinkPreviewsDescription": "Εμφάνιση εμπλουτισμένων προεπισκοπήσεων για συνδέσμους σε μηνύματα",
     "showMore": "Εμφάνιση περισσότερων",
     "showOrHideVideoPlaybackControls": "Εμφάνιση ή απόκρυψη χειριστηρίων αναπαραγωγής βίντεο",
-    "showThumbnailsInTimeline": "Εμφάνιση μικρογραφιών εικόνων και βίντεο",
     "showingMostRecent24": "Εμφάνιση των 24 πιο πρόσφατων",
     "signIn": "Σύνδεση",
-    "signInGreeting": "Έχεις ήδη λογαριασμό στο Matrix; Καλώς ήρθες πίσω! Επίλεξε τον διακομιστή σου και συνδέσου.",
-    "signUpGreeting": "Το BareChat είναι αποκεντρωμένο! Επίλεξε έναν διακομιστή όπου θες να δημιουργήσεις τον λογαριασμό σου και ξεκίνα!",
-    "signedDevice": "Υπογεγραμμένη συσκευή",
     "skip": "Παράλειψη",
     "skipAll": "Παράλειψη Όλων",
-    "skipChatBackup": "Παράλειψη αντιγράφου ασφαλείας συνομιλίας",
-    "skipChatBackupWarning": "Είσαι σίγουρος/η; Χωρίς την ενεργοποίηση του αντιγράφου ασφαλείας συνομιλίας μπορεί να χάσεις την πρόσβαση στα μηνύματά σου αν αλλάξεις συσκευή.",
     "smallerLargerLabel": "Μικρότερο — Μεγαλύτερο",
     "someChangesRequireRestart": "Μερικές αλλαγές απαιτούν επανεκκίνηση της εφαρμογής",
-    "sorryThatsNotPossible": "Λυπάμαι... αυτό δεν είναι δυνατό",
     "sound": "Ήχος",
     "sourceCode": "Πηγαίος κώδικας",
     "spaceAvatarTooltip": "Άβαταρ χώρου",
     "spaceContents": "Περιεχόμενα χώρου",
     "spaceContentsCount": "Περιεχόμενα χώρου ({joined}/{total} δωμάτια)",
     "spaceIsEmpty": "Αυτός ο χώρος είναι κενός",
-    "spaceIsPublic": "Ο χώρος είναι δημόσιος",
-    "spaceMemberOf": "Μέλος χώρου του {spaces}",
-    "spaceMemberOfCanKnock": "Μέλος χώρου του {spaces} μπορεί να χτυπήσει",
-    "spaceName": "Όνομα χώρου",
-    "startPoll": "Έναρξη ψηφοφορίας",
-    "startedACall": "{senderName} ξεκίνησε μια κλήση",
-    "startedKeyVerification": "{sender} ξεκίνησε επαλήθευση κλειδιού",
     "stateOff": "ανενεργό",
     "stateOn": "ενεργό",
     "status": "Κατάσταση",
-    "statusExampleMessage": "Πώς είσαι σήμερα;",
     "stickerCountLabel": "{count} αυτοκόλλητα",
     "stickerLabel": "Αυτοκόλλητο",
     "stickerLabelNamed": "Αυτοκόλλητο: {name}",
-    "stickerPackName": "Όνομα πακέτου αυτοκόλλητων",
-    "stickerPackNameAlreadyExists": "Το όνομα πακέτου αυτοκόλλητων υπάρχει ήδη",
     "stickerPacksLabel": "Πακέτα αυτοκόλλητων",
     "stickerPacksStoredLocally": "Τα πακέτα αυτοκόλλητων αποθηκεύονται τοπικά.",
     "stickerSent": "Το αυτοκόλλητο στάλθηκε",
@@ -3915,10 +1912,6 @@
     "stickersTitleCount": "Αυτοκόλλητα ({count})",
     "stopViewerFromSeeingStory": "Να σταματήσει ο/η {name} να βλέπει την ιστορία σου; Αυτό ανακαλεί την πρόσβασή του/της αμέσως.",
     "storage": "Αποθηκευτικός χώρος",
-    "storeInAndroidKeystore": "Αποθήκευση στο Android KeyStore",
-    "storeInAppleKeyChain": "Αποθήκευση στο Apple KeyChain",
-    "storeRecoveryKeyDescription": "Παρακαλούμε σημείωσε το κλειδί ανάκτησής σου για να μπορέσεις να επαναφέρεις τα κρυπτογραφημένα μηνύματά σου και την κρυπτογραφική σου ταυτότητα.",
-    "storeSecurlyOnThisDevice": "Ασφαλής αποθήκευση σε αυτή τη συσκευή",
     "storiesAreTurnedOff": "Οι ιστορίες είναι απενεργοποιημένες",
     "storyPosted": "Η ιστορία δημοσιεύτηκε",
     "storyVisibilityExplanation": "Μόνο τα άτομα που προσθέτεις ρητά εδώ μπορούν να δουν την ιστορία σου. Κανείς δεν προτείνεται αυτόματα.",
@@ -3927,17 +1920,10 @@
     "submit": "Υποβολή",
     "suggestedByAdminTooltip": "Προτάθηκε από διαχειριστή χώρου",
     "support": "Υποστήριξη",
-    "supportFluffyChat": "Υποστήριξε το BareChat",
-    "supportPage": "Σελίδα υποστήριξης",
     "swipeUpToSend": "Σύρσιμο προς τα πάνω για αποστολή",
-    "synchronizingPleaseWait": "Συγχρονισμός… Παρακαλούμε περίμενε.",
-    "synchronizingPleaseWaitCounter": " Συγχρονισμός… ({percentage}%)",
     "systemFollowsOSExplanation": "Το σύστημα ακολουθεί το λειτουργικό σου σύστημα· οι αλλαγές εφαρμόζονται άμεσα σε κάθε σελίδα.",
     "systemTheme": "Σύστημα",
-    "tagName": "Όνομα ετικέτας",
-    "takeAPhoto": "Λήψη φωτογραφίας",
     "takePhoto": "Λήψη Φωτογραφίας",
-    "theProcessWasCanceled": "Η διαδικασία ακυρώθηκε.",
     "themeExportedTo": "Το θέμα εξήχθη στο {path}",
     "themeFileLabel": "Αρχείο θέματος",
     "themeImported": "Το θέμα εισήχθη",
@@ -3946,10 +1932,8 @@
     "themeSavedAutomatically": "Το θέμα αποθηκεύεται αυτόματα.",
     "themeSavedLocally": "Το θέμα σου αποθηκεύεται τοπικά.",
     "themeTitle": "Θέμα",
-    "thereAreCountUsersBlocked": "Αυτή τη στιγμή υπάρχουν {count} αποκλεισμένοι χρήστες.",
     "theyDontMatch": "Δεν Ταιριάζουν",
     "theyMatch": "Ταιριάζουν",
-    "thisDevice": "Αυτή η συσκευή:",
     "thread": "Νήμα",
     "threadViewAppBarTitle": "{count, plural, =0{Νήμα} =1{Νήμα · 1 απάντηση} other{Νήμα · {count} απαντήσεις}}",
     "threadViewFailedToSend": "Αποτυχία αποστολής: {error}",
@@ -3962,52 +1946,19 @@
     "tighterSpacingTooltip": "Πιο σφιχτό διάστημα στη συνομιλία και τη λίστα δωματίων",
     "time": "Ώρα",
     "today": "Σήμερα",
-    "tooManyRequestsWarning": "Πάρα πολλά αιτήματα. Παρακαλούμε δοκίμασε ξανά αργότερα!",
-    "tryAgain": "Δοκίμασε ξανά",
-    "tryToSendAgain": "Δοκίμασε να στείλεις ξανά",
     "turnOffMotionEffectsTooltip": "Απενεργοποίηση εφέ κίνησης",
-    "unableToJoinChat": "Δεν είναι δυνατή η συμμετοχή στη συνομιλία. Ίσως το άλλο μέρος έχει ήδη κλείσει τη συνομιλία.",
-    "unableToRegisterDeviceForFirebase": "Δεν είναι δυνατή η καταχώρηση της συσκευής για firebase cloud messaging.",
-    "unbanFromChat": "Άρση αποκλεισμού από τη συνομιλία",
-    "unbanUserDescription": "Ο χρήστης θα μπορεί να μπει ξανά στη συνομιλία αν προσπαθήσει.",
-    "unbannedUser": "{username} ήρε τον αποκλεισμό του/της {targetName}",
-    "unblockDevice": "Άρση αποκλεισμού Συσκευής",
     "undo": "Αναίρεση",
-    "unencryptedMessage": "Μη κρυπτογραφημένο μήνυμα",
-    "unifiedPushDistributors": "Διανομείς Unified Push:",
     "unifiedPushProvider": "Πάροχος UnifiedPush",
-    "unknownDevice": "Άγνωστη συσκευή",
-    "unknownEncryptionAlgorithm": "Άγνωστος αλγόριθμος κρυπτογράφησης",
-    "unknownEvent": "Άγνωστο συμβάν '{type}'",
-    "unknownPushRule": "Άγνωστος κανόνας push '{rule}'",
     "unlock": "Ξεκλείδωμα",
-    "unlockWithBiometrics": "Ξεκλείδωμα με βιομετρική ταυτοποίηση",
-    "unmuteChat": "Κατάργηση σίγασης συνομιλίας",
     "unpin": "Ξεκαρφίτσωμα",
-    "unreadChatsInApp": "{appname}: {unread} μη αναγνωσμένες συνομιλίες",
     "unreadCountLabel": "{count} μη αναγνωσμένα",
     "unreadMessagesInSpaceTooltip": "Μη αναγνωσμένα μηνύματα σε αυτόν τον χώρο (συμπεριλαμβανομένων των υπο-δωματίων)",
-    "unsetLowPriority": "Κατάργηση χαμηλής προτεραιότητας",
-    "unsignedDevice": "Ανυπόγραφη συσκευή",
     "unsuggestTooltip": "Κατάργηση πρότασης",
-    "unsupportedAndroidVersion": "Μη υποστηριζόμενη έκδοση Android",
-    "unsupportedAndroidVersionLong": "Αυτή η λειτουργία απαιτεί νεότερη έκδοση Android. Παρακαλούμε έλεγξε για ενημερώσεις ή υποστήριξη Lineage OS.",
     "unverified": "Μη επαληθευμένο",
-    "updateInstalled": "🎉 Η ενημέρωση {version} εγκαταστάθηκε!",
     "uploading": "Μεταφόρτωση",
-    "useAppLock": "Χρήση κλειδώματος εφαρμογής",
-    "useAsEmoji": "Χρήση ως emoji",
-    "useAsSticker": "Χρήση ως αυτοκόλλητο",
     "useDarkThemeTooltip": "Χρήση σκούρου θέματος",
     "useLightColorsTooltip": "Χρήση ανοιχτόχρωμων χρωμάτων",
     "user": "Χρήστης",
-    "userAndOthersAreTyping": "{username} και {count} άλλοι πληκτρολογούν…",
-    "userAndUserAreTyping": "{username} και {username2} πληκτρολογούν…",
-    "userIsTyping": "{username} πληκτρολογεί…",
-    "userLeftTheChat": "🚪 {username} αποχώρησε από τη συνομιλία",
-    "userLevel": "{level} - Χρήστης",
-    "userSentUnknownEvent": "{username} έστειλε ένα συμβάν {type}",
-    "userSettingsAccountIdTooltip": "Το ID λογαριασμού σου",
     "userSettingsAddCustomField": "Προσθήκη προσαρμοσμένου πεδίου",
     "userSettingsAddOrSwitchAccounts": "Προσθήκη ή εναλλαγή λογαριασμών",
     "userSettingsAppLockDisabledButPinError": "Το κλείδωμα εφαρμογής απενεργοποιήθηκε, αλλά δεν ήταν δυνατός ο καθαρισμός του παλιού PIN: {error}",
@@ -4029,9 +1980,7 @@
     "userSettingsDeletingAccountPermanent": "Η διαγραφή του λογαριασμού σου είναι μόνιμη — σε αφαιρεί εντελώς από τον διακομιστή, σε αντίθεση με την αποσύνδεση.",
     "userSettingsDisable": "Απενεργοποίηση",
     "userSettingsDisableAppLockConfirm": "Το PIN σου θα αφαιρεθεί. Μπορείς να ρυθμίσεις ξανά το κλείδωμα εφαρμογής οποιαδήποτε στιγμή.",
-    "userSettingsDisplayNameIsPublic": "Το εμφανιζόμενο όνομα είναι δημόσιο.",
     "userSettingsDisplayNameLabel": "Εμφανιζόμενο Όνομα",
-    "userSettingsDisplayNamePublicInRooms": "Το εμφανιζόμενο όνομά σου είναι δημόσιο στα δωμάτια.",
     "userSettingsDisplayNameShownToMembers": "Το εμφανιζόμενο όνομά σου εμφανίζεται στα μέλη του δωματίου δίπλα στα μηνύματά σου.",
     "userSettingsDisplayNameTooLong": "Εμφανιζόμενα ονόματα μεγαλύτερα από 30 χαρακτήρες μπορεί να συντομευτούν από τους διακομιστές.",
     "userSettingsDisplayNameUpdated": "Το εμφανιζόμενο όνομα ενημερώθηκε",
@@ -4055,7 +2004,6 @@
     "userSettingsLogoutConfirm": "Αποσύνδεση από το {account};\nΜπορείς να ξανασυνδεθείς με τον κωδικό πρόσβασής σου.",
     "userSettingsManageAccountsSessions": "Διαχειρίσου τους λογαριασμούς και τις συνεδρίες σου.",
     "userSettingsNewPasswordsDontMatch": "Οι νέοι κωδικοί πρόσβασης δεν ταιριάζουν",
-    "userSettingsOthersSeeThisName": "Οι άλλοι βλέπουν αυτό το όνομα στα δωμάτια.",
     "userSettingsPassphrasesDoNotMatch": "Οι φράσεις πρόσβασης δεν ταιριάζουν",
     "userSettingsPasswordAndAppLockTooltip": "Κωδικός πρόσβασης και κλείδωμα εφαρμογής",
     "userSettingsPasswordChanged": "Ο κωδικός πρόσβασης άλλαξε",
@@ -4089,7 +2037,6 @@
     "userSettingsSyncStatusConnecting": "σύνδεση",
     "userSettingsSyncStatusLabel": "Κατάσταση συγχρονισμού: {status}",
     "userSettingsSyncStatusNoBackend": "μη διαθέσιμο — στην εφαρμογή λείπει ο εγγενής πυρήνας της",
-    "userSettingsSyncStatusOffline": "εκτός σύνδεσης",
     "userSettingsSyncStatusReady": "έτοιμο",
     "userSettingsSyncStatusTooltip": "Η κατάσταση σύνδεσης συγχρονισμού σου",
     "userSettingsTapAvatarToChange": "Πάτησε το άβαταρ για να το αλλάξεις — εμφανίζεται δίπλα στα μηνύματά σου και στις λίστες μελών δωματίου, μέγιστο 96×96 px.",
@@ -4103,75 +2050,30 @@
     "userSettingsYourDisplayNameHint": "Το εμφανιζόμενο όνομά σου",
     "userSettingsYourProfilePicture": "Η φωτογραφία προφίλ σου",
     "userSettingsYourPublicProfile": "Το δημόσιο προφίλ σου",
-    "userSpecificNotificationSettings": "Ρυθμίσεις ειδοποιήσεων ανά χρήστη",
     "users": "Χρήστες",
-    "usersMustKnock": "Οι χρήστες πρέπει να χτυπήσουν",
     "usingProviderForPush": "Χρήση του {provider} για ειδοποιήσεις push",
     "verified": "Επαληθευμένο",
-    "verifiedDevicesOnly": "Μόνο επαληθευμένες συσκευές",
-    "verifyOtherDevice": "🔐 Επαλήθευση άλλης συσκευής",
-    "verifyOtherDeviceDescription": "Όταν επαληθεύεις μια άλλη συσκευή, αυτές οι συσκευές μπορούν να ανταλλάσσουν κλειδιά, αυξάνοντας τη συνολική σου ασφάλεια. 💪 Όταν ξεκινήσεις μια επαλήθευση, θα εμφανιστεί ένα αναδυόμενο παράθυρο στην εφαρμογή και στις δύο συσκευές. Εκεί θα δεις μια σειρά από emoji ή αριθμούς που πρέπει να συγκρίνεις μεταξύ τους. Είναι καλύτερα να έχεις και τις δύο συσκευές πρόχειρες πριν ξεκινήσεις την επαλήθευση. 🤳",
-    "verifyOtherUser": "🔐 Επαλήθευση άλλου χρήστη",
-    "verifyOtherUserDescription": "Αν επαληθεύσεις έναν άλλο χρήστη, μπορείς να είσαι σίγουρος/η ότι ξέρεις σε ποιον πραγματικά γράφεις. 💪\n\nΌταν ξεκινήσεις μια επαλήθευση, εσύ και ο άλλος χρήστης θα δείτε ένα αναδυόμενο παράθυρο στην εφαρμογή. Εκεί θα δείτε μια σειρά από emoji ή αριθμούς που πρέπει να συγκρίνετε μεταξύ σας.\n\nΟ καλύτερος τρόπος είναι να συναντηθείτε ή να ξεκινήσετε μια βιντεοκλήση. 👭",
     "verifyStart": "Έναρξη Επαλήθευσης",
-    "verifySuccess": "Επαλήθευσες επιτυχώς!",
-    "verifyTitle": "Επαλήθευση άλλου λογαριασμού",
     "version": "Έκδοση",
     "versionWithNumber": "Έκδοση: {version}",
     "videoCall": "Βιντεοκλήση",
-    "videoCallsBetaWarning": "Σημείωσε ότι οι βιντεοκλήσεις είναι προς το παρόν σε beta. Μπορεί να μην λειτουργούν όπως αναμένεται ή καθόλου σε όλες τις πλατφόρμες.",
     "videoReadyToPost": "Το βίντεο είναι έτοιμο για δημοσίευση",
-    "visibilityOfTheChatHistory": "Ορατότητα του ιστορικού συνομιλίας",
-    "visibleForAllParticipants": "Ορατό σε όλους τους συμμετέχοντες",
-    "visibleForEveryone": "Ορατό σε όλους",
     "voiceCall": "Φωνητική κλήση",
     "voiceMessage": "Φωνητικό μήνυμα",
-    "waitingForKeys": "Αναμονή για κλειδιά... Παρακαλούμε κράτησε την άλλη συσκευή ενεργή.",
-    "waitingForServer": "Αναμονή διακομιστή...",
-    "waitingPartnerAcceptRequest": "Αναμονή αποδοχής του αιτήματος από τον συνομιλητή…",
-    "waitingPartnerEmoji": "Αναμονή αποδοχής των emoji από τον συνομιλητή…",
-    "waitingPartnerNumbers": "Αναμονή αποδοχής των αριθμών από τον συνομιλητή…",
     "wallpaperAppliesImmediately": "Η ταπετσαρία εφαρμόζεται αμέσως και παραμένει μετά από επανεκκινήσεις.",
     "warning": "Προσοχή!",
-    "wasDirectChatDisplayName": "Κενή συνομιλία (ήταν {oldDisplayName})",
-    "weSentYouAnEmail": "Σου στείλαμε ένα email",
     "website": "Ιστότοπος",
     "whatsNewDismissTooltip": "Απόρριψη Τι Νέο Υπάρχει",
     "whatsNewFeatureCount": "{count, plural, =1{1 νέα λειτουργία} other{{count} νέες λειτουργίες}}",
     "whatsNewInThisVersion": "Νέο σε αυτή την έκδοση",
-    "whoCanPerformWhichAction": "Ποιος μπορεί να εκτελέσει ποια ενέργεια",
     "whoCanViewMyStory": "Ποιος Μπορεί να Δει την Ιστορία μου",
-    "whoIsAllowedToJoinThisGroup": "Ποιος επιτρέπεται να συμμετάσχει σε αυτή την ομάδα",
-    "whyDoYouWantToReportThis": "Γιατί θέλεις να το αναφέρεις αυτό;",
-    "whyIsThisMessageEncrypted": "Γιατί αυτό το μήνυμα δεν είναι αναγνώσιμο;",
     "windowTheme": "Θέμα παραθύρου",
     "windowThemeDescription": "Ακολούθησε τα χρώματα γραμμής τίτλου του συστήματος",
-    "withTheseAddressesRecoveryDescription": "Με αυτές τις διευθύνσεις μπορείς να ανακτήσεις τον κωδικό πρόσβασής σου.",
-    "writeAMessage": "Γράψε ένα μήνυμα…",
-    "wrongPinEntered": "Λάθος PIN! Δοκίμασε ξανά σε {seconds} δευτερόλεπτα...",
-    "wrongRecoveryKey": "Λυπάμαι... αυτό δεν φαίνεται να είναι το σωστό κλειδί ανάκτησης.",
     "yes": "Ναι",
     "yesterday": "Χθες",
     "you": "Εσύ",
-    "youAcceptedTheInvitation": "👍 Αποδέχτηκες την πρόσκληση",
-    "youAreNoLongerParticipatingInThisChat": "Δεν συμμετέχεις πια σε αυτή τη συνομιλία",
-    "youAreReadyToStart": "Είσαι έτοιμος/η να ξεκινήσεις!",
-    "youBannedUser": "Απέκλεισες τον/την {user}",
-    "youHaveBeenBannedFromThisChat": "Έχεις αποκλειστεί από αυτή τη συνομιλία",
-    "youHaveKnocked": "Έχεις χτυπήσει",
-    "youHaveWithdrawnTheInvitationFor": "Απέσυρες την πρόσκληση για {user}",
-    "youInvitedBy": "📩 Προσκλήθηκες από {user}",
-    "youInvitedUser": "📩 Προσκάλεσες {user}",
-    "youJoinedTheChat": "Συμμετείχες στη συνομιλία",
-    "youKicked": "👞 Απέβαλες τον/την {user}",
-    "youKickedAndBanned": "🙅 Απέβαλες και απέκλεισες τον/την {user}",
-    "youRejectedTheInvitation": "Απέρριψες την πρόσκληση",
-    "youUnbannedUser": "Ήρες τον αποκλεισμό του/της {user}",
-    "yourGlobalUserIdIs": "Το καθολικό user-ID σου είναι: ",
-    "yourPublicKey": "Το δημόσιο κλειδί σου",
     "chatViewWaitingToSend": "Αναμονή αποστολής…",
     "chatViewWaitingToSendTooltip": "Αναμονή σύνδεσης — θα σταλεί αυτόματα",
-    "chatViewYourMessageTooltip": "Αυτό είναι το μήνυμά σου.",
     "chatViewSenderIdCopiedMessage": "Το ID αποστολέα αντιγράφηκε",
     "chatViewRedactedTag": "(λογοκριμένο)",
     "chatViewForwardedTooltip": "Αυτό το μήνυμα προωθήθηκε",
@@ -4187,8 +2089,6 @@
     "chatViewLiveLocationBadge": "ΖΩΝΤΑΝΗ ΤΟΠΟΘΕΣΙΑ",
     "chatViewSearchMatchTooltip": "Αποτέλεσμα αναζήτησης",
     "chatViewCopyPlainTextTooltip": "Αντιγραφή απλού κειμένου",
-    "chatViewReactionsChipsHintTooltip": "Πάτησε ένα chip για εναλλαγή · διπλό πάτημα στη φούσκα για αντίδραση",
-    "chatViewReactionsListLabel": "Αντιδράσεις",
     "chatViewTapReactionToToggleHint": "Πάτησε μια αντίδραση για εναλλαγή",
     "chatViewDoubleTapToReactHint": "Διπλό πάτημα για αντίδραση",
     "chatViewEncryptedTooltip": "Αυτό το μήνυμα είναι κρυπτογραφημένο από άκρο σε άκρο",
@@ -4198,13 +2098,10 @@
     "chatViewSelectedLabel": "Επιλεγμένο",
     "chatViewCopyMessageIdAction": "Αντιγραφή ID μηνύματος",
     "chatViewMessageIdCopiedMessage": "Το ID μηνύματος αντιγράφηκε",
-    "chatViewCopyPermalinkTooltip": "Αντιγραφή μόνιμου συνδέσμου",
     "chatViewEditedTag": "επεξεργασμένο",
     "chatViewSendStatusTooltip": "Κατάσταση αποστολής",
     "chatViewSendingMessageTooltip": "Αποστολή αυτού του μηνύματος...",
     "chatViewSendingLabel": "Αποστολή...",
-    "chatViewSentDeliveredTooltip": "Στάλθηκε και παραδόθηκε",
-    "chatViewDeliveredLabel": "Παραδόθηκε",
     "chatViewSwipeToHideHint": "Σύρσιμο για απόκρυψη",
     "chatViewTapToRetrySendingTooltip": "Πάτησε για επανάληψη αποστολής",
     "chatViewTapToSelectTextTooltip": "Πάτησε για επιλογή κειμένου",
@@ -4310,7 +2207,6 @@
     "chatViewOpenImageTooltip": "Άνοιγμα εικόνας",
     "chatViewQuotedMediaTooltip": "Παρατιθέμενο πολυμέσο",
     "chatViewOriginalMessageTooltip": "Αρχικό μήνυμα",
-    "chatViewQuotedTextCopiedMessage": "Το παρατιθέμενο κείμενο αντιγράφηκε",
     "chatViewReadByLabel": "Αναγνώστηκε από",
     "chatViewNoReadReceiptsLabel": "Κανείς δεν έχει διαβάσει ακόμα αυτό το μήνυμα.",
     "chatViewDeliveredExplanationNote": "Το Matrix δεν έχει ξεχωριστή κατάσταση \"παραδόθηκε\" πέρα από την αποδοχή του μηνύματος από τον διακομιστή (Στάλθηκε, παραπάνω) — μόνο δημόσιες αποδείξεις ανάγνωσης εμφανίζονται εδώ.",
@@ -4341,7 +2237,6 @@
     "chatViewHidePreviewLabel": "Απόκρυψη προεπισκόπησης",
     "chatViewReactPickerTooltip": "Ανοίγει τον επιλογέα αντιδράσεων — επίλεξε ένα emoji για να προσθέσεις ή να αφαιρέσεις μια αντίδραση",
     "chatViewCopyReplyTooltip": "Αντιγράφει αυτό το μήνυμα ως παρατιθέμενη απάντηση — επικόλλησέ το στον συντάκτη για να απαντήσεις",
-    "chatListRefreshTooltip": "Ανανέωση",
     "chatListMarkAllReadTooltip": "Σήμανση όλων ως αναγνωσμένων",
     "chatListSwitchAccountTooltip": "Εναλλαγή λογαριασμού",
     "chatListInvitesTooltip": "Προσκλήσεις",
@@ -4349,13 +2244,9 @@
     "chatInputEmojiStickersTooltip": "Emoji και αυτοκόλλητα",
     "chatInputStickersTooltip": "Αυτοκόλλητα",
     "chatInputAttachFileTooltip": "Επισύναψη αρχείου",
-    "chatInputRecordingReleaseTooltip": "Εγγραφή — άφησέ το για αποστολή",
-    "chatInputHoldRecordTooltip": "Κράτησε πατημένο για εγγραφή φωνητικού μηνύματος",
     "chatInputRecordVoiceTooltip": "Εγγραφή φωνητικού μηνύματος",
     "chatInputPasteImageTooltip": "Επικόλληση εικόνας από το πρόχειρο",
     "chatViewCopyFilenameTooltip": "Αντιγραφή ονόματος αρχείου",
-    "chatViewCopyMessageLinkTooltip2": "Αντιγραφή συνδέσμου σε αυτό το μήνυμα",
-    "chatViewCopyQuotedTextTooltip": "Αντιγραφή παρατιθέμενου κειμένου",
     "settingLabelAllowErase": "Να επιτρέπεται η διαγραφή / χωρίς ιστορικό",
     "chatViewTickSentLabel": "Εστάλη",
     "chatViewTickDeliveredLabel": "Παραδόθηκε στην άλλη πλευρά",
@@ -4363,7 +2254,6 @@
     "chatViewDeletedBySenderLabel": "Ο αποστολέας το διέγραψε από τη δική του πλευρά",
     "chatViewEditHistoryTitle": "Ιστορικό επεξεργασιών",
     "chatViewEditHistoryOriginal": "Πρωτότυπο",
-    "chatViewEditHistoryTooltip": "Εμφάνιση προηγούμενων εκδόσεων αυτού του μηνύματος",
     "removeMetadata": "Αφαίρεση μεταδεδομένων",
     "mediaArchive": "Αρχείο πολυμέσων",
     "mediaArchiveSize": "{size} απεσταλμένων και ληφθέντων πολυμέσων φυλάσσονται μόνιμα σε αυτή τη συσκευή",

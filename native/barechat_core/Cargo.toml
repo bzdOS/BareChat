@@ -68,7 +68,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing = "0.1"
 # StreamExt::next for the event cache decryption-report stream; already in the
 # graph transitively (0.3.x), no new crate.
-futures-util = { version = "0.3", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # REQ-AUTH-025: `submit_url` from the msisdn/email registration-token
 # responses is an arbitrary third-party URL (an identity server, or the
 # homeserver's own native-validation endpoint) — not part of ruma's typed
@@ -187,12 +187,24 @@ lto = "fat"
 codegen-units = 1
 opt-level = "s"
 
+# fb1: dev and test builds only (cargo build/test without --release; the
+# release and check-fast profiles are not touched). Dependencies (matrix-sdk,
+# crypto, sqlite) at opt-level 1 so the FFI tests that load the debug .so do not
+# run SDK code at opt-level 0; line-tables-only debuginfo for deps cuts link
+# time and target size. Our own crate keeps the dev defaults.
+[profile.dev.package."*"]
+opt-level = 1
+debug = "line-tables-only"
+
 # Profile of the autobuild check tick (scripts/build-core.sh with BARECHAT_CORE_PROFILE=check-fast):
 # release without the optimiser time. The tag/release path keeps plain release.
+# lto = "off" (false still runs thin-local LTO across the 256 codegen units):
+# cold own-crate build 197 -> 139-168 CPU s (user+sys, deps warm). incremental
+# stays on: off measured 193-197 CPU s.
 [profile.check-fast]
 inherits = "release"
 opt-level = 1
 codegen-units = 256
-lto = false
+lto = "off"
 debug = false
 incremental = true

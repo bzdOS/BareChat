@@ -15,8 +15,7 @@
 // * the four TextButtons the snapshot measured at 40dp and the quick-server
 //   rows it measured at 36dp (chips before login-chips) are at least Material's
 //   48dp,
-// * the "Stay signed in" control is a single labeled actionable node (was: an
-//   unlabeled 40x40 checkbox),
+// * there is no "Stay signed in" control (it was decorative and is removed),
 // * the hint lines removed as copy-restating-itself stay gone.
 import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/config/setting_keys.dart';
@@ -266,40 +265,16 @@ void main() {
     }
   });
 
-  testWidgets('stay-signed-in checkbox is labeled and the row toggles', (
+  testWidgets('no "Stay signed in" checkbox: the session always persists', (
     tester,
   ) async {
-    final semantics = tester.ensureSemantics();
+    // The checkbox was decorative: nothing read its value and the core saves
+    // the session after every successful login (save_session in
+    // native/barechat_core/src/lib.rs), so unchecking it changed nothing.
+    // It was removed rather than wired up; this keeps it from coming back.
     await pumpLogin(tester);
-    // The defect (a11y-fix): CheckboxListTile's inner checkbox rendered as
-    // an UNLABELED 40x40 actionable node. The replacement gives the checkbox
-    // itself a semanticLabel — assert on the checkbox's own node, not the
-    // merged row (MergeSemantics legitimately produces both).
-    expect(find.bySemanticsLabel('Stay signed in'), findsWidgets);
-    expect(find.byType(Checkbox), findsOneWidget);
-    final checkboxSemantics = tester.getSemantics(find.byType(Checkbox));
-    expect(checkboxSemantics.label, contains('Stay signed in'));
-    // The whole row toggles, like the CheckboxListTile it replaced.
-    // The compact form puts this row near the bottom edge of the viewport, so
-    // scroll it into view first rather than tapping a blind coordinate.
-    await tester.ensureVisible(find.text('Stay signed in'));
-    await tester.pumpAndSettle();
-    // The compact form puts this row near the bottom edge of the viewport, so
-    // scroll it into view first rather than tapping a blind coordinate.
-    await tester.ensureVisible(find.text('Stay signed in'));
-    await tester.pumpAndSettle();
-    // Assert that the tap TOGGLES the checkbox rather than that it ends up in a
-    // particular state. This row starts from the product default, so a fixed
-    // expectation passes even when the tap never reaches the row at all - which
-    // is exactly what happened while the control sat below the fold: the tap
-    // missed, the default stayed, and the test was green without testing
-    // anything.
-    final before = tester.widget<Checkbox>(find.byType(Checkbox)).value;
-    await tester.tap(find.text('Stay signed in'));
-    await tester.pumpAndSettle();
-    final after = tester.widget<Checkbox>(find.byType(Checkbox)).value;
-    expect(after, isNot(before), reason: 'the whole row toggles');
-    semantics.dispose();
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.text('Stay signed in'), findsNothing);
   });
 
   testWidgets('restating hint copy removed by the a11y-fix pass stays gone', (
@@ -326,7 +301,7 @@ void main() {
     }
     // The one line the earlier copy pass kept (the homeserver-verifies
     // subtitle, dropped by 62ba424e) and the three it kept alongside it (the
-    // Caps Lock warning, the session-token note and the stay-signed-in note)
+    // Caps Lock warning, the session-token note and the keep-signed-in note)
     // were removed by the later "one explanatory line per screen" trim, so
     // they are asserted gone with the rest.
     for (final line in const [

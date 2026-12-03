@@ -10,11 +10,12 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginIds, LoginKeys;
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -60,6 +61,18 @@ bool looksLikeSchemelessHostPort(String hs) {
   return hasExplicitPort || isIpv4Literal || isLocalhost;
 }
 
+/// A homeserver address without the trailing "/" characters a pasted or
+/// remembered URL carries: `https://example.org/` and `https://example.org`
+/// are the same server and must read the same in the field.
+String stripTrailingSlashes(String hs) => hs.replaceFirst(RegExp(r'/+$'), '');
+
+/// The server part of a full Matrix ID typed into the login field
+/// (`@user:server` gives `server`), or null when [login] is not one.
+String? serverFromMxid(String login) {
+  final m = RegExp(r'^@[^:\s]+:([^\s/]+)$').firstMatch(login.trim());
+  return m?.group(1);
+}
+
 /// Normalise a homeserver address the user typed into a form field.
 ///
 /// A scheme-less `host:port` / IP / `localhost` (see
@@ -70,7 +83,7 @@ bool looksLikeSchemelessHostPort(String hs) {
 /// A bare domain name is returned unchanged (HTTPS `.well-known` discovery
 /// applies, as before).
 String normalizeHomeserver(String hs) {
-  final t = hs.trim();
+  final t = stripTrailingSlashes(hs.trim());
   if (t.isEmpty || t.contains('://')) return t;
   if (looksLikeSchemelessHostPort(t)) return 'https://$t';
   return t;
@@ -87,7 +100,12 @@ List<String> homeserverCandidates(String hs) {
 }
 
 class BCLogin extends StatefulWidget {
-  const BCLogin({super.key});
+  /// True when the screen was opened from a signed-in session to add one more
+  /// account: it has its own title, a way back and a note that the current
+  /// account stays signed in. First-launch sign-in leaves it false.
+  final bool addAccount;
+
+  const BCLogin({super.key, this.addAccount = false});
 
   @override
   BCLoginController createState() => BCLoginController();
@@ -147,11 +165,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   bool _showAdvancedSignIn = false;
   // Collapsed by default: the quick-server list is a convenience, and while it
   // was open the login fields fell off the bottom of a phone screen.
-  bool _rememberMe = true;
   bool _loading = false;
   bool _registering = false;
-  bool _hasSavedHomeserver = false;
   String? _error;
+
+  /// The core's classification of [_error], when it came from the core and the
+  /// core classified it; null for any other error. Always set and cleared with
+  /// [_error].
+  CoreErrorKind? _errorKind;
 
   // REQ-AUTH-011/018: a visible "Verifying homeserver…" step before login/
   // register actually runs — see _verifyHomeserver.
@@ -202,6 +223,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   StreamSubscription<Uri>? _ssoSub;
 
   static const _lastHsKey = 'barechat_last_homeserver';
+
+  /// Set once the user types in the server field; a Matrix ID typed into the
+  /// login field no longer rewrites a server the user chose themselves.
+  bool _hsEdited = false;
+
   @override
   void initState() {
     super.initState();
@@ -218,9 +244,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     // A remembered server is the case that triggers it, because that is the
     // branch that asks for the login step.
     SharedPreferences.getInstance().then((p) {
-      final last = p.getString(_lastHsKey);
-      if (last != null && last.isNotEmpty && mounted) {
-        _hasSavedHomeserver = true;
+      final last = stripTrailingSlashes((p.getString(_lastHsKey) ?? '').trim());
+      if (last.isNotEmpty && mounted) {
         _homeserverController.text = last;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -230,7 +255,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
             _passwordFocusNode.hasFocus) {
           return; // the user got there first; the focus is theirs to keep.
         }
-        (_hasSavedHomeserver ? _userFocusNode : _hsFocusNode).requestFocus();
+        // A remembered address is already there, so the first thing to type
+        // is the login. With nothing remembered the address field is empty and
+        // is the first thing to fill: a keyboard user types the address, Tabs
+        // to the login, Tabs to the password.
+        (_homeserverController.text.trim().isEmpty
+                ? _hsFocusNode
+                : _userFocusNode)
+            .requestFocus();
       });
     });
     // while the password field is being typed in, keep the
@@ -528,24 +560,23 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     return host.isNotEmpty ? host : 'SSO';
   }
 
-  bool _isServerRelated(String error) {
-    final lower = error.toLowerCase();
-    return lower.contains('connect') ||
-        lower.contains('timeout') ||
-        lower.contains('server') ||
-        lower.contains('network');
-  }
+  bool _isServerRelated(String error) =>
+      isServerRelatedLoginError(error, _errorKind);
 
   Future<void> _ssoLogin() async {
     final hs = _homeserverController.text.trim();
     if (hs.isEmpty) {
-      setState(() => _error = L10n.of(context).loginEnterHomeserverUrl);
+      setState(() {
+        _error = L10n.of(context).loginEnterHomeserverUrl;
+        _errorKind = null;
+      });
       return;
     }
     final normalizedHs = normalizeHomeserver(hs);
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
     });
     try {
       // REQ-AUTH-001/009/017: build the SSO URL against the homeserver
@@ -570,6 +601,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) {
         setState(() {
           _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
           _resolvedHomeserver = null; // no stale "Verified" beside an error
         });
       }
@@ -590,6 +622,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
     });
     try {
       // REQ-AUTH-004/REQ-PUSH-008: see _submit()'s matching guard.
@@ -602,6 +635,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) {
         setState(() {
           _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
           _resolvedHomeserver = null; // no stale "Verified" beside an error
         });
       }
@@ -652,6 +686,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       _verifyingServer = true;
       _resolvedHomeserver = null;
       _error = null;
+      _errorKind = null;
     });
     try {
       for (final candidate in candidates) {
@@ -675,6 +710,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               setState(() {
                 _resolvedHomeserver = null;
                 _error = loginErrorText(L10n.of(context), e);
+                _errorKind = coreErrorKindOf(e);
               });
             }
             return false;
@@ -727,7 +763,17 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     // starting the sync after the navigation is fine — and in fact is
     // what the existing per-screen `onInit` does on cold-start anyway.
     if (!mounted) return;
+    // The login screen is gone after the navigation; the root navigator's
+    // overlay context outlives it and is what the history-backup dialog needs.
+    final rootContext = Navigator.of(context, rootNavigator: true).overlay?.context;
     context.go('/bc/rooms');
+    // History backup for a later device: not through _runBestEffort, whose
+    // timeout would cut off the wait on the user; it never throws.
+    if (rootContext != null) {
+      unawaited(
+        runHistoryBackupAfterLogin(rootContext, BareChatBackend().backend),
+      );
+    }
     // Bookkeeping — best-effort, never reaches the user as a failure,
     // never blocks anything else.
     unawaited(
@@ -745,14 +791,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       );
     }
     unawaited(
-      _runBestEffort(
-        () => AppState().setBool('barechat_remember_me', _rememberMe),
-      ),
-    );
-    unawaited(
       _runBestEffort(() async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_lastHsKey, hs);
+        await prefs.setString(_lastHsKey, stripTrailingSlashes(hs));
       }),
     );
   }
@@ -1051,6 +1092,20 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     );
   }
 
+  /// A full Matrix ID typed into the login field names the server too: fill the
+  /// server field from it, unless the user has already typed one themselves.
+  void _onLoginChanged(String value) {
+    final server = serverFromMxid(value);
+    setState(() {
+      if (server != null &&
+          !_hsEdited &&
+          _homeserverController.text.trim() != server) {
+        _homeserverController.text = server;
+        _resolvedHomeserver = null;
+      }
+    });
+  }
+
   Future<void> _submit() async {
     final rawHs = _homeserverController.text.trim();
     final hs = normalizeHomeserver(rawHs);
@@ -1064,30 +1119,43 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     if (hs.isEmpty ||
         pass.isEmpty ||
         (!(_registering && _phoneSignup) && user.isEmpty)) {
-      setState(() => _error = L10n.of(context).loginFillAllFields);
+      setState(() {
+        _error = L10n.of(context).loginFillAllFields;
+        _errorKind = null;
+      });
       return;
     }
     if (_registering &&
         _phoneSignup &&
         (_phoneSid == null || _phoneCodeController.text.trim().isEmpty)) {
-      setState(() => _error = L10n.of(context).loginRequestSmsCodeFirst);
+      setState(() {
+        _error = L10n.of(context).loginRequestSmsCodeFirst;
+        _errorKind = null;
+      });
       return;
     }
 
     final hsUri = Uri.tryParse(hs);
     if (hsUri == null || hsUri.host.isEmpty) {
-      setState(() => _error = L10n.of(context).loginEnterValidServerUrl);
+      setState(() {
+        _error = L10n.of(context).loginEnterValidServerUrl;
+        _errorKind = null;
+      });
       return;
     }
 
     if (user.contains(' ')) {
-      setState(() => _error = L10n.of(context).loginUsernameNoSpaces);
+      setState(() {
+        _error = L10n.of(context).loginUsernameNoSpaces;
+        _errorKind = null;
+      });
       return;
     }
 
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
     });
 
     try {
@@ -1130,6 +1198,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (!mounted) return;
       setState(() {
         _error = loginErrorText(L10n.of(context), e);
+        _errorKind = coreErrorKindOf(e);
         _resolvedHomeserver = null; // no stale "Verified" beside an error
       });
     } finally {
@@ -1348,12 +1417,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   Future<void> _sendPhoneCode() async {
     final hs = _homeserverController.text.trim();
     if (hs.isEmpty) {
-      setState(() => _error = L10n.of(context).loginEnterHomeserverUrl);
+      setState(() {
+        _error = L10n.of(context).loginEnterHomeserverUrl;
+        _errorKind = null;
+      });
       return;
     }
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
     });
     try {
       final result = await BareChatBackend().requestRegistrationTokenMsisdn(
@@ -1373,6 +1446,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) {
         setState(() {
           _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
           _resolvedHomeserver = null; // no stale "Verified" beside an error
         });
       }
@@ -1385,12 +1459,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   Future<void> _resendPhoneCode() async {
     final hs = _homeserverController.text.trim();
     if (hs.isEmpty) {
-      setState(() => _error = L10n.of(context).loginEnterHomeserverUrl);
+      setState(() {
+        _error = L10n.of(context).loginEnterHomeserverUrl;
+        _errorKind = null;
+      });
       return;
     }
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
       _phoneSendAttempt++;
     });
     try {
@@ -1410,6 +1488,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) {
         setState(() {
           _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
           _resolvedHomeserver = null; // no stale "Verified" beside an error
         });
       }
@@ -1427,12 +1506,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     final hs = _homeserverController.text.trim();
     final email = _registerEmailController.text.trim();
     if (hs.isEmpty || email.isEmpty) {
-      setState(() => _error = L10n.of(context).loginEnterHomeserverUrlAndEmail);
+      setState(() {
+        _error = L10n.of(context).loginEnterHomeserverUrlAndEmail;
+        _errorKind = null;
+      });
       return;
     }
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
     });
     try {
       final result = await BareChatBackend().requestRegistrationTokenEmail(
@@ -1450,6 +1533,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) {
         setState(() {
           _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
           _resolvedHomeserver = null; // no stale "Verified" beside an error
         });
       }
@@ -1463,12 +1547,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     final hs = _homeserverController.text.trim();
     final email = _registerEmailController.text.trim();
     if (hs.isEmpty || email.isEmpty) {
-      setState(() => _error = L10n.of(context).loginEnterHomeserverUrlAndEmail);
+      setState(() {
+        _error = L10n.of(context).loginEnterHomeserverUrlAndEmail;
+        _errorKind = null;
+      });
       return;
     }
     setState(() {
       _loading = true;
       _error = null;
+      _errorKind = null;
       _emailSendAttempt++;
     });
     try {
@@ -1486,6 +1574,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) {
         setState(() {
           _error = loginErrorText(L10n.of(context), e);
+          _errorKind = coreErrorKindOf(e);
           _resolvedHomeserver = null; // no stale "Verified" beside an error
         });
       }
@@ -1506,9 +1595,28 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         .startsWith('https://');
     return Scaffold(
       appBar: AppBar(
+        // Add-account mode is pushed over the signed-in app: a close button
+        // returns to where the user was, with the current account untouched.
+        leading: widget.addAccount
+            ? withSemanticsId(
+                LoginIds.addAccountClose,
+                IconButton(
+                  key: LoginKeys.addAccountClose,
+                  tooltip: L10n.of(context).close,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go('/bc/rooms'),
+                ),
+              )
+            : null,
         title: Semantics(
           header: true,
-          child: Text(L10n.of(context).loginAppBarTitle),
+          child: Text(
+            widget.addAccount
+                ? L10n.of(context).addAccount
+                : L10n.of(context).loginAppBarTitle,
+          ),
         ),
       ),
       // REQ-PLAT-030: confirmed live on a real Android 16 (API 36) device
@@ -1574,6 +1682,19 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               final form = <Widget>[
                 wordmark,
                 const SizedBox(height: 24),
+                if (widget.addAccount) ...[
+                  withSemanticsId(
+                    LoginIds.addAccountNote,
+                    Text(
+                      L10n.of(context).loginAddAccountStaysNote,
+                      key: LoginKeys.addAccountNote,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (_error != null) ...[
                   Container(
                     width: double.infinity,
@@ -1616,7 +1737,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                               tooltip: L10n.of(
                                 context,
                               ).loginDismissErrorTooltip,
-                              onPressed: () => setState(() => _error = null),
+                              onPressed: () => setState(() {
+                                _error = null;
+                                _errorKind = null;
+                              }),
                             ),
                           ],
                         ),
@@ -1660,8 +1784,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                       keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
-                      onChanged: (_) =>
-                          setState(() => _resolvedHomeserver = null),
+                      onChanged: (_) => setState(() {
+                        _hsEdited = true;
+                        _resolvedHomeserver = null;
+                      }),
                       onSubmitted: (_) => _userFocusNode.requestFocus(),
                     ),
                     ),
@@ -1714,12 +1840,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 ],
                 if (_homeserverController.text.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  withSemanticsId(homeserverIsHttps ? LoginIds.connectionNote : LoginIds.connectionWarning, Row(
-                    key: ValueKey(
-                      homeserverIsHttps
-                          ? LoginKeys.connectionNote
-                          : LoginKeys.connectionWarning,
-                    ),
+                  // The key sits on the outermost block: the form reorders
+                  // blocks by `block.key` (isConnectionNote below), and the
+                  // semantics wrapper is a widget of its own.
+                  KeyedSubtree(
+                    key: homeserverIsHttps
+                        ? LoginKeys.connectionNote
+                        : LoginKeys.connectionWarning,
+                    child: withSemanticsId(homeserverIsHttps ? LoginIds.connectionNote : LoginIds.connectionWarning, Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
@@ -1748,7 +1876,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         ),
                       ),
                     ],
-                  )),
+                  ))),
                 ],
                 const SizedBox(height: 4),
                 const SizedBox(height: 12),
@@ -1763,13 +1891,18 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       enabled: !_loading,
                       decoration: InputDecoration(
                         labelText: L10n.of(context).loginUsernameFieldLabel,
-                        hintText: L10n.of(context).loginMatrixIdHint,
+                        // Shown only while the field is focused and empty; kept
+                        // out of the semantics label so the field stays named by
+                        // its label alone.
+                        hint: ExcludeSemantics(
+                          child: Text(L10n.of(context).loginMatrixIdHint),
+                        ),
                         border: const OutlineInputBorder(),
                         constraints: const BoxConstraints(minHeight: 48),
                       ),
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.username],
-                      onChanged: (_) => setState(() {}),
+                      onChanged: _onLoginChanged,
                       onSubmitted: (_) => _passwordFocusNode.requestFocus(),
                     ),
                   ),
@@ -1916,49 +2049,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             ),
                           ),
                         )),
-                      ),
-                    ),
-                  ),
-                ),
-                Tooltip(
-                  message: L10n.of(context).loginKeepSessionTooltip,
-                  // a11y-tap-target: the whole tappable row stands 48dp tall —
-                  // a tight 48 box on the row itself (not only a minimum,
-                  // and not only on the child), so the merged row node and
-                  // the checkbox node both meet Material's 48x48 minimum.
-                  // The checkbox also carries an explicit padded tap target
-                  // so no inherited density can shrink it below the floor.
-                  child: MergeSemantics(
-                    child: SizedBox(
-                      height: 48,
-                      child: InkWell(
-                        onTap: _loading
-                            ? null
-                            : () => setState(() => _rememberMe = !_rememberMe),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: withSemanticsId(LoginIds.staySignedIn, Checkbox(
-                                value: _rememberMe,
-                                semanticLabel: L10n.of(
-                                  context,
-                                ).loginStaySignedIn,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.padded,
-                                onChanged: _loading
-                                    ? null
-                                    : (v) => setState(
-                                        () => _rememberMe = v ?? true,
-                                      ),
-                              )),
-                            ),
-                            Expanded(
-                              child: Text(L10n.of(context).loginStaySignedIn),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),

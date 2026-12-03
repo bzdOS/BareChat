@@ -17,8 +17,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/app/theme_file_codec.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/theme_settings.dart';
 import 'package:barechat/widgets/theme_builder.dart';
 import 'package:file_picker/file_picker.dart';
@@ -214,12 +216,12 @@ void main() {
     // own toggles would — verified via SharedPreferences, the same store
     // AppState.init()/ThemeController._loadData read back on next launch.
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('oledMode'), isTrue);
-    expect(prefs.getBool('compactMode'), isTrue);
-    expect(prefs.getBool('reduceAnimations'), isTrue);
-    expect(prefs.getDouble('fontSize'), 18.0);
+    expect(prefs.getBool(SettingKeys.oledMode), isTrue);
+    expect(prefs.getBool(SettingKeys.compactMode), isTrue);
+    expect(prefs.getBool(SettingKeys.reduceAnimations), isTrue);
+    expect(prefs.getDouble(SettingKeys.fontSize), 18.0);
     expect(prefs.getInt('primary_color'), 0xFF00ACC1);
-    expect(prefs.getString('theme_mode'), 'dark');
+    expect(prefs.getString(PrefKeys.themeMode), 'dark');
   });
 
   // covers: REQ-THEME-025
@@ -245,7 +247,7 @@ void main() {
     );
     final prefs = await SharedPreferences.getInstance();
     expect(
-      prefs.getBool('oledMode'),
+      prefs.getBool(SettingKeys.oledMode),
       isNull,
       reason: 'nothing should have been persisted',
     );

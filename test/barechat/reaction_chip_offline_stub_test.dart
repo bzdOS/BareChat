@@ -162,4 +162,31 @@ void main() {
     await ctrl.toggleReaction(_msgId, '👍');
     expect(ctrl.groupedReactions()[_msgId], isNull);
   });
+
+  test('a failed own send surfaces the error to the caller', () async {
+    final backend = _NoEchoBackend()..fail = true;
+    final ctrl = _controller(backend);
+    final errors = <Object>[];
+    final added = await ctrl.toggleReaction(
+      _msgId,
+      '👍',
+      onError: errors.add,
+    );
+    expect(added, isFalse);
+    expect(errors.length, 1);
+    expect(errors.single.toString(), contains('offline'));
+  });
+
+  test('a successful own send reports no error', () async {
+    final backend = _NoEchoBackend();
+    final ctrl = _controller(backend);
+    final errors = <Object>[];
+    final added = await ctrl.toggleReaction(
+      _msgId,
+      '👍',
+      onError: errors.add,
+    );
+    expect(added, isTrue);
+    expect(errors, isEmpty);
+  });
 }

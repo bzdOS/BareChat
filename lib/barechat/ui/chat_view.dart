@@ -19,6 +19,7 @@ import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/thread_unread.dart';
 import 'package:barechat/barechat/domain/translate.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/clipboard_media.dart';
@@ -27,6 +28,7 @@ import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/sent_file_history.dart';
 import 'package:barechat/barechat/domain/tenor_gif_service.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/image_filter_editor.dart';
 import 'package:barechat/barechat/ui/sticker_manager.dart';
 import 'package:barechat/barechat/ui/thread_view.dart';
@@ -794,7 +796,7 @@ mixin ChatSlashCommands on BCChatViewState {
           // read receipts" like chat_controller.dart's own read-marking
           // path already does — clearing the local unread flag above stays
           // unconditional, only the network receipt is gated.
-          if (app.boolOf('sendReadReceipts')) {
+          if (app.boolOf(SettingKeys.sendReadReceipts)) {
             await _backend.markRead(widget.roomId, latestId);
           }
           if (mounted)
@@ -1029,7 +1031,7 @@ mixin ChatMediaSender on BCChatViewState {
         onLocation: _sendLocation,
         onLiveLocation: _startLiveLocationShare,
         onGif: _pickGif,
-        showLocation: AppState().boolOf('locationSharingEnabled'),
+        showLocation: AppState().boolOf(SettingKeys.locationSharingEnabled),
         // REQ-MEDIA-052: don't offer Camera where it's guaranteed to fail —
         // see BCMediaSheet.showCamera's doc comment.
         showCamera: ImagePicker().supportsImageSource(ImageSource.camera),
@@ -1704,6 +1706,9 @@ class BCChatViewController extends BCChatViewState
     WidgetsBinding.instance.addObserver(this);
     _ctrl = ChatController(widget.roomId, _backend);
     _ctrl.addListener(_onCtrl);
+    ThreadSeen.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
     _ctrl.loadRoomInfo().then((_) => _precacheCustomEmoji());
     _ctrl.loadMessages();
     if (widget.initialReplyTo != null) {
@@ -1854,16 +1859,14 @@ class BCChatViewController extends BCChatViewState
   ///   and bubbles read. With [replaceNames] the name map is rebuilt from
   ///   [members] (the full list is authoritative); otherwise entries are added.
   void _applyMembers(List<BCUser> members, {bool replaceNames = false}) {
-    final rawNames = <String, String>{};
-    for (final m in members) {
-      final dn = m.displayName;
-      if (dn != null && dn.isNotEmpty) rawNames[m.userId] = dn;
-    }
+    final names = <String, String>{
+      for (final m in members)
+        if ((m.disambiguatedName ?? '').isNotEmpty)
+          m.userId: m.disambiguatedName!,
+    };
     setState(() {
       if (replaceNames) _memberNames.clear();
-      _memberNames
-        // ignore: invalid_use_of_visible_for_testing_member
-        .addAll(disambiguateMemberNames(rawNames));
+      _memberNames.addAll(names);
       for (final m in members) {
         if (m.avatarUrl != null && m.avatarUrl!.isNotEmpty) {
           _memberAvatars[m.userId] = m.avatarUrl!;
@@ -2164,7 +2167,7 @@ class BCChatViewController extends BCChatViewState
   void _onTextChanged() {
     _typingTimer?.cancel();
     // FC #2871: typing notifications are toggleable.
-    if (AppState().boolOf('sendTyping')) {
+    if (AppState().boolOf(SettingKeys.sendTyping)) {
       _ctrl.setTyping(_textController.text.isNotEmpty);
       _typingTimer = Timer(const Duration(seconds: 3), () {
         _ctrl.setTyping(false);
@@ -2197,7 +2200,7 @@ class BCChatViewController extends BCChatViewState
     final colonIdx = before.lastIndexOf(':');
     if (colonIdx >= 0 && colonIdx > atIdx) {
       final emojiQuery = before.substring(colonIdx + 1).toLowerCase();
-      if (AppState().boolOf('emojiAutocomplete') &&
+      if (AppState().boolOf(SettingKeys.emojiAutocomplete) &&
           emojiQuery.length >= 2 &&
           !emojiQuery.contains(' ')) {
         final results = searchEmojis(emojiQuery).take(8).toList();
@@ -2546,7 +2549,12 @@ class BCChatViewController extends BCChatViewState
     for (final r in _backend.rooms) {
       if (r.id == widget.roomId) {
         if (r.isDirectChat) return '';
-        return ' ${L10n.of(context).chatViewMembersSuffix(_participantCount)}';
+        final l10n = L10n.of(context);
+        final joined = l10n.chatViewMembersSuffix(_participantCount);
+        // The invited count is shown only while somebody is still invited.
+        return _ctrl.invitedMemberCount > 0
+            ? ' $joined ${l10n.chatViewInvitedSuffix(_ctrl.invitedMemberCount)}'
+            : ' $joined';
       }
     }
     return '';
@@ -3356,7 +3364,7 @@ class BCChatViewController extends BCChatViewState
     // the private fully_read marker) — honor "Send read receipts" here too,
     // same as chat_controller.dart's own read-marking path. Clearing the
     // local unread flag above stays unconditional either way.
-    if (latest != null && AppState().boolOf('sendReadReceipts')) {
+    if (latest != null && AppState().boolOf(SettingKeys.sendReadReceipts)) {
       await _backend.markRead(widget.roomId, latest);
     }
     if (mounted) {
@@ -3385,7 +3393,7 @@ class BCChatViewController extends BCChatViewState
     final latest = _ctrl.events.isNotEmpty ? _ctrl.events.first.id : null;
     // See _markRoomRead's comment: barechat_mark_read now sends a real
     // public m.read receipt, so this respects "Send read receipts" too.
-    if (latest != null && AppState().boolOf('sendReadReceipts')) {
+    if (latest != null && AppState().boolOf(SettingKeys.sendReadReceipts)) {
       await _backend.markRead(widget.roomId, latest);
     }
     if (mounted) {
@@ -3487,7 +3495,7 @@ class BCChatViewController extends BCChatViewState
   /// dependency this session didn't add); see the calls_voip audit for the
   /// honest scope of what "group calls load the Jitsi widget" means here.
   Future<void> _confirmAndStartGroupCall() async {
-    final domain = AppState().stringOf('jitsiDomain');
+    final domain = AppState().stringOf(SettingKeys.jitsiDomain);
     // Deterministic per-room slug (not random) so every member's tap opens
     // the SAME Jitsi room for this Matrix room, without needing any
     // additional signaling to agree on a meeting name.
@@ -3547,9 +3555,19 @@ class BCChatViewController extends BCChatViewState
     }
   }
 
+  /// Name for the sender of a thread's newest reply: the event's own, else the
+  /// room member's display name (a bundled `latest_event` has only an id).
+  String? _threadLastSenderName(BCEvent root, List<BCEvent> loaded) {
+    final last = threadLastReplyOf(root, loaded);
+    if (last == null || last.senderName != null) return null;
+    final id = last.senderId;
+    return id == null ? null : _memberNames[id];
+  }
+
   /// REQ-CHAT-058: open (or start) a thread rooted at [event].
   void _openThread(BCEvent event) {
-    Navigator.of(context).push(
+    Navigator.of(context)
+        .push(
       MaterialPageRoute(
         builder: (_) => BCThreadView(
           roomId: widget.roomId,
@@ -3561,7 +3579,10 @@ class BCChatViewController extends BCChatViewState
           memberNames: _memberNames,
         ),
       ),
-    );
+    )
+        .then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _startEdit(BCEvent event) {
@@ -3782,25 +3803,19 @@ class BCChatViewController extends BCChatViewState
 
   /// Pin or unpin a message (FC #2776). Toggles based on current state.
   Future<void> _togglePin(String eventId) async {
-    final isPinned = _ctrl.pinnedEventIds.contains(eventId);
     try {
-      if (isPinned) {
-        await _backend.unpinEvent(widget.roomId, eventId);
-      } else {
-        await _backend.pinEvent(widget.roomId, eventId);
-      }
+      final nowPinned = await _ctrl.togglePin(eventId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              isPinned
-                  ? L10n.of(context).chatViewUnpinned
-                  : L10n.of(context).chatViewPinned,
+              nowPinned
+                  ? L10n.of(context).chatViewPinned
+                  : L10n.of(context).chatViewUnpinned,
             ),
             duration: const Duration(seconds: 1),
           ),
         );
-        _ctrl.loadRoomInfo(); // refresh pinned list
       }
     } catch (e) {
       if (mounted)
@@ -4814,8 +4829,8 @@ class BCChatViewController extends BCChatViewState
     // mislabeled reply-count `_threadReplyCount` above) — computed once per
     // build, not per row, since it scans every loaded event.
     final threadGroups = _ctrl.groupedThreadReplies();
-    final showTs = AppState().boolOf('showTimestamps');
-    final readReceipts = AppState().boolOf('sendReadReceipts');
+    final showTs = AppState().boolOf(SettingKeys.showTimestamps);
+    final readReceipts = AppState().boolOf(SettingKeys.sendReadReceipts);
     // T0.2 seam-1 fix: was reading a global, never-declared 'mentionsOnly'
     // settings-style key (see the matching write fix below) instead of the
     // real per-room state that room_settings.dart and chat_list.dart's own
@@ -4825,8 +4840,8 @@ class BCChatViewController extends BCChatViewState
     // (AppState.shouldNotify gates on isMentionsOnly(roomId), never on the
     // global flag).
     final mentionsOnly = AppState().isMentionsOnly(widget.roomId);
-    final compactMode = AppState().boolOf('compactMode');
-    final bg = AppState().doubleOf('chatBackground').toInt();
+    final compactMode = AppState().boolOf(SettingKeys.compactMode);
+    final bg = AppState().doubleOf(SettingKeys.chatBackground).toInt();
     final bgColor = bg == 0 ? null : Color(bg);
     // REQ-MEDIA-012 (FC #783/#282): a custom wallpaper image, when set, wins
     // over the plain color tint above — checked for existence every build
@@ -5394,8 +5409,8 @@ class BCChatViewController extends BCChatViewState
                   }
                 case 'compact_mode':
                   final app2 = AppState();
-                  final compactNext = !app2.boolOf('compactMode');
-                  app2.setBool('compactMode', compactNext);
+                  final compactNext = !app2.boolOf(SettingKeys.compactMode);
+                  app2.setBool(SettingKeys.compactMode, compactNext);
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -5419,8 +5434,8 @@ class BCChatViewController extends BCChatViewState
                   _exportChat();
                 case 'timestamps':
                   final app = AppState();
-                  final next = !app.boolOf('showTimestamps');
-                  app.setBool('showTimestamps', next);
+                  final next = !app.boolOf(SettingKeys.showTimestamps);
+                  app.setBool(SettingKeys.showTimestamps, next);
                   // REQ-CHAT-027: message_bubble.dart now actually reads
                   // this setting on every build (like discordTimestamps
                   // already did) — no restart needed, so this no longer
@@ -5438,8 +5453,8 @@ class BCChatViewController extends BCChatViewState
                   }
                 case 'read_receipts':
                   final app = AppState();
-                  final next = !app.boolOf('sendReadReceipts');
-                  app.setBool('sendReadReceipts', next);
+                  final next = !app.boolOf(SettingKeys.sendReadReceipts);
+                  app.setBool(SettingKeys.sendReadReceipts, next);
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -6107,8 +6122,8 @@ class BCChatViewController extends BCChatViewState
                 // all other rooms (shared 'compactMode' setting). Real effect
                 // on chat_view's list padding and message_bubble spacing.
                 final app = AppState();
-                final next = !app.boolOf('compactMode');
-                app.setBool('compactMode', next);
+                final next = !app.boolOf(SettingKeys.compactMode);
+                app.setBool(SettingKeys.compactMode, next);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
@@ -6872,7 +6887,7 @@ class BCChatViewController extends BCChatViewState
                                   child: BCAvatar(
                                     // REQ-THEME-030 (FC #3299): user-configurable chat avatar
                                     // size instead of a hardcoded radius.
-                                    radius: AppState().doubleOf('chatAvatarSize'),
+                                    radius: AppState().doubleOf(SettingKeys.chatAvatarSize),
                                     avatarUrl: c.roomAvatar,
                                     name: c.roomName,
                                     resolveMxc: _backend.resolveMxc,
@@ -7529,7 +7544,7 @@ class BCChatViewController extends BCChatViewState
                                             !outgoing &&
                                             event.originServerTs -
                                                     prevEvent.originServerTs <
-                                                5 * 60 * 1000;
+                                                15 * 60 * 1000;
                                         final showReadMarker =
                                             c.fullyRead != null &&
                                             event.id == c.fullyRead;
@@ -7618,10 +7633,10 @@ class BCChatViewController extends BCChatViewState
                                           imageUrl: imageUrl,
                                           imageFile: imageFile,
                                           autoLoadImage: AppState().boolOf(
-                                            'autoImages',
+                                            SettingKeys.autoImages,
                                           ),
                                           showCaptions: AppState().boolOf(
-                                            'showCaptions',
+                                            SettingKeys.showCaptions,
                                           ),
                                           senderAvatarUrl:
                                               _memberAvatars[event.senderId],
@@ -7633,7 +7648,7 @@ class BCChatViewController extends BCChatViewState
                                           // REQ-CHAT-056: every link in the message gets its
                                           // own preview card, not just the first.
                                           ogDataList:
-                                              AppState().boolOf('linkPreviews')
+                                              AppState().boolOf(SettingKeys.linkPreviews)
                                               ? (c.ogCache[event.id] ??
                                                     const [])
                                               : const [],
@@ -7641,8 +7656,11 @@ class BCChatViewController extends BCChatViewState
                                           // REQ-EMOJI-005: toggleReaction adds the reaction on the
                                           // first tap and redacts the user's own matching one on the
                                           // second, instead of always sending a duplicate.
-                                          onReact: (r) =>
-                                              c.toggleReaction(event.id, r),
+                                          onReact: (r) => c.toggleReaction(
+                                            event.id,
+                                            r,
+                                            onError: showError,
+                                          ),
                                           // REQ-CHAT-024: a failed voice bubble's temp
                                           // id was never a real server event, so the
                                           // generic _deleteMessage (which redacts by
@@ -7677,9 +7695,32 @@ class BCChatViewController extends BCChatViewState
                                           isPinned: c.visiblePinnedEventIds.contains(
                                             event.id,
                                           ),
-                                          threadReplyCount:
-                                              threadGroups[event.id]?.length ??
-                                              0,
+                                          threadReplyCount: threadReplyCountOf(
+                                            event,
+                                            threadGroups[event.id] ?? const [],
+                                          ),
+                                          threadLastReply: threadLastReplyOf(
+                                            event,
+                                            threadGroups[event.id] ?? const [],
+                                          ),
+                                          threadLastReplySenderName:
+                                              _threadLastSenderName(
+                                                event,
+                                                threadGroups[event.id] ??
+                                                    const [],
+                                              ),
+                                          threadUnreadCount: threadUnreadCountOf(
+                                            total: threadReplyCountOf(
+                                              event,
+                                              threadGroups[event.id] ??
+                                                  const [],
+                                            ),
+                                            seen: ThreadSeen.seenCount(
+                                              event.id,
+                                            ),
+                                            participated: event
+                                                .threadSummaryParticipated,
+                                          ),
                                           onOpenThread: () =>
                                               _openThread(event),
                                           // Touch entry point into the selection mode that the
@@ -7715,7 +7756,7 @@ class BCChatViewController extends BCChatViewState
                                           onJumpToEvent: jumpToEvent,
                                         );
                                         final stickerSize = AppState().doubleOf(
-                                          'stickerSize',
+                                          SettingKeys.stickerSize,
                                         );
                                         final size = stickerSize > 0
                                             ? stickerSize
@@ -7913,6 +7954,7 @@ class BCChatViewController extends BCChatViewState
                                                     c.toggleReaction(
                                                       event.id,
                                                       r,
+                                                      onError: showError,
                                                     ),
                                                 onReply: () =>
                                                     _startReply(event),

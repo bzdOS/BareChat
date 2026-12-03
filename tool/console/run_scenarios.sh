@@ -30,7 +30,10 @@ fi
 
 STAMP="$(date +%H%M%S)"
 USER="bc_console_${STAMP}"
-PASS="TmpPass-$(date +%s)-x"
+PWFILE="$(mktemp)"; chmod 600 "$PWFILE"
+printf '%s\n' "TmpPass-$(date +%s)-x" > "$PWFILE"
+PASS="@$PWFILE"   # console reads the password from this file; never on argv
+trap 'rm -f "$PWFILE"' EXIT
 DEVICE="CONSOLE1"
 ROOM="console $STAMP"
 BASE_DB_DIR="${BARECHAT_BASE_DB_DIR:-/tmp/bc_console_stores}"

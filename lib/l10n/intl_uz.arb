@@ -1,68 +1,20 @@
 {
-    "repeatPassword": "Parolni takrorlang",
-    "notAnImage": "Rasm fayli emas.",
     "remove": "O‘chirish",
     "@remove": {
         "type": "String",
         "placeholders": {}
     },
-    "importNow": "Hozir import qilish",
-    "importEmojis": "Emojilarni import qilish",
-    "importFromZipFile": ".zip faylidan import qilish",
-    "exportEmotePack": "Emotsiyalar to‘plamini .zip fayl ko‘rinishida eksport qilish",
     "replace": "Almashtirmoq",
     "about": "Biz haqimizda",
-    "aboutHomeserver": "{homeserver} haqida",
-    "@aboutHomeserver": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
-    },
     "accept": "Qabul qilmoq",
     "@accept": {
         "type": "String",
         "placeholders": {}
     },
-    "acceptedTheInvitation": "👍 {username} taklifni qabul qildi",
-    "@acceptedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "account": "Hisob",
     "@account": {
         "type": "String",
         "placeholders": {}
-    },
-    "activatedEndToEndEncryption": "🔐 {username} shifrlashni yakunlash uchun faollashtirdi",
-    "@activatedEndToEndEncryption": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "addEmail": "Email qo‘shish",
-    "@addEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "confirmMatrixId": "Hisobingizni o‘chirish uchun Matrix ID hisobingizni tasdiqlang.",
-    "supposedMxid": "Bu {mxid} bo‘lishi kerak",
-    "@supposedMxid": {
-        "type": "String",
-        "placeholders": {
-            "mxid": {
-                "type": "String"
-            }
-        }
     },
     "addToSpace": "Maydonga qo‘shish",
     "admin": "Admin",
@@ -80,64 +32,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "commandHint_roomupgrade": "Bu guruhni berilgan guruh versiyasiga yangilang",
-    "commandHint_googly": "G‘ilay ko‘zlarini yuboring",
-    "commandHint_cuddle": "Erkalash yuborish",
-    "commandHint_hug": "Quchoqlash yuborish",
-    "googlyEyesContent": "{senderName} sizga gʻilay ko‘zlarini yubormoqda",
-    "@googlyEyesContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "cuddleContent": "{senderName} sizni erkalamoqda",
-    "@cuddleContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "hugContent": "{senderName} sizni quchoqlamoqda",
-    "@hugContent": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "answeredTheCall": "{senderName} chaqiruvga javob berdi",
-    "@answeredTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "anyoneCanJoin": "Har kim qo‘shilishi mumkin",
-    "@anyoneCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
     "appLock": "Ilova qulfi",
     "@appLock": {
         "type": "String",
         "placeholders": {}
     },
-    "appLockDescription": "PIN kod ishlatilmayotganida ilovani qulflash",
     "archive": "Arxiv",
     "@archive": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "areGuestsAllowedToJoin": "Mehmon foydalanuvchilarga qo‘shilishga ruxsat berilganmi",
-    "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
     },
@@ -151,68 +52,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "askSSSSSign": "Narigi foydalanuvchini imzolash uchun xavfsiz do‘kon parol iborasi yoki tiklash kalitini kiriting.",
-    "@askSSSSSign": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "askVerificationRequest": "{username}dan ushbu tasdiqlash so‘rovi qabul qilinsinmi?",
-    "@askVerificationRequest": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "autoplayImages": "Animatsiyali stikerlar va emojilarni avtomatik ijro etish",
-    "@autoplayImages": {
-        "type": "String",
-        "placeholder": {}
-    },
     "sendTypingNotifications": "Yozish bildirishnomalarini yuborish",
-    "swipeRightToLeftToReply": "Javob berish uchun o‘ngdan chapga suring",
-    "badServerLoginTypesException": "Homeserver quyidagi kirish turlarini qo'llab-quvvatlaydi:\n{serverVersions}\nLekin bu ilova faqat quyidagi turlarni qo'llab-quvvatlaydi:\n{supportedVersions}",
-    "@badServerLoginTypesException": {
-        "type": "String",
-        "placeholders": {
-            "serverVersions": {
-                "type": "String"
-            },
-            "supportedVersions": {
-                "type": "String"
-            }
-        }
-    },
     "sendOnEnter": "Enterda yuborish",
-    "noMoreChatsFound": "Boshqa chatlar topilmadi...",
-    "noChatsFoundHere": "Bu yerda hali chat topilmadi. Quyidagi tugmadan foydalanib, kimdir bilan yangi suhbat boshlang. ⤵️",
     "unread": "Oʻqilmagan",
     "space": "Boʻshliq",
-    "banFromChat": "Suhbatdan taqiqlash",
-    "@banFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "banned": "Taqiqlangan",
     "@banned": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "bannedUser": "{username} taqiqladi {targetName}(ni)",
-    "@bannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "blockDevice": "Qurilmani bloklash",
-    "@blockDevice": {
         "type": "String",
         "placeholders": {}
     },
@@ -226,158 +71,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "cantOpenUri": "{uri} URIni ochib boʻlmadi",
-    "@cantOpenUri": {
-        "type": "String",
-        "placeholders": {
-            "uri": {
-                "type": "String"
-            }
-        }
-    },
-    "changeDeviceName": "Qurilma nomini oʻzgartirish",
-    "@changeDeviceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheChatAvatar": "{username} suhbat avatarini oʻzgartirdi",
-    "@changedTheChatAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheChatPermissions": "{username} suhbat ruxsatnomalarini oʻzgartirdi",
-    "@changedTheChatPermissions": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheDisplaynameTo": "{username} oʻzining nomini '{displayname}'ga oʻzgartirdi",
-    "@changedTheDisplaynameTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRules": "{username} mehmon kirish qoidalarini oʻzgartirdi",
-    "@changedTheGuestAccessRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheGuestAccessRulesTo": "{username} mehmon kirish qoidalarini: {rules}ga oʻzgartirdi",
-    "@changedTheGuestAccessRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibility": "{username} tarix koʻrinishini oʻzgartirdi",
-    "@changedTheHistoryVisibility": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheHistoryVisibilityTo": "{username} tarix koʻrinishini: {rules}ga oʻzgartirdi",
-    "@changedTheHistoryVisibilityTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "rules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRules": "{username} qoʻshilish qoidalarini oʻzgartirdi",
-    "@changedTheJoinRules": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheJoinRulesTo": "{username} qoʻshilish qoidalarini: {joinRules}ga oʻzgartirdi",
-    "@changedTheJoinRulesTo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "joinRules": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheProfileAvatar": "{username} avatarini oʻzgartirdi",
-    "@changedTheProfileAvatar": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "changedTheRoomInvitationLink": "{username} taklif havolasini oʻzgartirdi",
-    "@changedTheRoomInvitationLink": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
     "changePassword": "Parolni o‘zgartirish",
     "@changePassword": {
         "type": "String",
         "placeholders": {}
     },
-    "changeTheHomeserver": "Homeserverni almashtirish",
-    "@changeTheHomeserver": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheme": "Uslubingizni o‘zgartiring",
-    "@changeTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changeTheNameOfTheGroup": "Guruh nomini o‘zgartirish",
-    "@changeTheNameOfTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
     "changeYourAvatar": "Avataringizni almashtiring",
     "@changeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "channelCorruptedDecryptError": "Shifrlash buzilgan",
-    "@channelCorruptedDecryptError": {
         "type": "String",
         "placeholders": {}
     },
@@ -391,169 +91,18 @@
         "type": "String",
         "placeholders": {}
     },
-    "chatDetails": "Suhbat tafsilotlari",
-    "@chatDetails": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "changedTheRoomAliases": "{username} xona taxalluslarini oʻzgartirdi",
-    "@changedTheRoomAliases": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "chooseAStrongPassword": "Kuchli parol tanlang",
-    "@chooseAStrongPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "clearArchive": "Arxivni tozalash",
     "close": "Yopish",
     "@close": {
         "type": "String",
         "placeholders": {}
-    },
-    "commandHint_markasdm": "Matrix identifikatorini berish uchun shaxsiy xabar guruhi sifatida belgilang",
-    "commandHint_markasgroup": "Guruh sifatida belgilash",
-    "commandHint_ban": "Bu guruhdan berilgan foydalanuvchini bloklash",
-    "@commandHint_ban": {
-        "type": "String",
-        "description": "Usage hint for the command /ban"
-    },
-    "commandHint_clearcache": "Kesh tozalash",
-    "@commandHint_clearcache": {
-        "type": "String",
-        "description": "Usage hint for the command /clearcache"
-    },
-    "commandHint_create": "Boʻsh guruh suhbati yarating\nShifrlashni oʻchirish uchun --no-encryption dan foydalaning",
-    "@commandHint_create": {
-        "type": "String",
-        "description": "Usage hint for the command /create"
-    },
-    "commandHint_discardsession": "Seansni bekor qilish",
-    "@commandHint_discardsession": {
-        "type": "String",
-        "description": "Usage hint for the command /discardsession"
-    },
-    "commandHint_dm": "Jonli suhbatni boshlash\nShifrlashni o‘chirish uchun --no-encryption dan foydalaning",
-    "@commandHint_dm": {
-        "type": "String",
-        "description": "Usage hint for the command /dm"
-    },
-    "commandHint_html": "HTML formatidagi matnni yuborish",
-    "@commandHint_html": {
-        "type": "String",
-        "description": "Usage hint for the command /html"
-    },
-    "commandHint_invite": "Berilgan foydalanuvchini ushbu guruhga taklif qiling",
-    "@commandHint_invite": {
-        "type": "String",
-        "description": "Usage hint for the command /invite"
-    },
-    "commandHint_join": "Berilgan guruhga qoʻshilish",
-    "@commandHint_join": {
-        "type": "String",
-        "description": "Usage hint for the command /join"
-    },
-    "commandHint_kick": "Berilgan foydalanuvchini guruhdan oʻchirish",
-    "@commandHint_kick": {
-        "type": "String",
-        "description": "Usage hint for the command /kick"
     },
     "commandHint_leave": "Guruhni tark etish",
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
     },
-    "commandHint_me": "Oʻzingizni tariflang",
-    "@commandHint_me": {
-        "type": "String",
-        "description": "Usage hint for the command /me"
-    },
-    "commandHint_myroomavatar": "Bu guruh uchun rasmingizni sozlang (mxc-uri tomonidan)",
-    "@commandHint_myroomavatar": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomavatar"
-    },
-    "commandHint_myroomnick": "Bu guruh uchun displey nomini sozlang",
-    "@commandHint_myroomnick": {
-        "type": "String",
-        "description": "Usage hint for the command /myroomnick"
-    },
-    "commandHint_op": "Berilgan foydalanuvchi quvvat darajasini oʻrnating (standart: 50)",
-    "@commandHint_op": {
-        "type": "String",
-        "description": "Usage hint for the command /op"
-    },
-    "commandHint_plain": "Formatlanmagan matnni yuboring",
-    "@commandHint_plain": {
-        "type": "String",
-        "description": "Usage hint for the command /plain"
-    },
-    "commandHint_react": "Javobni reaksiya sifatida yuboring",
-    "@commandHint_react": {
-        "type": "String",
-        "description": "Usage hint for the command /react"
-    },
-    "commandHint_send": "Matn yuborish",
-    "@commandHint_send": {
-        "type": "String",
-        "description": "Usage hint for the command /send"
-    },
-    "commandHint_unban": "Berilgan foydalanuvchini bu guruhdan blokdan chiqazish",
-    "@commandHint_unban": {
-        "type": "String",
-        "description": "Usage hint for the command /unban"
-    },
-    "commandInvalid": "Buyruq yaroqsiz",
-    "@commandInvalid": {
-        "type": "String"
-    },
-    "commandMissing": "{command} komanda emas.",
-    "@commandMissing": {
-        "type": "String",
-        "placeholders": {
-            "command": {
-                "type": "String"
-            }
-        },
-        "description": "State that {command} is not a valid /command."
-    },
-    "compareEmojiMatch": "Iltimos emojilarni taqqoslang",
-    "@compareEmojiMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "compareNumbersMatch": "Iltimos raqamlarni taqqoslang",
-    "@compareNumbersMatch": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "configureChat": "Suhbatni sozlash",
-    "@configureChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contactHasBeenInvitedToTheGroup": "Kontakt guruhga taklif qilindi",
-    "@contactHasBeenInvitedToTheGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "contentHasBeenReported": "Kontent server administratorlariga xabar qilindi",
-    "@contentHasBeenReported": {
-        "type": "String",
-        "placeholders": {}
-    },
     "chats": "Suhbatlar",
     "@chats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "copiedToClipboard": "Buferga nusxalandi",
-    "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
     },
@@ -562,32 +111,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "copyToClipboard": "Buferga nusxalash",
-    "@copyToClipboard": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "couldNotDecryptMessage": "Xabarni shifrlab boʻlmadi: {error}",
-    "@couldNotDecryptMessage": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "checkList": "Tekshirish roʻyxati",
     "countParticipants": "{count} qatnashuvchilar",
     "@countParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "countInvited": "{count} taklif qilindi",
-    "@countInvited": {
         "type": "String",
         "placeholders": {
             "count": {
@@ -600,50 +125,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "createdTheChat": "💬 {username} suhbat yaratdi",
-    "@createdTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "createGroup": "Guruh yaratish",
     "createNewSpace": "Yangi maydon",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
     },
-    "currentlyActive": "Hozirda faol",
-    "@currentlyActive": {
-        "type": "String",
-        "placeholders": {}
-    },
     "darkTheme": "Qorongʻi",
     "@darkTheme": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "dateAndTimeOfDay": "{date}, {timeOfDay}",
-    "@dateAndTimeOfDay": {
-        "type": "String",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            },
-            "timeOfDay": {
-                "type": "String"
-            }
-        }
-    },
-    "deactivateAccountWarning": "Bu sizning foydalanuvchi hisobingizni oʻchirib qoʻyadi. Buni qaytarib boʻlmaydi! Ishonchingiz komilmi?",
-    "@deactivateAccountWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "defaultPermissionLevel": "Yangi foydalanuvchilar uchun standart ruxsat darajasi",
-    "@defaultPermissionLevel": {
         "type": "String",
         "placeholders": {}
     },
@@ -667,39 +155,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "directChats": "Shaxsiy suhbatlar",
-    "@directChats": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "globalChatId": "Ommaviy suhbat IDʼsi",
-    "accessAndVisibility": "Kirish va koʻrinish",
-    "accessAndVisibilityDescription": "Bu suhbatga kim qoʻshilishi mumkin va suhbatni qanday topish mumkin.",
     "calls": "Qoʻngʻiroqlar",
-    "customEmojisAndStickers": "Maxsus emojilar va stikerlar",
-    "customEmojisAndStickersBody": "Istalgan suhbatda ishlatilishi mumkin boʻlgan maxsus emojilar yoki stikerlarni qoʻshing yoki ulashing.",
-    "emoteShortcode": "Emote qisqa kodi",
-    "@emoteShortcode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emptyChat": "Boʻsh suhbat",
-    "@emptyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEmotesGlobally": "Emote paketini global miqyosda yoqish",
-    "@enableEmotesGlobally": {
-        "type": "String",
-        "placeholders": {}
-    },
     "enableEncryption": "Shifrlashni yoqish",
     "@enableEncryption": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "enableEncryptionWarning": "Siz endi shifrlashni oʻchira olmaysiz. Ishonchingiz komilmi?",
-    "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
     },
@@ -723,25 +181,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "fromJoining": "Qoʻshilishdan",
-    "@fromJoining": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "fromTheInvitation": "Taklifnomadan",
-    "@fromTheInvitation": {
-        "type": "String",
-        "placeholders": {}
-    },
     "group": "Guruh",
     "@group": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatDescription": "Suhbat tavsifi",
-    "chatDescriptionHasBeenChanged": "Suhbat tavsifi oʻzgartirildi",
-    "groupIsPublic": "Guruh ommaviy",
-    "@groupIsPublic": {
         "type": "String",
         "placeholders": {}
     },
@@ -750,124 +191,14 @@
         "type": "String",
         "placeholders": {}
     },
-    "groupWith": "{displayname} bilan guruh",
-    "@groupWith": {
-        "type": "String",
-        "placeholders": {
-            "displayname": {
-                "type": "String"
-            }
-        }
-    },
-    "guestsAreForbidden": "Mehmonlarga kirish taqiqlangan",
-    "@guestsAreForbidden": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "guestsCanJoin": "Mehmonlar qoʻshila oladi",
-    "@guestsCanJoin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "hasWithdrawnTheInvitationFor": "{username} {targetName} uchun taklifnomani qaytarib oldi",
-    "@hasWithdrawnTheInvitationFor": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
     "help": "Yordam",
     "@help": {
         "type": "String",
         "placeholders": {}
     },
-    "hideRedactedMessages": "Oʻchirilgan xabarlarni yashirish",
-    "hideRedactedMessagesBody": "Agar kimdir xabarni oʻchirsa, bu xabar endi suhbatda koʻrinmaydi.",
-    "hideInvalidOrUnknownMessageFormats": "Notoʻgʻri yoki nomaʼlum xabar formatlarini yashirish",
     "block": "Bloklash",
-    "blockedUsers": "Bloklangan foydalanuvchilar",
-    "blockListDescription": "Sizni bezovta qilayotgan foydalanuvchilarni bloklashingiz mumkin. Shaxsiy bloklash roʻyxatingizdagi foydalanuvchilardan hech qanday xabar yoki guruhga taklifnomalarni qabul qila olmaysiz.",
-    "blockUsername": "Foydalanuvchi nomini eʻtiborsiz qoldirish",
-    "iHaveClickedOnLink": "Men havolani bosdim",
-    "@iHaveClickedOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "incorrectPassphraseOrKey": "Notoʻgʻri parol yoki tiklash kaliti",
-    "@incorrectPassphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContact": "Kontaktni taklif qilish",
-    "@inviteContact": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteContactToGroup": "Kontaktni {groupName} ga taklif qiling",
-    "@inviteContactToGroup": {
-        "type": "String",
-        "placeholders": {
-            "groupName": {
-                "type": "String"
-            }
-        }
-    },
-    "noChatDescriptionYet": "Hali suhbat tavsifi yaratilmagan.",
-    "tryAgain": "Qayta urinib koʻrish",
-    "invalidServerName": "Server nomi notoʻgʻri",
     "invited": "Taklif qilindi",
     "@invited": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "redactMessageDescription": "Xabar ushbu suhbatdagi barcha ishtirokchilar uchun oʻchiriladi. Buni bekor qilib boʻlmaydi.",
-    "optionalRedactReason": "(Ixtiyoriy) Ushbu xabarni oʻchirish sababi...",
-    "invitedUser": "📩 {username} {targetName}ni taklif qildi",
-    "@invitedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "invitedUsersOnly": "Faqat taklif qilingan foydalanuvchilar",
-    "@invitedUsersOnly": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "inviteText": "{username} sizni BareChat’ga taklif qildi.\n1. barechat.im saytiga tashrif buyuring va ilovani oʻrnating.\n2. Roʻyxatdan oʻting yoki tizimga kiring.\n3. Taklif havolasini oching:\n{link}",
-    "@inviteText": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "link": {
-                "type": "String"
-            }
-        }
-    },
-    "isTyping": "yozmoqda…",
-    "@isTyping": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "displaynameHasBeenChanged": "Displey nomi o‘zgartirildi",
-    "@displaynameHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "downloadFile": "Faylni yuklab olish",
-    "@downloadFile": {
         "type": "String",
         "placeholders": {}
     },
@@ -875,79 +206,6 @@
     "@edit": {
         "type": "String",
         "placeholders": {}
-    },
-    "editBlockedServers": "Bloklangan serverlarni tahrirlash",
-    "@editBlockedServers": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "chatPermissions": "Suhbat ruxsatlari",
-    "editDisplayname": "Displey nomini tahrirlash",
-    "@editDisplayname": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAliases": "Xona taxalluslarini tahrirlash",
-    "@editRoomAliases": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "editRoomAvatar": "Xona avatarini tahrirlash",
-    "@editRoomAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteExists": "Emotsiya allaqachon mavjud!",
-    "@emoteExists": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteInvalid": "Noto‘g‘ri emotsiya kodi!",
-    "@emoteInvalid": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "emoteKeyboardNoRecents": "Yaqinda ishlatilgan emotsiyalar shu yerda chiqadi...",
-    "@emoteKeyboardNoRecents": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "encryptionNotEnabled": "Shifrlash yoqilmagan",
-    "@encryptionNotEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "endedTheCall": "{senderName} chaqiruvni tugatdi",
-    "@endedTheCall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "enterAnEmailAddress": "Email manzilini kiriting",
-    "@enterAnEmailAddress": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "errorObtainingLocation": "Joylashuv axboroti olinmadi: {error}",
-    "@errorObtainingLocation": {
-        "type": "String",
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "joinedTheChat": "👋 {username} suhbatga qoʻshildi",
-    "@joinedTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "joinRoom": "Guruhga qoʻshilish",
     "@joinRoom": {
@@ -966,39 +224,8 @@
             }
         }
     },
-    "kickedAndBanned": "🙅 {username} {targetName}ni tepdi va blokladi",
-    "@kickedAndBanned": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "kickFromChat": "Suhbatdan tepish",
-    "@kickFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "lastActiveAgo": "Oxirgi faol: {localizedTimeShort}",
-    "@lastActiveAgo": {
-        "type": "String",
-        "placeholders": {
-            "localizedTimeShort": {
-                "type": "String"
-            }
-        }
-    },
     "leave": "Chiqish",
     "@leave": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "leftTheChat": "Suhbatni tark etdi",
-    "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
@@ -1007,35 +234,9 @@
         "type": "String",
         "placeholders": {}
     },
-    "loadCountMoreParticipants": "Yana {count} ishtirokchini yuklang",
-    "@loadCountMoreParticipants": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "dehydrate": "Sessiyani eksport qilish va qurilmani oʻchirish",
-    "dehydrateWarning": "Bu amalni bekor qilib boʻlmaydi. Zaxira faylini xavfsiz saqlang.",
     "hydrate": "Zaxira faylidan tiklash",
-    "loadingPleaseWait": "Yuklanmoqda… Iltimos, kuting.",
-    "@loadingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
     "loadMore": "Koʻproq yuklash…",
     "@loadMore": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationDisabledNotice": "Joylashuv xizmatlari oʻchirib qoʻyilgan. Joylashuvingizni ulashish uchun ularni yoqing.",
-    "@locationDisabledNotice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "locationPermissionDeniedNotice": "Joylashuvga ruxsat berilmadi. Iltimos, ularga joylashuvingizni ulashishga ruxsat bering.",
-    "@locationPermissionDeniedNotice": {
         "type": "String",
         "placeholders": {}
     },
@@ -1043,15 +244,6 @@
     "@login": {
         "type": "String",
         "placeholders": {}
-    },
-    "logInTo": "{homeserver} ga kirish",
-    "@logInTo": {
-        "type": "String",
-        "placeholders": {
-            "homeserver": {
-                "type": "String"
-            }
-        }
     },
     "logout": "Chiqish",
     "@logout": {
@@ -1068,29 +260,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "messagesStyle": "Xabarlar:",
     "moderator": "Moderator",
     "@moderator": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "muteChat": "Suhbatni ovozsizlantirish",
-    "@muteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newChat": "Yangi suhbat",
-    "@newChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newMessageInFluffyChat": "💬 BareChat yangi xabarlar",
-    "@newMessageInFluffyChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "newVerificationRequest": "Yangi tasdiqlash so'rovi!",
-    "@newVerificationRequest": {
         "type": "String",
         "placeholders": {}
     },
@@ -1104,71 +275,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "noConnectionToTheServer": "Serverga ulanish yoʻq",
-    "@noConnectionToTheServer": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEmotesFound": "Hech qanday emoteʼlar topilmadi 😕",
-    "@noEmotesFound": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noEncryptionForPublicRooms": "Shifrlashni faqat guruh endi hamma uchun ochiq bo'lmay qolgandan keyingina faollashtirishingiz mumkin.",
-    "@noEncryptionForPublicRooms": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noGoogleServicesWarning": "Firebase Cloud Messaging qurilmangizda mavjud emasga o'xshaydi. Push-bildirishnomalarni olishda davom etish uchun ntfy-ni o'rnatishingizni tavsiya qilamiz. NTFY yoki boshqa Unified Push provayderi yordamida siz ma'lumotlar xavfsizligini ta'minlash orqali push-bildirishnomalarni olishingiz mumkin. Siz ntfy-ni PlayStore yoki F-Droid-dan yuklab olishingiz mumkin.",
-    "@noGoogleServicesWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noMatrixServer": "{server1} matrix serveri emas, buning o'rniga {server2} dan foydalanilsinmi?",
-    "@noMatrixServer": {
-        "type": "String",
-        "placeholders": {
-            "server1": {
-                "type": "String"
-            },
-            "server2": {
-                "type": "String"
-            }
-        }
-    },
-    "shareInviteLink": "Taklifnoma havolasini ulashish",
-    "scanQrCode": "QR kodini skanerlang",
-    "noPasswordRecoveryDescription": "Siz hali parolingizni tiklash usulini qoʻshmadingiz.",
-    "@noPasswordRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noPermission": "Ruxsat yoʻq",
-    "@noPermission": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "noRoomsFound": "Hech qanday guruhlar topilmadi…",
-    "@noRoomsFound": {
-        "type": "String",
-        "placeholders": {}
-    },
     "notifications": "Bildirishnomalar",
     "@notifications": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "numUsersTyping": "{count} foydalanuvchilar yozmoqda…",
-    "@numUsersTyping": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "obtainingLocation": "Joylashuv aniqlanmoqda…",
-    "@obtainingLocation": {
         "type": "String",
         "placeholders": {}
     },
@@ -1177,37 +285,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "onlineKeyBackupEnabled": "Onlayn kalit zaxira nusxasi yoqilgan",
-    "@onlineKeyBackupEnabled": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsPushError": "Afsuski, push-bildirishnomalarni sozlashda xatolik yuz berdi.",
-    "@oopsPushError": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oopsSomethingWentWrong": "Voy, nimadir notoʻgʻri ketdi…",
-    "@oopsSomethingWentWrong": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openAppToReadMessages": "Xabarlarni oʻqish uchun ilovani oching",
-    "@openAppToReadMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "openCamera": "Kamerani ochish",
-    "@openCamera": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "oneClientLoggedOut": "Mijozlaringizdan biri tizimdan chiqdi",
     "addAccount": "Hisob qoʻshish",
-    "editBundlesForAccount": "Bu hisob uchun toʻplamlarni tahrirlash",
-    "addToBundle": "Toʻplamga qoʻshish",
-    "removeFromBundle": "Bu toʻplamdan oʻchirish",
-    "bundleName": "Toʻplam nomi",
     "openInMaps": "Xaritalarda ochish",
     "@openInMaps": {
         "type": "String",
@@ -1224,64 +302,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseOrKey": "parol yoki tiklash kaliti",
-    "@passphraseOrKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "password": "Parol",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Parol unitilgan",
-    "@passwordForgotten": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordHasBeenChanged": "Parol oʻzgartirildi",
-    "@passwordHasBeenChanged": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "passwordRecoverySettings": "Parolni qayta tiklash sozlamalari",
-    "passwordRecovery": "Parolni qayta tiklash",
-    "@passwordRecovery": {
-        "type": "String",
-        "placeholders": {}
-    },
     "pin": "Toʻgʻnash",
     "@pin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseChooseAPasscode": "Iltimos, kirish kodini tanlang",
-    "@pleaseChooseAPasscode": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseClickOnLink": "Iltimos, elektron pochtadagi havolani bosing va keyin davom eting.",
-    "@pleaseClickOnLink": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPassword": "Iltimos parolingizni kiriting",
-    "@pleaseEnterYourPassword": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourPin": "Iltimos PIN kodingizni kiriting",
-    "@pleaseEnterYourPin": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseEnterYourUsername": "Iltimos foydalanuvchi nomini kiriting",
-    "@pleaseEnterYourUsername": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "pleaseFollowInstructionsOnWeb": "Iltimos, veb-saytdagi koʻrsatmalarga amal qiling va keyingisini bosing.",
-    "@pleaseFollowInstructionsOnWeb": {
         "type": "String",
         "placeholders": {}
     },
@@ -1300,72 +327,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "redactedBy": "{username} tomonidan tahrirlangan",
-    "@redactedBy": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedByBecause": "{username} tomonidan tahrirlandi, sababi: \"{reason}\"",
-    "@redactedByBecause": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "redactedAnEvent": "{username} tadbirni oʻchirib tashladi",
-    "@redactedAnEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "redactMessage": "Xabarni tahrirlash",
-    "@redactMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
     "reject": "Rad qilish",
     "@reject": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "rejectedTheInvitation": "{username} taklifni rad qildi",
-    "@rejectedTheInvitation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "removeAllOtherDevices": "Qolgan barcha qurilmalarni oʻchirish",
-    "@removeAllOtherDevices": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbanFromChat": "Suhbat blokidan chiqazish",
-    "@unbanFromChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "removeYourAvatar": "Avatarni oʻchirish",
-    "@removeYourAvatar": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "replaceRoomWithNewerVersion": "Guruhni yangiroq versiya bilan almashtirish",
-    "@replaceRoomWithNewerVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1376,16 +339,6 @@
     },
     "reportMessage": "Xabar berish",
     "@reportMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomHasBeenUpgraded": "Xona takomillashtirildi",
-    "@roomHasBeenUpgraded": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "roomVersion": "Guruh versiyasi",
-    "@roomVersion": {
         "type": "String",
         "placeholders": {}
     },
@@ -1409,114 +362,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAMessage": "Xabar yuborish",
-    "@sendAMessage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendAsText": "Matn sifatida yuborish",
-    "@sendAsText": {
-        "type": "String"
-    },
-    "sendAudio": "Audio yuborish",
-    "@sendAudio": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendFile": "Faylni yuborish",
-    "@sendFile": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImage": "Rasm yuborish",
-    "@sendImage": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendImages": "{count} ta rasm yuborish",
-    "@sendImages": {
-        "type": "String",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sendMessages": "Xabarlar yuborish",
-    "@sendMessages": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sendVideo": "Video yuborish",
-    "@sendVideo": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "sentAFile": "📁 {username} fayl yubordi",
-    "@sentAFile": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAnAudio": "🎤 {username} audio yubordi",
-    "@sentAnAudio": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAPicture": "️ 🖼️ {username} rasm yubordi",
-    "@sentAPicture": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentASticker": "😊 {username} stiker yubordi",
-    "@sentASticker": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentAVideo": "🎥 {username} video yubordi",
-    "@sentAVideo": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "sentCallInformations": "{senderName} chaqiruv axborotini yubordi",
-    "@sentCallInformations": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
-    "setAsCanonicalAlias": "Asosiy taxallus sifatida belgilash",
-    "@setAsCanonicalAlias": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "setChatDescription": "Suhbat tavsifini sozlash",
-    "setStatus": "Holatni sozlash",
-    "@setStatus": {
-        "type": "String",
-        "placeholders": {}
-    },
     "settings": "Sozlamalar",
     "@settings": {
         "type": "String",
@@ -1526,15 +371,6 @@
     "@share": {
         "type": "String",
         "placeholders": {}
-    },
-    "sharedTheLocation": "{username} joylashuvini ulashdi",
-    "@sharedTheLocation": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
     },
     "shareLocation": "Joylashuvni ulashish",
     "@shareLocation": {
@@ -1551,32 +387,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "Guruh ochiq",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "spaceName": "Guruh nomi",
-    "@spaceName": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "startedACall": "{senderName} chaqiruv boshladi",
-    "@startedACall": {
-        "type": "String",
-        "placeholders": {
-            "senderName": {
-                "type": "String"
-            }
-        }
-    },
     "status": "Holati",
     "@status": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "statusExampleMessage": "Bugun ahvolingiz qalay?",
-    "@statusExampleMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1584,20 +396,6 @@
     "@submit": {
         "type": "String",
         "placeholders": {}
-    },
-    "synchronizingPleaseWait": "Sinxronlanmoqda... Iltimos, kuting.",
-    "@synchronizingPleaseWait": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "synchronizingPleaseWaitCounter": " Sinxronlanmoqda... ({percentage}%)",
-    "@synchronizingPleaseWaitCounter": {
-        "type": "String",
-        "placeholders": {
-            "percentage": {
-                "type": "String"
-            }
-        }
     },
     "systemTheme": "Tizim",
     "@systemTheme": {
@@ -1614,115 +412,10 @@
         "type": "String",
         "placeholders": {}
     },
-    "tooManyRequestsWarning": "Talablar soni oshib ketdi. Keyinroq qayta urining!",
-    "@tooManyRequestsWarning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "tryToSendAgain": "Qayta yuborishga urining",
-    "@tryToSendAgain": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unbannedUser": "{username} {targetName}ni blokdan chiqardi",
-    "@unbannedUser": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "targetName": {
-                "type": "String"
-            }
-        }
-    },
-    "unblockDevice": "Qurilmani blokdan chiqarish",
-    "@unblockDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownDevice": "Notanish qurilma",
-    "@unknownDevice": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEncryptionAlgorithm": "Noma’lum shifrlash algoritmi",
-    "@unknownEncryptionAlgorithm": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "unknownEvent": "Noma’lum hodisa {type}",
-    "@unknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "type": {
-                "type": "String"
-            }
-        }
-    },
-    "unmuteChat": "Suhbatni ovozli qilish",
-    "@unmuteChat": {
-        "type": "String",
-        "placeholders": {}
-    },
     "unpin": "Olib tashlash",
     "@unpin": {
         "type": "String",
         "placeholders": {}
-    },
-    "userAndOthersAreTyping": "{username} va yana {count} kishi yozmoqda…",
-    "@userAndOthersAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "userAndUserAreTyping": "{username} va {username2} yozmoqda…",
-    "@userAndUserAreTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "username2": {
-                "type": "String"
-            }
-        }
-    },
-    "userIsTyping": "{username} yozmoqda…",
-    "@userIsTyping": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userLeftTheChat": "🚪 {username} suhbatni tark etdi",
-    "@userLeftTheChat": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            }
-        }
-    },
-    "userSentUnknownEvent": "{username} {type} tadbirini yubordi",
-    "@userSentUnknownEvent": {
-        "type": "String",
-        "placeholders": {
-            "username": {
-                "type": "String"
-            },
-            "type": {
-                "type": "String"
-            }
-        }
     },
     "unverified": "Tasdiqlanmagan",
     "verified": "Tasdiqlangan",
@@ -1735,33 +428,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "verifySuccess": "Siz tasdiqladingiz!",
-    "@verifySuccess": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "verifyTitle": "Boshqa hisob tasdiqlanmoqda",
-    "@verifyTitle": {
-        "type": "String",
-        "placeholders": {}
-    },
     "videoCall": "Video chaqiruv",
     "@videoCall": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibilityOfTheChatHistory": "Suhbat tarixining ko‘rinishi",
-    "@visibilityOfTheChatHistory": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForAllParticipants": "Barcha ishtirokchilarga ko‘rinadi",
-    "@visibleForAllParticipants": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "visibleForEveryone": "Hammaga ko‘rinadigan",
-    "@visibleForEveryone": {
         "type": "String",
         "placeholders": {}
     },
@@ -1770,53 +438,8 @@
         "type": "String",
         "placeholders": {}
     },
-    "waitingPartnerAcceptRequest": "Hamkor so‘rovni qabul qilishi kutilmoqda…",
-    "@waitingPartnerAcceptRequest": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerEmoji": "Hamkor emoji qabul qilishini kutmoqda…",
-    "@waitingPartnerEmoji": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "waitingPartnerNumbers": "Hamkor raqamlarni qabul qilishi kutilmoqda…",
-    "@waitingPartnerNumbers": {
-        "type": "String",
-        "placeholders": {}
-    },
     "warning": "Ogohlantirish!",
     "@warning": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "weSentYouAnEmail": "Sizga xat yubordik",
-    "@weSentYouAnEmail": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoCanPerformWhichAction": "Kim qaysi amalni bajarishi mumkin",
-    "@whoCanPerformWhichAction": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whoIsAllowedToJoinThisGroup": "Bu guruhga kim qo‘shilishi mumkin",
-    "@whoIsAllowedToJoinThisGroup": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "whyDoYouWantToReportThis": "Nima uchun bu haqda xabar bermoqchisiz?",
-    "@whyDoYouWantToReportThis": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "withTheseAddressesRecoveryDescription": "Ushbu manzillar yordamida parolingizni tiklashingiz mumkin.",
-    "@withTheseAddressesRecoveryDescription": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "writeAMessage": "Xabar yozish…",
-    "@writeAMessage": {
         "type": "String",
         "placeholders": {}
     },
@@ -1830,520 +453,46 @@
         "type": "String",
         "placeholders": {}
     },
-    "youAreNoLongerParticipatingInThisChat": "Siz ortiq bu suhbatda qatnashmayapsiz",
-    "@youAreNoLongerParticipatingInThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "youHaveBeenBannedFromThisChat": "Bu suhbatdan bloklandingiz",
-    "@youHaveBeenBannedFromThisChat": {
-        "type": "String",
-        "placeholders": {}
-    },
-    "yourPublicKey": "Ochiq kalitingiz",
-    "@yourPublicKey": {
-        "type": "String",
-        "placeholders": {}
-    },
     "messageInfo": "Xabar axboroti",
     "time": "Vaqt",
     "sender": "Yuboruvchi",
-    "openGallery": "Galereyani ochish",
     "removeFromSpace": "Guruhdan olib tashlash",
-    "usersMustKnock": "Foydalanuvchilar taqillatishi kerak",
-    "noOneCanJoin": "Hech kim qoʻshila olmaydi",
     "knock": "Taqillating",
     "users": "Foydalanuvchilar",
-    "storeInAndroidKeystore": "Android KeyStoreʼda saqlang",
-    "storeInAppleKeyChain": "Apple KeyChainʼda saqlang",
-    "storeSecurlyOnThisDevice": "Ushbu qurilmada xavfsiz saqlang",
-    "countFiles": "{count} fayllar",
-    "@countFiles": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "user": "Foydalanuvchi",
     "custom": "Maxsus",
-    "foregroundServiceRunning": "Bu bildirishnoma old plan xizmati ishlab turgan paytda paydo bo‘ladi.",
-    "screenSharingTitle": "Ekranni ulashish",
-    "screenSharingDetail": "Siz ekraningizni FuffyChat’da ulashmoqdasiz",
-    "whyIsThisMessageEncrypted": "Nima uchun bu xabarni oʻqib boʻlmaydi?",
-    "noKeyForThisMessage": "Bu xabar siz ushbu qurilmada hisobingizga kirishdan oldin yuborilgan boʻlsa sodir boʻlishi mumkin.\n\nShuningdek, joʻnatuvchi qurilmangizni bloklagan yoki internet ulanishida biron bir muammo yuzaga kelgan boʻlishi mumkin.\n\nXabarni boshqa sessiyada oʻqiy olasizmi? Keyin xabarni undan uzatishingiz mumkin! Sozlamalar > Qurilmalar boʻlimiga oʻting va qurilmalaringiz bir-birini tasdiqlaganligiga ishonch hosil qiling. Keyingi safar xonani ochganingizda va ikkala sessiya ham oldinda boʻlganda, kalitlar avtomatik ravishda uzatiladi.\n\nTizimdan chiqishda yoki qurilmalarni almashtirishda kalitlarni yoʻqotishni xohlamaysizmi? Sozlamalarda suhbatning zaxira nusxasini yoqganingizga ishonch hosil qiling.",
     "newSpace": "Yangi maydon",
-    "doNotShowAgain": "Qaytib koʻrsatilmasin",
-    "wasDirectChatDisplayName": "Boʻsh suhbat ({oldDisplayName} edi)",
-    "@wasDirectChatDisplayName": {
-        "type": "String",
-        "placeholders": {
-            "oldDisplayName": {
-                "type": "String"
-            }
-        }
-    },
-    "newSpaceDescription": "Maydonlar sizga suhbatlaringizni birlashtirish va shaxsiy yoki ommaviy hamjamiyatlarni yaratish imkonini beradi.",
-    "youJoinedTheChat": "Siz suhbatga qoʻshildingiz",
-    "encryptThisChat": "Bu suhbatni shifrlash",
-    "disableEncryptionWarning": "Xavfsizlik nuqtai nazaridan, agar u ilgari yoqilgan boʻlsa, suhbatda shifrlashni oʻchirib qoʻyolmaysiz.",
-    "reopenChat": "Suhbatni qayta ochish",
-    "noBackupWarning": "Diqqat! Suhbatni zaxiralashni yoqmasangiz, shifrlangan xabarlaringizga kirish huquqini yoʻqotasiz. Tizimdan chiqishdan oldin chatni zaxiralashni yoqishingiz tavsiya etiladi.",
-    "inviteGroupChat": "📨 Guruh suhbatiga taklif",
-    "archiveRoomDescription": "Suhbat arxivga koʻchiriladi. Boshqa foydalanuvchilar sizning suhbatdan chiqqaningizni koʻra oladilar.",
-    "roomUpgradeDescription": "Keyin suhbat yangi guruh versiyasi bilan qayta yaratiladi. Barcha ishtirokchilarga yangi suhbatga oʻtishlari kerakligi haqida xabar beriladi. Guruh versiyalari haqida koʻproq maʼlumotni https://spec.matrix.org/latest/rooms/ manzilida topishingiz mumkin",
-    "banUserDescription": "Foydalanuvchi suhbatdan bloklanadi va blokdan chiqarilmaguncha suhbatga qayta kira olmaydi.",
-    "unbanUserDescription": "Foydalanuvchi qayta suhbatga kira oladi agar ular urinib koʻrishsa.",
-    "kickUserDescription": "Foydalanuvchi suhbatdan chiqarib yuboriladi, ammo taqiqlanmaydi. Ommaviy chatlarda foydalanuvchi istalgan vaqtda qayta qoʻshilishi mumkin.",
-    "chatCanBeDiscoveredViaSearchOnServer": "Suhbatni {server} saytidagi qidiruv orqali topish mumkin",
-    "@chatCanBeDiscoveredViaSearchOnServer": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "searchChatsRooms": "Qidiruv #chats, @users...",
-    "publicChatAddresses": "Ommaviy suhbat manzillari",
-    "addChatOrSubSpace": "Suhbat yoki sub-maydon qoʻshing",
-    "searchIn": "Suhbat \"{chat}\"da qidiring...",
-    "@searchIn": {
-        "type": "String",
-        "placeholders": {
-            "chat": {
-                "type": "String"
-            }
-        }
-    },
-    "sendTypingNotificationsDescription": "Suhbatdagi boshqa ishtirokchilar siz yangi xabar yozayotganingizni koʻrishlari mumkin.",
-    "sendReadReceiptsDescription": "Suhbatdagi boshqa ishtirokchilar sizning xabarni qachon oʻqiganingizni koʻrishlari mumkin.",
-    "unreadChatsInApp": "{appname}: {unread} ta oʻqilmagan suhbatlar",
-    "@unreadChatsInApp": {
-        "type": "String",
-        "placeholders": {
-            "appname": {
-                "type": "String"
-            },
-            "unread": {
-                "type": "String"
-            }
-        }
-    },
-    "changeGeneralChatSettings": "Umumiy suhbat sozlamalarini oʻzgartirish",
-    "inviteOtherUsers": "Boshqa foydalanuvchilarni bu suhbatga taklif qilish",
-    "changeTheChatPermissions": "Suhbat ruxsatnomalarini oʻzgartirish",
-    "changeTheVisibilityOfChatHistory": "Suhbat tarix koʻrinishini oʻzgartirish",
-    "changeTheCanonicalRoomAlias": "Asosiy umumiy suhbat manzilini oʻzgartirish",
-    "changeTheDescriptionOfTheGroup": "Suhbat tavsifini oʻzgartirish",
-    "chatPermissionsDescription": "Ushbu suhbatda muayyan harakatlar uchun qaysi quvvat darajasi zarurligini aniqlang. 0, 50 va 100 quvvat darajalari odatda foydalanuvchilar, moderatorlar va administratorlarni ifodalaydi, ammo har qanday gradatsiya mumkin.",
-    "noticeChatBackupDeviceVerification": "Eslatma: Barcha qurilmalaringizni suhbat zaxira nusxasiga ulaganingizda, ular avtomatik ravishda tasdiqlanadi.",
-    "unableToJoinChat": "Chatga qoʻshilib boʻlmadi. Ehtimol, boshqa tomon suhbatni allaqachon yopib qoʻygan.",
-    "newChatRequest": "📩 Yangi suhbat uchun soʻrov",
-    "shareKeysWithDescription": "Shifrlangan suhbatlarda xabarlaringizni oʻqishlari uchun qaysi qurilmalarga ishonish kerak?",
-    "enterNewChat": "Yangi suhbatga kirish",
-    "removeFromSpaceDescription": "Suhbat maydondan olib tashlanadi, lekin hali ham suhbatlarlar ro‘yxatida chiqadi.",
-    "countChats": "{chats} suhbatlar",
-    "@countChats": {
-        "type": "String",
-        "placeholders": {
-            "chats": {
-                "type": "int"
-            }
-        }
-    },
-    "backToMainChat": "Asosiy suhbatga qaytish",
     "markAsRead": "Oʻqilgan sifatida belgilash",
-    "reportUser": "Foydalanuvchi haqida xabar berish",
-    "reactedWith": "{sender} {reaction} bilan reaksiya bildirdi",
-    "@reactedWith": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "reaction": {
-                "type": "String"
-            }
-        }
-    },
-    "pinMessage": "Xonaga mahkamlash",
-    "confirmEventUnpin": "Tadbirni butunlay olib tashlashga ishonchingiz komilmi?",
-    "placeCall": "Qoʻngʻiroq qilish",
     "voiceCall": "Ovozli qoʻngʻiroq",
-    "unsupportedAndroidVersion": "Qoʻllab-quvvatlanmaydigan Android versiyasi",
-    "unsupportedAndroidVersionLong": "Bu funksiya Androidning yangi versiyasini talab qiladi. Iltimos, yangilanishlar yoki Lineage OS qoʻllab-quvvatlashini tekshiring.",
-    "videoCallsBetaWarning": "Iltimos, video qoʻngʻiroqlar hozirda beta-versiyada ekanligini unutmang. Ular kutilganidek ishlamasligi yoki barcha platformalarda umuman ishlamasligi mumkin.",
-    "experimentalVideoCalls": "Tajriba video qoʻngʻiroqlar",
-    "sorryThatsNotPossible": "Kechirasiz... bu mumkin emas",
-    "noOtherDevicesFound": "Boshqa qurilma topilmadi",
-    "fileIsTooBigForServer": "Yuborish imkonsiz! Server faqat {max} hajmgacha bo‘lgan ilovalarni qo‘llab-quvvatlaydi.",
-    "@fileIsTooBigForServer": {
-        "type": "String",
-        "placeholders": {
-            "max": {
-                "type": "String"
-            }
-        }
-    },
-    "fileHasBeenSavedAt": "Fayl {path}da saqlandi",
-    "@fileHasBeenSavedAt": {
-        "type": "String",
-        "placeholders": {
-            "path": {
-                "type": "String"
-            }
-        }
-    },
-    "jumpToLastReadMessage": "Oxirgi o‘qilgan xabarga o‘tish",
     "readUpToHere": "Bu yerga qadar o‘qish",
     "jump": "Sakrash",
-    "openLinkInBrowser": "Havolani brauzerda ochish",
-    "reportErrorDescription": "😭 Voy yo‘q. Nimadir xato ketdi. Agar xohlasangiz, bu xato haqida dasturchilarga xabar berishingiz mumkin.",
     "report": "hisobot",
-    "setColorTheme": "Rang mavzusini sozlash:",
     "invite": "Taklif qilish",
-    "invalidInput": "Xato kiritildi!",
-    "wrongPinEntered": "PIN noto‘g‘ri kiritildi! {seconds} soniyadan keyin qayta urining...",
-    "@wrongPinEntered": {
-        "type": "String",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "pleaseEnterANumber": "0 dan katta son kiriting",
-    "removeDevicesDescription": "Bu qurilmadan chiqarilasiz va ortiq xabarlarni qabul qila olmaysiz.",
-    "noUsersFoundWithQuery": "Afsuski, \"{query}\" soʻrovi bilan foydalanuvchi topilmadi. Iltimos, xato qilganingizni tekshiring.",
-    "@noUsersFoundWithQuery": {
-        "type": "String",
-        "placeholders": {
-            "query": {
-                "type": "String"
-            }
-        }
-    },
     "knocking": "Taqillatmoqda",
-    "nothingFound": "Hech nima topilmadi...",
-    "groupName": "Guruh nomi",
-    "createGroupAndInviteUsers": "Guruh yaratish va foydalanuvchilarni taklif qilish",
-    "groupCanBeFoundViaSearch": "Guruh qidiruv orqali topilishi mumkin",
-    "wrongRecoveryKey": "Kechirasiz... bu toʻgʻri tiklash kaliti emasga oʻxshaydi.",
-    "commandHint_sendraw": "Xom jsonni yuborish",
-    "databaseMigrationTitle": "Maʼlumotlar bazasi optimallashtirilgan",
-    "databaseMigrationBody": "Iltimos, kuting. Bu biroz vaqt olishi mumkin.",
-    "leaveEmptyToClearStatus": "Holatingizni tozalash uchun boʻsh qoldiring.",
     "select": "Tanlash",
-    "searchForUsers": "@users ni qidiring...",
-    "pleaseEnterYourCurrentPassword": "Iltimos, joriy maxfiy soʻzingizni kiriting",
     "newPassword": "Yangi maxfiy soʻz",
-    "pleaseChooseAStrongPassword": "Iltimos kuchli maxfiy soʻz tanlang",
-    "passwordsDoNotMatch": "Maxfiy soʻzlar mos kelmadi",
-    "passwordIsWrong": "Siz kiritgan maxfiy soʻz xato",
-    "createNewAddress": "Yangi manzil yarating",
-    "joinSpace": "Maydonga qoʻshiling",
-    "publicSpaces": "Ommaviy maydonlar",
-    "thisDevice": "Ushbu qurilma:",
-    "initAppError": "Ilovani ishga tushirishda xatolik yuz berdi",
-    "searchMore": "Koʻproq qidirish...",
     "gallery": "Galereya",
     "files": "Fayllar",
-    "sessionLostBody": "Seansingiz yoʻqoldi. Iltimos, ushbu xato haqida {url} manzilidagi dasturchilarga xabar bering. Xato xabari: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Ilova endi seansingizni zaxira nusxasidan tiklashga harakat qiladi. Iltimos, ushbu xato haqida {url} manzilidagi dasturchilarga xabar bering. Xato xabari: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Oʻqilganlik haqida xabarnomalarni yuborish",
-    "formattedMessages": "Formatlangan xabarlar",
-    "formattedMessagesDescription": "Markdown yordamida qalin matn kabi boy xabar mazmunini koʻrsating.",
-    "verifyOtherUser": "🔐 Boshqa foydalanuvchini tasdiqlang",
-    "verifyOtherUserDescription": "Agar siz boshqa foydalanuvchini tasdiqlasangiz, aslida kimga yozayotganingizni bilishingizga amin boʻlishingiz mumkin. 💪\n\nTekshiruvni boshlaganingizda, siz va boshqa foydalanuvchi ilovada qalqib chiquvchi oynani koʻrasiz. Keyin u yerda siz bir-biringiz bilan taqqoslashingiz kerak boʻlgan bir qator emojilar yoki raqamlarni koʻrasiz.\n\nBuning eng yaxshi usuli - uchrashish yoki video qoʻngʻiroqni boshlash. 👭",
-    "verifyOtherDevice": "🔐 Boshqa qurilmani tasdiqlang",
-    "verifyOtherDeviceDescription": "Boshqa qurilmani tasdiqlaganingizda, bu qurilmalar kalitlarni almashishi mumkin, bu umumiy xavfsizligingizni oshiradi. 💪 Tasdiqlashni boshlaganingizda, ikkala qurilmada ham ilovada qalqib chiquvchi oyna paydo bo‘ladi. U yerda siz bir-biri bilan taqqoslashingiz kerak bo‘lgan emojilar yoki raqamlar qatorini ko‘rasiz. Tasdiqlashni boshlashdan oldin ikkala qurilma ham yoningizda bo‘lgani ma’qul. ✓",
-    "acceptedKeyVerification": "{sender} kalit tekshiruvini qabul qildi",
-    "@acceptedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "contentNotificationSettings": "Kontent bildirishnomasi sozlamalari",
-    "generalNotificationSettings": "Umumiy bildirishnoma sozlamalari",
-    "roomNotificationSettings": "Xona bildirishnomasi sozlamalari",
-    "userSpecificNotificationSettings": "Foydalanuvchiga xos bildirishnoma sozlamalari",
-    "otherNotificationSettings": "Boshqa bildirishnoma sozlamalari",
-    "notificationRuleContainsUserName": "Foydalanuvchi nomini ichiga oladi",
-    "notificationRuleContainsUserNameDescription": "Xabarda foydalanuvchi nomi mavjud bo‘lsa, foydalanuvchiga xabar beradi.",
-    "notificationRuleMaster": "Barcha bildirishnomalarni ovozsiz qilish",
-    "notificationRuleMasterDescription": "Boshqa barcha qoidalarni bekor qiladi va barcha bildirishnomalarni faolsizlantiradi.",
-    "notificationRuleSuppressNotices": "Avtomatlashtirilgan xabarlarni o‘chirish",
-    "notificationRuleInviteForMe": "Men uchun taklif qilish",
-    "notificationRuleInviteForMeDescription": "Foydalanuvchi xonaga taklif qilinganda unga xabar beradi.",
-    "notificationRuleMemberEvent": "A’zo tadbirlari",
-    "notificationRuleMemberEventDescription": "Obuna tadbirlari uchun bildirishnomalarni o‘chiradi.",
-    "notificationRuleIsUserMention": "Foydalanuvchi zikri",
-    "notificationRuleIsUserMentionDescription": "Foydalanuvchi xabarida to‘g‘ridan-to‘g‘ri tilga olinganida unga xabar beradi.",
-    "notificationRuleContainsDisplayName": "Tarkibida displey nomi bor",
-    "notificationRuleContainsDisplayNameDescription": "Xabarda foydalanuvchining displey nomi mavjudligi haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleSuppressNoticesDescription": "Botlar kabi avtomatlashtirilgan mijozlardan kelgan bildirishnomalarni to‘xtatadi.",
-    "notificationRuleIsRoomMention": "Xonaga eslatma",
-    "notificationRuleIsRoomMentionDescription": "Xona zikri mavjudligida foydalanuvchiga xabar beradi.",
-    "notificationRuleRoomnotif": "Xona bildirishnomasi",
-    "notificationRuleRoomnotifDescription": "Xabar tarkibida @room bo‘lsa, foydalanuvchiga xabar beradi.",
-    "notificationRuleReaction": "Reaksiya",
-    "notificationRuleReactionDescription": "Munosabat bildirishnomalarini o‘chiradi.",
-    "canceledKeyVerification": "{sender} kalit tekshiruvini bekor qildi",
-    "@canceledKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "completedKeyVerification": "{sender} kalitni tasdiqlashni yakunladi",
-    "@completedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "isReadyForKeyVerification": "{sender} kalitni tasdiqlash uchun tayyor",
-    "@isReadyForKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "requestedKeyVerification": "{sender} kalitni tasdiqlash talabini yubordi",
-    "@requestedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "startedKeyVerification": "{sender} kalit tekshiruvini so‘radi",
-    "@startedKeyVerification": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "incomingMessages": "Kiruvchi xabarlar",
     "stickers": "Stikerlar",
     "discover": "Kashf etish",
-    "commandHint_ignore": "Berilgan matriks ID e’tiborga olinmasin",
-    "commandHint_unignore": "Berilgan matriks IDni e’tiborsiz qoldirish",
-    "noDatabaseEncryption": "Bu platformada ma’lumotlar bazasini shifrlash ishlamaydi",
-    "thereAreCountUsersBlocked": "Hozirda {count} ta foydalanuvchi bloklangan.",
-    "@thereAreCountUsersBlocked": {
-        "type": "String",
-        "count": {}
-    },
-    "goToSpace": "Maydonga o‘tish: {space}",
-    "@goToSpace": {
-        "type": "String",
-        "space": {}
-    },
-    "markAsUnread": "Ochilmagan deb belgilash",
-    "userLevel": "{level} - Foydalanuvchi",
-    "@userLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "moderatorLevel": "{level} - Moderator",
-    "@moderatorLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "adminLevel": "{level} - Admin",
-    "@adminLevel": {
-        "type": "String",
-        "placeholders": {
-            "level": {
-                "type": "int"
-            }
-        }
-    },
-    "sendRoomNotifications": "@room bildirishnomalarini yuborish",
-    "updateInstalled": "🎉 {version} versiyasiga yangilandi!",
-    "@updateInstalled": {
-        "type": "String",
-        "placeholders": {
-            "version": {
-                "type": "String"
-            }
-        }
-    },
-    "changelog": "O‘zgarishlar jurnali",
-    "sendCanceled": "Yuborish bekor qilindi",
-    "loginWithMatrixId": "Matriks-ID bilan kirish",
-    "doesNotSeemToBeAValidHomeserver": "Uy serveri mos emasga o‘xshaydi. URL xato kiritilganmi?",
-    "calculatingFileSize": "Fayl hajmi hisoblanmoqda...",
-    "sendingAttachment": "Biriktirish yuborilmoqda...",
-    "oneOfYourDevicesIsNotVerified": "Qurilmalaringizdan biri tasdiqlanmagan",
     "continueText": "Davom etish",
     "blur": "Xiralashtirish:",
     "opacity": "Noaniqlik:",
-    "setWallpaper": "Fon rasmini sozlash",
-    "manageAccount": "Hisobni boshqarish",
-    "noContactInformationProvided": "Server hech qanday yaroqli kontakt axborotini taqdim etmaydi",
-    "contactServerAdmin": "Server administratori bilan bog‘lanish",
-    "contactServerSecurity": "Aloqa serveri xavfsizligi",
-    "supportPage": "Yordam sahifasi",
-    "serverInformation": "Server haqida ma’lumot:",
     "name": "Nomi",
     "version": "Versiya",
     "website": "Sayt",
     "compress": "Siqmoq",
-    "boldText": "Qalin matn",
-    "italicText": "Qiya matn",
     "strikeThrough": "O‘tish joyi",
-    "pleaseFillOut": "Iltimos, to‘ldiring",
-    "invalidUrl": "Yaroqsiz url",
-    "addLink": "Havola kiritish",
     "previous": "Avvalgi",
-    "otherPartyNotLoggedIn": "Narigi tomon hozirda hisobingizga kirmagan va shuning uchun xabarlarni qabul qila olmaydi!",
-    "appWantsToUseForLogin": "Hisobga kirish '{server}' ishlating",
-    "@appWantsToUseForLogin": {
-        "type": "String",
-        "placeholders": {
-            "server": {
-                "type": "String"
-            }
-        }
-    },
-    "appWantsToUseForLoginDescription": "Siz bu bilan ilova va veb-saytga siz haqingizdagi axborotni ulashishga ruxsat berasiz.",
     "open": "Ochish",
-    "waitingForServer": "Server kutilmoqda...",
-    "notificationRuleRoomServerAcl": "Guruh serveri ACL",
-    "notificationRuleRoomServerAclDescription": "Guruh serveriga kirishni boshqarish ro‘yxatlari (ACL) uchun bildirishnomalarni bostiradi.",
-    "notificationRuleSuppressEdits": "Tahrirlarni bostirish",
-    "notificationRuleSuppressEditsDescription": "Tahrirlangan xabarlar uchun bildirishnomalarni o‘chiradi.",
     "notificationRuleCall": "Chaqiruv",
-    "notificationRuleCallDescription": "Chaqiruvlar haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleEncryptedRoomOneToOne": "Shifrlangan birga-bir guruh",
-    "notificationRuleEncryptedRoomOneToOneDescription": "Shifrlangan birga-bir guruhlardagi xabarlar haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleTombstoneDescription": "Xonani faolsizlantirish xabarlari haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleRoomOneToOne": "Birga-bir guruh",
-    "notificationRuleRoomOneToOneDescription": "Birga-bir guruhlardagidagi xabarlar haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleMessage": "Xabar",
-    "notificationRuleMessageDescription": "Foydalanuvchiga umumiy xabarlar haqida xabar beradi.",
     "notificationRuleEncrypted": "Shifrlangan",
-    "notificationRuleEncryptedDescription": "Shifrlangan guruhlardagi xabarlar haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleJitsi": "Jitsi",
-    "notificationRuleJitsiDescription": "Jitsi vidjet hodisalari haqida foydalanuvchiga xabar beradi.",
-    "notificationRuleServerAcl": "Server ACL hodisalarini bostirish",
-    "notificationRuleServerAclDescription": "Server ACL hodisalari uchun bildirishnomalarni o‘chiradi.",
-    "unknownPushRule": "Noma’lum push qoidasi '{rule}'",
-    "@unknownPushRule": {
-        "type": "String",
-        "placeholders": {
-            "rule": {
-                "type": "String"
-            }
-        }
-    },
-    "sentVoiceMessage": "️ 🎙️{duration} - {sender}dan ovozli xabar",
-    "@sentVoiceMessage": {
-        "type": "String",
-        "placeholders": {
-            "sender": {
-                "type": "String"
-            },
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "deletePushRuleCanNotBeUndone": "Agar ushbu bildirishnoma sozlamasini o‘chirib tashlasangiz, buni bekor qilib bo‘lmaydi.",
     "more": "Yana",
-    "shareKeysWith": "Kalitlarni ulashish...",
-    "allDevices": "Barcha qurilmalar",
-    "crossVerifiedDevicesIfEnabled": "Agar yoqilgan bo‘lsa, tasdiqlangan qurilmalarni kesib o‘tish",
-    "crossVerifiedDevices": "O‘zaro tekshirilgan qurilmalar",
-    "verifiedDevicesOnly": "Faqat tasdiqlangan qurilmalar",
-    "takeAPhoto": "Suratga olish",
-    "recordAVideo": "Video yozib olish",
-    "optionalMessage": "(Ixtiyoriy) xabar...",
-    "notSupportedOnThisDevice": "Bu qurilmada ishlamaydi",
     "approve": "Tasdiqlash",
-    "youHaveKnocked": "Siz taqillatdingiz",
-    "pleaseWaitUntilInvited": "Iltimos, hozir kutib turing, xonadan kimdir sizni taklif qilguncha.",
-    "commandHint_logout": "Joriy qurilmadan chiqish",
-    "commandHint_logoutall": "Barcha faol qurilmalardan chiqish",
-    "displayNavigationRail": "Mobilda navigatsiya temir yo‘lini ko‘rsatish",
-    "customReaction": "Maxsus reaksiya",
-    "moreEvents": "Boshqa hodisalar",
-    "declineInvitation": "Taklifni rad etish",
     "noMessagesYet": "Hozircha xabarlar yo‘q",
-    "longPressToRecordVoiceMessage": "Ovozli xabarni yozib olish uchun uzoq bosing.",
     "pause": "Pauza",
     "resume": "Davom etish",
-    "spaceMemberOf": "{spaces} maydoni a’zosi",
-    "@spaceMemberOf": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "spaceMemberOfCanKnock": "{spaces} maydoni a’zosi eshikni taqillatishi mumkin",
-    "@spaceMemberOfCanKnock": {
-        "type": "String",
-        "placeholders": {
-            "spaces": {
-                "type": "String"
-            }
-        }
-    },
-    "startPoll": "So‘rovni boshlash",
-    "endPoll": "So‘rovnomani yakunlash",
-    "answersVisible": "Javoblar ko‘rinadi",
-    "pollQuestion": "So‘rovnoma savoli",
-    "answerOption": "Javob varianti",
-    "addAnswerOption": "Javob variantini kiritish",
-    "allowMultipleAnswers": "Bir nechta javobga ruxsat berish",
-    "pollHasBeenEnded": "So‘rovnoma yakunlandi",
     "countVotes": "{count, plural, =1{Bir ovoz} other{{count} ta ovoz}}",
     "@countVotes": {
         "type": "int",
@@ -2353,8 +502,6 @@
             }
         }
     },
-    "answersWillBeVisibleWhenPollHasEnded": "So‘rovnoma tugaganida javoblar chiqadi",
-    "replyInThread": "Sahifada javob berish",
     "countReplies": "{count, plural, =1{Bitta javob} other{{count} ta javob}}",
     "@countReplies": {
         "type": "int",
@@ -2365,104 +512,9 @@
         }
     },
     "thread": "Sahifa",
-    "youRejectedTheInvitation": "Taklifni rad etdingiz",
-    "youAcceptedTheInvitation": "👍 Taklifni qabul qildingiz",
-    "youBannedUser": "Siz {user}ni blokladingiz",
-    "@youBannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youHaveWithdrawnTheInvitationFor": "Siz {user} uchun taklifnomani bekor qildingiz",
-    "@youHaveWithdrawnTheInvitationFor": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedBy": "📩 Sizni {user} taklif qildi",
-    "@youInvitedBy": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youInvitedUser": "📩 Siz {user}ni taklif qildingiz",
-    "@youInvitedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKicked": "👞 Siz {user}ni chiqarib yubordingiz",
-    "@youKicked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youKickedAndBanned": "🙅 Siz {user}ni chiqardingiz va blokladingiz",
-    "@youKickedAndBanned": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "youUnbannedUser": "{user}ni blokdan chiqardingiz",
-    "@youUnbannedUser": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "hasKnocked": "🚪 {user} taqillatdi",
-    "@hasKnocked": {
-        "placeholders": {
-            "user": {
-                "type": "String"
-            }
-        }
-    },
-    "makeAdminDescription": "Bu foydalanuvchini admini qilsangiz, uni bekor qila olmasligingiz mumkin, chunki u siz bilan bir xil ruxsatlarga ega bo‘ladi.",
     "pushNotificationsNotAvailable": "Push-bildirishnomalar mavjud emas",
-    "learnMore": "Batafsil",
-    "yourGlobalUserIdIs": "Global foydalanuvchi ID raqamingiz: ",
-    "notificationRuleTombstone": "Qabrtosh",
     "emojis": "Emojilar",
-    "changedTheChatDescription": "{username} chat tavsifini o‘zgartirdi",
-    "changedTheChatName": "{username} chat nomini o‘zgartirdi",
-    "saveChanges": "O‘zgarishlarni saqlash",
-    "createSticker": "Stiker yoki emoji yaratish",
-    "useAsSticker": "Stiker sifatida ishlatish",
-    "useAsEmoji": "Emoji sifatida ishlatish",
-    "stickerPackNameAlreadyExists": "Stiker paketi nomi allaqachon mavjud",
-    "newStickerPack": "Yangi stikerlar paketi",
-    "stickerPackName": "Stiker paketi nomi",
     "attribution": "Atributsiya",
-    "skipChatBackup": "Chat zaxirasini tashlab ketish",
-    "skipChatBackupWarning": "Ishonchingiz komilmi? Chat zaxirasini yoqmasdan qurilmangizni almashtirsangiz, xabarlaringizga kira olmay qolishingiz mumkin.",
-    "noMoreResultsFound": "Boshqa natijalar topilmadi",
-    "chatSearchedUntil": "Chat {time} gacha qidirildi",
-    "@chatSearchedUntil": {
-        "type": "String",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "federationBaseUrl": "Federatsiya bazasi URL manzili",
-    "clientWellKnownInformation": "Mijozlarga yaxshi tanish ma’lumotlar:",
-    "baseUrl": "Asosiy URL",
-    "identityServer": "Identifikatsiya serveri:",
     "versionWithNumber": "Versiya: {version}",
     "@versionWithNumber": {
         "type": "String",
@@ -2473,8 +525,6 @@
         }
     },
     "logs": "Jurnallar",
-    "advancedConfigs": "Kengaytirilgan konfiguratsiyalar",
-    "advancedConfigurations": "Kengaytirilgan sozlamalar",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
@@ -2499,7 +549,6 @@
     "addCaptionSpoilerHint": "Izoh qo'shing... spoyler uchun matnni ||qo'sh chiziqlar|| ichiga oling",
     "addRoomToSpaceTooltip": "Bu fazoga suhbat qo'shish",
     "addRoomsToSpaceToSeeThemHere": "Ularni shu yerda ko'rish uchun fazoga suhbatlar qo'shing.",
-    "addTag": "Teg qo'shish",
     "addViewer": "Tomoshabin qo'shish",
     "addedToSpace": "{name} fazoga qo'shildi",
     "addedUser": "{userId} qo'shildi",
@@ -2507,7 +556,6 @@
     "allRoomsAlreadyJoined": "Barcha suhbatlarga allaqachon qo'shilgansiz",
     "alwaysDarkTheme": "Doim qorong'i mavzu",
     "alwaysLightTheme": "Doim yorug' mavzu",
-    "appDescription": "Markazlashmagan [matrix] tarmog'i orqali shifrlangan holda, hamma uchun oson va qulay tarzda muloqot qiling.",
     "appLockAccountPasswordLabel": "Akkount maxfiy so'zi",
     "appLockBiometricReason": "BareChat qulfini oching",
     "appLockCheckPinError": "PIN kodingizni hozir tekshirib bo'lmadi. Qayta urinib ko'ring yoki pastdagi \"PIN esimdan chiqdi?\" tugmasini bosing.",
@@ -2530,7 +578,6 @@
     "appLockWrongPin": "PIN noto'g'ri. Qayta urinib ko'ring.",
     "appNameWordmark": "BareChat",
     "appSettingsTitle": "Ilova sozlamalari",
-    "appSubtitle": "Xavfsiz [matrix] Muloqot",
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Ilova versiyasi",
     "appearanceLabel": "Ko'rinish",
@@ -2682,7 +729,6 @@
     "backupWordsInKeyTooltip": "Kalitingizdagi so'zlar",
     "backupYourRecoveryKeyTitle": "Tiklash kalitingiz",
     "basedOnFluffyChat": "FluffyChat asosida",
-    "biometricsDescription": "Biometrik autentifikatsiya bilan ilovani yuzingiz yoki barmoq izingiz orqali qulfdan chiqarishingiz mumkin. Imkoniyatlar qurilmangizga bog'liq.",
     "bridgeNameBridgedAccount": "{bridge} orqali ko'priklangan akkount",
     "bridgedAccountAddAnywayMessage": "{userId} shaxs emas, {bridge} orqali ko'priklangan akkountga o'xshaydi. Baribir hikoya tomoshabini sifatida qo'shilsinmi?",
     "bridgedAccountTitle": "Ko'priklangan akkount",
@@ -2706,7 +752,6 @@
     "bugReportTitleFieldHint": "Muammoning qisqacha tavsifi",
     "bugReportTitleFieldLabel": "Sarlavha",
     "bugReportVersionAndPlatform": "Ilova versiyasi {version} · {platform}",
-    "buildDoesNotSupportFirebase": "Bu qurilma firebase bulutli xabar yuborishni qo'llab-quvvatlamaydi.",
     "calculatingEllipsis": "Hisoblanmoqda…",
     "callScreenAcceptCall": "Qo'ng'iroqni qabul qilish",
     "callScreenCallDuration": "Qo'ng'iroq davomiyligi: {duration}",
@@ -2731,17 +776,13 @@
     "chatBackgroundColorTooltip": "Suhbat foni: #{hex}",
     "chatBackgroundTintExplanation": "Suhbat foni pufakchalar orqasidagi xabar hududini bo'yaydi.",
     "chatBackgroundTitle": "Suhbat foni",
-    "chatListAddAccountsHint": "Sozlamalarda akkountlar qo'shing",
     "chatListAllCaughtUp": "Hammasi o'qildi",
     "chatListAllMarkedAsRead": "Hammasi o'qilgan deb belgilandi",
     "chatListArchivedBadge": "Arxivlangan",
     "chatListArchivedTooltip": "Suhbat arxivlangan",
     "chatListBrowseRoomsMenuItem": "Suhbatlarni ko'rish",
-    "chatListClearFiltersTooltip": "Filtrlarni tozalash",
-    "chatListFavouritesPinnedHint": "Sevimlilar yuqoriga qadaladi",
     "chatListFavouriteTooltip": "Sevimli",
     "chatListHideEmptyLabel": "Bo'shlarni yashirish",
-    "chatListHideEmptyTooltip": "Sokin bo'sh fazolarni yashirish",
     "chatListInvitesAttentionHint": "Takliflar e'tiboringizni talab qiladi",
     "chatListInvitesWaitingTooltip": "Javobingizni kutayotgan suhbatlar",
     "chatListJoinRoomButton": "Suhbatga qo'shilish",
@@ -2751,7 +792,6 @@
     "chatListLastSuccessfulSyncTooltip": "Oxirgi muvaffaqiyatli sinxronlash",
     "chatListLowPrioritySubtitle": "\"Past ustuvorlikni yashirish\" yoqilganda bu suhbatni yashirish",
     "chatListManualOrderLabel": "Qo'lda tartiblash",
-    "chatListManualOrderTooltip": "Maxsus tartib uchun suhbatlarni sudrab olib boring",
     "chatListMarkedUnreadTooltip": "O'qilmagan deb belgilangan",
     "chatListMentionedTooltip": "Siz tilga olindingiz",
     "chatListMentionsHighlightedHint": "Tilga olishlar ajratib ko'rsatiladi",
@@ -2792,10 +832,7 @@
     "chatListSyncNowMenuItem": "Hozir sinxronlash",
     "chatListTryDifferentSearchHint": "Boshqa so'z bilan qidirib ko'ring yoki filtrlaringizni tekshiring.",
     "chatListTypeNameHint": "Qidirish uchun ism yoki Matrix ID kiriting",
-    "chatListUnreadFirstHint": "Avval o'qilmaganlar",
-    "chatListUnreadMarkedBelowHint": "O'qilmagan suhbatlar pastda belgilangan.",
     "chatListUnreadMessagesTooltip": "O'qilmagan xabarlar",
-    "chatListUnreadRoomsCountTooltip": "O'qilmagan suhbatlar soni",
     "chatListUseMatrixIdDirectly": "Bu Matrix IDni to'g'ridan-to'g'ri ishlatish",
     "chatListYourConversationsTooltip": "Suhbatlaringiz",
     "chatViewAddAnswer": "Javob qo'shish",
@@ -2811,7 +848,6 @@
     "chatViewCannotBeUndone": "Buni ortga qaytarib bo'lmaydi.",
     "chatViewCharacterLimitReached": "Belgilar chegarasiga yetdi",
     "chatViewCharsCount": "{count} ta belgi",
-    "chatViewClearUnreadMarkTooltip": "O'qilmagan belgisini olib tashlash",
     "chatViewCmdAliasDesc": "Buyruq taxallusini yaratish",
     "chatViewCmdBanDesc": "Foydalanuvchini bloklash",
     "chatViewCmdForgetDesc": "Suhbatdan chiqish va uni unutish",
@@ -2834,9 +870,6 @@
     "chatViewCompactModeOff": "Ixcham rejim o'chiq",
     "chatViewCompactModeOn": "Ixcham rejim yoqiq",
     "chatViewCompactSpacingItem": "Ixcham xabar oralig'i",
-    "chatViewCompressAndSend": "Siqish va yuborish",
-    "chatViewCompressImagesBody": "{count} ta rasm tanladingiz. Siqish ularning fayl hajmini kamaytirib, yuklashni tezlashtiradi — qurilmangizdagi asl nusxalar o'zgarishsiz qoladi.",
-    "chatViewCompressImagesTitle": "Rasmlar siqilsinmi?",
     "chatViewConfigureRoomTooltip": "Ushbu suhbatni sozlash",
     "chatViewContentJsonLabel": "Kontent (JSON obyekti)",
     "chatViewContentMustBeJsonObject": "Kontent JSON obyekti bo'lishi kerak",
@@ -2856,7 +889,6 @@
     "chatViewCouldNotExportContact": "Bu kontaktni eksport qilib bo'lmadi",
     "chatViewCouldNotOpenJitsi": "Jitsi ochib bo'lmadi",
     "chatViewCreatePollTitle": "So'rovnoma yaratish",
-    "chatViewCryptoNotE2ee": "uchidan-uchigacha shifrlanmagan",
     "chatViewCustomStateEventDesc": "Ilg'or/dasturchi funksiyasi. Ushbu suhbatga xom Matrix holat hodisasini yuboradi — boshqa mijozlar ham uni oladi. Bu suhbatda yetarlicha quvvat darajasini talab qiladi.",
     "chatViewCustomStateEventSent": "Maxsus holat hodisasi yuborildi",
     "chatViewCustomStateEventTooltip": "Ilg'or: ushbu suhbatga maxsus Matrix holat hodisasini yuborish",
@@ -2875,13 +907,11 @@
     "chatViewEditingCaption": "Izohni tahrirlash",
     "chatViewEditingLabel": "Tahrirlanmoqda",
     "chatViewEmptyRoomShapeGroup": "Bu suhbatda {count, plural, =1{1 ta a'zo} other{{count} ta a'zo}} bor",
-    "chatViewEmptyRoomSummary": "{shape} · {crypto}",
     "chatViewEnterToSendHint": "· Yuborish uchun Enter",
     "chatViewEventCopied": "Hodisa nusxalandi",
     "chatViewEventIdCopied": "Hodisa ID nusxalandi",
     "chatViewEventTypeLabel": "Hodisa turi",
     "chatViewEventTypeRequired": "Hodisa turi talab qilinadi",
-    "chatViewExitSelectionTooltip": "Tanlashdan chiqish (Esc)",
     "chatViewExpandHeaderTooltip": "Sarlavhani yoyish (Ctrl+H)",
     "chatViewExportChatHint": "Suhbatni eksport qilish uchun Ctrl+Shift+E",
     "chatViewExportChatItem": "Suhbatni eksport qilish",
@@ -2904,12 +934,9 @@
     "chatViewInviteSomeoneToJoin": "Qo'shilish uchun kimnidir taklif qiling",
     "chatViewInvitedUser": "{user} taklif qilindi",
     "chatViewJoinedRoom": "{roomIdOrAlias} ga qo'shildingiz",
-    "chatViewJoiningEllipsis": "Qo'shilinmoqda…",
     "chatViewJumpFirstMessageOfDayTooltip": "{day} kunining birinchi xabariga o'tish uchun bosing",
     "chatViewJumpFirstMessageTodayTooltip": "Bugungi birinchi xabarga o'tish uchun bosing · Ctrl+T",
     "chatViewJumpFirstUnreadFullTooltip": "Birinchi o'qilmaganga o'tish · Ctrl+Shift+G keyingi o'qilmagan · Ctrl+Alt+Shift+G oldingi o'qilmagan",
-    "chatViewJumpFirstUnreadTooltip": "Birinchi o'qilmaganga o'tish (Ctrl+G)",
-    "chatViewJumpMostActiveRoomTooltip": "Eng so'nggi faol suhbatga o'tish · Ctrl+Shift+O",
     "chatViewJumpToLatestTooltip": "Oxirgisiga o'tish (Ctrl+End)",
     "chatViewKickUserTitle": "Foydalanuvchini chiqarish",
     "chatViewKickedUser": "{user} chiqarildi",
@@ -2931,23 +958,16 @@
     "chatViewLabelLiveLocation": "Jonli joylashuv",
     "chatViewLabelStopSharing": "Ulashishni to'xtatish",
     "chatViewLabelUploadFailed": "Yuklash amalga oshmadi",
-    "chatViewLastActivityDays": "Oxirgi faollik · {count, plural, =1{1 kun} other{{count} kun}} oldin",
-    "chatViewLastActivityHours": "Oxirgi faollik · {count, plural, =1{1 soat} other{{count} soat}} oldin",
-    "chatViewLastActivityJustNow": "Oxirgi faollik hozirgina",
-    "chatViewLastActivityMinutes": "Oxirgi faollik · {count, plural, =1{1 daqiqa} other{{count} daqiqa}} oldin",
     "chatViewLatitudeLabel": "Kenglik",
     "chatViewLeaveRoomTitle": "Suhbatdan chiqish",
-    "chatViewLeftRoomLabel": "Suhbatdan chiqildi",
     "chatViewLeftRoomRejoinToSendMessages": "Siz bu suhbatdan chiqdingiz — xabar yuborish uchun qayta qo'shiling",
     "chatViewLeftRoomRejoinToSendTooltip": "Siz bu suhbatdan chiqdingiz — yuborish uchun qayta qo'shiling",
-    "chatViewLeftRoomTooltip": "Siz bu suhbatdan chiqdingiz",
     "chatViewLiveLocationDisclosure": "Bu ulashishni to'xtatmaguningizcha yoki muddat tugaguncha, aniq koordinatalaringizni bu suhbatda oddiy xabarlar sifatida qayta-qayta ulashadi — bu yerdagi hamma ko'radi va homeserverda saqlanadi. Ulashilgan joylashuvni keyinroq ochish xaritani ko'rsatish uchun koordinatalarni OpenStreetMap (uchinchi tomon xizmati)ga yuboradi.",
     "chatViewLoadEarlier": "Oldingilarni yuklash",
     "chatViewLoadMoreHistoryTooltip": "Ko'proq tarixni yuklash",
     "chatViewLoadingEarlier": "Oldingilar yuklanmoqda…",
     "chatViewLongitudeLabel": "Uzunlik",
     "chatViewManage": "Boshqarish",
-    "chatViewManuallyMarkedUnreadTooltip": "Qo'lda o'qilmagan deb belgilangan · tozalash uchun bosing",
     "chatViewMarkAllReadTooltip": "Hammasini o'qilgan deb belgilash",
     "chatViewMarkUnreadCtrlItem": "O'qilmagan deb belgilash (Ctrl+Alt+M)",
     "chatViewMarkedAsRead": "O'qilgan deb belgilandi",
@@ -2967,8 +987,6 @@
     "chatViewMentionsOnlyItem": "Faqat tilga olishlar",
     "chatViewMentionsOnlyOff": "Faqat tilga olishlar o'chiq",
     "chatViewMentionsOnlyOn": "Faqat tilga olishlar yoqiq",
-    "chatViewMentionsSearchLabel": "{count} ta tilga olish — sizni tilga olgan xabarlarni qidirish",
-    "chatViewMentionsSearchTooltip": "Sizni tilga olgan xabarlarni qidirish",
     "chatViewMessageBeingSentTooltip": "Xabaringiz yuborilmoqda",
     "chatViewMessageCopied": "Xabar nusxalandi",
     "chatViewMessageLengthTooltip": "Xabar uzunligi",
@@ -2976,25 +994,16 @@
     "chatViewMessageSent": "Xabar yuborildi",
     "chatViewMessageVeryLong": "Xabar juda uzun",
     "chatViewMessageWillSend": "Xabar {time} yuboriladi",
-    "chatViewMessagesInRoom": "{count, plural, =1{Bu suhbatda 1 ta xabar} other{Bu suhbatda {count} ta xabar}}",
     "chatViewMessagesLoadAutomatically": "Aylantirganingizda xabarlar avtomatik yuklanadi",
-    "chatViewMessagesTodayHint": "{count, plural, =1{Bugun 1 ta xabar} other{Bugun {count} ta xabar}} · Xabar yozing yoki buyruqlar uchun / bosing",
-    "chatViewMessagesYesterday": "{count, plural, =1{Kecha 1 ta xabar} other{Kecha {count} ta xabar}}",
     "chatViewMostActivePrefix": "Eng faol: {parts}",
-    "chatViewMostReactionsOn": "· eng ko'p {who} da ({count})",
     "chatViewMsgsCount": "· {count, plural, =1{1 xabar} other{{count} xabar}}",
     "chatViewMuteItem": "Ovozsizlantirish (Ctrl+Shift+M)",
     "chatViewMuteRoomTooltip": "Bu suhbatni ovozsizlantirish",
-    "chatViewMutedLabel": "Ovozsiz — ovozni yoqish uchun bosing",
-    "chatViewMutedTooltip": "Ovozsiz · ovozni yoqish uchun bosing (Ctrl+Shift+M)",
     "chatViewNewBadge": "Yangi",
-    "chatViewNewMessagesCount": "{count, plural, =1{1 ta yangi xabar} other{{count} ta yangi xabar}}",
-    "chatViewNewerRoomHint": "{name} da yangiroq faollik bor · o'tish uchun bosing · Ctrl+Shift+O",
     "chatViewNewestCtrlEndLabel": "Eng yangisi (Ctrl+End)",
     "chatViewNewestTooltipBase": "Eng yangisiga qaytish · Oxirgisiga o'tish (Ctrl+End) · Suhbat: {room}",
     "chatViewNewestTooltipSuffix": " · eng yangisi: {sender}",
     "chatViewNextMatchTooltip": "Keyingi mos",
-    "chatViewNextUnreadTooltip": "Keyingi o'qilmagan (Ctrl+Shift+G)",
     "chatViewNickSet": "Taxallus {nick} ga o'rnatildi",
     "chatViewNoAliasesDefined": "Taxalluslar aniqlanmagan. Ishlatilishi: /alias nom buyruq",
     "chatViewNoMatches": "Mos topilmadi",
@@ -3013,8 +1022,6 @@
     "chatViewOpenedNewestRoom": "Eng yangi suhbat ochildi: {name}",
     "chatViewOpenedPrivateChat": "Shaxsiy suhbat ochildi",
     "chatViewOpeningContactCard": "Import uchun kontakt kartasi ochilmoqda…",
-    "chatViewOpeningMarksReadTooltip": "Bu suhbatni ochish uni o'qilgan deb belgilaydi ({count} o'qilmagan)",
-    "chatViewOrTryRoomDirectory": "Yoki suhbatlar katalogini sinab ko'ring",
     "chatViewPeopleInRoomTooltip": "Bu suhbatdagi odamlar",
     "chatViewPermalinkCopied": "Doimiy havola nusxalandi",
     "chatViewPhotosCount": "{count, plural, =1{1 ta rasm} other{{count} ta rasm}}",
@@ -3024,22 +1031,18 @@
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 ta qadalgan xabar} other{{count} ta qadalgan xabar}}",
     "chatViewPinnedMessagesTitle": "Qadalgan xabarlar",
     "chatViewPreviousMatchTooltip": "Oldingi mos",
-    "chatViewPrivateChatTooltip": "Shaxsiy suhbat",
     "chatViewProfileItem": "Profil",
     "chatViewQuestionLabel": "Savol",
     "chatViewQuestionRequired": "Savol talab qilinadi",
     "chatViewQuoteSelectedTooltip": "Tanlanganni iqtibos qilish",
     "chatViewQuoteSet": "Iqtibos o'rnatildi",
     "chatViewReactionsCount": "{count, plural, =1{1 ta reaksiya} other{{count} ta reaksiya}}",
-    "chatViewReactionsLabel": "{summary} — eng ko'p reaksiya olgan xabarga o'tish uchun bosing",
-    "chatViewReactionsTooltip": "Yuklangan vaqt jadvalidagi reaksiyalar · eng ko'p reaksiya olgan xabarga o'tish uchun bosing",
     "chatViewReadReceiptsOff": "O'qilganlik bildirishnomalari o'chiq",
     "chatViewReadReceiptsOn": "O'qilganlik bildirishnomalari yoqiq",
     "chatViewReadUpToHereLabel": "Siz shu yergacha o'qidingiz — birinchi o'qilmaganga o'tish",
     "chatViewReadUpToHereTooltip": "Siz shu yergacha o'qidingiz",
     "chatViewRecordingStatus": "Yozilmoqda · {label} · yuborish uchun mikrofonni qo'yib yuboring",
     "chatViewRecordingVoiceMessageTooltip": "Ovozli xabar yozilmoqda",
-    "chatViewRefreshMessagesTooltip": "Xabarlarni yangilash (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Suhbatga qayta qo'shilish",
     "chatViewRejoinedRoom": "Suhbatga qayta qo'shildingiz",
     "chatViewRejoiningRoomEllipsis": "Suhbatga qayta qo'shilinmoqda…",
@@ -3066,7 +1069,6 @@
     "chatViewRoomPrefixed": "Suhbat: {name}",
     "chatViewRoomRenamed": "Suhbat qayta nomlandi",
     "chatViewRoomSettingsLabel": "Suhbat sozlamalari: {name}",
-    "chatViewRoomSettingsTooltip": "Suhbat sozlamalariga o'tish\nSuhbat IDsi: {roomId}",
     "chatViewRoomTopicLabel": "Suhbat mavzusi: {topic} — to'liq mavzuni ko'rish uchun bosing",
     "chatViewRoomUnmuted": "Suhbat ovozi qaytarildi",
     "chatViewSaveToContacts": "Kontaktlarga saqlash",
@@ -3075,7 +1077,6 @@
     "chatViewScheduledCount": "{count, plural, =1{Keyinroq yuborish uchun 1 ta xabar rejalashtirilgan} other{Keyinroq yuborish uchun {count} ta xabar rejalashtirilgan}}",
     "chatViewScheduledMessagesTitle": "Rejalashtirilgan xabarlar",
     "chatViewScrollDownForNewer": "Yangi xabarlar uchun pastga aylantiring",
-    "chatViewScrollNewLoaded": "● {count} yangi · {total} yuklangan",
     "chatViewScrollNewOnly": "● yangi",
     "chatViewScrollPercent": "▲ {percent}%",
     "chatViewSearchCleared": "Qidiruv tozalandi",
@@ -3085,7 +1086,6 @@
     "chatViewSearchMessagesTooltip2": "Xabarlarni qidirish",
     "chatViewSearchResultBadge": "Qidiruv natijasi",
     "chatViewSearchThisChatTooltip": "Bu suhbatda qidirish",
-    "chatViewSearchingLabel": "Qidirilmoqda",
     "chatViewSearchingLoadedCount": "{count} ta yuklangan xabar qidirilmoqda.",
     "chatViewSearchingMatchOf": "{total} tadan {index} tasi qidirilmoqda",
     "chatViewSelectMessagesTooltip": "Xabarlarni tanlash",
@@ -3095,7 +1095,6 @@
     "chatViewSendLaterPickTime": "Keyinroq yuborish — vaqtni tanlang",
     "chatViewSendMessageTooltip": "Xabar yuborish",
     "chatViewSendMessagesTo": "{count, plural, =1{1 ta xabar \"{name}\" ga yuborilsinmi?} other{{count} ta xabar \"{name}\" ga yuborilsinmi?}}",
-    "chatViewSendOriginal": "Original nusxani yuborish",
     "chatViewSendingDisabledOffline": "Yuborish o'chirilgan · oflayn",
     "chatViewSendingEllipsis": "Yuborilmoqda…",
     "chatViewSendsAt": "{time} da yuboriladi",
@@ -3131,7 +1130,6 @@
     "chatViewShortcutPreviousMention": "Sizni tilga olgan oldingi xabar",
     "chatViewShortcutPreviousUnread": "Oldingi o'qilmagan",
     "chatViewShortcutRejoinLeftRoom": "Chiqilgan suhbatga qayta qo'shilish",
-    "chatViewShortcutReloadMessages": "Xabarlarni qayta yuklash",
     "chatViewShortcutReplyNewest": "Eng yangi xabarga javob berish",
     "chatViewShortcutSearchChat": "Bu suhbatda qidirish",
     "chatViewShortcutSelectAll": "Barcha xabarlarni tanlash",
@@ -3147,8 +1145,6 @@
     "chatViewShowUnencryptedWarningItem": "Shifrlanmagan ogohlantirishni ko'rsatish",
     "chatViewSlashCommandsHint": "Slash buyruqlari: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Slash Buyruqlari",
-    "chatViewSomeone": "kimdir",
-    "chatViewSpaceChatTooltip": "Bu fazoning o'z suhbati, a'zo suhbat emas",
     "chatViewSpacesTooltip": "Fazolar",
     "chatViewStartGroupVideoCallTitle": "Guruh video qo'ng'irog'i boshlansinmi?",
     "chatViewStartVideoCallMessage": "Suhbat a'zolari bilan video qo'ng'iroq boshlansinmi?",
@@ -3160,18 +1156,14 @@
     "chatViewSyncedJustNow": "Hozirgina sinxronlandi",
     "chatViewTapToSelectHint": "Tanlash uchun xabarlarni bosing. Amal qilish uchun asboblar panelidan foydalaning.",
     "chatViewTapToViewFullTopic": "To'liq mavzuni ko'rish uchun bosing",
-    "chatViewTimeSinceNewestTooltip": "Eng yangi xabardan beri o'tgan vaqt",
     "chatViewTimestampsAlwaysShown": "Vaqt belgilari doim ko'rsatiladi",
     "chatViewTimestampsHiddenUntilTapped": "Vaqt belgilari bosilguncha yashirin",
     "chatViewTombstoneFallback": "Bu suhbat yangi suhbat bilan almashtirilgan.",
     "chatViewTombstoneTooltip": "Bu suhbat yangi versiyaga yangilangan",
-    "chatViewTopSendersLabel": "{summary} — eng faol yuboruvchidan eng yangi xabarga o'tish uchun bosing",
-    "chatViewTopSendersTooltip": "Yuklangan xabarlar orasidagi eng faol yuboruvchilar · eng faol yuboruvchidan eng yangi xabarga o'tish uchun bosing (yoki Ctrl+Shift+Y)",
     "chatViewTopicCopied": "Mavzu nusxalandi",
     "chatViewTopicUpdated": "Mavzu yangilandi",
     "chatViewTryFewerWords": "Kamroq yoki boshqa so'zlarni sinab ko'ring.",
     "chatViewTypeMessageBelowHint": "Pastga xabar yozing · qidirish uchun Ctrl+F",
-    "chatViewTypeMessageOrCommandHint": "Xabar yozing yoki buyruqlar uchun / bosing",
     "chatViewTypeMessageTooltip": "Xabar yozing",
     "chatViewTypingEllipsis": "Yozmoqda…",
     "chatViewTypingIndicator": "{names} yozmoqda",
@@ -3187,8 +1179,6 @@
     "chatViewUnmuteItem": "Ovozni qaytarish",
     "chatViewUnpinned": "Qadash bekor qilindi",
     "chatViewUnreadCountSuffix": " · {count} o'qilmagan",
-    "chatViewUnreadDivider": "-- {count, plural, =1{1 ta o'qilmagan xabar} other{{count} ta o'qilmagan xabar}} --",
-    "chatViewUnreadFlagCleared": "O'qilmaganlik belgisi tozalandi",
     "chatViewUnreadMatchesHint": "{total} tadan {unread} tasi o'qilmagan · birinchi o'qilmagan: Ctrl+G",
     "chatViewUnreadMessagesBelowTooltip": "Pastda o'qilmagan xabarlar bor",
     "chatViewUnsupportedMessageType": "Qo'llab-quvvatlanmaydigan xabar turi",
@@ -3202,7 +1192,6 @@
     "chatViewViewPinnedMessagesTooltip": "Qadalgan xabarlarni ko'rish (Ctrl+Shift+P)",
     "chatViewViewSourceAction": "Manbani ko'rish",
     "chatViewVoiceNotSupported": "Bu platformada ovoz yozish qo'llab-quvvatlanmaydi",
-    "cameraNotSupportedOnThisPlatform": "Bu platformada kamera qo'llab-quvvatlanmaydi",
     "cameraCaptureFailed": "Kamerani ochib bo'lmadi",
     "chatViewVoicesCount": "{count, plural, =1{1 ta ovozli xabar} other{{count} ta ovozli xabar}}",
     "chatWallpaperTitle": "Suhbat fon rasmi",
@@ -3236,14 +1225,9 @@
     "colorRed": "Qizil",
     "colorTeal": "Ko'k-yashil",
     "compactModeLabel": "Ixcham rejim",
-    "couldNotBeSent": "Yuborib bo'lmadi",
     "couldNotPrepareStoryRoom": "Hikoya suhbatini tayyorlab bo'lmadi",
     "couldNotReadSelectedFile": "Tanlangan faylni o'qib bo'lmadi",
-    "countUnverifiedDevices": "Suhbatda {count} ta tasdiqlanmagan qurilma bor.",
-    "createNewAccount": "Yangi akkount yaratish",
-    "createNewChat": "Yangi suhbat yaratish",
     "createNewRoomInSpaceTooltip": "Bu fazoda yangi suhbat yaratish",
-    "createNewTag": "Yangi teg yaratish",
     "createSubSpaceTooltip": "Kichik fazo yaratish",
     "crop": "Kesish",
     "customImageSet": "Maxsus rasm o'rnatildi",
@@ -3257,7 +1241,6 @@
     "deleteThisEmojiMessage": "Bu uni suhbatdagi hamma uchun to'plamdan o'chiradi. Keyingi sinxronlashlarda qayta paydo bo'lmaydi.",
     "deleteThisEmojiTitle": "Bu emoji o'chirilsinmi?",
     "desktopSettings": "Kompyuter sozlamalari",
-    "deviceIdentityKey": "Qurilma identifikatsiya kaliti",
     "devicesAcceptVerificationLabel": "Tasdiqlashni qabul qilish",
     "devicesAccessTokenCopiedMessage": "Kirish tokeni nusxalandi",
     "devicesAccessTokenUnavailable": "Kirish tokeni mavjud emas",
@@ -3402,9 +1385,6 @@
     "devicesWhyVerifyTitle": "Nega tasdiqlash kerak?",
     "devicesYourAccessTokenTitle": "Kirish tokeningiz",
     "disableAppLock": "Ilova qulfini o'chirish",
-    "disableAppLockAreYouSure": "Ilova qulfini o'chirishga aminmisiz?",
-    "disableBiometrics": "Biometrik autentifikatsiyani o'chirish",
-    "discardEdits": "Saqlanmagan o'zgarishlaringiz bor. Tahrirlaringiz bekor qilinsinmi?",
     "discardEditsAndSendOriginal": "Tahrirlarni bekor qilish va originalni yuborish",
     "done": "Tayyor",
     "downloadHistoryEmptyExplanation": "Suhbatlardan saqlagan fayllaringiz (rasmlar, videolar, hujjatlar) keyinroq topish va qayta ochish uchun shu yerda ko'rinadi.",
@@ -3414,11 +1394,9 @@
     "editImage": "Rasmni tahrirlash",
     "edited": "(tahrirlangan)",
     "emojiDeletedFromPack": "Emoji to'plamdan o'chirildi",
-    "enableBiometrics": "Biometrik autentifikatsiyani yoqish",
     "enableStoriesInSettingsToPost": "Hikoya joylash uchun Sozlamalarda Hikoyalarni yoqing.",
     "encryptedMessage": "Shifrlangan xabar",
     "encrypting": "Shifrlanmoqda",
-    "eraser": "O'chirg'ich",
     "errorWithMessage": "Xato: {error}",
     "excludeAll": "Hammasini istisno qilish",
     "excludeBridgedAccountTooltip": "Ko'priklangan akkountni istisno qilish",
@@ -3448,9 +1426,6 @@
     "fontSizeAffectsReadability": "Shrift hajmi kichik ekranlarda o'qilishiga ta'sir qiladi.",
     "fontSizePixels": "{size} px",
     "fontSizePreviewShowsMessages": "Shrift hajmi ko'rinishi xabarlarni ko'rsatadi.",
-    "forwardCountMessages": "{count, plural, =1{Bitta xabar} other{{count} ta xabar}} yuborilsinmi?",
-    "generatingThumbnail": "Nishoncha yaratilmoqda",
-    "hideRoomsInSpaces": "Fazodagi suhbatlarni yashirish",
     "highlightColorTooltip": "Ajratish rangi",
     "imagePreviewCopyUrl": "URL nusxalash",
     "imagePreviewFailedToLoad": "Rasmni yuklab bo'lmadi",
@@ -3474,8 +1449,6 @@
     "importedPackCount": "Import qilingan to'plam ({count})",
     "importedStickersIntoPack": "\"{packName}\" ga {count} ta stiker import qilindi",
     "importingStickerPackEllipsis": "Stiker to'plami import qilinmoqda...",
-    "interactiveVerification": "Interaktiv tasdiqlash",
-    "interactiveVerificationDescription": "Agar bir-biringizga yaqin bo'lsangiz yoki xavfsiz kanal orqali muloqot qilsangiz, xavfsizlik raqami yoki emojilarni solishtirib barcha qurilmalarni bir vaqtda tasdiqlashingiz mumkin.",
     "join": "Qo'shilish",
     "joinAllTooltip": "Hammasiga qo'shilish",
     "joinFailedMessage": "Qo'shilish amalga oshmadi: {error} — bu suhbat faqat fazo a'zolari uchun cheklangan bo'lishi mumkin.",
@@ -3483,7 +1456,6 @@
     "joined": "Qo'shildi",
     "joinedSomeRoomsFailedMessage": "{total} tadan {joined} ta suhbatga qo'shildingiz — ba'zilari amalga oshmadi",
     "joiningRoomsProgress": "{count} ta suhbatga qo'shilinmoqda...",
-    "knownSince": "Bilingan vaqt: {date}",
     "lessMotionInUI": "Interfeysda kamroq harakat",
     "loadImagesAutomaticallyTooltip": "Rasmlarni avtomatik yuklash",
     "loadThemeFromJsonTooltip": ".json faylidan mavzu yuklash",
@@ -3495,10 +1467,7 @@
     "loginAlreadyHaveAccount": "Akkountingiz bormi? Kirish",
     "loginAppBarTitle": "BareChatga kirish",
     "loginAppTooltip": "BareChat — Matrix suhbat ilovasi",
-    "loginAskServerAdmin": "Parolingiz esimdan chiqdimi? Server administratoringizdan so'rang.",
-    "loginCapsLockWarning": "Tizimga kirishdan oldin Caps Lock o'chiqligini tekshiring.",
     "loginCheckEmailForResetLink": "Tiklash havolasi uchun elektron pochtangizni tekshiring, so'ng shu yerga qayting.",
-    "loginCheckInboxResetLink": "Agar elektron pochta bilan ro'yxatdan o'tgan bo'lsangiz, tiklash havolasi uchun pochta qutingizni tekshiring.",
     "loginCheckInboxVerifyLink": "Pochta qutingizni tekshiring va tasdiqlash havolasini bosing, so'ng Ro'yxatdan o'tish tugmasini bosing.",
     "loginChooseASessionFile": "Seans faylini tanlang",
     "loginChooseSessionFile": "Seans faylini tanlash",
@@ -3506,7 +1475,6 @@
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Mamlakat",
     "loginCreateAccountButton": "Akkount yaratish",
-    "loginDataStaysOnHomeserver": "Ma'lumotlaringiz homeserveringizda qoladi.",
     "loginDeviceIdOptionalLabel": "Qurilma IDsi (ixtiyoriy)",
     "loginDismissErrorTooltip": "Xatoni yopish",
     "loginDisplayNameHint": "masalan, Aziz Karimov",
@@ -3529,13 +1497,9 @@
     "loginForgotPasswordTitle": "Parolingiz esimdan chiqdimi?",
     "loginHomeserverExampleHint": "https://example.org",
     "loginHomeserverFieldLabel": "Homeserver",
-    "loginHomeserverHostsAccount": "Homeserveringiz akkountingizni joylashtiradi — bu sizning Matrix serveringiz.",
     "loginImportButton": "Import qilish",
     "loginImportSessionFile": "Seans faylini import qilish",
-    "loginKeepSessionTooltip": "Seansingizni bu qurilmada saqlash",
     "loginMatrixIdHint": "@foydalanuvchi:server",
-    "loginMatrixIdTooltip": "Matrix IDingiz, masalan @alice:server",
-    "loginNewToMatrix": "Matrixda yangimisiz? Avval homeserveringizda ro'yxatdan o'ting.",
     "loginNoAccountRegister": "Akkountingiz yo'qmi? Ro'yxatdan o'ting",
     "loginNoLocalStoragePath": "Mahalliy xotira yo'li mavjud emas",
     "loginOpenInBrowser": "Brauzerda ochish",
@@ -3545,16 +1509,12 @@
     "loginPasswordResetHelpTooltip": "Parolni tiklash yordami",
     "loginPasswordResetSuccess": "Parol tiklandi. Yangi parolingiz bilan kiring.",
     "loginPasswordSentTooltip": "Parolingiz faqat homeserveringizga yuboriladi",
-    "loginPasswordStaysDevice": "Parolingiz bu qurilmada qoladi — qulaylik uchun parol menejeridan foydalaning.",
     "loginPasswordsDontMatch": "Parollar mos kelmadi",
     "loginPhoneNumberLabel": "Telefon raqami",
     "loginPhoneSignupLabel": "Foydalanuvchi nomi o'rniga telefon raqami bilan ro'yxatdan o'tish",
-    "loginPressEnterToSignIn": "Kirish uchun Enter tugmasini bosing.",
     "loginRegisterUnsupportedStage": "Bu homeserver BareChat hozircha qo'llab-quvvatlamaydigan qo'shimcha ma'lumotni talab qiladi.",
-    "loginRegistrationMayBeDisabled": "Ba'zi homeserverlarda ro'yxatdan o'tish o'chirilgan bo'lishi mumkin.",
     "loginRegistrationTokenLabel": "Ro'yxatdan o'tish tokeni (agar serveringiz talab qilsa)",
     "loginRegistrationTokenRequired": "Bu homeserver ro'yxatdan o'tish tokenini talab qiladi — yuqorida birini kiriting va qayta urinib ko'ring.",
-    "loginRememberLastServer": "Ishlatgan oxirgi serveringizni eslab qolamiz",
     "loginRequestSmsCodeAboveRetry": "Yuqorida SMS tasdiqlash kodini so'rang va qayta urinib ko'ring.",
     "loginRequestSmsCodeFirst": "Avval SMS tasdiqlash kodini so'rang va kiriting",
     "loginResendCode": "Kodni qayta yuborish",
@@ -3562,13 +1522,10 @@
     "loginRestoreSessionTooltip": "Boshqa qurilmadan eksport qilingan seansni tiklash",
     "loginSendResetEmail": "Tiklash pochtasini yuborish",
     "loginSendVerificationCode": "Tasdiqlash kodini yuborish",
-    "loginServerAddressHint": "Server manzili odatda domen, masalan matrix.org.",
     "loginServerAddressTooltip": "Matrix server manzilingiz",
     "loginServerErrorHint": "Server manzili va parolingizni qayta tekshiring. Ulanish muammolari odatda vaqtinchalik bo'ladi.",
-    "loginServerLabel": "Server",
     "loginServerNeedsScheme": "Bu server nomi emas, xom manzilga o'xshaydi. Qaysi birini nazarda tutayotganingizni aytish uchun http:// yoki https:// qo'shing — BareChat taxmin qilmaydi, chunki noto'g'ri taxmin sezdirmasdan xavfsiz bo'lmagan ulanishga olib kelishi mumkin.",
     "loginSessionTokenAvailableHint": "Agar homeserveringiz qo'llab-quvvatlasa, seans tokeni bilan ham kirishingiz mumkin.",
-    "loginSessionTokenStored": "Kirish bu qurilmada seans tokenini saqlaydi.",
     "loginSetNewPassword": "Yangi parol o'rnatish",
     "loginSignInAccountTooltip": "Akkountingizga kiring",
     "loginSignInToBareChat": "BareChatga kirish",
@@ -3576,13 +1533,8 @@
     "loginSignInWithSsoHost": "SSO bilan kirish ({host})",
     "loginSignInWithSsoTooltip": "SSO bilan kirish",
     "loginSsoOpensInBrowser": "SSO autentifikatsiya uchun brauzeringizda ochiladi.",
-    "loginStaySignedIn": "Tizimda qolish",
-    "loginStaySignedInKeepsSession": "Tizimda qolish qayta kirmasligingiz uchun seansingizni saqlaydi.",
-    "loginTagline": "Istalgan Matrix akkounti bilan ishlaydi, xavfsiz kirish bilan.",
-    "loginTapServerToFill": "To'ldirish uchun serverni bosing.",
     "loginUserIdLabel": "Foydalanuvchi IDsi",
     "loginUsernameFieldLabel": "Foydalanuvchi nomi",
-    "loginUsernameIsMatrixId": "Foydalanuvchi nomingiz sizning Matrix IDingiz.",
     "loginUsernameNoSpaces": "Foydalanuvchi nomida bo'shliq bo'lishi mumkin emas",
     "loginVerificationCodeLabel": "Tasdiqlash kodi",
     "loginVerificationNotCompleted": "Tasdiqlash yakunlanmadi.",
@@ -3590,14 +1542,12 @@
     "loginVerifyEmailAboveRetry": "Yuqorida elektron pochtangizni kiriting va tasdiqlang, so'ng qayta urinib ko'ring.",
     "loginVerifyEmailButton": "Elektron pochtani tasdiqlash",
     "loginVerifyingServer": "Server tasdiqlanmoqda…",
-    "loginWelcomeTooltip": "BareChatga xush kelibsiz",
     "longPressSavedToRemove": "Saqlangan stikerni o'chirish uchun bosib turing",
     "makeAdmin": "Admin qilish",
     "makeModerator": "Moderator qilish",
     "manageImportedPacksTooltip": "Import qilingan to'plamlarni boshqarish",
     "manageStickerPacksTitle": "Stiker to'plamlarini boshqarish",
     "markAsSuggestedTooltip": "Tavsiya etilgan deb belgilash",
-    "matrixId": "Matrix IDsi",
     "mediaAndDisplay": "Media va ko'rinish",
     "mediaCache": "Media keshi",
     "mediaCacheKeptUnder400MB": "Avtomatik ravishda 400 MB dan past saqlanadi — eng kam ochilgan fayllar birinchi bo'lib o'chiriladi.",
@@ -3659,23 +1609,16 @@
     "memberListUnignore": "E'tiborsizlikni bekor qilish",
     "memberListUserIdCopied": "Foydalanuvchi IDsi nusxalandi",
     "memberListVerifyDevices": "Qurilmalarni tasdiqlash",
-    "messageCanOnlyBeReadByUser": "Xabaringiz uchidan-uchigacha shifrlangan va faqat shu foydalanuvchi tomonidan o'qilishi mumkin:",
-    "messageCanOnlyBeReadByUsers": "Xabaringiz uchidan-uchigacha shifrlangan va faqat shu foydalanuvchilar tomonidan o'qilishi mumkin:",
     "messageFontSize": "Xabar shrift hajmi",
     "messageFontSizeInPixelsTooltip": "Xabar shrift hajmi pikselda",
-    "messageNotDecryptable": "Xabarni shifrdan chiqarib bo'lmaydi",
     "messagePreviewLines": "Xabar ko'rinishi qatorlari",
     "mirror": "Oyna aksi",
     "mute": "Ovozsizlantirish",
     "nameThisStickerPack": "Bu stiker to'plamini nomlang",
-    "newPassphrase": "Yangi maxfiy ibora",
-    "newPassphraseDescription": "BareChat uchidan-uchigacha shifrlashdan foydalanadi. Xabarlaringizni yo'qotmaslik uchun kripto shaxsingiz va shifrlangan xabar zaxirangizni himoya qilish uchun kuchli maxfiy ibora tanlang.",
     "newStory": "Yangi hikoya",
     "noAppAvailableToOpenFile": "Bu faylni ochish uchun ilova mavjud emas",
-    "noCurve25519KeyFound": "curve25519 kaliti topilmadi",
     "noImportableFilesFound": "Import qilinadigan fayllar topilmadi",
     "noImportedPacksYet": "Hali import qilingan to'plamlar yo'q.",
-    "noKeysTransmitted": "Kalitlar uzatilmadi. Qayta urinib ko'ring.",
     "noOneCanSeeYourStoryYet": "Hozircha hikoyangizni hech kim ko'ra olmaydi. Pastdan tomoshabin qo'shing.",
     "noOtherRoomsAvailableToAdd": "Qo'shish uchun boshqa suhbatlar mavjud emas",
     "noProviderSelectedAutoPicked": "Tanlanmagan — keyingi kirishda avtomatik tanlanadi",
@@ -3684,7 +1627,6 @@
     "noStickersFound": "Stikerlar topilmadi",
     "noStickersYetHint": "Hali stikerlar yo'q — stiker to'plamini import qiling yoki emoji tanlagichdan foydalaning.",
     "noUnifiedPushProviderFound": "Bu qurilmada UnifiedPush provayderi topilmadi (masalan, ntfy, Gotify).",
-    "noUserKeyFound": "Foydalanuvchi kaliti topilmadi",
     "noWallpaperUsingBackgroundTint": "Fon rasmi yo'q — yuqoridagi fon rangi ishlatilmoqda",
     "notAValidThemeFile": "Yaroqli BareChat mavzu fayli emas: {message}",
     "notJoined": "Qo'shilmagan",
@@ -3709,27 +1651,18 @@
     "packNameLabel": "To'plam nomi",
     "packsHave1To20Stickers": "To'plamlarda 1-20 ta stiker bo'ladi.",
     "packsHaveUpTo20Stickers": "To'plamlarda 20 tagacha stiker bo'ladi.",
-    "passphraseLengthRequirement": "Kamida 12 ta belgidan iborat.",
-    "passphraseNumberRequirement": "Bitta raqamni o'z ichiga oladi.",
-    "passphraseSpecialCharactersRequirement": "Maxsus belgilarni o'z ichiga oladi.",
-    "passphraseUpperAndLowerCaseRequirement": "Katta va kichik harflarni o'z ichiga oladi.",
-    "passphrasesMatch": "Maxfiy iboralar mos keladi",
     "personalizeHowBareChatLooks": "BareChat ko'rinishini shaxsiylashtiring.",
     "personalizeYourLook": "Ko'rinishingizni shaxsiylashtiring",
     "pickAccentColorExplanation": "Suhbat pufakchalari va ajratmalar uchun urg'u rangini tanlang.",
     "platformSettingsTooltip": "Platforma sozlamalari",
     "play": "Ijro etish",
     "playMediaAutomaticallyTooltip": "Mediani avtomatik ijro etish",
-    "playSoundOnNotification": "Bildirishnomada ovoz chalish",
     "pleaseChooseImageForWallpaper": "Fon rasmi uchun rasm faylini tanlang",
-    "pleaseEnter6Digits": "Ilova qulfini yoqish uchun 6 ta raqam kiriting.",
-    "possibleByYou": "Bu chiqarilish faqat sizning yordamingiz tufayli mumkin bo'ldi. BareChat bepul, ochiq manbali va to'liq jamoat tomonidan boshqariladigan bo'lib qoladi.",
     "postAction": "Joylash",
     "powerLevel": "Quvvat darajasi",
     "previewImagesLoadFaster": "Ko'rinish rasmlari tezroq yuklanadi.",
     "previewLabel": "Ko'rinish",
     "previewMessagesLookLike": "Ko'rinish: xabarlaringiz shunday ko'rinadi.",
-    "publicKey": "Ochiq kalit: {key}",
     "pushProvider": "Push provayderi",
     "pushProviderExplanation": "Bu yerda provayder tanlash BareChatning keyinroq boshqasiga sezdirmasdan o'tishining oldini oladi.",
     "recentEmojiCleared": "So'nggi emojilar tozalandi",
@@ -3741,41 +1674,30 @@
     "reducedMotionHelpsSomeUsers": "Kamaytirilgan harakat ba'zi foydalanuvchilarga yordam beradi.",
     "reducedMotionTurnsOffAnimations": "Kamaytirilgan harakat animatsiyalarni o'chiradi.",
     "reloadSpaceRoomsTooltip": "Fazo suhbatlarini qayta yuklash",
-    "removeAdminRights": "Admin huquqlarini olib tashlash",
     "removeBackgroundsAction": "Fonlarni olib tashlash",
     "removeBackgroundsAutomaticallyTitle": "Fonlar avtomatik olib tashlansinmi?",
     "removeBackgroundsExplanation": "Bu to'plamdagi rasmlarda yaxlit yoki deyarli yaxlit fonlarni shaffof qiladi. Bu oddiy fondagi stikerlar uchun eng yaxshi ishlaydi — murakkab/fotosurat fonlari va allaqachon shaffof rasmlar taxmin qilinmasdan o'zgarishsiz qoldiriladi.",
     "removeFromHistory": "Tarixdan o'chirish",
     "removeFromSpaceConfirmMessage": "\"{name}\" endi bu fazoning bir qismi bo'lmaydi, lekin u Barcha Suhbatlarda mavjud bo'lib qoladi.",
     "removeFromSpaceQuestion": "Fazodan o'chirilsinmi?",
-    "removeModeratorRights": "Moderator huquqlarini olib tashlash",
     "removeSavedStickerMessage": "Bu uni bu qurilmadagi saqlangan stikerlaringizdan o'chiradi.",
     "removeSavedStickerTitle": "Saqlangan stiker o'chirilsinmi?",
-    "removeTag": "Tegni o'chirish",
     "removeViewer": "Tomoshabinni o'chirish",
     "removeWallpaperLabel": "Fon rasmini o'chirish",
     "removedFromSpace": "Fazodan o'chirildi",
-    "repeatPassphrase": "Maxfiy iborani takrorlang",
     "replyToStory": "Hikoyaga javob berish",
     "reportDesktopIssue": "Kompyuter muammosi haqida xabar berish",
     "reportIssueDescription": "Muammoni tasvirlab bering — uzunlik chegarasi yo'q",
     "requiresSpaceMembershipTooltip": "Qo'shilish uchun fazo a'zoligi talab qilinadi",
     "reset": "Qayta tiklash",
     "resetAccentColorToDefaultSemantics": "Urg'u rangini standartga qayta tiklash",
-    "resetAccount": "Akkountni qayta tiklash",
-    "resetAccountWarning": "Akkountingizni qayta tiklaganingizda eski xabarlaringizga kirishni abadiy yo'qotasiz. Barcha joriy qurilmalaringiz qayta tasdiqlanishi kerak bo'ladi. Iltimos, bu amalni faqat seansingizni tasdiqlash uchun boshqa qurilmangiz qolmagan va tiklash kalitingiz hamda maxfiy iborangizni yo'qotgan bo'lsangizgina bajaring!",
     "resetChatBackgroundToDefault": "Suhbat fonini standartga qayta tiklash",
-    "resetCryptoIdentity": "Kripto shaxsni qayta tiklash",
-    "resetPin": "PINni qayta tiklash",
     "resetRecoveryKey": "Tiklash kalitini qayta tiklash",
     "resetThemeConfirmMessage": "Barcha mavzu sozlamalari standart holatiga qaytarilsinmi?",
     "resetThemeTitle": "Mavzuni qayta tiklash",
     "resetToDefaultAccentColorTooltip": "Standart urg'u rangiga qayta tiklash",
     "resetToDefaultButton": "Standartga qayta tiklash",
     "restartToApplyChanges": "O'zgarishlarni qo'llash uchun BareChatni qayta ishga tushiring",
-    "restoreBootstrapDevicesDescription": "Bu seansni tasdiqlash uchun boshqa qurilmalaringizdan birini tanlang:",
-    "restoreBootstrapEmptyDevicesDescription": "Bu qurilmani tasdiqlash va shifrlangan xabar zaxirangizga kirish uchun maxfiy iborangiz yoki tiklash kalitingizni kiriting.",
-    "restoreCryptoIdentity": "Kripto shaxsni tiklash",
     "retry": "Qayta urinish",
     "roomCreatedInSpace": "\"{name}\" suhbati bu fazoda yaratildi",
     "roomDirectoryAllJoined": "Bu yerdagi barcha suhbatlarga qo'shilgansiz",
@@ -3844,8 +1766,6 @@
     "roomSettingsCanonicalAddress": "Kanonik manzil",
     "roomSettingsChangeAvatar": "Avatarni o'zgartirish",
     "roomSettingsChangeRoomAvatar": "Suhbat avatarini o'zgartirish",
-    "roomSettingsChangesApplyOnSave": "Nom va mavzu o'zgarishlari Saqlash tugmasini bosganingizda qo'llaniladi.",
-    "roomSettingsCharactersLeft": "Qolgan belgilar",
     "roomSettingsClearAllMessages": "Barcha xabarlarni tozalash",
     "roomSettingsClearEntireRoomMessages": "Butun suhbat xabarlarini tozalash",
     "roomSettingsClearEntireRoomMessagesSubtitle": "Bu suhbatning to'liq tarixi bo'ylab, har bir a'zo uchun o'chira oladigan har bir xabaringizni abadiy o'chiradi. Bekor qilib bo'lmaydi.",
@@ -3856,7 +1776,6 @@
     "roomSettingsClearRoomMessages": "Suhbat xabarlarini tozalash",
     "roomSettingsClearingRoomMessages": "Suhbat xabarlari tozalanmoqda",
     "roomSettingsCopyInviteLink": "Taklif havolasini nusxalash",
-    "roomSettingsCopyTheRoomAlias": "Suhbat taxallusini nusxalash",
     "roomSettingsCopyTheRoomName": "Suhbat nomini nusxalash",
     "roomSettingsDefaultSound": "Standart ovoz",
     "roomSettingsDetails": "Tafsilotlar",
@@ -3876,8 +1795,6 @@
     "roomSettingsFailedToForget": "Unutib bo'lmadi",
     "roomSettingsFailedToResetKeys": "Kalitlarni qayta tiklab bo'lmadi",
     "roomSettingsFailedToSetAvatar": "Avatarni o'rnatib bo'lmadi",
-    "roomSettingsFailedToSetName": "Nomni o'rnatib bo'lmadi",
-    "roomSettingsFailedToSetTopic": "Mavzuni o'rnatib bo'lmadi",
     "roomSettingsFailedToUpdate": "Yangilab bo'lmadi",
     "roomSettingsFailedToUpdateServerAcl": "Server ACLni yangilab bo'lmadi",
     "roomSettingsFilteredOfTotalMembers": "{total} tadan {filtered} a'zo",
@@ -3886,7 +1803,6 @@
     "roomSettingsForgetRoomConfirm": "Bu suhbatdan chiqib, ro'yxatingizdan o'chirilsinmi? Keyinroq taklif yoki havola orqali qayta qo'shilishingiz mumkin.",
     "roomSettingsForgetRoomConfirmEncrypted": "Bu suhbatdan chiqib, ro'yxatingizdan o'chirilsinmi? Keyinroq taklif yoki havola orqali qayta qo'shilishingiz mumkin. Bu suhbat shifrlangan — unutilgan xabarlar tiklanmasligi mumkin.",
     "roomSettingsForgetRoomRemovesFromList": "Suhbatni unutish uni ro'yxatingizdan o'chiradi; keyinroq qayta qo'shilishingiz mumkin.",
-    "roomSettingsGoodNameHelpsFind": "Yaxshi nom odamlarga bu suhbatni topishga yordam beradi.",
     "roomSettingsInviteByUserId": "Foydalanuvchi IDsi orqali taklif qilish",
     "roomSettingsInviteLinkCopied": "Taklif havolasi nusxalandi",
     "roomSettingsInviteUsingMatrixId": "Matrix foydalanuvchi IDsi orqali taklif qiling, masalan @alice:example.org.",
@@ -3898,7 +1814,6 @@
     "roomSettingsMembersAreThePeople": "A'zolar bu suhbatdagi odamlar.",
     "roomSettingsMembersUnavailableMessage": "A'zolar ro'yxatini yuklab bo'lmadi. Bu suhbatda hali ham a'zolar bo'lishi mumkin — qayta urinib ko'ring.",
     "roomSettingsMembersOpenList": "A'zolar ({count}) — a'zolar ro'yxatini ochish",
-    "roomSettingsMembersSeeThisName": "A'zolar bu nomni o'z suhbatlar ro'yxatida ko'radi.",
     "roomSettingsMembershipKnocked": "taqillatdi",
     "roomSettingsMembershipLabel": "A'zolik: {status}",
     "roomSettingsMembershipLeft": "chiqdi",
@@ -3907,10 +1822,8 @@
     "roomSettingsMessagesEncryptedVerifySessions": "Xabarlar shifrlangan — {count} ta a'zo uchun seanslarni tasdiqlang.",
     "roomSettingsModerationToolsInMembersList": "Moderatsiya vositalari a'zolar ro'yxatida.",
     "roomSettingsNameShownInRoomList": "Suhbatlar ro'yxatingizda ko'rsatiladigan nom",
-    "roomSettingsNamesShownInRoomList": "Nomlar suhbatlar ro'yxatida ko'rsatiladi",
     "roomSettingsNoAvailableSpaces": "Mavjud fazolar yo'q — avval birini yarating yoki bu suhbat allaqachon barcha fazolaringizda.",
     "roomSettingsNoServersBlocked": "Bloklangan serverlar yo'q",
-    "roomSettingsNoTopicSetYet": "Hali mavzu o'rnatilmagan — suhbatni tasvirlash uchun birini qo'shing.",
     "roomSettingsNotEncryptedAnyoneCanRead": "Bu suhbat shifrlanmagan — xabarlarni har kim o'qiy oladi.",
     "roomSettingsNotificationSettingsStoredOnDevice": "Bildirishnoma sozlamalari bu qurilmada saqlanadi.",
     "roomSettingsNotificationsMuted": "Bildirishnomalar ovozsizlantirilgan",
@@ -3923,25 +1836,18 @@
     "roomSettingsPermissionsInThisRoom": "Bu suhbatdagi ruxsatlar",
     "roomSettingsPhotosAndVideosShared": "Bu suhbatda ulashilgan rasm va videolar",
     "roomSettingsRemovesCachedMessages": "Bu qurilmada bu suhbat uchun keshlangan xabarlarni o'chiradi",
-    "roomSettingsRenameToFindEasily": "Suhbatlarni oson topish uchun qayta nomlang.",
     "roomSettingsResetEncryptionKeys": "Shifrlash kalitlarini qayta tiklash",
     "roomSettingsResetEncryptionKeysConfirm": "Bu suhbatning shifrlash kalitlari almashtirilsinmi? Eski xabarlar o'qilishi mumkin bo'lib qoladi, lekin yangilari yangi kalitlardan foydalanadi.",
     "roomSettingsRolesControlWhatMembersCanDo": "Rollar a'zolar nima qila olishini nazorat qiladi.",
-    "roomSettingsRoomAddressOthersCanUse": "Boshqalar ishlatishi mumkin bo'lgan suhbat manzili",
     "roomSettingsRoomIdLabel": "Suhbat IDsi: {roomId}",
     "roomSettingsRoomLabel": "Suhbat",
     "roomSettingsRoomName": "Suhbat nomi",
     "roomSettingsRoomNameLabel": "Suhbat nomi: {name}",
-    "roomSettingsRoomNameSaved": "Suhbat nomi saqlandi",
-    "roomSettingsRoomNameTooLong": "255 belgidan uzun suhbat nomlari server tomonidan rad etilishi mumkin.",
-    "roomSettingsSaveName": "Nomni saqlash",
-    "roomSettingsSaveTopic": "Mavzuni saqlash",
     "roomSettingsSearchFindsByNameOrId": "Qidiruv a'zolarni nom yoki foydalanuvchi IDsi bo'yicha topadi.",
     "roomSettingsSearchMembers": "A'zolarni qidirish",
     "roomSettingsSearchMembersHint": "A'zolarni qidirish…",
     "roomSettingsServerAcl": "Server ACL",
     "roomSettingsServersBlockedCount": "{count, plural, =1{1 ta server bloklangan} other{{count} ta server bloklangan}}",
-    "roomSettingsSetATopicToDescribe": "Suhbatni tasvirlash uchun mavzu o'rnating",
     "roomSettingsShareLinkToInvite": "Odamlarni bu suhbatga taklif qilish uchun bu havolani ulashing.",
     "roomSettingsSilenceNotificationsForRoom": "Bu suhbat uchun bildirishnomalarni ovozsizlantirish",
     "roomSettingsTapAvatarToChange": "O'zgartirish uchun avatarni bosing",
@@ -3950,9 +1856,6 @@
     "roomSettingsTipLongPressAvatar": "Maslahat: foydalanuvchi IDsini nusxalash uchun avatarni bosib turing.",
     "roomSettingsTitle": "Suhbat sozlamalari",
     "roomSettingsTopicLabel": "Mavzu",
-    "roomSettingsTopicSaved": "Mavzu saqlandi",
-    "roomSettingsTopicTooLong": "255 belgidan uzun mavzular rad etilishi mumkin.",
-    "roomSettingsTopicsHelpFind": "Mavzular boshqalarga suhbatni topishga yordam beradi.",
     "roomSettingsTypeToConfirmPrefix": "Tasdiqlash uchun ",
     "roomSettingsTypeToConfirmSuffix": " deb yozing:",
     "roomSettingsUnblock": "Blokdan chiqarish",
@@ -3967,17 +1870,13 @@
     "roomsInThisSpace": "Bu fazodagi suhbatlar",
     "rotate": "Aylantirish",
     "rotate90Degrees": "90° aylantirish",
-    "rotateLeft": "Chapga aylantirish",
-    "rotateRight": "O'ngga aylantirish",
     "sampleMessage": "Namuna xabar",
     "save": "Saqlash",
-    "saveAsFile": "Fayl sifatida saqlash",
     "saveCurrentThemeToFileTooltip": "Joriy mavzuingizni faylga saqlash",
     "saveCurrentThemeToJsonTooltip": "Joriy mavzuni .json fayliga saqlash",
     "savedCount": "Saqlangan ({count})",
     "savedStickersTooltip": "Tezkor qayta ishlatish uchun saqlagan stikerlaringiz",
     "searchByEmojiOrName": "Emoji yoki nom bo'yicha qidiring.",
-    "searchOrEnterHomeserverAddress": "Homeserver manzilini qidiring yoki kiriting",
     "searchStickersHint": "Stikerlarni qidirish...",
     "sendAsIs": "O'zgarishsiz yuborish",
     "sendEdited": "Tahrirlanganini yuborish",
@@ -3987,8 +1886,6 @@
     "sending": "Yuborilmoqda",
     "setLowPriority": "Past ustuvorlik o'rnatish",
     "setPowerLevel": "Quvvat darajasini o'rnatish",
-    "setPowerLevelDescription": "Quvvat darajalari a'zoga bu suhbatda nima qilishga ruxsat berilganini belgilaydi va odatda 0 dan 100 gacha bo'ladi.",
-    "setUpCryptoIdentity": "Kripto shaxsni sozlash",
     "settingNotSet": "(o'rnatilmagan)",
     "settingsSpecificToThisDevice": "Bu qurilmaga xos sozlamalar.",
     "settingsStoredPerAccount": "Sozlamalar har bir akkount uchun saqlanadi",
@@ -4009,12 +1906,8 @@
     "showLinkPreviewsDescription": "Xabarlardagi havolalar uchun boy ko'rinishlarni ko'rsatish",
     "showMore": "Ko'proq ko'rsatish",
     "showOrHideVideoPlaybackControls": "Video ijro boshqaruvlarini ko'rsatish yoki yashirish",
-    "showThumbnailsInTimeline": "Rasm va videolar nishonchalarini ko'rsatish",
     "showingMostRecent24": "Eng so'nggi 24 tasi ko'rsatilmoqda",
     "signIn": "Kirish",
-    "signInGreeting": "Matrixda allaqachon akkountingiz bormi? Xush kelibsiz! Homeserveringizni tanlang va kiring.",
-    "signUpGreeting": "BareChat markazlashmagan! Akkountingizni yaratmoqchi bo'lgan serverni tanlang va boshlaymiz!",
-    "signedDevice": "Imzolangan qurilma",
     "skipAll": "Hammasini o'tkazib yuborish",
     "smallerLargerLabel": "Kichikroq — Kattaroq",
     "someChangesRequireRestart": "Ba'zi o'zgarishlar ilovani qayta ishga tushirishni talab qiladi",
@@ -4039,19 +1932,15 @@
     "stickersTitleCount": "Stikerlar ({count})",
     "stopViewerFromSeeingStory": "{name} hikoyangizni ko'rishi to'xtatilsinmi? Bu uning kirishini darhol bekor qiladi.",
     "storage": "Xotira",
-    "storeRecoveryKeyDescription": "Shifrlangan xabarlaringiz va kripto shaxsingizni tiklay olishingiz uchun tiklash kalitingizni yozib qo'ying.",
     "storiesAreTurnedOff": "Hikoyalar o'chirilgan",
     "storyPosted": "Hikoya joylandi",
     "storyVisibilityExplanation": "Faqat siz shu yerda aniq qo'shgan odamlar hikoyangizni ko'ra oladi. Hech kim avtomatik tavsiya etilmaydi.",
     "subSpaceCreated": "\"{name}\" kichik fazosi yaratildi",
     "suggestedByAdminTooltip": "Fazo admini tomonidan tavsiya etilgan",
     "support": "Yordam",
-    "supportFluffyChat": "BareChatga yordam berish",
     "swipeUpToSend": "Yuborish uchun tepaga suring",
     "systemFollowsOSExplanation": "Tizim OSingizga ergashadi; o'zgarishlar har bir sahifada darhol qo'llaniladi.",
-    "tagName": "Teg nomi",
     "takePhoto": "Rasmga olish",
-    "theProcessWasCanceled": "Jarayon bekor qilindi.",
     "themeExportedTo": "Mavzu {path} ga eksport qilindi",
     "themeFileLabel": "Mavzu fayli",
     "themeImported": "Mavzu import qilindi",
@@ -4071,23 +1960,15 @@
     "tighterSpacingTooltip": "Suhbat va suhbatlar ro'yxatida ixchamroq oraliq",
     "today": "Bugun",
     "turnOffMotionEffectsTooltip": "Harakat effektlarini o'chirish",
-    "unableToRegisterDeviceForFirebase": "Qurilmani firebase bulutli xabar yuborish uchun ro'yxatdan o'tkazib bo'lmadi.",
     "undo": "Ortga qaytarish",
-    "unencryptedMessage": "Shifrlanmagan xabar",
-    "unifiedPushDistributors": "Unified Push tarqatuvchilari:",
     "unifiedPushProvider": "UnifiedPush provayderi",
     "unlock": "Qulfdan chiqarish",
-    "unlockWithBiometrics": "Biometrik autentifikatsiya bilan qulfdan chiqarish",
     "unreadCountLabel": "{count} o'qilmagan",
     "unreadMessagesInSpaceTooltip": "Bu fazodagi o'qilmagan xabarlar (kichik suhbatlar bilan birga)",
-    "unsetLowPriority": "Past ustuvorlikni bekor qilish",
-    "unsignedDevice": "Imzolanmagan qurilma",
     "unsuggestTooltip": "Tavsiyani bekor qilish",
     "uploading": "Yuklanmoqda",
-    "useAppLock": "Ilova qulfidan foydalanish",
     "useDarkThemeTooltip": "Qorong'i mavzudan foydalanish",
     "useLightColorsTooltip": "Yorug' ranglardan foydalanish",
-    "userSettingsAccountIdTooltip": "Akkount IDingiz",
     "userSettingsAddCustomField": "Maxsus maydon qo'shish",
     "userSettingsAddOrSwitchAccounts": "Akkountlar qo'shish yoki almashtirish",
     "userSettingsAppLockDisabledButPinError": "Ilova qulfi o'chirildi, lekin eski PINni tozalab bo'lmadi: {error}",
@@ -4109,9 +1990,7 @@
     "userSettingsDeletingAccountPermanent": "Akkountingizni o'chirish doimiy — bu sizni homeserverdan butunlay o'chiradi, tizimdan chiqishdan farqli o'laroq.",
     "userSettingsDisable": "O'chirish",
     "userSettingsDisableAppLockConfirm": "PINingiz o'chiriladi. Ilova qulfini istalgan vaqtda qayta sozlashingiz mumkin.",
-    "userSettingsDisplayNameIsPublic": "Ko'rinadigan ism ommaviy.",
     "userSettingsDisplayNameLabel": "Ko'rinadigan ism",
-    "userSettingsDisplayNamePublicInRooms": "Ko'rinadigan ismingiz suhbatlarda ommaviy.",
     "userSettingsDisplayNameShownToMembers": "Ko'rinadigan ismingiz xabarlaringiz yonida suhbat a'zolariga ko'rsatiladi.",
     "userSettingsDisplayNameTooLong": "30 belgidan uzun ko'rinadigan ismlar serverlar tomonidan qisqartirilishi mumkin.",
     "userSettingsDisplayNameUpdated": "Ko'rinadigan ism yangilandi",
@@ -4135,7 +2014,6 @@
     "userSettingsLogoutConfirm": "{account} dan chiqilsinmi?\nParolingiz bilan qayta kirishingiz mumkin.",
     "userSettingsManageAccountsSessions": "Akkountlaringiz va seanslaringizni boshqaring.",
     "userSettingsNewPasswordsDontMatch": "Yangi parollar mos kelmadi",
-    "userSettingsOthersSeeThisName": "Boshqalar bu nomni suhbatlarda ko'radi.",
     "userSettingsPassphrasesDoNotMatch": "Maxfiy iboralar mos kelmaydi",
     "userSettingsPasswordAndAppLockTooltip": "Parol va ilova qulfi",
     "userSettingsPasswordChanged": "Parol o'zgartirildi",
@@ -4169,7 +2047,6 @@
     "userSettingsSyncStatusConnecting": "ulanmoqda",
     "userSettingsSyncStatusLabel": "Sinxronlash holati: {status}",
     "userSettingsSyncStatusNoBackend": "mavjud emas — ilovada uning ichki yadrosi yo'q",
-    "userSettingsSyncStatusOffline": "oflayn",
     "userSettingsSyncStatusReady": "tayyor",
     "userSettingsSyncStatusTooltip": "Sinxronlash ulanish holatingiz",
     "userSettingsTapAvatarToChange": "O'zgartirish uchun avatarni bosing — xabarlaringiz yonida va suhbat a'zolari ro'yxatida ko'rsatiladi, maksimal 96×96 px.",
@@ -4185,7 +2062,6 @@
     "userSettingsYourPublicProfile": "Ommaviy profilingiz",
     "usingProviderForPush": "Push bildirishnomalari uchun {provider} ishlatilmoqda",
     "videoReadyToPost": "Video joylashga tayyor",
-    "waitingForKeys": "Kalitlar kutilmoqda... Boshqa qurilmani faol saqlang.",
     "wallpaperAppliesImmediately": "Fon rasmi darhol qo'llaniladi va qayta ishga tushirishlarda saqlanib qoladi.",
     "whatsNewDismissTooltip": "Yangiliklarni yopish",
     "whatsNewFeatureCount": "{count, plural, =1{1 ta yangi funksiya} other{{count} ta yangi funksiya}}",
@@ -4194,10 +2070,8 @@
     "windowTheme": "Oyna mavzusi",
     "windowThemeDescription": "Tizim sarlavha panel ranglariga ergashish",
     "yesterday": "Kecha",
-    "youAreReadyToStart": "Boshlashga tayyorsiz!",
     "chatViewWaitingToSend": "Yuborish kutilmoqda…",
     "chatViewWaitingToSendTooltip": "Ulanish kutilmoqda — avtomatik yuboriladi",
-    "chatViewYourMessageTooltip": "Bu sizning xabaringiz.",
     "chatViewSenderIdCopiedMessage": "Yuboruvchi IDsi nusxalandi",
     "chatViewRedactedTag": "(o'chirilgan)",
     "chatViewForwardedTooltip": "Bu xabar yuborilgan",
@@ -4213,8 +2087,6 @@
     "chatViewLiveLocationBadge": "JONLI JOYLASHUV",
     "chatViewSearchMatchTooltip": "Qidiruv mosi",
     "chatViewCopyPlainTextTooltip": "Oddiy matnni nusxalash",
-    "chatViewReactionsChipsHintTooltip": "Almashtirish uchun chipni bosing · reaksiya bildirish uchun pufakchani ikki marta bosing",
-    "chatViewReactionsListLabel": "Reaksiyalar",
     "chatViewTapReactionToToggleHint": "Almashtirish uchun reaksiyani bosing",
     "chatViewDoubleTapToReactHint": "Reaksiya bildirish uchun ikki marta bosing",
     "chatViewEncryptedTooltip": "Bu xabar uchidan-uchigacha shifrlangan",
@@ -4224,13 +2096,10 @@
     "chatViewSelectedLabel": "Tanlangan",
     "chatViewCopyMessageIdAction": "Xabar IDsini nusxalash",
     "chatViewMessageIdCopiedMessage": "Xabar IDsi nusxalandi",
-    "chatViewCopyPermalinkTooltip": "Doimiy havolani nusxalash",
     "chatViewEditedTag": "tahrirlangan",
     "chatViewSendStatusTooltip": "Yuborish holati",
     "chatViewSendingMessageTooltip": "Bu xabar yuborilmoqda...",
     "chatViewSendingLabel": "Yuborilmoqda...",
-    "chatViewSentDeliveredTooltip": "Yuborildi va yetkazildi",
-    "chatViewDeliveredLabel": "Yetkazildi",
     "chatViewSwipeToHideHint": "Yashirish uchun suring",
     "chatViewTapToRetrySendingTooltip": "Qayta yuborishga urinish uchun bosing",
     "chatViewTapToSelectTextTooltip": "Matnni tanlash uchun bosing",
@@ -4336,7 +2205,6 @@
     "chatViewOpenImageTooltip": "Rasmni ochish",
     "chatViewQuotedMediaTooltip": "Iqtibos qilingan media",
     "chatViewOriginalMessageTooltip": "Original xabar",
-    "chatViewQuotedTextCopiedMessage": "Iqtibos qilingan matn nusxalandi",
     "chatViewReadByLabel": "O'qigan",
     "chatViewNoReadReceiptsLabel": "Hali hech kim bu xabarni o'qimagan.",
     "chatViewDeliveredExplanationNote": "Matrixda homeserverning xabarni qabul qilishidan (yuqorida, Yuborildi) tashqari alohida \"yetkazildi\" holati yo'q — bu yerda faqat ommaviy o'qilganlik bildirishnomalari ko'rsatiladi.",
@@ -4367,7 +2235,6 @@
     "chatViewHidePreviewLabel": "Ko'rinishni yashirish",
     "chatViewReactPickerTooltip": "Reaksiya tanlagichini ochadi — reaksiya qo'shish yoki o'chirish uchun emoji tanlang",
     "chatViewCopyReplyTooltip": "Bu xabarni iqtibos qilingan javob sifatida nusxalaydi — javob berish uchun yozuv maydoniga joylashtiring",
-    "chatListRefreshTooltip": "Yangilash",
     "chatListMarkAllReadTooltip": "Hammasini o'qilgan deb belgilash",
     "chatListSwitchAccountTooltip": "Akkountni almashtirish",
     "chatListInvitesTooltip": "Takliflar",
@@ -4375,13 +2242,9 @@
     "chatInputEmojiStickersTooltip": "Emoji va stikerlar",
     "chatInputStickersTooltip": "Stikerlar",
     "chatInputAttachFileTooltip": "Fayl biriktirish",
-    "chatInputRecordingReleaseTooltip": "Yozilmoqda — yuborish uchun qo'yib yuboring",
-    "chatInputHoldRecordTooltip": "Ovozli xabar yozish uchun bosib turing",
     "chatInputRecordVoiceTooltip": "Ovozli xabar yozish",
     "chatInputPasteImageTooltip": "Buferdan rasmni joylashtirish",
     "chatViewCopyFilenameTooltip": "Fayl nomini nusxalash",
-    "chatViewCopyMessageLinkTooltip2": "Bu xabarga havolani nusxalash",
-    "chatViewCopyQuotedTextTooltip": "Iqtibos qilingan matnni nusxalash",
     "settingLabelAllowErase": "O‘chirishga ruxsat / tarixsiz",
     "chatViewTickSentLabel": "Yuborildi",
     "chatViewTickDeliveredLabel": "Narigi tomonga yetkazildi",
@@ -4389,7 +2252,6 @@
     "chatViewDeletedBySenderLabel": "Yuboruvchi buni o‘z tomonida o‘chirdi",
     "chatViewEditHistoryTitle": "Tahrirlash tarixi",
     "chatViewEditHistoryOriginal": "Asl nusxa",
-    "chatViewEditHistoryTooltip": "Xabarning oldingi versiyalarini ko‘rsatish",
     "removeMetadata": "Metama'lumotlarni olib tashlash",
     "mediaArchive": "Media arxivi",
     "mediaArchiveSize": "Yuborilgan va qabul qilingan media: {size} bu qurilmada doimiy saqlanadi",

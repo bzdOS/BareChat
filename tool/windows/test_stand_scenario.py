@@ -43,6 +43,7 @@ OLD_LOGIN_USER_BOX = S.field_crop("user", OLD_A_FIELDS["user"])
 OLD_LOGIN_PASSWORD_BOX = S.field_crop("password", OLD_A_FIELDS["password"])
 REAL_FIND_LOGIN_FIELDS = S.find_login_fields
 REAL_FIELD_FOCUSED = S.field_focused
+REAL_FIND_GROUP_CREATE = S.find_group_create
 REAL_FILL_GROUP_DIALOG = S.Scenario.fill_group_dialog
 
 
@@ -153,9 +154,10 @@ def test_unexpected_exception_is_a_failed_step_not_a_crash():
 
 
 def test_step_order_is_the_documented_scenario():
-    assert S.STEPS == ("reset_app", "login", "chat_list", "chat_open",
+    assert S.STEPS == ("keep_awake", "reset_app", "stand_reach", "login", "chat_list", "chat_open",
                        "encrypt", "b_join", "recv_ba", "send_ab", "edit",
-                       "reply", "settings", "restart", "e2ee_preview_after_restart",
+                       "reply", "settings", "unread_before_restart", "restart",
+                       "e2ee_preview_after_restart",
                        "restart_history", "net_cut", "b_send_offline", "net_restore",
                        "recv_after_restore", "send_after_restore",
                        "e2ee_reaction", "e2ee_reaction_withdraw")
@@ -440,6 +442,23 @@ def test_b_sign_in_presses_return_once_the_password_masks_are_seen(
     assert fb.logged_in
 
 
+def test_run_tag_is_unique_and_reaches_the_leftover_checker(tmp_path, monkeypatch):
+    a = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    assert a.env["LEFTOVER_RUN_TAG"].startswith("stand-")
+    assert str(os.getpid()) in a.env["LEFTOVER_RUN_TAG"]
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["env"] = kw.get("env")
+
+        class R:
+            returncode, stdout, stderr = 0, "LEFTOVER: none", ""
+        return R()
+    monkeypatch.setattr(S.subprocess, "run", fake_run)
+    a.leftover("snapshot", "x")
+    assert seen["env"]["LEFTOVER_RUN_TAG"] == a.env["LEFTOVER_RUN_TAG"]
+
+
 class FakeGuest:
     """The guest's firewall as a set of rule names, behind Scenario.ps."""
 
@@ -544,10 +563,10 @@ def test_table_has_a_row_with_a_frame_for_every_step(tmp_path, monkeypatch):
     assert (_bare(line), rc) == (f"SCENARIO: OK steps={len(S.STEPS)}", 0)
     rows = [r.split("\t") for r in
             open(os.path.join(sc.out, "steps.tsv")).read().splitlines()]
-    assert rows[0] == ["step", "result", "frame"]
+    assert rows[0] == ["step", "result", "frame", "ms"]
     assert [r[0] for r in rows[1:]] == list(S.STEPS) + [S.PASSWORD_STEP]
-    for name, result, frame in rows[1:]:
-        assert result == "OK"
+    for name, result, frame, ms in rows[1:]:
+        assert result == "OK" and ms == ""
         assert name == S.PASSWORD_STEP or os.path.isfile(frame)
 
 
@@ -671,6 +690,7 @@ def test_user_id_domain_comes_from_the_login_answer(tmp_path, monkeypatch):
     sc.type_a = typed.append
     sc.frame_a = lambda name: "f"
     sc.click_menu_item = lambda label: None   # the menu is OCRed elsewhere
+    monkeypatch.setattr(S, "find_group_create", lambda p: S.GROUP_CREATE)
     monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2: sc.room)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     sc.chat_list()
@@ -1748,10 +1768,29 @@ def test_tool_failure_keeps_whole_diagnosis_in_log_and_last_line_in_fail(tmp_pat
     assert "Остановить, если выполняется: Отключено" in log
 
 
-def test_reset_app_is_the_first_step_and_before_login():
-    assert S.STEPS[0] == "reset_app"
+def test_tool_environment_verdict_becomes_env_reason(tmp_path):
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    fake = tmp_path / "fake_tool.py"
+    fake.write_text(
+        "print('FAIL guest_launch: ENVIRONMENT: guest session locked at "
+        "capture (LogonUI in session 1); the app was not judged')\n"
+        "raise SystemExit(1)\n", encoding="utf-8")
+    S_HERE = S.HERE
+    S.HERE = str(tmp_path)
+    try:
+        with pytest.raises(S.StepFail) as e:
+            sc.tool("fake_tool.py", "--x")
+    finally:
+        S.HERE = S_HERE
+    assert str(e.value) == ("env: guest session locked at capture (LogonUI "
+                            "in session 1); the app was not judged")
+
+
+def test_reset_app_is_before_login_and_keep_awake_before_all():
+    assert S.STEPS[0] == "keep_awake"
     assert S.STEPS.index("reset_app") < S.STEPS.index("login")
-    assert S.BLOCKS[0] == ("signin", ("reset_app", "login"))
+    assert S.BLOCKS[0] == ("signin", ("keep_awake", "reset_app",
+                                      "stand_reach", "login"))
     assert callable(S.Scenario.reset_app)
 
 
@@ -2046,6 +2085,7 @@ def _a_screens(tmp_path, monkeypatch, texts):
     monkeypatch.setattr(S, "ocr", lambda p, box=None, *a, **k:
                         texts[min(int(p), len(texts) - 1)])
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    monkeypatch.setattr(S, "find_group_create", lambda p: S.GROUP_CREATE)
     return sc, notes, shots
 
 
@@ -3190,13 +3230,14 @@ NARROW_BOXES = {"name": (529, 259, 750, 307), "topic": (529, 315, 750, 363),
                 "invite": (529, 371, 750, 419)}
 
 
-def _group_states(path, boxes, floated=(), focused=None):
+def _group_states(path, boxes, floated=(), focused=None,
+                  dialog=(485, 188, 795, 507)):
     """Drawn dialog like a real narrow one: a field whose label floated has a
     gap cut in its top border (so that border line is too short to be seen)
     and the small label sits on the border; the others show a placeholder."""
     img = Image.new("RGB", (1280, 720), (150, 150, 150))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((485, 188, 795, 507), 28, fill=(232, 232, 232))
+    d.rounded_rectangle(dialog, 28, fill=(232, 232, 232))
     big, small = (ImageFont.truetype(FONT_FILE, 17),
                   ImageFont.truetype(FONT_FILE, 12))
     for name, (x0, y0, x1, y1) in boxes.items():
@@ -3231,6 +3272,107 @@ def test_group_fields_are_found_in_every_label_state(
         assert abs(x0 - gx0) <= 12 and abs(x1 - gx1) <= 12, (name, f)
     for name in f:
         assert REAL_FIELD_FOCUSED(p, f[name]) == (name == focused), (name, f)
+
+
+# The dialog with the Encrypt switch is about 735 px wide on a 1280 frame and
+# its fields about 690 px; testdata/group_dialog_wide.png is the real frame of
+# a red run (the dialog open, nothing typed), the two no_dialog frames are the
+# chat list and its menu of the same run.
+TESTDATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata")
+WIDE_BOXES = {"name": (296, 219, 984, 267), "topic": (296, 275, 984, 323),
+              "invite": (296, 331, 984, 379)}
+
+
+def test_real_wide_group_dialog_frame_gives_three_ordered_fields():
+    p = os.path.join(TESTDATA, "group_dialog_wide.png")
+    f = S.find_group_fields(p)
+    assert list(f) == ["name", "topic", "invite"]
+    assert f["name"][1] < f["topic"][1] < f["invite"][1]
+    for name, (x0, y0, x1, y1) in f.items():
+        gx0, gy0, gx1, gy1 = WIDE_BOXES[name]
+        assert abs(y1 - y0 - 47) <= 3, (name, f)
+        assert abs(y0 - gy0) <= 3 and abs(y1 - gy1) <= 3, (name, f)
+        assert abs(x0 - gx0) <= 12 and abs(x1 - gx1) <= 12, (name, f)
+        # a click at the centre lands inside the real field, and the point
+        # field_focused reads is on the field's top border
+        assert gx0 < (x0 + x1) // 2 < gx1 and x1 - 40 < gx1
+    assert not any(REAL_FIELD_FOCUSED(p, b) for b in f.values())
+
+
+@pytest.mark.parametrize("name", ["chat_list_menu_no_dialog.png",
+                                  "chat_list_no_dialog.png"])
+def test_real_frames_without_the_group_dialog_still_raise(name):
+    with pytest.raises(S.StepFail, match="New Group dialog fields"):
+        S.find_group_fields(os.path.join(TESTDATA, name))
+
+
+@needs_ocr
+@pytest.mark.parametrize("floated,focused", [
+    ((), None), (("name",), "name"), (("invite",), "invite"),
+    (("name", "topic", "invite"), "topic")])
+def test_wide_group_fields_are_found_in_every_label_state(
+        tmp_path, floated, focused):
+    p = _group_states(tmp_path / "w.png", WIDE_BOXES, floated, focused,
+                      dialog=(273, 148, 1007, 547))
+    f = S.find_group_fields(p)
+    assert list(f) == ["name", "topic", "invite"]
+    for name, (x0, y0, x1, y1) in f.items():
+        gx0, gy0, gx1, gy1 = WIDE_BOXES[name]
+        assert abs(y0 - gy0) <= 3 and abs(y1 - gy1) <= 3, (name, f)
+        assert abs(x0 - gx0) <= 12 and abs(x1 - gx1) <= 12, (name, f)
+    for name in f:
+        assert REAL_FIELD_FOCUSED(p, f[name]) == (name == focused), (name, f)
+
+
+# -- Create button: its place follows the dialog width -------------------------
+# testdata/group_dialog_wide_filled.png is the real frame before Create was
+# pressed (name and invitee typed, the stand login painted over). The real
+# click at the old fixed point GROUP_CREATE hit blank dialog area and nothing
+# happened; the button is the blue block at x 880..984, y 484..523.
+WIDE_FILLED = os.path.join(TESTDATA, "group_dialog_wide_filled.png")
+
+
+def test_create_button_is_found_on_the_real_wide_dialog():
+    x, y = S.find_group_create(WIDE_FILLED)
+    assert 880 <= x <= 984 and 484 <= y <= 523, (x, y)
+    # the fixed point of the narrow dialog is not on the button
+    gx, gy = S.GROUP_CREATE
+    assert not (880 <= gx <= 984 and 484 <= gy <= 523)
+
+
+@pytest.mark.parametrize("name", ["chat_list_menu_no_dialog.png",
+                                  "chat_list_no_dialog.png"])
+def test_create_button_not_found_on_frames_without_the_dialog(name):
+    with pytest.raises(S.StepFail, match="Create button not found"):
+        S.find_group_create(os.path.join(TESTDATA, name))
+
+
+def test_create_button_is_found_on_a_narrow_dialog_too(tmp_path):
+    img = Image.new("RGB", (1280, 720), (150, 150, 150))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((485, 188, 795, 507), 28, fill=(232, 232, 232))
+    d.rounded_rectangle((655, 445, 775, 484), 20, fill=FOCUS_BORDER)
+    d.text((560, 458), "Cancel", fill=FOCUS_BORDER,
+           font=ImageFont.truetype(FONT_FILE, 17))
+    img.save(tmp_path / "n.png")
+    x, y = S.find_group_create(str(tmp_path / "n.png"))
+    assert abs(x - 715) <= 3 and abs(y - 464) <= 3, (x, y)
+
+
+def test_chat_list_presses_create_where_the_button_is_on_the_frame(
+        tmp_path, monkeypatch):
+    sc, log = _group_scn(tmp_path, monkeypatch, lambda b: True,
+                         lambda b: True)
+    monkeypatch.setattr(S, "find_group_create", REAL_FIND_GROUP_CREATE)
+    sc.frame_a = lambda name: log.append(("frame", name)) or WIDE_FILLED
+    monkeypatch.setattr(S.Scenario, "group_dialog_open", lambda self, p: False)
+    sc.click_menu_item = lambda label: None
+    sc.await_text_a = lambda *a, **k: None
+    sc.chat_list()
+    clicks = [pt for kind, pt in log if kind == "click"]
+    assert len(clicks) == 3   # name, invite, then Create
+    assert clicks[-1] != S.GROUP_CREATE
+    assert 880 <= clicks[-1][0] <= 984 and 484 <= clicks[-1][1] <= 523
 
 
 def test_group_fields_not_taken_from_lines_that_are_not_a_stack(tmp_path):
@@ -3279,6 +3421,7 @@ def _group_scn(tmp_path, monkeypatch, focused, has_text):
     monkeypatch.setattr(S, "find_group_fields", lambda p: dict(GROUP_BOXES))
     monkeypatch.setattr(S, "field_focused", lambda p, b: focused(b))
     monkeypatch.setattr(S, "field_has_text", lambda p, b, t: has_text(b))
+    monkeypatch.setattr(S, "find_group_create", lambda p: S.GROUP_CREATE)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     return sc, log
 
@@ -4819,3 +4962,123 @@ def test_menu_item_not_delivered_text_names_click_and_label(tmp_path,
     with pytest.raises(S.StepFail, match=r"click at \(1150, 460\), label "
                                          r"centre was \(1150, 460\) in m.png"):
         sc.click_menu_item("Настройки")
+
+
+def test_app_log_is_read_through_a_share_tolerant_copy_while_app_runs(
+        tmp_path, monkeypatch):
+    """The running app holds its stdout file open: the direct guest read
+    fails with a sharing violation, the in-guest copy path succeeds."""
+    import guest_agent
+    sc = _app_log_scenario(tmp_path, monkeypatch, {})
+    out_name = _lf(sc, 1, "stdout")
+    held = "C:\\gt\\" + out_name
+    snap = held + ".snap.txt"
+    state = {"snap": False, "deleted": False, "scripts": []}
+
+    def read(path):
+        if path == held:
+            raise guest_agent.GuestError(
+                "read: Процесс не может получить доступ к файлу")
+        if path == snap and state["snap"]:
+            return b"hung in sync loop\n"
+        raise guest_agent.GuestError(f"read {path}: no such file")
+
+    def ps(script):
+        state["scripts"].append(script)
+        if "Remove-Item" in script:
+            state["deleted"] = True
+            return 0, ""
+        assert "'ReadWrite'" in script and snap in script
+        state["snap"] = True
+        return 0, ""
+    sc.read_guest = read
+    sc.ps = ps
+    line, rc = _run(sc, [("chat_list", _boom)])
+    text = open(os.path.join(sc.out, "app.log"), encoding="utf-8").read()
+    assert "hung in sync loop" in text
+    assert state["deleted"]
+
+
+# -- stand reachability preflight, before the app is launched ----------------
+def _reach_run(tmp_path, monkeypatch, output):
+    guest = FakeGuest()
+    sc = _scenario(tmp_path, guest, monkeypatch)
+    scripts, launched = [], []
+
+    def ps(script):
+        if "curl.exe" not in script:
+            return guest.ps(script)   # clock and leftover looks of the run
+        scripts.append(script)
+        return 0, output
+    sc.ps = ps
+    sc.tool = lambda script, *a, **k: launched.append(script) or "OK"
+    sc.gi = lambda *a, **k: None
+    line, rc = _run(sc, [("stand_reach", sc.stand_reach),
+                         ("login", sc.start_app)])
+    return sc, scripts, launched, line, rc
+
+
+def test_reach_ok_proceeds_and_writes_preflight(tmp_path, monkeypatch):
+    sc, scripts, launched, line, rc = _reach_run(
+        tmp_path, monkeypatch, "200 0.010 0.012")
+    assert (_bare(line), rc) == ("SCENARIO: OK steps=2", 0)
+    assert launched == ["guest_launch.py"]
+    assert len(scripts) == 1
+    assert "curl.exe" in scripts[0] and "--max-time 40" in scripts[0]
+    assert "http://10.0.0.7:8448/_matrix/client/versions" in scripts[0]
+    text = open(os.path.join(sc.out, "preflight.txt"), encoding="utf-8").read()
+    assert text.endswith(" 200 0.010 0.012\n")
+    assert text[:4].isdigit() and "T" in text.split()[0]
+
+
+def test_reach_slow_connect_fails_as_env_and_app_never_launched(
+        tmp_path, monkeypatch):
+    sc, scripts, launched, line, rc = _reach_run(
+        tmp_path, monkeypatch, "200 12.000 12.050")
+    assert rc == 1
+    assert _bare(line) == ("SCENARIO: FAIL step=stand_reach "
+                           "env: stand unreachable from guest (connect 12.0s)")
+    assert launched == [] and len(scripts) == 1   # no retry, no launch
+    assert "12.000" in open(os.path.join(sc.out, "preflight.txt"),
+                            encoding="utf-8").read()
+
+
+@pytest.mark.parametrize("output", ["000 0.000 40.001", "503 0.01 0.02", "",
+                                    "curl: (28) timed out"])
+def test_reach_bad_answer_fails_as_env(tmp_path, monkeypatch, output):
+    sc, scripts, launched, line, rc = _reach_run(tmp_path, monkeypatch, output)
+    assert rc == 1 and launched == [] and len(scripts) == 1
+    assert "step=stand_reach env: stand unreachable from guest" in line
+    assert os.path.exists(os.path.join(sc.out, "preflight.txt"))
+
+
+def test_reach_locked_session_fails_as_env_and_app_never_launched(
+        tmp_path, monkeypatch):
+    sc, scripts, launched, line, rc = _reach_run(
+        tmp_path, monkeypatch, "LOCKED=1\n200 0.010 0.012")
+    assert rc == 1
+    assert _bare(line) == ("SCENARIO: FAIL step=stand_reach "
+                           "env: guest session locked (LogonUI running)")
+    assert launched == [] and len(scripts) == 1
+    assert "LogonUI" in scripts[0] and "SessionId -eq 1" in scripts[0]
+    text = open(os.path.join(sc.out, "preflight.txt"), encoding="utf-8").read()
+    assert "LOCKED=1" in text
+
+
+def test_reach_lockapp_only_session_fails_as_env_and_app_never_launched(
+        tmp_path, monkeypatch):
+    # the clock lock screen runs LockApp and no LogonUI: LOCKED=0 was a false
+    # "open"; the probe script must also count LockApp in session 1
+    sc, scripts, launched, line, rc = _reach_run(
+        tmp_path, monkeypatch, "LOCKED=0\nLOCKAPP=1\n200 0.010 0.012")
+    assert rc == 1
+    assert _bare(line) == ("SCENARIO: FAIL step=stand_reach "
+                           "env: guest session locked (LockApp running)")
+    assert launched == [] and len(scripts) == 1
+    assert "LockApp" in scripts[0] and "SessionId -eq 1" in scripts[0]
+
+
+def test_reach_open_session_proceeds(tmp_path, monkeypatch):
+    sc, scripts, launched, line, rc = _reach_run(
+        tmp_path, monkeypatch, "LOCKED=0\n200 0.010 0.012")
+    assert (_bare(line), rc) == ("SCENARIO: OK steps=2", 0)

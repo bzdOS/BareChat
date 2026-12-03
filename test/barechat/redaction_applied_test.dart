@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -82,7 +83,7 @@ void main() {
   );
 
   test('allowErase on: a peer redaction erases the local copy', () async {
-    await AppState().setBool('allowErase', true);
+    await AppState().setBool(SettingKeys.allowErase, true);
     try {
       final out = mergeIncomingEvents([message], [delRedaction], reactionIds: {});
       expect(out.map((e) => e.id), [target]);
@@ -94,7 +95,7 @@ void main() {
       expect(c.filteredEvents.single.redacted, isTrue);
       expect(c.messageCount, 1);
     } finally {
-      await AppState().setBool('allowErase', false);
+      await AppState().setBool(SettingKeys.allowErase, false);
     }
   });
 

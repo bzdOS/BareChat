@@ -1,0 +1,134 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:barechat/barechat/app/local_data_reset.dart';
+import 'package:barechat/barechat/startup.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
+void main() {
+  testWidgets('a failed step offers Retry and a reset; reset asks first', (tester) async {
+    var retried = 0;
+    var resets = 0;
+    final w = await runStartupSteps(
+      [() async => throw const FileSystemException('cannot open store', '/old/home/barechat.db')],
+      () => retried++,
+      onReset: () async => resets++,
+    );
+    await tester.pumpWidget(w!);
+    await _settle(tester);
+    expect(find.byKey(StartupErrorKeys.title), findsOneWidget);
+    expect(find.textContaining('cannot open store'), findsOneWidget);
+    expect(find.byKey(StartupErrorKeys.retry), findsOneWidget);
+    expect(find.byKey(StartupErrorKeys.reset), findsOneWidget);
+    expect(find.text('Sign out and reset local data'), findsOneWidget);
+
+    // Cancel: nothing is reset.
+    await tester.tap(find.byKey(StartupErrorKeys.reset));
+    await _settle(tester);
+    expect(find.text('Reset local data?'), findsOneWidget);
+    expect(resets, 0);
+    await tester.tap(find.text('Cancel'));
+    await _settle(tester);
+    expect(resets, 0);
+
+    // Confirm: reset runs exactly once.
+    await tester.tap(find.byKey(StartupErrorKeys.reset));
+    await _settle(tester);
+    await tester.tap(find.text('Reset'));
+    await _settle(tester);
+    expect(resets, 1);
+    expect(retried, 0);
+  });
+
+  testWidgets('without a reset callback only Retry is shown', (tester) async {
+    final w = await runStartupSteps([() async => throw StateError('boom')], () {});
+    await tester.pumpWidget(w!);
+    await _settle(tester);
+    expect(find.byKey(StartupErrorKeys.retry), findsOneWidget);
+    expect(find.byKey(StartupErrorKeys.reset), findsNothing);
+  });
+
+  testWidgets('a reset that throws shows its error, not a silent screen', (tester) async {
+    final w = await runStartupSteps(
+      [() async => throw StateError('boom')],
+      () {},
+      onReset: () async => throw const FileSystemException('read-only'),
+    );
+    await tester.pumpWidget(w!);
+    await _settle(tester);
+    await tester.tap(find.byKey(StartupErrorKeys.reset));
+    await _settle(tester);
+    await tester.tap(find.text('Reset'));
+    await _settle(tester);
+    expect(find.textContaining('Could not reset local data'), findsOneWidget);
+  });
+
+  testWidgets('a never-completing step ends in the screen with a readable reason', (tester) async {
+    final never = Completer<void>();
+    final w = await tester.runAsync(
+      () => runStartupSteps(
+        [() => startupStep(() => never.future, timeout: const Duration(milliseconds: 50))],
+        () {},
+        onReset: () async {},
+      ),
+    );
+    await tester.pumpWidget(w!);
+    await _settle(tester);
+    expect(find.byKey(StartupErrorKeys.title), findsOneWidget);
+    expect(find.textContaining('did not finish within'), findsOneWidget);
+    expect(find.byKey(StartupErrorKeys.reset), findsOneWidget);
+    never.complete();
+  });
+
+  test('default start-up deadline is bounded and below the init ceiling', () {
+    expect(startupTimeout, const Duration(seconds: 30));
+    expect(appInitStepTimeout, greaterThan(startupTimeout));
+  });
+
+  group('resetLocalData', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('reset_'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('deletes every account store and the account list, keeps other files', () async {
+      Directory('${dir.path}/barechat.db').createSync();
+      File('${dir.path}/barechat.db/session.json').writeAsStringSync('{}');
+      Directory('${dir.path}/barechat_new_1.db').createSync();
+      File('${dir.path}/barechat_77.db').writeAsStringSync('x');
+      File('${dir.path}/unrelated.txt').writeAsStringSync('keep');
+      SharedPreferences.setMockInitialValues({
+        'accounts': ['@a:x.org\u0001http://x.org\u0001/old/home/barechat.db'],
+        'active_account': 0,
+        'theme_mode': 'dark',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await resetLocalData(docsDir: dir.path, prefs: prefs);
+      expect(Directory('${dir.path}/barechat.db').existsSync(), isFalse);
+      expect(Directory('${dir.path}/barechat_new_1.db').existsSync(), isFalse);
+      expect(File('${dir.path}/barechat_77.db').existsSync(), isFalse);
+      expect(File('${dir.path}/unrelated.txt').existsSync(), isTrue);
+      expect(prefs.getStringList('accounts'), isNull);
+      expect(prefs.getInt('active_account'), isNull);
+      expect(prefs.getString('theme_mode'), 'dark');
+    });
+
+    test('a missing data directory is not an error', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await resetLocalData(docsDir: '${dir.path}/nope', prefs: prefs);
+    });
+  });
+}

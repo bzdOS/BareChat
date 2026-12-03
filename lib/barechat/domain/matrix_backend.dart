@@ -6,6 +6,7 @@
 /// purpose: The contract every chat backend implements (rooms, messages, auth,
 ///   encryption, devices, media) plus the exceptions it throws.
 // END_MATRIX_BACKEND
+import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/models.dart';
 
 /// purpose: A backend that can list a room's members from its local store
@@ -36,6 +37,29 @@ class UiaRequiredException implements Exception {
   const UiaRequiredException();
   @override
   String toString() => 'This requires your password to continue.';
+}
+
+/// A failure the core reported as `{"error": ..., "kind"?: ...}`.
+///
+/// [kind] is the core's own classification and is null when the core did not
+/// classify (or this error never came from the core), in which case callers
+/// fall back to reading [message]. [toString] is exactly what the plain
+/// `Exception(message)` this replaces printed, so nothing that matches on the
+/// text changes.
+class CoreError implements Exception {
+  final String message;
+  final CoreErrorKind? kind;
+  const CoreError(this.message, {this.kind});
+
+  /// From a decoded `{"error": ..., "kind"?: ...}` poll answer. With [action]
+  /// the message reads `$action failed: <error>`, without it just `<error>`.
+  factory CoreError.fromPoll(Map<String, dynamic> data, {String? action}) =>
+      CoreError(
+        action == null ? '${data['error']}' : '$action failed: ${data['error']}',
+        kind: CoreErrorKind.fromWire(data['kind']),
+      );
+  @override
+  String toString() => 'Exception: $message';
 }
 
 /// Thrown by [MatrixBackend.sendMessage] (REQ-CHAT-064/065) when a message
@@ -284,6 +308,11 @@ abstract class MatrixBackend {
   Future<BCRoom?> getRoom(String roomId);
   Future<List<BCUser>> getMembers(String roomId);
 
+  /// REQ-CHAT-045: ask the core (pure, no network) which of [members] the
+  /// message [text] mentions and which `@token`s match nobody. Returns
+  /// `{"user_ids": [String], "unmatched": [String]}`; throws on a core error.
+  Future<Map<String, dynamic>> resolveMentions(String text, List<BCUser> members);
+
   /// REQ-FIND-011 (#1574): search the homeserver's user directory by
   /// display name/user id (`/_matrix/client/v3/user_directory/search`) —
   /// unlike [getMembers], not scoped to any one room and always a real
@@ -330,7 +359,10 @@ abstract class MatrixBackend {
   Future<String> getOwnDisplayName();
   Future<String> getOwnAvatarUrl();
   Future<void> leaveRoom(String roomId);
-  Future<void> joinRoom(String roomId);
+  /// [via] are the server names the homeserver may ask to join a room it
+  /// does not know yet (the `via` of an `m.space.child` event); without them a
+  /// federated join fails with "no known servers".
+  Future<void> joinRoom(String roomId, {List<String> via = const []});
   Future<void> knockRoom(String roomIdOrAlias, {String? reason});
   Future<void> inviteUser(String roomId, String userId);
   Future<void> kickUser(String roomId, String userId, {String? reason});
@@ -342,11 +374,15 @@ abstract class MatrixBackend {
     int limit = 30,
   });
   Future<void> redact(String roomId, String eventId, {String? reason});
+  /// [encrypt] true/false forces the room's end-to-end encryption on/off at
+  /// creation (m.room.encryption in the createRoom initial_state); null
+  /// falls back to the "encrypt new rooms by default" setting.
   Future<String?> createRoom({
     String? name,
     String? topic,
     bool isDm,
     List<String>? inviteUserIds,
+    bool? encrypt,
   });
   Future<String?> createSpace({
     String? name,
@@ -361,6 +397,24 @@ abstract class MatrixBackend {
   });
   Future<void> removeSpaceChild(String spaceId, String childRoomId);
   Future<List<BCSpaceChild>> getSpaceChildren(String spaceId);
+
+  /// The space's hierarchy from the server, children the user has not joined
+  /// included (one page; [from] is the previous page's `nextBatch`).
+  Future<BCHierarchyPage> getSpaceHierarchy(String spaceId, {String? from});
+
+  /// The replies of a thread root from the server (one page).
+  Future<BCThreadPage> getThreadRelations(String roomId, String threadRootId,
+      {String? from});
+
+  /// Tell the server the thread rooted at [threadRootId] is read up to
+  /// [eventId] (a read receipt carrying `thread_id`). Throws on failure.
+  Future<void> markThreadRead(
+      String roomId, String threadRootId, String eventId);
+
+  /// Read receipts of an event within one thread (`main` or a thread root id),
+  /// from the local store.
+  Future<List<BCThreadReceipt>> getThreadReceipts(
+      String roomId, String threadId, String eventId);
   Future<String?> uploadMedia(
     List<int> data,
     String mimeType, {
@@ -582,6 +636,12 @@ abstract class MatrixBackend {
   /// [eventId] — the data source for a "Message Info" sent/read breakdown.
   /// Each entry is `{"user_id": ..., "ts": epoch millis, 0 if unknown}`.
   Future<List<Map<String, dynamic>>> getReceipts(String roomId, String eventId);
+
+  /// local-history: the newest own event any other joined member's read
+  /// receipt is at or after, from the local receipt store and event cache
+  /// (no network). `{"read_up_to_event_id": String?, "read_up_to_ts": int?}`,
+  /// both null when none is known.
+  Future<Map<String, dynamic>> getReadUpTo(String roomId);
 
   /// REQ-CHAT-060: [userId]'s last-known presence from the local
   /// sync-populated store (no network round trip). Null when nothing has

@@ -26,20 +26,33 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL = os.path.join(ROOT, 'scripts/ffi_overrides.tpl.dart')
 
 
+_STR = re.compile(r"'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"")
+
+
+def _braces(line: str):
+    """(opens, closes) of `line` outside string literals and // comments, so a
+    literal like '{"error"' does not unbalance the method's brace count."""
+    code = _STR.sub("''", line)
+    code = code.split('//', 1)[0]
+    return code.count('{'), code.count('}')
+
+
 def method_blocks(src: str):
     """Yield (start_line, text) for each top-level (2-space indent) method
-    body, delimited by brace balance."""
+    body, delimited by brace balance (string literals and comments ignored)."""
     lines = src.splitlines()
     i = 0
     while i < len(lines):
         line = lines[i]
         if re.match(r'^  \S', line) and '{' in line:
-            depth = line.count('{') - line.count('}')
+            o, c = _braces(line)
+            depth = o - c
             block = [line]
             j = i + 1
             while depth > 0 and j < len(lines):
                 block.append(lines[j])
-                depth += lines[j].count('{') - lines[j].count('}')
+                o, c = _braces(lines[j])
+                depth += o - c
                 j += 1
             yield i + 1, '\n'.join(block)
             i = j
@@ -47,10 +60,7 @@ def method_blocks(src: str):
             i += 1
 
 
-def main() -> int:
-    with open(TPL) as f:
-        src = f.read()
-
+def scan(src: str):
     errors = []
     for lineno, block in method_blocks(src):
         borrowed = set(re.findall(r'_fromUtf8\((\w+)\)', block))
@@ -61,7 +71,13 @@ def main() -> int:
                 f'line {lineno}: malloc.free() on Rust-owned pointer(s) '
                 f'{sorted(double_freed)} — already freed by _fromUtf8()'
             )
+    return errors
 
+
+def main() -> int:
+    with open(TPL) as f:
+        src = f.read()
+    errors = scan(src)
     if errors:
         print(f'DRIFT: possible double-free in {os.path.relpath(TPL, ROOT)}:')
         for e in errors:
