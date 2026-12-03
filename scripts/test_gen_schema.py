@@ -218,6 +218,23 @@ class GenSchemaTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.headless('<scenario id="login"><step id="a" action="expect-present" semantics-id="login.nope" platforms="headless"/></scenario>')
 
+    def test_headless_driver_only_actions(self):
+        absent = '<step id="a" action="expect-absent" semantics-id="login.homeserver" platforms="headless"/>'
+        emit = '<step id="b" action="backend-emit" value="hi" platforms="headless"/>'
+        # run by the generic widget test only: accepted for its scenarios, no Dart file written
+        for scn in ("receive-message", "restart"):
+            self.assertEqual(self.headless('<scenario id="%s">%s%s</scenario>' % (scn, absent, emit)), {})
+        # the generated per-scenario Dart tests cannot run them, so they stay refused there
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="login">' + absent + '</scenario>')
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="login">' + emit + '</scenario>')
+        # an unknown semantics id and a missing emit value are errors
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="restart"><step id="a" action="expect-absent" semantics-id="login.nope" platforms="headless"/></scenario>')
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="receive-message"><step id="a" action="backend-emit" platforms="headless"/></scenario>')
+
     def test_logout_scenario_confirms_and_expects_login(self):
         text = open(os.path.join(ROOT, "test", "barechat", "generated", "logout_scenario_g_test.dart"), encoding="utf-8").read()
         self.assertIn("tester.tap(DialogFinders.confirm)", text)

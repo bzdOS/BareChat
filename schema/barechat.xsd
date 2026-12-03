@@ -64,6 +64,8 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="tap"/>
       <xs:enumeration value="expect-text"/>
       <xs:enumeration value="expect-present"/>
+      <xs:enumeration value="expect-absent"/>
+      <xs:enumeration value="backend-emit"/>
     </xs:restriction>
   </xs:simpleType>
 

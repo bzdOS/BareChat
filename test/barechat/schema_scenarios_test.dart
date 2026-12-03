@@ -24,6 +24,7 @@ import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -83,7 +84,7 @@ Map<String, String> loadEnglish() {
 /// What a scenario needs around the widgets: its first screen and how long a
 /// tap is waited for. Registered by scenario id; an unknown id fails the test.
 class Fixture {
-  Fixture(this.pump, this.afterTap, {this.finish, this.verify});
+  Fixture(this.pump, this.afterTap, {this.finish, this.verify, this.emit});
   final Future<void> Function(WidgetTester) pump;
   final Future<void> Function(WidgetTester) afterTap;
 
@@ -94,9 +95,29 @@ class Fixture {
   /// Runs after the last step passed: checks what the stub backend saw (a bubble
   /// alone also shows for a send the backend refused).
   final void Function()? verify;
+
+  /// Makes the scripted backend deliver one message from the other side with
+  /// its next sync answer (the backend-emit step); null when the scenario's
+  /// backend cannot, which fails such a step.
+  final void Function(String body)? emit;
 }
 
 class _ChatBackend implements MatrixBackend {
+  _ChatBackend({this.signedIn = false});
+
+  /// A saved session: the backend reports a signed-in user and serves its room
+  /// in every sync answer, as the app finds it after a restart.
+  final bool signedIn;
+
+  /// Bodies the other side sent; the next [syncPoll] hands them over once.
+  final List<String> _incoming = [];
+  int _incomingSeq = 0;
+
+  void emit(String body) => _incoming.add(body);
+
+  @override
+  bool get isLoggedIn => signedIn;
+
   /// Bodies of the messages the app sent; they come back from [getMessages].
   final List<String> sent = [];
 
@@ -115,7 +136,37 @@ class _ChatBackend implements MatrixBackend {
   @override
   Future<void> setTyping(String roomId, bool typing) async {}
   @override
-  Future<BCSyncResult?> syncPoll() async => BCSyncResult('b', rooms: const []);
+  Future<BCSyncResult?> syncPoll() async {
+    final bodies = List<String>.of(_incoming);
+    _incoming.clear();
+    if (!signedIn && bodies.isEmpty) return BCSyncResult('b', rooms: const []);
+    return BCSyncResult(
+      'b${++_incomingSeq}',
+      rooms: [
+        BCRoom(
+          '!r:localhost',
+          name: 'Room',
+          membership: BCMembership.join,
+          memberCount: 3,
+          isEncrypted: true,
+          latestEventTime: 1700000200000,
+          newEvents: [
+            for (final b in bodies)
+              BCEvent(
+                '\$in${++_incomingSeq}',
+                senderId: '@zara:localhost',
+                senderName: 'Zara',
+                body: b,
+                messageType: 'm.text',
+                eventType: 'm.room.message',
+                originServerTs: 1700000200000 + _incomingSeq,
+                status: BCEventStatus.sent,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
   @override
   Future<BCMessagesResult> getMessages(
     String roomId, {
@@ -193,7 +244,7 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
-Fixture _chatListToRoomFixture({List<String>? expectSent}) {
+Fixture _chatListToRoomFixture({List<String>? expectSent, bool canEmit = false}) {
   final backend = _ChatBackend();
   return Fixture((tester) async {
     _bigView(tester, const Size(800, 1600));
@@ -226,7 +277,23 @@ Fixture _chatListToRoomFixture({List<String>? expectSent}) {
     }
   }, finish: () => BareChatBackend().stopSync(), verify: () {
     if (expectSent != null) expect(backend.sent, expectSent);
-  });
+  }, emit: canEmit ? backend.emit : null);
+}
+
+// The app's own route table with a saved session: `/` redirects by the
+// backend's login state, so a signed-in backend lands on the chat list.
+Fixture _restartFixture() {
+  final backend = _ChatBackend(signedIn: true);
+  return Fixture((tester) async {
+    _bigView(tester, const Size(800, 1600));
+    BareChatBackend.injectTestBackend(backend);
+    await BareChatBackend().startSync();
+    await _pumpRouter(tester, GoRouter(routes: AppRoutes.routes));
+  }, (tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }, finish: () => BareChatBackend().stopSync());
 }
 
 final Map<String, Fixture> fixtures = {
@@ -278,6 +345,10 @@ final Map<String, Fixture> fixtures = {
   'open-room': _chatListToRoomFixture(),
   // the same screens; a text typed into the composer and sent shows up as a bubble
   'send-message': _chatListToRoomFixture(expectSent: ['hello headless']),
+  // the open room gets a message from the other side with the next sync answer
+  'receive-message': _chatListToRoomFixture(canEmit: true),
+  // a saved session: the real route table opens the chat list, not the login
+  'restart': _restartFixture(),
 };
 
 Finder _find(Step s, String sid) {
@@ -308,8 +379,9 @@ Future<void> runStep(
   WidgetTester tester,
   Step s,
   Map<String, String> english,
-  Future<void> Function(WidgetTester) afterTap,
-) async {
+  Future<void> Function(WidgetTester) afterTap, {
+  void Function(String body)? emit,
+}) async {
   try {
     if (!s.wired) throw TestFailure('no widget carries the semantics id (wired=no)');
     final sid = s.sid;
@@ -322,6 +394,24 @@ Future<void> runStep(
         await afterTap(tester);
       case 'expect-present':
         expect(_find(s, sid!), findsOneWidget);
+      case 'expect-absent':
+        // with a text (value or l10n-key) the widget may exist but must not show it
+        if (s.value == null && s.l10nKey == null) {
+          expect(_find(s, sid!), findsNothing);
+        } else {
+          final text = find.text(_text(s, english));
+          expect(
+            sid == null ? text : find.descendant(of: _find(s, sid), matching: text),
+            findsNothing,
+          );
+        }
+      case 'backend-emit':
+        final send = emit;
+        if (send == null) {
+          throw TestFailure('this scenario\'s backend cannot emit a message');
+        }
+        send(_text(s, english));
+        await afterTap(tester);
       case 'expect-text':
         final text = find.text(_text(s, english));
         expect(
@@ -400,7 +490,7 @@ void main() {
       try {
         await fixture.pump(tester);
         for (final s in loadSteps(f.readAsStringSync())) {
-          await runStep(tester, s, english, fixture.afterTap);
+          await runStep(tester, s, english, fixture.afterTap, emit: fixture.emit);
         }
         fixture.verify?.call();
       } finally {
