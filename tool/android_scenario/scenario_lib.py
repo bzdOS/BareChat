@@ -92,6 +92,41 @@ def use_existing(suffixes, accounts_file):
     return ok, failed
 
 
+# purpose: One request from the host to the homeserver before the peer setup. A stand that does
+#   not answer (refused, timeout) or answers an error is an environment fault and gets its own
+#   step row "env: ...", so an outage never reads as a failed peer setup. Never retried.
+# input: base: homeserver base URL; timeout: seconds; opener(url, timeout) -> http status
+#   (default: urllib with proxies off, an HTTP error answers its code).
+# output: (ok, note): ok only for http 200; note "http 200 0.12s" or
+#   "env: stand unreachable (http 000 ConnectionRefusedError) <url>" / "env: stand answered http N".
+def stand_reach(base, timeout=20, opener=None, clock=time.monotonic):
+    url = (base or "").rstrip("/") + "/_matrix/client/versions"
+    if not base:
+        return False, "env: STAND_HOMESERVER is empty"
+    if opener is None:
+        opener = _open_status
+    t0 = clock()
+    try:
+        code = int(opener(url, timeout))
+    except Exception as e:
+        return False, "env: stand unreachable (http 000 %s) %s" % (type(e).__name__, url)
+    took = clock() - t0
+    if code != 200:
+        return False, "env: stand answered http %d in %.2fs %s" % (code, took, url)
+    return True, "http 200 %.2fs" % took
+
+
+def _open_status(url, timeout):
+    import urllib.error
+    import urllib.request
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with op.open(url, timeout=timeout) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
 # purpose: Is an optional step switched on (env name set to 1)? Off by default.
 def optional_on(env, name):
     return env.get(name, "") == "1"

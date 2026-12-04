@@ -361,3 +361,35 @@ class MenuWait(unittest.TestCase):
         self.assertIsInstance(res, dict)
         self.assertIn("uiautomator dump failed", res["failed"])
         self.assertIn("could not get idle state", res["failed"])
+
+
+class ComposerWait(unittest.TestCase):
+    """Run 7e11a785: one failed dump right before typing crashed the delete step with an
+    IndexError. The composer lookup must wait for a fresh dump and name a lasting dump error."""
+
+    class Dev(MenuWait.Dev):
+        def __init__(self, bad_first, always_bad=False):
+            MenuWait.Dev.__init__(self, bad_first, always_bad)
+            self.stages = [[["EDIT"]]]
+
+        def nodes(self):
+            ns = MenuWait.Dev.nodes(self)
+            return lib.parse_dump('<hierarchy><node class="android.widget.EditText" text="" '
+                                  'content-desc="" bounds="[0,900][400,990]"/></hierarchy>') if ns else ns
+
+    def test_field_found_after_failed_dump(self):
+        dev = self.Dev(bad_first=2)
+        sc, r = MenuWait.runner(self, dev)
+        with MenuWait.patched(self, sc):
+            field = r.composer(dev.nodes())
+        self.assertEqual(field["cls"], "EditText")
+        self.assertEqual(dev.calls, 3)
+
+    def test_lasting_dump_failure_names_error_not_index(self):
+        dev = self.Dev(bad_first=0, always_bad=True)
+        sc, r = MenuWait.runner(self, dev)
+        with MenuWait.patched(self, sc):
+            with self.assertRaises(RuntimeError) as cm:
+                r.composer(dev.nodes())
+        self.assertIn("uiautomator dump failed", str(cm.exception))
+        self.assertIn("could not get idle state", str(cm.exception))

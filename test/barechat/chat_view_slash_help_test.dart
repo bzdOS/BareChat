@@ -285,7 +285,15 @@ void main() {
       ).clearSnackBars();
       await pumpSettledAndDrain(tester);
 
-      await sendComposerText(tester, '/h');
+      // No longer an alias, /h goes out as a plain message; with no server
+      // its send indicator keeps animating, so pumpAndSettle would never
+      // settle. Two seconds of frames is far past the sheet's entrance.
+      await tester.enterText(find.byType(TextField).first, '/h');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.send));
+      for (var i = 0; i < 10; i++) {
+        await pumpAndDrain(tester, const Duration(milliseconds: 200));
+      }
       expect(
         find.text('Slash Commands'),
         findsNothing,
