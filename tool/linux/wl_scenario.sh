@@ -317,9 +317,10 @@ click_at() {
   sleep 0.15
   swaymsg -s "$sock" seat seat0 cursor release button1 >/dev/null
 }
-# the composer's hint; the chat list has no such word. It is faint and OCR often misses it, so a step
-# that waits for a unique message text (it carries the run id) must not also require it.
-chat_re='сообщение'
+# the open chat: the composer's hint or the header's member count («2 участника»); the chat list has
+# neither word. The hint is faint and OCR often misses it (04.12 b_to_a went red on a frame that showed
+# B's message in the open chat), the header count is dark text every OCR pass reads.
+chat_re='сообщение|участник'
 frame_size() { identify -format '%w %h' "$1"; }
 
 # purpose: Start the app in the profile with an unlocked, empty-password keyring on its own session
