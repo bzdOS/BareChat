@@ -34,7 +34,10 @@
 #   - with --clean only: deletes build\\ and .dart_tool\\flutter_build under --guest-dir
 #   - runs tool/windows/build.ps1 -AllowUpToDate, then tool/windows/package.ps1
 #     (zip written into --guest-dir)
-#   - prints one `stage <name> started_at=<utc> seconds=<n>` line per stage
+#   - prints one `stage <name> started_at=<utc> seconds=<n>` line per stage,
+#     and the `step <name> started_at=<utc> seconds=<n>` lines build.ps1
+#     printed for the sub-steps of the build stage (plus flutter's own
+#     `flutter phase: Building Windows application... NNs` line)
 # usedBy: [operators, build runners]
 # END_GUEST_BUILD_MODULE
 """Build a Release bundle of one revision in the guest and verify it.
@@ -321,6 +324,29 @@ def stage_line(name, started_at, seconds):
             f"{started_at.strftime('%Y-%m-%dT%H:%M:%SZ')} seconds={seconds:.1f}")
 
 
+# CONTRACT: guest output of build.ps1 (text) -> the sub-step lines to journal
+#   `step <snake_name> started_at=<UTC Z> seconds=<d.d>` lines are returned as
+#   they are; flutter's `flutter phase: Building Windows application... 83.2s`
+#   line comes back without the guest clock prefix. Anything else is dropped.
+STEP_LINE_RE = re.compile(
+    r"^step [a-z][a-z0-9_]* started_at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ "
+    r"seconds=\d+\.\d$")
+PHASE_LINE_RE = re.compile(r"flutter phase: (Building Windows application\.\.\.\s+[\d.,]+\s*m?s)")
+
+
+def parse_step_lines(text):
+    out = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if STEP_LINE_RE.match(line):
+            out.append(line)
+            continue
+        m = PHASE_LINE_RE.search(line)
+        if m:
+            out.append("flutter phase: " + m.group(1))
+    return out
+
+
 def timed(name, fn):
     started = datetime.now(timezone.utc)
     t0 = time.monotonic()
@@ -499,6 +525,8 @@ def run_build(a, info=None):
         rc, text = 0, ""
     else:
         rc, text = timed("build", build)
+        for line in parse_step_lines(text):
+            print(line, flush=True)
     if rc != 0:
         tail = " | ".join(text.strip().splitlines()[-3:])
         raise G.GuestError(f"build.ps1 exit {rc}: {tail[-300:]}")

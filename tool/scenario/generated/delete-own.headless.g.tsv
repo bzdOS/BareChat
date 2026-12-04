@@ -1,0 +1,13 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+enter-message	enter-text	chat.chat-composer-field	-	-	-	delete me	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+backend-confirms	wait-sync	-	-	-	-	-	-	yes
+expect-sent-message	expect-text	chat.message-bubble	-	-	-	delete me	-	yes
+long-press-own-bubble	long-press	chat.message-bubble	-	-	-	delete me	-	yes
+choose-delete	tap	chat.chat-menu-delete	-	-	-	-	key	yes
+confirm-delete	tap	chat.chat-delete-confirm	-	-	-	-	key	yes
+expect-backend-got-redact	expect-backend-call	-	-	-	-	redact:$sent1	-	yes
+expect-text-gone	expect-absent	chat.message-bubble	-	-	-	delete me	-	yes
+expect-removed-label	expect-text	chat.message-bubble	-	chatViewMessageRemovedLabel	-	-	-	yes

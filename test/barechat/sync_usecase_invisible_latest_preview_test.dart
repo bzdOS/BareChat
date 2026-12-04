@@ -73,21 +73,24 @@ void main() {
       body: 'hello from anna',
       originServerTs: 1000);
 
-  test('latest redaction then reaction: preview is the visible message', () async {
+  testWidgets('latest redaction then reaction: preview is the visible message', (tester) async {
     final backend = _Backend(
       [BCSyncResult('b1', rooms: [_room(redaction)])],
       [redaction, reaction, message],
     );
     final useCase = SyncUseCase(backend);
     useCase.start();
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 1500));
     final r = useCase.store.byId('!dacha:localhost')!;
     expect(r.latestEvent?.id, '\$msg');
     expect(r.latestEvent?.body, 'hello from anna');
     useCase.stop();
+    // stop() does not cancel a poll already in flight: it reschedules a 1 s
+    // timer that then sees the loop stopped. Let that run out.
+    await tester.pump(const Duration(milliseconds: 1100));
   });
 
-  test('nothing visible in the last events: fetched once, not per batch', () async {
+  testWidgets('nothing visible in the last events: fetched once, not per batch', (tester) async {
     final backend = _Backend(
       [
         for (var i = 0; i < 4; i++) BCSyncResult('b$i', rooms: [_room(redaction)]),
@@ -96,8 +99,11 @@ void main() {
     );
     final useCase = SyncUseCase(backend);
     useCase.start();
-    await Future.delayed(const Duration(milliseconds: 4500));
+    await tester.pump(const Duration(milliseconds: 4500));
     expect(backend.getMessagesCalls, 1);
     useCase.stop();
+    // stop() does not cancel a poll already in flight: it reschedules a 1 s
+    // timer that then sees the loop stopped. Let that run out.
+    await tester.pump(const Duration(milliseconds: 1100));
   });
 }

@@ -50,8 +50,8 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('returning to the foreground restarts sync now, not after the backoff',
-      () async {
+  testWidgets('returning to the foreground restarts sync now, not after the backoff',
+      (tester) async {
     final backend = _FlakyBackend();
     final useCase = SyncUseCase(backend);
     var syncs = 0;
@@ -59,7 +59,7 @@ void main() {
 
     useCase.start();
     // First poll fires after 1 s and fails; the next one is then 3 s away.
-    await Future.delayed(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1300));
     expect(backend.polls, 1, reason: 'precondition: one failed poll so far');
     expect(syncs, 0);
     expect(backend.syncStarts, 1);
@@ -67,7 +67,7 @@ void main() {
     backend.down = false; // the network is fine when the app comes back
     await _lifecycle(AppLifecycleState.paused);
     await _lifecycle(AppLifecycleState.resumed);
-    await Future.delayed(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(backend.syncStarts, 2,
         reason: 'the native loop must be restarted on resume');
@@ -76,14 +76,14 @@ void main() {
     useCase.stop();
   });
 
-  test('a stopped sync does not react to resume', () async {
+  testWidgets('a stopped sync does not react to resume', (tester) async {
     final backend = _FlakyBackend();
     final useCase = SyncUseCase(backend);
     useCase.start();
     useCase.stop();
     await _lifecycle(AppLifecycleState.paused);
     await _lifecycle(AppLifecycleState.resumed);
-    await Future.delayed(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(backend.syncStarts, 1);
   });
 }

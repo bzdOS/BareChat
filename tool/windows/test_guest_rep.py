@@ -57,9 +57,31 @@ def test_host_fails_on_the_marker():
     assert R.judge("session=1\nEND\n")[0]
 
 
-def test_launch_host_reader_calls_the_check():
-    src = open(os.path.join(os.path.dirname(__file__), "guest_launch.py")).read()
-    assert "G.check_no_drops(report)" in src
+def test_launch_host_reader_fails_on_a_dropped_line(monkeypatch, capsys):
+    reports = {"clean": "session=1\nalive=1\nEND\n",
+               "dropped": "session=1\nREP-DROPPED n=2\nalive=1\nEND\n"}
+
+    def run(which):
+        clock = [1000.0]
+        monkeypatch.setattr(L.time, "time", lambda: clock[0])
+        monkeypatch.setattr(L.time, "sleep",
+                            lambda s: clock.__setitem__(0, clock[0] + s))
+        monkeypatch.setattr(G, "guest_ps", lambda script, timeout=1800: (0, "SUCCESS\n"))
+        monkeypatch.setattr(G, "guest_read", lambda path: reports[which].encode())
+        monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+        monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+        monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+        monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                            "C:\\a\\x.exe", "--frame", "/dev/null",
+                            "--run-as", "D\\u"])
+        with pytest.raises(SystemExit) as e:
+            L.main()
+        return e.value.code, capsys.readouterr().out
+
+    code, out = run("dropped")
+    assert code == 1 and "session-1 report lost 2 line(s)" in out
+    code, out = run("clean")
+    assert "report lost" not in out
 
 
 @pytest.mark.skipif(shutil.which("pwsh") is None, reason="no local pwsh")

@@ -671,6 +671,9 @@ void main() {
       final firstEvent = useCase.onSync.first;
       useCase.start();
       await firstEvent.timeout(const Duration(seconds: 3));
+      // REQ-PUSH-031: notifications run after the emit, in a chain; stop()
+      // bumps the loop generation and would abort the chain, so wait first.
+      await useCase.notificationsIdleForTest;
       useCase.stop();
 
       expect(
@@ -732,6 +735,9 @@ void main() {
       final firstEvent = useCase.onSync.first;
       useCase.start();
       await firstEvent.timeout(const Duration(seconds: 3));
+      // REQ-PUSH-031: notifications run after the emit, in a chain; stop()
+      // bumps the loop generation and would abort the chain, so wait first.
+      await useCase.notificationsIdleForTest;
       useCase.stop();
 
       expect(

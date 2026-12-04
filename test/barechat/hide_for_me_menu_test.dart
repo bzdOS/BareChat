@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 class _Backend implements MatrixBackend {
   @override
@@ -104,10 +105,7 @@ void main() {
     // height (known, unrelated), hence takeException.
     final semantics = tester.ensureSemantics();
     final node = tester.getSemantics(find.text('msg 0'));
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.longPress,
-    );
+    semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.longPress);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.takeException();

@@ -133,35 +133,42 @@ void main() {
   });
 
   group('controller over the live sync path', () {
-    Future<ChatController> run(List<BCSyncResult> ticks) async {
+    Future<ChatController> run(
+      WidgetTester tester,
+      List<BCSyncResult> ticks,
+    ) async {
       final c = ChatController(_id, BareChatBackend());
-      addTearDown(c.dispose);
       backend.pollResults = ticks;
       await BareChatBackend().startSync();
       for (var i = 0; i < 100 && backend.polled < ticks.length; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
       }
       expect(backend.polled, ticks.length, reason: 'all ticks were consumed');
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      // The pending sync timer must be gone before the test body returns.
+      BareChatBackend().stopSync();
       return c;
     }
 
-    test('(a) seen encrypted, then a tick says false: stays encrypted',
-        () async {
-      final c = await run([_tick(encrypted: true), _tick(encrypted: false)]);
+    testWidgets('(a) seen encrypted, then a tick says false: stays encrypted',
+        (tester) async {
+      final c = await run(tester, [_tick(encrypted: true), _tick(encrypted: false)]);
       expect(c.isEncrypted, isTrue);
       expect(c.isConfirmedUnencrypted, isFalse);
+      c.dispose();
     });
 
-    test('(b) restart with an incomplete cache: no field, no claim', () async {
-      final c = await run([_tick(), _tick()]);
+    testWidgets('(b) restart with an incomplete cache: no field, no claim', (tester) async {
+      final c = await run(tester, [_tick(), _tick()]);
       expect(c.encryptionKnown, isFalse);
       expect(c.isConfirmedUnencrypted, isFalse);
+      c.dispose();
     });
 
-    test('(c) genuinely unencrypted room: confirmed unencrypted', () async {
-      final c = await run([_tick(encrypted: false), _tick(encrypted: false)]);
+    testWidgets('(c) genuinely unencrypted room: confirmed unencrypted', (tester) async {
+      final c = await run(tester, [_tick(encrypted: false), _tick(encrypted: false)]);
       expect(c.isConfirmedUnencrypted, isTrue);
+      c.dispose();
     });
   });
 

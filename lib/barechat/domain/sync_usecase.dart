@@ -19,6 +19,7 @@ import 'package:barechat/barechat/domain/notification_decision.dart';
 import 'package:barechat/barechat/domain/notification_strings.dart';
 import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:barechat/barechat/domain/startup_progress.dart';
+import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -144,6 +145,9 @@ class SyncUseCase {
   final RoomStore store = RoomStore();
   Timer? _pollTimer;
   bool _started = false;
+  // Bumped by [stop] (and so by [start]): a poll already in flight when it
+  // changes belongs to a dead loop and must not reschedule itself.
+  int _loopGen = 0;
   int _consecutiveErrors = 0;
   _ResumeObserver? _resumeObserver;
 
@@ -183,7 +187,8 @@ class SyncUseCase {
     final Object b = _backend;
     // The core's sync state is authoritative; the per-handle flag stays as
     // the fallback for a backend that only has that.
-    final ended = (b is SessionEndedSource && b.sessionEnded) ||
+    final ended = (b is SyncStateSource && b.readSyncState().sessionEnded) ||
+        (b is SessionEndedSource && b.sessionEnded) ||
         (b is StartupProgressSource &&
             b.readStartupProgress().syncState == 'session_ended');
     if (!ended) return false;
@@ -234,17 +239,30 @@ class SyncUseCase {
        _accountKey = accountKey {
     // Only a server sync response carries a non-empty nextBatch. Local
     // re-emissions (store seed, optimistic edits) use '' and must not count.
+    // Only [hasSynced] of a backend that cannot report the core's sync state
+    // reads this; the others use [_readCoreSynced].
     _syncController.stream.listen((r) {
       if (r.nextBatch.isNotEmpty) _hasSynced = true;
     });
   }
 
   bool _hasSynced = false;
+  bool _coreSynced = false;
 
-  /// True once this session has received at least one server sync response
-  /// (non-empty nextBatch); local-store seeds and other local re-emissions do
-  /// not count. Lets a screen opened after the first sync agree with the room list.
-  bool get hasSynced => _hasSynced;
+  /// Reads the core's sync state (a pure read) and latches whether the core
+  /// has seen a successful sync answer. Called after each poll.
+  void _readCoreSynced() {
+    final Object b = _backend;
+    if (b is! SyncStateSource) return;
+    if (b.readSyncState().hasSynced) _coreSynced = true;
+  }
+
+  /// True once the core has reported a successful sync answer in this
+  /// session; for a backend that cannot report it, once a server sync
+  /// response (non-empty nextBatch) has arrived. Local-store seeds and other
+  /// local re-emissions do not count. Lets a screen opened after the first
+  /// sync agree with the room list.
+  bool get hasSynced => _backend is SyncStateSource ? _coreSynced : _hasSynced;
 
   /// REQ-PLAT-034 regression coverage: exposes the callback
   /// [initNotifications] would hand to `.initialize()`, without needing to
@@ -376,9 +394,50 @@ class SyncUseCase {
     }
   }
 
+  /// purpose: Tail of the serial notification chain (REQ-PUSH-031); each
+  /// batch of candidates runs after the previous one finished.
+  Future<void> _notifyChain = Future.value();
+
+  /// Test-only: completes when all queued notification work has finished.
+  @visibleForTesting
+  Future<void> get notificationsIdleForTest => _notifyChain;
+
+  /// purpose: REQ-PUSH-031 - after the sync result is on screen, run the
+  /// push-rule check and show the notification for each candidate, then
+  /// The known-latest-event cache is persisted by [_poll], not here.
+  /// input: candidates: (room, event) pairs that passed the synchronous
+  /// suppress checks; gen: the poll-loop generation they belong to.
+  /// output: a future that never throws; failures are logged.
+  /// sideEffects: network (push rules, avatar fetch), posts notifications.
+  Future<void> _runNotifications(
+    List<(BCRoom, BCEvent)> candidates,
+    int gen,
+  ) async {
+    try {
+      for (final (room, ev) in candidates) {
+        try {
+          if (gen != _loopGen) break;
+          final notify = await shouldNotifyRoomEvent(
+            _backend,
+            room.id,
+            eventId: ev.id,
+            highlight: ev.highlight,
+            isDirect: room.isDirectChat,
+          );
+          if (!notify || gen != _loopGen) continue;
+          await _showRoomNotification(room, ev);
+        } catch (e) {
+          debugPrint('notification failed for ${room.id}: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('notification batch failed: $e');
+    }
+  }
+
   /// purpose: Persist [_knownLatestEvents] (REQ-PUSH-016) so the "already
   /// notified" cache survives a full app restart — awaited from [_poll]
-  /// every time a room's entry changes, so the record is safely on disk
+  /// after the emit whenever a room's entry changed, so the record is on disk
   /// before the poll reports itself complete (rather than racing a
   /// fire-and-forget write against the app being killed moments later).
   /// Best-effort: a failed write just means the next restart might re-show
@@ -620,6 +679,30 @@ class SyncUseCase {
   @visibleForTesting
   int previewRetryMillis = _previewRetryMillis;
 
+  /// purpose: Visible preview candidates for [roomId] from the local event
+  /// cache only (REQ-CHAT-079).
+  /// input: roomId: String.
+  /// output: visible events, newest first; empty when the cache is unknown
+  /// (null), empty, holds only invisible events, or the read threw.
+  /// sideEffects: reads the local event cache; no network call.
+  Future<Iterable<BCEvent>> _cachedVisibleEvents(String roomId) async {
+    try {
+      final cached = await roomMessagesCached(_backend, roomId, limit: 30);
+      if (cached == null) return const [];
+      return cached.events.where((e) => !e.isInvisibleForPreview).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// purpose: Give every joined room that lacks a preview one from its
+  /// newest visible event: local cache first, network page only as fallback
+  /// (REQ-CHAT-079); bounded by [kRoomWorkConcurrency], retries as in
+  /// [_previewFetched].
+  /// input: none (reads [store]).
+  /// output: `Future<void>` - completes when every pending room was tried.
+  /// sideEffects: reads the event cache, network getMessages fallback,
+  /// updates [store] previews and emits on the sync stream.
   Future<void> _hydrateMissingPreviewsOnce() async {
     final pending = <BCRoom>[];
     for (final room in store.rooms.toList()) {
@@ -662,10 +745,15 @@ class SyncUseCase {
       while (next < pending.length) {
         final room = pending[next++];
         try {
-          final res = await _backend.getMessages(room.id, limit: 20);
+          // REQ-CHAT-079: the local event cache first; the network page is
+          // only the fallback for an unknown, empty or all-invisible cache.
           // Newest first, the convention of ChatController.lastEventId. A
           // reaction or its redaction is not a message to preview.
-          final visible = res.events.where((e) => !e.isInvisibleForPreview);
+          var visible = await _cachedVisibleEvents(room.id);
+          if (visible.isEmpty) {
+            final res = await _backend.getMessages(room.id, limit: 20);
+            visible = res.events.where((e) => !e.isInvisibleForPreview);
+          }
           if (visible.isEmpty) continue;
           _previewFetched[room.id] = (
             time: room.latestEventTime,
@@ -710,10 +798,19 @@ class SyncUseCase {
     return const Duration(seconds: 20);
   }
 
+  /// purpose: One sync tick: poll the core, merge the batch into [store],
+  /// emit, then run notification and redaction work after the emit
+  /// (REQ-CHAT-079); reschedule the next tick.
+  /// input: none.
+  /// output: `Future<void>` - completes when the tick is done.
+  /// sideEffects: network poll, auto-accept joins, store merge, sync stream
+  /// emit, notifications, persisted known-latest map, schedules a timer.
   Future<void> _poll() async {
     if (!_started) return;
+    final gen = _loopGen;
     try {
       final result = await _backend.syncPoll();
+      _readCoreSynced();
       _consecutiveErrors = 0;
       // result is null when the Rust side has no new batch ready yet (a
       // non-blocking "nothing since your last poll" marker, not an error) —
@@ -727,13 +824,18 @@ class SyncUseCase {
         } else if (result.rooms.isEmpty) {
           _loginBacklogOpen = false;
         }
+        final notifyCandidates = <(BCRoom, BCEvent)>[];
+        // REQ-CHAT-079: redaction notification work (it posts a platform
+        // notification) is collected here and runs after the emit.
+        final redactions = <(BCRoom, String)>[];
+        var knownChanged = false;
         if (result.rooms.isNotEmpty) {
           for (final room in result.rooms) {
             _emitCallSignals(room);
             _autoSaveMedia(room);
             for (final rev in room.newEvents) {
               final rid = rev.isRedaction ? rev.redactsId : null;
-              if (rid != null) await handleRedaction(room, rid);
+              if (rid != null) redactions.add((room, rid));
             }
             final latestId = room.latestEvent?.id;
             if (latestId != null && latestId != _knownLatestEvents[room.id]) {
@@ -752,26 +854,19 @@ class SyncUseCase {
                   backlogOpen &&
                   !_knownLatestEvents.containsKey(room.id) &&
                   store.byId(room.id) == null;
+              // REQ-PUSH-031: only the synchronous checks run here; the push
+              // rule lookup and the avatar fetch run after the emit below.
               final suppressed =
                   initialSync ||
                   backlogRoom ||
                   (_isAppActive && app.activeRoomId == room.id) ||
                   ev?.senderId == _backend.userId ||
-                  !await shouldNotifyRoomEvent(
-                    _backend,
-                    room.id,
-                    eventId: ev?.id,
-                    highlight: ev?.highlight ?? false,
-                    isDirect: room.isDirectChat,
-                  ) ||
                   isEventTypeMuted(ev) ||
                   isRoomKindMuted(room) ||
                   (app.boolOf(SettingKeys.notifyFirstUnreadOnly) && previouslyUnread);
-              if (!suppressed) {
-                await _showRoomNotification(room, ev);
-              }
+              if (!suppressed && ev != null) notifyCandidates.add((room, ev));
               _knownLatestEvents[room.id] = latestId;
-              await _persistKnownLatestEvents();
+              knownChanged = true;
             }
           }
           // REQ-ROOM-032 (#2892): auto-join invites *before* merging, so a
@@ -779,6 +874,7 @@ class SyncUseCase {
           // whatever membership the join call actually achieved (an invite
           // that fails to auto-join just merges in as a normal, still-
           // pending invite — no different from the setting being off).
+          // REQ-CHAT-079: the joins of one batch run concurrently.
           await _autoAcceptInvites(result.rooms);
           // Merge incremental updates into the full list.
           store.merge(result.rooms);
@@ -791,6 +887,32 @@ class SyncUseCase {
         // Emit on every successful poll (not just when rooms changed) so
         // "Sending disabled · offline" clears even on empty long-poll responses.
         _syncController.add(BCSyncResult(result.nextBatch, rooms: store.rooms));
+        // The delta was delivered by the emission above; later emissions must
+        // not carry it again.
+        store.consumeDeltas();
+        // REQ-CHAT-079: handleRedaction only edits the pending-notification
+        // list and re-posts the notification; the merge does not read its
+        // result, so it runs after the emit, chained in arrival order and
+        // ahead of this batch's notifications, as before.
+        if (redactions.isNotEmpty) {
+          _notifyChain = _notifyChain.then((_) async {
+            for (final (room, rid) in redactions) {
+              try {
+                await handleRedaction(room, rid);
+              } catch (_) {}
+            }
+          });
+        }
+        // REQ-PUSH-031: notification work starts only after the screen has
+        // its data, serialized so batches notify in arrival order.
+        if (knownChanged) {
+          _notifyChain = _notifyChain.then(
+            (_) => _runNotifications(notifyCandidates, gen),
+          );
+          // REQ-PUSH-016: a local write, awaited after the emit so the
+          // record is on disk before this poll completes.
+          await _persistKnownLatestEvents();
+        }
         if (result.rooms.isNotEmpty) {
           unawaited(_resolveLatestSenderNames());
         }
@@ -803,6 +925,7 @@ class SyncUseCase {
         }
       }
       if (_checkSessionEnded()) return;
+      if (gen != _loopGen) return;
       _schedulePoll(_pollInterval());
     } catch (e) {
       _consecutiveErrors++;
@@ -816,6 +939,7 @@ class SyncUseCase {
       if (_consecutiveErrors >= 2) {
         unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
       }
+      if (gen != _loopGen) return;
       _schedulePoll(_backoff(_consecutiveErrors));
     }
   }
@@ -829,9 +953,14 @@ class SyncUseCase {
   /// poll, pre-existing) invite even if the chat-list screen is never
   /// opened. Best-effort per room: a failed join just leaves that room a
   /// normal, still-pending invite (identical to the setting being off)
-  /// rather than throwing out of the sync loop.
+  /// rather than throwing out of the sync loop. The joins of one batch run
+  /// concurrently, at most [kRoomWorkConcurrency] at a time (REQ-CHAT-079).
+  /// input: batch: `List<BCRoom>` - this poll's rooms.
+  /// output: `Future<void>` - completes when every join attempt has finished.
+  /// sideEffects: network joinRoom calls, updates [_autoJoiningRoomIds].
   Future<void> _autoAcceptInvites(List<BCRoom> batch) async {
     if (!AppState().boolOf(SettingKeys.autoAcceptInvites)) return;
+    final toJoin = <String>[];
     for (final room in batch) {
       if (room.membership != BCMembership.invite) {
         // No longer (or never was) pending — safe to retry a future invite
@@ -840,14 +969,27 @@ class SyncUseCase {
         continue;
       }
       if (!_autoJoiningRoomIds.add(room.id)) continue; // already joining
-      try {
-        await _backend.joinRoom(room.id);
-      } catch (_) {
-        // Best-effort — leave it pending; the next poll (or a manual Accept
-        // in the UI) can retry.
-        _autoJoiningRoomIds.remove(room.id);
+      toJoin.add(room.id);
+    }
+    // REQ-CHAT-079: bounded parallel joins instead of one after another.
+    var next = 0;
+    Future<void> worker() async {
+      while (next < toJoin.length) {
+        final id = toJoin[next++];
+        try {
+          await _backend.joinRoom(id);
+        } catch (_) {
+          // Best-effort — leave it pending; the next poll (or a manual Accept
+          // in the UI) can retry.
+          _autoJoiningRoomIds.remove(id);
+        }
       }
     }
+
+    await Future.wait([
+      for (var i = 0; i < kRoomWorkConcurrency && i < toJoin.length; i++)
+        worker(),
+    ]);
   }
 
   /// purpose: A join succeeded in the core: show the room as joined now
@@ -871,6 +1013,7 @@ class SyncUseCase {
     _pollTimer?.cancel();
     _pollTimer = null;
     _started = false;
+    _loopGen++;
   }
 
   /// purpose: Suppress local notifications while the app is in the foreground.

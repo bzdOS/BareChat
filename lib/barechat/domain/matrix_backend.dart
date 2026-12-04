@@ -28,6 +28,29 @@ Future<List<BCUser>> roomMembersLocal(MatrixBackend backend, String roomId) =>
         ? (backend as LocalMembersSource).getMembersLocal(roomId)
         : backend.getMembers(roomId);
 
+/// purpose: A backend that can return a room's newest messages from its local
+///   event cache alone, with no request to the server. Kept apart from
+///   [MatrixBackend] (like [LocalMembersSource]) so the many backends and test
+///   doubles that lack it keep compiling; callers use [roomMessagesCached].
+abstract interface class CachedMessagesSource {
+  /// purpose: The newest [limit] cached events of [roomId], newest first, with
+  ///   `fromCache` true. Returns null when nothing is cached (never an empty
+  ///   result): null does not mean the room has no messages. REQ-CHAT-075.
+  /// input: roomId: String; limit: int - newest events wanted.
+  /// output: the cached page, or null when nothing is cached.
+  /// sideEffects: reads the local event cache; no network call.
+  Future<BCMessagesResult?> getCachedMessages(String roomId, {int limit = 30});
+}
+
+/// purpose: Read a room's cached messages when [backend] can, else null.
+/// input: backend: MatrixBackend; roomId: String; limit: int — newest events wanted.
+/// output: the cached page, or null when nothing is cached or unsupported.
+/// sideEffects: reads the local event cache through [backend]; no network call.
+Future<BCMessagesResult?> roomMessagesCached(MatrixBackend backend, String roomId, {int limit = 30}) =>
+    backend is CachedMessagesSource
+        ? (backend as CachedMessagesSource).getCachedMessages(roomId, limit: limit)
+        : Future<BCMessagesResult?>.value(null);
+
 /// Thrown when the homeserver requires User-Interactive Auth (a password) to
 /// complete an operation — [MatrixBackend.bootstrapCrossSigning] (REQ-AUTH-026,
 /// retry via [MatrixBackend.bootstrapCrossSigningWithPassword]) and
@@ -656,6 +679,13 @@ abstract class MatrixBackend {
   Future<void> setPowerLevel(String roomId, String userId, int level);
   Future<void> forget(String roomId);
   Future<void> enableEncryption(String roomId);
+
+  /// Cancels an own message still in the core's send queue, by transaction id
+  /// (the id after `queued-`, or a [MessageQueuedException.localId]). Returns
+  /// `aborted` (taken out of the queue, will not be sent), `already_sent` (the
+  /// request had gone out) or `not_found` (the queue does not hold it: it was
+  /// confirmed and dropped, or never queued). A core error throws.
+  Future<String> abortPendingSend(String roomId, String txnId);
   Future<void> setUnreadFlag(String roomId, int unread);
   Future<void> setIsDirect(String roomId, int is_direct);
   Future<void> discardRoomKey(String roomId);

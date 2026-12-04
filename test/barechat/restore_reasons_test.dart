@@ -170,12 +170,12 @@ void main() {
     expect(BareChatBackend().isLoggedIn, isFalse);
   });
 
-  test('network down at start-up: session kept, offline line, no sign-in', () async {
+  testWidgets('network down at start-up: session kept, offline line, no sign-in', (tester) async {
     await initWith(_Backend(loggedIn: true, syncError: const SocketException('Network is unreachable')));
     var ended = 0;
     BareChatBackend().onSessionEnded.listen((_) => ended++);
     await BareChatBackend().startSync();
-    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 1600));
     BareChatBackend().stopSync();
     expect(
       lines.where((l) => l.startsWith('restore: session kept, first sync failed (offline?) error=SocketException')),
@@ -187,12 +187,12 @@ void main() {
     expect(startupRoute(BareChatBackend().isLoggedIn), '/bc/rooms');
   });
 
-  test('token refused by the server: logged, session end signalled', () async {
+  testWidgets('token refused by the server: logged, session end signalled', (tester) async {
     await initWith(_Backend(loggedIn: true, ended: true));
     var ended = 0;
     BareChatBackend().onSessionEnded.listen((_) => ended++);
     await BareChatBackend().startSync();
-    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 1600));
     BareChatBackend().stopSync();
     expect(lines, contains(restoreTokenRefusedLine));
     expect(ended, 1);

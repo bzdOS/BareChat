@@ -696,7 +696,9 @@ def test_user_id_domain_comes_from_the_login_answer(tmp_path, monkeypatch):
     sc.chat_list()
     assert typed[-1] == f"@{sc.user('wb1')}:stand.example"
     assert sc.server_domain() == "stand.example"
-    assert calls == ["/login", "/logout"]   # asked once, logged out
+    assert calls == ["/login"]   # B's kept session; logged out at teardown
+    sc.b_api_logout()
+    assert calls == ["/login", "/logout"]
 
 
 def test_skipped_steps_are_named_in_the_summary_line(tmp_path, monkeypatch):
@@ -4529,8 +4531,13 @@ ENCRYPT_ON_FRAME = ("шифрование сквозное шифрование 
                     "только подключённые устройства могут читать сообщения")
 
 
-def _encrypt_scn(tmp_path, monkeypatch, reads):
+ENCRYPT_DIALOG_FRAME = ("включить шифрование включить сквозное шифрование "
+                        "для этой комнаты? отмена включить")
+
+
+def _encrypt_scn(tmp_path, monkeypatch, reads, applog=""):
     sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.encrypt_app_log = lambda: applog
     calls = []
     sc.click = lambda pt: calls.append(("click", pt))
     sc.say = lambda text: calls.append(("say", text))
@@ -4585,6 +4592,51 @@ def test_encrypt_fails_without_a_second_press_on_an_unknown_frame(
         REAL_ENCRYPT(sc)
     assert [c[1] for c in calls if c[0] == "click"].count(
         S.ENABLE_ENCRYPTION) == 1
+
+
+def test_encrypt_waits_for_a_request_in_flight_and_presses_once(
+        tmp_path, monkeypatch):
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch,
+                             [ENCRYPT_DIALOG_FRAME, ENCRYPT_DIALOG_FRAME,
+                              ENCRYPT_ON_FRAME])
+    REAL_ENCRYPT(sc)
+    clicks = [c[1] for c in calls if c[0] == "click"]
+    assert clicks.count(S.ENABLE_ENCRYPTION) == 1
+    assert clicks.count(S.ENABLE_CONFIRM) == 1
+    assert ("click", S.BACK) in calls
+
+
+def test_encrypt_presses_again_only_after_the_dialog_is_gone(
+        tmp_path, monkeypatch):
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch,
+                             [ENCRYPT_DIALOG_FRAME, ENCRYPT_OFF_FRAME,
+                              ENCRYPT_ON_FRAME])
+    REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_CONFIRM) == 2
+
+
+def test_encrypt_timeout_in_app_log_is_a_stand_slow_failure(
+        tmp_path, monkeypatch):
+    log = ("ERROR enable_encryption:send_state_event PUT "
+           "/state/m.room.encryption/ -> reqwest TimedOut\n")
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch,
+                             [ENCRYPT_OFF_FRAME] * 3, applog=log)
+    with pytest.raises(S.StepFail, match=r"^env: stand did not answer"):
+        REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_CONFIRM) == 1
+
+
+def test_encrypt_never_on_after_the_cap_is_a_step_fail(
+        tmp_path, monkeypatch):
+    sc, calls = _encrypt_scn(tmp_path, monkeypatch,
+                             [ENCRYPT_DIALOG_FRAME] * 30)
+    with pytest.raises(S.StepFail, match="did not finish in 45 s"):
+        REAL_ENCRYPT(sc)
+    assert [c[1] for c in calls if c[0] == "click"].count(
+        S.ENABLE_CONFIRM) == 1
+    assert ("click", S.BACK) not in calls
 
 
 def test_encryption_on_refuses_the_frame_that_was_judged_ok():
@@ -5082,3 +5134,66 @@ def test_reach_open_session_proceeds(tmp_path, monkeypatch):
     sc, scripts, launched, line, rc = _reach_run(
         tmp_path, monkeypatch, "LOCKED=0\n200 0.010 0.012")
     assert (_bare(line), rc) == ("SCENARIO: OK steps=2", 0)
+
+
+# -- warm-up request right before the sign-in Enter --------------------------
+def _warm_login(tmp_path, monkeypatch, ps_answer):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    os.makedirs(sc.out, exist_ok=True)
+    with open(os.path.join(sc.out, "preflight.txt"), "w",
+              encoding="utf-8") as fh:
+        fh.write("2026-01-01T00:00:00Z S1=console 200 0.010 0.012\n")
+    order, commands = [], []
+    sc.gi = lambda *a, stdin=None: order.append(("gi",) + a)
+
+    def ps(script):
+        if "curl.exe" not in script:
+            return 0, ""   # field lookups of the form
+        order.append(("ps", script))
+        commands.append(script)
+        if isinstance(ps_answer, Exception):
+            raise ps_answer
+        return ps_answer
+    sc.ps = ps
+    reached = []
+    sc.await_signin = lambda *a, **k: reached.append(True)
+    monkeypatch.setattr(S, "count_masks", lambda *a, **k: len(FAKE_SECRET))
+    return sc, order, commands, reached
+
+
+def test_warmup_runs_after_password_typed_and_before_enter(
+        tmp_path, monkeypatch):
+    sc, order, commands, reached = _warm_login(
+        tmp_path, monkeypatch, (0, "200 0.002 0.004"))
+    sc.login()
+    typed = order.index(("gi", "type", "--stdin"))
+    warm = [i for i, c in enumerate(order) if c[0] == "ps"][0]
+    enter = order.index(("gi", "key", "Enter"))
+    assert typed < warm < enter
+    assert reached == [True]
+
+
+@pytest.mark.parametrize("answer", [RuntimeError("guest agent down"),
+                                    (0, "000 0.000 10.001")])
+def test_warmup_failure_never_fails_login(tmp_path, monkeypatch, answer):
+    sc, order, commands, reached = _warm_login(tmp_path, monkeypatch, answer)
+    sc.login()
+    assert ("gi", "key", "Enter") in order and reached == [True]
+    assert len(commands) == 1   # no retry
+    lines = open(os.path.join(sc.out, "preflight.txt"),
+                 encoding="utf-8").read().splitlines()
+    assert lines[0].endswith("S1=console 200 0.010 0.012")
+    assert len(lines) == 2 and "warm-up before sign-in: " in lines[1]
+    assert FAKE_SECRET not in lines[1] and sc.user(sc.ua) not in lines[1]
+    assert "warm-up before sign-in" in open(sc.log, encoding="utf-8").read()
+
+
+def test_warmup_command_targets_versions_url_with_short_timeout(
+        tmp_path, monkeypatch):
+    sc, order, commands, reached = _warm_login(
+        tmp_path, monkeypatch, (0, "200 0.002 0.004"))
+    sc.login()
+    cmd = commands[0]
+    assert cmd.startswith("curl.exe ")
+    assert HS + "/_matrix/client/versions" in cmd and "--max-time 10" in cmd
+    assert FAKE_SECRET not in cmd and sc.user(sc.ua) not in cmd

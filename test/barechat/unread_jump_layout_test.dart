@@ -15,7 +15,6 @@
 // capture: 81.5, 154.5 and 124.5 px.
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Bubble heights measured from a real capture, oldest first. The list below
@@ -141,7 +140,7 @@ void main() {
       final measured = revealOffsetFor(box, position)!;
       // marker == 2 (the oldest of three), so the old code asked for
       // 120.0 * (2 - 1) = 120.0 — one fixed height for one message.
-      const double assumed = 120.0;
+      const assumed = 120.0;
       expect(
         (measured - assumed).abs(),
         greaterThan(1.0),

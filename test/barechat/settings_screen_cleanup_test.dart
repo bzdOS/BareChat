@@ -14,208 +14,206 @@
 //  4. the avatar placeholder was "?" whenever the display name had not arrived
 //     — now the initial of the display name, or of the MXID localpart.
 //
-// These read the source rather than pumping the page: the page needs a live
-// session (its own note says so), and the four things above are all statements
-// about what the page contains rather than about how it looks. Each test names
-// the change it would catch regressing.
-import 'dart:io';
-
+// Each test pumps the real settings page against a signed-in mock backend and
+// reads what is on screen, so it fails for the visible defect and not for a
+// rename in the source.
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/l10n/l10n_en.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../mocks/mock_matrix_backend.dart';
 
 void main() {
-  final page = File('lib/barechat/ui/user_settings.dart').readAsStringSync();
-  final avatar = File(
-    'lib/barechat/ui/widgets/bc_avatar.dart',
-  ).readAsStringSync();
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final en = L10nEn();
+  late MockMatrixBackend mock;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    mock = MockMatrixBackend();
+    mock.fakeLogin('alice', 'https://example.org');
+    when(
+      () => mock.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
+    when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
+    when(() => mock.getOwnDisplayName()).thenAnswer((_) async => '');
+    BareChatBackend.injectTestBackend(mock);
+  });
+
+  tearDown(BareChatBackend.resetBackend);
+
+  Future<void> pumpSettings(WidgetTester tester) async {
+    // Tall viewport: a sliver only builds what fits the viewport.
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCUserSettings(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // The profile answer lands one frame after the first build.
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// Where the first letter of [f] is actually drawn: a paragraph's box can
+  /// span the whole column while its lines sit centred inside it.
+  double left(WidgetTester tester, Finder f) {
+    final para = tester.renderObject<RenderParagraph>(f);
+    final box = para
+        .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 1))
+        .first;
+    return para.localToGlobal(Offset(box.left, 0)).dx;
+  }
+
+  /// The paragraph's own left edge: where its column starts, independent of
+  /// the first glyph's side bearing.
+  double origin(WidgetTester tester, Finder f) =>
+      tester.renderObject<RenderParagraph>(f).localToGlobal(Offset.zero).dx;
 
   group('(1) the display name is explained once', () {
-    test(
-      'the two duplicate paragraphs are gone, the heading and hint remain',
-      () {
-        // NOT dropped: user_settings_name_explanations_test pins
-        // shownToMembers as one of the two explanations that must survive — it
-        // is the "where it shows up" half, not a third copy of "what it is".
-        expect(
-          page,
-          contains('userSettingsDisplayNameShownToMembers'),
-          reason:
-              'a pin elsewhere in the suite keeps this one, and it says '
-              'something the heading does not',
-        );
-        expect(
-          page,
-          isNot(contains('userSettingsChangesSyncToDevices')),
-          reason: 'a second paragraph saying the same thing about the field',
-        );
-        expect(
-          page,
-          contains('userSettingsDisplayNameWhatOthersSee'),
-          reason: 'the heading stays: it labels the section',
-        );
-        expect(
-          page,
-          contains('hintText: l10n.userSettingsYourDisplayNameHint'),
-          reason:
-              "the field's own hint stays — it is also its accessible "
-              'name, which the a11y work depends on',
-        );
-      },
-    );
-
-    test('the tooltip that repeated the heading is gone', () {
+    testWidgets('the heading and the where-it-shows line remain, once each', (
+      tester,
+    ) async {
+      await pumpSettings(tester);
+      expect(find.text(en.userSettingsDisplayNameWhatOthersSee), findsOneWidget);
       expect(
-        page,
-        isNot(contains('userSettingsYourPublicName')),
-        reason:
-            'a tooltip saying the same as the heading directly above the '
-            'field is the third copy of one sentence',
+        find.text(en.userSettingsDisplayNameShownToMembers),
+        findsOneWidget,
       );
     });
 
-    test('at most two explanatory strings remain in that block', () {
-      // Counted, not listed: a new duplicate added later fails here whatever
-      // it is called.
-      final block = page.substring(
-        page.indexOf('userSettingsDisplayNameWhatOthersSee'),
-      );
-      // Only the family that EXPLAIN the name; the field's own label, its
-      // error text, the length counter and the "set a name" hint are distinct
-      // functional texts and are not what the audit was about.
-      const explanatory = {
-        'userSettingsDisplayNameWhatOthersSee',
-        'userSettingsYourPublicName',
-        'userSettingsDisplayNameShownToMembers',
-        'userSettingsChangesSyncToDevices',
-      };
-      // The field's own hintText is NOT one of the rendered lines: it is the
-      // placeholder inside the field, drawn by the decorator, and it is the
-      // field's accessible name — so it is counted by neither this test nor
-      // the suite's pin.
-      // Two are allowed and two of them are pinned by
-      // user_settings_name_explanations_test: the heading (what a name is)
-      // and shownToMembers (where it appears).
-      final markers = block
-          .substring(0, block.indexOf('FilledButton'))
-          .split('l10n.')
-          .map((piece) => piece.split(RegExp(r'[^A-Za-z]')).first)
-          .where(explanatory.contains)
-          .toSet();
+    testWidgets('the field keeps its own hint, which is its accessible name', (
+      tester,
+    ) async {
+      await pumpSettings(tester);
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      expect(field.decoration?.hintText, en.userSettingsYourDisplayNameHint);
+    });
+
+    testWidgets('no tooltip repeats the heading over the field', (tester) async {
+      await pumpSettings(tester);
+      final field = find.byType(TextField).first;
       expect(
-        markers.length,
-        lessThanOrEqualTo(2),
-        reason:
-            'the field may be explained by at most two rendered lines; '
-            'found: $markers',
+        find.ancestor(of: field, matching: find.byType(Tooltip)),
+        findsNothing,
+        reason: 'a tooltip over the field would be the third copy of a sentence',
       );
-      expect(
-        markers,
-        containsAll(<String>[
-          'userSettingsDisplayNameWhatOthersSee',
-          'userSettingsDisplayNameShownToMembers',
-        ]),
-        reason:
-            'and the two it keeps are the ones the other suite pins: what '
-            'a name is, and where it shows up',
-      );
+    });
+
+    testWidgets('exactly two explanatory sentences sit between heading and Save', (
+      tester,
+    ) async {
+      await pumpSettings(tester);
+      final top = tester.getTopLeft(find.text(en.userSettingsDisplayNameWhatOthersSee)).dy;
+      final bottom = tester.getTopLeft(find.text(en.save)).dy;
+      final sentences = tester
+          .widgetList<Text>(find.byType(Text))
+          .where((t) {
+            final data = t.data ?? '';
+            if (!data.endsWith('.')) return false;
+            final y = tester.getTopLeft(find.byWidget(t).first).dy;
+            return y >= top && y < bottom;
+          })
+          .map((t) => t.data)
+          .toList();
+      // Counted, not listed: a new duplicate fails here whatever it says.
+      // The heading is now a section label ("Display name", no full stop), so
+      // it is the anchor above and no longer one of the sentences: exactly one
+      // explanatory sentence remains between it and Save.
+      expect(sentences, [en.userSettingsDisplayNameShownToMembers]);
     });
   });
 
   group('(2) one grid: every row full width, heading above content', () {
-    test('the settings list maps its rows through the full-width helper', () {
-      expect(
-        page,
-        contains('static Widget _fullWidth(Widget row)'),
-        reason: 'the helper is what gives every row the same left edge',
-      );
-      expect(
-        page,
-        contains('].map(_fullWidth).toList()'),
-        reason: 'and it must be applied to the row list, not to one row',
-      );
-    });
-
-    test('the page heading is no longer a centred row', () {
-      expect(
-        page,
-        isNot(
-          contains('''                    Center(
-                      child: Text(
-                        l10n.userSettingsYourPublicProfile,'''),
-        ),
-        reason: 'the heading was the one row pinned to the centre',
-      );
-    });
-
-    test('the helper really stretches, it does not just re-align', () {
-      expect(
-        page,
-        contains('SizedBox(width: double.infinity, child: row)'),
-        reason:
-            'without the full width the alignment still comes from the '
-            'scroll view default, which is what made the grid inconsistent',
-      );
+    testWidgets('the page heading and the paragraphs share the left edge', (
+      tester,
+    ) async {
+      await pumpSettings(tester);
+      final edge = left(tester, find.text(en.userSettingsAvatarLabel));
+      for (final text in [
+        en.userSettingsYourPublicProfile,
+        en.userSettingsTapAvatarToChange,
+        en.userSettingsDisplayNameWhatOthersSee,
+        en.userSettingsDisplayNameShownToMembers,
+      ]) {
+        // Same column, exactly: the paragraphs start at one x.
+        expect(
+          origin(tester, find.text(text)),
+          origin(tester, find.text(en.userSettingsAvatarLabel)),
+          reason: '"$text" must start in the same column as the rows around it',
+        );
+        // The first glyph differs by its side bearing (a 14pt "Y" vs a 12pt
+        // "A" is 0.075px), which is font metrics, not misalignment; anything
+        // above a tenth of a pixel is still a real offset.
+        expect(
+          left(tester, find.text(text)),
+          closeTo(edge, 0.1),
+          reason: '"$text" must start at the same edge as the rows around it',
+        );
+      }
     });
   });
 
   group('(3) the MXID is mentioned once', () {
-    test('the "signed in as" duplicate is gone, the copyable row remains', () {
-      expect(
-        page,
-        isNot(contains('userSettingsSignedInAs')),
-        reason: 'it repeated the identifier shown with the copy button',
-      );
-      expect(
-        page,
-        contains('userSettingsCopyUserIdSemantics'),
-        reason:
-            'the copyable row keeps its own accessible label — that row '
-            'is the one that stays',
-      );
+    testWidgets('the user id is on screen once, in the copyable row', (
+      tester,
+    ) async {
+      await pumpSettings(tester);
+      expect(find.textContaining('@alice:example.org'), findsOneWidget);
+      expect(find.byTooltip(en.memberListCopyUserId), findsOneWidget);
     });
   });
 
   group('(4) the avatar placeholder is an initial, not "?"', () {
-    test('the page passes a name that always exists', () {
-      expect(
-        page,
-        contains('name: _avatarInitialSource'),
-        reason:
-            'the page must hand BCAvatar something to take an initial '
-            'from; null is what produced the "?"',
+    String? avatarLetter(WidgetTester tester) {
+      final texts = tester.widgetList<Text>(
+        find.descendant(
+          of: find.byType(BCAvatar),
+          matching: find.byType(Text),
+        ),
       );
-      expect(
-        page,
-        contains('String? get _avatarInitialSource'),
-        reason: 'the fallback getter is the fix',
-      );
+      return texts.isEmpty ? null : texts.first.data;
+    }
+
+    testWidgets('with no display name the initial of the MXID localpart', (
+      tester,
+    ) async {
+      await pumpSettings(tester);
+      expect(avatarLetter(tester), 'A');
     });
 
-    test('the getter prefers the display name and falls back to the MXID', () {
-      final start = page.indexOf('String? get _avatarInitialSource');
-      final getter = page.substring(start, page.indexOf('void _onNameChanged'));
-      expect(
-        getter,
-        contains('_displayName'),
-        reason: 'the real name is the best source for the initial',
-      );
-      expect(
-        getter,
-        contains("userId.startsWith('@')"),
-        reason: 'and the MXID localpart is the always-there fallback',
-      );
+    testWidgets('with a display name the initial of the display name', (
+      tester,
+    ) async {
+      when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Bob');
+      await pumpSettings(tester);
+      expect(avatarLetter(tester), 'B');
     });
 
-    test('BCAvatar still draws "?" when it is given nothing at all', () {
-      // The "?" stays as the last resort — it is the null name, not this
-      // screen. Asserted so a future "fix" cannot quietly delete it and
-      // leave a blank circle with no explanation.
-      expect(
-        avatar,
-        contains(": '?'"),
-        reason:
-            'the placeholder itself is unchanged; only the screen '
-            'stopped arriving here without a name',
+    testWidgets('BCAvatar still draws "?" when it is given nothing at all', (
+      tester,
+    ) async {
+      // The "?" stays as the last resort so a future change cannot leave a
+      // blank circle with no explanation.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: BCAvatar(radius: 20)),
+        ),
       );
+      expect(find.text('?'), findsOneWidget);
     });
   });
 }

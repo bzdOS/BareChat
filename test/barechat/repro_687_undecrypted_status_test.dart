@@ -23,22 +23,27 @@ class _UndecBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async => null;
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      BCMessagesResult([
-        BCEvent(
-          r'$u1',
-          senderId: '@me:localhost',
-          body: '',
-          messageType: '',
-          eventType: 'm.room.encrypted',
-          originServerTs: 1700000000000,
-        ),
-      ], end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult([
+    BCEvent(
+      r'$u1',
+      senderId: '@me:localhost',
+      body: '',
+      messageType: '',
+      eventType: 'm.room.encrypted',
+      originServerTs: 1700000000000,
+    ),
+  ], end: '');
   @override
   Future<BCRoom?> getRoom(String roomId) async =>
       BCRoom(roomId, name: 'Enc', memberCount: 2);
   @override
-  Future<List<BCRoom>> getRooms() async => [BCRoom('!u:localhost', name: 'Enc', memberCount: 2)];
+  Future<List<BCRoom>> getRooms() async => [
+    BCRoom('!u:localhost', name: 'Enc', memberCount: 2),
+  ];
   @override
   Future<String?> getStateEvent(String roomId, String eventType) async => null;
   @override
@@ -62,19 +67,22 @@ void main() {
   setUp(() => BareChatBackend.injectTestBackend(_UndecBackend()));
   tearDown(BareChatBackend.resetBackend);
 
-  testWidgets('undecrypted event does not show delivered status', (tester) async {
+  testWidgets('undecrypted event does not show delivered status', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCChatView(roomId: '!u:localhost'),
-    ));
-    for (var i = 0; i < 8; i++) await tester.pump(const Duration(milliseconds: 120));
-    // ignore: avoid_print
-    print('DELIVERED_COUNT: ${find.text('Доставлено').evaluate().length}');
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatView(roomId: '!u:localhost'),
+      ),
+    );
+    for (var i = 0; i < 8; i++)
+      await tester.pump(const Duration(milliseconds: 120));
     expect(find.text('Доставлено'), findsNothing);
   });
 }

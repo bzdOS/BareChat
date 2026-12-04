@@ -12,6 +12,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 class _UnencBackend implements MatrixBackend {
   @override
@@ -23,11 +24,18 @@ class _UnencBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async => null;
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async => BCMessagesResult(const [], end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult(const [], end: '');
   @override
-  Future<BCRoom?> getRoom(String roomId) async => BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
+  Future<BCRoom?> getRoom(String roomId) async =>
+      BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
   @override
-  Future<List<BCRoom>> getRooms() async => [BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false)];
+  Future<List<BCRoom>> getRooms() async => [
+    BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false),
+  ];
   @override
   Future<String?> getStateEvent(String roomId, String eventType) async => null;
   @override
@@ -55,31 +63,43 @@ void main() {
   setUp(() => BareChatBackend.injectTestBackend(_UnencBackend()));
   tearDown(BareChatBackend.resetBackend);
 
-  testWidgets('banner node is not full-screen and Got it is tappable >=48', (tester) async {
+  testWidgets('banner node is not full-screen and Got it is tappable >=48', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: '!r:localhost'),
-    ));
-    for (var i = 0; i < 20; i++) await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: '!r:localhost'),
+      ),
+    );
+    for (var i = 0; i < 20; i++)
+      await tester.pump(const Duration(milliseconds: 120));
 
     final l10n = L10n.of(tester.element(find.byType(BCChatView)));
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final bannerNodes = <SemanticsNode>[];
     final gotItNodes = <SemanticsNode>[];
     void walk(SemanticsNode n) {
       final d = n.getSemanticsData();
-      if (d.label.contains(l10n.chatViewUnencryptedBannerText)) bannerNodes.add(n);
+      if (d.label.contains(l10n.chatViewUnencryptedBannerText))
+        bannerNodes.add(n);
       if (d.label.contains(l10n.chatViewGotIt)) gotItNodes.add(n);
-      n.visitChildren((c) { walk(c); return true; });
+      n.visitChildren((c) {
+        walk(c);
+        return true;
+      });
     }
+
     walk(root);
     // ignore: avoid_print
-    print('BANNER_NODES: ${bannerNodes.length} GOTIT_NODES: ${gotItNodes.length}');
+    print(
+      'BANNER_NODES: ${bannerNodes.length} GOTIT_NODES: ${gotItNodes.length}',
+    );
 
     expect(bannerNodes, isNotEmpty, reason: 'unencrypted banner must render');
     for (final b in bannerNodes) {

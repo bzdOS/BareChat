@@ -310,6 +310,7 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
                 let val: serde_json::Value = serde_json::from_str(&raw_str).unwrap_or(serde_json::Value::Null);
                 events.push(console_event_json(&val));
             }
+            attach_reactions(&mut events);
             end_token = resp.end.clone().unwrap_or_default();
         }
         Err(_) => {
@@ -357,6 +358,17 @@ fn console_event_json(val: &serde_json::Value) -> serde_json::Value {
         "origin_server_ts": val.get("origin_server_ts").and_then(|v| v.as_u64()).unwrap_or(0),
         "redacted": redacted,
     });
+    // A reaction event names the event it annotates and the key (new fields only).
+    if !redacted && val.get("type").and_then(|v| v.as_str()) == Some("m.reaction") {
+        if let Some(rel) = val.get("content").and_then(|c| c.get("m.relates_to")) {
+            if rel.get("rel_type").and_then(|v| v.as_str()) == Some("m.annotation") {
+                ev["relates_to"] = serde_json::json!({
+                    "event_id": rel.get("event_id").and_then(|v| v.as_str()).unwrap_or(""),
+                    "key": rel.get("key").and_then(|v| v.as_str()).unwrap_or(""),
+                });
+            }
+        }
+    }
     // An encrypted event also names how it was encrypted (algorithm, sending
     // device, megolm session id) so a reader that cannot decrypt it can say
     // why. Never the ciphertext or the sender key.
@@ -370,6 +382,29 @@ fn console_event_json(val: &serde_json::Value) -> serde_json::Value {
         });
     }
     ev
+}
+
+/// Adds `reactions` (a list of `{"key", "count"}`, in order of first appearance)
+/// to every event: the live, not redacted `m.reaction` events of the same list
+/// that annotate it. A redacted reaction loses its relation, so it no longer counts.
+fn attach_reactions(events: &mut [serde_json::Value]) {
+    let mut by_target: std::collections::HashMap<String, Vec<(String, u64)>> = Default::default();
+    for e in events.iter() {
+        if let Some(rel) = e.get("relates_to") {
+            let (Some(t), Some(k)) = (rel.get("event_id").and_then(|v| v.as_str()), rel.get("key").and_then(|v| v.as_str())) else { continue };
+            let list = by_target.entry(t.to_owned()).or_default();
+            match list.iter_mut().find(|(key, _)| key == k) {
+                Some(slot) => slot.1 += 1,
+                None => list.push((k.to_owned(), 1)),
+            }
+        }
+    }
+    for e in events.iter_mut() {
+        let id = e.get("event_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+        let list = by_target.get(&id).map(|l| l.as_slice()).unwrap_or(&[]);
+        e["reactions"] = serde_json::Value::Array(list.iter()
+            .map(|(k, n)| serde_json::json!({"key": k, "count": n})).collect());
+    }
 }
 
 /// READ-ONLY commands (`rooms`, `view`): run with a read-only account (the
@@ -597,22 +632,26 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    eprintln!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
+    eprintln!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
     eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     eprintln!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
     std::process::exit(2);
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    println!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
+    println!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
     println!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     println!("  rooms | view <room-id> [limit=50]: READ-ONLY, see tool/console/READONLY-VIEW.md (with BC_TOKEN_FILE no user/pass)");
     std::process::exit(0);
@@ -929,6 +968,110 @@ mod tests {
         let red = serde_json::json!({"type": "m.room.encrypted", "unsigned": {"redacted_because": {}},
             "content": {"session_id": "s"}});
         assert!(console_event_json(&red).get("encrypted").is_none());
+    }
+    #[test]
+    fn timeline_events_carry_reaction_counts_and_redaction() {
+        let react = |id: &str, target: &str, key: &str, redacted: bool| {
+            let mut v = serde_json::json!({"type": "m.reaction", "event_id": id, "content": {
+                "m.relates_to": {"rel_type": "m.annotation", "event_id": target, "key": key}}});
+            if redacted {
+                v = serde_json::json!({"type": "m.reaction", "event_id": id, "content": {},
+                    "unsigned": {"redacted_because": {}}});
+            }
+            console_event_json(&v)
+        };
+        let msg = |id: &str| console_event_json(&serde_json::json!({
+            "type": "m.room.message", "event_id": id, "content": {"body": "b"}}));
+        let mut evs = vec![
+            react("$r1", "$m", "\u{1f44d}", false), react("$r2", "$m", "\u{1f44d}", false),
+            react("$r3", "$m", "x", false), react("$r4", "$m", "gone", true),
+            react("$r5", "$other", "y", false), msg("$m"), msg("$plain"),
+        ];
+        assert_eq!(evs[0]["relates_to"]["event_id"], "$m");
+        assert!(evs[3].get("relates_to").is_none() && evs[3]["redacted"] == true);
+        attach_reactions(&mut evs);
+        assert_eq!(evs[5]["reactions"], serde_json::json!([{"key": "\u{1f44d}", "count": 2}, {"key": "x", "count": 1}]));
+        assert_eq!(evs[6]["reactions"], serde_json::json!([]));
+        assert_eq!(evs[5]["redacted"], false);
+        // the redacted reaction does not count, a reaction on another event stays there
+        assert!(!evs[5]["reactions"].to_string().contains("gone"));
+        assert_eq!(evs[0]["reactions"], serde_json::json!([]));
+    }
+    /// Offline homeserver for `react`: logs in, syncs one joined room and records
+    /// every PUT whose path is an event send (path and body).
+    async fn mock_hs(listener: tokio::net::TcpListener, sent: std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        loop {
+            let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            let sent = sent.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 16384];
+                let mut pending: Vec<u8> = Vec::new();
+                loop {
+                    let header_end = loop {
+                        if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
+                        match socket.read(&mut buf).await { Ok(0) | Err(_) => return, Ok(n) => pending.extend_from_slice(&buf[..n]) }
+                    };
+                    let head = String::from_utf8_lossy(&pending[..header_end]).to_string();
+                    let len: usize = head.lines()
+                        .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                        .and_then(|v| v.parse().ok()).unwrap_or(0);
+                    while pending.len() < header_end + len {
+                        match socket.read(&mut buf).await { Ok(0) | Err(_) => return, Ok(n) => pending.extend_from_slice(&buf[..n]) }
+                    }
+                    let body = String::from_utf8_lossy(&pending[header_end..header_end + len]).to_string();
+                    pending.drain(..header_end + len);
+                    let mut it = head.lines().next().unwrap_or("").split_whitespace();
+                    let method = it.next().unwrap_or("").to_string();
+                    let path = it.next().unwrap_or("").to_string();
+                    let reply = if path.contains("/login") {
+                        "{\"user_id\":\"@u:mock\",\"access_token\":\"tok\",\"device_id\":\"DEV\"}".to_string()
+                    } else if path.contains("/sync") {
+                        "{\"next_batch\":\"s1\",\"rooms\":{\"join\":{\"!r:mock\":{}}}}".to_string()
+                    } else if method == "PUT" && path.contains("/send/") {
+                        sent.lock().unwrap().push((path.split('?').next().unwrap_or("").to_owned(), body));
+                        "{\"event_id\":\"$react1\"}".to_string()
+                    } else if path.contains("/keys/upload") {
+                        "{\"one_time_key_counts\":{\"signed_curve25519\":50}}".to_string()
+                    } else if path.contains("/keys/query") {
+                        "{\"device_keys\":{},\"failures\":{}}".to_string()
+                    } else if path.contains("/versions") {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+                    } else if path.contains("/members") || path.contains("/messages") {
+                        "{\"chunk\":[]}".to_string()
+                    } else {
+                        "{}".to_string()
+                    };
+                    let status = if path.contains("/state/m.room.encryption") { "404 Not Found" } else { "200 OK" };
+                    let reply = if status == "200 OK" { reply } else { "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"plain room\"}".to_string() };
+                    let out = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{reply}", reply.len());
+                    if socket.write_all(out.as_bytes()).await.is_err() { return; }
+                    let _ = socket.flush().await;
+                }
+            });
+        }
+    }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn react_sends_one_annotation_event_with_the_key() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let server = tokio::spawn(mock_hs(listener, sent.clone()));
+        // a real store (as every console run has) gives the client its crypto machine
+        let dir = std::env::temp_dir().join("bc_console_react_mock");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        unsafe { std::env::set_var("BARECHAT_DB_PATH", dir.join("bc.db")); }
+        let r = cmd_react(&url, "u", "pw", None, "!r:mock", "$target:mock", "\u{1f44d}").await;
+        server.abort();
+        assert_eq!(r, Ok(()));
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent.len(), 1, "one send request: {sent:?}");
+        assert!(sent[0].0.contains("/send/m.reaction/"), "{}", sent[0].0);
+        let body: serde_json::Value = serde_json::from_str(&sent[0].1).unwrap();
+        assert_eq!(body["m.relates_to"]["rel_type"], "m.annotation");
+        assert_eq!(body["m.relates_to"]["event_id"], "$target:mock");
+        assert_eq!(body["m.relates_to"]["key"], "\u{1f44d}");
     }
     #[test]
     fn secret_from_stdin() {

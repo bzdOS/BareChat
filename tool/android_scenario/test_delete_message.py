@@ -158,10 +158,20 @@ class FakeDev:
     def __init__(self, stages):
         self.stages, self.stage, self.frame = stages, 0, 0
         self.taps, self.swipes = [], 0
+        self.last_xml, self.saved, self.seq, self.made = "", [], 0, []
 
     def nodes(self):
         frames = self.stages[self.stage]
-        return dump(*frames[min(self.frame, len(frames) - 1)])
+        descs = frames[min(self.frame, len(frames) - 1)]
+        self.last_xml = "<xml>" + "|".join(descs) + "</xml>"
+        return dump(*descs)
+
+    def save_xml(self, label, xml):
+        self.seq += 1
+        name = "%02d-%s.xml" % (self.seq, label)
+        self.saved.append((name, xml))
+        self.made.append(name)
+        return name
 
     def adb(self, *a):
         if a[:3] == ("shell", "input", "swipe"):
@@ -181,7 +191,7 @@ class FakeDev:
 
 
 class SwipeToDelete(unittest.TestCase):
-    def run_step(self, stages):
+    def run_step(self, stages, peer=None):
         import scenario as sc
         dev = FakeDev(stages)
         r = sc.Runner.__new__(sc.Runner)
@@ -189,7 +199,7 @@ class SwipeToDelete(unittest.TestCase):
         r.compose = lambda text, replace_existing=False: None
         r.hide_keyboard = lambda: None
         r.open_menu_for = lambda text: dev.nodes()
-        r.peer = lambda *a: (False, "")
+        r.peer = peer or (lambda *a: (False, ""))
         saved = (sc.time.sleep, os.environ.get("SCENARIO_PHONE"))
         sc.time.sleep = lambda s: None
         os.environ["SCENARIO_PHONE"] = "x"
@@ -221,6 +231,33 @@ class SwipeToDelete(unittest.TestCase):
         ])
         self.assertEqual(dev.taps, ["Удалить", "Удалить"])
         self.assertNotIn("Удалить у меня", dev.taps)
+
+    def test_failed_delete_saves_menu_and_first_poll_dumps(self):
+        dev, res = self.run_step([
+            [["MENU-FRAME", "Удалить"]],
+            [["Удалить"]],
+            [["POLL-ONE"], ["POLL-TWO"]],
+        ])
+        self.assertFalse(res[0])
+        files = dict(dev.saved)
+        self.assertEqual(len(files), 2)
+        menu = [n for n in files if n.endswith("-delete-menu.xml")][0]
+        poll = [n for n in files if n.endswith("-delete-first-poll.xml")][0]
+        self.assertIn("MENU-FRAME", files[menu])
+        self.assertNotIn("POLL", files[menu])
+        self.assertIn("POLL-ONE", files[poll])
+        self.assertNotIn("POLL-TWO", files[poll])
+        self.assertIn(menu, res[2])
+        self.assertIn(poll, res[2])
+
+    def test_passing_delete_saves_no_extra_dumps(self):
+        dev, res = self.run_step([
+            [["MENU-FRAME", "Удалить"]],
+            [["Удалить"]],
+            [[GONE_RU]],
+        ], peer=lambda *a, c=iter(range(1, 99)): (True, "peer redacted ok room=enc redacted_from_sender=%d" % next(c)))
+        self.assertTrue(res[0], res)
+        self.assertEqual(dev.saved, [])
 
     def test_menu_item_default_pick_unchanged(self):
         import scenario as sc

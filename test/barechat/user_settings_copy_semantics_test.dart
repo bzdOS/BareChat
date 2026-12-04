@@ -20,7 +20,6 @@
 // reproductions of the FIXED production code, so a regression in the real
 // file would produce the same test failure here.
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Faithful reproduction of the FIXED "account(s)" / "keeps every account

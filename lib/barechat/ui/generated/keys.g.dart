@@ -37,6 +37,23 @@ abstract final class LoginKeys {
   static const wideForm = ValueKey<String>('login_wide_form');
 }
 
+abstract final class UserSettingsIds {
+  static const loadingProfile = 'user-settings.loading-profile';
+  static const serverUnavailable = 'user-settings.server-unavailable';
+  static const customFieldsTimedOut = 'user-settings.custom-fields-timed-out';
+  static const dangerZone = 'user-settings.danger-zone';
+}
+
+abstract final class UserSettingsKeys {
+  static const loadingProfile =
+      ValueKey<String>('user_settings_loading_profile');
+  static const serverUnavailable =
+      ValueKey<String>('user_settings_server_unavailable');
+  static const customFieldsTimedOut =
+      ValueKey<String>('user_settings_custom_fields_timed_out');
+  static const dangerZone = ValueKey<String>('user_settings_danger_zone');
+}
+
 abstract final class ChatlistIds {
   static const roomTooltip = 'chatlist.room-tooltip';
   static const bcChatListItemHighlightContainer =
@@ -81,6 +98,7 @@ abstract final class ChatlistKeys {
 abstract final class AppSettingsIds {
   static const agentSettingsTile = 'app-settings.agent-settings-tile';
   static const agentHubTile = 'app-settings.agent-hub-tile';
+  static const agentMcpTile = 'app-settings.agent-mcp-tile';
   static const back = 'app-settings.back';
   static const clearRecentEmoji = 'app-settings.clear-recent-emoji';
   static const clearRecentStickers = 'app-settings.clear-recent-stickers';
@@ -96,6 +114,7 @@ abstract final class AppSettingsIds {
 abstract final class AppSettingsKeys {
   static const agentSettingsTile = ValueKey<String>('agent_settings_tile');
   static const agentHubTile = ValueKey<String>('agent_hub_tile');
+  static const agentMcpTile = ValueKey<String>('agent_mcp_tile');
 }
 
 abstract final class MediaSettingsIds {
@@ -153,6 +172,8 @@ abstract final class RoomSettingsKeys {
 abstract final class ChatIds {
   static const messageList = 'chat.message-list';
   static const messageBubble = 'chat.message-bubble';
+  static const quickReaction = 'chat.quick-reaction';
+  static const reactionChip = 'chat.reaction-chip';
   static const urlPreviewStack = 'chat.url-preview-stack';
   static const xEditVersion = 'chat.x-edit-version';
   static const bcTimestampText = 'chat.bc-timestamp-text';
@@ -167,6 +188,8 @@ abstract final class ChatIds {
   static const timelineBox = 'chat.timeline-box';
   static const xEditHistoryDialog = 'chat.x-edit-history-dialog';
   static const xEditHistoryOpen = 'chat.x-edit-history-open';
+  static const chatMenuDelete = 'chat.chat-menu-delete';
+  static const chatDeleteConfirm = 'chat.chat-delete-confirm';
   static const xTickDeleted = 'chat.x-tick-deleted';
   static const xTickDelivered = 'chat.x-tick-delivered';
   static const xTickRead = 'chat.x-tick-read';
@@ -194,6 +217,8 @@ abstract final class ChatKeys {
   static const timelineBox = ValueKey<String>('timelineBox');
   static const xEditHistoryDialog = ValueKey<String>('x_edit_history_dialog');
   static const xEditHistoryOpen = ValueKey<String>('x_edit_history_open');
+  static const chatMenuDelete = ValueKey<String>('chat_menu_delete');
+  static const chatDeleteConfirm = ValueKey<String>('chat_delete_confirm');
   static const xTickDeleted = ValueKey<String>('x_tick_deleted');
   static const xTickDelivered = ValueKey<String>('x_tick_delivered');
   static const xTickRead = ValueKey<String>('x_tick_read');
@@ -322,6 +347,7 @@ abstract final class AgentChatIds {
   static const agentInput = 'agent-chat.agent-input';
   static const agentSend = 'agent-chat.agent-send';
   static const agentClear = 'agent-chat.agent-clear';
+  static const agentMcp = 'agent-chat.agent-mcp';
   static const agentConfirmText = 'agent-chat.agent-confirm-text';
 }
 
@@ -333,7 +359,37 @@ abstract final class AgentChatKeys {
   static const agentInput = ValueKey<String>('agent_input');
   static const agentSend = ValueKey<String>('agent_send');
   static const agentClear = ValueKey<String>('agent_clear');
+  static const agentMcp = ValueKey<String>('agent_mcp');
   static const agentConfirmText = ValueKey<String>('agent_confirm_text');
+}
+
+abstract final class AgentMcpIds {
+  static const mcpCommand = 'agent-mcp.mcp-command';
+  static const mcpArgs = 'agent-mcp.mcp-args';
+  static const mcpConnect = 'agent-mcp.mcp-connect';
+  static const mcpError = 'agent-mcp.mcp-error';
+  static const mcpResult = 'agent-mcp.mcp-result';
+  static const mcpConfirmDialog = 'agent-mcp.mcp-confirm-dialog';
+  static const mcpConfirmYes = 'agent-mcp.mcp-confirm-yes';
+  static const mcpConfirmNo = 'agent-mcp.mcp-confirm-no';
+  static const mcpArgsInput = 'agent-mcp.mcp-args-input';
+  static const mcpArgsOk = 'agent-mcp.mcp-args-ok';
+  static const mcpTool = 'agent-mcp.mcp-tool';
+}
+
+abstract final class AgentMcpKeys {
+  static const mcpCommand = ValueKey<String>('mcp_command');
+  static const mcpArgs = ValueKey<String>('mcp_args');
+  static const mcpConnect = ValueKey<String>('mcp_connect');
+  static const mcpError = ValueKey<String>('mcp_error');
+  static const mcpResult = ValueKey<String>('mcp_result');
+  static const mcpConfirmDialog = ValueKey<String>('mcp_confirm_dialog');
+  static const mcpConfirmYes = ValueKey<String>('mcp_confirm_yes');
+  static const mcpConfirmNo = ValueKey<String>('mcp_confirm_no');
+  static const mcpArgsInput = ValueKey<String>('mcp_args_input');
+  static const mcpArgsOk = ValueKey<String>('mcp_args_ok');
+  static ValueKey<String> mcpTool(String toolName) =>
+      ValueKey<String>('mcp_tool_$toolName');
 }
 
 abstract final class AgentListEntryIds {

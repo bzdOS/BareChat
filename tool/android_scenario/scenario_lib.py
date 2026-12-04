@@ -583,16 +583,26 @@ def open_invites_filter(dev, sleep=time.sleep):
 
 
 # purpose: Turn the Invites filter off: tap the Clear button when present (older builds), else the
-#   "All" chip (exact text or description match). Then check the list header no longer names Invites,
-#   one retry at most.
+#   "All" chip (exact text or description match). "Off" is proven only by TWO consecutive dumps
+#   without the Invites list header: a single dump can be stale or partial, including the first one.
+#   At most two taps; only the filter is touched, nothing else.
 # input: dev with nodes() and tap_node(node); sleep: pause function.
-# output: "" when the filter is off, else a failure reason.
+# output: "" when the filter is confirmed off, else a failure reason.
 # sideEffects: taps through dev.tap_node.
 def clear_invites_filter(dev, sleep=time.sleep):
     low = [n.lower() for n in N_ALL_CHIP]
+
+    def off_confirmed(first):
+        # `first` is a dump already taken; a second fresh dump must agree.
+        if find(first, N_FILTERED_HEADER):
+            return False, first
+        sleep(1)
+        second = dev.nodes()
+        return not find(second, N_FILTERED_HEADER), second
+
     for attempt in range(2):
-        ns = dev.nodes()
-        if not find(ns, N_FILTERED_HEADER):
+        off, ns = off_confirmed(dev.nodes())
+        if off:
             return ""
         target = find(ns, N_CLEAR, cls="Button")
         if not target:
@@ -604,9 +614,47 @@ def clear_invites_filter(dev, sleep=time.sleep):
             return "Invites filter still on and neither a Clear button nor the All chip is on screen"
         dev.tap_node(target)
         sleep(2)
-        if not find(dev.nodes(), N_FILTERED_HEADER):
+        off, _ = off_confirmed(dev.nodes())
+        if off:
             return ""
     return "Invites filter still on after tapping Clear/All twice"
+
+
+# purpose: Get to the chat list with no list filter active, and prove it. Backs out of any open
+#   screen (back button when shown, else the back key), clears the Invites filter, and returns ""
+#   only after TWO consecutive fresh dumps both show the chat list without the filter header.
+#   Navigation only: it never repeats an app action.
+# input: dev with nodes(), tap_node(node), adb(*args); sleep: pause function; tries: navigation rounds;
+#   allow_filter: True when an active Invites filter is acceptable (the invite-accept step needs it).
+# output: "" when the chat list is confirmed, else a reason naming what was last seen, e.g.
+#   "chat still open (Назад к комнатам)" or "invites filter still on".
+# sideEffects: taps the back button or sends the back key; may tap Clear/All.
+def ensure_chat_list(dev, sleep=time.sleep, tries=5, allow_filter=False):
+    last = "no screen dump taken"
+    for _ in range(tries):
+        ns = dev.nodes()
+        if is_chat_list(ns):
+            if find(ns, N_FILTERED_HEADER) and not allow_filter:
+                last = clear_invites_filter(dev, sleep) or "invites filter was on, re-checking"
+                continue
+            again = dev.nodes()
+            if is_chat_list(again) and (allow_filter or not find(again, N_FILTERED_HEADER)):
+                return ""
+            last = "chat list not stable across two dumps"
+            continue
+        if find(ns, N_BACK):
+            last = "chat still open (%s)" % N_BACK[0]
+        elif is_login_screen(ns):
+            last = "login screen shown instead of the chat list"
+        else:
+            last = "chat list not shown"
+        back = find(ns, N_BACK + ["Назад", "Back"], cls="Button")
+        if back:
+            dev.tap_node(back)
+        else:
+            dev.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        sleep(2)
+    return last
 
 
 # purpose: Pick the server, username and password fields of the login screen.
@@ -940,9 +988,18 @@ def deny_button(nodes):
 # purpose: Verdict of one cold start from everything the dumps showed during it.
 # input: reached_list: chat list was shown; push_dialog / permission: a dump
 #   at any moment showed the in-app dialog / the system prompt;
-#   first: this is the first start after sign-in (dialogs allowed there).
+#   first: this is the first start after sign-in (dialogs allowed there);
+#   blind_polls / read_polls: polls where no dump was taken (accessibility not
+#   idle) vs polls where the screen was read and showed no list.
 # output: (ok, reason).
-def cold_start_verdict(reached_list, push_dialog, permission, first):
+def cold_start_verdict(reached_list, push_dialog, permission, first, blind_polls=0, read_polls=0):
+    # A blind poll (every dump rejected, accessibility never idle) says nothing
+    # about the screen and must not be worded as "the list is absent"; only a
+    # taken dump can claim that (measured: 8 blind polls over 100 s in a run
+    # where the capture right after the window showed the full list).
+    if not reached_list and read_polls == 0 and blind_polls:
+        return False, ("chat list not observed: %d poll(s), every dump rejected with "
+                       "\"could not get idle state\", the screen was never read" % blind_polls)
     seen = [w for w, f in (("push-unavailable dialog", push_dialog), ("system permission prompt", permission)) if f]
     if first:
         if not reached_list:
@@ -951,6 +1008,9 @@ def cold_start_verdict(reached_list, push_dialog, permission, first):
     if seen:
         return False, "shown again on a later cold start: " + ", ".join(seen)
     if not reached_list:
+        if read_polls:
+            return False, "chat list not reached (%d screen read(s) showed no list%s)" % (
+                read_polls, ", %d poll(s) blind" % blind_polls if blind_polls else "")
         return False, "chat list not reached"
     return True, ""
 
@@ -1056,6 +1116,36 @@ def app_log_evidence(stdout, rc=0, stderr="", cap=2000):
     if not lines:
         out.append("# logcat returned no lines")
     return scrub_user_names("\n".join(out + lines) + "\n")
+
+
+# purpose: Text of the peer-side evidence file of a failed step: for each peer call its arguments,
+#   exit code, stdout and stderr. Lines with a secret word are dropped, every value in `secrets`
+#   (passwords the run holds) is replaced, user names are scrubbed. calls: (args, rc, out, err).
+def peer_calls_file(calls, secrets=(), cap=400):
+    bad = ("access_token", "password", "authorization", "bearer", "secret")
+    out = []
+    dropped = 0
+    for args, rc, so, se in calls:
+        out.append("# peer %s rc=%s" % (" ".join(str(a) for a in args), rc))
+        for tag, text in (("stdout", so), ("stderr", se)):
+            lines = (text or "").splitlines()
+            keep = [l for l in lines if not any(w in l.lower() for w in bad)]
+            dropped += len(lines) - len(keep)
+            if len(keep) > cap:
+                out.append("# %s truncated to last %d of %d lines" % (tag, cap, len(keep)))
+                keep = keep[-cap:]
+            out += ["%s: %s" % (tag, l) for l in keep]
+    text = "\n".join(out + ["# %d line(s) with secret words dropped" % dropped]) + "\n"
+    for sec in sorted({x for x in secrets if x}, key=len, reverse=True):
+        text = text.replace(sec, "<secret>")
+    return scrub_user_names(text)
+
+
+# purpose: Values of the peer environment that are secrets (password/secret/token/key names).
+def peer_env_secrets(env):
+    return [v for k, v in (env or {}).items()
+            if isinstance(v, str) and len(v) >= 4
+            and any(w in k.lower() for w in ("pass", "secret", "token", "key"))]
 
 
 # purpose: Condense `dumpsys package` lines of the notification permission.

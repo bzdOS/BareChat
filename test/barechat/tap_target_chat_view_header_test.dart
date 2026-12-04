@@ -13,6 +13,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 class _HeaderBackend implements MatrixBackend {
   @override
@@ -24,13 +25,29 @@ class _HeaderBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async => null;
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      BCMessagesResult(const [], end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult(const [], end: '');
   @override
-  Future<BCRoom?> getRoom(String roomId) async =>
-      BCRoom(roomId, name: 'Test Room', topic: 'resnap topic', memberCount: 2, isEncrypted: false);
+  Future<BCRoom?> getRoom(String roomId) async => BCRoom(
+    roomId,
+    name: 'Test Room',
+    topic: 'resnap topic',
+    memberCount: 2,
+    isEncrypted: false,
+  );
   @override
-  Future<List<BCRoom>> getRooms() async => [BCRoom('!r:localhost', name: 'Test Room', topic: 'resnap topic', memberCount: 2, isEncrypted: false)];
+  Future<List<BCRoom>> getRooms() async => [
+    BCRoom(
+      '!r:localhost',
+      name: 'Test Room',
+      topic: 'resnap topic',
+      memberCount: 2,
+      isEncrypted: false,
+    ),
+  ];
   @override
   Future<String?> getStateEvent(String roomId, String eventType) async => null;
   @override
@@ -58,20 +75,24 @@ void main() {
   setUp(() => BareChatBackend.injectTestBackend(_HeaderBackend()));
   tearDown(BareChatBackend.resetBackend);
 
-  testWidgets('chat_view header controls have tap target height >= 48', (tester) async {
+  testWidgets('chat_view header controls have tap target height >= 48', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: '!r:localhost'),
-    ));
-    for (var i = 0; i < 40; i++) await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: '!r:localhost'),
+      ),
+    );
+    for (var i = 0; i < 40; i++)
+      await tester.pump(const Duration(milliseconds: 120));
 
-    final l10n = L10n.of(tester.element(find.byType(BCChatView)));
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final found = <String, Size>{};
     bool walk(SemanticsNode n) {
       final d = n.getSemanticsData();
@@ -88,16 +109,27 @@ void main() {
       n.visitChildren(walk);
       return true;
     }
+
     walk(root);
 
     for (final key in ['avatar', 'title']) {
-      expect(found.containsKey(key), isTrue, reason: 'missing semantics node for $key');
-      expect(found[key]!.height, greaterThanOrEqualTo(48.0),
-          reason: '$key height ${found[key]!.height} < 48');
+      expect(
+        found.containsKey(key),
+        isTrue,
+        reason: 'missing semantics node for $key',
+      );
+      expect(
+        found[key]!.height,
+        greaterThanOrEqualTo(48.0),
+        reason: '$key height ${found[key]!.height} < 48',
+      );
     }
     if (found.containsKey('topic')) {
-      expect(found['topic']!.height, greaterThanOrEqualTo(48.0),
-          reason: 'topic height ${found['topic']!.height} < 48');
+      expect(
+        found['topic']!.height,
+        greaterThanOrEqualTo(48.0),
+        reason: 'topic height ${found['topic']!.height} < 48',
+      );
     }
   });
 }

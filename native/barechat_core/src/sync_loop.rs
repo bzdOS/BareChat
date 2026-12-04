@@ -74,6 +74,7 @@ pub extern "C" fn barechat_sync(
                         .timeout(Duration::from_secs(2)),
                     None => SyncSettings::default().timeout(Duration::from_secs(2)),
                 };
+                let counts_before = member_count_snapshot(client);
                 let response = client.sync_once(settings).await;
                 match response {
                     Ok(resp) => {
@@ -86,7 +87,7 @@ pub extern "C" fn barechat_sync(
                         let mut rooms = Vec::new();
                         for (room_id, update) in &resp.rooms.joined {
                             if let Some(room) = client.get_room(room_id) {
-                let mut room_json = room_to_json_async(&client, &room).await;
+                let mut room_json = joined_room_json_async(&client, &room, update, counts_before.get(room_id).copied()).await;
                                 room_json["membership"] = serde_json::json!("join");
                                 if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
@@ -439,6 +440,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
     let redecrypted = bc.redecrypted.clone();
     let unread = bc.unread.clone();
     if let Some(task) = bc.sync_task.take() { task.abort(); }
+    sync_status_update(&state, |s| s.loop_started());
     let task = bc.rt.spawn(async move {
         // REQ-PUSH-008: `Client::latest_events()`'s `listen_to_room` below only
         // ever gets fed real data if the `EventCache` is actually subscribed to
@@ -485,6 +487,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             // blackholed route nothing ever answers, and without this bound a
             // single dead round holds the loop past any recovery window.
             startup_progress_update(|p| p.sync_round_started());
+            let counts_before = member_count_snapshot(&client);
             let resp =
                 tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
             // START_SYNC_BACKOFF_PROBE_GATE
@@ -515,6 +518,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             match resp {
                 Ok(Ok(resp)) => {
                     delay = Duration::from_secs(5);
+                    sync_status_update(&state, |s| s.round_ok(unix_ms_now()));
                     startup_progress_update(|p| { p.first_sync_done(); p.sync_round_ok(); });
                     // REQ-E2EE-003: keep the one-time-key pool refilled on
                     // every successful sync round (see refill_own_one_time_keys'
@@ -566,7 +570,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             // neither ever exercised it). Idempotent and cheap once a room
                             // is already registered — safe to call on every poll.
                             let _ = client.latest_events().await.listen_to_room(room_id).await;
-                            let mut room_json = room_to_json_async(&client, &room).await;
+                            let mut room_json = joined_room_json_async(&client, &room, update, counts_before.get(room_id).copied()).await;
                             room_json["membership"] = serde_json::json!("join");
                             if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
@@ -655,6 +659,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         let mut st = state.lock().unwrap();
                         st.error = Some(e.to_string());
                     }
+                    let err_kind = classify_sync_error(e.client_api_error_kind(), server_answered);
+                    sync_status_update(&state, |s| s.round_failed(err_kind, ended));
                     startup_progress_update(|p| p.sync_round_failed(&e.to_string()));
                     if ended {
                         tracing::info!(
@@ -679,6 +685,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         st.error =
                             Some("sync round timed out; network unreachable".to_string());
                     }
+                    sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network, false));
                     startup_progress_update(|p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }
             }
@@ -907,8 +914,10 @@ mod sync_backoff_nudge_tests {
 /// Returns the JSON result, or `{"error":"..."}` on failure, or `{}` while
 /// the job is still running. The result or error is taken (moved out of the job
 /// state) by the first poll that sees it, so a second poll of the same op gives
-/// `{}` again; the slot itself stays in `bc.jobs` until a new job with the same
-/// op name replaces it.
+/// `{}` again. A fixed-name slot stays in `bc.jobs` until a new job with the
+/// same op name replaces it; a per-call slot (a name with ':') is removed as soon
+/// as its result or error is read, so a later poll of it gives
+/// `{"error":"no such job"}`.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_char) -> *mut c_char {
     let bc = handle_mut!(handle, err_json("null client handle"));
@@ -924,6 +933,12 @@ pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_ch
         Ok(s) => s,
         Err(_) => return to_c_string(r#"{"error":"job state poisoned"}"#),
     };
+    let finished = st.error.is_some() || st.result.is_some();
+    if finished && is_per_call_slot(&op_name) {
+        // A per-call slot (`messages:7`, `redact:3`) is read once; drop it so
+        // the jobs map does not grow by one entry per call.
+        drop_finished_slot(bc, &op_name);
+    }
     if let Some(e) = st.error.take() {
         // serde_json-encoded (not the naive `format!` this used before) so an
         // error message containing a literal quote or backslash — e.g.
@@ -935,5 +950,27 @@ pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_ch
     match st.result.take() {
         Some(p) => to_c_string(&p),
         None => to_c_string("{}"),
+    }
+}
+
+/// purpose: The single rule for which job slots are private to one call: a name
+///   with a ':' (`messages:7`, `redact:3`, built by the Dart side's one slot-id
+///   helper). Such a slot is dropped once its result has been read.
+/// input: op: &str - the job slot name.
+/// output: bool - true when the slot belongs to one call only.
+/// sideEffects: none.
+pub(crate) fn is_per_call_slot(op: &str) -> bool {
+    op.contains(':')
+}
+
+/// purpose: Remove the job slot `op` from the client's job map (a finished
+///   per-call slot whose result has been read). The poller still holds the
+///   slot's state `Arc`, so its already-taken result stays readable for it.
+/// input: bc: &BareChatClient; op: &str - the slot name.
+/// output: none.
+/// sideEffects: removes one entry from `bc.jobs`.
+pub(crate) fn drop_finished_slot(bc: &BareChatClient, op: &str) {
+    if let Ok(mut jobs) = bc.jobs.lock() {
+        jobs.remove(op);
     }
 }

@@ -116,16 +116,7 @@ class _LoginUiaButton extends StatefulWidget {
 }
 
 class _LoginUiaButtonState extends State<_LoginUiaButton> {
-  static const _testHomeserver = 'https://example.org';
-
   Future<void> _startRegistration() async {
-    final root = _testHomeserver.endsWith('/')
-        ? _testHomeserver.substring(0, _testHomeserver.length - 1)
-        : _testHomeserver;
-    final fallbackUrl = Uri.parse(
-      '$root/_matrix/client/v3/auth/${widget.stage}/fallback/web?session=${widget.session}',
-    );
-
     if (!mounted) return;
     final proceed = await showDialog<bool>(
       context: context,
@@ -155,7 +146,7 @@ class _LoginUiaButtonState extends State<_LoginUiaButton> {
       ),
     );
     if (proceed != true) {
-      final msg = 'Verification not completed.';
+      const msg = 'Verification not completed.';
       widget.onError?.call(msg);
       return;
     }

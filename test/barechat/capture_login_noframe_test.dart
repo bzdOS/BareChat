@@ -5,7 +5,6 @@
 // removed. Same pumping and acceptance asserts as capture_login_frame_test.dart;
 // the toImage/toByteData/writeAsBytes block is cut out so the hang can be
 // attributed to harness vs application code.
-import 'dart:io';
 
 import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/config/setting_keys.dart';
@@ -34,18 +33,12 @@ void main() {
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: RepaintBoundary(
-          key: repaintKey,
-          child: const BCLogin(),
-        ),
+        home: RepaintBoundary(key: repaintKey, child: const BCLogin()),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsWidgets);
     expect(find.text('Sign in'), findsWidgets);
-
-    // ignore: avoid_print
-    print('NOFRAME_PROBE: pump+asserts done, no frame step');
   });
 }

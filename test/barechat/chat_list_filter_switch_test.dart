@@ -37,6 +37,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -131,10 +132,7 @@ void main() {
     final finder = find.widgetWithText(FilterChip, label);
     if (finder.evaluate().isEmpty) return false;
     final node = tester.getSemantics(finder);
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.tap,
-    );
+    semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
     return true;
   }
@@ -150,13 +148,15 @@ void main() {
 
   // Same, by semantics tap on the button and then on the item.
   Future<bool> tapMenuItemBySemantics(WidgetTester tester, String label) async {
-    final owner = tester.binding.pipelineOwner.semanticsOwner!;
+    final owner = semanticsOwnerOf(tester);
     owner.performAction(
       tester
-          .getSemantics(find.descendant(
-            of: find.byKey(ChatlistKeys.moreFilters),
-            matching: find.byType(IconButton),
-          ))
+          .getSemantics(
+            find.descendant(
+              of: find.byKey(ChatlistKeys.moreFilters),
+              matching: find.byType(IconButton),
+            ),
+          )
           .id,
       SemanticsAction.tap,
     );
@@ -181,7 +181,9 @@ void main() {
         // NOT overwritten: it still says 'spaces', so the moment a space
         // exists the spaces view is what the user gets.
         expect(
-          (await SharedPreferences.getInstance()).getString(PrefKeys.roomListFilter),
+          (await SharedPreferences.getInstance()).getString(
+            PrefKeys.roomListFilter,
+          ),
           'spaces',
         );
         handle.dispose();

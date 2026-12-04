@@ -31,13 +31,42 @@ if mode == "exit1":
 if mode == "badjson":
     print("not json at all")
     sys.exit(0)
+state_path = log + ".state"
+state = json.load(open(state_path)) if os.path.exists(state_path) else {"events": []}
+evs = state["events"]
+def add(ev):
+    ev["event_id"] = "$ev" + str(len(evs) + 1)
+    ev["origin_server_ts"] = 1000 + len(evs)
+    evs.append(ev)
+    return ev["event_id"]
 if verb == "rooms":
     out = {"ok": True, "op": "rooms", "rooms": [{"room_id": "!r1:x"}]}
+elif verb == "send":
+    out = {"ok": True, "op": "send", "event_id": add({"type": "m.room.message", "body": sys.argv[5], "redacted": False,
+                                                      "sender": "@" + sys.argv[2] + ":x"})}
+elif verb == "react":
+    target, key = sys.argv[5], sys.argv[6]
+    out = {"ok": True, "op": "react", "event_id": add({"type": "m.reaction", "body": "", "redacted": False,
+                                                       "sender": "@" + (os.environ.get("FAKE_REACT_SENDER") or sys.argv[2]) + ":x",
+                                                       "relates_to": {"event_id": target, "key": key}})}
+elif verb == "redact":
+    if mode != "noredact":
+        for e in evs:
+            if e["event_id"] == sys.argv[5]:
+                e["redacted"] = True
+    out = {"ok": True, "op": "redact", "event_id": "$rd"}
 elif verb == "timeline":
-    bodies = [json.loads(l)["argv"][4] for l in open(log) if json.loads(l)["argv"][0] == "send"]
-    out = {"ok": True, "op": "timeline", "events": [{"body": b, "redacted": False} for b in bodies]}
+    shown = []
+    for e in reversed(evs):  # newest first, like the core
+        e = dict(e)
+        e["reactions"] = [] if mode == "noreact" else [
+            {"key": r["relates_to"]["key"], "count": 1} for r in evs
+            if r["type"] == "m.reaction" and not r["redacted"] and r["relates_to"]["event_id"] == e["event_id"]]
+        shown.append(e)
+    out = {"ok": True, "op": "timeline", "events": shown}
 else:
     out = {"ok": True, "op": verb}
+json.dump(state, open(state_path, "w"))
 print("log noise")
 print(json.dumps(out))
 '''
@@ -76,9 +105,11 @@ def run(env, name):
 def test_send_message_maps_verbs_and_passes(stand):
     env, tmp = stand
     res = run(env, "send-message.headless.g.tsv")
-    assert [r[1] for r in res] == [hr.PASS] * 4, res
+    assert [r[1] for r in res] == [hr.PASS] * 7 + [hr.SKIP], res
     verbs = [c["argv"][0] for c in calls(tmp)]
-    assert verbs == ["rooms", "open-room", "send", "timeline"]
+    # expect-text, expect-backend-call send:, (wait-sync), expect-text again
+    assert verbs == ["rooms", "open-room", "send", "timeline", "timeline", "sync", "timeline"]
+    assert "driver-only, skipped for console" in res[-1][2]
     send = next(c for c in calls(tmp) if c["argv"][0] == "send")
     assert send["argv"][1:] == ["bc_lin_fixa", "-", "!r1:x", "hello headless"]
 
@@ -132,10 +163,11 @@ def test_no_register(stand):
     drv = hr.ConsoleDriver(env=env)
     with pytest.raises(RuntimeError):
         drv._call("register")
-    src = open(hr.__file__, encoding="utf-8").read()
-    assert 'CONSOLE_VERBS = frozenset(("login", "rooms", "open-room", "send", "timeline"))' in src
-    assert '"register"' not in src.replace('is deliberately absent', '').split("class ConsoleDriver")[1].replace(
-        '"verb %r is not allowed (no register, no unmapped verb)"', "")
+    assert hr.CONSOLE_VERBS == frozenset(("login", "rooms", "open-room", "send", "timeline", "sync", "react", "redact"))
+    for verb in ("register", "logout", "anything-else"):
+        with pytest.raises(RuntimeError, match="not allowed"):
+            drv._call(verb)
+    assert all(c["argv"][0] != "register" for c in calls(tmp))
 
 
 def test_missing_env_exits_without_secret(monkeypatch):
@@ -144,3 +176,246 @@ def test_missing_env_exits_without_secret(monkeypatch):
     with pytest.raises(SystemExit) as ei:
         hr.make_driver("console")
     assert "BARECHAT_HS" in str(ei.value)
+
+
+def opened(env):
+    drv = hr.ConsoleDriver(env=env)
+    assert drv.do("tap", hr._IDS["chatlist"]["room-row"]) is True
+    return drv
+
+
+def test_wait_sync_runs_sync_verb(stand):
+    env, tmp = stand
+    drv = hr.ConsoleDriver(env=env)
+    assert drv.do("wait-sync", None, {}) is True and drv.skip == ""
+    assert [c["argv"][0] for c in calls(tmp)] == ["sync"]
+
+
+def test_expect_backend_send_checks_room_timeline(stand):
+    env, tmp = stand
+    drv = opened(env)
+    assert drv.do("expect-backend-call", None, {"value": "send:hi"}) is False
+    assert "not in the room" in drv.why
+    drv.composer = "hi"
+    drv.do("tap", hr.SEND_BUTTON)
+    assert drv.do("expect-backend-call", None, {"value": "send:hi"}) is True and drv.skip == ""
+    assert calls(tmp)[-1]["argv"][0] == "timeline"
+
+
+def test_expect_backend_send_without_room_fails(stand):
+    env, _ = stand
+    drv = hr.ConsoleDriver(env=env)
+    assert drv.do("expect-backend-call", None, {"value": "send:hi"}) is False
+    assert "no room is open" in drv.why
+
+
+@pytest.mark.parametrize("name,sid,value", [
+    ("expect-backend-call", None, "somethingelse:$x"),
+    ("expect-count", "chat.message-bubble", "4"),
+])
+def test_unobservable_expectations_are_explicit_skip(stand, name, sid, value):
+    env, tmp = stand
+    drv = hr.ConsoleDriver(env=env)
+    row = {"step": "s9", "action": name, "semantics-id": sid, "value": value, "wired": "yes"}
+    res, why = hr.run_step(drv, row)
+    assert res == hr.SKIP and "driver-only, skipped for console" in why
+    assert calls(tmp) == []  # no verb ran, nothing was faked
+
+
+def test_unknown_action_fails_with_step_id(stand):
+    env, _ = stand
+    rows = [{"step": "step-xyz", "action": "frobnicate", "semantics-id": "chat.x", "wired": "yes"}]
+    res = hr.run_scenario(hr.ConsoleDriver(env=env), rows)
+    assert res[0][0] == "step-xyz" and res[0][1] == hr.FAIL and "no verb for frobnicate" in res[0][2]
+
+
+def sent_then(env, body="delete me"):
+    drv = opened(env)
+    drv.composer = body
+    assert drv.do("tap", hr.SEND_BUTTON) is True
+    return drv
+
+
+def backend(drv, value):
+    return drv.do("expect-backend-call", None, {"value": value})
+
+
+def test_send_remembers_event_id_under_the_scenario_ref(stand):
+    env, _ = stand
+    drv = sent_then(env)
+    assert drv.refs == {"$sent1": "$ev1"}
+    drv.composer = "second"
+    drv.do("tap", hr.SEND_BUTTON)
+    assert drv.refs["$sent2"] == "$ev2"
+
+
+def test_redact_check_passes_after_a_delete_and_fails_without_one(stand):
+    env, tmp = stand
+    drv = sent_then(env)
+    assert backend(drv, "redact:$sent1") is False and "not redacted" in drv.why
+    assert drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "delete me"}) is True
+    assert drv.do("tap", hr.MENU_DELETE) is True
+    assert drv.do("tap", hr.DELETE_CONFIRM) is True
+    redact = next(c for c in calls(tmp) if c["argv"][0] == "redact")
+    assert redact["argv"][1:] == ["bc_lin_fixa", "-", "!r1:x", "$ev1"]
+    assert backend(drv, "redact:$sent1") is True and drv.skip == ""
+
+
+def test_redact_check_fails_when_the_core_did_not_redact(stand):
+    env, _ = stand
+    env["FAKE_MODE"] = "noredact"
+    drv = sent_then(env)
+    drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "delete me"})
+    drv.do("tap", hr.DELETE_CONFIRM)
+    assert backend(drv, "redact:$sent1") is False and "not redacted" in drv.why
+
+
+def test_react_check_on_e0_is_the_newest_message_and_passes_after_a_reaction(stand):
+    env, tmp = stand
+    drv = sent_then(env, "older")
+    drv.composer = "newest"
+    drv.do("tap", hr.SEND_BUTTON)
+    assert backend(drv, "react:$e0 \U0001F44D") is False and "no reaction" in drv.why
+    assert drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "body number 0"}) is True
+    assert drv.target == "$ev2"  # stub text absent: the newest message
+    assert drv.do("tap", hr.QUICK_REACTION, {"value": "\U0001F44D"}) is True
+    react = next(c for c in calls(tmp) if c["argv"][0] == "react")
+    assert react["argv"][1:] == ["bc_lin_fixa", "-", "!r1:x", "$ev2", "\U0001F44D"]
+    assert drv.refs["$react1"] == "$ev3"
+    assert backend(drv, "react:$e0 \U0001F44D") is True and drv.skip == ""
+    assert backend(drv, "react:$e0 other") is False
+
+
+def test_react_check_without_selection_uses_newest_message(stand):
+    env, _ = stand
+    drv = sent_then(env, "only")
+    drv.target = None
+    assert drv.do("tap", hr.QUICK_REACTION, {"value": "x"}) is False
+    assert backend(drv, "react:$e0 x") is False
+
+
+def test_react_check_fails_when_timeline_lacks_reactions(stand):
+    env, _ = stand
+    env["FAKE_MODE"] = "noreact"
+    drv = sent_then(env)
+    drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "delete me"})
+    drv.do("tap", hr.QUICK_REACTION, {"value": "x"})
+    assert backend(drv, "react:$e0 x") is False and "no reaction" in drv.why
+
+
+def test_unreact_is_redact_of_the_reaction_ref(stand):
+    env, _ = stand
+    drv = sent_then(env)
+    drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "delete me"})
+    drv.do("tap", hr.QUICK_REACTION, {"value": "x"})
+    assert backend(drv, "redact:$react1") is False
+    drv._call("redact", drv.room_id, drv.refs["$react1"])
+    assert backend(drv, "redact:$react1") is True
+    assert backend(drv, "react:$e0 x") is False  # the redacted reaction no longer counts
+
+
+def test_unresolvable_refs_fail_with_reason(stand):
+    env, _ = stand
+    drv = opened(env)
+    assert backend(drv, "redact:$sent1") is False and "no such send" in drv.why
+    assert backend(drv, "react:$e0 x") is False and "no message event" in drv.why
+    assert drv.do("tap", hr.DELETE_CONFIRM) is False and "no event is selected" in drv.why
+
+
+# ---- chips, expect-absent, un-react, read() ----
+EMOJI = "\U0001F44D"
+
+
+def reacted(env, key=EMOJI, body="body number 0"):
+    drv = sent_then(env, body)
+    assert drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": body}) is True
+    assert drv.do("tap", hr.QUICK_REACTION, {"value": key}) is True
+    return drv
+
+
+def test_expect_absent_bubble_passes_when_gone_and_fails_while_present(stand):
+    env, _ = stand
+    drv = sent_then(env, "delete me")
+    gone = lambda: drv.do("expect-absent", hr.MESSAGE_BUBBLE, {"value": "delete me"})
+    assert gone() is False and "still in the room" in drv.why
+    drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "delete me"})
+    drv.do("tap", hr.DELETE_CONFIRM)
+    assert gone() is True
+
+
+def test_expect_absent_chip_passes_without_and_fails_with_the_reaction(stand):
+    env, _ = stand
+    drv = sent_then(env, "m")
+    assert drv.do("expect-absent", hr.REACTION_CHIP, {}) is True
+    drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "m"})
+    drv.do("tap", hr.QUICK_REACTION, {"value": EMOJI})
+    assert drv.do("expect-absent", hr.REACTION_CHIP, {}) is False and "still shows" in drv.why
+    assert drv.do("expect-absent", hr.REACTION_CHIP, {"value": EMOJI}) is False
+    assert drv.do("expect-absent", hr.REACTION_CHIP, {"value": "other"}) is True
+
+
+def test_expect_absent_other_id_fails_with_reason(stand):
+    env, _ = stand
+    drv = sent_then(env, "m")
+    assert drv.do("expect-absent", "chat.something-else", {"value": "m"}) is False
+    assert "no console check" in drv.why
+    assert drv.do("expect-absent", hr.MESSAGE_BUBBLE, {}) is False  # no text: not guessed
+
+
+def test_chip_present_passes_with_reaction_and_fails_without(stand):
+    env, _ = stand
+    drv = sent_then(env, "m")
+    drv.do("long-press", hr.MESSAGE_BUBBLE, {"value": "m"})
+    assert drv.do("expect-text", hr.REACTION_CHIP, {"value": EMOJI}) is False and "no reaction" in drv.why
+    assert drv.do("expect-present", hr.REACTION_CHIP, {"value": EMOJI}) is False
+    drv.do("tap", hr.QUICK_REACTION, {"value": EMOJI})
+    assert drv.do("expect-text", hr.REACTION_CHIP, {"value": EMOJI}) is True
+    assert drv.do("expect-present", hr.REACTION_CHIP, {"value": EMOJI}) is True
+    assert drv.do("expect-text", hr.REACTION_CHIP, {"value": "1"}) is True   # count
+    assert drv.do("expect-text", hr.REACTION_CHIP, {"value": "2"}) is False
+    assert drv.do("expect-text", hr.REACTION_CHIP, {"value": "other"}) is False
+
+
+def test_tap_chip_unreacts_the_own_reaction(stand):
+    env, tmp = stand
+    drv = reacted(env)
+    assert drv.do("tap", hr.REACTION_CHIP, {}) is True
+    rd = [c for c in calls(tmp) if c["argv"][0] == "redact"][-1]
+    assert rd["argv"][1:] == ["bc_lin_fixa", "-", "!r1:x", "$ev2"]  # the reaction, not the message
+    assert drv.do("expect-absent", hr.REACTION_CHIP, {"value": EMOJI}) is True
+
+
+def test_tap_chip_without_own_reaction_fails(stand):
+    env, tmp = stand
+    env["FAKE_REACT_SENDER"] = "someone_else"
+    drv = reacted(env)
+    assert drv.do("tap", hr.REACTION_CHIP, {}) is False and "no own reaction" in drv.why
+    assert all(c["argv"][0] != "redact" for c in calls(tmp))
+    drv2 = sent_then({**env, "FAKE_REACT_SENDER": ""}, "n")
+    drv2.do("long-press", hr.MESSAGE_BUBBLE, {"value": "n"})
+    assert drv2.do("tap", hr.REACTION_CHIP, {"value": "x"}) is False  # nothing reacted at all
+
+
+def test_read_returns_the_newest_message_not_the_oldest(stand):
+    env, _ = stand
+    drv = sent_then(env, "first")
+    drv.composer = "second"
+    drv.do("tap", hr.SEND_BUTTON)
+    el = drv.read(hr.MESSAGE_BUBBLE)
+    assert el["text"] == "second" and el["texts"] == ["second", "first"]
+    assert hr.run_step(drv, {"step": "s", "action": "expect-text", "semantics-id": hr.MESSAGE_BUBBLE,
+                             "value": "second", "wired": "yes"})[0] == hr.PASS
+
+
+@pytest.mark.parametrize("name", ["reaction", "delete-own"])
+def test_full_reaction_and_delete_scenarios_run_end_to_end(stand, name):
+    env, tmp = stand
+    # the scenarios act on a message the room already holds (the reaction one long-presses "body number 0")
+    pre = hr.ConsoleDriver(env=env)
+    pre.do("tap", hr._IDS["chatlist"]["room-row"])
+    pre.composer = "body number 0"
+    pre.do("tap", hr.SEND_BUTTON)
+    res = run(env, name + ".headless.g.tsv")
+    assert not [r for r in res if r[1] != hr.PASS], res
+    assert not any("no verb" in r[2] for r in res)
+    assert all(c["argv"][0] != "register" for c in calls(tmp))

@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Behaviour tests for scripts/headless_gate.sh: the script is run with fake
+flutter/python executables that record their argv."""
+import glob
+import os
+import subprocess
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(ROOT, "scripts", "headless_gate.sh")
+N_TSV = len(glob.glob(os.path.join(ROOT, "tool", "scenario", "generated", "*.headless.g.tsv")))
+
+
+def fake(path, code=0, out=""):
+    log = str(path) + ".argv"
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\necho "$@" >> "%s"\n' % log)
+        if out:
+            f.write("echo '%s'\n" % out)
+        f.write("exit %d\n" % code)
+    os.chmod(path, 0o755)
+    return log
+
+
+def run(tmp_path, args, flutter=(0, ""), python=(0, ""), env=None):
+    fl, py = tmp_path / "fflutter", tmp_path / "fpython"
+    logs = {"flutter": fake(fl, *flutter), "python": fake(py, *python)}
+    e = {"PATH": os.environ["PATH"], "HG_FLUTTER": str(fl), "HG_PYTHON": str(py),
+         "HG_OUT": str(tmp_path / "out"), "TMPDIR": str(tmp_path)}
+    e.update(env or {})
+    p = subprocess.run(["bash", SCRIPT] + args, capture_output=True, text=True, env=e)
+    return p, logs
+
+
+def argv(log):
+    return open(log).read() if os.path.exists(log) else None
+
+
+def last(p):
+    return p.stdout.strip().splitlines()[-1]
+
+
+def test_both_pass(tmp_path):
+    p, _ = run(tmp_path, ["--core", "model"])
+    assert p.returncode == 0
+    assert last(p).startswith("HEADLESS GATE: OK app=ok core=model:ok scenarios=%d " % N_TSV)
+    assert N_TSV > 0
+
+
+def test_app_fails_core_still_runs(tmp_path):
+    p, logs = run(tmp_path, ["--core", "model"], flutter=(1, "Some tests failed."))
+    assert p.returncode == 1
+    assert last(p).startswith("HEADLESS GATE: FAIL part=app app=fail core=model:ok")
+    assert "Some tests failed." in last(p)
+    assert argv(logs["python"]) is not None
+
+
+def test_core_fails(tmp_path):
+    p, _ = run(tmp_path, ["--core", "model"], python=(1, "summary: 2 problem(s), 0 skipped"))
+    assert p.returncode == 1
+    assert last(p).startswith("HEADLESS GATE: FAIL part=core app=ok core=model:fail")
+    assert "summary: 2 problem(s), 0 skipped" in last(p)
+
+
+def test_console_missing_env_names_variable_no_leak(tmp_path):
+    binp = tmp_path / "bcc"
+    fake(binp)
+    p, _ = run(tmp_path, ["--core", "console"],
+               env={"BC_CONSOLE_BIN": str(binp), "WL_USER_A": "secret-marker-xyz"})
+    assert p.returncode == 2
+    assert "BARECHAT_HS" in p.stderr
+    assert "secret-marker-xyz" not in p.stdout + p.stderr
+
+
+def test_driver_default_skip_and_console(tmp_path):
+    p, logs = run(tmp_path, [])
+    assert p.returncode == 0
+    assert argv(logs["python"]) is None
+    assert "core=skip:skip" in last(p)
+    binp = tmp_path / "bcc"
+    fake(binp)
+    p, logs = run(tmp_path, [], env={"BC_CONSOLE_BIN": str(binp), "BARECHAT_HS": "h",
+                                    "WL_USER_A": "a", "WL_USER_B": "b"})
+    assert p.returncode == 0, p.stderr
+    assert "--driver console" in argv(logs["python"])
+    assert "core=console:ok" in last(p)
+
+
+def test_both_skip(tmp_path):
+    p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"])
+    assert p.returncode == 0
+    assert last(p).startswith("HEADLESS GATE: OK app=skip core=skip:skip ")
+    assert argv(logs["flutter"]) is None and argv(logs["python"]) is None

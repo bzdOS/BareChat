@@ -20,10 +20,10 @@ import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
-import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +33,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'support/semantics.dart';
 
 /// REQ-CHAT-037: fake url_launcher backend (real platform channels don't
 /// exist in a `flutter test` sandbox) that just records what would have been
@@ -199,10 +200,7 @@ void main() {
   Future<void> openBubbleMenu(WidgetTester tester, Finder target) async {
     final semantics = tester.ensureSemantics();
     final node = tester.getSemantics(target);
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.longPress,
-    );
+    semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.longPress);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.takeException(); // expected pre-existing overflow, not under test
@@ -1168,7 +1166,9 @@ void main() {
         // and matching motion_prefs_test.dart's own established use of the
         // AppState toggle for this exact reason).
         await AppState().setBool(SettingKeys.reduceAnimations, true);
-        addTearDown(() => AppState().setBool(SettingKeys.reduceAnimations, false));
+        addTearDown(
+          () => AppState().setBool(SettingKeys.reduceAnimations, false),
+        );
 
         await tester.pumpWidget(
           bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () {}),
@@ -1187,7 +1187,9 @@ void main() {
       'reduce motion never prevents onReply from firing on a triggering swipe',
       (tester) async {
         await AppState().setBool(SettingKeys.reduceAnimations, true);
-        addTearDown(() => AppState().setBool(SettingKeys.reduceAnimations, false));
+        addTearDown(
+          () => AppState().setBool(SettingKeys.reduceAnimations, false),
+        );
 
         var replied = 0;
         await tester.pumpWidget(
@@ -2182,10 +2184,9 @@ void main() {
     Future<void> openBubbleMenu(WidgetTester tester, Finder target) async {
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(target);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.longPress,
-      );
+      semanticsOwnerOf(
+        tester,
+      ).performAction(node.id, SemanticsAction.longPress);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       tester
@@ -2257,10 +2258,9 @@ void main() {
     Future<void> openBubbleMenu(WidgetTester tester) async {
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(find.byType(BCLongPress).first);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.longPress,
-      );
+      semanticsOwnerOf(
+        tester,
+      ).performAction(node.id, SemanticsAction.longPress);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       tester
@@ -2414,10 +2414,9 @@ void main() {
     Future<void> openBubbleMenu(WidgetTester tester, Finder target) async {
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(target);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.longPress,
-      );
+      semanticsOwnerOf(
+        tester,
+      ).performAction(node.id, SemanticsAction.longPress);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       tester.takeException();
@@ -2779,10 +2778,7 @@ void main() {
       // use to activate the same GestureDetector.onTap.
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(find.text('foo@example.com'));
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.tap,
-      );
+      semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
       await tester.pumpAndSettle();
       semantics.dispose();
 
@@ -2811,10 +2807,7 @@ void main() {
 
         final semantics = tester.ensureSemantics();
         final node = tester.getSemantics(find.text('geo:52.5,13.4'));
-        tester.binding.pipelineOwner.semanticsOwner!.performAction(
-          node.id,
-          SemanticsAction.tap,
-        );
+        semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
         await tester.pumpAndSettle();
         semantics.dispose();
 
@@ -3230,11 +3223,11 @@ void main() {
     Widget timelineOf(List<BCEvent> events) => MaterialApp(
       home: Scaffold(
         body: ListView.builder(
-          // cacheExtent: 0 makes off-screen disposal happen exactly at the
+          // scrollCacheExtent 0 makes off-screen disposal happen exactly at the
           // viewport edge instead of Flutter's default ~250px fuzz, so a
           // modest scroll distance is enough to deterministically dispose
           // the first item's Element without AutomaticKeepAliveClientMixin.
-          cacheExtent: 0,
+          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
           itemCount: events.length,
           // No fixed-height wrapper — BCMessageBubble sizes itself
           // naturally here exactly like the real chat_view.dart timeline
@@ -3289,7 +3282,7 @@ void main() {
       );
 
       // Scroll far enough that the long message (the first item) is well
-      // outside the viewport, with cacheExtent 0 disposing its Element.
+      // outside the viewport, with scrollCacheExtent 0 disposing its Element.
       await tester.drag(find.byType(ListView), const Offset(0, -3000));
       await tester.pumpAndSettle();
       expect(
@@ -3689,10 +3682,7 @@ void main() {
     // Open the options sheet via long-press on the status text
     final semantics = tester.ensureSemantics();
     final node = tester.getSemantics(find.byType(BCLongPress).first);
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.longPress,
-    );
+    semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.longPress);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.takeException(); // pre-existing overflow

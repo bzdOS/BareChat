@@ -331,7 +331,7 @@ app_start() {
   mkdir -p "$home"; chmod 700 "$home"
   rm -f "$STAND_WL_RUN/app.pid" "$home/.keyring.pid"
   XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 HOME="$home" \
-    XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland NO_AT_BRIDGE=1 \
+    XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland NO_AT_BRIDGE=1 BARECHAT_INPUT_TRACE=1 \
     setsid env -u DISPLAY dbus-run-session -- bash -c '
       printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
       for d in /proc/[0-9]*; do

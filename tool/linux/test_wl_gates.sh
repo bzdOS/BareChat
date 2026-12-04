@@ -567,6 +567,24 @@ rm -f "$tmp/new.json"; g_prefs_set_true "$tmp/new.json" flutter.allowErase
 t prefs_missing_file_created test "$(pj "$tmp/new.json" flutter.allowErase)" = true
 printf 'not json' >"$pf"; g_prefs_set_true "$pf" flutter.allowErase
 t prefs_garbage_replaced test "$(pj "$pf" flutter.allowErase)" = true
+# app-side judgment of a typed line: fixture logs of the app's input trace (the 04.12 r_p0_07 shape)
+al="$tmp/app.log"; nl="$tmp/app-notrace.log"
+{ echo "INPUTTRACE 1796347034000 in TextInputClient.updateEditingState client=4 len=12"
+  echo "INPUTTRACE 1796347034500 out TextInput.setEditingState len=0 sel=0..0"
+  for k in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "INPUTTRACE $((1796347034900 + k * 30)) in TextInputClient.updateEditingState client=4 len=$k"; done
+} >"$al"
+echo "plain app log line" >"$nl"
+t app_len_last_after_since_is_12 test "$(g_app_composer_len "$al" 1796347034800)" = 12
+t app_len_before_since_ignored test -z "$(g_app_composer_len "$al" 1796347035500)"
+t app_len_no_trace_empty test -z "$(g_app_composer_len "$nl" 0)"
+t app_class_12_with_lost_frame_ok test "$(g_app_line_class 12 lost)" = ok
+t app_class_empty_lost test "$(g_app_line_class "" ok)" = lost
+t app_class_7_truncated test "$(g_app_line_class 7 ok)" = truncated
+t app_class_13_extra test "$(g_app_line_class 13 ok)" = extra
+t app_class_notrace_keeps_lost test "$(g_app_line_class notrace lost)" = lost
+t app_class_notrace_keeps_ok test "$(g_app_line_class notrace ok)" = ok
+# falsification: the old frame judgment of an empty-composer frame is lost although the app said 12
+t old_frame_judgment_says_lost_on_empty_frame test "$(g_typed_class "сообщение..." "")" = lost
 kill "$srv" 2>/dev/null
 if [ -n "$bad" ]; then echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; fi
 if [ "$skipped" -gt 0 ]; then echo "TEST: SKIP $skipped OCR cases ($((n - skipped))/$n passed) - install per stand-deps.txt"; exit 77; fi

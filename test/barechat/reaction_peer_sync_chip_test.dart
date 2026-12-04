@@ -78,12 +78,11 @@ void main() {
   setUpAll(() => SharedPreferences.setMockInitialValues({}));
   tearDown(BareChatBackend.resetBackend);
 
-  test('peer reaction delivered by a sync tick is a chip', () async {
+  testWidgets('peer reaction delivered by a sync tick is a chip', (tester) async {
     final backend = _Backend();
     BareChatBackend.injectTestBackend(backend);
     final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
-    await ctrl.loadMessages();
+    await tester.runAsync(ctrl.loadMessages);
     expect(ctrl.events.map((e) => e.id).toList(), [_msgId]);
 
     backend.pollResults = [
@@ -103,12 +102,14 @@ void main() {
     ];
     await BareChatBackend().startSync();
     addTearDown(() => BareChatBackend().stopSync());
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1300));
     // ignore: avoid_print
     print(
       'events=${ctrl.events.map((e) => '${e.id}:${e.eventType}').toList()} '
       'chips=${ctrl.groupedReactions().keys.toList()}',
     );
     expect(ctrl.groupedReactions()[_msgId]?.length, 1);
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 }

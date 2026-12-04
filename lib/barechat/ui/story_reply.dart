@@ -18,6 +18,7 @@
 ///   require rewriting this function — see HANDOFF for the integration
 ///   note.
 // END_STORY_REPLY
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -51,7 +52,7 @@ Future<void> openDmAndReplyToStory(
     final dmId = await create(authorUserId);
     if (dmId == null || !context.mounted) return;
     go(
-      '/bc/rooms/${Uri.encodeComponent(dmId)}',
+      roomLocation(dmId),
       extra: {'replyTo': storyEvent},
     );
   } catch (e) {

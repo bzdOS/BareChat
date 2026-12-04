@@ -30,23 +30,26 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('core sync_state session_ended makes SyncUseCase emit onSessionEnded', () async {
+  testWidgets('core sync_state session_ended makes SyncUseCase emit onSessionEnded', (tester) async {
     final uc = SyncUseCase(_FakeBackend('session_ended'));
     var fired = 0;
     uc.onSessionEnded.listen((_) => fired++);
+    final ended = uc.onSessionEnded.first.timeout(const Duration(seconds: 5));
     uc.start();
-    await uc.onSessionEnded.first.timeout(const Duration(seconds: 5));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // the first poll fires after 1 s; the bound below is the old timeout
+    await tester.pump(const Duration(seconds: 5));
+    await ended;
+    await tester.pump(const Duration(milliseconds: 50));
     expect(fired, 1);
     uc.stop();
   });
 
-  test('core sync_state error does not end the session', () async {
+  testWidgets('core sync_state error does not end the session', (tester) async {
     final uc = SyncUseCase(_FakeBackend('error'));
     var fired = 0;
     uc.onSessionEnded.listen((_) => fired++);
     uc.start();
-    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    await tester.pump(const Duration(milliseconds: 2500));
     uc.stop();
     expect(fired, 0);
   });

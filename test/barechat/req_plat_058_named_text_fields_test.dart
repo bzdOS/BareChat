@@ -47,7 +47,6 @@
 // `Tooltip` on the same node -- precisely because only the second route is
 // known to have reached a real platform tree.
 
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -59,6 +58,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 /// One node the platform would be handed with nothing to announce.
 class NafFinding {
@@ -78,10 +78,6 @@ List<NafFinding> nafScan(SemanticsNode node) {
   final d = node.getSemanticsData();
   final named = (d.label.isNotEmpty) || (d.tooltip?.isNotEmpty ?? false);
   final exposed = node.rect.width > 0 && node.rect.height > 0;
-  final actionable =
-      d.hasAction(SemanticsAction.tap) ||
-      d.hasAction(SemanticsAction.longPress) ||
-      d.hasAction(SemanticsAction.focus);
   var hasChild = false;
   node.visitChildren((child) {
     hasChild = true;
@@ -94,7 +90,7 @@ List<NafFinding> nafScan(SemanticsNode node) {
   // empty name leaves a user with nothing to hear. Focusability alone is not
   // enough to make a node a finding -- every focus scope in the tree is
   // focusable and unnamed.
-  final textField = d.hasFlag(SemanticsFlag.isTextField);
+  final textField = d.hasSemanticsFlag(SemanticsFlag.isTextField);
   final tappable =
       d.hasAction(SemanticsAction.tap) ||
       d.hasAction(SemanticsAction.longPress) ||
@@ -117,7 +113,7 @@ List<NafFinding> nafScan(SemanticsNode node) {
 
 List<SemanticsNode> textFieldNodes(SemanticsNode node) {
   final out = <SemanticsNode>[];
-  if (node.getSemanticsData().hasFlag(SemanticsFlag.isTextField)) {
+  if (node.getSemanticsData().hasSemanticsFlag(SemanticsFlag.isTextField)) {
     out.add(node);
   }
   // A merge boundary (withSemanticsId) carries its descendants' flags and
@@ -134,15 +130,10 @@ List<SemanticsNode> textFieldNodes(SemanticsNode node) {
 /// The tree as text, for a failure message. Requires an open SemanticsHandle,
 /// which each test opens once (opening one per call would leave handles
 /// unclosed and fail the test for the wrong reason).
-String treeOf(WidgetTester tester) => tester
-    .binding
-    .pipelineOwner
-    .semanticsOwner!
-    .rootSemanticsNode!
-    .toStringDeep();
+String treeOf(WidgetTester tester) =>
+    rootSemanticsNodeOf(tester).toStringDeep();
 
-SemanticsNode rootOf(WidgetTester tester) =>
-    tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+SemanticsNode rootOf(WidgetTester tester) => rootSemanticsNodeOf(tester);
 
 void main() {
   // The same harness the existing REQ-PLAT-058 suite uses: BCChatList reads
@@ -346,8 +337,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pumpAndSettle();
 
-      final rootNode =
-          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+      final rootNode = rootSemanticsNodeOf(tester);
       expect(
         nafScan(rootNode),
         isNotEmpty,
@@ -376,8 +366,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final rootNode2 =
-          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+      final rootNode2 = rootSemanticsNodeOf(tester);
       final fields = textFieldNodes(rootNode2);
       expect(fields.length, 1, reason: 'the wrapper is not itself a field');
       final inner = fields.single;

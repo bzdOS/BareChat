@@ -7,6 +7,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
@@ -74,7 +75,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
         // Land in the room that was just shared to, confirming it worked —
         // exactly what issue #1742/#971 asked for instead of a silent
         // default to the previously-open room.
-        context.go('/bc/rooms/${Uri.encodeComponent(room.id)}');
+        context.go(roomLocation(room.id));
       }
     } catch (e) {
       if (mounted)

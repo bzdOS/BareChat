@@ -73,6 +73,114 @@ mod cache_fallback_tests {
     }
 }
 
+// START_CACHED_MESSAGES_READ
+/// purpose: Shape a cache-only history read (`barechat_get_cached_messages`), REQ-CHAT-075: take the
+/// newest `limit` of `cached_events` (the event cache lists oldest first) and
+/// return them newest first, the order a live backward `/messages` page has,
+/// so the caller can treat both alike. Network-free on purpose, so the
+/// decisions here have unit tests.
+///
+/// An empty input yields `"cacheEmpty": true` with no events. That means
+/// "nothing is cached", NOT "the room has no messages": the caller must still
+/// load from the network. `end` and `start` are always empty: the cache has no
+/// server continuation token, so the next page comes from the live call.
+/// input: cached_events: &[Value] - the cache's events, oldest first; limit: usize - how many newest to keep.
+/// output: String - the result JSON (`events`, `fromCache`, `cacheEmpty`, ...).
+/// sideEffects: none.
+pub(crate) fn cached_messages_response(cached_events: &[serde_json::Value], limit: usize) -> String {
+    let take = limit.max(1);
+    let newest_first: Vec<&serde_json::Value> =
+        cached_events.iter().rev().take(take).collect();
+    serde_json::json!({
+        "events": newest_first, "chunk_len": newest_first.len(),
+        "end": "", "start": "",
+        "fromCache": true, "cacheEmpty": newest_first.is_empty(),
+    }).to_string()
+}
+
+#[cfg(test)]
+mod cached_messages_tests {
+    use super::*;
+
+    fn ev(n: u32) -> serde_json::Value {
+        serde_json::json!({"id": format!("$e{n}")})
+    }
+
+    #[test]
+    fn empty_cache_is_marked_cache_empty_not_a_room_without_messages() {
+        let v: serde_json::Value = serde_json::from_str(&cached_messages_response(&[], 30)).unwrap();
+        assert_eq!(v["cacheEmpty"], serde_json::json!(true));
+        assert_eq!(v["fromCache"], serde_json::json!(true));
+        assert_eq!(v["events"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn newest_limit_events_come_back_newest_first() {
+        let all: Vec<_> = (1..=5).map(ev).collect();
+        let v: serde_json::Value = serde_json::from_str(&cached_messages_response(&all, 3)).unwrap();
+        assert_eq!(v["cacheEmpty"], serde_json::json!(false));
+        assert_eq!(v["fromCache"], serde_json::json!(true));
+        assert_eq!(v["events"], serde_json::json!([ev(5), ev(4), ev(3)]));
+        assert_eq!(v["end"], serde_json::json!(""));
+    }
+
+    #[test]
+    fn fewer_events_than_limit_returns_all() {
+        let all: Vec<_> = (1..=2).map(ev).collect();
+        let v: serde_json::Value = serde_json::from_str(&cached_messages_response(&all, 30)).unwrap();
+        assert_eq!(v["events"], serde_json::json!([ev(2), ev(1)]));
+    }
+}
+
+/// purpose: Cache-only history read, REQ-CHAT-075: the newest `limit` events of the room's event
+/// cache, converted by `timeline_event_to_json` (the conversion and decrypt
+/// path `barechat_get_messages` uses), with NO network call. Runs under the
+/// caller's own `op` slot, so it never waits behind (or replaces) a history read.
+/// A separate FFI function, not a flag on `barechat_get_messages`: that call's
+/// signature is bound by every Dart build, and an older library lacking this
+/// symbol is then detected by name instead of by a changed argument list.
+/// Result JSON: see `cached_messages_response`.
+/// input: handle: client handle; room_id: C string; limit: i32 (1..=100); op: C string - the job slot name.
+/// output: i32 - 0 when the job was started, -1 on a bad argument (`barechat_last_error`).
+/// sideEffects: spawns a job under `op`; reads the room's event cache (no network).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_cached_messages(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    limit: i32,
+    op: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let lim = limit.max(1).min(100) as usize;
+    let room_id = match RoomId::parse(&rid) {
+        Ok(id) => id,
+        Err(_) => { set_err(bc, "invalid room_id"); return -1; }
+    };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+    spawn_async_job(bc, &op_name, async move {
+        let Some(room) = client.get_room(&room_id) else {
+            return Ok(cached_messages_response(&[], lim));
+        };
+        let jsons: Vec<serde_json::Value> = match room.event_cache().await {
+            Ok((cache, _handles)) => match cache.events().await {
+                Ok(events) => events.iter().filter_map(timeline_event_to_json).collect(),
+                Err(_) => Vec::new(),
+            },
+            Err(_) => Vec::new(),
+        };
+        Ok(cached_messages_response(&jsons, lim))
+    })
+}
+
+// END_CACHED_MESSAGES_READ
+
+/// purpose: History read in the shared `messages` slot (kept for a caller that
+///   has no per-call op name; a second start replaces and aborts the first).
+/// input: handle, room_id, from (null = newest page), limit.
+/// output: i32 - 0 when the job was started, -1 on error.
+/// sideEffects: spawns a network job in slot `messages`.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_messages(
     handle: *mut BareChatClient,
@@ -84,7 +192,34 @@ pub extern "C" fn barechat_get_messages(
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
     let from_str = if from.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, from).to_owned() };
     let lim = limit.max(1).min(100) as u64;
+    get_messages_job(bc, "messages", rid, from_str, lim)
+}
 
+/// purpose: Same read, REQ-CHAT-076, run as a job under the caller's own `op` (the way
+/// `barechat_redact_start` takes one). Two reads with different ops never
+/// replace each other's slot, so reads of different rooms run in parallel.
+/// A slot with a `:` in its name is removed by `barechat_job_poll` once its
+/// result or error has been read.
+/// input: handle, room_id, from (null = newest page), limit, op - the job slot name.
+/// output: i32 - 0 when the job was started, -1 on error.
+/// sideEffects: spawns a network job in slot `op`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_messages_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    from: *const c_char,
+    limit: i32,
+    op: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
+    let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    let from_str = if from.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, from).to_owned() };
+    let lim = limit.max(1).min(100) as u64;
+    get_messages_job(bc, &op_name, rid, from_str, lim)
+}
+
+fn get_messages_job(bc: &mut BareChatClient, op: &str, rid: String, from_str: String, lim: u64) -> i32 {
     let room_id = match RoomId::parse(&rid) {
         Ok(id) => id,
         Err(_) => { set_err(bc, "invalid room_id"); return -1; }
@@ -92,7 +227,7 @@ pub extern "C" fn barechat_get_messages(
 
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "messages", async move {
+    spawn_async_job(bc, op, async move {
         // REQ-E2EE-007: routed through matrix-sdk's own `Room::messages()`
         // (matrix-sdk-0.18.0 src/room/mod.rs) instead of a raw
         // `client.send(get_message_events::v3::Request)` + this function's
@@ -448,15 +583,15 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_
     // BEFORE the request is queued. Tracking a user is persistent, so
     // the queue still has the devices when it actually encrypts and
     // sends, which may be much later than this call.
-    ensure_recipient_devices_fresh(room).await;
-
     // REQ-E2EE-021/024: a room with other active members but a confirmed
     // zero total known devices among them is not a "send succeeded" —
     // nobody but the sender's own other devices could ever decrypt it. Only
     // `ZeroRecipients` blocks; `NoOtherMembers` (a room where the sender is
     // genuinely alone) is deliberately NOT an error — see
     // `RecipientDeviceCheck`'s own doc comment.
-    if check_recipient_devices(room).await == RecipientDeviceCheck::ZeroRecipients {
+    // The guard refreshes stale members first and, on a zero count after a
+    // failed or skipped refresh, retries once with a longer budget.
+    if guard_recipient_devices(room).await == RecipientDeviceCheck::ZeroRecipients {
         return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
     }
 
@@ -668,5 +803,64 @@ pub extern "C" fn barechat_get_pending_sends(
     match result {
         Ok(list) => to_c_string(&serde_json::Value::Array(list).to_string()),
         Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+#[cfg(test)]
+mod job_slot_tests {
+    use super::*;
+    use std::ffi::CString;
+
+    fn poll_until_done(h: *mut BareChatClient, op: &str) -> String {
+        let c = CString::new(op).unwrap();
+        for _ in 0..500 {
+            let p = crate::sync_loop::barechat_job_poll(h, c.as_ptr());
+            let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned();
+            crate::ffi_util::barechat_free_string(p);
+            if s != "{}" { return s; }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("job {op} never finished");
+    }
+
+    /// Two overlapping reads started under different ops each get their own
+    /// answer (the slot map must not make one replace the other), and the
+    /// finished per-call slots are gone from the map after being read.
+    #[test]
+    fn overlapping_jobs_with_own_ops_keep_their_own_results_and_are_cleaned_up() {
+        let h = crate::store::barechat_init(std::ptr::null(), std::ptr::null());
+        let bc = unsafe { h.as_mut() }.unwrap();
+        // The first job is slower, so the second is started while it runs.
+        spawn_async_job(bc, "messages:1", async {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            Ok("{\"room\":\"A\"}".to_string())
+        });
+        spawn_async_job(bc, "messages:2", async { Ok("{\"room\":\"B\"}".to_string()) });
+        assert_eq!(poll_until_done(h, "messages:2"), "{\"room\":\"B\"}");
+        assert_eq!(poll_until_done(h, "messages:1"), "{\"room\":\"A\"}");
+        assert_eq!(bc.jobs.lock().unwrap().len(), 0, "finished per-call slots must be removed");
+        crate::store::barechat_destroy(h);
+    }
+
+    /// The defect the per-call op fixes: under one shared op name the second
+    /// start replaces (and aborts) the first, so room A's reader never gets A.
+    #[test]
+    fn a_shared_op_loses_the_first_job() {
+        let h = crate::store::barechat_init(std::ptr::null(), std::ptr::null());
+        let bc = unsafe { h.as_mut() }.unwrap();
+        spawn_async_job(bc, "messages", async {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            Ok("{\"room\":\"A\"}".to_string())
+        });
+        spawn_async_job(bc, "messages", async { Ok("{\"room\":\"B\"}".to_string()) });
+        assert_eq!(poll_until_done(h, "messages"), "{\"room\":\"B\"}");
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        // A's task was aborted: nothing more ever arrives for it.
+        let c = CString::new("messages").unwrap();
+        let p = crate::sync_loop::barechat_job_poll(h, c.as_ptr());
+        let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned();
+        crate::ffi_util::barechat_free_string(p);
+        assert_eq!(s, "{}");
+        crate::store::barechat_destroy(h);
     }
 }

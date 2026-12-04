@@ -11,14 +11,32 @@ import 'dart:async';
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_log_source.dart';
+import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// purpose: Build-time switch: true in debug builds or when the app is built
-///   with `--dart-define=BC_LOG_OVERLAY=true`; release builds are unchanged.
+/// purpose: Build-time switch: true in debug and profile builds, or when the
+///   app is built with `--dart-define=BC_LOG_OVERLAY=true`.
 const bool coreLogOverlayEnabled =
-    kDebugMode || bool.fromEnvironment('BC_LOG_OVERLAY');
+    !kReleaseMode || bool.fromEnvironment('BC_LOG_OVERLAY');
+
+/// purpose: Whether the overlay is on: always outside release builds; in
+///   release only with the developer setting or the build define.
+bool coreLogOverlayActive({
+  required bool releaseMode,
+  required bool devSetting,
+  required bool defined,
+}) => !releaseMode || devSetting || defined;
+
+/// purpose: The developer setting, false when settings are not initialised.
+bool readCoreLogOverlaySetting() {
+  try {
+    return AppSettings.coreLogOverlay.value;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// purpose: Core log lines newer than a sequence number, from the real backend
 ///   when it can provide them, else nothing.
@@ -35,7 +53,9 @@ class CoreLogOverlayHost extends StatelessWidget {
   const CoreLogOverlayHost({
     super.key,
     required this.child,
-    this.enabled = coreLogOverlayEnabled,
+    this.enabled,
+    this.releaseMode = kReleaseMode,
+    this.devSetting,
     this.poll = pollRealCoreLog,
     this.interval = const Duration(milliseconds: 500),
   });
@@ -43,8 +63,15 @@ class CoreLogOverlayHost extends StatelessWidget {
   /// purpose: The app content underneath.
   final Widget child;
 
-  /// purpose: Whether the overlay is mounted at all.
-  final bool enabled;
+  /// purpose: Explicit override of whether the overlay is mounted; when null
+  ///   [coreLogOverlayActive] decides.
+  final bool? enabled;
+
+  /// purpose: Whether this is a release build (injectable for tests).
+  final bool releaseMode;
+
+  /// purpose: The developer setting; null reads the real AppSettings value.
+  final bool? devSetting;
 
   /// purpose: Source of new lines after a sequence number.
   final List<CoreLogLine> Function(int afterSeq) poll;
@@ -54,7 +81,14 @@ class CoreLogOverlayHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled) return child;
+    final on =
+        enabled ??
+        coreLogOverlayActive(
+          releaseMode: releaseMode,
+          devSetting: devSetting ?? readCoreLogOverlaySetting(),
+          defined: const bool.fromEnvironment('BC_LOG_OVERLAY'),
+        );
+    if (!on) return child;
     return Stack(
       textDirection: TextDirection.ltr,
       children: [

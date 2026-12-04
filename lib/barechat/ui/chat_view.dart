@@ -13,6 +13,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
@@ -2993,7 +2994,7 @@ class BCChatViewController extends BCChatViewState
         duration: const Duration(seconds: 1),
       ),
     );
-    context.go('/bc/rooms/${Uri.encodeComponent(newest.id)}');
+    context.go(roomLocation(newest.id));
   }
 
   /// Switch to the previous/next joined room (Ctrl+Alt+ArrowLeft/Right).
@@ -3021,7 +3022,7 @@ class BCChatViewController extends BCChatViewState
         duration: const Duration(seconds: 1),
       ),
     );
-    context.go('/bc/rooms/${Uri.encodeComponent(target.id)}');
+    context.go(roomLocation(target.id));
   }
 
   /// Jump to the first message sent today (the oldest loaded event of the
@@ -3479,8 +3480,8 @@ class BCChatViewController extends BCChatViewState
     if (!confirm || !mounted) return;
     context.push(
       video
-          ? '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/call?video=true'
-          : '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/call',
+          ? roomLocation(widget.roomId, suffix: '/call?video=true')
+          : roomLocation(widget.roomId, suffix: '/call'),
       extra: _callUseCase,
     );
   }
@@ -3541,7 +3542,7 @@ class BCChatViewController extends BCChatViewState
       );
       if (!mounted) return;
       if (dmId != null) {
-        context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
+        context.push(roomLocation(dmId));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(L10n.of(context).chatViewOpenedPrivateChat)),
         );
@@ -4398,9 +4399,13 @@ class BCChatViewController extends BCChatViewState
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(L10n.of(ctx).cancel),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(L10n.of(ctx).delete),
+          withSemanticsId(
+            ChatIds.chatDeleteConfirm,
+            FilledButton(
+              key: ChatKeys.chatDeleteConfirm,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(L10n.of(ctx).delete),
+            ),
           ),
         ],
       ),
@@ -5359,7 +5364,7 @@ class BCChatViewController extends BCChatViewState
                   );
                 case 'members':
                   context.push(
-                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members',
+                    roomLocation(widget.roomId, suffix: '/members'),
                   );
                 case 'show_unencrypted':
                   AppState().setBool(
@@ -5376,7 +5381,7 @@ class BCChatViewController extends BCChatViewState
                   }
                 case 'room_settings':
                   context.push(
-                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                    roomLocation(widget.roomId, suffix: '/settings'),
                   );
                 case 'user_settings':
                   context.push('/bc/settings');
@@ -5424,7 +5429,7 @@ class BCChatViewController extends BCChatViewState
                   }
                 case 'pin':
                   context.push(
-                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                    roomLocation(widget.roomId, suffix: '/settings'),
                   );
                 case 'markread':
                   _markRoomRead();
@@ -6268,7 +6273,7 @@ class BCChatViewController extends BCChatViewState
                 return KeyEventResult.handled;
               }
               context.push(
-                '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                roomLocation(widget.roomId, suffix: '/settings'),
               );
               return KeyEventResult.handled;
             case LogicalKeyboardKey.keyQ:
@@ -6464,7 +6469,7 @@ class BCChatViewController extends BCChatViewState
           final next = details.primaryVelocity! < 0
               ? (idx + 1) % rooms.length
               : (idx - 1 + rooms.length) % rooms.length;
-          context.go('/bc/rooms/${Uri.encodeComponent(rooms[next].id)}');
+          context.go(roomLocation(rooms[next].id));
         },
         child: Scaffold(
           appBar: AppBar(
@@ -6543,7 +6548,7 @@ class BCChatViewController extends BCChatViewState
                               type: MaterialType.transparency,
                               child: InkWell(
                                 onTap: () => context.push(
-                                  '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                                  roomLocation(widget.roomId, suffix: '/settings'),
                                 ),
                                 // Name and subtitle are one tap area, at least 48dp tall.
                                 child: ConstrainedBox(
@@ -6872,7 +6877,7 @@ class BCChatViewController extends BCChatViewState
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: () => context.push(
-                              '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                              roomLocation(widget.roomId, suffix: '/settings'),
                             ),
                             // The room avatar is a control (it opens room
                             // settings) but measured 36x32dp — the visible
@@ -6999,7 +7004,7 @@ class BCChatViewController extends BCChatViewState
                                       if (!context.mounted) return;
                                       if (target != null)
                                         context.go(
-                                          '/bc/rooms/${Uri.encodeComponent(target)}',
+                                          roomLocation(target),
                                         );
                                     },
                                     style: FilledButton.styleFrom(
@@ -9048,7 +9053,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 if (dmId != null)
-                  context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
+                  context.push(roomLocation(dmId));
               },
             ),
             // REQ-PLAT-014 / FC #715: export this Matrix contact to the OS

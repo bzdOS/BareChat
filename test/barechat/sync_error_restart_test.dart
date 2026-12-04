@@ -35,13 +35,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('persistent sync errors restart the native loop so its own 60 s '
-      'backoff cannot outlast the network outage', () async {
+  testWidgets('persistent sync errors restart the native loop so its own 60 s '
+      'backoff cannot outlast the network outage', (tester) async {
     final backend = _DownBackend();
     final useCase = SyncUseCase(backend);
     useCase.start();
     // polls fail at ~1 s and ~4 s; the second consecutive error must restart.
-    await Future.delayed(const Duration(milliseconds: 4800));
+    await tester.pump(const Duration(milliseconds: 4800));
     expect(backend.polls, greaterThanOrEqualTo(2));
     expect(backend.syncStarts, greaterThanOrEqualTo(2),
         reason: 'start() is one; a restart after repeated errors is another');

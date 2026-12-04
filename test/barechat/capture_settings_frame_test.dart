@@ -38,10 +38,7 @@ void main() {
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: RepaintBoundary(
-          key: repaintKey,
-          child: const BCUserSettings(),
-        ),
+        home: RepaintBoundary(key: repaintKey, child: const BCUserSettings()),
       ),
     );
     // The page spins until both guarded profile fields settle; each is
@@ -79,8 +76,6 @@ void main() {
     final path = '${outDir.path}/$filename';
     File(path).writeAsBytesSync(bytes);
 
-    // ignore: avoid_print
-    print('FRAME_CAPTURED: $path ${bytes.length} bytes');
     expect(bytes.length, greaterThan(10000));
   });
 }

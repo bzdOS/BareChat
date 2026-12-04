@@ -20,7 +20,7 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, SessionEndedSource, StartupProgressSource, HistoryBackupCapable, EventNotifyActionsSource'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource'
     import_paths: list = field(default_factory=lambda: [
         'package:barechat/barechat/domain/core_error_kind.dart',
         'package:barechat/barechat/domain/core_log_source.dart',
@@ -31,6 +31,7 @@ class GenConfig:
         'package:barechat/barechat/domain/models.dart',
         'package:barechat/barechat/domain/notification_decision.dart',
         'package:barechat/barechat/domain/startup_progress.dart',
+        'package:barechat/barechat/domain/sync_core_state.dart',
         # Freeze diagnosis: every synchronous call of the core on the UI
         # isolate is timed through PerfTrace.wN (see _constructor).
         'package:barechat/barechat/perf_trace.dart',
@@ -112,7 +113,9 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}send_media_start', f'{p}send_state_event_start', f'{p}redact_start',  # likewise
         f'{p}get_room_start', f'{p}get_members_start', f'{p}get_state_event_start',  # called only by the room-read overrides
         f'{p}get_ignored_users_start',  # likewise
+        f'{p}get_messages_start', f'{p}get_cached_messages',  # REQ-CHAT-075/076: called only by getMessages / getCachedMessages overrides
         f'{p}startup_progress',  # JSON map; wrapped in the overrides template
+        f'{p}sync_state',  # JSON map; wrapped in the overrides template
         f'{p}ensure_history_backup',  # #1846: returns the core JSON map; wrapped in the overrides template
         f'{p}reset_history_backup',  # same JSON shape; wrapped in the overrides template
         # The seven room actions that wait on the server: hand-written overrides
@@ -160,6 +163,8 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}event_notify_actions',  # hand-written override in the template (off the UI isolate)
         f'{p}mark_thread_read',  # hand-written override in the template (off the UI isolate)
         f'{p}get_thread_relations', f'{p}get_thread_receipts',  # hand-written overrides in the template (off the UI isolate)
+        f'{p}enable_encryption',  # hand-written override in the template (off the UI isolate)
+        f'{p}abort_pending_send',  # hand-written override in the template (off the UI isolate)
         f'{p}get_space_hierarchy',
         f'{p}knock',  # only knockRoom (an override on the template) uses it; the generated wrapper had no caller
     }
@@ -282,7 +287,7 @@ def _header(lines, cfg):
     lines.append("import 'package:ffi/ffi.dart';")
     # debugPrint and not print: the load-failure report below is diagnostics, and
     # `print` in a Flutter app is both lint-flagged and dropped in release.
-    lines.append("import 'package:flutter/foundation.dart' show debugPrint;")
+    lines.append("import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;")
     for imp in cfg.import_paths:
         lines.append(f"import '{imp}';")
     # CoreError lives in the domain (UI code must not import the backend);
@@ -333,6 +338,8 @@ def _class_header(lines, cfg):
     lines.append('/// handle, drives sync jobs, and reports the session end to the router.')
     lines.append(f'class {cfg.class_name}{impl} {{')
     lines.append('  DynamicLibrary? _lib;')
+    lines.append('  // Set only by withLookup: native symbols come from it before the library.')
+    lines.append('  Function? Function(String symbol)? _fakeLookup;')
     lines.append('  Pointer<Void> _handle = nullptr;')
     lines.append('')
 
@@ -351,7 +358,11 @@ def _lookup_only(fn, cfg):
     """Functions whose override resolves the symbol itself where it is used
     (on a background isolate) but which must still be resolved once at init,
     so a core missing the symbol fails there rather than at first use. No
-    class field is emitted for them."""
+    class field is emitted for them. Also every `job: true` call (REQ-ROOM-045):
+    its generated body calls `<name>_start`; the blocking symbol is kept for
+    other callers of the core and only checked here."""
+    if fn.get('job'):
+        return True
     return fn['name'] in (f'{cfg.prefix}media_upload_limit',
                           f'{cfg.prefix}get_receipts',
                           f'{cfg.prefix}get_room_image_pack',
@@ -393,6 +404,10 @@ def _lookup_only(fn, cfg):
                           f'{cfg.prefix}invite_user',
                           f'{cfg.prefix}unban_user',
                           f'{cfg.prefix}delete_story',
+                          # enableEncryption: PUT m.room.encryption, off the UI isolate.
+                          f'{cfg.prefix}enable_encryption',
+                          # abortPendingSend: waits on the send queue lock, off the UI isolate.
+                          f'{cfg.prefix}abort_pending_send',
                           # Account calls that wait on the server (devices, key
                           # backup): called through _stringArgsIsolate /
                           # _i32ArgsIsolate on a background isolate.
@@ -475,6 +490,26 @@ def _constructor(lines, funcs, cfg):
     lines.append('    if (!_available) return;')
     lines.append('    final lib = _tryLoadLibrary()!;')
     lines.append('    _lib = lib;')
+    lines.append('    _bindNatives();')
+    lines.append('  }')
+    lines.append('')
+    lines.append('  /// purpose: A backend whose native calls come from [lookup] (Dart closures')
+    lines.append('  ///   keyed by symbol name) instead of the loaded library; a symbol it returns')
+    lines.append('  ///   null for resolves in the real library, which must therefore load. The handle is a non-null fake.')
+    lines.append('  @visibleForTesting')
+    lines.append(f'  {cfg.class_name}.withLookup(Function? Function(String symbol) lookup, {{int handleAddress = 1}}) : _available = true {{')
+    lines.append('    _fakeLookup = lookup;')
+    lines.append('    _lib = _tryLoadLibrary();')
+    lines.append('    _handle = Pointer<Void>.fromAddress(handleAddress);')
+    lines.append('    _bindNatives();')
+    lines.append('  }')
+    lines.append('')
+    lines.append('  F _native<F extends Function>(String symbol, F Function() real) {')
+    lines.append('    final f = _fakeLookup?.call(symbol);')
+    lines.append('    return f != null ? f as F : real();')
+    lines.append('  }')
+    lines.append('')
+    lines.append('  void _bindNatives() {')
     for fn in funcs:
         if _isolate_only(fn, cfg): continue
         name = fn['name']
@@ -484,7 +519,7 @@ def _constructor(lines, funcs, cfg):
             lines.append('    // call site looks it up again on the background isolate that uses it.')
             lines.append(f"    _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")
             continue
-        lookup = f"_lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}')"
+        lookup = f"_native<_{pascal}Dart>('{name}', () => _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}'))"
         arity = len(fn['params'])
         if arity <= _MAX_TRACED_ARITY:
             # Timed on the UI isolate: the wrapper is a pass-through that
@@ -660,7 +695,9 @@ def _interface_methods(lines, funcs, cfg):
     for l in before.split('\n'):
         lines.append(l)
     # Inject generated low-level wrappers (exclusions auto-derived from interface).
-    _auto_methods(lines, [f for f in funcs if f['name'] not in _auto_exclude(cfg)], cfg)
+    # `<name>_start` of a `job: true` call is called only by that call's generated body.
+    job_starts = {f"{f['name']}_start" for f in funcs if f.get('job')}
+    _auto_methods(lines, [f for f in funcs if f['name'] not in _auto_exclude(cfg) | job_starts], cfg)
     for l in after.split('\n'):
         lines.append(l)
     return postamble
@@ -848,6 +885,11 @@ def _auto_status(lines, fn, cfg):
     (a failure throws at the call, not through the Future) ending in
     `return Future.value();`, `optional: named` (string params, see the comment at the use), `json` (Dart type from the param's
     `dart:` key, default Object?) is jsonEncode'd, marshalled and freed.
+    `job: true` (REQ-ROOM-045): the call does not block the UI isolate. The body
+    starts the core job through the spec's `<name>_start(handle, args..., op)`
+    under its own per-call slot (`_jobSlotId`), throws `Exception(<error>)` when
+    the start is refused, then `await _awaitJob(op, action: <error text>)`, which
+    throws the core's own failure text; `sync` is ignored (the method is async).
     """
     p = cfg.prefix
     name = fn['name']
@@ -874,6 +916,10 @@ def _auto_status(lines, fn, cfg):
             return f', _{n} ?? nullptr'
         return {'string': f', _{n}', 'json': f', _{n}', 'bool': f', {n} ? 1 : 0', 'i32': f', {n}'}[q['type']]
     args = ''.join(arg(q) for q in ps)
+    is_job = bool(fn.get('job'))
+    if is_job:
+        _auto_status_job(lines, fn, cfg, sig, marsh, nullable, arg, args, err)
+        return
     lines.append('  @override')
     lines.append(f'  Future<void> {fn.get('method') or _camel_param(name.removeprefix(p))}({sig}){'' if fn.get('sync') else ' async'} {{')
     lines.append('    _check();')
@@ -899,6 +945,50 @@ def _auto_status(lines, fn, cfg):
         lines.append('    }')
     if fn.get('sync'):
         lines.append('    return Future.value();')
+    lines.append('  }')
+    lines.append('')
+
+
+def _auto_status_job(lines, fn, cfg, sig, marsh, nullable, arg, args, err):
+    """START_AUTO_STATUS_JOB
+    purpose: Emit the Dart body of a `result: status` call marked `job: true`
+      (REQ-ROOM-045): marshal the args, start the core job under a per-call slot,
+      free the strings, then await the job so the UI isolate never blocks on the
+      homeserver.
+    input: lines: output list; fn: the spec entry; cfg; sig: Dart parameter list;
+      marsh: marshalled params; nullable/arg: helpers of _auto_status; args: the
+      call-argument text; err: Dart expression for the start-refused message.
+    output: none; appends Dart source to `lines`.
+    sideEffects: mutates `lines`.
+    END_AUTO_STATUS_JOB"""
+    p = cfg.prefix
+    name = fn['name']
+    base = name.removeprefix(p)
+    text = fn['error'].replace("'", "\\'")
+    lines.append('  @override')
+    lines.append(f'  Future<void> {fn.get("method") or _camel_param(base)}({sig}) async {{')
+    lines.append('    _check();')
+    lines.append(f"    final jobOp = _jobSlotId('{base}');")
+    for q in marsh:
+        n = _camel_param(q['name'])
+        if nullable(q):
+            lines.append(f'    final _{n} = {n} != null ? _toUtf8({n}) : nullptr;')
+        elif q.get('optional') == 'named':
+            dflt = q['default'].replace("'", "\\'")
+            lines.append(f"    final _{n} = _toUtf8({n} ?? '{dflt}');")
+        else:
+            lines.append(f"    final _{n} = _toUtf8({'jsonEncode(' + n + ')' if q['type'] == 'json' else n});")
+    lines.append('    final _jobOp = _toUtf8(jobOp);')
+    lines.append('    try {')
+    lines.append(f'      final started = _{to_camel(name + "_start", p)}({_call_args(fn, args + ", _jobOp")});')
+    lines.append(f'      if (started != 0) throw Exception({err});')
+    lines.append('    } finally {')
+    for q in marsh:
+        n = _camel_param(q['name'])
+        lines.append(f'      if (_{n} != nullptr) malloc.free(_{n});' if nullable(q) else f'      malloc.free(_{n});')
+    lines.append('      malloc.free(_jobOp);')
+    lines.append('    }')
+    lines.append(f"    await _awaitJob(jobOp, action: '{text}');")
     lines.append('  }')
     lines.append('')
 

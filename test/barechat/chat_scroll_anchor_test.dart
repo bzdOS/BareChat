@@ -104,7 +104,6 @@ void main() {
       testWidgets(
         'new message arriving while scrolled far from bottom does NOT auto-scroll to top',
         (tester) async {
-          final harness = _ScrollAnchorHarnessState();
           await tester.pumpWidget(
             const MaterialApp(home: Scaffold(body: _ScrollAnchorHarness())),
           );

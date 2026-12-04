@@ -22,7 +22,6 @@
 // stay the authority on the platform half. What it does give is a number for
 // every control this requirement named, measured before and after.
 
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -35,6 +34,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 const minTap = 48.0;
 
@@ -88,8 +88,8 @@ List<Finding> scanInert(SemanticsNode node) {
   final actionable =
       d.hasAction(SemanticsAction.tap) ||
       d.hasAction(SemanticsAction.longPress) ||
-      d.hasFlag(SemanticsFlag.isButton) ||
-      d.hasFlag(SemanticsFlag.isTextField);
+      d.hasSemanticsFlag(SemanticsFlag.isButton) ||
+      d.hasSemanticsFlag(SemanticsFlag.isTextField);
   if (named && actionable && !d.hasAction(SemanticsAction.tap)) {
     out.add(
       Finding(
@@ -310,8 +310,7 @@ void main() {
           await tester.pumpWidget(chatList());
           await tester.pumpAndSettle();
 
-          final root =
-              tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+          final root = rootSemanticsNodeOf(tester);
           final findings = scan(root);
 
           // The chips used to be the room list's one remaining sizing family
@@ -475,7 +474,9 @@ void main() {
           // as NAMED ONLY BY TOOLTIP.
           final switchAccount = allNodes(root)
               .where(
-                (n) => n.getSemanticsData().label.contains('Add or switch accounts'),
+                (n) => n.getSemanticsData().label.contains(
+                  'Add or switch accounts',
+                ),
               )
               .toList();
           expect(
@@ -557,8 +558,7 @@ void main() {
         await tester.pumpWidget(bubble(event: outgoingTextEvent()));
         await tester.pumpAndSettle();
 
-        final root =
-            tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+        final root = rootSemanticsNodeOf(tester);
         final small = scan(
           root,
         ).where((f) => f.rule == 'TAP TARGET TOO SMALL').toList();

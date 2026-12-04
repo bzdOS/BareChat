@@ -93,8 +93,6 @@ void main() {
     final path = '${outDir.path}/$filename';
     File(path).writeAsBytesSync(bytes);
 
-    // ignore: avoid_print
-    print('FRAME_CAPTURED: $path ${bytes.length} bytes');
     final notBlank = await tester.runAsync(() => pngIsNotBlank(bytes));
     expect(notBlank, isTrue, reason: 'login frame looks blank');
   });

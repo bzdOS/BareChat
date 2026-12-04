@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -809,7 +810,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                 // FC #2450: open already-joined rooms directly.
                 if (alreadyJoined) {
                   if (ctx.mounted)
-                    context.go('/bc/rooms/${Uri.encodeComponent(roomId)}');
+                    context.go(roomLocation(roomId));
                   return;
                 }
                 if (_joiningRoomId == roomId) return;
@@ -831,7 +832,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       content: Text(l10n.roomDirectoryJoinedSnackbar(name)),
                     ),
                   );
-                  context.go('/bc/rooms/${Uri.encodeComponent(roomId)}');
+                  context.go(roomLocation(roomId));
                 } catch (e) {
                   if (!mounted) return;
                   setState(() => _joiningRoomId = null);

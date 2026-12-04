@@ -1046,6 +1046,34 @@ windows_step() { # sha branch dir task
   return 0
 }
 
+# START_HEADLESS_STEP
+# purpose: Run the headless gate (scripts/headless_gate.sh, no display, no OCR) for the sha just judged
+#   and write one row to <branch dir>/headless.line. Logs go to <branch dir>/headless/.
+# intent: Informational fourth row; it never changes the run verdict. Runs after the platform stages,
+#   so it never overlaps the stand scenarios. `off` when it could not run (PB_HEADLESS=0, gate script
+#   missing, exit 2); FAIL on exit 1 or on timeout (PB_HEADLESS_TIMEOUT, default 1800 s).
+#   --core console only when BC_CONSOLE_BIN is an executable. PB_HEADLESS_CMD replaces the gate (tests).
+# END_HEADLESS_STEP
+headless_step() { # dir
+  local dir="$1" hd="$1/headless" gate="${PB_HEADLESS_CMD:-scripts/headless_gate.sh}" rc=0 last="" args=() v
+  rm -f "$dir/headless.line"
+  [ "${PB_HEADLESS:-1}" = 1 ] || { printf 'HEADLESS off step=- disabled (PB_HEADLESS=0)\n' > "$dir/headless.line"; return 0; }
+  mkdir -p "$hd"
+  if [ -z "${PB_HEADLESS_CMD:-}" ] && [ ! -x "$WT/$gate" ]; then
+    printf 'HEADLESS off step=- gate script missing\n' > "$dir/headless.line"; return 0
+  fi
+  if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ]; then args=(--core console); fi
+  ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "${PB_HEADLESS_TIMEOUT:-1800}" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?
+  last="$(grep -v '^[[:space:]]*$' "$hd/gate.out" 2>/dev/null | tail -n 1 | tr -d '\t' | cutc 300)"
+  case $rc in
+    0) v=OK; [ -n "$last" ] || last="gate exit 0, no output" ;;
+    124) v=FAIL; last="timeout after ${PB_HEADLESS_TIMEOUT:-1800}s${last:+ ($last)}" ;;
+    2) v=off; last="gate could not run (exit 2): ${last:-$(tail -n 1 "$hd/gate.err" 2>/dev/null | cutc 200)}" ;;
+    *) v=FAIL; [ -n "$last" ] || last="gate exit $rc, no output" ;;
+  esac
+  printf 'HEADLESS %s step=- %s\n' "$v" "$last" > "$dir/headless.line"
+}
+
 # START_VERDICT3
 # purpose: One verdict per sha with three platform rows, in <branch dir>/verdict3 and one hub NOTE.
 # intent: Rows ANDROID, LINUX, WINDOWS, each with its reason (failed step, rc, the platform's own
@@ -1053,12 +1081,13 @@ windows_step() { # sha branch dir task
 #   missing platform cannot read as a pass. Reads only what the steps wrote; changes no verdict.
 # END_VERDICT3
 verdict3() { # sha dir task android_verdict rc failed_step
-  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a
+  local sha="$1" dir="$2" task="$3" av="$4" arc="$5" ast="$6" l w a h
   a="ANDROID $av step=${ast:--} rc=$arc"
   [ -z "${REUSE_android:-}" ] || a="$a build=reused:${REUSE_android:0:12}"
   if [ -f "$dir/linux.line" ]; then l="$(cat "$dir/linux.line")"; else l="LINUX off"; fi
   if [ -f "$dir/windows.line" ]; then w="$(cat "$dir/windows.line")"; else w="WINDOWS off"; fi
-  printf '%s\n%s\n%s\n' "$a" "$l" "$w" > "$dir/verdict3"
+  if [ -f "$dir/headless.line" ]; then h="$(cat "$dir/headless.line")"; else h="HEADLESS off"; fi
+  printf '%s\n%s\n%s\n%s\n' "$a" "$l" "$w" "$h" > "$dir/verdict3"   # HEADLESS is informational: never read below
   # The run status: OK only when every platform is OK. A FAIL fails the run; an `off` platform
   # that is required (required_set) fails it with step off/disabled. RUN_ST names platform and step.
   RUN_V=OK; RUN_ST=""; local busy=""
@@ -1077,8 +1106,8 @@ verdict3() { # sha dir task android_verdict rc failed_step
   # A platform not run because its screen was busy: YELLOW - not green (unchecked), not red (nothing
   # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
-  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")"
-  printf 'NOTE: #%s push_build verdict %s: %s | %s | %s. Log: %s\n' "$task" "${sha:0:12}" "$a" "$l" "$w" "$dir/verdict3" | hub_say
+  say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}"
+  printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s\n' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3" | hub_say
 }
 
 process() { # sha branch
@@ -1134,6 +1163,7 @@ process() { # sha branch
   rm -rf "$dir"; mv -T "$run" "$dir" || mkdir -p "$dir"
   sed -i "s#$run/#$dir/#g" "$dir/run.log" "$dir"/*.line 2>/dev/null || true
   # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
+  headless_step "$dir"
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
   scn_pin_step "$dir" "$br" "$sha" "$v"
   local fv="$RUN_V" fst="$RUN_ST" fnote=""

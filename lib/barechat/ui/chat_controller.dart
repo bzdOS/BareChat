@@ -21,7 +21,7 @@ import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
-    show MessageQueuedException;
+    show MessageQueuedException, roomMessagesCached;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
@@ -195,7 +195,7 @@ class ChatController extends ChangeNotifier {
       final absorbed = <BCEvent>[];
       events = mergeIncomingEvents(
         events,
-        room.newEvents,
+        _withoutRevokedReactions(room.newEvents),
         reactionIds: _reactionIds,
         myUserId: _backend.userId,
         absorbedEchoes: absorbed,
@@ -244,6 +244,10 @@ class ChatController extends ChangeNotifier {
       // update with no app restart or manual refresh).
       final encryptionChanged = _applyEncryptionState(room);
       final membersChanged = _applyMemberCount(room);
+      if (!membersChanged &&
+          room.newEvents.any((e) => e.eventType == 'm.room.member')) {
+        unawaited(_refreshCountsFromMembers());
+      }
       if (typingChanged ||
           eventsChanged ||
           encryptionChanged ||
@@ -267,6 +271,26 @@ class ChatController extends ChangeNotifier {
 
   // ── timeline ─────────────────────────────────────────────────────
   List<BCEvent> _events = [];
+
+  // START_CHAT_CONTROLLER_REVOKED_REACTIONS
+  // purpose: Keep a reaction this user just took back from returning with a
+  //   replayed sync delta.
+  // intent: The room store keeps the last tick's delta on the room and every
+  //   later emission of the store (a preview hydration, a membership
+  //   reconcile) hands it to this controller again. [mergeIncomingEvents]
+  //   adds any id the timeline no longer holds, so the reaction removed at
+  //   once by [deleteMessage] came back as a chip until the tick carrying the
+  //   server's redaction arrived. The ids stay known for the life of the
+  //   controller; a redact that fails forgets its id again.
+  // END_CHAT_CONTROLLER_REVOKED_REACTIONS
+  final Set<String> _revokedReactionIds = {};
+
+  List<BCEvent> _withoutRevokedReactions(List<BCEvent> incoming) =>
+      _revokedReactionIds.isEmpty
+      ? incoming
+      : incoming
+            .where((e) => !(e.isReaction && _revokedReactionIds.contains(e.id)))
+            .toList();
 
   // START_CHAT_CONTROLLER_REACTION_IDS
   // purpose: Remember which event ids were reactions, on disk per room, so a
@@ -343,6 +367,7 @@ class ChatController extends ChangeNotifier {
   Future<void> _loadHiddenIds() async {
     try {
       await HiddenMessages.load(prefsProvider, roomId);
+      if (_disposed) return;
       _hideHidden();
       notifyListeners();
     } catch (_) {
@@ -374,6 +399,7 @@ class ChatController extends ChangeNotifier {
   /// view too (pins are room state on the server, so no unpin is sent).
   Future<void> hideForMe(BCEvent event) async {
     await HiddenMessages.add(prefsProvider, roomId, event.id);
+    if (_disposed) return;
     _hideHidden();
     notifyListeners();
   }
@@ -446,20 +472,59 @@ class ChatController extends ChangeNotifier {
   /// value (the last invitee joined or declined), so it is always applied.
   int invitedMemberCount = 0;
 
+  /// The counts the room entry itself last carried. A homeserver sends the
+  /// summary counts only in some syncs, so the core repeats an old value on
+  /// ticks that say nothing about membership; only a CHANGE of the carried
+  /// value is news, otherwise a count refreshed from the member list would be
+  /// undone by the next stale row.
+  int _carriedMemberCount = 0;
+  int _carriedInvitedCount = 0;
+
   /// Takes the member count from a room entry; a 0 says nothing (the core
   /// reports 0 for "not known yet"). Returns whether the value changed.
   bool _applyMemberCount(BCRoom? room) {
     if (room == null) return false;
     var changed = false;
-    if (room.invitedMemberCount != invitedMemberCount) {
-      invitedMemberCount = room.invitedMemberCount;
-      changed = true;
+    if (room.invitedMemberCount != _carriedInvitedCount) {
+      _carriedInvitedCount = room.invitedMemberCount;
+      if (room.invitedMemberCount != invitedMemberCount) {
+        invitedMemberCount = room.invitedMemberCount;
+        changed = true;
+      }
     }
-    if (room.memberCount > 0 && room.memberCount != memberCount) {
-      memberCount = room.memberCount;
-      changed = true;
+    if (room.memberCount > 0 && room.memberCount != _carriedMemberCount) {
+      _carriedMemberCount = room.memberCount;
+      if (room.memberCount != memberCount) {
+        memberCount = room.memberCount;
+        changed = true;
+      }
     }
     return changed;
+  }
+
+  /// A tick that delivered a membership event (someone joined, left, was
+  /// invited) while the room entry's own counts did not move: the summary
+  /// counts are optional in a sync, so read the member list, which the same
+  /// event already updated, and take the counts from it.
+  Future<void> _refreshCountsFromMembers() async {
+    try {
+      final members = await _backend.getMembers(roomId);
+      if (_disposed) return;
+      final joined = members.where((m) => m.membership == 'join').length;
+      final invited = members.where((m) => m.membership == 'invite').length;
+      var changed = false;
+      if (joined > 0 && joined != memberCount) {
+        memberCount = joined;
+        changed = true;
+      }
+      if (invited != invitedMemberCount) {
+        invitedMemberCount = invited;
+        changed = true;
+      }
+      if (changed) notifyListeners();
+    } catch (e) {
+      debugPrint('Member count refresh failed: $e');
+    }
   }
   // REQ-ROOM-010: whether the room this chat screen displays is itself a
   // space (a space has its own m.room.message-capable chat, distinct from
@@ -504,11 +569,12 @@ class ChatController extends ChangeNotifier {
     } else {
       await _backend.pinEvent(roomId, eventId);
     }
+    if (_disposed) return !wasPinned;
     _pendingPins[eventId] = !wasPinned;
     pinnedEventIds = wasPinned
         ? (List.of(pinnedEventIds)..remove(eventId))
         : [...pinnedEventIds, eventId];
-    if (!_disposed) notifyListeners();
+    notifyListeners();
     return !wasPinned;
   }
   List<String> typingUserIds = [];
@@ -601,6 +667,7 @@ class ChatController extends ChangeNotifier {
   Future<void> refreshReadUpTo() async {
     try {
       final r = await _backend.getReadUpTo(roomId);
+      if (_disposed) return;
       final id = r['read_up_to_event_id'] as String?;
       if (id != null && readUpToEventId != id) {
         readUpToEventId = id;
@@ -634,9 +701,11 @@ class ChatController extends ChangeNotifier {
   Future<void> loadPowerLevels() async {
     try {
       final room = await _backend.getRoom(roomId);
+      if (_disposed) return;
       canRedactOthers = room?.ownPermissions?.canRedactOther ?? false;
     } catch (e) {
       debugPrint('Failed to load power levels: $e');
+      if (_disposed) return;
       canRedactOthers = false;
     }
     powerLevelsLoaded = true;
@@ -669,12 +738,14 @@ class ChatController extends ChangeNotifier {
     try {
       final roomRaw = await _backend.getRoomImagePack(roomId);
       final userRaw = await _backend.getUserImagePack();
+      if (_disposed) return;
       customEmoji = mergeCustomEmojiPacks(
         roomPackRaw: roomRaw,
         userPackRaw: userRaw,
       );
     } catch (e) {
       debugPrint('Failed to load custom emoji: $e');
+      if (_disposed) return;
       customEmoji = const {};
     }
     notifyListeners();
@@ -702,10 +773,13 @@ class ChatController extends ChangeNotifier {
   /// recreate this controller.
   Future<void> loadIgnoredUsers() async {
     try {
-      ignoredUserIds = (await _backend.getIgnoredUsers()).toSet();
+      final ignored = await _backend.getIgnoredUsers();
+      if (_disposed) return;
+      ignoredUserIds = ignored.toSet();
     } catch (e) {
       debugPrint('Failed to load ignored users: $e');
     }
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -901,6 +975,7 @@ class ChatController extends ChangeNotifier {
   Future<void> _probeEncryptionState() async {
     try {
       final raw = await _backend.getStateEvent(roomId, 'm.room.encryption');
+      if (_disposed) return;
       if (raw == null || raw.isEmpty) return;
       final data = jsonDecode(raw);
       if (data is Map && data['algorithm'] is String) {
@@ -925,6 +1000,7 @@ class ChatController extends ChangeNotifier {
     try {
       if (memberCount <= 1) {
         final members = await _backend.getMembers(roomId);
+        if (_disposed) return;
         final joined = members.where((m) => m.membership == 'join').length;
         if (joined > memberCount) {
           memberCount = joined;
@@ -960,6 +1036,7 @@ class ChatController extends ChangeNotifier {
       _applyEncryptionState(synced);
       _applyMemberCount(synced);
       if (!encryptionKnown) await _probeEncryptionState();
+      if (_disposed) return;
       if (memberCount <= 1) unawaited(_completeJoinedState());
       isSpace = room?.isSpace ?? false;
       pinnedEventIds = _reconcilePins(room?.pinnedEventIds ?? const []);
@@ -970,9 +1047,13 @@ class ChatController extends ChangeNotifier {
     // The reads that answer from the local store come first, the one that asks
     // the server (the ignored-user list is a fresh account-data fetch) last, so
     // a slow network delays only its own result.
+    if (_disposed) return;
     await _loadTombstone();
+    if (_disposed) return;
     await loadPowerLevels();
+    if (_disposed) return;
     await loadCustomEmoji();
+    if (_disposed) return;
     await loadIgnoredUsers();
   }
 
@@ -983,6 +1064,7 @@ class ChatController extends ChangeNotifier {
   Future<void> _loadTombstone() async {
     try {
       final raw = await _backend.getStateEvent(roomId, 'm.room.tombstone');
+      if (_disposed) return;
       final tombstone = parseTombstone(raw);
       tombstoneReplacementRoomId = tombstone.replacementRoomId;
       tombstoneMessage = tombstone.message;
@@ -1071,18 +1153,65 @@ class ChatController extends ChangeNotifier {
   /// room closed mid-load never notifies a disposed ChangeNotifier.
   bool _disposed = false;
 
+  // START_load_messages_cache_first
+  /// purpose: Load a page of the timeline. The first page (nextToken null)
+  ///   shows the room's cached messages at once and quietly replaces them
+  ///   with the network page; older pages (loadMore) wait for the network as
+  ///   before. REQ-CHAT-075, REQ-CHAT-078.
+  /// input: none (reads roomId and nextToken; null nextToken means the first page).
+  /// output: a future that completes when the network page is applied or
+  ///   the load failed.
+  /// sideEffects: replaces events/hasMore/nextToken/loading/loadError/
+  ///   showingCachedMessages and notifies listeners; reads the local cache and
+  ///   calls the backend for messages; sends a read receipt and cancels the
+  ///   room notification after the network page only; may restore failed
+  ///   sends and reconcile pending sends.
   Future<void> loadMessages() async {
+    // Set once the network call has answered or failed: a cache read that
+    // resolves later must not touch events.
+    var networkDone = false;
+    var cachedShown = false;
     try {
       final isInitialLoad = nextToken == null;
-      // A silent store must not hold the timeline; the late load still adds
-      // its ids to the set when it finishes.
-      await reactionIdsLoaded.timeout(_reactionIdsWait, onTimeout: () {});
-      if (_disposed) return;
-      final result = await _backend.getMessages(
+      if (!isInitialLoad) {
+        // A silent store must not hold an older page; the late load still
+        // adds its ids to the set when it finishes.
+        await reactionIdsLoaded.timeout(_reactionIdsWait, onTimeout: () {});
+        if (_disposed) return;
+      }
+      final network = _backend.getMessages(
         roomId,
         from: nextToken,
         limit: 30,
       );
+      if (isInitialLoad) {
+        // The reaction-id set only decides which redacted events are hidden
+        // as reactions, so the first paint does not wait for it; repaint once
+        // it is known.
+        unawaited(
+          reactionIdsLoaded.then<void>((_) {
+            if (!_disposed) notifyListeners();
+          }, onError: (Object _) {}),
+        );
+        unawaited(
+          roomMessagesCached(_backend.backend, roomId, limit: 30).then<void>((
+            cached,
+          ) async {
+            // null (or empty) means "unknown", never "empty room".
+            if (_disposed || networkDone) return;
+            if (cached == null || cached.events.isEmpty) return;
+            events = applyEdits(cached.events, myUserId: _backend.userId);
+            loading = false;
+            cachedShown = true;
+            await _restoreFailedSends();
+            if (_disposed || networkDone) return;
+            notifyListeners();
+          }, onError: (Object _) {}),
+        );
+      }
+      final result = await network;
+      networkDone = true;
+      cachedShown = false;
       if (_disposed) return;
       if (isInitialLoad) {
         events = applyEdits(result.events, myUserId: _backend.userId);
@@ -1126,12 +1255,16 @@ class ChatController extends ChangeNotifier {
     } catch (e) {
       if (_disposed) return;
       debugPrint('Failed to load messages: $e');
+      networkDone = true;
       loading = false;
       loadingMore = false;
+      // The cached page is already on screen: keep it and offer the retry.
+      if (cachedShown) showingCachedMessages = true;
       loadError = describeLoadError(e);
       notifyListeners();
     }
   }
+  // END_load_messages_cache_first
 
   Future<void> loadMore() async {
     if (loadingMore || !hasMore) return;
@@ -1174,6 +1307,7 @@ class ChatController extends ChangeNotifier {
           ogCache.putIfAbsent(ev.id, () => []).add(cached);
         } else {
           prefetchOG(url).then((_) {
+            if (_disposed) return;
             final og = fetchOG(url);
             if (og != null) {
               final list = ogCache.putIfAbsent(ev.id, () => []);
@@ -1204,6 +1338,118 @@ class ChatController extends ChangeNotifier {
   /// back-to-back calls apart (this matters for tests, which have no real
   /// scheduler delay between two synchronous calls).
   int _outgoingSeq = 0;
+
+  /// In-flight [sendText] calls by optimistic bubble id: completes with the
+  /// real event id once the send resolves, or null when it failed or was
+  /// only queued. [deleteMessage] waits on it instead of sending the core a
+  /// local id.
+  final Map<String, Completer<String?>> _inFlightSends = {};
+
+  /// Transaction id of a send that ended as [MessageQueuedException], by the
+  /// optimistic bubble's id: a `temp-` bubble keeps its own id after the
+  /// queue took the send, so this is how [deleteMessage] finds the queue
+  /// request to abort. `queued-<txn>` bubbles carry the txn in their id.
+  final Map<String, String> _queuedTxns = {};
+
+  /// The send-queue transaction id behind [event], or null when none is known.
+  String? _queuedTxnOf(BCEvent event) {
+    if (event.id.startsWith('queued-')) {
+      final txn = event.id.substring('queued-'.length);
+      return txn.isEmpty ? null : txn;
+    }
+    return _queuedTxns[event.id];
+  }
+
+  /// Notes the transaction id of a send the queue took (see [_queuedTxns]).
+  void _rememberQueued(BCEvent outgoing, Object error) {
+    if (error is MessageQueuedException && error.localId.isNotEmpty) {
+      _queuedTxns[outgoing.id] = error.localId;
+    }
+  }
+
+  /// How long a delete waits for the confirmed copy of a send the queue no
+  /// longer held (see [_abortQueuedSend]). Tests shorten it.
+  @visibleForTesting
+  static Duration abortRaceWait = const Duration(seconds: 10);
+
+  /// The confirmed copy of the queued send [txn] behind [echo] in [events],
+  /// or null while none has arrived.
+  BCEvent? _confirmedTwinOf(BCEvent echo, String txn) {
+    return events
+        .where(
+          (e) =>
+              e.id.startsWith(r'$') &&
+              e.status != BCEventStatus.queued &&
+              !e.redacted &&
+              !e.isReaction &&
+              e.senderId == _backend.userId &&
+              (e.transactionId == txn || _isQueuedEchoOf(echo, e)),
+        )
+        .firstOrNull;
+  }
+
+  /// Waits up to [abortRaceWait] for [_confirmedTwinOf] to find the twin.
+  Future<BCEvent?> _awaitConfirmedTwin(BCEvent echo, String txn) async {
+    final now = _confirmedTwinOf(echo, txn);
+    if (now != null) return now;
+    final done = Completer<BCEvent?>();
+    void check() {
+      final twin = _confirmedTwinOf(echo, txn);
+      if (twin != null && !done.isCompleted) done.complete(twin);
+    }
+
+    addListener(check);
+    final timer = Timer(abortRaceWait, () {
+      if (!done.isCompleted) done.complete(null);
+    });
+    try {
+      return await done.future;
+    } finally {
+      timer.cancel();
+      removeListener(check);
+    }
+  }
+
+  /// Takes the still-queued own message [event] back out of the core's send
+  /// queue. `aborted` removes the bubble and reports true. `not_found` means
+  /// the queue no longer holds the request, which includes the server having
+  /// confirmed it just before the abort: the message may exist on the server,
+  /// so the bubble is not just dropped. The confirmed copy with the same
+  /// transaction id is awaited (up to [abortRaceWait]) and redacted like any
+  /// confirmed send; if it never shows up the bubble stays and the delete is
+  /// reported as failed. `already_sent` keeps the bubble (the request went
+  /// out and the confirmed copy takes over through the twin path), as does a
+  /// backend error.
+  Future<bool> _abortQueuedSend(
+    BCEvent event,
+    String txn, {
+    String? reason,
+  }) async {
+    final String outcome;
+    try {
+      outcome = await _backend.abortPendingSend(roomId, txn);
+    } catch (e) {
+      debugPrint('Abort of queued send $txn failed: $e');
+      return false;
+    }
+    if (_disposed) return false;
+    if (outcome == 'not_found') {
+      final twin = await _awaitConfirmedTwin(event, txn);
+      if (twin == null) {
+        debugPrint('Queued send $txn left the queue but never confirmed');
+        return false;
+      }
+      _queuedTxns.remove(event.id);
+      events = events.where((e) => e.id != event.id).toList();
+      notifyListeners();
+      return deleteMessage(twin, reason: reason);
+    }
+    if (outcome != 'aborted') return false;
+    _queuedTxns.remove(event.id);
+    events = events.where((e) => e.id != event.id).toList();
+    notifyListeners();
+    return true;
+  }
 
   /// Inserts a new optimistic outgoing text event and returns the actual
   /// [BCEvent] object (not just its id), so [sendText] can find and update
@@ -1444,6 +1690,7 @@ class ChatController extends ChangeNotifier {
     // with its own (wrong) result, corrupting that other message's status/
     // event id with no way to detect it happened.
     final outgoing = addOutgoing(text, BCEventStatus.sending);
+    final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
     // REQ-E2EE-010: tag the content with an absolute expiry when a
     // self-destruct timer is armed (see BCEvent.selfDestructContentKey).
     // Forces the full sendMessage(json) path below (like html/mentions
@@ -1501,6 +1748,8 @@ class ChatController extends ChangeNotifier {
         );
         if (replaced) notifyListeners();
       }
+      _inFlightSends.remove(outgoing.id);
+      sendDone.complete(eventId);
     } catch (e) {
       // REQ-CHAT-064/065: a message the backend could only durably queue
       // (offline, or a recoverable send error — matrix-sdk's own persisted
@@ -1516,6 +1765,7 @@ class ChatController extends ChangeNotifier {
       final status = e is MessageQueuedException
           ? BCEventStatus.queued
           : BCEventStatus.error;
+      _rememberQueued(outgoing, e);
       final replaced = replaceOutgoing(
         events,
         outgoing,
@@ -1563,6 +1813,8 @@ class ChatController extends ChangeNotifier {
       }
       if (shown) notifyListeners();
       debugPrint('Send failed: $e');
+      _inFlightSends.remove(outgoing.id);
+      if (!sendDone.isCompleted) sendDone.complete(null);
     }
   }
 
@@ -1792,6 +2044,10 @@ class ChatController extends ChangeNotifier {
     );
     events.insert(0, outgoing);
     notifyListeners();
+    // Lets deleteMessage wait for the real event id of this still-unsent
+    // bubble (see sendText); completed with null when the send fails.
+    final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
+    String? sentId;
     void markFailed() {
       final replaced = replaceOutgoing(
         events,
@@ -1844,6 +2100,7 @@ class ChatController extends ChangeNotifier {
         markFailed();
         return null;
       }
+      sentId = eventId;
       // `content` (the real url/file/info) comes from the send queue's own
       // ReplacedLocalEvent update, captured server-side — see
       // MatrixBackend.sendMedia's own doc comment for why this can't just
@@ -1873,6 +2130,7 @@ class ChatController extends ChangeNotifier {
       final status = e is MessageQueuedException
           ? BCEventStatus.queued
           : BCEventStatus.error;
+      _rememberQueued(outgoing, e);
       final replaced = replaceOutgoing(
         events,
         outgoing,
@@ -1888,6 +2146,9 @@ class ChatController extends ChangeNotifier {
       if (replaced) notifyListeners();
       debugPrint('Send media failed: $e');
       return null;
+    } finally {
+      _inFlightSends.remove(outgoing.id);
+      if (!sendDone.isCompleted) sendDone.complete(sentId);
     }
   }
 
@@ -1988,6 +2249,8 @@ class ChatController extends ChangeNotifier {
     Future<Map<String, dynamic>?> Function() upload,
     int? durationMs,
   ) async {
+    final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
+    String? sentId;
     try {
       final media = await upload();
       if (media == null) {
@@ -2016,10 +2279,15 @@ class ChatController extends ChangeNotifier {
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         ),
       );
+      sentId = eventId;
       if (replaced) notifyListeners();
     } catch (e) {
+      _rememberQueued(outgoing, e);
       _markVoiceFailed(voice, outgoing, durationMs);
       debugPrint('Send voice failed: $e');
+    } finally {
+      _inFlightSends.remove(outgoing.id);
+      if (!sendDone.isCompleted) sendDone.complete(sentId);
     }
   }
 
@@ -2066,6 +2334,8 @@ class ChatController extends ChangeNotifier {
     if (!_retryInFlight.add(id)) return;
     event.status = BCEventStatus.sending;
     notifyListeners();
+    final sendDone = _inFlightSends[id] = Completer<String?>();
+    String? sentId;
     try {
       final json = jsonEncode({
         'body': event.body ?? '',
@@ -2075,11 +2345,13 @@ class ChatController extends ChangeNotifier {
       });
       final newId = await _backend.sendMessage(roomId, json);
       if (newId == null) throw StateError('send returned no event id');
+      sentId = newId;
       event.id = newId;
       event.status = BCEventStatus.sent;
       await FailedSendStore.remove(_backend.userId, roomId, id);
       notifyListeners();
-    } on MessageQueuedException {
+    } on MessageQueuedException catch (q) {
+      _rememberQueued(event, q);
       // Durably queued by the SDK: it is retried (and re-discovered by
       // _reconcilePendingSends) from there, so the local copy is redundant.
       event.status = BCEventStatus.queued;
@@ -2089,6 +2361,8 @@ class ChatController extends ChangeNotifier {
       event.status = BCEventStatus.error;
       notifyListeners();
     } finally {
+      _inFlightSends.remove(id);
+      if (!sendDone.isCompleted) sendDone.complete(sentId);
       _retryInFlight.remove(id);
     }
   }
@@ -2176,6 +2450,7 @@ class ChatController extends ChangeNotifier {
     } catch (_) {
       return;
     }
+    if (_disposed) return;
     _absorbedTxns.retainAll(
       pending.map((p) => p['transaction_id']?.toString() ?? ''),
     );
@@ -2260,6 +2535,129 @@ class ChatController extends ChangeNotifier {
     //   and as the confirmed event. Deleting either copy deletes the message
     //   once: the echo goes away, and the confirmed copy is the one redacted.
     // END_DELETE_ECHO_TWIN
+    // A bubble with a local id has no event on the server to redact, and the
+    // core rejects anything but a `$` id: never send it one.
+    if (!event.isReaction &&
+        event.senderId == _backend.userId &&
+        !event.id.startsWith(r'$') &&
+        (event.id.startsWith('temp-') || event.id.startsWith('queued-'))) {
+      final inFlight = _inFlightSends[event.id];
+      if (inFlight != null) {
+        // The send call has not returned, yet the delete still reacts at
+        // once: the tombstone goes in now, not after the await. Under a
+        // loaded homeserver the send round-trip can outlast the whole
+        // delete acceptance window with the original text still on screen.
+        // The body stays on the stub on purpose: the sync tick delivering
+        // the confirmed copy absorbs the echo by that body (see
+        // _isQueuedEchoOf), so the copy never lands as a second bubble;
+        // the redacted flag alone drives the tombstone render.
+        BCEvent? stubbed;
+        BCEvent? original;
+        final pre = events.indexWhere((e) => identical(e, event));
+        if (pre >= 0 && !events[pre].redacted) {
+          original = events[pre];
+          stubbed = BCEvent(
+            original.id,
+            senderId: original.senderId,
+            senderName: original.senderName,
+            body: original.body,
+            formattedBody: original.formattedBody,
+            messageType: original.messageType,
+            eventType: original.eventType,
+            originServerTs: original.originServerTs,
+            redacted: true,
+            status: original.status,
+            content: original.content,
+          );
+          events = [...events]..[pre] = stubbed;
+          notifyListeners();
+        }
+        // Restores the pre-delete bubble when the message turns out to
+        // survive: a queued send the queue no longer held (the abort
+        // reported so), or a redact that failed once the real id was known.
+        bool undoIfStillStubbed() {
+          final at = events.indexWhere((e) => identical(e, stubbed));
+          if (at >= 0 && original != null) {
+            events = [...events]..[at] = original;
+            notifyListeners();
+          }
+          return false;
+        }
+
+        final realId = await inFlight.future;
+        if (realId == null) {
+          // A send that ended in the queue is still going out: abort it
+          // instead of only hiding the bubble.
+          final txn = _queuedTxnOf(event);
+          if (txn != null) {
+            final ok = await _abortQueuedSend(event, txn, reason: reason);
+            return ok || undoIfStillStubbed();
+          }
+          events = events.where((e) => e.id != event.id).toList();
+          notifyListeners();
+          return true;
+        }
+        // The send resolved: rename the stub to the real id and clear the
+        // body the way the confirmed-copy tombstone does, so the confirmed
+        // copy merges by id (knownIds) instead of duplicating the bubble.
+        if (stubbed != null) {
+          final at = events.indexWhere((e) => identical(e, stubbed));
+          if (at >= 0 && !events.any((e) => e.id == realId)) {
+            events = [...events]
+              ..[at] = BCEvent(
+                realId,
+                senderId: event.senderId,
+                senderName: stubbed.senderName,
+                body: '',
+                formattedBody: '',
+                messageType: stubbed.messageType,
+                eventType: stubbed.eventType,
+                originServerTs: stubbed.originServerTs,
+                redacted: true,
+                status: stubbed.status,
+                content: <String, dynamic>{},
+              );
+            notifyListeners();
+          }
+        }
+        final real = events.where((e) => e.id == realId).firstOrNull;
+        final ok = await deleteMessage(
+          real ??
+              BCEvent(
+                realId,
+                senderId: event.senderId,
+                body: event.body,
+                messageType: event.messageType,
+                originServerTs: event.originServerTs,
+              ),
+          reason: reason,
+        );
+        return ok || undoIfStillStubbed();
+      }
+      final twin = events
+          .where(
+            (e) =>
+                e.id.startsWith(r'$') &&
+                e.status != BCEventStatus.queued &&
+                !e.redacted &&
+                !e.isReaction &&
+                _isQueuedEchoOf(event, e),
+          )
+          .firstOrNull;
+      if (twin != null) {
+        events = events.where((e) => e.id != event.id).toList();
+        notifyListeners();
+        return deleteMessage(twin, reason: reason);
+      }
+      // No confirmed copy and no send call to wait for: the request may still
+      // go out, so hiding the bubble without telling the queue would say a
+      // message is deleted while it is sent. Take it out of the queue; with no
+      // known transaction id (or if that fails) the delete is reported as
+      // failed and the bubble stays.
+      final txn = _queuedTxnOf(event);
+      if (txn == null) return false;
+      return _abortQueuedSend(event, txn, reason: reason);
+    }
     if (!event.isReaction && event.senderId == _backend.userId) {
       if (event.status == BCEventStatus.queued) {
         final twin = events
@@ -2308,6 +2706,7 @@ class ChatController extends ChangeNotifier {
         notifyListeners();
       }
     }
+    if (event.isReaction) _revokedReactionIds.add(event.id);
     try {
       await _backend.redact(roomId, event.id, reason: reason);
       final at = events.indexWhere((e) => e.id == event.id);
@@ -2335,6 +2734,7 @@ class ChatController extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Delete failed: $e');
+      if (event.isReaction) _revokedReactionIds.remove(event.id);
       // Undo the optimistic swap only while the list still holds exactly
       // it: once a sync tick carries the server-applied redaction, the
       // merged instance replaces ours and that server-won state stays.
@@ -2599,6 +2999,7 @@ class ChatController extends ChangeNotifier {
     final loadedIds = events.map((e) => e.id).toSet();
     try {
       final results = await _backend.searchMessages(query);
+      if (_disposed) return;
       // A debounced call can resolve after the query moved on again, or
       // after search was closed entirely — never apply a stale result set.
       if (query != searchQuery || !searchMode) return;
@@ -2612,6 +3013,7 @@ class ChatController extends ChangeNotifier {
       // capability gap, not a reason to break or scare-message the
       // existing, already-working local search over loaded messages.
       debugPrint('REQ-FIND-016: server-side history search unavailable: $e');
+      if (_disposed) return;
       if (query != searchQuery || !searchMode) return;
       historyMatches = [];
     }
@@ -2633,7 +3035,17 @@ class ChatController extends ChangeNotifier {
     try {
       await _backend.joinRoom(target);
     } catch (_) {}
+    if (_disposed) return null;
     return target;
+  }
+
+  /// Backstop for the many send/delete/react paths that notify after an
+  /// await: a room closed meanwhile must not throw "used after being
+  /// disposed" from them.
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
   }
 
   @override
@@ -2732,7 +3144,13 @@ String? _annotationKey(BCEvent e) {
 ///   carries no transaction id, is matched by own sender and body.
 /// END_QUEUED_ECHO_MATCH
 bool _isQueuedEchoOf(BCEvent echo, BCEvent real) {
-  if (echo.status != BCEventStatus.queued ||
+  // A text send whose call has not returned yet is an optimistic `temp-`
+  // bubble in `sending`; the confirmed event can reach sync before the call
+  // returns, and then that bubble is the echo of it too.
+  final isEcho =
+      echo.status == BCEventStatus.queued ||
+      (echo.status == BCEventStatus.sending && echo.id.startsWith('temp-'));
+  if (!isEcho ||
       echo.senderId != real.senderId ||
       echo.body != real.body ||
       echo.messageType != (real.messageType ?? 'm.text')) {
@@ -2892,49 +3310,52 @@ List<BCEvent> applyRedactions(
   for (final r in redactions) {
     final id = r.redactsId;
     if (id == null) continue;
-    final i = out.indexWhere((e) => e.id == id);
-    if (i < 0) continue;
-    final t = out[i];
-    if (identical(out, events)) out = [...events];
-    if (t.isReaction || (reactionIds?.contains(id) ?? false)) {
-      reactionIds?.add(id);
-      out.removeAt(i);
-    } else if (!t.redacted &&
-        !(eraseLocal ?? AppState().boolOf(SettingKeys.allowErase)) &&
-        // Own deletion always erases; allowErase only governs others'.
-        // Judged by the REDACTION sender (a moderator redacting my message
-        // is someone else's redaction and is kept).
-        !(myUserId != null && r.senderId == myUserId)) {
-      // local-history: keep the text; only mark it as deleted by the sender.
-      if (!t.isRemoteDeleted) {
+    // Every event carrying the target id, not just the first: a twin with the
+    // same id must not keep the text of a deleted message.
+    for (var i = out.length - 1; i >= 0; i--) {
+      if (out[i].id != id) continue;
+      final t = out[i];
+      if (identical(out, events)) out = [...events];
+      if (t.isReaction || (reactionIds?.contains(id) ?? false)) {
+        reactionIds?.add(id);
+        out.removeAt(i);
+      } else if (!t.redacted &&
+          !(eraseLocal ?? AppState().boolOf(SettingKeys.allowErase)) &&
+          // Own deletion always erases; allowErase only governs others'.
+          // Judged by the REDACTION sender (a moderator redacting my message
+          // is someone else's redaction and is kept).
+          !(myUserId != null && r.senderId == myUserId)) {
+        // local-history: keep the text; only mark it as deleted by the sender.
+        if (!t.isRemoteDeleted) {
+          out[i] = BCEvent(
+            t.id,
+            senderId: t.senderId,
+            senderName: t.senderName,
+            body: t.body,
+            formattedBody: t.formattedBody,
+            messageType: t.messageType,
+            eventType: t.eventType,
+            originServerTs: t.originServerTs,
+            redacted: false,
+            status: t.status,
+            content: {...?t.content, 'x_remote_deleted': true},
+          );
+        }
+      } else if (!t.redacted) {
         out[i] = BCEvent(
           t.id,
           senderId: t.senderId,
           senderName: t.senderName,
-          body: t.body,
-          formattedBody: t.formattedBody,
+          body: '',
+          formattedBody: '',
           messageType: t.messageType,
           eventType: t.eventType,
           originServerTs: t.originServerTs,
-          redacted: false,
+          redacted: true,
           status: t.status,
-          content: {...?t.content, 'x_remote_deleted': true},
+          content: <String, dynamic>{},
         );
       }
-    } else if (!t.redacted) {
-      out[i] = BCEvent(
-        t.id,
-        senderId: t.senderId,
-        senderName: t.senderName,
-        body: '',
-        formattedBody: '',
-        messageType: t.messageType,
-        eventType: t.eventType,
-        originServerTs: t.originServerTs,
-        redacted: true,
-        status: t.status,
-        content: <String, dynamic>{},
-      );
     }
   }
   return out;
@@ -3138,8 +3559,17 @@ bool replaceOutgoing(
 ) {
   final idx = events.indexOf(outgoing);
   if (idx == -1) return false;
-  events[idx] = update();
+  final next = update();
+  // The confirmed event can already be in the list (it reached sync before
+  // the send returned): renaming this bubble to its id would show the
+  // message twice, so the bubble goes away and the existing copy stays.
+  if (next.id != outgoing.id && events.any((e) => e.id == next.id)) {
+    events.removeAt(idx);
+    return true;
+  }
+  events[idx] = next;
   return true;
+
 }
 
 /// Message types [ChatController.sendMedia] sends — i.e. ones whose

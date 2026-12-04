@@ -85,12 +85,6 @@ void main() {
             'the LAST line of the burst is the field — that is the one a '
             'reader needs, and it has to name the node: $printed',
       );
-      // Printed for the record, because the on-device reading is compared
-      // against exactly these shapes.
-      for (final line in printed.where((l) => l.startsWith('focusTrace'))) {
-        // ignore: avoid_print
-        print('TRACE-SHAPE $line');
-      }
     },
   );
 

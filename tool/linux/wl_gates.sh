@@ -479,7 +479,16 @@ r_reopen_room() {
 # the loss the gate exists to catch — a family's typed text vanishing — so it is lost_focused
 # and judged with no retry: the product answers for it, the instrument does not hide it (the run
 # of 30.11 lost 5 of 20 this way, every one of them on a focused field, r-p0-04 among them).
-# The count read at the end judges the whole burst, and any count but 12 is a red row — the gate
+# The line is judged by the client's own composer state, not by the frame: the app log
+# (app-b.log, input trace) carries "TextInputClient.updateEditingState ... len=<n>" for every edit,
+# and the last one since the typing began (g_app_composer_len) is the length the composer held
+# (g_app_line_class: 12 ok, 1..11 truncated, >12 extra, no edit at all lost). The frame is
+# evidence for a human. Why: on 04.12 (autobuild d66f1294, run scn-20261204-040836) line r_p0_07
+# was marked lost_focused by the frame read 0.8 s after typing, while the app's trace showed
+# len=12 at 1796347035234 ms and the Return that emptied the field after it; the frame (01:17:16)
+# showed an empty composer because the paint lagged under load of about 22. When the app says ok
+# and the frame said otherwise the row stays green and counts framelag=K. A log with no input
+# trace falls back to the frame judgment. Any class but ok is a red row — the gate
 # still colors on the first missed line. The count alone does not say WHERE the line went:
 # another room's composer counts just the same (the run of 30.11 typed lines 8-20 into
 # lite-125239 and every one counted ok), so the same frame's header must show the run's room
@@ -492,10 +501,10 @@ blink_wait() {
   printf '%d.%03d\n' $((wt / 1000)) $((wt % 1000))
 }
 # purpose: One set of repeats. input: $1 tag, $2 pause s. output: sets r_ok r_tr r_lost r_other,
-#   r_typefail r_room r_refocus r_nofocus, prints the line.
+#   r_typefail r_room r_refocus r_nofocus r_framelag, prints the line.
 r_set() {
-  local i c cn w h wrc rn="${WL_R_N:-20}" hr note att fc cfr t0 fx k ph
-  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0
+  local i c c_frame al ts_ms cn w h wrc rn="${WL_R_N:-20}" hr note att fc cfr t0 fx k ph
+  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0; r_framelag=0
   with_b shot "b-08-r-$1-start" repeat
   read -r w h <<<"$(frame_size "$last_frame")"
   for i in $(seq 1 "$rn"); do
@@ -554,24 +563,29 @@ r_set() {
       continue
     fi
     [ "$fc" -gt 0 ] && r_refocus=$((r_refocus + 1))
+    ts_ms="$(date +%s%3N)"
     with_b wl_input key ctrl+a; printf '%s' "hello from B" | with_b wl_input type
     wrc=$?
     [ "$wrc" = 0 ] || r_typefail=$((r_typefail + 1))
     sleep 0.8
     with_b shot "r-$1-$(printf %02d "$i")" repeat
     cn="$(typed_count "$last_frame")"
-    c="$(g_typed_class "$(composer_text "$last_frame")" "$cn")"
+    c_frame="$(g_typed_class "$(composer_text "$last_frame")" "$cn")"
+    if grep -q INPUTTRACE "$out/app-b.log" 2>/dev/null; then al="$(g_app_composer_len "$out/app-b.log" "$ts_ms")"; else al=notrace; fi
+    c="$(g_app_line_class "$al" "$c_frame")"
     hr="$(header_room_text "$last_frame")"
     c="$(g_room_line_class "$c" "$hr" "$room")"
     case "$c" in
-      ok) r_ok=$((r_ok + 1)) ;;
-      wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app counts ${cn:-?} characters)" ;;
-      truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: app count=${cn:-?}" ;;
-      lost) r_lost=$((r_lost + 1)); say "R $1 $i lost_focused: the field was focused when the burst was typed (focus try $fc), nothing reached the composer (wtype rc=$wrc)" ;;
+      ok) r_ok=$((r_ok + 1))
+        case "$c_frame" in ok) ;; *) r_framelag=$((r_framelag + 1)); say "R $1 $i the frame lagged the app: frame read $c_frame, the app's composer held $al characters" ;; esac ;;
+      wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app's composer held ${al:-?} characters, the frame counts ${cn:-?})" ;;
+      truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: the app's composer held ${al:-?} characters, the frame counts ${cn:-?}" ;;
+      lost) r_lost=$((r_lost + 1)); say "R $1 $i lost_focused: the field was focused when the burst was typed (focus try $fc), the app's composer received nothing since typing started (wtype rc=$wrc)" ;;
       *) r_other=$((r_other + 1)) ;;
     esac
-    note="typed line read as: $c, the app counts ${cn:-?} characters, wtype rc=$wrc (pause before typing $2 s; the composer was focused at typing, focus try $fc)"
-    [ "$c" = lost ] && note="$note; lost_focused: nothing reached the focused composer, no retry"
+    note="typed line read as: $c, the app counts ${al:-none} characters (the frame counts ${cn:-?}), wtype rc=$wrc (pause before typing $2 s; the composer was focused at typing, focus try $fc)"
+    [ "$c" = lost ] && note="$note; lost_focused: the app's composer received nothing since typing started, no retry"
+    [ "$c" = ok ] && [ "$c_frame" != ok ] && note="$note; the frame lagged the app: frame read $c_frame, the app's composer held $al characters"
     [ "$c" = wrongroom ] && note="$note; the header shows ${hr:-none}, not the run room $room"
     [ "$fc" -gt 0 ] && note="$note; the click took focus on try $fc ($fc extra click(s) before typing)"
     steps_row "$table" "r_$1_$(printf %02d "$i")" "$([ "$c" = ok ] && echo OK || echo FAIL)" "$last_frame" "$note"
@@ -584,6 +598,7 @@ r_set() {
   [ "$r_room" -gt 0 ] && rline="$rline wrongroom=$r_room"
   [ "$r_nofocus" -gt 0 ] && rline="$rline nofocus=$r_nofocus"
   [ "$r_refocus" -gt 0 ] && rline="$rline refocus=$r_refocus"
+  [ "$r_framelag" -gt 0 ] && rline="$rline framelag=$r_framelag"
 }
 # purpose: Record one repeat set's table row and turn a missed line into a red gate: before, an
 #   ok=0/20 set only noted FAIL rows while SCENARIO stayed OK. The first missed set names the step

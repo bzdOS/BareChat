@@ -41,6 +41,9 @@ class FakeRunner:
     def run(self):
         pass
 
+    def peer_logout(self):
+        pass
+
 
 def drive(monkeypatch, tmp_path, apk_env=None):
     work = tmp_path / "work"
@@ -80,4 +83,3 @@ def test_named_apk_hash_still_decides(monkeypatch, tmp_path):
     rows = drive(monkeypatch, tmp_path, {"APK_SHA256": "b" * 64})
     assert not rows["build_provenance"][1]
     assert "mismatch" in rows["build_provenance"][3]
-# END_TEST_PROVENANCE_NO_DEFAULT_APK

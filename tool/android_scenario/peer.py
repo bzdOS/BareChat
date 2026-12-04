@@ -73,6 +73,11 @@ def console(user, pw, args, store_name):
         raise ValueError("console(): recover-backup also reads stdin; not supported here")
     r = subprocess.run([env("BC_CONSOLE_BIN"), args[0], user, "-"] + args[1:], env=e,
                        input=pw + "\n", capture_output=True, text=True, timeout=180)
+    # Keep the tool's own words for a failed call, for the step's failure evidence
+    # (the runner stores this process's stderr); the password is cut out of them.
+    if r.returncode != 0 or not (r.stdout or "").strip():
+        note = "console %s rc=%s\n--- stdout\n%s\n--- stderr\n%s\n" % (args[0], r.returncode, r.stdout, r.stderr)
+        print(note.replace(pw, "<password>") if pw else note, file=sys.stderr)
     return lib.parse_console(r.stdout)
 
 
@@ -92,6 +97,40 @@ class Accounts:
 def accounts():
     env("STAND_ACCOUNTS_FILE")
     return Accounts()
+
+
+# purpose: One word for a revoke-check answer. The server refusing the old token after the
+#   logout (refused_unknown_token) is what removes the device, so it counts as ok even when the
+#   console did not see the core's session-ended event in its short window (ok=false).
+def logout_status(r):
+    if r.get("ok"):
+        return "ok"
+    if r.get("refused_unknown_token"):
+        return "ok (token refused)"
+    return r.get("error") or "not confirmed"
+
+
+# purpose: End the console sessions of this run (peer and third) so the run leaves no devices
+#   behind: the console verb revoke-check restores the saved session of the store and logs it
+#   out for real. A store with no saved session is skipped (console() would log in anew and
+#   create the very device we mean to remove). One line per session, `peer logout <name>: ok|<error>`.
+#   Never raises and never decides a verdict; returns the lines.
+def logout_sessions(a, names, console_fn=None, store_exists=None):
+    console_fn = console_fn or console
+    if store_exists is None:
+        def store_exists(n):
+            return os.path.isdir(os.path.join(os.environ.get("SCENARIO_DIR", ""), "peer-store", n))
+    lines = []
+    for name in names:
+        try:
+            if not store_exists(name):
+                lines.append("peer logout %s: ok (no session)" % name)
+                continue
+            r = console_fn(name, a[name], ["revoke-check"], name)
+            lines.append("peer logout %s: %s" % (name, logout_status(r)))
+        except Exception as ex:  # hygiene must never change the run
+            lines.append("peer logout %s: %s" % (name, type(ex).__name__))
+    return lines
 
 
 # purpose: Raw /messages chunk of a room as the peer's server connection returns
@@ -257,6 +296,12 @@ def main(argv):
         print("peer: accounts missing; run the scenario account step first")
         return 1
     cmd = argv[0]
+    if cmd == "logout":
+        third_n = lib.full_name(os.environ.get("SCENARIO_THIRD", "third"))
+        names = [peer_u] + ([third_n] if third_n in a and third_n != peer_u else [])
+        for line in logout_sessions(a, names):
+            print(line)
+        return 0
     if cmd == "setup":
         # The peer creates the rooms and invites the phone user; the phone accepts in its own
         # UI. The phone user is never logged in from the host, so the device's keys stay

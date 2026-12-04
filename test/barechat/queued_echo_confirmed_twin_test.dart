@@ -114,47 +114,47 @@ void main() {
     BareChatBackend.resetBackend();
   });
 
-  Future<void> waitPolled(int n) async {
+  Future<void> waitPolled(WidgetTester tester, int n) async {
     for (var i = 0; i < 50 && backend.polled < n; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
     }
     expect(backend.polled, n);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
   }
 
-  test('confirmed event arrives while the queue still lists it: one bubble',
-      () async {
+  testWidgets('confirmed event arrives while the queue still lists it: one bubble',
+      (tester) async {
     final ctrl = ChatController(_id, BareChatBackend());
-    addTearDown(ctrl.dispose);
     await ctrl.sendText(_body);
     backend.pending = [_queuedEntry()];
     // Tick 1 turns the optimistic bubble into the queue echo; tick 2 brings
     // the confirmed event while the queue entry has not been dropped yet.
     backend.pollResults = [_tick(const []), _tick([_confirmed()])];
     await BareChatBackend().startSync();
-    await waitPolled(2);
+    await waitPolled(tester, 2);
     expect(_visible(ctrl), hasLength(1),
         reason: 'echo and confirmed event are one message');
     expect(ctrl.events.any((e) => e.id == '\$real:localhost'), isTrue);
 
     // Later ticks keep listing the stale queue entry: still one bubble.
     backend.pollResults = [..._seen(2), _tick(const []), _tick(const [])];
-    await waitPolled(4);
+    await waitPolled(tester, 4);
     expect(_visible(ctrl), hasLength(1));
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 
   // Two identical texts queued back to back: the confirmed event names its
   // send by transaction id, so exactly that echo goes and the other stays.
-  test('two identical bodies: the transaction id picks the right echo',
-      () async {
+  testWidgets('two identical bodies: the transaction id picks the right echo',
+      (tester) async {
     final ctrl = ChatController(_id, BareChatBackend());
-    addTearDown(ctrl.dispose);
     await ctrl.sendText(_body);
     await ctrl.sendText(_body);
     backend.pending = [_queuedEntry('txn-1'), _queuedEntry('txn-2')];
     backend.pollResults = [_tick(const [])];
     await BareChatBackend().startSync();
-    await waitPolled(1);
+    await waitPolled(tester, 1);
     expect(
       ctrl.events.where((e) => e.id.startsWith('queued-')).map((e) => e.id),
       unorderedEquals(['queued-txn-1', 'queued-txn-2']),
@@ -164,25 +164,26 @@ void main() {
     // body-only match would wrongly take.
     backend.pending = [_queuedEntry('txn-2')];
     backend.pollResults = [..._seen(1), _tick([_confirmed(txn: 'txn-1')])];
-    await waitPolled(2);
+    await waitPolled(tester, 2);
     expect(
       ctrl.events.where((e) => e.id.startsWith('queued-')).map((e) => e.id),
       ['queued-txn-2'],
       reason: 'the echo of txn-1 is replaced, the echo of txn-2 stays',
     );
     expect(_visible(ctrl), hasLength(2));
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 
   for (final viaEcho in [false, true]) {
-    test('delete on the ${viaEcho ? 'echo' : 'confirmed'} copy: one stub, '
-        'no bubble with the original text', () async {
+    testWidgets('delete on the ${viaEcho ? 'echo' : 'confirmed'} copy: one stub, '
+        'no bubble with the original text', (tester) async {
       final ctrl = ChatController(_id, BareChatBackend());
-      addTearDown(ctrl.dispose);
       await ctrl.sendText(_body);
       backend.pending = [_queuedEntry()];
       backend.pollResults = [_tick(const [])];
       await BareChatBackend().startSync();
-      await waitPolled(1);
+      await waitPolled(tester, 1);
       // Both copies present at once, as when the event beat the queue update.
       ctrl.events.insert(0, _confirmed());
       final echo = ctrl.events.firstWhere((e) => e.id == 'queued-txn-twin');
@@ -197,6 +198,8 @@ void main() {
           reason: 'one removed stub, not two');
       expect(backend.redacted, ['\$real:localhost'],
           reason: 'the real event is the one redacted on the server');
+      BareChatBackend().stopSync();
+      ctrl.dispose();
     });
   }
 }

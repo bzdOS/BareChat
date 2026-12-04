@@ -70,9 +70,9 @@ void main() {
 
   tearDown(BareChatBackend.resetBackend);
 
-  test('a query the user typed is, after the debounce, answered by the real '
+  testWidgets('a query the user typed is, after the debounce, answered by the real '
       'searchMessages call, scoped to this room and excluding anything the '
-      'local (loaded-timeline) search already covers', () async {
+      'local (loaded-timeline) search already covers', (tester) async {
     final loadedMatch = BCSearchResult(
       roomId: roomId,
       eventId: 'already-loaded',
@@ -101,7 +101,6 @@ void main() {
     BareChatBackend.injectTestBackend(backend);
 
     final ctrl = ChatController(roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
     // The loaded timeline already contains `already-loaded` — the pure
     // local filterSearchResults pass over this already surfaces it, so
     // the server-side merge must not duplicate it.
@@ -136,7 +135,7 @@ void main() {
       reason: 'must not call the backend before the debounce elapses',
     );
 
-    await Future.delayed(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(backend.searchCallCount, 1);
     expect(backend.queriesSeen, ['token']);
@@ -151,9 +150,10 @@ void main() {
           'the other room\'s match is excluded (this room\'s search '
           'must not leak matches from a different room)',
     );
+    ctrl.dispose();
   });
 
-  test('an encrypted room never calls the server-side search at all', () async {
+  testWidgets('an encrypted room never calls the server-side search at all', (tester) async {
     final backend = _FakeSearchBackend(
       onSearch: (q) => [
         BCSearchResult(
@@ -168,12 +168,11 @@ void main() {
     BareChatBackend.injectTestBackend(backend);
 
     final ctrl = ChatController(roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
     ctrl.isEncrypted = true;
 
     ctrl.toggleSearch();
     ctrl.setSearch('token');
-    await Future.delayed(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(
       backend.searchCallCount,
@@ -193,25 +192,25 @@ void main() {
       reason:
           'must not show a perpetual loading state for a call that will never be made',
     );
+    ctrl.dispose();
   });
 
-  test(
+  testWidgets(
     'a homeserver that fails the search call (e.g. one that does not '
     'implement /search at all — confirmed live against this project\'s own '
     'real test homeserver, which returns M_UNRECOGNIZED) degrades to no '
     'extra matches instead of throwing or leaving the UI stuck loading',
-    () async {
+    (tester) async {
       final backend = _FakeSearchBackend(
         throwOnSearch: Exception('search failed'),
       );
       BareChatBackend.injectTestBackend(backend);
 
       final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
 
       ctrl.toggleSearch();
       ctrl.setSearch('token');
-      await Future.delayed(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
 
       expect(
         backend.searchCallCount,
@@ -226,11 +225,12 @@ void main() {
             'a failed server call must resolve the loading state, not '
             'leave the UI showing "Searching full history…" forever',
       );
+      ctrl.dispose();
     },
   );
 
-  test('clearing the search after results are shown drops them and resets '
-      'the loading/search-mode state', () async {
+  testWidgets('clearing the search after results are shown drops them and resets '
+      'the loading/search-mode state', (tester) async {
     final backend = _FakeSearchBackend(
       onSearch: (q) => [
         BCSearchResult(
@@ -245,11 +245,10 @@ void main() {
     BareChatBackend.injectTestBackend(backend);
 
     final ctrl = ChatController(roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
 
     ctrl.toggleSearch();
     ctrl.setSearch('token');
-    await Future.delayed(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(
       ctrl.historyMatches,
       isNotEmpty,
@@ -260,22 +259,24 @@ void main() {
     expect(ctrl.historyMatches, isEmpty);
     expect(ctrl.historySearchLoading, isFalse);
     expect(ctrl.searchMode, isFalse);
+    ctrl.dispose();
   });
 
-  test('closing search before the debounce elapses cancels the pending call '
-      'entirely — it is never made at all, not merely ignored', () async {
+  testWidgets('closing search before the debounce elapses cancels the pending call '
+      'entirely — it is never made at all, not merely ignored', (tester) async {
     final backend = _FakeSearchBackend(onSearch: (q) => const []);
     BareChatBackend.injectTestBackend(backend);
 
     final ctrl = ChatController(roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
 
     ctrl.toggleSearch();
     ctrl.setSearch('token');
     // Well under the 400ms debounce — the timer has not fired yet.
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(backend.searchCallCount, 0, reason: 'precondition: debounce pending');
     ctrl.toggleSearch();
 
-    await Future.delayed(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(
       backend.searchCallCount,
@@ -284,5 +285,6 @@ void main() {
           'closing search before the debounce fires must cancel the '
           'scheduled call outright, not let it fire into a closed search',
     );
+    ctrl.dispose();
   });
 }

@@ -5,7 +5,6 @@
 // deferred locale load never completes under the fake-async test zone).
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/ui/chat_view.dart' show HoverReactionBar;
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/gestures.dart';

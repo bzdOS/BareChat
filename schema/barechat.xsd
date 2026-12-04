@@ -62,10 +62,14 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="check"/>
       <xs:enumeration value="enter-text"/>
       <xs:enumeration value="tap"/>
+      <xs:enumeration value="long-press"/>
       <xs:enumeration value="expect-text"/>
       <xs:enumeration value="expect-present"/>
       <xs:enumeration value="expect-absent"/>
       <xs:enumeration value="backend-emit"/>
+      <xs:enumeration value="wait-sync"/>
+      <xs:enumeration value="expect-backend-call"/>
+      <xs:enumeration value="expect-count"/>
     </xs:restriction>
   </xs:simpleType>
 

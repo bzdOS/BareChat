@@ -4,3 +4,7 @@ tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
 enter-message	enter-text	chat.chat-composer-field	-	-	-	hello headless	-	yes
 tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
 expect-sent-message	expect-text	chat.message-bubble	-	-	-	hello headless	-	yes
+expect-backend-got-send	expect-backend-call	-	-	-	-	send:hello headless	-	yes
+backend-confirms	wait-sync	-	-	-	-	-	-	yes
+expect-sent-message-after-confirm	expect-text	chat.message-bubble	-	-	-	hello headless	-	yes
+expect-one-bubble-per-message	expect-count	chat.message-bubble	-	-	-	4	-	yes

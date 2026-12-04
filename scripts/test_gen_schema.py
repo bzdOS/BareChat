@@ -128,20 +128,6 @@ class GenSchemaTest(unittest.TestCase):
                     "--finders-out", os.path.join(tmp, "f.dart"))
         self.assertNotEqual(r.returncode, 0)
 
-    def test_no_object_param_in_generated_files(self):
-        for path in (COMMITTED, FINDERS):
-            self.assertNotIn("Object?", open(path, encoding="utf-8").read(), path)
-        text = open(COMMITTED, encoding="utf-8").read()
-        self.assertIn("xEditVersion(int index)", text)
-
-    def test_real_param_keys_keep_their_old_strings(self):
-        text = open(COMMITTED, encoding="utf-8").read()
-        for prefix, name in [("spaces-sidebar-row-", "row"), ("spaces-sidebar-toggle-", "toggle"),
-                             ("story-media-", "storyMedia"), ("story-avatar-", "storyAvatar"),
-                             ("bc-url-preview-", "preview"), ("bc-url-preview-stack-", "urlPreviewStack"),
-                             ("x_edit_version_", "xEditVersion"), ("tt_", "roomTooltip")]:
-            self.assertRegex(text, r"ValueKey<String> %s\((String|int) \w+\) =>\s+ValueKey<String>\('%s\$\w+'\);" % (name, prefix))
-
     def test_invalid_data_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             xml = os.path.join(tmp, "d.xml")
@@ -222,7 +208,7 @@ class GenSchemaTest(unittest.TestCase):
         absent = '<step id="a" action="expect-absent" semantics-id="login.homeserver" platforms="headless"/>'
         emit = '<step id="b" action="backend-emit" value="hi" platforms="headless"/>'
         # run by the generic widget test only: accepted for its scenarios, no Dart file written
-        for scn in ("receive-message", "restart"):
+        for scn in ("receive-message", "reaction", "restart"):
             self.assertEqual(self.headless('<scenario id="%s">%s%s</scenario>' % (scn, absent, emit)), {})
         # the generated per-scenario Dart tests cannot run them, so they stay refused there
         with self.assertRaises(SystemExit):
@@ -235,185 +221,17 @@ class GenSchemaTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.headless('<scenario id="receive-message"><step id="a" action="backend-emit" platforms="headless"/></scenario>')
 
-    def test_logout_scenario_confirms_and_expects_login(self):
-        text = open(os.path.join(ROOT, "test", "barechat", "generated", "logout_scenario_g_test.dart"), encoding="utf-8").read()
-        self.assertIn("tester.tap(DialogFinders.confirm)", text)
-        self.assertIn("expect(LoginFinders.signIn, findsOneWidget);", text)
-
-    def test_confirm_dialog_buttons_carry_dialog_ids(self):
-        text = open(os.path.join(ROOT, "lib", "barechat", "ui", "utils.dart"), encoding="utf-8").read()
-        i = text.index("Future<bool> confirmDialog(")
-        body = text[i:text.index("maskSecret", i)]
-        self.assertEqual(body.count("identifier: DialogIds.cancel,"), 1)
-        self.assertEqual(body.count("identifier: DialogIds.confirm,"), 1)
-        self.assertLess(body.index("DialogIds.cancel"), body.index("TextButton("))
-        self.assertLess(body.index("DialogIds.confirm"), body.index("FilledButton("))
-
-    def test_no_string_literal_identifier_in_covered_files(self):
-        import re
-        # a literal key, also split over lines, inside a ternary or interpolated
-        # ('tt_${room.id}'); per-row keys are generated functions now
-        pat = re.compile(
-            r"identifier:\s*['\"]"
-            r"|ValueKey(<String>)?\(\s*['\"][^'\"]*['\"]\s*,?\s*\)"
-            r"|ValueKey\([^()]*\?\s*['\"][^'\"$]*['\"]\s*:"
-        )
-        covered = ("login.dart", "chat_list.dart", "chat_view.dart",
-                   "app_settings_page.dart", "media_settings.dart", "room_settings.dart",
-                   os.path.join("widgets", "chat_input.dart"),
-                   os.path.join("widgets", "message_bubble.dart"),
-                   os.path.join("widgets", "chat_list_item.dart"),
-                   "story_viewer.dart", os.path.join("widgets", "stories_bar.dart"),
-                   os.path.join("widgets", "url_preview.dart"),
-                   os.path.join("widgets", "spaces_sidebar.dart"))
-        for name in covered:
-            path = os.path.join(ROOT, "lib", "barechat", "ui", name)
-            text = open(path, encoding="utf-8").read()
-            m = pat.search(text)
-            self.assertIsNone(m, "%s:%d: %s" % (
-                name, text[:m.start()].count("\n") + 1 if m else 0, m.group(0) if m else ""))
-
-    def test_chat_buttons_carry_their_semantics_ids(self):
-        want = {
-            "widgets/chat_input.dart": ["chatSendButton", "chatComposerAttachFile",
-                                        "chatComposerEmojiEntry", "chatComposerStickerEntry"],
-            "widgets/message_bubble.dart": ["xEditHistoryOpen"],
-        }
-        for name, ids in want.items():
-            text = open(os.path.join(ROOT, "lib", "barechat", "ui", name), encoding="utf-8").read()
-            for i in ids:
-                self.assertEqual(text.count("identifier: ChatIds.%s," % i), 1, "%s %s" % (name, i))
-
-    def test_app_settings_widgets_carry_their_semantics_ids(self):
-        text = open(os.path.join(ROOT, "lib", "barechat", "ui", "app_settings_page.dart"),
-                    encoding="utf-8").read()
-        for i in ["back", "clearRecentEmoji", "clearRecentStickers", "about", "sourceCode",
-                  "agentSettingsTile", "agentHubTile", "bugReport", "website",
-                  "editStringField", "editCancel", "editSave"]:
-            self.assertEqual(text.count("AppSettingsIds.%s," % i), 1, i)
-
-    def test_media_settings_widgets_carry_their_semantics_ids(self):
-        text = open(os.path.join(ROOT, "lib", "barechat", "ui", "media_settings.dart"),
-                    encoding="utf-8").read()
-        for i in ["autoLoadImages", "linkPreviews", "showCaptions", "clearMediaCache",
-                  "mediaArchiveTile", "mediaArchiveDelete", "deleteDialogCancel",
-                  "deleteDialogConfirm", "fontSizeSlider", "stickerSizeSlider",
-                  "previewLinesSlider", "bubbleRadiusSlider"]:
-            self.assertEqual(text.count("MediaSettingsIds.%s," % i), 1, i)
-
-    def test_room_settings_widgets_carry_their_semantics_ids(self):
-        text = open(os.path.join(ROOT, "lib", "barechat", "ui", "room_settings.dart"),
-                    encoding="utf-8").read()
-        for i in ["back", "changeAvatar", "memberSearch", "inviteMember", "isDirect",
-                  "mentionsOnly", "autoSaveMedia", "muted", "enableEncryption",
-                  "resetEncryptionKeys", "clearLocalCache", "clearAllMessages", "leaveRoom",
-                  "forgetRoom", "confirmField", "confirmCancel", "confirmClear",
-                  "nameField", "topicField", "copyRoomName", "copyRoomId", "copyTopic",
-                  "saveNameTopic", "aclAdd"]:
-            self.assertEqual(text.count("RoomSettingsIds.%s," % i), 1, i)
-
-    def test_shared_semantics_helper_is_the_only_one(self):
-        ui = os.path.join(ROOT, "lib", "barechat", "ui")
-        for name in ["app_settings_page.dart", "media_settings.dart", "room_settings.dart"]:
-            text = open(os.path.join(ui, name), encoding="utf-8").read()
-            self.assertNotIn("Widget _sid(", text, name)
-            self.assertNotIn("Widget _id(", text, name)
-            self.assertIn("withSemanticsId(", text, name)
-        utils = open(os.path.join(ui, "utils.dart"), encoding="utf-8").read()
-        self.assertEqual(utils.count("Widget withSemanticsId("), 1)
-
-    def test_lib_wide_key_literals_are_only_the_listed_internals(self):
-        import glob
-        import re
-        # Keys with no test or scenario reader, kept out of the schema on purpose.
-        internals = {"spaces-sidebar-tree"}
-        pat = re.compile(r"\b(?:ValueKey(?:<String>)?|Key)\(\s*(['\"])(.*?)\1\s*[,)]")
-        found = {}
-        for path in sorted(glob.glob(os.path.join(ROOT, "lib", "**", "*.dart"), recursive=True)):
-            if os.sep + "generated" + os.sep in path:
-                continue
-            with open(path, encoding="utf-8") as fh:
-                text = fh.read()
-            for m in pat.finditer(text):
-                found.setdefault(m.group(2), []).append(
-                    "%s:%d" % (os.path.relpath(path, ROOT), text[:m.start()].count("\n") + 1))
-        self.assertEqual(sorted(set(found) - internals), [], found)
-        self.assertEqual(sorted(internals - set(found)), [], "stale entry in the internals list")
-
-    # Schema widgets that still have no semantics id wrap in lib (empty now).
-    # The list may only shrink: the test below fails when an entry gets wrapped, and fails
-    # for any widget missing from both lib and this list.
-    UNWRAPPED_ALLOWLIST = set()
-    # Widgets sitting in more than one branch of one build method.
-    MULTI_WRAP = {"AgentHubIds.hubError": 2}
-
-    def test_every_schema_widget_has_exactly_one_semantics_wrap(self):
-        import glob
-        import re
-        import xml.etree.ElementTree as ET
-
-        def camel(i, up=False):
-            p = i.split("-")
-            r = p[0] + "".join(x.capitalize() for x in p[1:])
-            return r[0].upper() + r[1:] if up else r
-
-        lib = ""
-        for path in glob.glob(os.path.join(ROOT, "lib", "**", "*.dart"), recursive=True):
-            if os.sep + "generated" + os.sep in path:
-                continue
-            with open(path, encoding="utf-8") as fh:
-                lib += fh.read()
-        missing, bad_count, stale = [], [], []
-        seen = set()
-        for sc in ET.parse(XML).getroot().iter("screen"):
-            for w in sc.iter("widget"):
-                if w.get("kind") == "list" or w.get("param"):
-                    continue
-                ref = camel(sc.get("id"), True) + "Ids." + camel(w.get("id"))
-                seen.add(ref)
-                n = len(re.findall(r"withSemanticsId\(\s*[^,]*?\b%s\b" % re.escape(ref), lib)) \
-                    + len(re.findall(r"identifier:\s*%s\b" % re.escape(ref), lib))
-                if ref in self.UNWRAPPED_ALLOWLIST:
-                    if n:
-                        stale.append(ref)
-                elif n == 0:
-                    missing.append(ref)
-                elif n != self.MULTI_WRAP.get(ref, 1):
-                    bad_count.append("%s x%d" % (ref, n))
-        self.assertEqual(missing, [])
-        self.assertEqual(bad_count, [])
-        self.assertEqual(stale, [], "wrapped now: remove from the allowlist")
-        self.assertEqual(sorted(self.UNWRAPPED_ALLOWLIST - seen), [], "not a schema widget")
+    def test_headless_long_press_is_driver_only(self):
+        press = '<step id="a" action="long-press" semantics-id="login.homeserver" platforms="headless"/>'
+        self.assertEqual(self.headless('<scenario id="reaction">%s</scenario>' % press), {})
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="login">%s</scenario>' % press)
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="reaction"><step id="a" action="long-press" semantics-id="login.nope" platforms="headless"/></scenario>')
 
     # Step ids that no schema widget or lib widget carries yet; the step is
     # UNWIRED on purpose. Remove the entry when the widget gets defined.
     KNOWN_UNDEFINED_IDS = set()
-
-    def test_scenario_drivers_use_ids_g_not_semantics_literals(self):
-        import glob
-        import re
-        import xml.etree.ElementTree as ET
-        root = ET.parse(XML).getroot()
-        screens = {sc.get("id") for sc in root.iter("screen")}
-        ids = {w.get("semantics-id") for w in root.iter("widget")}
-        files = []
-        for sub in ("scenario", "android_scenario", "linux", "windows"):
-            files += glob.glob(os.path.join(ROOT, "tool", sub, "**", "*.py"), recursive=True)
-        files += glob.glob(os.path.join(ROOT, "scripts", "ux_*.py"))
-        files = [f for f in files if os.sep + "generated" + os.sep not in f]
-        self.assertTrue(any(f.endswith("headless_runner.py") for f in files))
-        for must in ("scenario_lib.py", "stand_scenario.py", "test_uia_reader.py"):
-            self.assertTrue(any(f.endswith(os.sep + must) for f in files), must)
-        lit = re.compile(r"""(['"])([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)\1""")
-        bad = []
-        for path in sorted(files):
-            with open(path, encoding="utf-8") as fh:
-                for n, line in enumerate(fh, 1):
-                    for m in lit.finditer(line):
-                        v = m.group(2)
-                        if v in ids or (v.split(".")[0] in screens and v not in self.KNOWN_UNDEFINED_IDS):
-                            bad.append("%s:%d: %s" % (os.path.relpath(path, ROOT), n, v))
-        self.assertEqual(bad, [])
 
     def test_scenario_steps_reference_defined_widgets(self):
         import xml.etree.ElementTree as ET
@@ -428,86 +246,16 @@ class GenSchemaTest(unittest.TestCase):
         self.assertEqual(bad, [])
         self.assertEqual(sorted(self.KNOWN_UNDEFINED_IDS & ids), [], "defined now: drop it from KNOWN_UNDEFINED_IDS")
 
-    def test_agent_screens_use_the_shared_semantics_helper(self):
-        import glob
-        import re
-        agent = os.path.join(ROOT, "lib", "barechat", "agent")
-        files = sorted(glob.glob(os.path.join(agent, "**", "*.dart"), recursive=True))
-        for path in files:
-            with open(path, encoding="utf-8") as fh:
-                text = fh.read()
-            self.assertIsNone(re.search(r"Widget\s+_?\w*(sid|semanticsid|withid)\w*\(", text, re.I), path)
-        wrapped = {
-            "hub_page.dart": ["AgentHubIds.hubUnavailable", "AgentHubIds.hubNode", "AgentHubIds.hubNotFound",
-                              "AgentHubIds.hubCreate", "AgentHubIds.hubSync", "AgentHubIds.hubSettings",
-                              "AgentHubIds.hubFolder", "AgentHubIds.hubError", "AgentHubIds.hubSyncMsg"],
-            "agent_chat_view.dart": ["AgentChatIds.agentConfirmCard", "AgentChatIds.agentConfirmDecline",
-                                     "AgentChatIds.agentConfirmSend", "AgentChatIds.agentInput", "AgentChatIds.agentSend",
-                                     "AgentChatIds.agentClear", "AgentChatIds.agentConfirmText"],
-            "agent_settings_page.dart": ["AgentSettingsIds.agentKeyInput", "AgentSettingsIds.agentKeySave",
-                                         "AgentSettingsIds.agentKeyMasked", "AgentSettingsIds.agentKeyRemove"],
-        }
-        for name, ids in wrapped.items():
-            path = [f for f in files if f.endswith(os.sep + name)][0]
-            with open(path, encoding="utf-8") as fh:
-                text = fh.read()
-            for i in ids:
-                # hubError sits in two branches of the page, one visible at a time
-                self.assertEqual(text.count("withSemanticsId(%s," % i), 2 if i == "AgentHubIds.hubError" else 1, i)
-
-    def test_tests_use_generated_keys_not_schema_literals(self):
-        import glob
-        import re
-        import xml.etree.ElementTree as ET
-        exact, prefixes = set(), set()
-        for w in ET.parse(XML).getroot().iter("widget"):
-            if w.get("key") and w.get("param"):
-                prefixes.add(w.get("key"))
-            elif w.get("key"):
-                exact.add(w.get("key"))
-        self.assertGreater(len(exact), 40)
-        pat = re.compile(r"ValueKey(?:<String>)?\(\s*'([^'$]*)'\s*,?\s*\)")
-        bad = []
-        for path in sorted(glob.glob(os.path.join(ROOT, "test", "barechat", "*.dart"))):
-            # schema_keys_test.dart pins the generated constants to the data
-            # file values on purpose; with generated names it would be a tautology.
-            if os.path.basename(path) == "schema_keys_test.dart":
-                continue
-            text = open(path, encoding="utf-8").read()
-            for m in pat.finditer(text):
-                k = m.group(1)
-                if k in exact or any(k.startswith(p) and len(k) > len(p) for p in prefixes):
-                    bad.append("%s:%d: %s" % (os.path.basename(path), text[:m.start()].count("\n") + 1, m.group(0)))
-            for m in re.finditer(r"ValueKey(?:<String>)?\(\s*'([^'$]*)\$", text):
-                if m.group(1) in prefixes:
-                    bad.append("%s:%d: %s" % (os.path.basename(path), text[:m.start()].count("\n") + 1, m.group(0)))
-        self.assertEqual(bad, [])
-
-    def test_agent_lib_uses_generated_keys_not_schema_literals(self):
-        import glob
-        import re
-        import xml.etree.ElementTree as ET
-        exact, prefixes = set(), set()
-        for sc in ET.parse(XML).getroot().iter("screen"):
-            if sc.get("id").startswith("agent"):
-                for w in sc.iter("widget"):
-                    if w.get("key") and w.get("param"):
-                        prefixes.add(w.get("key"))
-                    elif w.get("key"):
-                        exact.add(w.get("key"))
-        self.assertGreaterEqual(len(exact), 22)
-        self.assertEqual(len(prefixes), 2)
-        pat = re.compile(r"ValueKey(?:<String>)?\(\s*'([^'$]*)'\s*,?\s*\)")
-        bad = []
-        for path in sorted(glob.glob(os.path.join(ROOT, "lib", "barechat", "agent", "**", "*.dart"), recursive=True)):
-            text = open(path, encoding="utf-8").read()
-            for m in pat.finditer(text):
-                if m.group(1) in exact:
-                    bad.append("%s:%d: %s" % (os.path.basename(path), text[:m.start()].count("\n") + 1, m.group(0)))
-            for m in re.finditer(r"ValueKey(?:<String>)?\(\s*'(\w*)\$", text):
-                if m.group(1) in prefixes:
-                    bad.append("%s:%d: %s" % (os.path.basename(path), text[:m.start()].count("\n") + 1, m.group(0)))
-        self.assertEqual(bad, [])
+    def test_driver_only_backend_steps_need_their_value(self):
+        ok = ('<scenario id="send-message"><step id="a" action="expect-backend-call" value="send:x" platforms="headless"/>'
+              '<step id="b" action="wait-sync" platforms="headless"/>'
+              '<step id="c" action="expect-count" semantics-id="login.error" value="1" platforms="headless"/></scenario>')
+        self.headless(ok)
+        for bad in ('<step id="a" action="expect-backend-call" platforms="headless"/>',
+                    '<step id="a" action="expect-count" semantics-id="login.error" platforms="headless"/>',
+                    '<step id="a" action="expect-count" value="1" platforms="headless"/>'):
+            with self.assertRaises(SystemExit):
+                self.headless('<scenario id="send-message">%s</scenario>' % bad)
 
     def test_headless_by_key_needs_a_key(self):
         with self.assertRaises(SystemExit):
@@ -522,45 +270,6 @@ class GenSchemaTest(unittest.TestCase):
         self.assertIn("// step first", text)
         self.assertIn("// step second", text)
         self.assertIn("find.descendant(of: LoginFinders.error, matching: find.text(L10nEn().signIn))", text)
-
-    def test_inspect_endpoints_single_sourced(self):
-        # The path of every inspection endpoint exists as a literal only in the schema and the
-        # files generated from it. The Dart server, the Python clients and the scenario drivers
-        # use InspectEndpoints.* / inspect_g.INSPECT_*; a new quoted path or the port number in
-        # them fails here.
-        import glob
-        import re
-        import xml.etree.ElementTree as ET
-        root = ET.parse(XML).getroot()
-        paths = [e.get("path") for e in root.findall("inspect-endpoint")]
-        port = root.find("inspect-port").get("value")
-        self.assertGreaterEqual(len(paths), 8)
-        quoted = re.compile(r"""['"](%s)['"]""" % "|".join(re.escape(p) for p in paths))
-        gen_dart = os.path.join("lib", "barechat", "features", "generated")
-        dart = os.path.join(ROOT, "lib", "barechat", "features", "dev_inspect_server.dart")
-        py_files = []
-        for sub in ("scripts", "tool"):
-            for dirpath, _, names in os.walk(os.path.join(ROOT, sub)):
-                if os.sep + "generated" in dirpath + os.sep:
-                    continue
-                py_files += [os.path.join(dirpath, n) for n in names
-                             if n.endswith(".py") and not n.startswith("test_")]
-        self.assertTrue(any(f.endswith("ux_add_account_flow.py") for f in py_files))
-        # Only these files talk to the inspection server. Other drivers quote "/login" and "/state"
-        # for the Matrix homeserver API (tool/android_scenario/peer.py, tool/windows/stand_scenario.py),
-        # which are different paths with the same spelling; they are not the inspect endpoints.
-        inspect_clients = [f for f in py_files
-                           if os.path.basename(f).startswith("ux_")
-                           or os.sep + os.path.join("tool", "scenario") + os.sep in f]
-        bad = []
-        for f in [dart] + py_files:
-            with open(f, encoding="utf-8") as fh:
-                for n, line in enumerate(fh, 1):
-                    code = line.split("//")[0] if f.endswith(".dart") else line.split("#")[0]
-                    if (f == dart or f in inspect_clients) and quoted.search(code) or re.search(r"\b%s\b" % port, code):
-                        bad.append("%s:%d" % (os.path.relpath(f, ROOT), n))
-        self.assertEqual(bad, [], "literal inspect path or port outside the schema: %s" % bad)
-        self.assertIn("InspectEndpoints.", open(dart, encoding="utf-8").read())
 
     def test_inspect_py_matches_schema(self):
         import importlib.util

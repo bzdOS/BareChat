@@ -31,7 +31,6 @@
 // requirement worried about) — not to add any new app-side splitting/
 // re-encoding logic, since there is nothing broken here to fix.
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
-import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,7 +163,7 @@ void main() {
           focusNode: focusNode,
         );
         // Cursor placed right after the family emoji, before the trailing " bye".
-        final offset = 'hi $family'.length;
+        const offset = 'hi $family'.length;
         controller.selection = TextSelection.collapsed(offset: offset);
         await tester.pump();
 

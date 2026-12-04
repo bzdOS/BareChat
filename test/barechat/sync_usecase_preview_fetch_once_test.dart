@@ -74,19 +74,22 @@ void main() {
     for (var i = 2; i < 6; i++) BCSyncResult('b$i', rooms: _rooms(nullLatest: nullLatest)),
   ];
 
-  test('fetch fails or finds nothing visible: each room fetched once', () async {
+  testWidgets('fetch fails or finds nothing visible: each room fetched once', (tester) async {
     final backend = _Backend(polls(), (id) async {
       if (id.hashCode.isEven) throw Exception('network');
       return BCMessagesResult([_reaction(1)]);
     });
     final u = SyncUseCase(backend)..start(fromLogin: true);
-    await Future.delayed(const Duration(milliseconds: 9000));
+    await tester.pump(const Duration(milliseconds: 9000));
     u.stop();
+    // stop() does not cancel a poll already in flight: it reschedules a 1 s
+    // timer that then sees the loop stopped. Let that run out.
+    await tester.pump(const Duration(milliseconds: 1100));
     expect(_total(backend), _n);
     expect(_max(backend), 1);
   });
 
-  test('result found but a later batch drops the preview: no refetch', () async {
+  testWidgets('result found but a later batch drops the preview: no refetch', (tester) async {
     final ev = BCEvent('\$msg',
         senderId: '@a:localhost',
         eventType: 'm.room.message',
@@ -98,20 +101,26 @@ void main() {
       (id) async => BCMessagesResult([_reaction(2), ev]),
     );
     final u = SyncUseCase(backend)..start(fromLogin: true);
-    await Future.delayed(const Duration(milliseconds: 9000));
+    await tester.pump(const Duration(milliseconds: 9000));
     u.stop();
+    // stop() does not cancel a poll already in flight: it reschedules a 1 s
+    // timer that then sees the loop stopped. Let that run out.
+    await tester.pump(const Duration(milliseconds: 1100));
     expect(_total(backend), _n);
     expect(_max(backend), 1);
   });
 
-  test('nothing is fetched during the login backlog', () async {
+  testWidgets('nothing is fetched during the login backlog', (tester) async {
     final backend = _Backend(
       [BCSyncResult('b0', rooms: _rooms()), BCSyncResult('b1', rooms: _rooms())],
       (id) async => BCMessagesResult([_reaction(1)]),
     );
     final u = SyncUseCase(backend)..start(fromLogin: true);
-    await Future.delayed(const Duration(milliseconds: 3500));
+    await tester.pump(const Duration(milliseconds: 3500));
     u.stop();
+    // stop() does not cancel a poll already in flight: it reschedules a 1 s
+    // timer that then sees the loop stopped. Let that run out.
+    await tester.pump(const Duration(milliseconds: 1100));
     expect(_total(backend), 0);
   });
 }

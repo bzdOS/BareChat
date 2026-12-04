@@ -969,6 +969,8 @@ class BareChatBackend extends ChangeNotifier {
     await _backend!.enableEncryption(roomId);
     _sync.markEncrypted(roomId);
   }
+  Future<String> abortPendingSend(String roomId, String txnId) =>
+      _backend!.abortPendingSend(roomId, txnId);
   Future<void> discardRoomKey(String roomId) =>
       _backend!.discardRoomKey(roomId);
 

@@ -94,19 +94,18 @@ BCSyncResult _cappedTick() {
 void main() {
   tearDown(BareChatBackend.resetBackend);
 
-  test('an older capped tail does not displace the newest messages', () async {
+  testWidgets('an older capped tail does not displace the newest messages', (tester) async {
     final backend = _FakeBackend();
     BareChatBackend.injectTestBackend(backend);
     final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
 
-    await ctrl.loadMessages();
+    await tester.runAsync(ctrl.loadMessages);
     expect(ctrl.events.first.id, _id(40), reason: 'precondition');
 
     backend.pollResults = [_cappedTick()];
     await BareChatBackend().startSync();
     addTearDown(() => BareChatBackend().stopSync());
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1300));
 
     expect(
       ctrl.events.first.id,
@@ -118,26 +117,29 @@ void main() {
       [for (var i = 40; i >= 1; i--) _id(i)],
       reason: 'all 40 messages exactly once, strictly newest-first',
     );
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 
-  test(
+  testWidgets(
     'scrolling back after a capped sync does not duplicate messages',
-    () async {
+    (tester) async {
       final backend = _FakeBackend();
       BareChatBackend.injectTestBackend(backend);
       final ctrl = ChatController(_roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
 
-      await ctrl.loadMessages();
+      await tester.runAsync(ctrl.loadMessages);
       backend.pollResults = [_cappedTick()];
       await BareChatBackend().startSync();
       addTearDown(() => BareChatBackend().stopSync());
-      await Future<void>.delayed(const Duration(milliseconds: 1300));
-      await ctrl.loadMore();
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.runAsync(ctrl.loadMore);
 
       final ids = ctrl.events.map((e) => e.id).toList();
       expect(ids.toSet().length, ids.length, reason: 'no duplicate events');
       expect(ids, hasLength(40));
+      BareChatBackend().stopSync();
+      ctrl.dispose();
     },
   );
 }

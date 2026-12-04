@@ -94,6 +94,7 @@ class Device:
     def __init__(self, serial, outdir, mode="release"):
         self.serial, self.outdir, self.seq, self.mode = serial, outdir, 0, mode
         self.made, self.flat = [], []
+        self.dump_failures = []
 
     def adb(self, *args, binary=False):
         r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
@@ -150,16 +151,52 @@ class Device:
         return "mInputShown=true" in self.adb("shell", "dumpsys", "input_method")
 
     def nodes(self):
+        # A dump that did not run must never look like a taken dump: the old
+        # file is removed before every attempt, so an empty read means "no
+        # fresh dump" and the step retries instead of reading the previous
+        # screen as its evidence (measured: four dumps around a message
+        # arrival and an app restart came back byte-identical).
+        failures = []
         for _ in range(3):
-            self.adb("shell", "uiautomator", "dump", "/sdcard/scn.xml")
+            # No file left behind: a dump that fails must not leave the previous screen to be read.
+            self.adb("shell", "rm", "-f", "/sdcard/scn.xml")
+            rc, out, err = self.adb_full("shell", "uiautomator", "dump", "/sdcard/scn.xml")
+            text = out + err
             xml = self.adb("exec-out", "cat", "/sdcard/scn.xml")
-            ns = lib.parse_dump(xml)
+            # AOSP prints "UI hierchary dumped to: <path>" (sic); match the part both spellings share.
+            ns = lib.parse_dump(xml) if rc == 0 and " dumped to" in text else []
             if ns:
                 self.last_xml = xml
+                self.dump_failures = []
                 return ns
+            failures.append("rc=%s %s" % (rc, text[:200].replace("\n", " ")))
             time.sleep(1)
         self.last_xml = ""
+        self.dump_failures = failures
         return []
+
+    def save_xml(self, label, xml):
+        """Write an already taken dump as NN-label.xml; no adb call, so no timing change."""
+        self.seq += 1
+        base = "%02d-%s.xml" % (self.seq, label)
+        with open(os.path.join(self.outdir, base), "w", encoding="utf-8") as f:
+            f.write(xml)
+        self.made.append(base)
+        return base
+
+    def save_a11y_events(self, base):
+        """After a failed dump: ~3 s of `uiautomator events` (which accessibility events the app keeps
+        sending) into NN-label-a11y-events.txt. Evidence only; never raises."""
+        try:
+            out = self.adb("shell", "timeout", "3", "uiautomator", "events")
+            body = "\n".join(str(out).splitlines()[:400]) + "\n"
+        except Exception as e:
+            body = "events capture failed: %s\n" % (e,)
+        name = base + "-a11y-events.txt"
+        with open(os.path.join(self.outdir, name), "w", encoding="utf-8") as f:
+            f.write("uiautomator events for 3s after a failed dump; each line is one accessibility event the app sent\n")
+            f.write(body)
+        self.made.append(name)
 
     def evidence(self, label):
         """Save the current dump; in capture mode also the screen picture, which must not be one colour."""
@@ -169,6 +206,12 @@ class Device:
         with open(os.path.join(self.outdir, base + ".xml"), "w", encoding="utf-8") as f:
             f.write(self.last_xml)
         self.made.append(base + ".xml")
+        if self.last_xml == "" and self.dump_failures:
+            with open(os.path.join(self.outdir, base + "-dump-failed.txt"), "w", encoding="utf-8") as f:
+                f.write("uiautomator dump failed; the .xml next to this file is empty, not a screen\n")
+                f.write("\n".join(self.dump_failures) + "\n")
+            self.made.append(base + "-dump-failed.txt")
+            self.save_a11y_events(base)
         if self.mode == "capture":
             # A sleeping display gives an all-black picture while the dump still works.
             self.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
@@ -236,17 +279,31 @@ class Runner:
         self.peer_text, self.raw_before, self.bubbles_before = "", None, None
         self.reaction_shown = False
         self.latency = []  # (step, delay_ms or None, limit_ms)
+        self.peer_calls = []  # (args, rc, stdout, stderr) of the running step, for failure evidence
 
     def peer(self, *args):
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
                            env=self.peer_env, capture_output=True, text=True, timeout=400)
+        self.peer_calls.append((args, r.returncode, r.stdout, r.stderr))
         return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1]
 
     def peer_full(self, *args):
         """Whole stdout of a peer command (evidence only)."""
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
                            env=self.peer_env, capture_output=True, text=True, timeout=400)
+        self.peer_calls.append((args, r.returncode, r.stdout, r.stderr))
         return r.returncode == 0, r.stdout
+
+    def peer_logout(self):
+        """End the peer and third console sessions of this run. Never raises, never touches the rows."""
+        try:
+            ok, out = self.peer_full("logout")
+            for line in out.splitlines():
+                print(line)
+            if not ok:
+                print("peer logout: helper failed")
+        except Exception as e:  # must not change the verdict
+            print("peer logout: %s" % type(e).__name__)
 
     def failure_evidence(self, label):
         """Never raises: a broken evidence write must not change or hide the step's verdict."""
@@ -295,8 +352,38 @@ class Runner:
     def skip(self, name, why):
         self.record(name, False, [], "skipped: " + why)
 
+    def step_failure_evidence(self, name, since):
+        """A failed step leaves the phone log of its time window and the peer calls' output in the
+        run dir. Never raises, never changes the verdict. Returns the file names made."""
+        d, made = self.dev, []
+        slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", name).strip("-") or "step"
+        try:
+            if not any(f.endswith("-logcat.txt") for f in d.made):
+                before = len(d.made)
+                d.save_accept_logcat(since, slug)
+                made += d.made[before:]
+        except Exception as e:
+            made.append("(logcat not saved: %s)" % type(e).__name__)
+        try:
+            if self.peer_calls:
+                d.seq += 1
+                fn = "%02d-%s-peer.txt" % (d.seq, slug)
+                text = lib.peer_calls_file(self.peer_calls, lib.peer_env_secrets(self.peer_env))
+                with open(os.path.join(d.outdir, fn), "w", encoding="utf-8") as f:
+                    f.write(text)
+                d.made.append(fn)
+                made.append(fn)
+        except Exception as e:
+            made.append("(peer output not saved: %s)" % type(e).__name__)
+        return made
+
     def step(self, name, fn):
         self.dev.made, self.dev.flat = [], []
+        self.peer_calls = []
+        try:
+            since = self.dev.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
+        except Exception:
+            since = ""
         try:
             ok, _dump, note = fn()
         except Exception as e:  # a crashing step is a failed step, not a crashed run
@@ -305,6 +392,8 @@ class Runner:
             self.dev.evidence("final-" + name)
         if ok and self.dev.flat:
             ok, note = False, "screen picture is one colour: " + ",".join(self.dev.flat)
+        if not ok:
+            self.step_failure_evidence(name, since)
         self.record(name, ok, list(self.dev.made), note)
         return ok
 
@@ -397,16 +486,7 @@ class Runner:
     def open_room(self, room_name):
         """Get to the chat list (back out of whatever is open), then open the room by its title."""
         d = self.dev
-        for _ in range(5):
-            ns = d.nodes()
-            if lib.is_chat_list(ns):
-                break
-            back = lib.find(ns, lib.N_BACK + ["Назад", "Back"], cls="Button")
-            if back:
-                d.tap_node(back)
-            else:
-                d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
-            time.sleep(2)
+        self.nav_reason = lib.ensure_chat_list(d, sleep=time.sleep)
         for _ in range(8):
             ns = d.nodes()
             n = lib.find(ns, room_name, cls="Button")
@@ -625,7 +705,13 @@ class Runner:
                 break
             time.sleep(2)
         name, ns = self.dev.evidence("open-%s-chat" % key)
-        return lib.is_room_open(ns) and lib.find(ns, self.rooms["names"][key]) is not None, name, ""
+        ok = lib.is_room_open(ns) and lib.find(ns, self.rooms["names"][key]) is not None
+        if ok:
+            return True, name, ""
+        nav = getattr(self, "nav_reason", "")
+        if lib.find(ns, self.rooms["names"][key], cls="Button") is None:
+            return False, name, "room row %r not found; %s" % (self.rooms["names"][key], nav or "chat list was confirmed")
+        return False, name, "room did not open"
 
     def s_phone_to_peer(self):
         text = "secret %s" % self.stamp
@@ -659,11 +745,10 @@ class Runner:
             return False, "-", line
         self.rooms = json.load(open(os.path.join(self.peer_env["SCENARIO_DIR"], "rooms.json")))
         self.hide_keyboard()
-        ns = self.dev.nodes()
-        back = lib.find(ns, lib.N_BACK, cls="Button")
-        if back:
-            self.dev.tap_node(back)
-            time.sleep(2)
+        why = lib.ensure_chat_list(self.dev, sleep=time.sleep, allow_filter=True)
+        if why:
+            name, _ = self.dev.evidence("new-room-no-chat-list")
+            return False, name, why
         return self.s_accept_invite(1, "new-room-invite-accepted", room=self.rooms["names"]["new"])
 
     def s_new_room_phone(self):
@@ -726,9 +811,15 @@ class Runner:
         d.adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
         end = time.time() + 45
         reached, push, perm, settle = False, False, False, None
+        blind_polls = 0  # a poll where no dump was taken: the screen was never read
+        read_polls = 0  # a poll where the screen was read and showed no chat list
         pressed = []
         while time.time() < end or (settle and time.time() < settle):
             ns = d.nodes()
+            if ns:
+                read_polls += 1
+            elif d.dump_failures:
+                blind_polls += 1
             if lib.push_unavailable_dialog(ns):
                 push = True
                 d.evidence("cold-%d-push-unavailable-dialog" % n)
@@ -750,7 +841,8 @@ class Runner:
             time.sleep(2)
         name, _ = d.evidence("cold-start-%d" % n)
         fl = self.flags("cold-%d" % n)
-        ok, why = lib.cold_start_verdict(reached, push, perm, n == 1)
+        ok, why = lib.cold_start_verdict(reached, push, perm, n == 1,
+                                         blind_polls=blind_polls, read_polls=read_polls)
         if "NO-DENY-BUTTON" in pressed:
             ok, why = False, (why + "; " if why else "") + "prompt had no deny button"
         extra = "prompt=%s pressed=%s; notification permission %s" % (
@@ -872,11 +964,26 @@ class Runner:
     def s_delete_message(self):
         ok, name, note = self._delete_message()
         if not ok:
+            note += self._delete_snap_evidence()
             note += self.failure_evidence("delete-fail")
         return ok, name, note
 
+    def _delete_snap_evidence(self):
+        """Failed delete only: the menu-time screen (send status of the bubble) and the first poll
+        after the confirm tap, both taken from dumps the step made anyway. Never raises."""
+        names = []
+        try:
+            for key, label in (("menu", "delete-menu"), ("first_poll", "delete-first-poll")):
+                xml = getattr(self, "delete_snaps", {}).get(key)
+                if xml:
+                    names.append(self.dev.save_xml(label, xml))
+        except Exception as e:
+            return "; delete snapshots not saved: %s" % type(e).__name__
+        return "; delete snapshots: %s" % ", ".join(names) if names else ""
+
     def _delete_message(self):
         d = self.dev
+        self.delete_snaps = {}
         text = "delete-me %s" % self.stamp
         self.compose(text)
         self.hide_keyboard()
@@ -884,6 +991,7 @@ class Runner:
         ok_b, line_b = self.peer("redacted", "enc", os.environ["SCENARIO_PHONE"])
         before = lib.parse_redacted_line(line_b) if ok_b else None
         ns = self.open_menu_for(text)
+        self.delete_snaps["menu"] = getattr(d, "last_xml", "")
         markers = lib.arb_strings(lib.DELETED_OWN_KEYS)
         deleted_before = lib.deleted_bubble_count(ns, markers) if ns is not None else 0
         if ns is None:
@@ -907,8 +1015,13 @@ class Runner:
         d.tap_node(confirm)
         limit = lib.latency_limit_ms(os.environ, ENV_DELETE_LIMIT, DELETE_SHOW_LIMIT_MS)
         start = time.monotonic()
+
+        def fetch():
+            got = d.nodes()
+            self.delete_snaps.setdefault("first_poll", getattr(d, "last_xml", ""))
+            return got
         delay, _ = lib.measure_latency(
-            d.nodes, lambda ns: lib.own_deleted_state(ns, text, markers, deleted_before)[0],
+            fetch, lambda ns: lib.own_deleted_state(ns, text, markers, deleted_before)[0],
             time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
         name, ns2 = d.evidence("delete-message")
         screen_ok, screen_why = lib.own_deleted_state(ns2, text, markers, deleted_before)
@@ -1231,6 +1344,15 @@ def _expected_sha_from_env() -> str:
     return ""
 
 
+def run_with_peer_logout(r, body):
+    """Run the steps, then always (also after a failed step or an exception) log the console
+    peer and third out so the run leaves no devices on the stand."""
+    try:
+        body()
+    finally:
+        r.peer_logout()
+
+
 def run_main(parent, outdir):
     need("STAND_HOMESERVER"); need("STAND_ACCOUNTS_FILE"); need("BC_CONSOLE_BIN")
     dev = Device(need("ANDROID_SERIAL"), outdir)
@@ -1282,13 +1404,13 @@ def run_main(parent, outdir):
              lib.SKIP_MARK + "existing accounts from the accounts file, nothing registered")
     args = sys.argv[1:]
     if args[:2] == ["--repeat-block", "peer_to_phone"] and len(args) == 3 and args[2].isdigit():
-        r.run_repeat(int(args[2]))
+        run_with_peer_logout(r, lambda: r.run_repeat(int(args[2])))
         print("REPEAT peer_to_phone: " + lib.repeat_summary(getattr(r, "repeat_rows", [])))
     elif args:
         print("scenario: usage: scenario.py [--repeat-block peer_to_phone N]", file=sys.stderr)
         return 2
     else:
-        r.run()
+        run_with_peer_logout(r, r.run)
     for n in r.notes:
         print("note: " + n, file=sys.stderr)
     with open(os.path.join(outdir, "steps.tsv"), "w", encoding="utf-8") as f:

@@ -35,8 +35,6 @@ typedef _IsLoggedInN = Int32 Function(Pointer<Void>);
 typedef _IsLoggedInD = int Function(Pointer<Void>);
 typedef _FreeN = Void Function(Pointer<Utf8>);
 typedef _FreeD = void Function(Pointer<Utf8>);
-typedef _HandleStrI32N = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _HandleStrI32D = int Function(Pointer<Void>, Pointer<Utf8>);
 
 void main() {
   final soFile = File(kCorePath);

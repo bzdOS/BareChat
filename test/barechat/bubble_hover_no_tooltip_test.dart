@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 void main() {
   setUpAll(() async {
@@ -70,10 +71,7 @@ void main() {
     // semantics to dodge SelectionArea in the gesture arena.
     final semantics = t.ensureSemantics();
     final node = t.getSemantics(find.textContaining('hello there'));
-    t.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.longPress,
-    );
+    semanticsOwnerOf(t).performAction(node.id, SemanticsAction.longPress);
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     t.takeException(); // known unrelated sheet overflow
@@ -137,4 +135,3 @@ Widget _hoverBubbleApp(void Function(String) onReact) {
     ),
   );
 }
-

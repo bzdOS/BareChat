@@ -105,12 +105,6 @@ void main() {
         state.setInsets(EdgeInsets.only(bottom: v));
         await tester.pump();
       }
-      // ignore: avoid_print
-      print(
-        'IME composer afterKeyboard hasAnyClients='
-        '${tester.testTextInput.hasAnyClients} focused=${focusNode.hasFocus} '
-        'text="${controller.text}"',
-      );
 
       expect(focusNode.hasFocus, isTrue, reason: 'the field kept the focus');
       expect(
@@ -168,12 +162,6 @@ void main() {
     await tester.pump();
     addTearDown(tester.view.reset);
 
-    // ignore: avoid_print
-    print(
-      'IME-SHRINK hasAnyClients=${tester.testTextInput.hasAnyClients} '
-      'focused=${focusNode.hasFocus} text="${controller.text}"',
-    );
-
     expect(focusNode.hasFocus, isTrue);
     expect(
       tester.testTextInput.hasAnyClients,
@@ -217,11 +205,6 @@ void main() {
 
     tester.testTextInput.enterText('after refocus');
     await tester.pump();
-    // ignore: avoid_print
-    print(
-      'IME composer afterRefocus hasAnyClients='
-      '${tester.testTextInput.hasAnyClients} text="${controller.text}"',
-    );
     expect(controller.text, 'after refocus');
   });
 }

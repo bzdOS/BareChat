@@ -9,6 +9,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _roomId = '!pages:localhost';
 
@@ -81,26 +82,33 @@ BCSyncResult _tick(List<int> ids, String prevBatch) {
   return BCSyncResult('b1', rooms: [room]);
 }
 
-Future<ChatController> _run(_FakeBackend backend) async {
+Future<ChatController> _run(WidgetTester tester, _FakeBackend backend) async {
   BareChatBackend.injectTestBackend(backend);
   final ctrl = ChatController(_roomId, BareChatBackend());
-  addTearDown(ctrl.dispose);
-  await ctrl.loadMessages();
+  // The first load reads the failed-send store: real I/O, so it runs outside
+  // the fake-time zone. Everything after it uses fake time.
+  await tester.runAsync(ctrl.loadMessages);
   await BareChatBackend().startSync();
-  addTearDown(() => BareChatBackend().stopSync());
-  await Future<void>.delayed(const Duration(seconds: 3));
+  await tester.pump(const Duration(seconds: 3));
+  // addTearDown runs after the pending-timer check: stop the poll and
+  // dispose the controller (its self-destruct ticker) here.
+  BareChatBackend().stopSync();
+  ctrl.dispose();
   return ctrl;
 }
 
 void main() {
+  // The controller reads its reaction ids from preferences; without a mock
+  // that read waits on a platform channel nobody answers.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(BareChatBackend.resetBackend);
 
-  test('a 75-message gap is fully back-filled across several pages', () async {
+  testWidgets('a 75-message gap is fully back-filled across several pages', (tester) async {
     final backend = _FakeBackend()
       ..pollResults = [
         _tick([76, 77, 78, 79, 80], 'p75'),
       ];
-    final ctrl = await _run(backend);
+    final ctrl = await _run(tester, backend);
     final ids = ctrl.events.map((e) => e.id).toSet();
     final missing = [
       for (var n = 1; n <= 80; n++)
@@ -113,13 +121,13 @@ void main() {
     );
   });
 
-  test('paging stops at the first page that reaches a known event', () async {
+  testWidgets('paging stops at the first page that reaches a known event', (tester) async {
     final backend = _FakeBackend()
       ..initial = [for (var n = 40; n >= 31; n--) _event(n)]
       ..pollResults = [
         _tick([71, 72, 73, 74, 75], 'p70'),
       ];
-    final ctrl = await _run(backend);
+    final ctrl = await _run(tester, backend);
     final ids = ctrl.events.map((e) => e.id).toSet();
     // p70 -> 70..41, p40 -> 40..11 reaches known m40 and stops.
     expect(backend.getMessagesFrom, [null, 'p70', 'p40']);

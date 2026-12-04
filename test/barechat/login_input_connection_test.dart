@@ -115,8 +115,7 @@ void main() {
         if (call.method == 'getAll') {
           await Future<void>.delayed(delay);
           return <String, Object>{
-            if (savedHomeserver != null)
-              'flutter.barechat_last_homeserver': savedHomeserver,
+            'flutter.barechat_last_homeserver': ?savedHomeserver,
           };
         }
         return null;
@@ -197,11 +196,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1000));
       await tester.pumpAndSettle();
       final node = tester.widget<TextField>(username).focusNode;
-      // ignore: avoid_print
-      print(
-        'LATE-PREFS saved=yes focus=${node?.hasFocus} '
-        'hasAnyClients=${tester.testTextInput.hasAnyClients}',
-      );
       expect(tester.testTextInput.hasAnyClients, isTrue);
       expect(node?.hasFocus, isTrue);
     });

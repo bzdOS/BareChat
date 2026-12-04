@@ -284,4 +284,11 @@
     <verify>Launch the app fresh on Linux (no prior notification tap); inspect log output; verify there is no repeated "has not been implemented"/getNotificationAppLaunchDetails exception line printed on this and every subsequent normal startup. Confirm that whatever init steps follow that call in the code (e.g. the Android notification-permission request block) are structured so an exception from this one plugin call, on any platform, cannot prevent them from running on platforms where they matter.</verify>
     <issues>BareChat</issues>
   <user_summary>Start the app without a repeated unhandled-platform-call error on every launch.</user_summary></graceful_cold_launch_detection_on_unsupported_platforms_req>
+  <notification_work_never_delays_new_messages_req ID="REQ-PUSH-031" ISSUES="0" OPEN="0">
+    <actor>User whose chat list and open chat receive new messages while notification lookups (avatar fetch, push-rule check) are slow</actor>
+    <action>A sync delivers new messages in one or more rooms</action>
+    <goal>New messages show in the room list and the open chat as soon as sync delivers them; notification lookups such as the avatar fetch and push-rule checks happen afterwards, in arrival order, and never hold the screen back</goal>
+    <verify>With the notification path blocked (push-rule check or avatar host not answering), deliver a sync batch with a new message; verify the sync result is emitted and the room store holds the message while the notification is still pending, then that exactly one notification is shown once the lookup finishes and not again on the next tick; test/barechat/sync_notify_after_emit_test.dart</verify>
+    <issues>BareChat</issues>
+  <user_summary>New messages appear on screen right away, even when notification lookups are slow.</user_summary></notification_work_never_delays_new_messages_req>
 </push_notifications_area>

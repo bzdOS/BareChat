@@ -17,7 +17,6 @@
 // measurement this task was opened on. Whether the switch arrived is a
 // different question and is pinned elsewhere; this one is only: given the
 // switch said no, is the ribbon in the tree?
-import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';

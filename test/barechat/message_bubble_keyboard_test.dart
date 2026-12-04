@@ -44,6 +44,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'support/semantics.dart';
 
 /// Same fake as message_bubble_test.dart's REQ-CHAT-037 group — real
 /// platform channels don't exist in a `flutter test` sandbox.
@@ -221,10 +222,9 @@ void main() {
       final node = tester.getSemantics(find.text('hi'));
       // ignore: deprecated_member_use — same accessor the existing
       // openBubbleMenu helper in this file already uses.
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.longPress,
-      );
+      semanticsOwnerOf(
+        tester,
+      ).performAction(node.id, SemanticsAction.longPress);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       // Pre-existing overflow in the sheet, not under test.
@@ -360,7 +360,7 @@ void main() {
         // Not the current user's reaction (no logged-in session in this test
         // harness), so this chip isn't reported as selected.
         expect(
-          tester.getSemantics(chip).hasFlag(SemanticsFlag.isSelected),
+          tester.getSemantics(chip).hasSemanticsFlag(SemanticsFlag.isSelected),
           isFalse,
         );
 
@@ -633,10 +633,9 @@ void main() {
       Future<void> openBubbleMenu(WidgetTester tester, Finder target) async {
         final semantics = tester.ensureSemantics();
         final node = tester.getSemantics(target);
-        tester.binding.pipelineOwner.semanticsOwner!.performAction(
-          node.id,
-          SemanticsAction.longPress,
-        );
+        semanticsOwnerOf(
+          tester,
+        ).performAction(node.id, SemanticsAction.longPress);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         tester

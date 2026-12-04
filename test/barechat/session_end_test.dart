@@ -32,23 +32,26 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('hard logout flag makes SyncUseCase stop and emit onSessionEnded', () async {
+  testWidgets('hard logout flag makes SyncUseCase stop and emit onSessionEnded', (tester) async {
     final uc = SyncUseCase(_FakeBackend(true));
     var fired = 0;
     uc.onSessionEnded.listen((_) => fired++);
+    final ended = uc.onSessionEnded.first.timeout(const Duration(seconds: 5));
     uc.start();
-    await uc.onSessionEnded.first.timeout(const Duration(seconds: 5));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // the first poll fires after 1 s; the bound below is the old timeout
+    await tester.pump(const Duration(seconds: 5));
+    await ended;
+    await tester.pump(const Duration(milliseconds: 50));
     expect(fired, 1);
     uc.stop();
   });
 
-  test('no hard-logout flag (soft logout) emits nothing', () async {
+  testWidgets('no hard-logout flag (soft logout) emits nothing', (tester) async {
     final uc = SyncUseCase(_FakeBackend(false));
     var fired = 0;
     uc.onSessionEnded.listen((_) => fired++);
     uc.start();
-    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    await tester.pump(const Duration(milliseconds: 2500));
     uc.stop();
     expect(fired, 0);
   });
@@ -67,7 +70,7 @@ void main() {
     expect(calls, ['end', 'signin']);
   });
 
-  test('router: a second hard logout after re-sign-in is handled again', () async {
+  testWidgets('router: a second hard logout after re-sign-in is handled again', (tester) async {
     final c = StreamController<void>.broadcast();
     final calls = <String>[];
     routeToSignInOnSessionEnd(
@@ -76,14 +79,14 @@ void main() {
       goToSignIn: () => calls.add('signin'),
     );
     c.add(null);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
     // User signed in again; the new session's token is revoked later.
     c.add(null);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(calls, ['end', 'signin', 'end', 'signin']);
   });
 
-  test('router: no signal, no navigation', () async {
+  testWidgets('router: no signal, no navigation', (tester) async {
     final c = StreamController<void>.broadcast();
     final calls = <String>[];
     routeToSignInOnSessionEnd(
@@ -91,7 +94,7 @@ void main() {
       endSession: () async => calls.add('end'),
       goToSignIn: () => calls.add('signin'),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(calls, isEmpty);
   });
 }

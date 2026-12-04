@@ -75,6 +75,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 /// BCChatView eagerly constructs a VoiceUseCase/AudioRecorder whose
 /// constructor calls RecordPlatform.instance.create() — same fake
@@ -126,10 +127,7 @@ Future<void> _openRoomOptionsMenu(WidgetTester tester) async {
         'the relabelled room-options control must carry a real tap '
         'action, not just a label',
   );
-  tester.binding.pipelineOwner.semanticsOwner!.performAction(
-    node.id,
-    SemanticsAction.tap,
-  );
+  semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
   await tester.pumpAndSettle();
 }
 
@@ -439,25 +437,26 @@ void main() {
 
   group('REQ-THEME-036: chat_input.dart — every previously-unlabeled composer '
       'control is now findable by a real label', () {
-    Widget composer({bool isRecording = false, String text = ''}) => MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: BCInputBar(
-          controller: TextEditingController(text: text),
-          focusNode: FocusNode(),
-          onSend: () {},
-          onPickMedia: () {},
-          onEmoji: () {},
-          onSticker: () {},
-          onVoice: () {},
-          isRecording: isRecording,
-          onPasteImage: () {},
-          onScheduleSend: () {},
-          onSelfDestructTimerChanged: (_) {},
-        ),
-      ),
-    );
+    Widget composer({bool isRecording = false, String text = ''}) =>
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCInputBar(
+              controller: TextEditingController(text: text),
+              focusNode: FocusNode(),
+              onSend: () {},
+              onPickMedia: () {},
+              onEmoji: () {},
+              onSticker: () {},
+              onVoice: () {},
+              isRecording: isRecording,
+              onPasteImage: () {},
+              onScheduleSend: () {},
+              onSelfDestructTimerChanged: (_) {},
+            ),
+          ),
+        );
 
     testWidgets('all 7 attachment/send-row controls (including the 2 added '
         'since the stale "5" count: Send Later, self-destruct timer) plus '
@@ -513,10 +512,7 @@ void main() {
           isTrue,
           reason: '"$label" must be actionable, not just named',
         );
-        tester.binding.pipelineOwner.semanticsOwner!.performAction(
-          node.id,
-          SemanticsAction.tap,
-        );
+        semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
         await tester.pumpAndSettle();
       }
 
@@ -545,10 +541,7 @@ void main() {
         isTrue,
         reason: 'the formatting button must be actionable, not just named',
       );
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        menuNode.id,
-        SemanticsAction.tap,
-      );
+      semanticsOwnerOf(tester).performAction(menuNode.id, SemanticsAction.tap);
       await tester.pumpAndSettle();
 
       for (final label in const [
@@ -606,10 +599,7 @@ void main() {
         find.bySemanticsLabel('Record voice message'),
       );
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.tap,
-      );
+      semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
       expect(voice, 1);
     });
 

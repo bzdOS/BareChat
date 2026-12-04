@@ -17,7 +17,6 @@
 // privacy in a way that blocks testing the real widget — `BCImageFilterEditor`
 // is public, so this drives the actual, unmodified production widget
 // end-to-end rather than a reproduction harness.
-import 'dart:typed_data';
 
 import 'package:barechat/barechat/ui/image_filter_editor.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -25,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/semantics.dart';
 
 // Smallest valid 1x1 transparent PNG (same fixture image_editor_test.dart
 // uses), so Image.memory decodes without erroring in the test harness.
@@ -160,7 +160,7 @@ void main() {
     // pass even if Enter had done nothing).
     final data = tester.getSemantics(sepiaChip);
     expect(
-      data.hasFlag(SemanticsFlag.isSelected),
+      data.hasSemanticsFlag(SemanticsFlag.isSelected),
       isTrue,
       reason:
           'pressing Enter on the focused chip must select it, same '
@@ -196,7 +196,7 @@ void main() {
 
     final data = tester.getSemantics(brightChip);
     expect(
-      data.hasFlag(SemanticsFlag.isSelected),
+      data.hasSemanticsFlag(SemanticsFlag.isSelected),
       isTrue,
       reason:
           'pressing Space on the focused chip must select it, same '
@@ -226,7 +226,7 @@ void main() {
       final finder = find.bySemanticsLabel(label);
       expect(finder, findsOneWidget, reason: label);
       expect(
-        tester.getSemantics(finder).hasFlag(SemanticsFlag.isButton),
+        tester.getSemantics(finder).hasSemanticsFlag(SemanticsFlag.isButton),
         isTrue,
         reason: label,
       );

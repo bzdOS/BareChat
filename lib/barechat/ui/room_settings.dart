@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show RoomSettingsIds, RoomSettingsKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -1167,7 +1168,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push(
-                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/media',
+                    roomLocation(widget.roomId, suffix: '/media'),
                   ),
                 ),
                 // REQ-ROOM-004: the room-first entry point for adding a
@@ -1302,7 +1303,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       type: MaterialType.transparency,
                       child: InkWell(
                         onTap: () => context.push(
-                          '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members',
+                          roomLocation(widget.roomId, suffix: '/members'),
                         ),
                         child: ExcludeSemantics(
                           child: Row(

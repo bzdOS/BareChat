@@ -33,7 +33,6 @@
 // exactly like today's real Linux backend does for both cancel AND
 // portal-failure, so the second test also documents (rather than silently
 // assumes) that a genuine cancel must keep producing no error output.
-import 'dart:typed_data';
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';

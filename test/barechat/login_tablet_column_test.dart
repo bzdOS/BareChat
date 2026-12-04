@@ -139,11 +139,7 @@ void main() {
     addTearDown(BareChatBackend.resetBackend);
     await pumpLogin(tester);
 
-    await typeInto(
-      tester,
-      'login_homeserver_field',
-      'http://10.0.2.2:8008',
-    );
+    await typeInto(tester, 'login_homeserver_field', 'http://10.0.2.2:8008');
     await typeInto(tester, 'login_username_field', 'auditlinux1');
     await typeInto(tester, 'login_password_field', 'irrelevant');
     await tester.pumpAndSettle();
@@ -151,8 +147,6 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    // ignore: avoid_print
-    print('LOGIN enterSubmits logins=${backend.logins}');
     expect(
       backend.logins,
       1,
@@ -187,11 +181,7 @@ void main() {
     }
 
     await scrollTo('login_homeserver_field');
-    await typeInto(
-      tester,
-      'login_homeserver_field',
-      'http://10.0.2.2:8008',
-    );
+    await typeInto(tester, 'login_homeserver_field', 'http://10.0.2.2:8008');
     await scrollTo('login_username_field');
     await typeInto(tester, 'login_username_field', 'auditlinux1');
     await scrollTo('login_password_field');
@@ -201,8 +191,6 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    // ignore: avoid_print
-    print('LOGIN enterSubmits-keyboardUp logins=${backend.logins}');
     expect(
       backend.logins,
       1,

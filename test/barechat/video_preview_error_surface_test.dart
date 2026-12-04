@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -16,10 +15,9 @@ class _FailingVideoPlayerPlatform extends VideoPlayerPlatform {
   Future<int?> createWithOptions(VideoCreationOptions options) async => 0;
 
   @override
-  Stream<VideoEvent> videoEventsFor(int playerId) =>
-      Stream<VideoEvent>.error(
-        PlatformException(code: 'VideoError', message: 'boom'),
-      );
+  Stream<VideoEvent> videoEventsFor(int playerId) => Stream<VideoEvent>.error(
+    PlatformException(code: 'VideoError', message: 'boom'),
+  );
 
   @override
   Future<void> init() async {}
@@ -45,7 +43,6 @@ class _FailingVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
   Future<Duration> getPosition(int playerId) async => Duration.zero;
 
-  @override
   Future<void> mixWithOthers(bool otherAudioAllowed) async {}
 
   @override
@@ -59,8 +56,9 @@ void main() {
     VideoPlayerPlatform.instance = _FailingVideoPlayerPlatform();
   });
 
-  testWidgets('BCVideoPreview shows error state when initialize fails',
-      (tester) async {
+  testWidgets('BCVideoPreview shows error state when initialize fails', (
+    tester,
+  ) async {
     final logs = <String>[];
     final orig = debugPrint;
     debugPrint = (message, {wrapWidth}) {
@@ -72,9 +70,7 @@ void main() {
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         home: const Scaffold(
-          body: BCVideoPreview(
-            videoUrl: 'http://example.com/video.mp4',
-          ),
+          body: BCVideoPreview(videoUrl: 'http://example.com/video.mp4'),
         ),
       ),
     );

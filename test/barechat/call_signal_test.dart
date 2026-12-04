@@ -8,7 +8,6 @@
 // sync payload this session) into a BCCallSignal SyncUseCase publishes on
 // its onCallSignal stream — the only path anything in the app has for
 // ever noticing an incoming call.
-import 'dart:async';
 
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';

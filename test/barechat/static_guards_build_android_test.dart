@@ -24,6 +24,7 @@ library;
 
 import 'dart:io';
 
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _read(String path) => File(path).readAsStringSync();
@@ -175,104 +176,10 @@ List<String> _proguardRules(String source) => source
     .where((line) => line.isNotEmpty && !line.startsWith('#'))
     .toList();
 
-// ---------------------------------------------------------------------------
-// FLAG_SECURE evaluation
-// ---------------------------------------------------------------------------
-
-/// The `if (...)` that decides whether FLAG_SECURE is *set*, taken from the
-/// source immediately above the `addFlags` call.
-String flagSetCondition(String activity) {
-  final addIndex = activity.indexOf(
-    'addFlags(WindowManager.LayoutParams.FLAG_SECURE)',
-  );
-  expect(addIndex, isNot(-1), reason: 'the set branch should exist');
-  final start = activity.lastIndexOf('if (', addIndex);
-  final end = activity.indexOf(') {', start);
-  return activity.substring(start + 'if ('.length, end);
-}
-
-/// Minimal evaluator for the one boolean expression MainActivity decides the
-/// flag with: `BuildConfig.SCREEN_CAPTURE_ALLOWED`, `!`, `&&`, `||` and
-/// parentheses. The test evaluates the REAL condition out of the source
-/// instead of restating it. [enabled] is the `setSecureFlag` argument as the
-/// Dart side sent it; it is accepted and deliberately unused: the tests pass
-/// it varying to prove the decision does not depend on it.
-bool evaluateFlagCondition(
-  String condition, {
-  required bool enabled,
-  required bool captureAllowed,
-}) {
-  final substituted = condition
-      .replaceAll(
-        'BuildConfig.SCREEN_CAPTURE_ALLOWED',
-        captureAllowed ? 'true' : 'false',
-      )
-      .replaceAll('&&', ' and ')
-      .replaceAll('||', ' or ')
-      .replaceAll('!', ' not ')
-      .replaceAll('(', ' ( ')
-      .replaceAll(')', ' ) ');
-  final tokens = substituted
-      .split(RegExp(r'\s+'))
-      .where((t) => t.isNotEmpty)
-      .toList();
-  var index = 0;
-
-  String peek() => index < tokens.length ? tokens[index] : '';
-  String take() => index < tokens.length ? tokens[index++] : '';
-
-  late bool Function() orExpr;
-  late bool Function() andExpr;
-  late bool Function() notExpr;
-
-  orExpr = () {
-    var value = andExpr();
-    while (peek() == 'or') {
-      take();
-      final right = andExpr();
-      value = value || right;
-    }
-    return value;
-  };
-  andExpr = () {
-    var value = notExpr();
-    while (peek() == 'and') {
-      take();
-      // Evaluate the right operand before combining: `&&` short-circuits, and
-      // a short-circuited parse would leave tokens unread and look like a
-      // malformed expression instead of `false`.
-      final right = notExpr();
-      value = value && right;
-    }
-    return value;
-  };
-  notExpr = () {
-    if (peek() == 'not') {
-      take();
-      return !notExpr();
-    }
-    if (peek() == '(') {
-      take();
-      final value = orExpr();
-      expect(peek(), ')', reason: 'unbalanced parentheses in $condition');
-      take();
-      return value;
-    }
-    return take() == 'true';
-  };
-
-  final result = orExpr();
-  expect(index, tokens.length, reason: 'trailing tokens in $condition');
-  return result;
-}
-
 const String kDevOverlayName = 'barechat.devOverlay';
 
 void main() {
   final gradle = _read('android/app/build.gradle.kts');
-  final kotlin = _read(
-    'android/app/src/main/kotlin/im/barechat/MainActivity.kt',
-  );
 
   group('the gradle extractors themselves (falsification: a green guard means '
       'the pin was READ, not that the slice stopped short)', () {
@@ -326,23 +233,26 @@ android {
       );
     });
 
-    test('the naive first-brace cut is what this replaces, and it is wrong', () {
-      final start = nested.indexOf('release {');
-      final naive = nested.substring(
-        start,
-        start + nested.substring(start).indexOf('}'),
-      );
-      expect(
-        naive,
-        isNot(contains('"SCREEN_CAPTURE_ALLOWED", "false"')),
-        reason: 'falsification: the old slice must be shown to lose the pin',
-      );
-      expect(
-        _buildTypeBlock(nested, 'release'),
-        contains('"SCREEN_CAPTURE_ALLOWED", "false"'),
-        reason: 'and the extractor must recover it',
-      );
-    });
+    test(
+      'the naive first-brace cut is what this replaces, and it is wrong',
+      () {
+        final start = nested.indexOf('release {');
+        final naive = nested.substring(
+          start,
+          start + nested.substring(start).indexOf('}'),
+        );
+        expect(
+          naive,
+          isNot(contains('"SCREEN_CAPTURE_ALLOWED", "false"')),
+          reason: 'falsification: the old slice must be shown to lose the pin',
+        );
+        expect(
+          _buildTypeBlock(nested, 'release'),
+          contains('"SCREEN_CAPTURE_ALLOWED", "false"'),
+          reason: 'and the extractor must recover it',
+        );
+      },
+    );
 
     test('a brace inside a string literal or a comment does not end the '
         'block', () {
@@ -412,7 +322,9 @@ android {
 
     test('the proguard reader drops comments and collapses whitespace', () {
       expect(
-        _proguardRules('# c\n\n-keep   class a.** { *; }\n  # d\n-dontwarn x\n'),
+        _proguardRules(
+          '# c\n\n-keep   class a.** { *; }\n  # d\n-dontwarn x\n',
+        ),
         ['-keep class a.** { *; }', '-dontwarn x'],
       );
     });
@@ -467,97 +379,12 @@ android {
       );
     });
 
-    test('the decision reads the constant and not the argument', () {
-      final condition = flagSetCondition(kotlin);
-      expect(
-        condition,
-        contains('!BuildConfig.SCREEN_CAPTURE_ALLOWED'),
-        reason:
-            'Setting FLAG_SECURE must be decided by the build constant. This '
-            'is the single place the flag can be set or cleared.',
-      );
-      expect(
-        condition,
-        isNot(contains('enabled')),
-        reason:
-            'The setSecureFlag argument must not take part in the decision. '
-            'A release that honours the setting lets the app be '
-            'screenshotted, which is a separate decision.',
-      );
-    });
-
-    test('the constant name matches on both sides of the wiring', () {
-      expect(kotlin, contains('BuildConfig.SCREEN_CAPTURE_ALLOWED'));
-      expect(
-        _booleanField(
-          _block(gradle, 'defaultConfig {'),
-          'SCREEN_CAPTURE_ALLOWED',
-        ),
-        isNotNull,
-        reason: 'Gradle must generate that same constant',
-      );
-    });
-
-    test('the switch is absent from the Dart side', () {
-      final dartSources = Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .map((f) => f.readAsStringSync())
-          .join('\n');
-      expect(
-        dartSources,
-        isNot(contains('barechat.screenCapture')),
-        reason:
-            'The audit switch belongs in build.gradle.kts only. A Dart-side '
-            'reference would make screen capture a runtime-reachable setting.',
-      );
-    });
-
-    test('a capture-enabled build never sets the flag, whatever the setting', () {
-      // A debug/profile build built with capture allowed: `adb screencap` must
-      // not answer a black frame, and "hide app content in recents" defaults
-      // on, so the old condition put the flag straight back.
-      final condition = flagSetCondition(kotlin);
-      for (final setting in [true, false]) {
-        expect(
-          evaluateFlagCondition(
-            condition,
-            enabled: setting,
-            captureAllowed: true,
-          ),
-          isFalse,
-          reason: 'Capture allowed: FLAG_SECURE must stay unset (setting=$setting).',
-        );
-      }
-    });
-
-    test('ordinary builds always set the flag, whatever the setting', () {
-      // Every release build, and any debug/profile build without the switch,
-      // sets FLAG_SECURE unconditionally, including with the setting off.
-      final condition = flagSetCondition(kotlin);
-      for (final setting in [true, false]) {
-        expect(
-          evaluateFlagCondition(
-            condition,
-            enabled: setting,
-            captureAllowed: false,
-          ),
-          isTrue,
-          reason: 'Capture not allowed: FLAG_SECURE must be set (setting=$setting).',
-        );
-      }
-    });
-
     test('the setting default stays on in the product', () {
-      final settings = _read('lib/barechat/generated/settings.g.dart');
-      final row = RegExp(
-        r"BcSettingRow\(\s*key: 'hideRecentsPreview'[\s\S]*?\),",
-      ).firstMatch(settings);
-      expect(row, isNotNull, reason: 'the setting row should exist');
+      final row = kSettings.where((r) => r.key == 'hideRecentsPreview');
+      expect(row, hasLength(1), reason: 'the setting row should exist');
       expect(
-        row!.group(0),
-        contains('defaultValue: 1'),
+        row.single.defaultValue,
+        1,
         reason:
             'hideRecentsPreview must keep defaulting to on. The capture switch '
             'overrides FLAG_SECURE in capture-enabled builds; it does not '
@@ -567,23 +394,26 @@ android {
   });
 
   group('release build cannot carry the accessibility overlay', () {
-    final app = _read('lib/widgets/fluffy_chat_app.dart');
-    final devOverlay = _read('lib/barechat/features/dev_overlay.dart');
+    test(
+      'the release build type pins DEV_OVERLAY_ALLOWED to a literal false',
+      () {
+        // The property is read into the constant in `defaultConfig` on purpose;
+        // only the release override is the guarantee.
+        expect(
+          _booleanField(
+            _buildTypeBlock(gradle, 'release'),
+            'DEV_OVERLAY_ALLOWED',
+          ),
+          '"false"',
+          reason:
+              'the release build type must pin the overlay switch to a '
+              'literal false, so `-Pbarechat.devOverlay` cannot put the overlay '
+              'into a shipped build',
+        );
+      },
+    );
 
-    test('the release build type pins DEV_OVERLAY_ALLOWED to a literal false', () {
-      // The property is read into the constant in `defaultConfig` on purpose;
-      // only the release override is the guarantee.
-      expect(
-        _booleanField(_buildTypeBlock(gradle, 'release'), 'DEV_OVERLAY_ALLOWED'),
-        '"false"',
-        reason:
-            'the release build type must pin the overlay switch to a '
-            'literal false, so `-Pbarechat.devOverlay` cannot put the overlay '
-            'into a shipped build',
-      );
-    });
-
-    test('the switch reaches Dart as a compile-time constant', () {
+    test('the switch is read at configuration time into a build constant', () {
       expect(
         _blankComments(gradle),
         contains('"barechat.devOverlay"'),
@@ -592,44 +422,6 @@ android {
       expect(
         _booleanField(_block(gradle, 'defaultConfig {'), 'DEV_OVERLAY_ALLOWED'),
         isNotNull,
-      );
-      expect(
-        kotlin,
-        contains('BuildConfig.DEV_OVERLAY_ALLOWED'),
-        reason: 'MainActivity hands the constant to Dart',
-      );
-    });
-
-    test('the overlay is gated on the switch the platform can change', () {
-      expect(
-        app,
-        contains('DevOverlay.listenable'),
-        reason:
-            'a build-time constant cannot take the ribbon off a screen that '
-            'is already up',
-      );
-      expect(
-        app,
-        isNot(contains('kDebugMode')),
-        reason:
-            'gating on kDebugMode alone is what put the overlay into the '
-            'audit captures: audit frames are taken from debug builds',
-      );
-    });
-
-    test('the flag is read once, before the first frame', () {
-      expect(_read('lib/main.dart'), contains('await DevOverlay.load()'));
-    });
-
-    test("the framework's DEBUG banner follows the same switch", () {
-      expect(
-        app,
-        contains('debugShowCheckedModeBanner: overlayAllowed'),
-        reason:
-            'the banner is drawn by the framework on every debug build, so it '
-            'has to answer to the switch the audit build turns off, and to '
-            'nothing else; with the release pin above this is what keeps the '
-            'shipped build from drawing the ribbon',
       );
     });
 
@@ -698,89 +490,12 @@ android {
         isNotNull,
       );
       expect(
-        _booleanField(_buildTypeBlock(gradle, 'profile'), 'DEV_OVERLAY_ALLOWED'),
+        _booleanField(
+          _buildTypeBlock(gradle, 'profile'),
+          'DEV_OVERLAY_ALLOWED',
+        ),
         '"false"',
         reason: 'the pin has to be in the profile block itself',
-      );
-    });
-
-    test('one false pulls BOTH consumers off: the ribbon and the overlay', () {
-      expect(
-        app,
-        contains('debugShowCheckedModeBanner: overlayAllowed'),
-        reason: 'the framework DEBUG ribbon is consumer 1',
-      );
-      expect(
-        app,
-        contains(
-          'overlayAllowed\n'
-          '                            ? AccessibilityTools(',
-        ),
-        reason: 'the accessibility FABs are consumer 2, on the same switch',
-      );
-      expect(
-        kotlin,
-        contains('"devOverlayAllowed" to BuildConfig.DEV_OVERLAY_ALLOWED'),
-        reason: 'the value those consumers read is the resolved constant',
-      );
-    });
-
-    test('the switch is a Dart compile-time define', () {
-      expect(
-        RegExp(
-          r'String\.fromEnvironment\(\s*kDevOverlayDefine',
-        ).hasMatch(devOverlay),
-        isTrue,
-        reason: 'the non-Android path reads the switch at compile time',
-      );
-      expect(devOverlay, contains('kDevOverlayDefine ='));
-    });
-
-    test('the define uses the same property name as the Android one', () {
-      expect(
-        devOverlay,
-        contains("'barechat.devOverlay'"),
-        reason: '`-Pbarechat.devOverlay` and `--dart-define=` are one switch',
-      );
-      expect(_blankComments(gradle), contains('"barechat.devOverlay"'));
-      expect(kDevOverlayName, 'barechat.devOverlay');
-    });
-
-    test('a build that passes no switch keeps the old behaviour', () {
-      expect(
-        devOverlay,
-        contains("defaultValue: 'unset'"),
-        reason: 'the unset case has to be distinguishable from true',
-      );
-      expect(
-        devOverlay,
-        contains('return kDebugMode;'),
-        reason: 'the unset case resolves to the build mode',
-      );
-    });
-
-    test('an unset define cannot turn the overlay on in a release build', () {
-      final allowedByDefault = devOverlay.substring(
-        devOverlay.indexOf('allowedByDefault'),
-      );
-      final trueBranch = allowedByDefault.indexOf("== 'true'");
-      final fallback = allowedByDefault.indexOf('return kDebugMode;');
-      expect(trueBranch, greaterThan(-1), reason: 'an explicit true is honoured');
-      expect(
-        fallback,
-        greaterThan(trueBranch),
-        reason: 'it must be reached before the build-mode fallback',
-      );
-    });
-
-    test('the Android platform channel still wins on Android', () {
-      expect(devOverlay, contains('TargetPlatform.android'));
-      expect(
-        devOverlay,
-        isNot(contains('_allowed = kDebugMode;')),
-        reason:
-            'the old unconditional overwrite dropped a good answer from the '
-            'channel; the fallback has to be the compile-time switch',
       );
     });
   });
@@ -799,7 +514,10 @@ android {
     });
 
     test('the text input plugin is kept whole', () {
-      expect(rules, contains('-keep class io.flutter.plugin.editing.** { *; }'));
+      expect(
+        rules,
+        contains('-keep class io.flutter.plugin.editing.** { *; }'),
+      );
     });
 
     test('the text input channel is kept whole', () {

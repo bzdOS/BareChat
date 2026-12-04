@@ -679,4 +679,44 @@
     <verify>Open a room and press back within a fraction of a second, repeatedly; verify no uncaught error is logged. In a test, dispose the controller while the history request is pending, then complete it with data and with an error; verify no exception and no notification.</verify>
     <issues>BareChat</issues>
   <user_summary>Backing out of a room that is still loading never crashes.</user_summary></close_room_while_history_loads_req>
+  <open_room_shows_cached_messages_at_once_req ID="REQ-CHAT-075" ISSUES="0" OPEN="0">
+    <actor>A user who opens a room that has been read before</actor>
+    <action>opens the room, even with a slow or no connection</action>
+    <goal>the room's last messages from the local cache show at once, with no network call, and the list is then refreshed from the server without the messages jumping or duplicating; a room with nothing cached shows its loading state, never an empty-room message</goal>
+    <verify>Read a room, close it, cut the network or slow it, open the room and verify the last messages show immediately. In a test, ask the backend for the cached page of a room with cached events and verify it is newest first and marked as from the cache; for a room with nothing cached verify the result is null, not an empty page.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Opening a room shows its latest messages straight away from the phone, then updates from the server.</user_summary>
+  </open_room_shows_cached_messages_at_once_req>
+  <history_reads_of_rooms_run_in_parallel_req ID="REQ-CHAT-076" ISSUES="0" OPEN="0">
+    <actor>A user who opens a room while other rooms load their history</actor>
+    <action>opens a room while the chat list or another room is reading its history</action>
+    <goal>history reads of different rooms run at the same time, none waits behind another, and each read is handed its own room's page</goal>
+    <verify>Start history reads for two rooms at once and verify both are in progress in the core together and each returns its own room's messages. In a core test, start two jobs under different slot names and verify each result is read from its own slot and the finished slots are removed.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Opening a room does not wait for other rooms to finish loading.</user_summary>
+  </history_reads_of_rooms_run_in_parallel_req>
+  <delete_own_sending_message_shows_deleted_at_once_req ID="REQ-CHAT-077" ISSUES="0" OPEN="0">
+    <actor>A user who deletes their own message while it is still sending</actor>
+    <action>confirms the delete before the send has returned</action>
+    <goal>the bubble shows as deleted at once, not after the send finishes, and the message never comes back when the send completes; if the delete cannot go through, the message returns</goal>
+    <verify>Hold a send pending, delete the bubble and verify the deleted stub shows without waiting. Let the send complete with an event id and verify only the stub remains and the redact used the real id. Fail the redact and verify the message returns.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Deleting a message that is still sending shows it as deleted straight away.</user_summary>
+  </delete_own_sending_message_shows_deleted_at_once_req>
+  <open_room_cached_page_replaced_by_network_page_req ID="REQ-CHAT-078" ISSUES="0" OPEN="0">
+    <actor>A user who opens a room that has cached messages</actor>
+    <action>opens the room and waits for the server page</action>
+    <goal>the cached page shows at once and the server page then replaces it in place; a cache answer that arrives after the server page is ignored; if the server call fails the cached messages stay on screen with the offline notice and a retry; a room whose cache is unknown keeps showing its loading state and never the empty-room message; the first paint never waits for the stored reaction ids</goal>
+    <verify>In a controller test with a backend whose cache and server answers are held by hand: release the cache and verify the cached events show and the paging token is still unset; release the server page and verify it replaces them and sets the token. Release the server first and then the cache and verify the events are the server's. Release the cache then fail the server and verify the cached events stay, the offline flag and the load error are set. Return no cache and verify loading stays true until the server answers. With a reaction store that never answers verify the cached page still shows with no wait. Dispose the controller mid-load and verify nothing throws.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Opening a room shows saved messages instantly, then swaps in the fresh ones; if the connection fails the saved ones stay with a retry.</user_summary>
+  </open_room_cached_page_replaced_by_network_page_req>
+  <room_list_without_sync_tick_network_wait_req ID="REQ-CHAT-079" ISSUES="0" OPEN="0">
+    <actor>A user whose room list is loading or updating during sync</actor>
+    <action>waits for rooms to appear and for previews to fill in</action>
+    <goal>a room without a preview gets it from the local event cache without any network call, and only an unknown, empty or all-invisible cache or a failed cache read falls back to the network page; the sync tick merges and emits without waiting on notification work for redactions, and the auto-accepted invites of one batch join concurrently, bounded, before the merge</goal>
+    <verify>In a sync test with a fake cache returning a visible event for a room without preview: verify the preview is hydrated and the fake network getMessages count for that room is 0. Return null from the cache and verify one network call and a hydrated preview; make the cache throw and verify the same. With two invites and joins held open verify both joins start before either completes. Hold a redaction notification and verify the emit still happens.</verify>
+    <issues>BareChat</issues>
+    <user_summary>The room list and previews appear without waiting on network or notification work.</user_summary>
+  </room_list_without_sync_tick_network_wait_req>
 </chat_timeline_area>

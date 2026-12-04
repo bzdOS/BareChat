@@ -65,6 +65,8 @@ Future<SyncUseCase> _run(bool fromLogin) async {
   final two = uc.onSync.take(2).toList();
   uc.start(fromLogin: fromLogin);
   await two.timeout(const Duration(seconds: 8));
+  // REQ-PUSH-031: notifications run after the emit; let them finish.
+  await uc.notificationsIdleForTest;
   uc.stop();
   return uc;
 }

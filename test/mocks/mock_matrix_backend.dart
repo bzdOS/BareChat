@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:barechat/barechat/domain/matrix_backend.dart';
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockMatrixBackend extends Mock implements MatrixBackend {

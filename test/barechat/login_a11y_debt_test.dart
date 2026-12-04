@@ -25,6 +25,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,10 +62,7 @@ void main() {
     // field was announced as NOTHING and the show/hide toggle inside it
     // vanished from the tree with it.)
     const secret = 'hunter2-secret-value';
-    await tester.enterText(
-      find.byKey(LoginKeys.password),
-      secret,
-    );
+    await tester.enterText(find.byKey(LoginKeys.password), secret);
     await tester.pumpAndSettle();
     final field = find.byKey(LoginKeys.password);
     expect(field, findsOneWidget);
@@ -114,7 +112,7 @@ void main() {
       tester
           .getSemantics(field)
           .getSemanticsData()
-          .hasFlag(SemanticsFlag.isFocused),
+          .hasSemanticsFlag(SemanticsFlag.isFocused),
       isFalse,
       reason: 'nothing has been focused yet',
     );
@@ -128,7 +126,7 @@ void main() {
       tester
           .getSemantics(field)
           .getSemanticsData()
-          .hasFlag(SemanticsFlag.isFocused),
+          .hasSemanticsFlag(SemanticsFlag.isFocused),
       isTrue,
       reason:
           'the field node is the only node the password field produces, '
@@ -143,7 +141,7 @@ void main() {
       tester
           .getSemantics(field)
           .getSemanticsData()
-          .hasFlag(SemanticsFlag.isFocused),
+          .hasSemanticsFlag(SemanticsFlag.isFocused),
       isFalse,
       reason: 'losing focus must clear the flag too',
     );
@@ -172,11 +170,9 @@ void main() {
           'to drive blind - it looks like a field and refuses input',
     );
     // It must actually reach the field, not just advertise the action.
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.setText,
-      'written-by-settext',
-    );
+    semanticsOwnerOf(
+      tester,
+    ).performAction(node.id, SemanticsAction.setText, 'written-by-settext');
     await tester.pumpAndSettle();
     expect(
       tester

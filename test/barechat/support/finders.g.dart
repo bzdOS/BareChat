@@ -46,6 +46,24 @@ abstract final class LoginFinders {
   static Finder get wideFormByKey => find.byKey(LoginKeys.wideForm);
 }
 
+abstract final class UserSettingsFinders {
+  static Finder get loadingProfile =>
+      find.bySemanticsIdentifier(UserSettingsIds.loadingProfile);
+  static Finder get loadingProfileByKey =>
+      find.byKey(UserSettingsKeys.loadingProfile);
+  static Finder get serverUnavailable =>
+      find.bySemanticsIdentifier(UserSettingsIds.serverUnavailable);
+  static Finder get serverUnavailableByKey =>
+      find.byKey(UserSettingsKeys.serverUnavailable);
+  static Finder get customFieldsTimedOut =>
+      find.bySemanticsIdentifier(UserSettingsIds.customFieldsTimedOut);
+  static Finder get customFieldsTimedOutByKey =>
+      find.byKey(UserSettingsKeys.customFieldsTimedOut);
+  static Finder get dangerZone =>
+      find.bySemanticsIdentifier(UserSettingsIds.dangerZone);
+  static Finder get dangerZoneByKey => find.byKey(UserSettingsKeys.dangerZone);
+}
+
 abstract final class ChatlistFinders {
   static Finder get roomTooltip =>
       find.bySemanticsIdentifier(ChatlistIds.roomTooltip);
@@ -107,6 +125,10 @@ abstract final class AppSettingsFinders {
       find.bySemanticsIdentifier(AppSettingsIds.agentHubTile);
   static Finder get agentHubTileByKey =>
       find.byKey(AppSettingsKeys.agentHubTile);
+  static Finder get agentMcpTile =>
+      find.bySemanticsIdentifier(AppSettingsIds.agentMcpTile);
+  static Finder get agentMcpTileByKey =>
+      find.byKey(AppSettingsKeys.agentMcpTile);
   static Finder get back => find.bySemanticsIdentifier(AppSettingsIds.back);
   static Finder get clearRecentEmoji =>
       find.bySemanticsIdentifier(AppSettingsIds.clearRecentEmoji);
@@ -214,6 +236,10 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.messageList);
   static Finder get messageBubble =>
       find.bySemanticsIdentifier(ChatIds.messageBubble);
+  static Finder get quickReaction =>
+      find.bySemanticsIdentifier(ChatIds.quickReaction);
+  static Finder get reactionChip =>
+      find.bySemanticsIdentifier(ChatIds.reactionChip);
   static Finder get urlPreviewStack =>
       find.bySemanticsIdentifier(ChatIds.urlPreviewStack);
   static Finder urlPreviewStackByKey(String url) =>
@@ -268,6 +294,13 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.xEditHistoryOpen);
   static Finder get xEditHistoryOpenByKey =>
       find.byKey(ChatKeys.xEditHistoryOpen);
+  static Finder get chatMenuDelete =>
+      find.bySemanticsIdentifier(ChatIds.chatMenuDelete);
+  static Finder get chatMenuDeleteByKey => find.byKey(ChatKeys.chatMenuDelete);
+  static Finder get chatDeleteConfirm =>
+      find.bySemanticsIdentifier(ChatIds.chatDeleteConfirm);
+  static Finder get chatDeleteConfirmByKey =>
+      find.byKey(ChatKeys.chatDeleteConfirm);
   static Finder get xTickDeleted =>
       find.bySemanticsIdentifier(ChatIds.xTickDeleted);
   static Finder get xTickDeletedByKey => find.byKey(ChatKeys.xTickDeleted);
@@ -427,10 +460,50 @@ abstract final class AgentChatFinders {
   static Finder get agentClear =>
       find.bySemanticsIdentifier(AgentChatIds.agentClear);
   static Finder get agentClearByKey => find.byKey(AgentChatKeys.agentClear);
+  static Finder get agentMcp =>
+      find.bySemanticsIdentifier(AgentChatIds.agentMcp);
+  static Finder get agentMcpByKey => find.byKey(AgentChatKeys.agentMcp);
   static Finder get agentConfirmText =>
       find.bySemanticsIdentifier(AgentChatIds.agentConfirmText);
   static Finder get agentConfirmTextByKey =>
       find.byKey(AgentChatKeys.agentConfirmText);
+}
+
+abstract final class AgentMcpFinders {
+  static Finder get mcpCommand =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpCommand);
+  static Finder get mcpCommandByKey => find.byKey(AgentMcpKeys.mcpCommand);
+  static Finder get mcpArgs => find.bySemanticsIdentifier(AgentMcpIds.mcpArgs);
+  static Finder get mcpArgsByKey => find.byKey(AgentMcpKeys.mcpArgs);
+  static Finder get mcpConnect =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpConnect);
+  static Finder get mcpConnectByKey => find.byKey(AgentMcpKeys.mcpConnect);
+  static Finder get mcpError =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpError);
+  static Finder get mcpErrorByKey => find.byKey(AgentMcpKeys.mcpError);
+  static Finder get mcpResult =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpResult);
+  static Finder get mcpResultByKey => find.byKey(AgentMcpKeys.mcpResult);
+  static Finder get mcpConfirmDialog =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpConfirmDialog);
+  static Finder get mcpConfirmDialogByKey =>
+      find.byKey(AgentMcpKeys.mcpConfirmDialog);
+  static Finder get mcpConfirmYes =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpConfirmYes);
+  static Finder get mcpConfirmYesByKey =>
+      find.byKey(AgentMcpKeys.mcpConfirmYes);
+  static Finder get mcpConfirmNo =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpConfirmNo);
+  static Finder get mcpConfirmNoByKey => find.byKey(AgentMcpKeys.mcpConfirmNo);
+  static Finder get mcpArgsInput =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpArgsInput);
+  static Finder get mcpArgsInputByKey => find.byKey(AgentMcpKeys.mcpArgsInput);
+  static Finder get mcpArgsOk =>
+      find.bySemanticsIdentifier(AgentMcpIds.mcpArgsOk);
+  static Finder get mcpArgsOkByKey => find.byKey(AgentMcpKeys.mcpArgsOk);
+  static Finder get mcpTool => find.bySemanticsIdentifier(AgentMcpIds.mcpTool);
+  static Finder mcpToolByKey(String toolName) =>
+      find.byKey(AgentMcpKeys.mcpTool(toolName));
 }
 
 abstract final class AgentListEntryFinders {
@@ -513,6 +586,10 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   LoginIds.connectionNote: LoginKeys.connectionNote,
   LoginIds.connectionWarning: LoginKeys.connectionWarning,
   LoginIds.wideForm: LoginKeys.wideForm,
+  UserSettingsIds.loadingProfile: UserSettingsKeys.loadingProfile,
+  UserSettingsIds.serverUnavailable: UserSettingsKeys.serverUnavailable,
+  UserSettingsIds.customFieldsTimedOut: UserSettingsKeys.customFieldsTimedOut,
+  UserSettingsIds.dangerZone: UserSettingsKeys.dangerZone,
   ChatlistIds.bcChatListItemHighlightContainer: ChatlistKeys.bcChatListItemHighlightContainer,
   ChatlistIds.chatListItemDisambiguator: ChatlistKeys.chatListItemDisambiguator,
   ChatlistIds.moreFilters: ChatlistKeys.moreFilters,
@@ -527,6 +604,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatlistIds.menuLogout: ChatlistKeys.menuLogout,
   AppSettingsIds.agentSettingsTile: AppSettingsKeys.agentSettingsTile,
   AppSettingsIds.agentHubTile: AppSettingsKeys.agentHubTile,
+  AppSettingsIds.agentMcpTile: AppSettingsKeys.agentMcpTile,
   MediaSettingsIds.mediaArchiveTile: MediaSettingsKeys.mediaArchiveTile,
   MediaSettingsIds.mediaArchiveDelete: MediaSettingsKeys.mediaArchiveDelete,
   RoomSettingsIds.autoSaveMedia: RoomSettingsKeys.autoSaveMedia,
@@ -542,6 +620,8 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.timelineBox: ChatKeys.timelineBox,
   ChatIds.xEditHistoryDialog: ChatKeys.xEditHistoryDialog,
   ChatIds.xEditHistoryOpen: ChatKeys.xEditHistoryOpen,
+  ChatIds.chatMenuDelete: ChatKeys.chatMenuDelete,
+  ChatIds.chatDeleteConfirm: ChatKeys.chatDeleteConfirm,
   ChatIds.xTickDeleted: ChatKeys.xTickDeleted,
   ChatIds.xTickDelivered: ChatKeys.xTickDelivered,
   ChatIds.xTickRead: ChatKeys.xTickRead,
@@ -576,7 +656,18 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentInput: AgentChatKeys.agentInput,
   AgentChatIds.agentSend: AgentChatKeys.agentSend,
   AgentChatIds.agentClear: AgentChatKeys.agentClear,
+  AgentChatIds.agentMcp: AgentChatKeys.agentMcp,
   AgentChatIds.agentConfirmText: AgentChatKeys.agentConfirmText,
+  AgentMcpIds.mcpCommand: AgentMcpKeys.mcpCommand,
+  AgentMcpIds.mcpArgs: AgentMcpKeys.mcpArgs,
+  AgentMcpIds.mcpConnect: AgentMcpKeys.mcpConnect,
+  AgentMcpIds.mcpError: AgentMcpKeys.mcpError,
+  AgentMcpIds.mcpResult: AgentMcpKeys.mcpResult,
+  AgentMcpIds.mcpConfirmDialog: AgentMcpKeys.mcpConfirmDialog,
+  AgentMcpIds.mcpConfirmYes: AgentMcpKeys.mcpConfirmYes,
+  AgentMcpIds.mcpConfirmNo: AgentMcpKeys.mcpConfirmNo,
+  AgentMcpIds.mcpArgsInput: AgentMcpKeys.mcpArgsInput,
+  AgentMcpIds.mcpArgsOk: AgentMcpKeys.mcpArgsOk,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentSettingsIds.agentKeyInput: AgentSettingsKeys.agentKeyInput,
   AgentSettingsIds.agentKeySave: AgentSettingsKeys.agentKeySave,

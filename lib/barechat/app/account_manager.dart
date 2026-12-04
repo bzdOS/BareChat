@@ -28,7 +28,8 @@ import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
-import 'package:barechat/barechat/app/push_usecase.dart' show resolveBackgroundDbPath;
+import 'package:barechat/barechat/app/push_usecase.dart'
+    show resolveBackgroundDbPath;
 import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
@@ -300,7 +301,7 @@ class AccountManager extends ChangeNotifier {
     // (if any) keeps syncing/notifying in the background instead of going
     // dark — mirrors [switchTo]'s handoff below.
     if (handoffUserId != null && handoffUserId != userId) {
-      unawaited(_startBackgroundSessionAfterFirstSync(handoffUserId));
+      unawaited(startBackgroundSessionAfterFirstSync(handoffUserId));
     }
     // REQ-AUTH-004/REQ-PUSH-008: give this brand-new account its own
     // UnifiedPush instance right away too — see [load]'s matching call for
@@ -455,17 +456,23 @@ class AccountManager extends ChangeNotifier {
   /// unreachable. Wait for the new account's first sync (bounded) and only
   /// then open the old store; the old account loses at most that long of
   /// background sync.
-  Future<void> _startBackgroundSessionAfterFirstSync(String userId) async {
-    final backend = BareChatBackend();
-    if (!backend.hasSynced) {
-      try {
-        await backend.onSync.first.timeout(const Duration(seconds: 20));
-      } catch (_) {
-        // No first sync in time: start anyway, as before.
-      }
+  @visibleForTesting
+  Future<void> startBackgroundSessionAfterFirstSync(String userId) async {
+    try {
+      await firstSyncWaiter().timeout(const Duration(seconds: 20));
+    } catch (_) {
+      // No first sync in time: start anyway, as before.
     }
     await _startBackgroundSessionForUserId(userId);
   }
+
+  /// Completes when the active account's first sync is done (immediately if
+  /// it already is). A field so a test can control when that happens.
+  @visibleForTesting
+  static Future<void> Function() firstSyncWaiter = () async {
+    final backend = BareChatBackend();
+    if (!backend.hasSynced) await backend.onSync.first;
+  };
 
   /// How a displaced/other account's background session is opened. A field so
   /// a test can stand in a slow or hung old client without a live server.
@@ -552,8 +559,10 @@ Future<String> resolveStartupDbPath(String docsDirPath) async {
   final chosen = await resolveBackgroundDbPath(docsDirPath);
   if (chosen == primary) return primary;
   if (FileSystemEntity.typeSync(chosen) == FileSystemEntityType.notFound) {
-    debugPrint('AccountManager: active account store $chosen missing, '
-        'falling back to $primary');
+    debugPrint(
+      'AccountManager: active account store $chosen missing, '
+      'falling back to $primary',
+    );
     restoreLog(restoreActiveStoreMissingLine(chosen, primary));
     return primary;
   }

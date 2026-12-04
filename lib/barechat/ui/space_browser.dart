@@ -7,6 +7,7 @@
 /// state events, via barechat_get_space_children etc — REQ-ROOM-002/004/007/
 /// 008/009/013).
 // END_SPACE_BROWSER
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'dart:convert';
@@ -766,7 +767,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                 onTap: () => r.isSpace
                                     ? context.push('/bc/spaces/${r.id}')
                                     : context.go(
-                                        '/bc/rooms/${Uri.encodeComponent(r.id)}',
+                                        roomLocation(r.id),
                                       ),
                               ),
                             );

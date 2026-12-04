@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/perf_trace.dart';
@@ -23,6 +24,7 @@ import 'package:barechat/barechat/app/local_data_reset.dart';
 import 'package:barechat/barechat/features/session_end_router.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/devtools/input_trace.dart';
 import 'package:barechat/barechat/devtools/textinput_outgoing_probe.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
@@ -157,6 +159,8 @@ void main(List<String> args) async {
   // moved. No-op in release. See lib/barechat/features/focus_trace.dart for
   // why this lives in Dart and not in the Activity.
   FocusTrace.install();
+  // Opt-in (BARECHAT_INPUT_TRACE=1) hardware-key trace; no-op otherwise.
+  InputTrace.installHardwareKeys();
   // Build provenance, first line in the log: see lib/config/build_info.dart
   // for why (a device pass once spent a long stretch debugging a stale
   // binary, with nothing available to reveal that it was stale).
@@ -416,7 +420,7 @@ void main(List<String> args) async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         App.router.push(
-          '/bc/rooms/${Uri.encodeComponent(call.roomId)}/call',
+          roomLocation(call.roomId, suffix: '/call'),
           extra: {'incoming': true, 'callId': call.callId, 'video': call.video},
         );
       } catch (_) {}
@@ -443,7 +447,7 @@ void main(List<String> args) async {
   void navigateToRoom(String roomId, [String? eventId]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
-        final path = '/bc/rooms/${Uri.encodeComponent(roomId)}';
+        final path = roomLocation(roomId);
         App.router.go(
           eventId == null
               ? path

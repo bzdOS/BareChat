@@ -32,7 +32,6 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/l10n/l10n.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -75,8 +74,7 @@ class _QuietBackend implements MatrixBackend {
     String roomId, {
     String? from,
     int limit = 30,
-  }) async =>
-      BCMessagesResult(const [], end: '');
+  }) async => BCMessagesResult(const [], end: '');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -116,7 +114,9 @@ void main() {
       });
       final dbPath = '${tempDir.path}/store';
       final backend = BareChatBackend();
-      backend.storeKeys = StoreKeyService(storage: const FlutterSecureStorage());
+      backend.storeKeys = StoreKeyService(
+        storage: const FlutterSecureStorage(),
+      );
       await backend.init(dbPath: dbPath);
       expect(backend.isInitialized, isTrue, reason: 'the session never opened');
 

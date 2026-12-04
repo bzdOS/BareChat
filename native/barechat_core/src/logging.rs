@@ -79,7 +79,7 @@ pub fn init_logging() {
 }
 
 /// purpose: how many formatted log lines the in-memory ring keeps.
-pub(crate) const LOG_RING_CAPACITY: usize = 2000;
+pub(crate) const LOG_RING_CAPACITY: usize = 500;
 
 /// purpose: bounded in-memory ring of recent formatted log lines, each with a
 /// strictly increasing sequence number (first line is 1), so a poller can ask
@@ -103,10 +103,12 @@ impl LogRing {
         if line.is_empty() {
             return;
         }
+        // Idempotent: RingWriter already masked, direct pushers get it here.
+        let line = crate::log_mask::mask_log_line(line);
         if self.lines.len() == self.cap {
             self.lines.pop_front();
         }
-        self.lines.push_back((self.next_seq, line.to_string()));
+        self.lines.push_back((self.next_seq, line));
         self.next_seq += 1;
     }
 
@@ -144,7 +146,7 @@ impl std::io::Write for RingWriter {
 
 impl Drop for RingWriter {
     fn drop(&mut self) {
-        let text = String::from_utf8_lossy(&self.0).into_owned();
+        let text = crate::log_mask::mask_log_line(&String::from_utf8_lossy(&self.0));
         log_ring().lock().unwrap_or_else(|p| p.into_inner()).push(&text);
     }
 }
@@ -208,6 +210,44 @@ mod log_ring_tests {
         }
         assert_eq!(r.since(2), vec![(3, "l2".to_string()), (4, "l3".to_string())]);
         assert!(r.since(4).is_empty());
+    }
+
+    #[test]
+    fn ring_bounded_at_capacity() {
+        let mut r = LogRing::new(LOG_RING_CAPACITY);
+        for i in 0..LOG_RING_CAPACITY + 50 {
+            r.push(&format!("line {i}"));
+        }
+        let got = r.since(0);
+        assert_eq!(got.len(), LOG_RING_CAPACITY);
+        assert_eq!(got[0].0, 51);
+    }
+
+    #[test]
+    fn push_masks_secrets_but_keeps_context() {
+        let mut r = LogRing::new(10);
+        r.push("login ok access_token=syt_abc123 user @alice:example.org");
+        r.push("Authorization: Bearer eyJ.abc.def");
+        r.push("password: \"hunter2\"");
+        r.push("room !r1:example.org event $evt1");
+        let all: String = r.since(0).into_iter().map(|(_, t)| t).collect::<Vec<_>>().join("\n");
+        for bad in ["syt_abc123", "alice", "hunter2", "eyJ.abc.def"] {
+            assert!(!all.contains(bad), "{bad} leaked: {all}");
+        }
+        assert!(all.contains("login ok"), "{all}");
+        assert!(all.contains("!r1:example.org") && all.contains("$evt1"), "{all}");
+    }
+
+    #[test]
+    fn tracing_token_is_masked_through_ffi() {
+        init_logging();
+        let before = barechat_log_latest_seq();
+        tracing::error!(target: "barechat_core", "probe access_token=syt_probe99 ok");
+        let p = barechat_log_since(before);
+        let s = unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned();
+        barechat_free_string(p);
+        assert!(s.contains("probe"), "{s}");
+        assert!(!s.contains("syt_probe99"), "{s}");
     }
 
     #[test]

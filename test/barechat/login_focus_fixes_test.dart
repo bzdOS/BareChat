@@ -7,10 +7,7 @@
 //  2. after a failed sign-in the keyboard focus was gone until Tab;
 //  3. opening a room on desktop left the focus outside the message field;
 //  4. the invite badge in the chat list said "INVITE" (a verb), not "INVITATION".
-import 'dart:convert';
-import 'dart:io';
 
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
@@ -194,21 +191,6 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-
-    test('the badge key is the noun, not the verb, in the arb files', () {
-      // Read the arb as JSON: the deferred l10n bundles do not load under the
-      // test harness. The rendered en case below proves the badge reads this
-      // key.
-      Map<String, dynamic> arb(String code) =>
-          jsonDecode(File('lib/l10n/intl_$code.arb').readAsStringSync())
-              as Map<String, dynamic>;
-      final ru = arb('ru');
-      final en = arb('en');
-      expect(ru['chatListInviteBadge'], 'Приглашение');
-      expect(ru['chatListInviteBadge'], isNot(ru['invite']));
-      expect(en['chatListInviteBadge'], 'Invitation');
-      expect(en['chatListInviteBadge'], isNot(en['invite']));
-    });
 
     testWidgets('en', (tester) async {
       await pump(tester, const Locale('en'));

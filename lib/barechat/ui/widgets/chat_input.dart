@@ -6,6 +6,7 @@
 /// purpose: Input bar + reply preview bar for chat view.
 // END_CHAT_INPUT
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/devtools/input_trace.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
@@ -625,14 +626,28 @@ class _BCInputBarState extends State<BCInputBar> {
     if (mounted) setState(() {});
   }
 
+  // REQ-PLAT-064: remember that a focus change preceded any connection change.
+  void _onFocusTrace() => InputTrace.noteCause('focus');
+
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onText);
+    widget.focusNode.addListener(_onFocusTrace);
+  }
+
+  @override
+  void didUpdateWidget(BCInputBar old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      old.focusNode.removeListener(_onFocusTrace);
+      widget.focusNode.addListener(_onFocusTrace);
+    }
   }
 
   @override
   void dispose() {
+    widget.focusNode.removeListener(_onFocusTrace);
     widget.controller.removeListener(_onText);
     super.dispose();
   }
@@ -703,6 +718,12 @@ class _BCInputBarState extends State<BCInputBar> {
 
   @override
   Widget build(BuildContext context) {
+    // REQ-PLAT-064: lengths only, emitted when a value changed.
+    InputTrace.noteCause('rebuild');
+    InputTrace.traceComposer(
+      widget.controller.value,
+      widget.focusNode.hasFocus,
+    );
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,

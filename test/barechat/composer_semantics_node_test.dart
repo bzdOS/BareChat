@@ -64,7 +64,7 @@
 //      whole input row, itself a sibling of plain `Text` widgets standing in
 //      for the encryption banner and sync status line. The resulting
 //      SemanticsNode tree (captured once by hand via
-//      `pipelineOwner.semanticsOwner!.rootSemanticsNode!.toStringDeep()`
+//      `rootSemanticsNodeOf(tester).toStringDeep()`
 //      while developing this test) shows the banner/status texts and the
 //      composer's TextField as three separate sibling nodes — the TextField
 //      keeps its own `flags: isTextField ...` node; nothing is merged.
@@ -139,6 +139,7 @@ import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/semantics.dart';
 
 /// Rebuilds the one piece of chat_view.dart's shape that the audit's
 /// grouping hint calls out: the composer sitting as a sibling of plain,
@@ -203,7 +204,7 @@ void main() {
 
       final data = fieldNode.getSemanticsData();
       expect(
-        data.hasFlag(SemanticsFlag.isTextField),
+        data.hasSemanticsFlag(SemanticsFlag.isTextField),
         isTrue,
         reason: 'composer field must carry the textField flag',
       );

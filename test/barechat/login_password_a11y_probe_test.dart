@@ -58,6 +58,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'support/semantics.dart';
 
 Size probeSize = const Size(1100, 2200);
 double dpr = 2.75;
@@ -72,20 +73,15 @@ List<SemanticsNode> flatten(SemanticsNode node) {
   return out;
 }
 
-// `SemanticsData.hasFlag` is deprecated in favour of `flagsCollection`, but
-// `SemanticsFlags` exposes getters for only some of the flags printed here
-// (isFocusable/hasEnabledState have no getter), so a probe that reports every
-// flag it found has no non-deprecated spelling. The project's own gate is
-// `flutter analyze lib/ --no-fatal-infos`, which does not cover test/.
 String flagsOf(SemanticsData d) {
   final f = <String>[
-    if (d.hasFlag(SemanticsFlag.isTextField)) 'isTextField',
-    if (d.hasFlag(SemanticsFlag.isHidden)) 'isHidden',
-    if (d.hasFlag(SemanticsFlag.isFocused)) 'isFocused',
-    if (d.hasFlag(SemanticsFlag.isFocusable)) 'isFocusable',
-    if (d.hasFlag(SemanticsFlag.hasEnabledState)) 'hasEnabledState',
-    if (d.hasFlag(SemanticsFlag.isEnabled)) 'isEnabled',
-    if (d.hasFlag(SemanticsFlag.isButton)) 'isButton',
+    if (d.hasSemanticsFlag(SemanticsFlag.isTextField)) 'isTextField',
+    if (d.hasSemanticsFlag(SemanticsFlag.isHidden)) 'isHidden',
+    if (d.hasSemanticsFlag(SemanticsFlag.isFocused)) 'isFocused',
+    if (d.hasSemanticsFlag(SemanticsFlag.isFocusable)) 'isFocusable',
+    if (d.hasSemanticsFlag(SemanticsFlag.hasEnabledState)) 'hasEnabledState',
+    if (d.hasSemanticsFlag(SemanticsFlag.isEnabled)) 'isEnabled',
+    if (d.hasSemanticsFlag(SemanticsFlag.isButton)) 'isButton',
   ];
   return f.join(',');
 }
@@ -101,7 +97,7 @@ String actionsOf(SemanticsData d) {
 }
 
 void printFields(WidgetTester tester, String tag) {
-  final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+  final root = rootSemanticsNodeOf(tester);
   final all = flatten(root);
   // ignore: avoid_print
   print('=== BCLOGIN-A11Y-PROBE-BEGIN ($tag) ===');
@@ -112,7 +108,9 @@ void printFields(WidgetTester tester, String tag) {
     'semantics nodes=${all.length}',
   );
   final fields = all
-      .where((n) => n.getSemanticsData().hasFlag(SemanticsFlag.isTextField))
+      .where(
+        (n) => n.getSemanticsData().hasSemanticsFlag(SemanticsFlag.isTextField),
+      )
       .toList();
   // ignore: avoid_print
   print('isTextField nodes: ${fields.length}');

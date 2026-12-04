@@ -19,7 +19,6 @@
 // and for the same reason: the thing under test is what `_load()` does with a
 // call that never returns, and a reproduction of that would prove nothing.
 import 'dart:async';
-import 'dart:io';
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
@@ -36,26 +35,29 @@ import '../mocks/mock_matrix_backend.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // The bound this test is about, read out of the source instead of written
-  // twice: a copy here would keep passing after the real number changed, which
-  // is the one thing this test exists to catch.
-  late Duration dartBound;
-  setUpAll(() {
-    final source = File(
-      'lib/barechat/ui/user_settings.dart',
-    ).readAsStringSync();
-    final match = RegExp(
-      r'_profileFieldTimeout\s*=\s*Duration\(seconds:\s*(\d+)\)',
-    ).firstMatch(source);
+  /// Fake time, a second at a time, until the page's spinner is gone. The bound
+  /// itself is not copied into the test: the page has to give up on its own
+  /// inside [cap], and the elapsed time is returned so a test can say how long
+  /// that took. Fails if the spinner is still there at [cap], which is the
+  /// defect (a request that never comes back takes the page with it).
+  Future<Duration> pumpUntilGivenUp(
+    WidgetTester tester, {
+    Duration cap = const Duration(seconds: 60),
+  }) async {
+    var elapsed = Duration.zero;
+    while (find.byType(CircularProgressIndicator).evaluate().isNotEmpty &&
+        elapsed < cap) {
+      await tester.pump(const Duration(seconds: 1));
+      elapsed += const Duration(seconds: 1);
+    }
     expect(
-      match,
-      isNotNull,
-      reason:
-          '_profileFieldTimeout is gone from user_settings.dart — '
-          'this test is guarding that bound and must be rewritten with it',
+      find.byType(CircularProgressIndicator),
+      findsNothing,
+      reason: 'the page still spins after $cap: no bound on the request',
     );
-    dartBound = Duration(seconds: int.parse(match!.group(1)!));
-  });
+    await tester.pump(const Duration(milliseconds: 100));
+    return elapsed;
+  }
 
   late MockMatrixBackend mock;
 
@@ -120,9 +122,11 @@ void main() {
         reason: 'a request that is still in flight should still show a spinner',
       );
 
-      // Fake time, past the bound: the guards give up and the page settles.
-      await tester.pump(dartBound + const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 100));
+      // Fake time: the guards give up on their own and the page settles. It
+      // is a wait (not instant), which is what separates a timeout from a
+      // refusal.
+      final waited = await pumpUntilGivenUp(tester);
+      expect(waited, greaterThan(const Duration(seconds: 1)));
 
       expect(
         find.byType(CircularProgressIndicator),
@@ -140,8 +144,7 @@ void main() {
 
     testWidgets('the rest of the Settings screen survives it', (tester) async {
       await pumpSettings(tester);
-      await tester.pump(dartBound + const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 100));
+      await pumpUntilGivenUp(tester);
 
       // REQ-MISC-028 in its timeout form. That requirement exists because a
       // failing profile fetch replaced the WHOLE body with one error line, so
@@ -165,25 +168,24 @@ void main() {
       );
     });
 
-    testWidgets('the field is editable and a retry is still possible', (
+    testWidgets('the field is switched off, Save is off and Retry is offered', (
       tester,
     ) async {
       await pumpSettings(tester);
-      await tester.pump(dartBound + const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 100));
+      await pumpUntilGivenUp(tester);
 
-      // The field stays editable on purpose (see the errorText comment in
-      // user_settings.dart): what protects the server-side name is the
-      // sentence under the field, not a disabled control. Typing into it is
-      // the check — a `enabled` flag would only say what a null flag means
-      // about the theme, not whether the control takes input.
-      final field = find.widgetWithText(
-        TextField,
-        L10nEn().userSettingsDisplayNameLabel,
+      // The unseen server-side name is protected by switching the field and
+      // Save off (the page-level notice and the helper sentence say why),
+      // and the way out is the Retry button.
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      expect(field.enabled, isFalse);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
       );
-      expect(field, findsOneWidget);
-      await tester.enterText(field, 'Alice B');
-      expect(find.widgetWithText(TextField, 'Alice B'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
     });
   });
 
@@ -214,7 +216,7 @@ void main() {
       tester,
     ) async {
       await pumpSettings(tester);
-      // One frame, no `dartBound` pumped: a refusal is known at once, so
+      // One frame, no timeout waited: a refusal is known at once, so
       // waiting for the timeout would mean the user stares at a spinner for
       // 25 seconds over a 404.
       await tester.pump(const Duration(milliseconds: 100));
@@ -283,8 +285,7 @@ void main() {
       when(() => mock.getOwnDisplayName()).thenAnswer((_) => neverAnswers());
 
       await pumpSettings(tester, size: const Size(600, 6000));
-      await tester.pump(dartBound + const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 100));
+      await pumpUntilGivenUp(tester);
 
       final sentence = find.text(L10nEn().userSettingsDisplayNameFetchTimedOut);
       expect(sentence, findsOneWidget);

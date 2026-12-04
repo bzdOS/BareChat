@@ -10,6 +10,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/ui/add_account.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show UserSettingsIds, UserSettingsKeys;
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -78,6 +80,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
   List<Map<String, String>> _customFields = [];
   bool _fieldsLoading = true;
   bool _fieldsUnsupported = false;
+
+  /// The custom-fields request got no answer in time: the server is
+  /// unreachable, which is not the same as "the server has no such feature".
+  bool _fieldsTimedOut = false;
   // A sync that finished before this page opened must count too, or the page
   // says "connecting" while the room list says "Synced".
   late bool _syncSucceeded = _backend.hasSynced;
@@ -118,6 +124,34 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// (a caption, a paragraph) sit centred under a left-aligned heading.
   static Widget _fullWidth(Widget row) =>
       SizedBox(width: double.infinity, child: row);
+
+  /// One heading style for every section of the page: a titled block with the
+  /// same gap above it, instead of 12pt captions that looked like body text
+  /// and sat 8, 16 or 24 px below the previous block.
+  Widget _sectionHeader(
+    ThemeData theme,
+    String text, {
+    String? tooltip,
+    Key? key,
+    double top = 28,
+  }) {
+    final label = Text(
+      text,
+      key: key,
+      style: theme.textTheme.titleSmall?.copyWith(
+        color: theme.colorScheme.primary,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: top, bottom: 8),
+      child: Semantics(
+        header: true,
+        child: tooltip == null
+            ? label
+            : Tooltip(message: tooltip, child: label),
+      ),
+    );
+  }
 
   /// What the avatar's letter fallback shows: the display name when the server
   /// gave us one, otherwise the localpart of the MXID — which always exists.
@@ -219,6 +253,20 @@ class BCUserSettingsState extends State<BCUserSettings> {
     }
   }
 
+  /// Runs the two profile loads again after a failed or silent server.
+  void _retryProfile() {
+    setState(() {
+      _loading = true;
+      _displayNameFetchFailed = false;
+      _displayNameFetchTimedOut = false;
+      _fieldsLoading = true;
+      _fieldsTimedOut = false;
+      _fieldsUnsupported = false;
+    });
+    _load();
+    _loadCustomFields();
+  }
+
   Future<void> _saveDisplayName() async {
     final l10n = L10n.of(context);
     final name = _nameCtrl.text.trim();
@@ -318,12 +366,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
         _customFields = fields;
         _fieldsLoading = false;
         _fieldsUnsupported = false;
+        _fieldsTimedOut = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _fieldsLoading = false;
-        _fieldsUnsupported = true;
+        _fieldsTimedOut = e is TimeoutException;
+        _fieldsUnsupported = e is! TimeoutException;
       });
     }
   }
@@ -1152,24 +1202,72 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   // прижатыми влево, а другие — по центру.
                   children: [
                     if (_loading)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 8),
-                        child: Center(
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: withSemanticsId(
+                                UserSettingsIds.loadingProfile,
+                                Text(
+                                  l10n.userSettingsLoadingProfile,
+                                  key: UserSettingsKeys.loadingProfile,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (!_loading && _displayNameFetchFailed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.cloud_off,
+                                size: 18,
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: withSemanticsId(
+                                  UserSettingsIds.serverUnavailable,
+                                  Text(
+                                    l10n.userSettingsServerUnavailableBanner,
+                                    key: UserSettingsKeys.serverUnavailable,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onErrorContainer,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    Text(
+                    _sectionHeader(
+                      theme,
                       l10n.userSettingsYourPublicProfile,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
+                      top: 8,
                     ),
-                    const SizedBox(height: 8),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
@@ -1284,7 +1382,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                    if (_avatarUrl != null) ...[
+                    if (_avatarUrl != null && _avatarUrl!.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,
@@ -1297,10 +1395,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             style: TextButton.styleFrom(
                               foregroundColor: theme.colorScheme.error,
                               minimumSize: const Size(0, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 0,
-                              ),
+                              // Zero side padding: the icon starts on the
+                              // page's left edge like the text above it.
+                              padding: EdgeInsets.zero,
                             ),
                           ),
                         ),
@@ -1388,20 +1485,12 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Tooltip(
-                              message: l10n.userSettingsSessionTooltip,
-                              child: Text(
-                                l10n.userSettingsSessionLabel,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
+                          _sectionHeader(
+                            theme,
+                            l10n.userSettingsSessionLabel,
+                            tooltip: l10n.userSettingsSessionTooltip,
+                            top: 12,
                           ),
-                          const SizedBox(height: 4),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: Tooltip(
@@ -1479,16 +1568,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        l10n.userSettingsDisplayNameWhatOthersSee,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
+                    _sectionHeader(
+                      theme,
+                      l10n.userSettingsDisplayNameWhatOthersSee,
                     ),
                     // Tooltip с тем же смыслом, что заголовок секции выше,
                     // убран: два объяснения одного и того же на расстоянии
@@ -1501,48 +1583,45 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         labelText: l10n.userSettingsDisplayNameLabel,
                         hintText: l10n.userSettingsYourDisplayNameHint,
                         border: const OutlineInputBorder(),
-                        // REQ-MISC-030: field-level indication that the
-                        // fetch failed, distinguishable from the field
-                        // genuinely being empty. Deliberately on this
-                        // field only, not a page-level banner -- that
-                        // would reintroduce the whole-page-error problem
-                        // REQ-MISC-028 fixed. The save action is left
-                        // enabled rather than disabled: saving is already
-                        // guarded against writing a blank name
-                        // (_saveDisplayName returns early on an empty
-                        // trimmed value), so the real risk is the user
-                        // mistaking "could not load" for "no name set" and
-                        // typing a replacement without knowing the
-                        // existing server-side name wasn't shown -- which
-                        // this warning addresses directly.
-                        error: _displayNameFetchFailed
-                            // `error:` (a widget), not `errorText:` (a
-                            // string). InputDecorator draws a string with
-                            // `overflow: TextOverflow.ellipsis` on ONE line
-                            // whatever the width — measured on Flutter
-                            // 3.44.8: at 1280px this sentence lays out as a
-                            // single 1248px line with the tail cut off,
-                            // which is exactly the finding this sentence
-                            // came from. A plain Text wraps.
+                        // REQ-MISC-030: when the fetch failed the field is
+                        // switched off and neutral. The red notice at the
+                        // top of the page already says the server is
+                        // unavailable; repeating it as an error box on the
+                        // field read as a second, broken control. The helper
+                        // below still says the name was not loaded, so a
+                        // blank field is not mistaken for "no name set", and
+                        // a disabled field cannot overwrite the unseen name.
+                        // `helper:` (a widget) wraps; a string would be cut
+                        // to one line.
+                        helper: _displayNameFetchFailed
                             ? Text(
                                 _displayNameFetchTimedOut
                                     ? l10n.userSettingsDisplayNameFetchTimedOut
                                     : l10n.userSettingsDisplayNameFetchFailed,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.error,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               )
                             : null,
                         prefixIcon: _displayNameFetchFailed
                             ? Icon(
                                 Icons.error_outline,
-                                color: theme.colorScheme.error,
+                                color: theme.colorScheme.onSurfaceVariant,
                               )
                             : null,
                       ),
+                      enabled: !_displayNameFetchFailed,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _saveDisplayName(),
                     ),
+                    if (_displayNameFetchFailed)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: _retryProfile,
+                          child: Text(l10n.retry),
+                        ),
+                      ),
                     if (_nameCtrl.text.length > 30)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
@@ -1558,9 +1637,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     // no display name set, which is not known when the fetch
                     // itself failed -- the errorText above already covers
                     // that case, so this must not also fire and contradict it.
-                    if (_displayName == null && !_displayNameFetchFailed)
+                    if (!_loading &&
+                        _displayName == null &&
+                        !_displayNameFetchFailed)
                       Padding(
-                        padding: const EdgeInsets.only(left: 4),
+                        padding: EdgeInsets.zero,
                         child: Text(
                           l10n.userSettingsSetADisplayName,
                           style: TextStyle(
@@ -1600,7 +1681,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
                         child: FilledButton.tonal(
-                          onPressed: _saving ? null : _saveDisplayName,
+                          onPressed: _saving || _displayNameFetchFailed
+                              ? null
+                              : _saveDisplayName,
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(
@@ -1620,31 +1703,35 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsExtraFieldsTooltip,
-                        child: Text(
-                          l10n.userSettingsCustomProfileFields,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    _sectionHeader(
+                      theme,
+                      l10n.userSettingsCustomProfileFields,
+                      tooltip: l10n.userSettingsExtraFieldsTooltip,
+                      top: 28,
                     ),
                     if (_fieldsLoading)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
                         child: LinearProgressIndicator(),
                       )
+                    else if (_fieldsTimedOut)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: withSemanticsId(
+                          UserSettingsIds.customFieldsTimedOut,
+                          Text(
+                            l10n.userSettingsCustomFieldsTimedOut,
+                            key: UserSettingsKeys.customFieldsTimedOut,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      )
                     else if (_fieldsUnsupported)
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Text(
                           l10n.userSettingsHomeserverNoExtendedFields,
                           style: TextStyle(
@@ -1696,15 +1783,12 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             label: Text(l10n.userSettingsAddCustomField),
                             style: TextButton.styleFrom(
                               minimumSize: const Size(0, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 0,
-                              ),
+                              padding: EdgeInsets.zero,
                             ),
                           ),
                         ),
                       ),
-                    const SizedBox(height: 16),
+                    _sectionHeader(theme, l10n.userSettingsMoreSettings),
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
@@ -1801,22 +1885,22 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsHowTheAppLooks,
-                        child: Text(
-                          l10n.appearanceLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/bc/whatsnew'),
+                        icon: const Icon(Icons.new_releases),
+                        label: Text(l10n.userSettingsWhatsNew),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    _sectionHeader(
+                      theme,
+                      l10n.appearanceLabel,
+                      tooltip: l10n.userSettingsHowTheAppLooks,
+                      top: 28,
+                    ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsThemeFollowsSettings,
                         style: TextStyle(
@@ -1827,7 +1911,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 4),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsAppearanceShared,
                         style: TextStyle(
@@ -1847,28 +1931,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         label: Text(l10n.themeTitle),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.push('/bc/whatsnew'),
-                        icon: const Icon(Icons.new_releases),
-                        label: Text(l10n.userSettingsWhatsNew),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsPreferencesTooltip,
-                        child: Text(
-                          l10n.userSettingsPreferences,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    _sectionHeader(
+                      theme,
+                      l10n.userSettingsPreferences,
+                      tooltip: l10n.userSettingsPreferencesTooltip,
+                      top: 28,
                     ),
                     LayoutBuilder(
                       builder: (context, box) {
@@ -1920,6 +1987,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         // moves under the title and uses the full width instead.
                         final narrow = box.maxWidth < _kLanguageNarrowWidth;
                         return ListTile(
+                          // Same left edge as the section headers and
+                          // buttons; the default 16 px inset put this row
+                          // 16 px right of everything around it.
+                          contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.language),
                           title: Text(l10n.userSettingsLanguage),
                           subtitle: narrow ? languagePicker : null,
@@ -1939,21 +2010,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsPasswordAndAppLockTooltip,
-                        child: Text(
-                          l10n.security,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    _sectionHeader(
+                      theme,
+                      l10n.security,
+                      tooltip: l10n.userSettingsPasswordAndAppLockTooltip,
+                      top: 28,
                     ),
                     ListTile(
+                      contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.password),
                       title: Text(l10n.changePassword),
                       subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
@@ -1986,19 +2050,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ],
                     ],
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsYourAccountsTooltip,
-                        child: Text(
-                          l10n.account,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    _sectionHeader(
+                      theme,
+                      l10n.account,
+                      tooltip: l10n.userSettingsYourAccountsTooltip,
+                      top: 28,
                     ),
                     // REQ-THEME-019-adjacent: no Tooltip here on purpose — a
                     // 'Add another account' tooltip on an already-visible
@@ -2016,7 +2072,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(top: 8, bottom: 4),
                       child: Text(
                         l10n.userSettingsManageAccountsSessions,
                         style: TextStyle(
@@ -2041,7 +2097,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ],
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsSwitchBetweenAccounts(accountCount),
                         style: TextStyle(
@@ -2052,7 +2108,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsSwitchingKeepsSignedIn,
                         style: TextStyle(
@@ -2086,7 +2142,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 24),
+                    const Divider(height: 1),
+                    withSemanticsId(
+                      UserSettingsIds.dangerZone,
+                      _sectionHeader(
+                        theme,
+                        l10n.userSettingsDangerZone,
+                        key: UserSettingsKeys.dangerZone,
+                        top: 16,
+                      ),
+                    ),
                     // No Tooltip here on purpose — 'Sign out' just restated
                     // the visible 'Logout' label, producing a second,
                     // synonymous accessible name (see the Add Account fix
@@ -2104,7 +2170,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsPasswordStaysWithHomeserver,
                         style: TextStyle(
@@ -2115,7 +2181,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsSigningOutExplanation,
                         style: TextStyle(
@@ -2144,7 +2210,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.zero,
                       child: Text(
                         l10n.userSettingsDeletingAccountPermanent,
                         style: TextStyle(
