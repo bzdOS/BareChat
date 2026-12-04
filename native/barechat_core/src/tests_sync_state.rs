@@ -236,3 +236,99 @@ mod sync_state_tests {
         assert_eq!(st.error_kind_str(), "none");
     }
 }
+
+/// REQ-AUTH-034 / REQ-E2EE-029: what the core keeps per account is kept per
+/// handle. Every test builds two independent accounts and checks the one that
+/// was NOT touched.
+#[cfg(test)]
+mod account_state_isolation_tests {
+    use super::*;
+    use std::ffi::CStr;
+
+    fn progress_json(h: *mut BareChatClient) -> serde_json::Value {
+        let p = barechat_startup_progress(h);
+        let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
+        barechat_free_string(p);
+        serde_json::from_str(&s).expect("progress json")
+    }
+
+    /// (a) through the real FFI: two handles, session end on A, B untouched.
+    #[test]
+    fn session_end_on_one_handle_leaves_the_other_handle_progress_alone() {
+        let a = barechat_init(std::ptr::null(), std::ptr::null());
+        let b = barechat_init(std::ptr::null(), std::ptr::null());
+        assert!(!a.is_null() && !b.is_null());
+        // B is mid-way through a normal sync round.
+        startup_progress_update(unsafe { &(*b).account }, |p| { p.begin_login(); p.first_sync_done(); p.sync_round_ok(); });
+        let b_before = progress_json(b);
+        assert_eq!(b_before["sync_state"], "idle");
+        // The server ends A's session.
+        startup_progress_update(unsafe { &(*a).account }, |p| p.sync_session_ended());
+        assert_eq!(progress_json(a)["sync_state"], "session_ended");
+        let b_after = progress_json(b);
+        assert_eq!(b_after["sync_state"], "idle", "B must not see A's session end");
+        assert_ne!(b_after["sync_state"], "session_ended");
+        assert_eq!(b_after, b_before, "B's progress is exactly what it was");
+        barechat_destroy(a);
+        barechat_destroy(b);
+    }
+
+    /// A null handle answers the default progress and does not crash.
+    #[test]
+    fn startup_progress_of_a_null_handle_is_the_default() {
+        let got = progress_json(std::ptr::null_mut());
+        assert_eq!(got["stage"], "login");
+        assert_eq!(got["sync_state"], "idle");
+    }
+
+    /// (a) at state level, in both directions.
+    #[test]
+    fn session_end_is_recorded_only_in_the_account_it_happened_in() {
+        let (a, b) = (AccountState::shared(), AccountState::shared());
+        startup_progress_update(&b, |p| { p.begin_login(); p.first_sync_done(); p.sync_round_failed("offline"); });
+        startup_progress_update(&a, |p| p.sync_session_ended());
+        assert_eq!(a.startup_progress.lock().unwrap().sync_state(), "session_ended");
+        assert_eq!(b.startup_progress.lock().unwrap().sync_state(), "error");
+        assert!(b.startup_progress.lock().unwrap().to_json().contains(r#""sync_error":"offline""#));
+        startup_progress_update(&b, |p| p.sync_session_ended());
+        startup_progress_update(&a, |p| p.begin_login());
+        assert_eq!(a.startup_progress.lock().unwrap().sync_state(), "idle");
+        assert_eq!(b.startup_progress.lock().unwrap().sync_state(), "session_ended");
+    }
+
+    /// (b) a recipient query on A does not throttle the same member on B.
+    #[test]
+    fn recipient_query_on_one_account_does_not_throttle_the_other() {
+        let (a, b) = (AccountState::shared(), AccountState::shared());
+        let member = "@shared_member:example.invalid";
+        let now = std::time::Instant::now();
+        a.recipient_last_query.lock().unwrap().insert(member.to_string(), now);
+        let last_of = |s: &AccountState| s.recipient_last_query.lock().unwrap().get(member).copied();
+        assert!(!recipient_query_due(last_of(&a), now, RECIPIENT_QUERY_TTL), "A just queried");
+        assert!(recipient_query_due(last_of(&b), now, RECIPIENT_QUERY_TTL), "B never queried: must be due");
+        // B's own query stamps only B; staling A leaves B alone.
+        b.recipient_last_query.lock().unwrap().insert(member.to_string(), now);
+        mark_recipient_stale(&a, member);
+        assert!(recipient_query_due(last_of(&a), now, RECIPIENT_QUERY_TTL));
+        assert!(!recipient_query_due(last_of(&b), now, RECIPIENT_QUERY_TTL), "B stays fresh");
+    }
+
+    /// (c) probes and entered_at for the same room id are independent.
+    #[test]
+    fn room_probes_and_entered_at_are_independent_per_account() {
+        let (a, b) = (AccountState::shared(), AccountState::shared());
+        let room = "@me:example.invalid|!same:example.invalid";
+        a.room_probes.lock().unwrap().insert(room.to_string(), RoomProbe { space_marker: true, encrypted: Some(true) });
+        a.room_probes_in_flight.lock().unwrap().insert(room.to_string());
+        assert!(b.room_probes.lock().unwrap().get(room).is_none());
+        assert!(b.room_probes_in_flight.lock().unwrap().insert(room.to_string()), "B may start its own probe");
+        b.room_probes.lock().unwrap().insert(room.to_string(), RoomProbe { space_marker: false, encrypted: None });
+        assert!(a.room_probes.lock().unwrap().get(room).unwrap().space_marker);
+        assert!(!b.room_probes.lock().unwrap().get(room).unwrap().space_marker);
+
+        assert_eq!(room_entered_at(&a, "!same:example.invalid"), None);
+        note_room_entered(&a, "!same:example.invalid");
+        assert!(room_entered_at(&a, "!same:example.invalid").is_some());
+        assert_eq!(room_entered_at(&b, "!same:example.invalid"), None, "B never entered it");
+    }
+}

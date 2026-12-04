@@ -142,7 +142,7 @@ pub extern "C" fn barechat_set_unread_flag(handle: *mut BareChatClient, room_id:
 pub extern "C" fn barechat_set_unread_flag_start(handle: *mut BareChatClient, room_id: *const c_char, unread: i32, op: *const c_char) -> i32
 pub extern "C" fn barechat_set_user_power_level(handle: *mut BareChatClient, room_id: *const c_char, user_id: *const c_char, power_level: i32) -> i32
 pub extern "C" fn barechat_start_location_beacon(handle: *mut BareChatClient, room_id: *const c_char, description: *const c_char, timeout_ms: i32) -> *mut c_char
-pub extern "C" fn barechat_startup_progress(_handle: *mut BareChatClient) -> *mut c_char
+pub extern "C" fn barechat_startup_progress(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_stop_location_beacon(handle: *mut BareChatClient, room_id: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_store_state(db_path: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32

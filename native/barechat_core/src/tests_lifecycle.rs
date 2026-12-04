@@ -445,13 +445,14 @@ mod create_room_lost_reply_tests {
 
     #[tokio::test]
     async fn lost_create_room_reply_still_yields_the_named_encrypted_room() {
+        let st = crate::AccountState::shared();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(serve(listener, std::time::Duration::from_secs(4)));
         let client = client_for(addr).await;
         let looped = client.clone();
         let sync_task = tokio::spawn(async move { let _ = looped.sync(matrix_sdk::config::SyncSettings::default().timeout(std::time::Duration::from_secs(0))).await; });
-        let got = create_room_impl(&client, Some("scen-1".into()), None, false, vec![], true,
+        let got = create_room_impl(&st, &client, Some("scen-1".into()), None, false, vec![], true,
             std::time::Duration::from_secs(1)).await;
         sync_task.abort();
         server.abort();
@@ -460,11 +461,12 @@ mod create_room_lost_reply_tests {
 
     #[tokio::test]
     async fn lost_reply_without_a_matching_room_is_an_error() {
+        let st = crate::AccountState::shared();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(serve(listener, std::time::Duration::from_secs(4)));
         let client = client_for(addr).await;
-        let got = create_room_impl(&client, Some("other-name".into()), None, false, vec![], true,
+        let got = create_room_impl(&st, &client, Some("other-name".into()), None, false, vec![], true,
             std::time::Duration::from_secs(1)).await;
         server.abort();
         assert!(got.is_err(), "{got:?}");

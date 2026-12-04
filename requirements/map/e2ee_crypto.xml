@@ -252,4 +252,12 @@
     <verify>Against a real homeserver, send an encrypted message to a device that never receives the key, and to one for which the key is withheld; check the preview text on the device in each case.</verify>
     <issues>BareChat</issues>
   </undecryptable_reason_proven_through_real_sync_and_finer_unknown_reasons_req>
+  <key_query_throttle_is_per_account_req ID="REQ-E2EE-029" ISSUES="0" OPEN="0">
+    <actor>User signed in to two accounts that share a chat member</actor>
+    <action>Sends an encrypted message from one account shortly after the other account sent to the same member</action>
+    <goal>Each account asks the server for that member's device keys on its own schedule; one account's recent key query never makes the other skip its own, so the message is not left undecryptable for the member's new device</goal>
+    <user_summary>Messages from your second account reach all of a contact's devices even if your first account just talked to the same contact.</user_summary>
+    <verify>Two accounts in the same room member's chats: send from the first, then from the second within a minute, and check on the server that the second account made its own /keys/query for the member. Unit level: a query stamp for a member on one account's state does not mark that member fresh on another's.</verify>
+    <issues>BareChat</issues>
+  </key_query_throttle_is_per_account_req>
 </e2ee_crypto_area>

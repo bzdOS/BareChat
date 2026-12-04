@@ -28,16 +28,17 @@ pub extern "C" fn barechat_login(
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let u = ffi_core::cstr_arg!(bc, user).to_owned();
     let p = ffi_core::cstr_arg!(bc, password).to_owned();
-    startup_progress_update(|p| p.begin_login());
+    startup_progress_update(&bc.account, |p| p.begin_login());
     let db_path = bc.db_path.clone();
     let store_key = bc.store_key;
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
+    let account = bc.account.clone();
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
         let result = with_auth_timeout(async {
-            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let client = make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()).await?;
             // REQ-AUTH-013: now safe to opt in. An earlier attempt to call
             // `.request_refresh_token()` here was reverted after live-testing
             // against this project's own Synapse container showed opting in
@@ -254,11 +255,12 @@ pub extern "C" fn barechat_register(
     let store_key = bc.store_key;
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
+    let account = bc.account.clone();
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
         let result = with_auth_timeout(async {
-            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let client = make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()).await?;
             let mut request = register_api::v3::Request::new();
             request.username = if u.is_empty() { None } else { Some(u) };
             request.password = Some(p);
@@ -316,11 +318,12 @@ pub extern "C" fn barechat_register_with_auth(
     let store_key = bc.store_key;
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
+    let account = bc.account.clone();
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
         let result = with_auth_timeout(async {
-            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let client = make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()).await?;
             let auth_data = parse_auth_data(&auth_json)?;
             let mut request = register_api::v3::Request::new();
             request.username = if u.is_empty() { None } else { Some(u) };

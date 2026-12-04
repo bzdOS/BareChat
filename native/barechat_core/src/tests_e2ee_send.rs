@@ -72,6 +72,7 @@ mod e2ee_zero_recipient_send {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn true_zero_recipient_devices_blocks_the_checked_send() {
+        let st = AccountState::shared();
         let suffix = unique_suffix();
         let alice_user = format!("bc_zero_alice_{suffix}");
         let bob_user = format!("bc_zero_bob_{suffix}");
@@ -107,7 +108,7 @@ mod e2ee_zero_recipient_send {
 
         // Confirm this is a TRUE zero, not a race: force the live
         // /keys/query this fix's guard relies on, then measure directly.
-        ensure_recipient_devices_fresh(&alice_room).await;
+        ensure_recipient_devices_fresh(&st, &alice_room).await;
         let bob_devices = alice.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count()).unwrap_or(0);
         eprintln!("[zero-recipient] bob's known device count after a live /keys/query: {bob_devices}");
         assert_eq!(bob_devices, 0, "bob's client never synced, so he must have zero known devices on the server — if this is nonzero the test setup is wrong, not the fix");
@@ -132,7 +133,7 @@ mod e2ee_zero_recipient_send {
 
         // (b) THE FIX: the same production entry point barechat_send_message
         // delegates to must now refuse instead of queuing.
-        let checked_result = send_text_message_checked(
+        let checked_result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "zero-recipient checked probe"}),
         None,
@@ -153,6 +154,7 @@ mod e2ee_zero_recipient_send {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn real_recipient_devices_do_not_block_the_checked_send() {
+        let st = AccountState::shared();
         let suffix = unique_suffix();
         let alice_user = format!("bc_zero_alice2_{suffix}");
         let carol_user = format!("bc_zero_carol_{suffix}");
@@ -179,7 +181,7 @@ mod e2ee_zero_recipient_send {
 
         let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
 
-        ensure_recipient_devices_fresh(&alice_room).await;
+        ensure_recipient_devices_fresh(&st, &alice_room).await;
         let carol_devices = alice.encryption().get_user_devices(&carol_id).await.map(|d| d.devices().count()).unwrap_or(0);
         eprintln!("[zero-recipient] carol's known device count: {carol_devices}");
         assert!(carol_devices > 0, "carol's client DID sync, so she must have at least one known device — if this is zero the test setup is wrong");
@@ -187,7 +189,7 @@ mod e2ee_zero_recipient_send {
         let check = check_recipient_devices(&alice_room).await;
         assert_eq!(check, RecipientDeviceCheck::HasRecipients);
 
-        let result = send_text_message_checked(
+        let result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "real recipient probe"}),
         None,
@@ -204,6 +206,7 @@ mod e2ee_zero_recipient_send {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn alone_in_the_room_is_not_reported_as_a_failure() {
+        let st = AccountState::shared();
         let suffix = unique_suffix();
         let alice_user = format!("bc_zero_alone_{suffix}");
         let password = "e2ee-zero-recipient-pw-3!";
@@ -225,7 +228,7 @@ mod e2ee_zero_recipient_send {
         eprintln!("[zero-recipient] check_recipient_devices with no one else in the room: {check:?}");
         assert_eq!(check, RecipientDeviceCheck::NoOtherMembers, "alice alone in the room must read as NoOtherMembers, never ZeroRecipients");
 
-        let result = send_text_message_checked(
+        let result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "solo room probe"}),
         None,
@@ -459,6 +462,7 @@ mod e2ee_no_olm_withheld {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn known_device_with_no_claimable_one_time_keys_is_not_reported_as_ordinary_success() {
+        let st = AccountState::shared();
         let suffix = unique_suffix();
         let alice_user = format!("bc_noolm_alice_{suffix}");
         let bob_user = format!("bc_noolm_bob_{suffix}");
@@ -492,7 +496,7 @@ mod e2ee_no_olm_withheld {
         // Force the live /keys/query REQ-E2EE-016's own fix relies on, then
         // measure directly: bob must now be a KNOWN device (unlike
         // REQ-E2EE-024's true-zero-devices scenario).
-        ensure_recipient_devices_fresh(&alice_room).await;
+        ensure_recipient_devices_fresh(&st, &alice_room).await;
         let bob_devices = alice.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count()).unwrap_or(0);
         eprintln!("[no-olm] bob's known device count after a live /keys/query: {bob_devices}");
         assert_eq!(bob_devices, 1, "bob's device_keys were published, so he must read as exactly one known device — if this is 0 this test collapsed into REQ-E2EE-024's already-covered scenario, not a new one; if >1 the test setup is wrong");
@@ -519,7 +523,7 @@ mod e2ee_no_olm_withheld {
         // delegates to must now report this as a failure, not ordinary
         // success — even though check_recipient_devices (correctly, per its
         // own scope) saw a known device and let the send proceed.
-        let checked_result = send_text_message_checked(
+        let checked_result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #1"}),
         None,
@@ -548,7 +552,7 @@ mod e2ee_no_olm_withheld {
         // one-time-key situation never changed), so this send's room key
         // reached nobody — the repeated silent failure this requirement is
         // about — and it must be reported, not called ordinary success.
-        let second_result = send_text_message_checked(
+        let second_result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #2 (repeated undelivered send)"}),
         None,
@@ -580,6 +584,7 @@ mod e2ee_no_olm_withheld {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn recovered_device_between_sends_is_not_flagged() {
+        let st = AccountState::shared();
         let suffix = unique_suffix();
         let alice_user = format!("bc_noolm_alice3_{suffix}");
         let bob_user = format!("bc_noolm_bob3_{suffix}");
@@ -603,12 +608,12 @@ mod e2ee_no_olm_withheld {
         pump_sync(&alice, 2, "alice-post-create").await;
 
         let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
-        ensure_recipient_devices_fresh(&alice_room).await;
+        ensure_recipient_devices_fresh(&st, &alice_room).await;
 
         // Message #1: bob is unreachable (zero OTKs) → Err, latch set, and
         // bob's device enters matrix-sdk's claim-backoff (first failure =
         // 15s) on alice's side.
-        let first_result = send_text_message_checked(
+        let first_result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm recovery probe #1"}),
         None,
@@ -663,7 +668,7 @@ mod e2ee_no_olm_withheld {
         // bob — ordinary success, no flag. The latch is still `true` (it
         // never resets), which proves the Ok comes from the session
         // discriminator, not from the latch clearing.
-        let second_result = send_text_message_checked(
+        let second_result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm recovery probe #2 (bob recovered)"}),
         None,
@@ -707,6 +712,7 @@ mod e2ee_no_olm_withheld {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn real_recipient_with_claimable_keys_does_not_block_the_checked_send() {
+        let st = AccountState::shared();
         let suffix = unique_suffix();
         let alice_user = format!("bc_noolm_alice2_{suffix}");
         let carol_user = format!("bc_noolm_carol_{suffix}");
@@ -733,7 +739,7 @@ mod e2ee_no_olm_withheld {
 
         let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
 
-        ensure_recipient_devices_fresh(&alice_room).await;
+        ensure_recipient_devices_fresh(&st, &alice_room).await;
         let carol_devices = alice.encryption().get_user_devices(&carol_id).await.map(|d| d.devices().count()).unwrap_or(0);
         eprintln!("[no-olm] carol's known device count: {carol_devices}");
         assert!(carol_devices > 0, "carol's client DID sync, so she must have at least one known device — if this is zero the test setup is wrong");
@@ -741,7 +747,7 @@ mod e2ee_no_olm_withheld {
         let check = check_recipient_devices(&alice_room).await;
         assert_eq!(check, RecipientDeviceCheck::HasRecipients);
 
-        let result = send_text_message_checked(
+        let result = send_text_message_checked( &st,
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "real recipient no-olm probe"}),
         None,

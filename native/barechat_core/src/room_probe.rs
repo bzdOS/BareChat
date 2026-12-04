@@ -23,10 +23,8 @@ pub(crate) struct RoomProbe {
     pub(crate) encrypted: Option<bool>,
 }
 
-pub(crate) static ROOM_PROBES: std::sync::LazyLock<Mutex<HashMap<String, RoomProbe>>> =
-    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
-pub(crate) static ROOM_PROBES_IN_FLIGHT: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
-    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+// The probe cache and the in-flight set are per account (REQ-AUTH-034): see
+// `AccountState`. Only the concurrency cap below is process-wide.
 pub(crate) static ROOM_PROBE_PERMITS: tokio::sync::Semaphore =
     tokio::sync::Semaphore::const_new(ROOM_PROBE_CONCURRENCY);
 
@@ -90,21 +88,30 @@ impl StartupProgress {
     }
 }
 
-pub(crate) static STARTUP_PROGRESS: Mutex<StartupProgress> = Mutex::new(StartupProgress {
-    login_started: false, first_sync_done: false, rooms_total: 0, rooms_done: 0,
-    sync: StartupSyncState::Idle, sync_error: String::new(),
-});
-
-pub(crate) fn startup_progress_update(f: impl FnOnce(&mut StartupProgress)) {
-    f(&mut STARTUP_PROGRESS.lock().unwrap_or_else(|p| p.into_inner()));
+// START_STARTUP_PROGRESS_UPDATE
+/// purpose: Apply [f] to THIS account's startup/sync progress (REQ-AUTH-034).
+/// input: the account's state and the mutation.
+/// output: none.
+/// sideEffects: locks the account's progress mutex briefly; touches no other account.
+pub(crate) fn startup_progress_update(state: &AccountState, f: impl FnOnce(&mut StartupProgress)) {
+    f(&mut state.startup_progress.lock().unwrap_or_else(|p| p.into_inner()));
 }
+// END_STARTUP_PROGRESS_UPDATE
 
-/// purpose: Startup and sync state as JSON {stage, rooms_done, rooms_total,
-/// sync_state (idle|syncing|error|session_ended), sync_error}.
+// START_BARECHAT_STARTUP_PROGRESS
+/// purpose: Startup and sync state of the handle's own account as JSON {stage,
+/// rooms_done, rooms_total, sync_state (idle|syncing|error|session_ended),
+/// sync_error}. A null handle gives the default progress.
+/// input: the client handle (may be null).
+/// output: JSON C string.
+/// sideEffects: none.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_startup_progress(_handle: *mut BareChatClient) -> *mut c_char {
-    to_c_string(&STARTUP_PROGRESS.lock().unwrap_or_else(|p| p.into_inner()).to_json())
+pub extern "C" fn barechat_startup_progress(handle: *mut BareChatClient) -> *mut c_char {
+    if handle.is_null() { return to_c_string(&StartupProgress::default().to_json()); }
+    let bc = unsafe { &*handle };
+    to_c_string(&bc.account.startup_progress.lock().unwrap_or_else(|p| p.into_inner()).to_json())
 }
+// END_BARECHAT_STARTUP_PROGRESS
 
 #[cfg(test)]
 mod startup_progress_tests {
@@ -158,19 +165,28 @@ pub(crate) fn room_probe_key(room: &Room) -> String {
     format!("{}|{}", room.own_user_id(), room.room_id())
 }
 
-/// purpose: The cached probe result of a room, if one has finished.
-pub(crate) fn room_probe_cached(room: &Room) -> Option<RoomProbe> {
-    ROOM_PROBES.lock().unwrap_or_else(|p| p.into_inner()).get(&room_probe_key(room)).copied()
+// START_ROOM_PROBE_CACHED
+/// purpose: The cached probe result of a room in THIS account's cache, if one has finished.
+/// input: the account state and the room.
+/// output: the probe, or None.
+/// sideEffects: none.
+pub(crate) fn room_probe_cached(state: &AccountState, room: &Room) -> Option<RoomProbe> {
+    state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).get(&room_probe_key(room)).copied()
 }
+// END_ROOM_PROBE_CACHED
 
-/// purpose: Start (once per room) the background probe that fills the cache.
-/// Returns immediately; never awaits the network.
-pub(crate) fn schedule_room_probe(client: &Client, room: &Room) {
+// START_SCHEDULE_ROOM_PROBE
+/// purpose: Start (once per room per account) the background probe that fills
+/// that account's cache. Returns immediately; never awaits the network.
+/// input: the account's shared state (cloned into the task), the client, the room.
+/// output: none.
+/// sideEffects: spawns a tokio task; updates this account's probe cache and progress.
+pub(crate) fn schedule_room_probe(state: &Arc<AccountState>, client: &Client, room: &Room) {
     let key = room_probe_key(room);
-    if ROOM_PROBES.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&key) { return; }
-    if !ROOM_PROBES_IN_FLIGHT.lock().unwrap_or_else(|p| p.into_inner()).insert(key.clone()) { return; }
-    startup_progress_update(|p| p.probe_scheduled());
-    let (client, room) = (client.clone(), room.clone());
+    if state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&key) { return; }
+    if !state.room_probes_in_flight.lock().unwrap_or_else(|p| p.into_inner()).insert(key.clone()) { return; }
+    startup_progress_update(state, |p| p.probe_scheduled());
+    let (client, room, state) = (client.clone(), room.clone(), state.clone());
     tokio::spawn(async move {
         let _permit = ROOM_PROBE_PERMITS.acquire().await;
         let space_marker = fetch_type_marker(&client, &room, SPACE_ROOM_MARKER_TYPE).await;
@@ -178,32 +194,33 @@ pub(crate) fn schedule_room_probe(client: &Client, room: &Room) {
             Some(f) => Some(f),
             None => latest_encryption_flag(room.latest_encryption_state().await),
         };
-        ROOM_PROBES.lock().unwrap_or_else(|p| p.into_inner())
+        state.room_probes.lock().unwrap_or_else(|p| p.into_inner())
             .insert(key.clone(), RoomProbe { space_marker, encrypted });
-        ROOM_PROBES_IN_FLIGHT.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
-        startup_progress_update(|p| p.probe_finished());
+        state.room_probes_in_flight.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
+        startup_progress_update(&state, |p| p.probe_finished());
     });
 }
+// END_SCHEDULE_ROOM_PROBE
 
 /// purpose: Whether the room is a space, without waiting for the network:
 /// the synced state first, then the cached probe, else the local room type
 /// while a background probe is scheduled.
-pub(crate) fn room_is_space_nonblocking(client: &Client, room: &Room) -> bool {
+pub(crate) fn room_is_space_nonblocking(state: &Arc<AccountState>, client: &Client, room: &Room) -> bool {
     if room.room_type().as_ref().map(|t| t.as_str()) == Some("m.space") { return true; }
-    match room_probe_cached(room) {
+    match room_probe_cached(state, room) {
         Some(p) => p.space_marker,
-        None => { schedule_room_probe(client, room); false }
+        None => { schedule_room_probe(state, client, room); false }
     }
 }
 
 /// purpose: The `is_encrypted` value for a room without waiting for the
 /// network: the synced state when known, else the cached probe answer; while
 /// neither exists a background probe is scheduled and the field stays absent.
-pub(crate) fn room_encrypted_nonblocking(client: &Client, room: &Room) -> Option<bool> {
+pub(crate) fn room_encrypted_nonblocking(state: &Arc<AccountState>, client: &Client, room: &Room) -> Option<bool> {
     if let Some(f) = encryption_state_flag(room.encryption_state()) { return Some(f); }
-    match room_probe_cached(room) {
+    match room_probe_cached(state, room) {
         Some(p) => p.encrypted,
-        None => { schedule_room_probe(client, room); None }
+        None => { schedule_room_probe(state, client, room); None }
     }
 }
 
@@ -211,25 +228,35 @@ pub(crate) fn room_encrypted_nonblocking(client: &Client, room: &Room) -> Option
 /// invite, create), in ms since the epoch, by room id. Only a stand-in for
 /// the own `m.room.member` event's server timestamp while the store has no
 /// such event yet (the join sync has not delivered it).
-pub(crate) static ROOM_ENTERED_AT: std::sync::LazyLock<Mutex<HashMap<String, u64>>> =
-    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
-
+/// Kept per account in `AccountState::room_entered_at` (REQ-AUTH-034).
+// START_NOTE_ROOM_ENTERED
 /// purpose: Remember that this session just entered [room_id] (successful
-///   join_room / accepted invite / create_room), at the local clock.
-pub(crate) fn note_room_entered(room_id: &str) {
+///   join_room / accepted invite / create_room), at the local clock, in THIS
+///   account's state.
+/// input: the account state, the room id.
+/// output: none.
+/// sideEffects: writes the account's room_entered_at map.
+pub(crate) fn note_room_entered(state: &AccountState, room_id: &str) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     if now == 0 { return; }
-    if let Ok(mut m) = ROOM_ENTERED_AT.lock() {
+    if let Ok(mut m) = state.room_entered_at.lock() {
         m.insert(room_id.to_string(), now);
     }
 }
+// END_NOTE_ROOM_ENTERED
 
-pub(crate) fn room_entered_at(room_id: &str) -> Option<u64> {
-    ROOM_ENTERED_AT.lock().ok().and_then(|m| m.get(room_id).copied())
+// START_ROOM_ENTERED_AT
+/// purpose: When THIS account entered [room_id], if remembered.
+/// input: the account state, the room id.
+/// output: ms since epoch, or None.
+/// sideEffects: none.
+pub(crate) fn room_entered_at(state: &AccountState, room_id: &str) -> Option<u64> {
+    state.room_entered_at.lock().ok().and_then(|m| m.get(room_id).copied())
 }
+// END_ROOM_ENTERED_AT
 
 /// purpose: The `joined_at` to report: the server timestamp of the own
 ///   membership event when the store has it, else the remembered moment this
@@ -240,7 +267,7 @@ pub(crate) fn pick_joined_at(member_ts: Option<u64>, remembered: Option<u64>) ->
 
 /// `room_to_json` plus the (async) `space_children` list for space rooms —
 /// populates the previously-dead `BCRoom.spaceChildren` Dart field.
-pub(crate) async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
+pub(crate) async fn room_to_json_async(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
     let mut json = room_to_json(room);
     // REQ-ROOM-044: overwrites `room_to_json`'s own `room.is_space()`-based
     // default (see that fn's comment on this field) with the presence-based
@@ -249,7 +276,7 @@ pub(crate) async fn room_to_json_async(client: &Client, room: &Room) -> serde_js
     // here and reused for the `space_children` gate right below, rather than
     // letting `space_children_ids` re-check it, to avoid a second redundant
     // per-room state-store read.
-    let is_space = room_is_space_nonblocking(client, room);
+    let is_space = room_is_space_nonblocking(state, client, room);
     json["is_space"] = serde_json::json!(is_space);
     if is_space {
         json["space_children"] = serde_json::json!(space_children_ids(client, room).await);
@@ -278,14 +305,14 @@ pub(crate) async fn room_to_json_async(client: &Client, room: &Room) -> serde_js
         Ok(None) => { tracing::info!("BCSORT joined_at {} member_none", rid_sfx); None }
         Err(_) => { tracing::info!("BCSORT joined_at {} member_err", rid_sfx); None }
     };
-    if let Some(t) = pick_joined_at(member_ts, room_entered_at(&rid_str)) {
+    if let Some(t) = pick_joined_at(member_ts, room_entered_at(state, &rid_str)) {
         json["joined_at"] = serde_json::json!(t);
     }
     // Whether the room is end-to-end encrypted, from the room's LOCAL state
     // (no network). A room whose encryption state has not been synced yet
     // reports no field at all rather than `false`: a made-up `false` would
     // make the UI claim the room is unprotected.
-    if let Some(encrypted) = room_encrypted_nonblocking(client, room) {
+    if let Some(encrypted) = room_encrypted_nonblocking(state, client, room) {
         json["is_encrypted"] = serde_json::json!(encrypted);
     }
     json
@@ -507,10 +534,11 @@ mod room_json_encryption_tests {
 
     #[test]
     fn note_room_entered_is_remembered_per_room() {
-        assert_eq!(room_entered_at("!enteredunseen:example.org"), None);
-        note_room_entered("!enteredseen:example.org");
-        assert!(room_entered_at("!enteredseen:example.org").unwrap() > 1_600_000_000_000);
-        assert_eq!(room_entered_at("!enteredother:example.org"), None);
+        let st = crate::AccountState::shared();
+        assert_eq!(room_entered_at(&st, "!enteredunseen:example.org"), None);
+        note_room_entered(&st, "!enteredseen:example.org");
+        assert!(room_entered_at(&st, "!enteredseen:example.org").unwrap() > 1_600_000_000_000);
+        assert_eq!(room_entered_at(&st, "!enteredother:example.org"), None);
     }
 
     // The sync tick's own flag must not turn an unknown state, or a failed
@@ -558,8 +586,8 @@ mod room_json_encryption_tests {
         .expect("sync_once");
         let enc = client.get_room(matrix_sdk::ruma::room_id!("!enc:localhost")).expect("enc room");
         let plain = client.get_room(matrix_sdk::ruma::room_id!("!plain:localhost")).expect("plain room");
-        let enc_json = room_to_json_async(&client, &enc).await;
-        let plain_json = room_to_json_async(&client, &plain).await;
+        let enc_json = room_to_json_async(&crate::AccountState::shared(), &client, &enc).await;
+        let plain_json = room_to_json_async(&crate::AccountState::shared(), &client, &plain).await;
         server.abort();
         assert_eq!(enc_json["is_encrypted"], serde_json::json!(true), "{enc_json}");
         // matrix-sdk reports Unknown for a room without an encryption event
@@ -683,13 +711,14 @@ mod room_probe_tests {
         let stats = Arc::new(Stats { latency_ms: 60, ..Default::default() });
         let (client, server) = synced_client("a", 200, stats.clone()).await;
         let rooms = client.joined_rooms();
+        let st = crate::AccountState::shared();
         assert_eq!(rooms.len(), 200);
         // (a) rendering all 200 rooms makes no request before it returns,
         // and the 100 rooms whose sync carried the encryption event never
         // ask for it.
         let t0 = std::time::Instant::now();
         let mut jsons = Vec::new();
-        for r in &rooms { jsons.push(room_to_json_async(&client, r).await); }
+        for r in &rooms { jsons.push(room_to_json_async(&st, &client, r).await); }
         assert!(t0.elapsed() < std::time::Duration::from_secs(2), "render blocked: {:?}", t0.elapsed());
         let encrypted = jsons.iter().filter(|j| j["is_encrypted"] == serde_json::json!(true)).count();
         assert_eq!(encrypted, 100);
@@ -717,7 +746,7 @@ mod room_probe_tests {
         // (c) a second pass (a restart of the list) makes no new request,
         // and the cached 404 now reads as absent.
         let before = (stats.enc_gets.load(Ordering::SeqCst), stats.marker_gets.load(Ordering::SeqCst));
-        for r in &rooms { let _ = room_to_json_async(&client, r).await; }
+        for r in &rooms { let _ = room_to_json_async(&st, &client, r).await; }
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         let after = (stats.enc_gets.load(Ordering::SeqCst), stats.marker_gets.load(Ordering::SeqCst));
         assert_eq!(before, after, "cached 404 was asked again");
@@ -734,9 +763,10 @@ mod room_probe_tests {
         let stats = Arc::new(Stats { latency_ms: 100, ..Default::default() });
         let (client, server) = synced_client("w", 50, stats.clone()).await;
         let rooms = client.joined_rooms();
+        let st = crate::AccountState::shared();
         assert_eq!(rooms.len(), 50);
         let t0 = std::time::Instant::now();
-        for r in &rooms { let _ = room_to_json_async(&client, r).await; }
+        for r in &rooms { let _ = room_to_json_async(&st, &client, r).await; }
         let deadline = t0 + std::time::Duration::from_secs(60);
         while (stats.marker_gets.load(Ordering::SeqCst) < 50
             || stats.enc_gets.load(Ordering::SeqCst) < 25

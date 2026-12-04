@@ -192,10 +192,11 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     // Производственный путь ядра: подтянуть девайсы получателей до шифрования,
     // иначе второй участник не получит room key (тот же вызов, что
     // send_text_message_checked делает перед постановкой в очередь).
-    barechat_core::ensure_recipient_devices_fresh(&room).await;
+    let acct = barechat_core::AccountState::shared();
+    barechat_core::ensure_recipient_devices_fresh(&acct, &room).await;
     let content = RoomMessageEventContent::text_plain(body);
     let val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
-    let result = barechat_core::send_text_message_checked_with_outbox(db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
+    let result = barechat_core::send_text_message_checked_with_outbox(&acct, db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
     match result {
         barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send", "event_id": event_id})),
         barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send", "queued": true, "local_id": txn_id})),
@@ -211,11 +212,12 @@ async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str
     barechat_core::refill_own_one_time_keys(&client).await;
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
-    barechat_core::ensure_recipient_devices_fresh(&room).await;
+    let acct = barechat_core::AccountState::shared();
+    barechat_core::ensure_recipient_devices_fresh(&acct, &room).await;
     let content = RoomMessageEventContent::text_plain(body);
     let mut val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
     val["m.relates_to"] = serde_json::json!({"m.in_reply_to": {"event_id": reply_to}});
-    let result = barechat_core::send_text_message_checked_with_outbox(db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
+    let result = barechat_core::send_text_message_checked_with_outbox(&acct, db_path().as_deref().map(|p| p.to_str().unwrap()), store_key().as_ref(), &room, val).await.map_err(|e| e.to_string())?;
     match result {
         barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send-reply", "event_id": event_id})),
         barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send-reply", "queued": true, "local_id": txn_id})),
@@ -232,7 +234,8 @@ async fn cmd_react(hs: &str, user: &str, pass: &str, device_id: Option<&str>, ro
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
     let eid = ruma::EventId::parse(event_id).map_err(|e| e.to_string())?;
-    let id = barechat_core::send_reaction_to_room(&room, eid, key.to_owned()).await?;
+    let acct = barechat_core::AccountState::shared();
+    let id = barechat_core::send_reaction_to_room(&acct, &room, eid, key.to_owned()).await?;
     out(&serde_json::json!({"ok": true, "op": "react", "event_id": id.to_string()}));
     Ok(())
 }
@@ -852,10 +855,11 @@ async fn probe_roundtrip(hs: &str, user: &str, pass: &str, room_id: &str, body: 
     let mut token = b.sync_once(SyncSettings::default().timeout(Duration::from_secs(0))).await.map_err(|e| e.to_string())?.next_batch;
     a.sync_once(SyncSettings::default().timeout(Duration::from_secs(0))).await.map_err(|e| e.to_string())?;
     let room = a.get_room(&rid).ok_or_else(|| "room not found locally".to_string())?;
-    barechat_core::ensure_recipient_devices_fresh(&room).await;
+    let acct = barechat_core::AccountState::shared();
+    barechat_core::ensure_recipient_devices_fresh(&acct, &room).await;
     let t = std::time::Instant::now();
     let val = serde_json::to_value(RoomMessageEventContent::text_plain(body)).unwrap_or(serde_json::json!({}));
-    let eid = match barechat_core::send_text_message_checked_with_outbox(None, None, &room, val).await.map_err(|e| e.to_string())? {
+    let eid = match barechat_core::send_text_message_checked_with_outbox(&acct, None, None, &room, val).await.map_err(|e| e.to_string())? {
         barechat_core::SendOutcome::Sent(e) => e.to_string(),
         barechat_core::SendOutcome::Queued(_) => return Err("send was queued, not sent".to_string()),
     };

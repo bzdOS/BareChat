@@ -491,7 +491,7 @@ pub extern "C" fn barechat_send_message(
     // which is how a caller re-discovers a queued message after reopening
     // the room or restarting the app, since it's no longer relying on this
     // call's return value alone).
-    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked_with_outbox(bc.db_path.as_deref(), bc.store_key.as_ref(), &room, val));
+    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked_with_outbox(&bc.account, bc.db_path.as_deref(), bc.store_key.as_ref(), &room, val));
 
 
     match result {
@@ -552,8 +552,9 @@ pub extern "C" fn barechat_send_message_start(
     };
     let db_path = bc.db_path.clone();
     let store_key = bc.store_key;
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        match send_text_message_checked_with_outbox(db_path.as_deref(), store_key.as_ref(), &room, val).await? {
+        match send_text_message_checked_with_outbox(&account, db_path.as_deref(), store_key.as_ref(), &room, val).await? {
             SendOutcome::Sent(event_id) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
             SendOutcome::Queued(txn_id) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
         }
@@ -578,7 +579,7 @@ pub extern "C" fn barechat_send_message_start(
 /// this reports the failure after the fact rather than blocking the send —
 /// same as any other real send failure this function already reports this
 /// way (a `SendError` from the queue below), not a new failure shape.
-pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>) -> Result<SendOutcome, String> {
+pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>) -> Result<SendOutcome, String> {
     // REQ-E2EE-016: make sure every recipient's device list is known
     // BEFORE the request is queued. Tracking a user is persistent, so
     // the queue still has the devices when it actually encrypts and
@@ -591,7 +592,7 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_
     // `RecipientDeviceCheck`'s own doc comment.
     // The guard refreshes stale members first and, on a zero count after a
     // failed or skipped refresh, retries once with a longer budget.
-    if guard_recipient_devices(room).await == RecipientDeviceCheck::ZeroRecipients {
+    if guard_recipient_devices(state, room).await == RecipientDeviceCheck::ZeroRecipients {
         return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
     }
 
@@ -697,6 +698,7 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_
 /// the outbox body is stored encrypted when one is in play, plaintext
 /// otherwise (see [outbox_insert_with_key]).
 pub async fn send_text_message_checked_with_outbox(
+    state: &AccountState,
     db_path: Option<&str>,
     key: Option<&[u8; 32]>,
     room: &Room,
@@ -707,7 +709,7 @@ pub async fn send_text_message_checked_with_outbox(
     if let Some(db) = db_path {
         let _ = outbox_insert_with_key(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key);
     }
-    let res = send_text_message_checked(room, val, Some(txn_owned)).await;
+    let res = send_text_message_checked(state, room, val, Some(txn_owned)).await;
     if let Ok(SendOutcome::Sent(_)) = &res {
         if let Some(db) = db_path {
             let _ = outbox_delete(db, &txn_str);

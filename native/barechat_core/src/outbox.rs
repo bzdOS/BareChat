@@ -230,7 +230,7 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
                         }
                     }
                     let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
-                    let res = send_text_message_checked(&room, val, Some(owned)).await;
+                    let res = send_text_message_checked(&bc.account, &room, val, Some(owned)).await;
                     if matches!(res, Ok(SendOutcome::Sent(_))) {
                         let _ = outbox_delete(&db, &txn_id);
                     }

@@ -266,6 +266,7 @@ mod join_via_tests {
     // joined over federation only when the request carries `server_name`.
     #[tokio::test]
     async fn join_request_carries_every_via_as_server_name() {
+        let st = AccountState::shared();
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs = format!("http://{}", listener.local_addr().unwrap());
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -274,7 +275,7 @@ mod join_via_tests {
         let via = vec!["far.example".to_string(), "other.example:8448".to_string(), "not a server".to_string()];
         let out = tokio::time::timeout(
             std::time::Duration::from_secs(30),
-            join_with_via(&client, "!child:far.example", &via),
+            join_with_via(&st, &client, "!child:far.example", &via),
         ).await.unwrap_or_else(|_| panic!("join hung; requests seen: {:?}", seen.lock().unwrap()));
         server.abort();
         assert!(out.is_ok(), "join failed: {:?}", out.err());
@@ -288,6 +289,7 @@ mod join_via_tests {
 
     #[tokio::test]
     async fn join_without_via_sends_no_server_name() {
+        let st = AccountState::shared();
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs = format!("http://{}", listener.local_addr().unwrap());
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -295,7 +297,7 @@ mod join_via_tests {
         let client = logged_in_client(&hs).await;
         let out = tokio::time::timeout(
             std::time::Duration::from_secs(30),
-            join_with_via(&client, "!child:far.example", &[]),
+            join_with_via(&st, &client, "!child:far.example", &[]),
         ).await.expect("join must not hang");
         server.abort();
         assert!(out.is_ok(), "join failed: {:?}", out.err());

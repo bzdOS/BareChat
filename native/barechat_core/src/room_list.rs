@@ -71,7 +71,7 @@ pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_ch
             let rooms: Vec<serde_json::Value> = bc.rt.block_on(async {
                 // Bounded parallelism, list order kept: a space asks the server
                 // for its children, which must not queue behind every other room.
-                let mut out = map_bounded(&joined, ROOM_LIST_CONCURRENCY, |r| room_to_json_async(client, r)).await;
+                let mut out = map_bounded(&joined, ROOM_LIST_CONCURRENCY, |r| room_to_json_async(&bc.account, client, r)).await;
                 for (j, r) in out.iter_mut().zip(&joined) {
                     seed_unread(&bc.unread, r.room_id().as_str(), j);
                 }
@@ -104,8 +104,8 @@ pub(crate) fn room_state_str(state: matrix_sdk::RoomState) -> &'static str {
 /// purpose: One room's JSON as `barechat_get_room` returns it, including the
 /// room's own membership. Reaches the network: `room_to_json_async` asks the
 /// server for the space marker state event (and the space children of a space).
-pub(crate) async fn single_room_json(client: &Client, room: &Room) -> serde_json::Value {
-    let mut json = room_to_json_async(client, room).await;
+pub(crate) async fn single_room_json(state: &Arc<AccountState>, client: &Client, room: &Room) -> serde_json::Value {
+    let mut json = room_to_json_async(state, client, room).await;
         // FC (found live against a real homeserver while fixing
         // T0.3/multi_account_sync_test.dart): this previously
         // hardcoded `"join"` unconditionally, so any caller
@@ -130,7 +130,7 @@ pub extern "C" fn barechat_get_room(
         Some(client) => {
             if let Ok(rid) = RoomId::parse(rid) {
                 if let Some(room) = client.get_room(&rid) {
-                    let json = bc.rt.block_on(single_room_json(client, &room));
+                    let json = bc.rt.block_on(single_room_json(&bc.account, client, &room));
                     return to_c_string(&json.to_string());
                 }
             }
@@ -158,8 +158,9 @@ pub extern "C" fn barechat_get_room_start(
         RoomId::parse(&rid).ok().and_then(|r| c.get_room(&r)).map(|room| (c, room))
     });
     let Some((client, room)) = found else { return -1 };
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, single_room_json(&client, &room)).await {
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, single_room_json(&account, &client, &room)).await {
             Ok(json) => Ok(json.to_string()),
             Err(_) => Err("room lookup timed out".to_owned()),
         }

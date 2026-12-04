@@ -122,6 +122,7 @@ pub extern "C" fn barechat_init(
         decode_store_key(unsafe { cstr(store_key) })
     };
     let verification: Arc<Mutex<VerificationState>> = Arc::new(Mutex::new(VerificationState::default()));
+    let account = AccountState::shared();
     let client = if !db_path.is_null() {
         let path = unsafe { cstr(db_path) }.to_owned();
         if !path.is_empty() {
@@ -200,7 +201,7 @@ pub extern "C" fn barechat_init(
                 // `respawn_tasks_for_rooms_with_unsent_requests`), which is
                 // the actual fix for REQ-CHAT-065's "lost on relaunch" half.
                 client.send_queue().set_enabled(true).await;
-                register_media_redaction_handler(&client, Some(path.as_str()), store_key);
+                register_media_redaction_handler(&client, Some(path.as_str()), store_key, account.clone());
                 // REQ-E2EE-001: catch incoming SAS verification requests from
                 // other devices — see register_verification_handler.
                 register_verification_handler(&client, verification);
@@ -235,6 +236,7 @@ pub extern "C" fn barechat_init(
         unread: Default::default(),
         verification,
         destroyed: AtomicBool::new(false),
+        account: account.clone(),
     }));
     // REQ-AUTH-013: if a session was just restored above (and it carries a
     // refresh token), start persisting whatever it rotates to from here on

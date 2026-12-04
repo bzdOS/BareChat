@@ -46,10 +46,11 @@ pub extern "C" fn barechat_send_call_event(
         Ok(_) => return err_json("content must be a JSON object"),
         Err(e) => return err_json(&format!("invalid JSON content: {}", e)),
     };
+    let account = bc.account.clone();
     let result = bc.rt.block_on(async {
         // REQ-E2EE-016/REQ-E2EE-018: same zero-recipient-device race as
         // ordinary messages applies to encrypted call signaling.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         room.send_raw(&et, content).await.map_err(|e| e.to_string())
     });
     match result {
@@ -62,18 +63,19 @@ pub extern "C" fn barechat_send_call_event(
 /// purpose: Send one reaction annotation into a room through the same path
 ///   both reaction FFI entry points use, so an encrypted room gets an
 ///   encrypted reaction and the two-process probes exercise the product path.
-/// input: room: &Room - the target room; event_id: OwnedEventId - the event
+/// input: state: &AccountState - the sending account's state (key-query throttle); room: &Room - the target room; event_id: OwnedEventId - the event
 ///   being annotated; key: String - the reaction key (an emoji).
 /// output: Result<OwnedEventId, String> - the reaction event's id.
 /// sideEffects: may refresh the room members' device lists, then sends one event.
 // END_ROOM_REACTION_SENDER
 pub async fn send_reaction_to_room(
+    state: &AccountState,
     room: &Room,
     event_id: ruma::OwnedEventId,
     key: String,
 ) -> Result<ruma::OwnedEventId, String> {
     // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-    ensure_recipient_devices_fresh(room).await;
+    ensure_recipient_devices_fresh(state, room).await;
     let annotation = Annotation::new(event_id, key);
     room.send(ReactionEventContent::new(annotation))
         .await
@@ -96,7 +98,7 @@ pub extern "C" fn barechat_send_reaction(
     let room = match room_or_int(bc, rid) { Ok(r) => r, Err(e) => return e };
     let event_id = match EventId::parse(eid) { Ok(id) => id, Err(_) => return -1 };
 
-    let res = bc.rt.block_on(send_reaction_to_room(&room, event_id, react));
+    let res = bc.rt.block_on(send_reaction_to_room(&bc.account, &room, event_id, react));
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
 }
 
@@ -124,8 +126,9 @@ pub extern "C" fn barechat_send_reaction_start(
     let event_id = match EventId::parse(eid) {
         Ok(id) => id, Err(_) => return start_failed_job(bc, &op_name, failed),
     };
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        match send_reaction_to_room(&room, event_id, react).await {
+        match send_reaction_to_room(&account, &room, event_id, react).await {
             Ok(_) => Ok("{\"ok\":true}".to_string()),
             // Keep the generic kind, append the SDK error text (same "<what>: {e}" shape as
             // other job errors) so the Dart side shows why the send was refused.
@@ -545,12 +548,13 @@ pub extern "C" fn barechat_send_edit(
         Ok(c) => c, Err(e) => return err_json(&e),
     };
 
+    let account = bc.account.clone();
     let result = bc.rt.block_on(async {
         let replacement = Replacement::new(event_id.to_owned(), content.clone());
         let event = content.with_relation(Some(Relation::Replacement(replacement)));
         let event = match mentions { Some(m) => event.add_mentions(m), None => event };
         // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         room.send(event).await
     });
 
@@ -580,6 +584,7 @@ pub extern "C" fn barechat_send_reply(
     // on the legacy display-name-in-body server push rule.
     let mentions = mentions_from_json(mentions_json);
 
+    let account = bc.account.clone();
     let result = bc.rt.block_on(async {
         let event_id = match EventId::parse(reply_id) { Ok(id) => id, Err(_) => return Err("invalid event id".to_string()) };
         let reply = Reply::new(InReplyTo::new(event_id.to_owned()));
@@ -587,7 +592,7 @@ pub extern "C" fn barechat_send_reply(
             .with_relation(Some(Relation::Reply(reply)));
         let content = match mentions { Some(m) => content.add_mentions(m), None => content };
         // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         room.send(content).await.map_err(|e| e.to_string())
     });
 
@@ -628,12 +633,13 @@ pub extern "C" fn barechat_send_edit_start(
     let content = match build_edit_content(&text, mt, orig_json) {
         Ok(c) => c, Err(e) => return start_failed_job(bc, &op_name, e),
     };
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
         let replacement = Replacement::new(event_id.to_owned(), content.clone());
         let event = content.with_relation(Some(Relation::Replacement(replacement)));
         let event = match mentions { Some(m) => event.add_mentions(m), None => event };
         // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         match room.send(event).await {
             Ok(inner) => Ok(serde_json::json!({"event_id": inner.response.event_id.to_string()}).to_string()),
             Err(_) => Err("edit failed".to_string()),
@@ -663,13 +669,14 @@ pub extern "C" fn barechat_send_reply_start(
     let event_id = match EventId::parse(reply_id) {
         Ok(id) => id, Err(_) => return start_failed_job(bc, &op_name, "invalid event id".to_string()),
     };
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
         let reply = Reply::new(InReplyTo::new(event_id.to_owned()));
         let content = md_content(&body, "m.text")
             .with_relation(Some(Relation::Reply(reply)));
         let content = match mentions { Some(m) => content.add_mentions(m), None => content };
         // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         match room.send(content).await {
             Ok(inner) => Ok(serde_json::json!({"event_id": inner.response.event_id.to_string()}).to_string()),
             Err(_) => Err("reply failed".to_string()),

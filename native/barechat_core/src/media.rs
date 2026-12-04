@@ -643,10 +643,14 @@ pub(crate) fn media_store_for(db_path: Option<&str>, store_key: Option<[u8; 32]>
 
 /// Every timeline event of every sync (including the first one after the app
 /// was closed) is checked for redactions of indexed media.
-pub(crate) fn register_media_redaction_handler(client: &Client, db_path: Option<&str>, store_key: Option<[u8; 32]>) {
-    client.add_event_handler(|ev: matrix_sdk::ruma::events::room::member::SyncRoomMemberEvent| async move {
-        // A member event for a user: re-query their devices on the next send.
-        mark_recipient_stale(ev.state_key().as_str());
+pub(crate) fn register_media_redaction_handler(client: &Client, db_path: Option<&str>, store_key: Option<[u8; 32]>, state: Arc<AccountState>) {
+    client.add_event_handler(move |ev: matrix_sdk::ruma::events::room::member::SyncRoomMemberEvent| {
+        let state = state.clone();
+        async move {
+            // A member event for a user: re-query their devices on the next send
+            // (this account's throttle only, REQ-E2EE-029).
+            mark_recipient_stale(&state, ev.state_key().as_str());
+        }
     });
     let db = db_path.map(str::to_owned);
     client.add_event_handler(move |raw: matrix_sdk::ruma::serde::Raw<matrix_sdk::ruma::events::AnySyncTimelineEvent>| {

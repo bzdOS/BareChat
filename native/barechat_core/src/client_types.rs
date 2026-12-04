@@ -83,7 +83,43 @@ pub struct BareChatClient {
     // teardown; a second call swaps true→true, sees it was already set, and
     // returns immediately — the Box is dropped exactly once.
     pub destroyed: AtomicBool,
+    /// REQ-AUTH-034 / REQ-E2EE-029: everything the core keeps per signed-in
+    /// account that used to live in process-wide statics. Shared (Arc) with
+    /// the background tasks this handle spawns.
+    pub(crate) account: Arc<AccountState>,
 }
+
+// START_ACCOUNT_STATE
+/// purpose: Per-account state of one [`BareChatClient`]: startup/sync progress,
+///   the room probe cache, the moments this session entered rooms and the
+///   last /keys/query per room member. One value per handle, so what one
+///   signed-in account does never reaches another (REQ-AUTH-034: a session
+///   end of a background account must not log the active one out;
+///   REQ-E2EE-029: one account's key query must not throttle another's).
+/// input: none (`Default` is empty; `AccountState::shared()` wraps it in an Arc).
+/// output: an `Arc<AccountState>` held by the handle and cloned into every
+///   background task that outlives the FFI call.
+/// sideEffects: none; each field is its own Mutex, locked briefly and never
+///   across an await.
+#[derive(Default)]
+pub struct AccountState {
+    /// REQ-AUTH-034: login/first-sync/probe/sync-state progress of this account.
+    pub(crate) startup_progress: Mutex<StartupProgress>,
+    /// REQ-AUTH-034: finished per-room probes of this account, by room key.
+    pub(crate) room_probes: Mutex<HashMap<String, RoomProbe>>,
+    /// REQ-AUTH-034: room keys with a probe in flight for this account.
+    pub(crate) room_probes_in_flight: Mutex<std::collections::HashSet<String>>,
+    /// REQ-AUTH-034: ms since epoch at which this session entered a room, by room id.
+    pub(crate) room_entered_at: Mutex<HashMap<String, u64>>,
+    /// REQ-E2EE-029: last live /keys/query per member user id, this account only.
+    pub(crate) recipient_last_query: Mutex<HashMap<String, std::time::Instant>>,
+}
+
+impl AccountState {
+    /// purpose: A fresh, empty state in an Arc.
+    pub fn shared() -> Arc<AccountState> { Arc::new(AccountState::default()) }
+}
+// END_ACCOUNT_STATE
 
 /// Shared state for an in-flight login/register. Dart applies the ready
 /// Client to the handle by calling barechat_auth_poll — the network call runs

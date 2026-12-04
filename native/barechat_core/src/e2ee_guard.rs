@@ -28,9 +28,9 @@ pub const RECIPIENT_REFRESH_BUDGET: Duration = Duration::from_secs(5);
 
 pub const RECIPIENT_QUERY_TTL: Duration = Duration::from_secs(60);
 
-/// Last live /keys/query per member (process-wide), used with
-/// `recipient_query_due`. Absent = never queried in this process.
-pub(crate) static RECIPIENT_LAST_QUERY: Mutex<Option<HashMap<String, std::time::Instant>>> = Mutex::new(None);
+// REQ-E2EE-029: the last live /keys/query per member is kept per account in
+// `AccountState::recipient_last_query` (used with `recipient_query_due`),
+// not process-wide: another account's query must not throttle this one's.
 
 /// Pure freshness decision: query when never queried or the last query is at
 /// least `ttl` old. `now` is injected so tests do not sleep.
@@ -45,15 +45,18 @@ pub fn recipient_query_due(
     }
 }
 
-/// Forget when `user_id` was last queried so the next encrypted send
-/// re-queries it (call after a membership event of that user).
-pub fn mark_recipient_stale(user_id: &str) {
-    if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
-        if let Some(m) = g.as_mut() {
-            m.remove(user_id);
-        }
+// START_MARK_RECIPIENT_STALE
+/// purpose: Forget when `user_id` was last queried BY THIS ACCOUNT so its next
+///   encrypted send re-queries it (call after a membership event of that user).
+/// input: the account state, the member user id.
+/// output: none.
+/// sideEffects: removes one entry from this account's recipient_last_query.
+pub fn mark_recipient_stale(state: &AccountState, user_id: &str) {
+    if let Ok(mut m) = state.recipient_last_query.lock() {
+        m.remove(user_id);
     }
 }
+// END_MARK_RECIPIENT_STALE
 
 /// REQ-E2EE-016 fix: closes the race that made `/keys/claim` never fire for
 /// a just-joined room member.
@@ -144,8 +147,8 @@ pub fn mark_recipient_stale(user_id: &str) {
 /// REQ-CHAT-064/065. Re-verified: both `kill_mid_send_survives_and_is_
 /// recoverable` and this fix's own new `media_kill_mid_upload_survives_and_
 /// is_recoverable` pass after this change.
-pub async fn ensure_recipient_devices_fresh(room: &Room) {
-    let _ = refresh_recipient_devices(room, false, RECIPIENT_REFRESH_BUDGET).await;
+pub async fn ensure_recipient_devices_fresh(state: &AccountState, room: &Room) {
+    let _ = refresh_recipient_devices(state, room, false, RECIPIENT_REFRESH_BUDGET).await;
 }
 
 /// Result of one member's device refresh attempt, for the zero-recipient
@@ -205,7 +208,14 @@ pub const RECIPIENT_FORCED_REFRESH_BUDGET: Duration = Duration::from_secs(15);
 /// `Encryption::request_user_identity`, which builds a `/keys/query` for the
 /// user straight from `OlmMachine::query_keys_for_users` (no tracking or
 /// dirty flag involved) and feeds the answer to the machine.
-pub(crate) async fn refresh_recipient_devices(room: &Room, force: bool, budget: Duration) -> RefreshReport {
+// START_REFRESH_RECIPIENT_DEVICES_FN
+/// purpose: (contract) the refresh pass below stamps and reads the last-query
+///   times of the given account only (REQ-E2EE-029).
+/// input: the account state, the room, force flag, time budget.
+/// output: the per-member outcome report.
+/// sideEffects: /keys/query requests; writes this account's recipient_last_query.
+// END_REFRESH_RECIPIENT_DEVICES_FN
+pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room, force: bool, budget: Duration) -> RefreshReport {
     let started = std::time::Instant::now();
     if !room.encryption_state().is_encrypted() {
         return RefreshReport::default();
@@ -234,10 +244,10 @@ pub(crate) async fn refresh_recipient_devices(room: &Room, force: bool, budget: 
         for (i, member) in members.iter().enumerate() {
             let key = member.to_string();
             let now = std::time::Instant::now();
-            let last = RECIPIENT_LAST_QUERY
+            let last = state.recipient_last_query
                 .lock()
                 .ok()
-                .and_then(|g| g.as_ref().and_then(|m| m.get(&key).copied()));
+                .and_then(|m| m.get(&key).copied());
             if !force && !recipient_query_due(last, now, RECIPIENT_QUERY_TTL) {
                 outcomes[i] = RefreshOutcome::Fresh;
                 continue;
@@ -245,8 +255,8 @@ pub(crate) async fn refresh_recipient_devices(room: &Room, force: bool, budget: 
             // Best-effort: a failure must not block the send; stamp only on
             // success so a failed query is retried on the next send.
             if client.encryption().request_user_identity(member).await.is_ok() {
-                if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
-                    g.get_or_insert_with(HashMap::new).insert(key, std::time::Instant::now());
+                if let Ok(mut m) = state.recipient_last_query.lock() {
+                    m.insert(key, std::time::Instant::now());
                 }
                 outcomes[i] = RefreshOutcome::Ok;
             } else {
@@ -264,21 +274,22 @@ pub(crate) async fn refresh_recipient_devices(room: &Room, force: bool, budget: 
 /// timed out or was skipped as fresh) do ONE forced refresh with
 /// `RECIPIENT_FORCED_REFRESH_BUDGET` and count again. Only a zero after that
 /// is `ZeroRecipients`, and then one warn line with counts only is logged.
-pub(crate) async fn guard_recipient_devices(room: &Room) -> RecipientDeviceCheck {
-    guard_recipient_devices_with(room, RECIPIENT_REFRESH_BUDGET, RECIPIENT_FORCED_REFRESH_BUDGET).await
+pub(crate) async fn guard_recipient_devices(state: &AccountState, room: &Room) -> RecipientDeviceCheck {
+    guard_recipient_devices_with(state, room, RECIPIENT_REFRESH_BUDGET, RECIPIENT_FORCED_REFRESH_BUDGET).await
 }
 
 pub(crate) async fn guard_recipient_devices_with(
+    state: &AccountState,
     room: &Room,
     first_budget: Duration,
     forced_budget: Duration,
 ) -> RecipientDeviceCheck {
     let started = std::time::Instant::now();
-    let first = refresh_recipient_devices(room, false, first_budget).await;
+    let first = refresh_recipient_devices(state, room, false, first_budget).await;
     let mut check = check_recipient_devices(room).await;
     let mut forced: Option<RefreshReport> = None;
     if check == RecipientDeviceCheck::ZeroRecipients && !first.all_ok() {
-        let report = refresh_recipient_devices(room, true, forced_budget).await;
+        let report = refresh_recipient_devices(state, room, true, forced_budget).await;
         check = check_recipient_devices(room).await;
         forced = Some(report);
     }

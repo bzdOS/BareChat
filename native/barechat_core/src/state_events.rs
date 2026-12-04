@@ -478,13 +478,14 @@ pub extern "C" fn barechat_send_beacon_update(
         return err_json("geo_uri must not be empty");
     }
     let content = BeaconEventContent::new(event_id, geo, None);
+    let account = bc.account.clone();
     let result = bc.rt.block_on(async move {
         // REQ-E2EE-016: same zero-recipient-device race as ordinary
         // messages applies to beacon updates — this is a real message-like
         // timeline event (see this function's own doc comment), so it gets
         // Megolm-encrypted for an encrypted room exactly like a chat
         // message does, and needs recipients' device lists fresh first.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         room.send(content).await.map_err(|e| e.to_string())
     });
     match result {

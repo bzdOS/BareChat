@@ -204,6 +204,7 @@ mod e2ee_rootcause_diagnostic {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn fix_send_immediately_after_join_without_sync_headroom() {
+        let st = AccountState::shared();
         init_logging();
         let suffix = unique_suffix();
         let erin_user = format!("bc_racefix_a_{}", suffix);
@@ -236,7 +237,7 @@ mod e2ee_rootcause_diagnostic {
         // barechat_send_message/barechat_send_reply/barechat_send_call_event/
         // edit/reaction: force a live /keys/query for active room members
         // immediately before sending.
-        ensure_recipient_devices_fresh(&erin_room).await;
+        ensure_recipient_devices_fresh(&st, &erin_room).await;
 
         let devices_after_fix = erin.encryption().get_user_devices(&frank_id).await.map(|d| d.devices().count());
         eprintln!("[racefix] devices erin knows for frank AFTER the fix call: {:?}", devices_after_fix);
@@ -329,6 +330,7 @@ mod e2ee_rootcause_diagnostic {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn fix_beacon_poll_story_sends_after_join_without_sync_headroom() {
+        let st = AccountState::shared();
         init_logging();
         let suffix = unique_suffix();
         let erin_user = format!("bc_racefix2_a_{}", suffix);
@@ -355,14 +357,14 @@ mod e2ee_rootcause_diagnostic {
         let erin_room = erin.get_room(&room_id).expect("erin has the room locally");
 
         // Shape 1: m.beacon (barechat_send_beacon_update's exact content type).
-        ensure_recipient_devices_fresh(&erin_room).await;
+        ensure_recipient_devices_fresh(&st, &erin_room).await;
         let fake_beacon_info_id = EventId::parse(format!("${}:localhost", "a".repeat(43))).expect("valid fake event id");
         let beacon_content = BeaconEventContent::new(fake_beacon_info_id.clone(), "geo:1.0,2.0".to_string(), None);
         let beacon_result = erin_room.send(beacon_content).await;
         assert!(beacon_result.is_ok(), "beacon send should succeed: {:?}", beacon_result.err());
 
         // Shape 2: raw m.poll.response (barechat_send_poll_response's exact shape).
-        ensure_recipient_devices_fresh(&erin_room).await;
+        ensure_recipient_devices_fresh(&st, &erin_room).await;
         let poll_content = serde_json::json!({
             "m.relates_to": { "rel_type": "m.reference", "event_id": fake_beacon_info_id.to_string() },
             "m.selections": ["answer-1"],
@@ -373,7 +375,7 @@ mod e2ee_rootcause_diagnostic {
         // Shape 3: im.barechat.story-typed RoomMessageEventContent
         // (barechat_post_story's exact shape, minus the actual media upload
         // — irrelevant to the device-freshness race under test here).
-        ensure_recipient_devices_fresh(&erin_room).await;
+        ensure_recipient_devices_fresh(&st, &erin_room).await;
         let story_msgtype = MessageType::new(
             STORY_TYPE,
             "Sent a photo story".to_string(),
