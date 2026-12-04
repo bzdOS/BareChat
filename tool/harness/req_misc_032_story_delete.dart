@@ -56,8 +56,6 @@ typedef _SyncN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SyncD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _FreeN = Void Function(Pointer<Utf8>);
 typedef _FreeD = void Function(Pointer<Utf8>);
-typedef _HandleOnlyI32N = Int32 Function(Pointer<Void>);
-typedef _HandleOnlyI32D = int Function(Pointer<Void>);
 typedef _HandleStrI32N = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _HandleStrI32D = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _HandleStrStrI32N = Int32 Function(
@@ -69,28 +67,6 @@ typedef _UserIdD = Pointer<Utf8> Function(Pointer<Void>);
 // handle + 1 string -> Utf8 (barechat_get_devices).
 typedef _StrToStrN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _StrToStrD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _PostStoryN = Int32 Function(
-    Pointer<Void>,
-    Pointer<Utf8>,
-    Pointer<Uint8>,
-    Int32,
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    Double,
-    Double);
-typedef _PostStoryD = int Function(
-    Pointer<Void>,
-    Pointer<Utf8>,
-    Pointer<Uint8>,
-    int,
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    double,
-    double);
 
 int _failures = 0;
 int _passes = 0;
@@ -239,15 +215,26 @@ void main(List<String> args) async {
       lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_join_room');
   final getDevices =
       lib.lookupFunction<_StrToStrN, _StrToStrD>('barechat_get_devices');
-  final ensureStoryRoom = lib.lookupFunction<_HandleOnlyI32N, _HandleOnlyI32D>(
-      'barechat_ensure_story_room');
-  final inviteStoryViewer =
-      lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>(
-          'barechat_invite_story_viewer');
-  final getStoryItems = lib
-      .lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_get_story_items');
-  final postStory =
-      lib.lookupFunction<_PostStoryN, _PostStoryD>('barechat_post_story');
+  final _ensureStoryRoomRaw = lib.lookupFunction<_EnsureStoryRoomRawN, _EnsureStoryRoomRawD>('barechat_ensure_story_room');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _ensureStoryRoomOp = 'ensure_story_room'.toNativeUtf8();
+  int ensureStoryRoom(Pointer<Void> a0) => _ensureStoryRoomRaw(a0, _ensureStoryRoomOp);
+  final _inviteStoryViewerRaw = lib.lookupFunction<_InviteStoryViewerRawN, _InviteStoryViewerRawD>('barechat_invite_story_viewer');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _inviteStoryViewerOp = 'invite_story_viewer'.toNativeUtf8();
+  int inviteStoryViewer(Pointer<Void> a0, Pointer<Utf8> a1) => _inviteStoryViewerRaw(a0, a1, _inviteStoryViewerOp);
+  final _getStoryItemsRaw = lib.lookupFunction<_GetStoryItemsRawN, _GetStoryItemsRawD>('barechat_get_story_items');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _getStoryItemsOp = 'get_story_items'.toNativeUtf8();
+  int getStoryItems(Pointer<Void> a0, Pointer<Utf8> a1) => _getStoryItemsRaw(a0, a1, _getStoryItemsOp);
+  final _postStoryRaw = lib.lookupFunction<_PostStoryRawN, _PostStoryRawD>('barechat_post_story');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _postStoryOp = 'post_story'.toNativeUtf8();
+  int postStory(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Uint8> a2, int a3, Pointer<Utf8> a4, Pointer<Utf8> a5, Pointer<Utf8> a6, Pointer<Utf8> a7, double a8, double a9) => _postStoryRaw(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, _postStoryOp);
   final deleteStory = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>(
       'barechat_delete_story');
 
@@ -582,3 +569,13 @@ void main(List<String> args) async {
 
   if (_failures > 0) exit(1);
 }
+
+// REQ-ROOM-045: raw bindings with the trailing job-slot-name argument.
+typedef _EnsureStoryRoomRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnsureStoryRoomRawD = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _InviteStoryViewerRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _InviteStoryViewerRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetStoryItemsRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetStoryItemsRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _PostStoryRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Double, Double, Pointer<Utf8>);
+typedef _PostStoryRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, double, double, Pointer<Utf8>);

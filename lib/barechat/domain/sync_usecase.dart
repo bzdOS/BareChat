@@ -597,7 +597,11 @@ class SyncUseCase {
   Future<void> _resolveLatestSenderNamesOnce() async {
     var changed = false;
     final pending = <BCRoom>[];
-    for (final room in store.rooms.toList()) {
+    // REQ-CHAT-086: rooms that left the store lose their cached names.
+    final liveRooms = store.rooms.toList();
+    final liveIds = {for (final r in liveRooms) r.id};
+    _previewMemberNames.removeWhere((id, _) => !liveIds.contains(id));
+    for (final room in liveRooms) {
       final ev = room.latestEvent;
       final sid = ev?.senderId;
       if (ev == null ||
@@ -705,7 +709,11 @@ class SyncUseCase {
   /// updates [store] previews and emits on the sync stream.
   Future<void> _hydrateMissingPreviewsOnce() async {
     final pending = <BCRoom>[];
-    for (final room in store.rooms.toList()) {
+    final liveRooms = store.rooms.toList();
+    // REQ-CHAT-086: rooms that left the store lose their fetch record.
+    final liveIds = {for (final r in liveRooms) r.id};
+    _previewFetched.removeWhere((id, _) => !liveIds.contains(id));
+    for (final room in liveRooms) {
       if (!RoomStore.lacksPreview(room) ||
           room.membership != BCMembership.join) {
         continue;

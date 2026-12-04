@@ -35,6 +35,9 @@ dependencies:
   archive: ^4.2.0
   audioplayers: ^6.8.1
   collection: ^1.18.0
+  # Direct since the ONNX Runtime fetch verifies sha256 (already resolved
+  # transitively at this version; no new package enters the tree).
+  crypto: ^3.0.7
   dynamic_color: ^1.8.1
   ffi: ^2.1.3
   file_picker: ^10.3.10

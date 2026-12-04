@@ -97,7 +97,6 @@ abstract final class ChatlistKeys {
 
 abstract final class AppSettingsIds {
   static const agentSettingsTile = 'app-settings.agent-settings-tile';
-  static const agentHubTile = 'app-settings.agent-hub-tile';
   static const agentMcpTile = 'app-settings.agent-mcp-tile';
   static const back = 'app-settings.back';
   static const clearRecentEmoji = 'app-settings.clear-recent-emoji';
@@ -113,7 +112,6 @@ abstract final class AppSettingsIds {
 
 abstract final class AppSettingsKeys {
   static const agentSettingsTile = ValueKey<String>('agent_settings_tile');
-  static const agentHubTile = ValueKey<String>('agent_hub_tile');
   static const agentMcpTile = ValueKey<String>('agent_mcp_tile');
 }
 
@@ -309,36 +307,6 @@ abstract final class SpacesSidebarKeys {
       ValueKey<String>('spaces-rail-collapse-button');
 }
 
-abstract final class AgentHubIds {
-  static const hubUnavailable = 'agent-hub.hub-unavailable';
-  static const hubNode = 'agent-hub.hub-node';
-  static const hubNotFound = 'agent-hub.hub-not-found';
-  static const hubCreate = 'agent-hub.hub-create';
-  static const hubSync = 'agent-hub.hub-sync';
-  static const hubSettings = 'agent-hub.hub-settings';
-  static const hubFolder = 'agent-hub.hub-folder';
-  static const hubError = 'agent-hub.hub-error';
-  static const hubSyncMsg = 'agent-hub.hub-sync-msg';
-  static const hubField = 'agent-hub.hub-field';
-  static const hubTask = 'agent-hub.hub-task';
-}
-
-abstract final class AgentHubKeys {
-  static const hubUnavailable = ValueKey<String>('hub_unavailable');
-  static const hubNode = ValueKey<String>('hub_node');
-  static const hubNotFound = ValueKey<String>('hub_not_found');
-  static const hubCreate = ValueKey<String>('hub_create');
-  static const hubSync = ValueKey<String>('hub_sync');
-  static const hubSettings = ValueKey<String>('hub_settings');
-  static const hubFolder = ValueKey<String>('hub_folder');
-  static const hubError = ValueKey<String>('hub_error');
-  static const hubSyncMsg = ValueKey<String>('hub_sync_msg');
-  static ValueKey<String> hubField(int index) =>
-      ValueKey<String>('hub_field_$index');
-  static ValueKey<String> hubTask(String taskId) =>
-      ValueKey<String>('hub_task_$taskId');
-}
-
 abstract final class AgentChatIds {
   static const agentToolRow = 'agent-chat.agent-tool-row';
   static const agentConfirmCard = 'agent-chat.agent-confirm-card';
@@ -349,6 +317,11 @@ abstract final class AgentChatIds {
   static const agentClear = 'agent-chat.agent-clear';
   static const agentMcp = 'agent-chat.agent-mcp';
   static const agentConfirmText = 'agent-chat.agent-confirm-text';
+  static const agentModelChip = 'agent-chat.agent-model-chip';
+  static const agentModelOption = 'agent-chat.agent-model-option';
+  static const agentModelManual = 'agent-chat.agent-model-manual';
+  static const agentModelUse = 'agent-chat.agent-model-use';
+  static const agentEffortSelect = 'agent-chat.agent-effort-select';
 }
 
 abstract final class AgentChatKeys {
@@ -361,6 +334,12 @@ abstract final class AgentChatKeys {
   static const agentClear = ValueKey<String>('agent_clear');
   static const agentMcp = ValueKey<String>('agent_mcp');
   static const agentConfirmText = ValueKey<String>('agent_confirm_text');
+  static const agentModelChip = ValueKey<String>('agent_model_chip');
+  static ValueKey<String> agentModelOption(String model) =>
+      ValueKey<String>('agent_model_option_$model');
+  static const agentModelManual = ValueKey<String>('agent_model_manual');
+  static const agentModelUse = ValueKey<String>('agent_model_use');
+  static const agentEffortSelect = ValueKey<String>('agent_effort_select');
 }
 
 abstract final class AgentMcpIds {
@@ -394,10 +373,12 @@ abstract final class AgentMcpKeys {
 
 abstract final class AgentListEntryIds {
   static const agentListEntry = 'agent-list-entry.agent-list-entry';
+  static const agentListEntrySetup = 'agent-list-entry.agent-list-entry-setup';
 }
 
 abstract final class AgentListEntryKeys {
   static const agentListEntry = ValueKey<String>('agent_list_entry');
+  static const agentListEntrySetup = ValueKey<String>('agent_list_entry_setup');
 }
 
 abstract final class AgentSettingsIds {
@@ -405,13 +386,33 @@ abstract final class AgentSettingsIds {
   static const agentKeySave = 'agent-settings.agent-key-save';
   static const agentKeyMasked = 'agent-settings.agent-key-masked';
   static const agentKeyRemove = 'agent-settings.agent-key-remove';
+  static const agentProviderRow = 'agent-settings.agent-provider-row';
+  static const agentProviderActive = 'agent-settings.agent-provider-active';
+  static const agentProviderSelect = 'agent-settings.agent-provider-select';
+  static const agentCustomBase = 'agent-settings.agent-custom-base';
+  static const agentModelField = 'agent-settings.agent-model-field';
+  static const agentModelLoad = 'agent-settings.agent-model-load';
+  static const agentEffortSelect = 'agent-settings.agent-effort-select';
 }
 
 abstract final class AgentSettingsKeys {
-  static const agentKeyInput = ValueKey<String>('agent_key_input');
-  static const agentKeySave = ValueKey<String>('agent_key_save');
-  static const agentKeyMasked = ValueKey<String>('agent_key_masked');
-  static const agentKeyRemove = ValueKey<String>('agent_key_remove');
+  static ValueKey<String> agentKeyInput(String providerId) =>
+      ValueKey<String>('agent_key_input_$providerId');
+  static ValueKey<String> agentKeySave(String providerId) =>
+      ValueKey<String>('agent_key_save_$providerId');
+  static ValueKey<String> agentKeyMasked(String providerId) =>
+      ValueKey<String>('agent_key_masked_$providerId');
+  static ValueKey<String> agentKeyRemove(String providerId) =>
+      ValueKey<String>('agent_key_remove_$providerId');
+  static ValueKey<String> agentProviderRow(String providerId) =>
+      ValueKey<String>('agent_provider_row_$providerId');
+  static ValueKey<String> agentProviderActive(String providerId) =>
+      ValueKey<String>('agent_provider_active_$providerId');
+  static const agentProviderSelect = ValueKey<String>('agent_provider_select');
+  static const agentCustomBase = ValueKey<String>('agent_custom_base');
+  static const agentModelField = ValueKey<String>('agent_model_field');
+  static const agentModelLoad = ValueKey<String>('agent_model_load');
+  static const agentEffortSelect = ValueKey<String>('agent_effort_select');
 }
 
 abstract final class StoryComposerIds {

@@ -14,6 +14,13 @@
     <verify>Open a room with more messages than one page. Without scrolling up, search for a word that appears only in an old message. Verify the message is found.</verify>
     <issues>BareChat</issues>
   <user_summary>Find old messages by search without having to scroll the room's history back first.</user_summary></search_full_room_history_on_server_req>
+  <chat_list_leaves_invites_filter_when_no_invites_req ID="REQ-FIND-017" ISSUES="0" OPEN="0">
+    <actor>user with the chat list on the Invites filter</actor>
+    <action>accepts or declines the last pending invite, or it is joined automatically</action>
+    <goal>the room list shows all chats instead of an empty Invites view, so the room just joined is visible</goal>
+    <verify>Open the chat list, select the Invites filter with one pending invite, accept it. Verify the All filter is selected and the joined room is listed, and that the All choice is kept after a restart.</verify>
+    <issues>BareChat</issues>
+  <user_summary>After the last invite is handled the chat list returns to all chats instead of an empty Invites view.</user_summary></chat_list_leaves_invites_filter_when_no_invites_req>
   <search_chats_by_name_keywords_req ID="REQ-FIND-002" ISSUES="1" OPEN="0">
     <actor>user viewing the chat list</actor>
     <action>searches for chats by name or keywords</action>

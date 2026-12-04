@@ -7,6 +7,8 @@
 // END_MEMBER_LIST
 
 import 'package:barechat/barechat/ui/room_location.dart';
+import 'dart:async';
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -29,9 +31,21 @@ import 'package:go_router/go_router.dart';
 List<BCUser> pendingKnocks(List<BCUser> members) =>
     members.where((m) => m.membership == 'knock').toList();
 
+/// How long the network member read may take before the page gives up and
+/// shows an error row with a retry button. Just above the core's own
+/// `JOB_NETWORK_TIMEOUT` (60 s), so the core's error normally arrives first.
+const Duration memberRefreshTimeout = Duration(seconds: 65);
+
 class BCMemberList extends StatefulWidget {
   final String roomId;
-  const BCMemberList({super.key, required this.roomId});
+
+  /// The bound on the network member read; see [memberRefreshTimeout].
+  final Duration refreshTimeout;
+  const BCMemberList({
+    super.key,
+    required this.roomId,
+    this.refreshTimeout = memberRefreshTimeout,
+  });
 
   @override
   BCMemberListState createState() => BCMemberListState();
@@ -42,6 +56,8 @@ class BCMemberListState extends State<BCMemberList>
   final BareChatBackend _backend = BareChatBackend();
   List<BCUser> _members = [];
   bool _loading = true;
+  bool _refreshing = false;
+  int _loadGen = 0;
   String? _error;
   String _query = '';
 
@@ -71,24 +87,75 @@ class BCMemberListState extends State<BCMemberList>
     _load();
   }
 
+  /// purpose: Fill the list without waiting on the network: the local store's
+  ///   members show as soon as they arrive, the network read then replaces
+  ///   them. The wait is bounded by [BCMemberList.refreshTimeout]; on failure
+  ///   the local list stays and an error row with a retry button shows (the
+  ///   full-page error only when there is no list at all).
   Future<void> _load() async {
+    final gen = ++_loadGen;
+    setState(() {
+      _refreshing = true;
+      _error = null;
+      if (_members.isEmpty) _loading = true;
+    });
+    // Both reads start at once; a backend without a local-only read answers
+    // the local one with the full list, which is harmless.
+    final full = _backend
+        .getMembers(widget.roomId)
+        .timeout(widget.refreshTimeout);
+    var fullOk = false;
+    unawaited(
+      _backend.getMembersLocal(widget.roomId).then((local) {
+        if (!mounted || gen != _loadGen || fullOk || local.isEmpty) return;
+        setState(() {
+          _members = sortMembersByPowerLevel(local);
+          _loading = false;
+        });
+      }, onError: (_) {}),
+    );
     try {
-      final members = await _backend.getMembers(widget.roomId);
-      if (!mounted) return;
+      final members = await full;
+      fullOk = true;
+      if (!mounted || gen != _loadGen) return;
       setState(() {
         // REQ-ROOM-026: members sorted by power level (admins/moderators
         // first) rather than whatever order the homeserver returned them in.
         _members = sortMembersByPowerLevel(members);
         _loading = false;
+        _refreshing = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _loadGen) return;
       setState(() {
         _loading = false;
+        _refreshing = false;
         _error = e.toString();
       });
     }
   }
+
+  /// purpose: The inline row shown above a list that is already on screen
+  ///   when the network refresh failed or timed out: the error and a retry.
+  Widget _refreshErrorRow(L10n l10n, ThemeData theme) => Container(
+    key: const ValueKey('members-refresh-error'),
+    width: double.infinity,
+    color: theme.colorScheme.errorContainer,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            l10n.errorWithMessage(_error!),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: theme.colorScheme.onErrorContainer),
+          ),
+        ),
+        TextButton(onPressed: _load, child: Text(l10n.retry)),
+      ],
+    ),
+  );
 
   Future<void> _inviteUser() async {
     final l10n = L10n.of(context);
@@ -301,10 +368,28 @@ class BCMemberListState extends State<BCMemberList>
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(child: Text(l10n.errorWithMessage(_error!)))
+          : (_error != null && _members.isEmpty)
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(l10n.errorWithMessage(_error!)),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: _load,
+                    child: Text(l10n.retry),
+                  ),
+                ],
+              ),
+            )
           : Column(
               children: [
+                if (_refreshing)
+                  const LinearProgressIndicator(
+                    key: ValueKey('members-refreshing'),
+                    minHeight: 2,
+                  ),
+                if (_error != null) _refreshErrorRow(l10n, theme),
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Tooltip(

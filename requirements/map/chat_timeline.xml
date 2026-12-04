@@ -719,4 +719,76 @@
     <issues>BareChat</issues>
     <user_summary>The room list and previews appear without waiting on network or notification work.</user_summary>
   </room_list_without_sync_tick_network_wait_req>
+  <held_or_late_enter_never_sends_partial_line_req ID="REQ-CHAT-081" ISSUES="0" OPEN="0">
+    <actor>A user typing a line into the composer on a desktop keyboard, also when the machine is slow</actor>
+    <action>types a line and presses Enter, or holds Enter down</action>
+    <goal>a repeated or held Enter never sends a partial composer line; each typed line is sent once and whole, even when the text of its last keys reaches the composer after the Enter key was seen; no typed character is dropped or left behind as an unsent remainder</goal>
+    <verify>In a chat view test with a recording backend: hold Enter with key repeats while text arrives and verify only whole lines are sent and none twice; repeat the send action and verify one send. Deliver the key events of a whole line and the Enter before the text of the line (only its first character committed), commit the rest afterwards and verify the one sent message is the whole line and the composer is empty. Do the same for two lines back to back and verify both go out whole, in order. Keys whose text never arrives must not block the send for more than the fallback wait.</verify>
+    <issues>BareChat</issues>
+    <user_summary>A typed line is always sent whole; Enter pressed a moment before the last letters appear no longer sends only the first letter.</user_summary>
+  </held_or_late_enter_never_sends_partial_line_req>
+  <chat_header_without_probe_wait_req ID="REQ-CHAT-082" ISSUES="0" OPEN="0">
+    <actor>A user opening a chat on a slow network</actor>
+    <action>opens a chat</action>
+    <goal>the chat header (name, topic, avatar, members, pins) paints as soon as the room is read, without waiting for the encryption state lookup, tombstone, power levels, custom emoji or ignored users; the lock indicator updates when the encryption lookup answers; the four follow-up reads run together, so one slow read delays only its own result</goal>
+    <verify>In a controller test with a backend whose encryption state read never answers, verify the listeners are notified with the room name before it answers and again with the encrypted state after it does; with a tombstone read that never answers verify the power levels, emoji and ignored-users reads are still called.</verify>
+    <issues>BareChat</issues>
+    <user_summary>The chat opens at once; the lock icon appears when the server has answered.</user_summary>
+  </chat_header_without_probe_wait_req>
+  <pin_shows_before_server_answer_req ID="REQ-CHAT-083" ISSUES="0" OPEN="0">
+    <actor>A user pinning or unpinning a message</actor>
+    <action>taps pin or unpin</action>
+    <goal>the pinned state changes on screen at once, before the server answers; a failed request puts the previous state back and the error is shown</goal>
+    <verify>In a controller test with a backend whose pin call never completes verify the event id is already in the pinned list; with a backend whose pin call throws verify the list is back as before and the error is rethrown; same for unpin.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Pinning reacts at once and takes itself back if it fails.</user_summary>
+  </pin_shows_before_server_answer_req>
+  <pending_reaction_removed_stays_removed_req ID="REQ-CHAT-084" ISSUES="0" OPEN="0">
+    <actor>A user who taps a reaction and taps it again while it is still being sent</actor>
+    <action>removes a reaction whose send has not finished</action>
+    <goal>the reaction disappears at once and stays gone: when the send lands on the server and comes back through sync, that reaction event is redacted and never shown, while a reaction that was not removed is kept</goal>
+    <verify>In a controller test with a backend whose reaction send completes later, toggle a reaction on and off, complete the send, deliver the reaction event in a sync tick and verify redact is called with its event id and the chip list is empty; verify an untouched reaction is not redacted.</verify>
+    <issues>BareChat</issues>
+    <user_summary>A reaction you removed quickly does not come back.</user_summary>
+  </pending_reaction_removed_stays_removed_req>
+  <errors_shown_not_swallowed_req ID="REQ-CHAT-085" ISSUES="0" OPEN="0">
+    <actor>A user voting in a poll, following a room upgrade or marking all chats read</actor>
+    <action>does one of these and the server call fails</action>
+    <goal>the failure is shown instead of silence: a failed poll vote and a failed join of the upgraded room show the error (and the upgrade is not followed); mark-all-read, which runs the rooms together and not one after another, says how many rooms could not be marked read</goal>
+    <verify>In a controller test with a backend whose poll response throws verify votePoll completes with that error; with a backend whose join throws verify followRoomUpgrade throws and returns no room id.</verify>
+    <issues>BareChat</issues>
+    <user_summary>A poll vote or room-upgrade jump that fails tells you so; mark-all-read reports rooms it missed.</user_summary>
+  </errors_shown_not_swallowed_req>
+  <long_lived_caches_bounded_req ID="REQ-CHAT-086" ISSUES="0" OPEN="0">
+    <actor>A user with a long-open app</actor>
+    <action>keeps chats open and rooms coming and going for days</action>
+    <goal>caches kept per event or per room do not grow without bound: link-preview entries of events no longer in the timeline are dropped, and the chat list's member-name and preview-fetch records of rooms that left the store are dropped</goal>
+    <verify>In a controller test put two events with previews in the cache, replace the timeline with one of them, run the preview prefetch and verify the other one's key is gone.</verify>
+    <issues>BareChat</issues>
+    <user_summary>The app does not slowly fill memory with data of chats that are gone.</user_summary>
+  </long_lived_caches_bounded_req>
+  <send_shows_before_server_answer_req ID="REQ-CHAT-087" ISSUES="0" OPEN="0">
+    <actor>A user editing a message, replying to one, replying in a thread or creating a poll</actor>
+    <action>sends it on a slow network</action>
+    <goal>the edited text, the reply, the thread reply or the poll is on screen at once, before the server answers, as a plain message already is; the reply and thread reply carry their relation from the first frame; when the server copy arrives it does not show twice; a failed edit puts the old text back, and a failed reply, thread reply or poll takes its bubble back and shows the error</goal>
+    <verify>In a controller test with a backend whose send never completes verify the edited body, the reply bubble (with its in_reply_to relation, also while the members read for mentions is pending), the thread bubble and the m.poll.start bubble are already in the timeline; complete the send and verify the bubble carries the real event id once, also after a sync tick delivers that id; with a backend whose send throws verify the old body is back, the bubbles are gone, replyTo is restored and thread reply and poll rethrow.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Edits, replies, thread replies and polls show up the moment you send them.</user_summary>
+  </send_shows_before_server_answer_req>
+  <own_delete_not_resurrected_req ID="REQ-CHAT-088" ISSUES="0" OPEN="0">
+    <actor>A user who deletes their own message</actor>
+    <action>deletes it while the chat is loading or a page fetched earlier is still on its way</action>
+    <goal>the message stays shown as deleted: a first page or a cached page that was fetched before the server applied the deletion does not put the text back, and a sync tick carrying the old copy does not either; when the delete fails the text does come back</goal>
+    <verify>In a controller test delete an own message and then deliver the old copy through a sync tick (also while the redact is still pending), through a first page requested before the delete and through a cached page, and verify the message is still redacted with an empty body; with a backend whose redact throws verify the text is back, and a later page then shows it.</verify>
+    <issues>BareChat</issues>
+    <user_summary>A message you deleted does not briefly show its text again.</user_summary>
+  </own_delete_not_resurrected_req>
+  <sync_loop_paces_repeated_invites_req ID="REQ-CHAT-089" ISSUES="0" OPEN="0">
+    <actor>A user with a pending invite whose server repeats it in every sync answer</actor>
+    <action>keeps the app open while the invite is waiting</action>
+    <goal>the sync loop does not spin on a server that repeats unchanged invites: after two identical invite-only answers in a row each next request waits 5 s (flat, so a real message is late by 5 s at most) while the repetition lasts, an empty answer (no rooms, presence, account data, to-device or notifications) that arrives in less than half of the 30 s long-poll counts as such a repeat too, so a server that answers an empty incremental sync at once is not hammered, while an empty answer that took the full long-poll is normal and never waits; any other answer ends the wait; such repeated answers do not publish a new result to the UI (so it is not rebuilt every round) but the sync token still advances; echo rounds still publish a result (next_batch, no rebuilt invites) about every 25 s so the chat list's Synced stamp keeps refreshing</goal>
+    <verify>Unit tests classify invite-only identical answers as repeats and changed invites, timeline, ephemeral, to-device or empty answers as not; the wait schedule is 0, 0, then 5 s flat, and resets. Early empty answers (100 ms) are repeats, an empty answer at 20 s is not, a non-empty one is not, three early empties give waits 0, 0, 5 s, and an invite repeat after an early empty resets. A loop test against a mock homeserver that answers every sync at once with the same invite, with the result slot drained every second, makes at most 6 sync requests in 12 s and publishes the invite once; a pure test shows echo rounds publish only once 25 s have passed since the last publish while normal rounds always publish; a second loop test against a mock that answers every sync at once with an empty body makes between 3 and 6 sync requests in 12 s and still publishes at least 2 results carrying next_batch (heartbeat, shortened under test); with the pacing disabled both fail.</verify>
+    <issues>BareChat</issues>
+    <user_summary>A waiting invitation no longer makes the app hit the server and redraw every second.</user_summary>
+  </sync_loop_paces_repeated_invites_req>
 </chat_timeline_area>

@@ -31,8 +31,6 @@ typedef _AuthPollN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _AuthPollD = Pointer<Utf8> Function(Pointer<Void>);
 typedef _JobPollN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _JobPollD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _CreateRoomN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32);
-typedef _CreateRoomD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int);
 typedef _SendN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SyncN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
@@ -44,12 +42,8 @@ typedef _SearchD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, int);
 // REQ-FIND-011: barechat_search_user_directory — handle + query string +
 // limit i32 -> i32 job handle (job-polled like getMessages, since a
 // homeserver user-directory search is a real network round-trip).
-typedef _SearchUsersN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32);
-typedef _SearchUsersD = int Function(Pointer<Void>, Pointer<Utf8>, int);
 typedef _SetFavN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32);
 typedef _SetFavD = int Function(Pointer<Void>, Pointer<Utf8>, int);
-typedef _CreateSpaceN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _CreateSpaceD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _AddChildN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
 typedef _AddChildD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
 typedef _RemoveChildN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -78,10 +72,6 @@ typedef _HandleStrStrI32N = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer
 typedef _HandleStrStrI32D = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 // Encrypted-attachment fix (media bytes in E2EE rooms were previously
 // uploaded/downloaded in plaintext — see upload_bytes_for_room in lib.rs).
-typedef _UploadForRoomN = Int32 Function(
-    Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>);
-typedef _UploadForRoomD = int Function(
-    Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>);
 typedef _DecryptMediaN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _DecryptMediaD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 // REQ-THEME-031 (#1968): barechat_kick_user (ffi_room_kick! in lib.rs) takes
@@ -97,12 +87,8 @@ typedef _Handle4StrI32D = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf
 typedef _GetSsoUrlN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _GetSsoUrlD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 // handle + 2 strings + i32 -> i32 (barechat_request_registration_token_email).
-typedef _H2StrI32IntN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32);
-typedef _H2StrI32IntD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
 // handle + 3 strings + i32 -> i32 (barechat_request_registration_token_msisdn,
 // barechat_resend_password_reset).
-typedef _H3StrI32IntN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32);
-typedef _H3StrI32IntD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int);
 // REQ-CHAT-052: handle + room_id + event_type + state_key + content_json.
 typedef _SendStateEventN = Pointer<Utf8> Function(
     Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -160,10 +146,6 @@ typedef _StartBeaconD = Pointer<Utf8> Function(
 // viewer/get_story_items are handle+1 string -> Int32, same as
 // _HandleStrI32N; mark_story_seen/delete_story are handle+2 strings ->
 // Int32, same as _HandleStrStrI32N) reuses one of those.
-typedef _PostStoryN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32,
-    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Double, Double);
-typedef _PostStoryD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int,
-    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, double, double);
 typedef _ChangePasswordN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _ChangePasswordD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
@@ -281,14 +263,26 @@ void main() async {
   final login = lib.lookupFunction<_LoginN, _LoginD>('barechat_login');
   final authPoll = lib.lookupFunction<_AuthPollN, _AuthPollD>('barechat_auth_poll');
   final jobPoll = lib.lookupFunction<_JobPollN, _JobPollD>('barechat_job_poll');
-  final createRoom = lib.lookupFunction<_CreateRoomN, _CreateRoomD>('barechat_create_room');
+  final _createRoomRaw = lib.lookupFunction<_CreateRoomRawN, _CreateRoomRawD>('barechat_create_room');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _createRoomOp = 'create_room'.toNativeUtf8();
+  int createRoom(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, int a3, Pointer<Utf8> a4, int a5) => _createRoomRaw(a0, a1, a2, a3, a4, a5, _createRoomOp);
   final sendMsg = lib.lookupFunction<_SendN, _SendD>('barechat_send_message');
   final sync = lib.lookupFunction<_SyncN, _SyncD>('barechat_sync');
   final getMessages = lib.lookupFunction<_GetMessagesN, _GetMessagesD>('barechat_get_messages');
   final search = lib.lookupFunction<_SearchN, _SearchD>('barechat_search_messages');
-  final searchUserDirectory = lib.lookupFunction<_SearchUsersN, _SearchUsersD>('barechat_search_user_directory');
+  final _searchUserDirectoryRaw = lib.lookupFunction<_SearchUserDirectoryRawN, _SearchUserDirectoryRawD>('barechat_search_user_directory');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _searchUserDirectoryOp = 'search_users'.toNativeUtf8();
+  int searchUserDirectory(Pointer<Void> a0, Pointer<Utf8> a1, int a2) => _searchUserDirectoryRaw(a0, a1, a2, _searchUserDirectoryOp);
   final setFav = lib.lookupFunction<_SetFavN, _SetFavD>('barechat_set_room_favourite');
-  final createSpace = lib.lookupFunction<_CreateSpaceN, _CreateSpaceD>('barechat_create_space');
+  final _createSpaceRaw = lib.lookupFunction<_CreateSpaceRawN, _CreateSpaceRawD>('barechat_create_space');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _createSpaceOp = 'create_space'.toNativeUtf8();
+  int createSpace(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, Pointer<Utf8> a3) => _createSpaceRaw(a0, a1, a2, a3, _createSpaceOp);
   // covers: REQ-ROOM-005
   final addChild = lib.lookupFunction<_AddChildN, _AddChildD>('barechat_add_space_child');
   final removeChild = lib.lookupFunction<_RemoveChildN, _RemoveChildD>('barechat_remove_space_child');
@@ -311,7 +305,11 @@ void main() async {
   final bootstrapCrossSigningWithPassword = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_bootstrap_cross_signing_with_password');
   final enableBackup = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_enable_backup');
   final getRecoveryKey = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_get_recovery_key');
-  final recoverBackup = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_recover_backup');
+  final _recoverBackupRaw = lib.lookupFunction<_RecoverBackupRawN, _RecoverBackupRawD>('barechat_recover_backup');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _recoverBackupOp = 'recover_backup'.toNativeUtf8();
+  int recoverBackup(Pointer<Void> a0, Pointer<Utf8> a1) => _recoverBackupRaw(a0, a1, _recoverBackupOp);
   final enableEncryption = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_enable_encryption');
   // REQ-E2EE-007: same handle+room_id -> Int32 shape as enableEncryption.
   final clearMessageCache = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_clear_message_cache');
@@ -326,7 +324,11 @@ void main() async {
   final getProfileField = lib.lookupFunction<_GetRoomN, _GetRoomD>('barechat_get_profile_field');
   final deleteProfileField = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_delete_profile_field');
   final listCustomProfileFields = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_list_custom_profile_fields');
-  final uploadForRoom = lib.lookupFunction<_UploadForRoomN, _UploadForRoomD>('barechat_upload_media_for_room');
+  final _uploadForRoomRaw = lib.lookupFunction<_UploadForRoomRawN, _UploadForRoomRawD>('barechat_upload_media_for_room');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _uploadForRoomOp = 'upload'.toNativeUtf8();
+  int uploadForRoom(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Uint8> a2, int a3, Pointer<Utf8> a4, Pointer<Utf8> a5) => _uploadForRoomRaw(a0, a1, a2, a3, a4, a5, _uploadForRoomOp);
   final decryptMedia = lib.lookupFunction<_DecryptMediaN, _DecryptMediaD>('barechat_decrypt_media');
   final changePassword = lib.lookupFunction<_ChangePasswordN, _ChangePasswordD>('barechat_change_password');
   // REQ-THEME-031 (#1968): kick-membership-propagation check below.
@@ -357,15 +359,35 @@ void main() async {
   // right after barechat_register succeeds.
   final setDisplayName = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_set_display_name');
   final getOwnDisplayName = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_get_own_display_name');
-  final discoverHomeserver = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_discover_homeserver');
+  final _discoverHomeserverRaw = lib.lookupFunction<_DiscoverHomeserverRawN, _DiscoverHomeserverRawD>('barechat_discover_homeserver');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _discoverHomeserverOp = 'discover_homeserver'.toNativeUtf8();
+  int discoverHomeserver(Pointer<Void> a0, Pointer<Utf8> a1) => _discoverHomeserverRaw(a0, a1, _discoverHomeserverOp);
   final getSsoUrl = lib.lookupFunction<_GetSsoUrlN, _GetSsoUrlD>('barechat_get_sso_url');
   final loginWithToken = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>('barechat_login_with_token');
   final loginWithAccessToken = lib.lookupFunction<_Handle4StrI32N, _Handle4StrI32D>('barechat_login_with_access_token');
-  final requestPasswordReset = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>('barechat_request_password_reset');
-  final resendPasswordReset = lib.lookupFunction<_H3StrI32IntN, _H3StrI32IntD>('barechat_resend_password_reset');
+  final _requestPasswordResetRaw = lib.lookupFunction<_RequestPasswordResetRawN, _RequestPasswordResetRawD>('barechat_request_password_reset');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _requestPasswordResetOp = 'request_password_reset'.toNativeUtf8();
+  int requestPasswordReset(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2) => _requestPasswordResetRaw(a0, a1, a2, _requestPasswordResetOp);
+  final _resendPasswordResetRaw = lib.lookupFunction<_ResendPasswordResetRawN, _ResendPasswordResetRawD>('barechat_resend_password_reset');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _resendPasswordResetOp = 'request_password_reset'.toNativeUtf8();
+  int resendPasswordReset(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, Pointer<Utf8> a3, int a4) => _resendPasswordResetRaw(a0, a1, a2, a3, a4, _resendPasswordResetOp);
   final confirmPasswordReset = lib.lookupFunction<_Handle4StrI32N, _Handle4StrI32D>('barechat_confirm_password_reset');
-  final requestRegTokenEmail = lib.lookupFunction<_H2StrI32IntN, _H2StrI32IntD>('barechat_request_registration_token_email');
-  final requestRegTokenMsisdn = lib.lookupFunction<_H3StrI32IntN, _H3StrI32IntD>('barechat_request_registration_token_msisdn');
+  final _requestRegTokenEmailRaw = lib.lookupFunction<_RequestRegTokenEmailRawN, _RequestRegTokenEmailRawD>('barechat_request_registration_token_email');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _requestRegTokenEmailOp = 'reg_token_email'.toNativeUtf8();
+  int requestRegTokenEmail(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, int a3) => _requestRegTokenEmailRaw(a0, a1, a2, a3, _requestRegTokenEmailOp);
+  final _requestRegTokenMsisdnRaw = lib.lookupFunction<_RequestRegTokenMsisdnRawN, _RequestRegTokenMsisdnRawD>('barechat_request_registration_token_msisdn');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _requestRegTokenMsisdnOp = 'reg_token_msisdn'.toNativeUtf8();
+  int requestRegTokenMsisdn(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, Pointer<Utf8> a3, int a4) => _requestRegTokenMsisdnRaw(a0, a1, a2, a3, a4, _requestRegTokenMsisdnOp);
   // REQ-AUTH-025: handle + 4 strings -> i32, same shape as registerWithAuth.
   final submitVerificationToken = lib.lookupFunction<_Handle4StrI32N, _Handle4StrI32D>('barechat_submit_verification_token');
   // REQ-AUTH-006: handle + 1 string -> i32, same shape as bootstrapCrossSigningWithPassword.
@@ -388,13 +410,41 @@ void main() async {
       lib.lookupFunction<_SendPollResponseN, _SendPollResponseD>('barechat_send_poll_response');
   final pruneMediaCache = lib.lookupFunction<_PruneMediaCacheN, _PruneMediaCacheD>('barechat_prune_media_cache');
   // Stories (REQ-CHAT-016 / REQ-MISC-018).
-  final ensureStoryRoom = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_ensure_story_room');
-  final postStory = lib.lookupFunction<_PostStoryN, _PostStoryD>('barechat_post_story');
-  final inviteStoryViewer = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_invite_story_viewer');
-  final removeStoryViewer = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_remove_story_viewer');
-  final listStoryViewers = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_list_story_viewers');
-  final storyFeed = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_story_feed');
-  final getStoryItems = lib.lookupFunction<_HandleStrI32N, _HandleStrI32D>('barechat_get_story_items');
+  final _ensureStoryRoomRaw = lib.lookupFunction<_EnsureStoryRoomRawN, _EnsureStoryRoomRawD>('barechat_ensure_story_room');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _ensureStoryRoomOp = 'ensure_story_room'.toNativeUtf8();
+  int ensureStoryRoom(Pointer<Void> a0) => _ensureStoryRoomRaw(a0, _ensureStoryRoomOp);
+  final _postStoryRaw = lib.lookupFunction<_PostStoryRawN, _PostStoryRawD>('barechat_post_story');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _postStoryOp = 'post_story'.toNativeUtf8();
+  int postStory(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Uint8> a2, int a3, Pointer<Utf8> a4, Pointer<Utf8> a5, Pointer<Utf8> a6, Pointer<Utf8> a7, double a8, double a9) => _postStoryRaw(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, _postStoryOp);
+  final _inviteStoryViewerRaw = lib.lookupFunction<_InviteStoryViewerRawN, _InviteStoryViewerRawD>('barechat_invite_story_viewer');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _inviteStoryViewerOp = 'invite_story_viewer'.toNativeUtf8();
+  int inviteStoryViewer(Pointer<Void> a0, Pointer<Utf8> a1) => _inviteStoryViewerRaw(a0, a1, _inviteStoryViewerOp);
+  final _removeStoryViewerRaw = lib.lookupFunction<_RemoveStoryViewerRawN, _RemoveStoryViewerRawD>('barechat_remove_story_viewer');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _removeStoryViewerOp = 'remove_story_viewer'.toNativeUtf8();
+  int removeStoryViewer(Pointer<Void> a0, Pointer<Utf8> a1) => _removeStoryViewerRaw(a0, a1, _removeStoryViewerOp);
+  final _listStoryViewersRaw = lib.lookupFunction<_ListStoryViewersRawN, _ListStoryViewersRawD>('barechat_list_story_viewers');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _listStoryViewersOp = 'list_story_viewers'.toNativeUtf8();
+  int listStoryViewers(Pointer<Void> a0) => _listStoryViewersRaw(a0, _listStoryViewersOp);
+  final _storyFeedRaw = lib.lookupFunction<_StoryFeedRawN, _StoryFeedRawD>('barechat_story_feed');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _storyFeedOp = 'story_feed'.toNativeUtf8();
+  int storyFeed(Pointer<Void> a0) => _storyFeedRaw(a0, _storyFeedOp);
+  final _getStoryItemsRaw = lib.lookupFunction<_GetStoryItemsRawN, _GetStoryItemsRawD>('barechat_get_story_items');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _getStoryItemsOp = 'get_story_items'.toNativeUtf8();
+  int getStoryItems(Pointer<Void> a0, Pointer<Utf8> a1) => _getStoryItemsRaw(a0, a1, _getStoryItemsOp);
   final markStorySeen = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>('barechat_mark_story_seen');
   final deleteStory = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>('barechat_delete_story');
 
@@ -4360,3 +4410,39 @@ s.serve_forever()
   print('== ${_failures == 0 ? 'ALL E2E CHECKS PASSED' : '$_failures E2E CHECKS FAILED'} ==');
   exit(_failures == 0 ? 0 : 1);
 }
+
+// REQ-ROOM-045: raw bindings with the trailing job-slot-name argument.
+typedef _CreateRoomRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _CreateRoomRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _SearchUserDirectoryRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _SearchUserDirectoryRawD = int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _CreateSpaceRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _CreateSpaceRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RecoverBackupRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RecoverBackupRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UploadForRoomRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UploadForRoomRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _DiscoverHomeserverRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _DiscoverHomeserverRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RequestPasswordResetRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RequestPasswordResetRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ResendPasswordResetRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _ResendPasswordResetRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _RequestRegTokenEmailRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _RequestRegTokenEmailRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _RequestRegTokenMsisdnRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _RequestRegTokenMsisdnRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _EnsureStoryRoomRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnsureStoryRoomRawD = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _PostStoryRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Double, Double, Pointer<Utf8>);
+typedef _PostStoryRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, double, double, Pointer<Utf8>);
+typedef _InviteStoryViewerRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _InviteStoryViewerRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RemoveStoryViewerRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RemoveStoryViewerRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ListStoryViewersRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _ListStoryViewersRawD = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _StoryFeedRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _StoryFeedRawD = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetStoryItemsRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetStoryItemsRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);

@@ -156,12 +156,22 @@ void main() {
   test('loadRoomInfo: state read pending at dispose ends the whole chain',
       () async {
     backend.room.complete(null);
+    List<String>? callsAtDispose;
     await closedWhilePending(
       ctrl.loadRoomInfo,
-      () => backend.encryptionState.complete('{"algorithm":"m.megolm"}'),
+      () {
+        callsAtDispose = List.of(backend.stateCalls);
+        // The follow-up reads start together with the header, so they are
+        // pending too: let every one of them answer after the dispose.
+        backend.encryptionState.complete('{"algorithm":"m.megolm"}');
+        backend.tombstoneState.complete(null);
+        backend.userPack.complete('{}');
+        backend.ignored.complete(const []);
+      },
     );
     expect(ctrl.isEncrypted, isFalse);
-    expect(backend.stateCalls, ['m.room.encryption']);
+    // No state read starts after the dispose.
+    expect(backend.stateCalls, callsAtDispose);
   });
 
   // covers: REQ-CHAT-074
@@ -170,7 +180,11 @@ void main() {
     backend.encryptionState.complete('{"algorithm":"m.megolm"}');
     await closedWhilePending(
       ctrl.loadRoomInfo,
-      () => backend.tombstoneState.complete('{"replacement_room":"!new:x"}'),
+      () {
+        backend.tombstoneState.complete('{"replacement_room":"!new:x"}');
+        backend.userPack.complete('{}');
+        backend.ignored.complete(const []);
+      },
     );
     expect(ctrl.tombstoneReplacementRoomId, isNull);
   });
@@ -188,12 +202,34 @@ void main() {
   });
 
   // covers: REQ-CHAT-074
-  test('togglePin: no state change after dispose', () async {
+  test('togglePin: answer after dispose causes no notify and no throw',
+      () async {
+    // The pin shows at once (before the dispose); the server's answer
+    // arriving later must change and notify nothing.
     await closedWhilePending(
       () => ctrl.togglePin(r'$e1'),
       backend.pin.complete,
     );
-    expect(ctrl.pinnedEventIds, isEmpty);
+  });
+
+  // covers: REQ-CHAT-074, REQ-CHAT-083
+  test('togglePin: failure after dispose causes no notify, error is rethrown',
+      () async {
+    Object? error;
+    List<String>? pinsAtDispose;
+    await closedWhilePending(
+      () => ctrl.togglePin(r'$e1').catchError((Object e) {
+        error = e;
+        return false;
+      }),
+      () {
+        pinsAtDispose = ctrl.pinnedEventIds;
+        backend.pin.completeError(StateError('offline'));
+      },
+    );
+    expect(error, isA<StateError>());
+    // The revert is part of the live screen: after dispose nothing is touched.
+    expect(ctrl.pinnedEventIds, same(pinsAtDispose));
   });
 
   // covers: REQ-CHAT-074

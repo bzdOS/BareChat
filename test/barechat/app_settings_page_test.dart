@@ -8,7 +8,11 @@
 // existed but had no caller anywhere. This locks down that the row now
 // shows whatever PackageInfo actually reports (so it can never silently
 // drift from what shipped) and that tapping it opens that real dialog.
+import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/app_settings_page.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show AppSettingsKeys;
+import 'package:barechat/barechat/ui/setting_labels.dart';
+import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +36,7 @@ void main() {
     await AppSettings.init(loadWebConfigFile: false);
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, ) async {
     // BCAppSettings renders every row in kSettings before the "About"
     // section this version row lives in — a tall viewport reaches it
     // without needing a real scroll gesture (same approach as
@@ -53,6 +57,16 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  group('no hub entry in settings', () {
+    testWidgets('settings show no hub tile, hub icon or My hub text', (tester) async {
+      PackageInfo.setMockInitialValues(appName: 'BareChat', packageName: 'p', version: '1.0.1', buildNumber: '1', buildSignature: '');
+      await pump(tester);
+      expect(find.byIcon(Icons.hub_outlined), findsNothing);
+      expect(find.text('My hub'), findsNothing);
+      expect(find.byKey(AppSettingsKeys.agentSettingsTile), findsOneWidget);
+    });
+  });
 
   // covers: REQ-PLAT-036
   // covers: REQ-SMALL-005
@@ -162,5 +176,32 @@ void main() {
         },
       );
     }
+  });
+
+  group('agent and MCP tiles come before every settings row', () {
+    testWidgets('order: agent, (MCP on desktop), then kSettings rows', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.pumpAndSettle();
+      final l10n = L10n.of(tester.element(find.byType(BCAppSettings)));
+      final firstRow = kSettings.firstWhere((r) => r.page == 'settings');
+      final rowTop = tester.getTopLeft(find.text(settingLabel(l10n, firstRow))).dy;
+      final agent = tester.getTopLeft(
+        find.byKey(AppSettingsKeys.agentSettingsTile),
+      ).dy;
+      final mcp = find.byKey(AppSettingsKeys.agentMcpTile);
+      if (PlatformInfos.isDesktop) {
+        expect(mcp, findsOneWidget);
+        final mcpTop = tester.getTopLeft(mcp).dy;
+        expect(agent, lessThan(mcpTop));
+        expect(mcpTop, lessThan(rowTop));
+      } else {
+        expect(mcp, findsNothing);
+      }
+      // The agent tile is the first thing in the list.
+      expect(agent, lessThan(rowTop));
+      expect(find.text(l10n.agentSettingsTitle), findsOneWidget);
+    });
   });
 }

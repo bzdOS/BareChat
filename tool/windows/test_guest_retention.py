@@ -6,7 +6,7 @@
 # MODULE: test_guest_retention.py
 # purpose: Test guest_retention.py against a fake guest_agent: protected and
 #   candidate directories stay, a dry run deletes nothing, paths outside the
-#   allowed roots are refused.
+#   allowed roots are refused; old flutter_build hash dirs go, newest stay.
 # input: none (pytest)
 # output: pass/fail
 # sideEffects: none
@@ -336,7 +336,7 @@ STORE = "\n".join([
 
 
 def test_store_listing_keeps_newest_per_target():
-    items, store = R.parse_listing(LISTING + STORE)
+    items, store, _ = R.parse_listing(LISTING + STORE)
     assert len(items) == 11 and len(store) == 6
     todo = R.select_store(store)
     # newest three x86_64 ids (ee55, dd44, cc33) and the only aarch64 id stay
@@ -377,3 +377,174 @@ def test_store_delete_is_exact_path(monkeypatch, capsys):
     assert "aa11" in deletes[0] and "bb22" in deletes[0]
     for kept in ("cc33", "dd44", "ee55", "ff66"):
         assert kept not in deletes[0]
+
+
+# ---- (f) old hash dirs under E:\bc-gb\.dart_tool\flutter_build ----
+
+FB = "E:\\bc-gb\\.dart_tool\\flutter_build"
+FB_C = "C:\\bc-gb\\.dart_tool\\flutter_build"
+
+
+def _fb(n, size=100):
+    return "".join(f"FBITEM|{FB}\\h{i}|{size}|2026-12-0{i + 1}T10:00:00\n"
+                   for i in range(n))
+
+
+def _fb_run(monkeypatch, capsys, listing, argv):
+    fake = Fake()
+
+    def ps(script, timeout=0):
+        if "@PATHS@" not in script and "Remove-Item" not in script:
+            return 0, listing
+        return Fake.guest_ps(fake, script, timeout)
+
+    monkeypatch.setattr(R, "run_ps", ps)
+    with pytest.raises(SystemExit) as e:
+        R.main(argv)
+    return fake, e.value.code, capsys.readouterr().out
+
+
+def test_five_flutter_build_dirs_two_oldest_deleted(monkeypatch, capsys):
+    # listed out of order: selection is by time, not by listing order
+    lines = _fb(5).splitlines(True)
+    listing = "".join([lines[3], lines[0], lines[4], lines[2], lines[1]])
+    _, code, out = _fb_run(monkeypatch, capsys, listing, ["--apply"])
+    assert code == 0 and "removed=2 freed=200" in out
+    fake, code, out = _fb_run(monkeypatch, capsys, listing, [])
+    assert code == 0 and "DRY guest_retention: n=2 bytes=200" in out
+    assert f"{FB}\\h0" in out and f"{FB}\\h1" in out
+    for kept in ("h2", "h3", "h4"):
+        assert f"{FB}\\{kept}" not in out
+    fake, _, _ = _fb_run(monkeypatch, capsys, listing, ["--apply"])
+    delete = [s for s in fake.scripts if "Remove-Item" in s][0]
+    assert f"{FB}\\h0" in delete and f"{FB}\\h1" in delete
+    assert "h2" not in delete and "*" not in delete
+
+
+@pytest.mark.parametrize("n", [0, 1, 3])
+def test_three_or_fewer_flutter_build_dirs_not_listed(monkeypatch, capsys, n):
+    _, code, out = _fb_run(monkeypatch, capsys, _fb(n), [])
+    assert code == 0 and "DRY guest_retention: n=0 bytes=0" in out
+    assert "flutter_build" not in out
+
+
+@pytest.mark.parametrize("bad", [
+    "C:\\bc-gb\\build", "E:\\bc-gb\\build", FB, FB + "\\",
+    "C:\\bc-gb\\.dart_tool", "E:\\bc-gb\\.dart_tool",
+    "C:\\bc-gb", "E:\\bc-gb", FB_C, FB_C + "\\h1", FB_C + "\\abc",
+    "E:\\bc-gb\\.dart_tool\\flutter_build\\h1\\deep", FB + "\\..\\x", FB + "\\a\\b", FB + "\\a..b",
+    FB + "\\h*", FB + "\\h?", "C:\\bc-gb\\.dart_tool\\other\\h1",
+    "D:\\bc-gb\\.dart_tool\\flutter_build\\h1"])
+def test_flutter_build_recheck_refuses_outside_paths(bad):
+    assert not R.is_flutter_build_dir(bad)
+    with pytest.raises(R.G.GuestError):
+        R.check_deletable(bad, R.keep_set([], []))
+
+
+def test_flutter_build_good_path_ok_but_kept_newest_refused():
+    good = FB + "\\abc123"
+    assert R.is_flutter_build_dir(good)
+    R.check_deletable(good, R.keep_set([], []))
+    with pytest.raises(R.G.GuestError, match="protected"):
+        R.check_deletable(good, R.keep_set([], []) | {R._norm(good)})
+
+
+def test_crafted_flutter_build_path_never_reaches_guest(monkeypatch, capsys):
+    agent = FakeAgent()
+    _no_files(monkeypatch, agent)
+    monkeypatch.setattr(R, "select_flutter_build", lambda fb: (
+        [(FB + "\\..\\build", 1), (FB, 1)], set()))
+    with pytest.raises(SystemExit) as e:
+        R.main(["--apply"])
+    assert e.value.code == 1 and "refusing" in capsys.readouterr().out
+    assert sum(1 for c in agent.cmds if c["execute"] == "guest-exec") == 1
+
+
+def test_listed_non_child_flutter_build_entries_ignored(monkeypatch, capsys):
+    listing = _fb(5) + f"FBITEM|{FB}\\h0\\deep|1|2026-01-01T00:00:00\n" \
+        "FBITEM|C:\\bc-gb\\build|1|2026-01-01T00:00:00\n"
+    _, code, out = _fb_run(monkeypatch, capsys, listing, [])
+    assert "n=2 bytes=200" in out and "deep" not in out and "bc-gb\\build" not in out
+
+
+def test_flutter_build_lock_is_skipped_and_other_classes_unchanged(
+        monkeypatch, capsys, tmp_path):
+    locked = f"{FB}\\h0"
+    fake = Fake()
+
+    def ps(script, timeout=0):
+        if "@PATHS@" not in script and "Remove-Item" not in script:
+            return 0, LISTING + _fb(5)
+        rc, t = Fake.guest_ps(fake, script, timeout)
+        return rc, t.replace(f"GONE|{locked}", f"LEFT|{locked}|{SHARING}")
+
+    monkeypatch.setattr(R, "run_ps", ps)
+    with pytest.raises(SystemExit) as e:
+        R.main(CAND + ["--apply", "--state", str(tmp_path / "s.json")])
+    out = capsys.readouterr().out
+    assert e.value.code == 2 and "SKIPPED guest_retention:" in out
+    assert locked in out and "tick=1" in out
+    # the other classes (C:\\bc-*, Temp input*) went in the same run
+    delete = [s for s in fake.scripts if "Remove-Item" in s][0]
+    assert "C:\\bc-old1" in delete and "input123" in delete
+
+
+def test_e_drive_listing_only_flutter_build_children_selected(monkeypatch,
+                                                             capsys):
+    # listing mixes the E: tree, its parents, the C: junction path and the
+    # C: copy of the hash dirs; only the two oldest E: children may go.
+    extra = "".join([
+        "FBITEM|E:\\bc-gb|1|2026-01-01T00:00:00\n",
+        "FBITEM|E:\\bc-gb\\.dart_tool|1|2026-01-01T00:00:00\n",
+        f"FBITEM|{FB}|1|2026-01-01T00:00:00\n",
+        "FBITEM|E:\\bc-gb\\build|1|2026-01-01T00:00:00\n",
+        "FBITEM|C:\\bc-gb|1|2026-01-01T00:00:00\n",
+        f"FBITEM|{FB_C}\\h0|1|2026-01-01T00:00:00\n",
+        "ITEM|E:\\bc-gb|5\nITEM|E:\\cargo-target|5\n",
+    ])
+    listing = _fb(5) + extra
+    fake, code, out = _fb_run(monkeypatch, capsys, listing, ["--apply"])
+    assert code == 0 and "removed=2 freed=200" in out
+    delete = [s for s in fake.scripts if "Remove-Item" in s][0]
+    assert f"{FB}\\h0" in delete and f"{FB}\\h1" in delete
+    for never in ("E:\\bc-gb'", "E:\\bc-gb\\.dart_tool'", f"{FB}'",
+                  "E:\\bc-gb\\build", "C:\\bc-gb", "cargo-target", "h2",
+                  "h3", "h4"):
+        assert never not in delete
+
+
+def test_e_bc_gb_is_protected_like_c_junction():
+    for p in ("E:\\bc-gb", "e:/BC-GB", "E:\\bc-gb\\build",
+              "E:\\bc-gb\\.dart_tool", "C:\\bc-gb"):
+        assert R.is_protected(p)
+        with pytest.raises(R.G.GuestError):
+            R.check_deletable(p, R.keep_set([], []))
+
+
+def test_c_drive_flutter_build_child_is_not_deletable():
+    assert not R.is_flutter_build_dir(FB_C + "\\h1")
+    with pytest.raises(R.G.GuestError):
+        R.check_deletable(FB_C + "\\h1", R.keep_set([], []))
+    assert R.select_flutter_build(
+        [(f"{FB_C}\\h{i}", 1, f"2026-12-0{i + 1}T00:00:00")
+         for i in range(6)]) == ([], set())
+
+
+def test_listing_script_reads_flutter_build_from_e():
+    # behaviour: the script that goes to the guest is what the Fake receives
+    seen = []
+
+    def ps(script, timeout=0):
+        seen.append(script)
+        return 0, ""
+
+    old = R.run_ps
+    R.run_ps = ps
+    try:
+        with pytest.raises(SystemExit):
+            R.main([])
+    finally:
+        R.run_ps = old
+    listing = [s for s in seen if "FBITEM" in s][0]
+    assert "E:\\bc-gb\\.dart_tool\\flutter_build" in listing
+    assert "C:\\bc-gb\\.dart_tool" not in listing

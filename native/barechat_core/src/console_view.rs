@@ -202,16 +202,36 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
     let mut children_of: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let mut parents_of: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let rooms = client.joined_rooms();
-    // m.space.parent on the child, and m.space.child on the parent.
+    // First pass, 8 rooms at a time: space marker + full /state. Results keep
+    // the `joined_rooms()` order.
+    let first: Vec<(bool, Result<Vec<serde_json::Value>, String>)> =
+        crate::room_list::map_bounded(&rooms, crate::room_list::ROOM_LIST_CONCURRENCY, |room| async move {
+            let sp = room.is_space() || fetch_type_marker(client, room, SPACE_ROOM_MARKER_TYPE).await;
+            let req = ruma::api::client::state::get_state_events::v3::Request::new(room.room_id().to_owned());
+            let st = client.send(req).await.map_err(|e| e.to_string()).map(|resp| {
+                resp.room_state
+                    .iter()
+                    .filter_map(|raw| serde_json::from_str::<serde_json::Value>(raw.json().get()).ok())
+                    .collect::<Vec<_>>()
+            });
+            (sp, st)
+        })
+        .await;
     let mut is_space_of: std::collections::BTreeMap<String, bool> = Default::default();
-    for room in &rooms {
+    let mut errors_of: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let mut state_failed = 0usize;
+    for (room, (sp, st)) in rooms.iter().zip(first) {
         let id = room.room_id().to_string();
-        let sp = room.is_space() || fetch_type_marker(client, room, SPACE_ROOM_MARKER_TYPE).await;
         is_space_of.insert(id.clone(), sp);
-        let req = ruma::api::client::state::get_state_events::v3::Request::new(room.room_id().to_owned());
-        let Ok(resp) = client.send(req).await else { continue };
-        for raw in &resp.room_state {
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(raw.json().get()) else { continue };
+        let events = match st {
+            Ok(e) => e,
+            Err(e) => {
+                state_failed += 1;
+                errors_of.entry(id.clone()).or_default().push(format!("state: {e}"));
+                continue;
+            }
+        };
+        for v in &events {
             let non_empty = v.get("content").and_then(|c| c.as_object()).is_some_and(|o| !o.is_empty());
             let sk = v.get("state_key").and_then(|s| s.as_str()).unwrap_or("");
             if !non_empty || sk.is_empty() { continue; }
@@ -222,18 +242,42 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
             }
         }
     }
+    if !rooms.is_empty() && state_failed == rooms.len() {
+        let first_err = errors_of.values().next().and_then(|v| v.first()).cloned().unwrap_or_default();
+        return Ok(json!({
+            "ok": false, "op": "rooms", "rooms": [], "failed_rooms": state_failed,
+            "error": format!("/state failed for all {} rooms ({first_err})", rooms.len()),
+        }));
+    }
     for (space, kids) in &children_of {
         for k in kids {
             let p = parents_of.entry(k.clone()).or_default();
             if !p.contains(space) { p.push(space.clone()); }
         }
     }
+    // Second pass, 8 rooms at a time: /messages + member names.
+    let second: Vec<(Result<Vec<serde_json::Value>, String>, std::collections::HashMap<String, String>)> =
+        crate::room_list::map_bounded(&rooms, crate::room_list::ROOM_LIST_CONCURRENCY, |room| async move {
+            match console_fetch_raw(room, events_limit).await {
+                Ok(ev) => {
+                    let names = console_member_names(room, &ev).await;
+                    (Ok(ev), names)
+                }
+                Err(e) => (Err(e), Default::default()),
+            }
+        })
+        .await;
     let mut out = Vec::new();
-    for room in &rooms {
+    for (room, (fetched, names)) in rooms.iter().zip(second) {
         let rid = room.room_id().to_string();
         let rj = room_to_json(room);
-        let events = console_fetch_raw(room, events_limit).await.unwrap_or_default();
-        let names = console_member_names(room, &events).await;
+        let events = match fetched {
+            Ok(e) => e,
+            Err(e) => {
+                errors_of.entry(rid.clone()).or_default().push(format!("messages: {e}"));
+                Vec::new()
+            }
+        };
         let msgs: Vec<serde_json::Value> = events
             .iter()
             .filter(|e| matches!(e.get("type").and_then(|t| t.as_str()), Some("m.room.message" | "m.sticker" | "m.room.encrypted" | "m.reaction")))
@@ -270,9 +314,11 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
             "preview": preview,
         });
         if let Some(k) = children_of.get(&rid) { o["space_children"] = json!(k); }
+        if let Some(e) = errors_of.get(&rid) { o["errors"] = json!(e); }
         out.push(o);
     }
-    Ok(json!({"ok": true, "op": "rooms", "rooms": out}))
+    let failed_rooms = errors_of.len();
+    Ok(json!({"ok": true, "op": "rooms", "rooms": out, "failed_rooms": failed_rooms}))
 }
 
 #[cfg(test)]

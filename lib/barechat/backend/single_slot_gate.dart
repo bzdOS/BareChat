@@ -27,10 +27,10 @@ class SingleSlotGate {
   /// queued behind it. An idle gate starts [op] at once.
   Future<T> run<T>(Future<T> Function() op) {
     final previous = _tail;
-    final Future<T> result = previous == null
+    final result = previous == null
         ? Future<T>.sync(op)
         : previous.then((_) => op());
-    final Future<void> mine = result.then<void>((_) {}, onError: (Object _) {});
+    final mine = result.then<void>((_) {}, onError: (Object _) {});
     _tail = mine;
     mine.then<void>((_) {
       if (identical(_tail, mine)) _tail = null;

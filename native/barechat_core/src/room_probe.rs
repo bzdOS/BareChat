@@ -188,11 +188,20 @@ pub(crate) fn schedule_room_probe(state: &Arc<AccountState>, client: &Client, ro
     startup_progress_update(state, |p| p.probe_scheduled());
     let (client, room, state) = (client.clone(), room.clone(), state.clone());
     tokio::spawn(async move {
-        let _permit = ROOM_PROBE_PERMITS.acquire().await;
-        let space_marker = fetch_type_marker(&client, &room, SPACE_ROOM_MARKER_TYPE).await;
-        let encrypted = match encryption_state_flag(room.encryption_state()) {
-            Some(f) => Some(f),
-            None => latest_encryption_flag(room.latest_encryption_state().await),
+        // A joined room whose state arrived by /sync is answered from the
+        // local store with no request and no permit.
+        let from_store = probe_from_store(&room).await;
+        let (space_marker, encrypted) = match from_store {
+            Some(p) => (p.space_marker, p.encrypted),
+            None => {
+                let _permit = ROOM_PROBE_PERMITS.acquire().await;
+                let space_marker = fetch_type_marker(&client, &room, SPACE_ROOM_MARKER_TYPE).await;
+                let encrypted = match encryption_state_flag(room.encryption_state()) {
+                    Some(f) => Some(f),
+                    None => latest_encryption_flag(room.latest_encryption_state().await),
+                };
+                (space_marker, encrypted)
+            }
         };
         state.room_probes.lock().unwrap_or_else(|p| p.into_inner())
             .insert(key.clone(), RoomProbe { space_marker, encrypted });
@@ -201,6 +210,63 @@ pub(crate) fn schedule_room_probe(state: &Arc<AccountState>, client: &Client, ro
     });
 }
 // END_SCHEDULE_ROOM_PROBE
+
+// START_REGISTER_PROBE_INVALIDATION
+/// purpose: A finished probe is cached once per room per account, so a state
+///   event that later changes its answer (the space marker or
+///   `m.room.encryption` arriving in a later sync, for a room first seen
+///   without it) must drop the cached entry; the next render re-probes (from
+///   the store, now holding the event). Events seen in the first sync of a
+///   room drop an entry that is not there yet: harmless.
+/// input: the client and this account's state.
+/// output: none.
+/// sideEffects: registers a sync event handler; removes cache entries.
+pub(crate) fn register_probe_invalidation_handler(client: &Client, state: Arc<AccountState>) {
+    client.add_event_handler(move |raw: matrix_sdk::ruma::serde::Raw<ruma::events::AnySyncStateEvent>, room: Room| {
+        let state = state.clone();
+        async move {
+            let ty = raw.get_field::<String>("type").ok().flatten().unwrap_or_default();
+            if ty == SPACE_ROOM_MARKER_TYPE || ty == "m.room.encryption" {
+                state.room_probes.lock().unwrap_or_else(|p| p.into_inner()).remove(&room_probe_key(&room));
+            }
+        }
+    });
+}
+// END_REGISTER_PROBE_INVALIDATION
+
+// START_PROBE_FROM_STORE
+/// purpose: Answer the room probe from the local state store when the room is
+///   joined and its full state has been synced: the space marker is the
+///   presence of the custom state event, the encryption flag is the presence
+///   of `m.room.encryption`. In such a room an absent event is read as "not
+///   encrypted" for display only: the SDK's own encryption-state flag is NOT
+///   touched (it keeps guarding the send path). Returns
+///   None (the caller asks the server) for any room whose state is not fully
+///   known locally (invite, just created, partial) or when the store read fails.
+/// input: the room.
+/// output: the probe, or None when the store cannot answer.
+/// sideEffects: none (local store reads only).
+pub(crate) async fn probe_from_store(room: &Room) -> Option<RoomProbe> {
+    if room.state() != matrix_sdk::RoomState::Joined || !room.is_state_fully_synced() { return None; }
+    let marker = room
+        .get_state_event(ruma::events::StateEventType::from(SPACE_ROOM_MARKER_TYPE), "")
+        .await
+        .ok()?;
+    let space_marker = marker
+        .and_then(|ev| { let raw = match &ev { matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Sync(r) => r.json().get().to_owned(), matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Stripped(r) => r.json().get().to_owned() }; serde_json::from_str::<serde_json::Value>(&raw).ok() })
+        .and_then(|v| v.get("content").and_then(|c| c.as_object().map(|o| !o.is_empty())))
+        .unwrap_or(false);
+    // The SDK's own encryption flag is left alone: it stays Unknown for a room
+    // whose sync carried no `m.room.encryption`, so the send path still asks
+    // the server once before it may send in clear. Only the probe's answer
+    // (a display value) is derived from the store.
+    let encrypted = match encryption_state_flag(room.encryption_state()) {
+        Some(f) => f,
+        None => room.get_state_event(ruma::events::StateEventType::RoomEncryption, "").await.ok()?.is_some(),
+    };
+    Some(RoomProbe { space_marker, encrypted: Some(encrypted) })
+}
+// END_PROBE_FROM_STORE
 
 /// purpose: Whether the room is a space, without waiting for the network:
 /// the synced state first, then the cached probe, else the local room type
@@ -702,6 +768,15 @@ mod room_probe_tests {
             .sync_once(SyncSettings::default().timeout(std::time::Duration::from_secs(0)))
             .await
             .expect("sync_once");
+        // These tests measure the network fallback (bounded batches, cached
+        // 404s): make every room one whose state is not fully known locally,
+        // so the store-first probe (`probe_from_store`) does not answer it.
+        for r in client.joined_rooms() {
+            r.update_room_info(|mut i| {
+                i.mark_state_partially_synced();
+                (i, matrix_sdk_base::RoomInfoNotableUpdateReasons::empty())
+            }).await;
+        }
         (client, server)
     }
 

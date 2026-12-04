@@ -12,8 +12,8 @@ pub extern "C" fn barechat_change_password(handle: *mut BareChatClient, old_pass
 pub extern "C" fn barechat_clear_media_cache(handle: *mut BareChatClient) -> i32
 pub extern "C" fn barechat_clear_message_cache(handle: *mut BareChatClient, room_id: *const c_char) -> i32
 pub extern "C" fn barechat_confirm_password_reset(handle: *mut BareChatClient, homeserver: *const c_char, sid: *const c_char, client_secret: *const c_char, new_password: *const c_char) -> i32
-pub extern "C" fn barechat_create_room(handle: *mut BareChatClient, name: *const c_char, topic: *const c_char, is_dm: i32, invitees_json: *const c_char, encrypt: i32) -> i32
-pub extern "C" fn barechat_create_space(handle: *mut BareChatClient, name: *const c_char, topic: *const c_char, invitees_json: *const c_char) -> i32
+pub extern "C" fn barechat_create_room(handle: *mut BareChatClient, name: *const c_char, topic: *const c_char, is_dm: i32, invitees_json: *const c_char, encrypt: i32, op: *const c_char) -> i32
+pub extern "C" fn barechat_create_space(handle: *mut BareChatClient, name: *const c_char, topic: *const c_char, invitees_json: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_cross_signing_status(handle: *const BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_deactivate_account(handle: *mut BareChatClient, password: *const c_char) -> i32
 pub extern "C" fn barechat_deactivate_account_uia_info(handle: *mut BareChatClient) -> *mut c_char
@@ -25,11 +25,11 @@ pub extern "C" fn barechat_delete_media_archive(handle: *mut BareChatClient) -> 
 pub extern "C" fn barechat_delete_profile_field(handle: *mut BareChatClient, key: *const c_char) -> i32
 pub extern "C" fn barechat_destroy(handle: *mut BareChatClient)
 pub extern "C" fn barechat_discard_room_key(handle: *mut BareChatClient, room_id: *const c_char) -> i32
-pub extern "C" fn barechat_discover_homeserver(handle: *mut BareChatClient, input: *const c_char) -> i32
+pub extern "C" fn barechat_discover_homeserver(handle: *mut BareChatClient, input: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_enable_backup(handle: *const BareChatClient) -> i32
 pub extern "C" fn barechat_enable_encryption(handle: *mut BareChatClient, room_id: *const c_char) -> i32
 pub extern "C" fn barechat_ensure_history_backup(handle: *mut BareChatClient) -> *mut c_char
-pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient) -> i32
+pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient, op: *const c_char) -> i32
 pub extern "C" fn barechat_erase_media(handle: *mut BareChatClient, urls_json: *const c_char) -> i32
 pub extern "C" fn barechat_erase_room_media(handle: *mut BareChatClient, room_id: *const c_char) -> i32
 pub extern "C" fn barechat_event_notify_actions(handle: *mut BareChatClient, room_id: *const c_char, event_id: *const c_char) -> *mut c_char
@@ -65,14 +65,14 @@ pub extern "C" fn barechat_get_space_hierarchy(handle: *const BareChatClient, ro
 pub extern "C" fn barechat_get_sso_url(handle: *mut BareChatClient, homeserver: *const c_char, redirect_url: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_get_state_event(handle: *mut BareChatClient, room_id: *const c_char, event_type: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_get_state_event_start(handle: *mut BareChatClient, room_id: *const c_char, event_type: *const c_char, op: *const c_char) -> i32
-pub extern "C" fn barechat_get_story_items(handle: *mut BareChatClient, room_id: *const c_char) -> i32
+pub extern "C" fn barechat_get_story_items(handle: *mut BareChatClient, room_id: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_get_thread_receipts(handle: *const BareChatClient, room_id: *const c_char, thread_id: *const c_char, event_id: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_get_thread_relations(handle: *const BareChatClient, room_id: *const c_char, event_id: *const c_char, from: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_get_user_image_pack(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_ignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32
 pub extern "C" fn barechat_import_session(db_path: *const c_char, export_json: *const c_char, passphrase: *const c_char, store_key: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_init(db_path: *const c_char, store_key: *const c_char) -> *mut BareChatClient
-pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32
+pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user_id: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_is_logged_in(handle: *const BareChatClient) -> i32
 pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_join(handle: *mut BareChatClient, room_id: *const c_char) -> i32
@@ -82,7 +82,7 @@ pub extern "C" fn barechat_knock(handle: *mut BareChatClient, room_id_or_alias: 
 pub extern "C" fn barechat_last_error(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_leave(handle: *mut BareChatClient, room_id: *const c_char) -> i32
 pub extern "C" fn barechat_list_custom_profile_fields(handle: *const BareChatClient) -> *mut c_char
-pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient) -> i32
+pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient, op: *const c_char) -> i32
 pub extern "C" fn barechat_log_latest_seq() -> u64
 pub extern "C" fn barechat_log_since(after_seq: u64) -> *mut c_char
 pub extern "C" fn barechat_login(handle: *mut BareChatClient, homeserver: *const c_char, user: *const c_char, password: *const c_char) -> i32
@@ -93,26 +93,26 @@ pub extern "C" fn barechat_mark_story_seen(handle: *mut BareChatClient, room_id:
 pub extern "C" fn barechat_media_archive_size(handle: *mut BareChatClient) -> i32
 pub extern "C" fn barechat_media_cache_size(handle: *mut BareChatClient) -> i32
 pub extern "C" fn barechat_media_upload_limit(handle: *const BareChatClient) -> i32
-pub extern "C" fn barechat_post_story(handle: *mut BareChatClient, room_id: *const c_char, data: *const u8, len: i32, mime_type: *const c_char, filename: *const c_char, story_media_msgtype: *const c_char, overlay_text: *const c_char, overlay_dx: f64, overlay_dy: f64) -> i32
-pub extern "C" fn barechat_prepare_sticker_media(handle: *mut BareChatClient, room_id: *const c_char, mxc_url: *const c_char) -> i32
+pub extern "C" fn barechat_post_story(handle: *mut BareChatClient, room_id: *const c_char, data: *const u8, len: i32, mime_type: *const c_char, filename: *const c_char, story_media_msgtype: *const c_char, overlay_text: *const c_char, overlay_dx: f64, overlay_dy: f64, op: *const c_char) -> i32
+pub extern "C" fn barechat_prepare_sticker_media(handle: *mut BareChatClient, room_id: *const c_char, mxc_url: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_prune_media_cache(handle: *mut BareChatClient, max_age_secs: i32, max_total_mb: i32) -> i32
-pub extern "C" fn barechat_recover_backup(handle: *mut BareChatClient, recovery_key: *const c_char) -> i32
+pub extern "C" fn barechat_recover_backup(handle: *mut BareChatClient, recovery_key: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_redact_start(handle: *mut BareChatClient, room_id: *const c_char, event_id: *const c_char, reason: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_refresh_access_token(handle: *mut BareChatClient) -> i32
 pub extern "C" fn barechat_register(handle: *mut BareChatClient, homeserver: *const c_char, user: *const c_char, password: *const c_char) -> i32
 pub extern "C" fn barechat_register_with_auth(handle: *mut BareChatClient, homeserver: *const c_char, user: *const c_char, password: *const c_char, auth_json: *const c_char) -> i32
 pub extern "C" fn barechat_remove_space_child(handle: *mut BareChatClient, space_id: *const c_char, child_room_id: *const c_char) -> i32
-pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32
+pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user_id: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_rename_device(handle: *mut BareChatClient, device_id: *const c_char, display_name: *const c_char) -> i32
 pub extern "C" fn barechat_report_content(handle: *mut BareChatClient, room_id: *const c_char, event_id: *const c_char, reason: *const c_char) -> i32
-pub extern "C" fn barechat_request_password_reset(handle: *mut BareChatClient, homeserver: *const c_char, email: *const c_char) -> i32
-pub extern "C" fn barechat_request_registration_token_email(handle: *mut BareChatClient, homeserver: *const c_char, email: *const c_char, send_attempt: i32) -> i32
-pub extern "C" fn barechat_request_registration_token_msisdn(handle: *mut BareChatClient, homeserver: *const c_char, country: *const c_char, phone_number: *const c_char, send_attempt: i32) -> i32
-pub extern "C" fn barechat_resend_password_reset(handle: *mut BareChatClient, homeserver: *const c_char, email: *const c_char, client_secret: *const c_char, send_attempt: i32) -> i32
+pub extern "C" fn barechat_request_password_reset(handle: *mut BareChatClient, homeserver: *const c_char, email: *const c_char, op: *const c_char) -> i32
+pub extern "C" fn barechat_request_registration_token_email(handle: *mut BareChatClient, homeserver: *const c_char, email: *const c_char, send_attempt: i32, op: *const c_char) -> i32
+pub extern "C" fn barechat_request_registration_token_msisdn(handle: *mut BareChatClient, homeserver: *const c_char, country: *const c_char, phone_number: *const c_char, send_attempt: i32, op: *const c_char) -> i32
+pub extern "C" fn barechat_resend_password_reset(handle: *mut BareChatClient, homeserver: *const c_char, email: *const c_char, client_secret: *const c_char, send_attempt: i32, op: *const c_char) -> i32
 pub extern "C" fn barechat_reset_history_backup(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_resolve_mentions(text: *const c_char, members_json: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_search_messages(handle: *mut BareChatClient, query: *const c_char, limit: i32) -> *mut c_char
-pub extern "C" fn barechat_search_user_directory(handle: *mut BareChatClient, query: *const c_char, limit: i32) -> i32
+pub extern "C" fn barechat_search_user_directory(handle: *mut BareChatClient, query: *const c_char, limit: i32, op: *const c_char) -> i32
 pub extern "C" fn barechat_send_beacon_update(handle: *mut BareChatClient, room_id: *const c_char, beacon_info_event_id: *const c_char, geo_uri: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_send_call_event(handle: *mut BareChatClient, room_id: *const c_char, event_type: *const c_char, content_json: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_send_edit(handle: *mut BareChatClient, room_id: *const c_char, edit_event_id: *const c_char, new_text: *const c_char, msgtype: *const c_char, mentions_json: *const c_char, original_content_json: *const c_char) -> *mut c_char
@@ -145,7 +145,7 @@ pub extern "C" fn barechat_start_location_beacon(handle: *mut BareChatClient, ro
 pub extern "C" fn barechat_startup_progress(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_stop_location_beacon(handle: *mut BareChatClient, room_id: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_store_state(db_path: *const c_char) -> *mut c_char
-pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32
+pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient, op: *const c_char) -> i32
 pub extern "C" fn barechat_submit_verification_token(handle: *mut BareChatClient, submit_url: *const c_char, sid: *const c_char, client_secret: *const c_char, token: *const c_char) -> i32
 pub extern "C" fn barechat_sync(handle: *mut BareChatClient, since: *const c_char) -> *mut c_char
 pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char
@@ -153,8 +153,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
 pub extern "C" fn barechat_sync_state(handle: *mut BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32
 pub extern "C" fn barechat_unmute_room(handle: *mut BareChatClient, room_id: *const c_char, is_encrypted: i32, is_one_to_one: i32) -> i32
-pub extern "C" fn barechat_upload_media(handle: *mut BareChatClient, data: *const u8, len: i32, mime_type: *const c_char, filename: *const c_char) -> i32
-pub extern "C" fn barechat_upload_media_for_room(handle: *mut BareChatClient, room_id: *const c_char, data: *const u8, len: i32, mime_type: *const c_char, filename: *const c_char) -> i32
+pub extern "C" fn barechat_upload_media(handle: *mut BareChatClient, data: *const u8, len: i32, mime_type: *const c_char, filename: *const c_char, op: *const c_char) -> i32
+pub extern "C" fn barechat_upload_media_for_room(handle: *mut BareChatClient, room_id: *const c_char, data: *const u8, len: i32, mime_type: *const c_char, filename: *const c_char, op: *const c_char) -> i32
 pub extern "C" fn barechat_user_id(handle: *const BareChatClient) -> *mut c_char
 pub extern "C" fn barechat_verification_accept(handle: *mut BareChatClient, user_id: *const c_char, flow_id: *const c_char) -> i32
 pub extern "C" fn barechat_verification_cancel(handle: *mut BareChatClient) -> i32
@@ -179,8 +179,8 @@ barechat_change_password(handle:pointer,old_password:string,new_password:string)
 barechat_clear_media_cache(handle:pointer) -> i32
 barechat_clear_message_cache(handle:pointer,room_id:string) -> i32
 barechat_confirm_password_reset(handle:pointer,homeserver:string,sid:string,client_secret:string,new_password:string) -> i32
-barechat_create_room(handle:pointer,name:string,topic:string,is_dm:i32,invitees_json:string,encrypt:i32) -> i32
-barechat_create_space(handle:pointer,name:string,topic:string,invitees_json:string) -> i32
+barechat_create_room(handle:pointer,name:string,topic:string,is_dm:i32,invitees_json:string,encrypt:i32,op:string) -> i32
+barechat_create_space(handle:pointer,name:string,topic:string,invitees_json:string,op:string) -> i32
 barechat_cross_signing_status(handle:pointer) -> string
 barechat_deactivate_account(handle:pointer,password:string) -> i32
 barechat_deactivate_account_uia_info(handle:pointer) -> string
@@ -193,11 +193,11 @@ barechat_delete_profile_field(handle:pointer,key:string) -> i32
 barechat_delete_story(handle:pointer,room_id:string,event_id:string) -> i32
 barechat_destroy(handle:pointer) -> void
 barechat_discard_room_key(handle:pointer,room_id:string) -> i32
-barechat_discover_homeserver(handle:pointer,input:string) -> i32
+barechat_discover_homeserver(handle:pointer,input:string,op:string) -> i32
 barechat_enable_backup(handle:pointer) -> i32
 barechat_enable_encryption(handle:pointer,room_id:string) -> i32
 barechat_ensure_history_backup(handle:pointer) -> string
-barechat_ensure_story_room(handle:pointer) -> i32
+barechat_ensure_story_room(handle:pointer,op:string) -> i32
 barechat_erase_media(handle:pointer,mxc_urls:json) -> i32
 barechat_erase_room_media(handle:pointer,room_id:string) -> i32
 barechat_event_notify_actions(handle:pointer,room_id:string,event_id:string) -> string
@@ -228,14 +228,14 @@ barechat_get_space_children(handle:pointer,space_id:string) -> string
 barechat_get_space_hierarchy(handle:pointer,room_id:string,from:string) -> string
 barechat_get_sso_url(handle:pointer,homeserver:string,redirect_url:string) -> string
 barechat_get_state_event_start(handle:pointer,room_id:string,event_type:string,op:string) -> i32
-barechat_get_story_items(handle:pointer,room_id:string) -> i32
+barechat_get_story_items(handle:pointer,room_id:string,op:string) -> i32
 barechat_get_thread_receipts(handle:pointer,room_id:string,thread_id:string,event_id:string) -> string
 barechat_get_thread_relations(handle:pointer,room_id:string,event_id:string,from:string) -> string
 barechat_get_user_image_pack(handle:pointer) -> string
 barechat_ignore_user(handle:pointer,user_id:string) -> i32
 barechat_import_session(db_path:string,export_json:string,passphrase:string,store_key:string) -> string
 barechat_init(db_path:string,store_key:string) -> pointer
-barechat_invite_story_viewer(handle:pointer,user_id:string) -> i32
+barechat_invite_story_viewer(handle:pointer,user_id:string,op:string) -> i32
 barechat_invite_user(handle:pointer,room_id:string,user_id:string) -> i32
 barechat_is_logged_in(handle:pointer) -> i32
 barechat_job_poll(handle:pointer,op:string) -> string
@@ -248,7 +248,7 @@ barechat_last_error(handle:pointer) -> string
 barechat_leave_room(handle:pointer,room_id:string) -> i32
 barechat_leave_room_start(handle:pointer,room_id:string,op:string) -> i32
 barechat_list_custom_profile_fields(handle:pointer) -> string
-barechat_list_story_viewers(handle:pointer) -> i32
+barechat_list_story_viewers(handle:pointer,op:string) -> i32
 barechat_login(handle:pointer,homeserver:string,user:string,password:string) -> i32
 barechat_login_with_access_token(handle:pointer,homeserver:string,user_id:string,device_id:string,access_token:string) -> i32
 barechat_login_with_token(handle:pointer,homeserver:string,login_token:string) -> i32
@@ -260,26 +260,26 @@ barechat_media_archive_size(handle:pointer) -> i32
 barechat_media_cache_size(handle:pointer) -> i32
 barechat_media_upload_limit(handle:pointer) -> i32
 barechat_pin_event(handle:pointer,room_id:string,event_id:string) -> i32
-barechat_post_story(handle:pointer,room_id:string,data:bytes,len:i32,mime_type:string,filename:string,story_media_msgtype:string,overlay_text:string,overlay_dx:f64,overlay_dy:f64) -> i32
-barechat_prepare_sticker_media(handle:pointer,room_id:string,mxc_url:string) -> i32
+barechat_post_story(handle:pointer,room_id:string,data:bytes,len:i32,mime_type:string,filename:string,story_media_msgtype:string,overlay_text:string,overlay_dx:f64,overlay_dy:f64,op:string) -> i32
+barechat_prepare_sticker_media(handle:pointer,room_id:string,mxc_url:string,op:string) -> i32
 barechat_prune_media_cache(handle:pointer,max_age_secs:i32,max_total_mb:i32) -> i32
-barechat_recover_backup(handle:pointer,recovery_key:string) -> i32
+barechat_recover_backup(handle:pointer,recovery_key:string,op:string) -> i32
 barechat_redact_start(handle:pointer,room_id:string,event_id:string,reason:string,op:string) -> i32
 barechat_refresh_access_token(handle:pointer) -> i32
 barechat_register(handle:pointer,homeserver:string,user:string,password:string) -> i32
 barechat_register_with_auth(handle:pointer,homeserver:string,user:string,password:string,auth_json:string) -> i32
 barechat_remove_space_child(handle:pointer,space_id:string,child_room_id:string) -> i32
-barechat_remove_story_viewer(handle:pointer,user_id:string) -> i32
+barechat_remove_story_viewer(handle:pointer,user_id:string,op:string) -> i32
 barechat_rename_device(handle:pointer,device_id:string,display_name:string) -> i32
 barechat_report_content(handle:pointer,room_id:string,event_id:string,reason:string) -> i32
-barechat_request_password_reset(handle:pointer,homeserver:string,email:string) -> i32
-barechat_request_registration_token_email(handle:pointer,homeserver:string,email:string,send_attempt:i32) -> i32
-barechat_request_registration_token_msisdn(handle:pointer,homeserver:string,country:string,phone_number:string,send_attempt:i32) -> i32
-barechat_resend_password_reset(handle:pointer,homeserver:string,email:string,client_secret:string,send_attempt:i32) -> i32
+barechat_request_password_reset(handle:pointer,homeserver:string,email:string,op:string) -> i32
+barechat_request_registration_token_email(handle:pointer,homeserver:string,email:string,send_attempt:i32,op:string) -> i32
+barechat_request_registration_token_msisdn(handle:pointer,homeserver:string,country:string,phone_number:string,send_attempt:i32,op:string) -> i32
+barechat_resend_password_reset(handle:pointer,homeserver:string,email:string,client_secret:string,send_attempt:i32,op:string) -> i32
 barechat_reset_history_backup(handle:pointer) -> string
 barechat_resolve_mentions(text:string,members_json:string) -> string
 barechat_search_messages(handle:pointer,query:string,limit:i32) -> string
-barechat_search_user_directory(handle:pointer,query:string,limit:i32) -> i32
+barechat_search_user_directory(handle:pointer,query:string,limit:i32,op:string) -> i32
 barechat_send_beacon_update(handle:pointer,room_id:string,beacon_info_event_id:string,geo_uri:string) -> string
 barechat_send_call_event(handle:pointer,room_id:string,event_type:string,content_json:string) -> string
 barechat_send_edit_start(handle:pointer,room_id:string,edit_event_id:string,new_text:string,msgtype:string,mentions_json:string,original_content_json:string,op:string) -> i32
@@ -308,7 +308,7 @@ barechat_start_location_beacon(handle:pointer,room_id:string,description:string,
 barechat_startup_progress(handle:pointer) -> string
 barechat_stop_location_beacon(handle:pointer,room_id:string) -> string
 barechat_store_state(db_path:string) -> string
-barechat_story_feed(handle:pointer) -> i32
+barechat_story_feed(handle:pointer,op:string) -> i32
 barechat_submit_verification_token(handle:pointer,submit_url:string,sid:string,client_secret:string,token:string) -> i32
 barechat_sync(handle:pointer,since:string) -> string
 barechat_sync_poll(handle:pointer) -> string
@@ -318,8 +318,8 @@ barechat_unban_user(handle:pointer,room_id:string,user_id:string) -> i32
 barechat_unignore_user(handle:pointer,user_id:string) -> i32
 barechat_unmute_room(handle:pointer,room_id:string,is_encrypted:bool,is_one_to_one:bool) -> i32
 barechat_unpin_event(handle:pointer,room_id:string,event_id:string) -> i32
-barechat_upload_media(handle:pointer,data:bytes,len:i32,mime_type:string,filename:string) -> i32
-barechat_upload_media_for_room(handle:pointer,room_id:string,data:bytes,len:i32,mime_type:string,filename:string) -> i32
+barechat_upload_media(handle:pointer,data:bytes,len:i32,mime_type:string,filename:string,op:string) -> i32
+barechat_upload_media_for_room(handle:pointer,room_id:string,data:bytes,len:i32,mime_type:string,filename:string,op:string) -> i32
 barechat_user_id(handle:pointer) -> string
 barechat_verification_accept(handle:pointer,user_id:string,flow_id:string) -> i32
 barechat_verification_cancel(handle:pointer) -> i32

@@ -73,6 +73,11 @@ pub(crate) struct SessionManager {
     failures: FailuresCache<OwnedServerName>,
 
     failed_devices: Arc<StdRwLock<BTreeMap<OwnedUserId, FailuresCache<OwnedDeviceId>>>>,
+
+    /// BareChat patch (REQ-E2EE-030): the devices the MOST RECENT
+    /// `/keys/claim` response left without a one-time key. Overwritten by
+    /// every response, emptied by `take_last_claim_missing_devices`.
+    last_claim_missing: Arc<StdRwLock<BTreeMap<OwnedUserId, BTreeSet<OwnedDeviceId>>>>,
 }
 
 impl SessionManager {
@@ -93,8 +98,34 @@ impl SessionManager {
             outgoing_to_device_requests: Default::default(),
             failures: Default::default(),
             failed_devices: Default::default(),
+            last_claim_missing: Default::default(),
         }
     }
+
+    // START_TAKE_LAST_CLAIM_MISSING_DEVICES
+    /// purpose: Hand out the devices the latest `/keys/claim` response left
+    ///   without a one-time key, and un-back-off them so the very next
+    ///   `get_missing_sessions` claims them again (BareChat REQ-E2EE-030).
+    /// input: lift_backoff, true when the caller will claim again at once.
+    /// output: user id to device ids; empty when the latest claim got a key
+    ///   for every device it asked about or no response arrived since the last call.
+    /// sideEffects: empties `last_claim_missing`; when lift_backoff, removes those devices from `failed_devices`.
+    pub fn take_last_claim_missing_devices(
+        &self,
+        lift_backoff: bool,
+    ) -> BTreeMap<OwnedUserId, BTreeSet<OwnedDeviceId>> {
+        let missing = std::mem::take(&mut *self.last_claim_missing.write());
+        if lift_backoff {
+            let failed = self.failed_devices.read();
+            for (user_id, devices) in &missing {
+                if let Some(cache) = failed.get(user_id) {
+                    cache.remove(devices.iter());
+                }
+            }
+        }
+        missing
+    }
+    // END_TAKE_LAST_CLAIM_MISSING_DEVICES
 
     /// Mark the outgoing request as sent.
     pub fn mark_outgoing_request_as_sent(&self, id: &TransactionId) {
@@ -342,6 +373,8 @@ impl SessionManager {
             BTreeMap<&OwnedDeviceId, BTreeSet<&OwnedOneTimeKeyId>>,
         >,
     ) {
+        self.last_claim_missing.write().clear();
+
         // First check that the response is for the request we were expecting.
         let request = {
             let mut guard = self.current_key_claim_request.write();
@@ -407,8 +440,11 @@ impl SessionManager {
                 );
 
                 let mut failed_devices_lock = self.failed_devices.write();
+                let mut last = self.last_claim_missing.write();
+                last.clear();
 
                 for (user_id, device_set) in missing_devices_by_user {
+                    last.entry(user_id.clone()).or_default().extend(device_set.iter().cloned());
                     failed_devices_lock.entry(user_id.clone()).or_default().extend(device_set);
                 }
             }

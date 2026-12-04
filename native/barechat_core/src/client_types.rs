@@ -113,6 +113,9 @@ pub struct AccountState {
     pub(crate) room_entered_at: Mutex<HashMap<String, u64>>,
     /// REQ-E2EE-029: last live /keys/query per member user id, this account only.
     pub(crate) recipient_last_query: Mutex<HashMap<String, std::time::Instant>>,
+    /// The ignored list this process last wrote, with the local store's list at
+    /// that moment, until the store changes (see `ignored_user_ids`).
+    pub(crate) ignored_list_write: Mutex<Option<(Option<Vec<String>>, Vec<String>)>>,
 }
 
 impl AccountState {
@@ -291,6 +294,8 @@ pub(crate) fn sas_state_json(state: &SasState) -> serde_json::Value {
 
 /// Spawn a fallible async operation on the runtime, storing its result in
 /// `bc.jobs[op]`. Only one job per op name runs at a time (supersedes old).
+/// REQ-ROOM-046: `op` is the caller's own slot name (a ':' makes it per call), so
+/// two calls of one operation use two names and never replace each other.
 /// `fut` must be `'static` — capture owned data / a cloned Client.
 pub fn spawn_async_job<F>(bc: &BareChatClient, op: &str, fut: F) -> i32
 where

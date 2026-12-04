@@ -132,6 +132,92 @@ mod resolve_homeserver_tests {
     }
 }
 
+// REQ-ROOM-045: two overlapping calls of one op, each under its own caller-supplied job slot,
+// both deliver their own result through the real exported entry point. The shared-slot case keeps
+// its documented replacement behaviour.
+#[cfg(test)]
+mod job_slot_per_call_tests {
+    use std::ffi::{CStr, CString};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    /// A local homeserver stub: every connection is answered with a valid
+    /// `/versions` body after `delay_ms`. Returns its base URL.
+    fn stub_server(delay_ms: u64) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut sock) = conn else { return };
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 8192];
+                    let mut got = String::new();
+                    while !got.contains("\r\n\r\n") {
+                        match sock.read(&mut buf) {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => got.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+                    let body = r#"{"versions":["v1.1"]}"#;
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(resp.as_bytes());
+                });
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    fn start(h: *mut crate::BareChatClient, url: &str, op: &str) {
+        let (u, o) = (CString::new(url).unwrap(), CString::new(op).unwrap());
+        assert_eq!(crate::barechat_discover_homeserver(h, u.as_ptr(), o.as_ptr()), 0);
+    }
+
+    fn poll(h: *mut crate::BareChatClient, op: &str, wait_ms: u64) -> String {
+        let c = CString::new(op).unwrap();
+        for _ in 0..(wait_ms / 10) {
+            let p = crate::sync_loop::barechat_job_poll(h, c.as_ptr());
+            let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+            crate::ffi_util::barechat_free_string(p);
+            if s != "{}" { return s; }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        "{}".to_string()
+    }
+
+    #[test]
+    fn discover_homeserver_with_own_slots_delivers_each_calls_own_result() {
+        let slow = stub_server(400);
+        let fast = stub_server(0);
+        let h = crate::store::barechat_init(std::ptr::null(), std::ptr::null());
+        start(h, &slow, "discover_homeserver:1");
+        start(h, &fast, "discover_homeserver:2");
+        let second = poll(h, "discover_homeserver:2", 5000);
+        let first = poll(h, "discover_homeserver:1", 5000);
+        crate::store::barechat_destroy(h);
+        assert!(second.contains(fast.trim_start_matches("http://")), "second call got {second}");
+        assert!(first.contains(slow.trim_start_matches("http://")), "first call got {first}");
+    }
+
+    #[test]
+    fn discover_homeserver_under_one_shared_slot_keeps_replacing_the_older_job() {
+        let slow = stub_server(400);
+        let fast = stub_server(0);
+        let h = crate::store::barechat_init(std::ptr::null(), std::ptr::null());
+        start(h, &slow, "discover_homeserver");
+        start(h, &fast, "discover_homeserver");
+        let got = poll(h, "discover_homeserver", 5000);
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        let late = poll(h, "discover_homeserver", 100);
+        crate::store::barechat_destroy(h);
+        assert!(got.contains(fast.trim_start_matches("http://")), "got {got}");
+        assert!(!late.contains(slow.trim_start_matches("http://")), "older job must stay aborted, got {late}");
+    }
+}
+
 #[cfg(test)]
 mod session_file_write_tests {
     use super::*;

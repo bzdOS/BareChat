@@ -56,6 +56,18 @@ TEMPLATE = os.path.join(ROOT, 'lib/l10n/intl_en.arb')
 # (or more) keys that are allowed to share text, with the reason a human
 # checked and decided to keep them separate.
 ALLOWED = {
+    frozenset({'agentMcpCall', 'notificationRuleCall'}):
+        "agentMcpCall is a VERB on the button that runs an MCP tool from "
+        "the agent contact's tool list (ru 'Вызвать'). notificationRuleCall "
+        "is the NOUN naming the voice/video-call push rule in the "
+        "notification settings (ru 'Звонок'). Same English word, different "
+        "part of speech; translations already differ.",
+    frozenset({'agentEffortAuto', 'notificationSoundDefault'}):
+        "agentEffortAuto is one option of the agent's reasoning-effort "
+        "picker (no explicit effort sent to the provider). "
+        "notificationSoundDefault is the system notification sound choice. "
+        "Different settings screens and different meanings that will "
+        "diverge in languages with grammatical gender/agreement.",
     frozenset({'userSettingsDisplayNameLabel', 'userSettingsDisplayNameWhatOthersSee'}):
         "userSettingsDisplayNameLabel is the floating label of the name "
         "text input. userSettingsDisplayNameWhatOthersSee is the section "

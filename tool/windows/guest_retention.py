@@ -9,12 +9,20 @@
 #   --apply delete, the other top-level C:\bc-* directories, the
 #   Temp\bc-guest\input* leftovers, and old per-source-id cores under
 #   C:\bc-store\core\<target> (the newest STORE_KEEP per target stay;
-#   C:\bc-store itself is never deleted).
+#   C:\bc-store itself is never deleted), and old build-hash directories under
+#   E:\bc-gb\.dart_tool\flutter_build (the newest FLUTTER_BUILD_KEEP stay;
+#   E:\bc-gb, E:\bc-gb\.dart_tool and the flutter_build root are never
+#   deleted, nothing else on E: is touched). The build tree lives on E: (disk
+#   "build", 40 GB); C:\bc-gb is a junction to E:\bc-gb and stays protected
+#   too (deleting through the junction would wipe E:\bc-gb).
 # intent: Dry run by default. Deletion goes by exact paths taken from the same
 #   list, never by a mask, and every path is checked against the allowed
 #   roots and the keep list right before it is deleted. The only path class
 #   ever deleted inside the protected C:\bc-store is exactly
-#   C:\bc-store\core\<target>\<id> (two segments under the store root).
+#   C:\bc-store\core\<target>\<id> (two segments under the store root); the
+#   only one inside the protected E:\bc-gb is exactly
+#   E:\bc-gb\.dart_tool\flutter_build\<name> (one segment under that root);
+#   C:\bc-gb\... paths are never deletable.
 # input:
 #   [--candidate NAME ...]  directory names under C:\ kept as the current candidate
 #   [--keep NAME ...]       directory names kept because latest refers to them
@@ -30,7 +38,8 @@
 #     a sharing violation locked for at most MAX_LOCK_TICKS consecutive runs,
 #     `SKIPPED guest_retention: <path> locked (<reason>) tick=<n>; ...`, exit 2
 # sideEffects:
-#   - with --apply: removes the listed directories and files in the guest
+#   - with --apply: removes the listed directories and files in the guest,
+#     including old hash directories under E:\bc-gb\.dart_tool\flutter_build
 # usedBy: [operators, build runners]
 # END_GUEST_RETENTION_MODULE
 """Guest retention: only latest, the candidate and the permanent dirs stay."""
@@ -47,7 +56,7 @@ import guest_agent as G  # noqa: E402
 NAME = "guest_retention"
 
 # Never deleted, whatever the arguments. Kept apart from the candidate list.
-PROTECTED = ("C:\\bc-gb", "C:\\bc-store", "C:\\bc-04", "C:\\tree",
+PROTECTED = ("C:\\bc-gb", "E:\\bc-gb", "C:\\bc-store", "C:\\bc-04", "C:\\tree",
              "C:\\store")
 # A sharing violation (e.g. a Defender scan holding a handle) is SKIPPED, not
 # FAIL, until the same path has been locked for more than this many
@@ -71,6 +80,11 @@ STORE_ROOT = "C:\\bc-store\\core"
 # every run pushes its own core fresh, so the newest STORE_KEEP per target is
 # generous headroom and the store stops growing without bound.
 STORE_KEEP = 3
+# Every build of a new commit makes a new hash directory (~114 MB) here and
+# nothing else removes them; the guest disk filled up. Newest FLUTTER_BUILD_KEEP
+# by LastWriteTime stay. Only direct children of this root are ever deleted.
+FLUTTER_BUILD_ROOT = "E:\\bc-gb\\.dart_tool\\flutter_build"
+FLUTTER_BUILD_KEEP = 3
 
 LIST_SCRIPT = r"""
 $ErrorActionPreference = 'Continue'
@@ -79,7 +93,10 @@ function Sz($p) {
         Measure-Object -Property Length -Sum).Sum
   if ($null -eq $s) { 0 } else { [int64]$s }
 }
+# a junction (C:\bc-gb -> E:\bc-gb) is not listed: sizing it would walk the
+# whole build tree on E: every run, and a protected link is never deleted
 Get-ChildItem -Path 'C:\bc-*' -Directory -Force -ErrorAction SilentlyContinue |
+  Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
   ForEach-Object { 'ITEM|' + $_.FullName + '|' + (Sz $_.FullName) }
 Get-ChildItem -Path 'C:\Windows\Temp\bc-guest\input*' -Force -ErrorAction SilentlyContinue |
   ForEach-Object {
@@ -88,6 +105,8 @@ Get-ChildItem -Path 'C:\Windows\Temp\bc-guest\input*' -Force -ErrorAction Silent
   }
 Get-ChildItem -Path 'C:\bc-store\core\*\*' -Directory -Force -ErrorAction SilentlyContinue |
   ForEach-Object { 'STOREITEM|' + $_.FullName + '|' + (Sz $_.FullName) + '|' + $_.LastWriteTime.ToString('s') }
+Get-ChildItem -LiteralPath 'E:\bc-gb\.dart_tool\flutter_build' -Directory -Force -ErrorAction SilentlyContinue |
+  ForEach-Object { 'FBITEM|' + $_.FullName + '|' + (Sz $_.FullName) + '|' + $_.LastWriteTime.ToString('s') }
 """
 
 DELETE_SCRIPT = r"""
@@ -179,6 +198,10 @@ def check_deletable(path, keep):
     """Raise unless path may be deleted."""
     if is_store_core(path):
         return  # the only deletion carved out of the protected C:\\bc-store
+    if is_flutter_build_dir(path):  # the only one carved out of E:\\bc-gb
+        if _norm(path) in keep:
+            raise G.GuestError(f"refusing {path}: protected")
+        return
     if is_protected(path):
         raise G.GuestError(f"refusing {path}: protected")
     if not allowed(path):
@@ -194,7 +217,7 @@ def select(items, keep):
 
 
 def parse_listing(text):
-    out, store = [], []
+    out, store, fb = [], [], []
     for line in text.splitlines():
         if line.startswith("ITEM|"):
             _, path, size = line.strip().split("|", 2)
@@ -202,7 +225,10 @@ def parse_listing(text):
         elif line.startswith("STOREITEM|"):
             _, path, size, mtime = line.strip().split("|", 3)
             store.append((path, int(size), mtime))
-    return out, store
+        elif line.startswith("FBITEM|"):
+            _, path, size, mtime = line.strip().split("|", 3)
+            fb.append((path, int(size), mtime))
+    return out, store, fb
 
 
 def is_store_core(path):
@@ -210,6 +236,27 @@ def is_store_core(path):
     the store root, nothing deeper. Anything else inside C:\\bc-store stays."""
     parts = _norm(path).split("\\")
     return len(parts) == 5 and "\\".join(parts[:3]) == _norm(STORE_ROOT)
+
+
+def is_flutter_build_dir(path):
+    """True for exactly E:\\bc-gb\\.dart_tool\\flutter_build\\<name>: one
+    non-empty segment under the root, no '..', no wildcard characters."""
+    p = _norm(path)
+    root = _norm(FLUTTER_BUILD_ROOT) + "\\"
+    if not p.startswith(root):
+        return False
+    name = p[len(root):]
+    return bool(name) and "\\" not in name and ".." not in name and \
+        not any(c in name for c in "*?[]")
+
+
+def select_flutter_build(fb, keep=FLUTTER_BUILD_KEEP):
+    """fb: [(path, size, mtime)] -> (todo [(path, size)] oldest first,
+    kept: set of lower-cased paths of the newest `keep`)."""
+    fb = [x for x in fb if is_flutter_build_dir(x[0])]
+    fb.sort(key=lambda x: (x[2], x[0].lower()), reverse=True)
+    return ([(p, s) for p, s, _ in reversed(fb[keep:])],
+            {_norm(p) for p, _, _ in fb[:keep]})
 
 
 def select_store(store, keep=STORE_KEEP):
@@ -286,8 +333,10 @@ def main(argv=None):
         rc, text = run_ps(LIST_SCRIPT, timeout=600)
         if rc != 0:
             raise G.GuestError(f"listing failed rc={rc}: {text[-200:]}")
-        items, store_items = parse_listing(text)
-        todo = select(items, keep) + select_store(store_items)
+        items, store_items, fb_items = parse_listing(text)
+        fb_todo, fb_kept = select_flutter_build(fb_items)
+        keep = keep | fb_kept
+        todo = select(items, keep) + select_store(store_items) + fb_todo
         total = sum(s for _, s in todo)
         if not args.apply:
             for p, s in todo:

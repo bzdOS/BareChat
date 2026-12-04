@@ -136,7 +136,32 @@ class FlutterOnnxruntimePlugin : FlutterPlugin, MethodCallHandler {
      when the Flutter Engine is detached from the Activity
      */
     private lateinit var channel: MethodChannel
-    private lateinit var ortEnvironment: OrtEnvironment
+    // BareChat patch: the ONNX Runtime native library is not packaged in the
+    // APK; the app downloads it on first use and hands over its absolute path
+    // through "preloadNativeRuntime". The environment is therefore created
+    // lazily, only after the library was loaded into the process.
+    private var ortEnvironmentOrNull: OrtEnvironment? = null
+    private var nativeRuntimePreloaded = false
+    private val ortEnvironment: OrtEnvironment
+        get() {
+            ortEnvironmentOrNull?.let { return it }
+            if (!nativeRuntimePreloaded) {
+                try {
+                    // An APK that still bundles libonnxruntime.so resolves it here.
+                    System.loadLibrary("onnxruntime")
+                    nativeRuntimePreloaded = true
+                } catch (e: UnsatisfiedLinkError) {
+                    throw IllegalStateException(
+                        "ONNX Runtime native library is not loaded: call preloadNativeRuntime " +
+                            "with the absolute path of the downloaded libonnxruntime.so first",
+                        e,
+                    )
+                }
+            }
+            val env = OrtEnvironment.getEnvironment()
+            ortEnvironmentOrNull = env
+            return env
+        }
     private val sessions = ConcurrentHashMap<String, OrtSession>()
 
     // Store OrtValues (tensors) by ID
@@ -197,7 +222,6 @@ class FlutterOnnxruntimePlugin : FlutterPlugin, MethodCallHandler {
                 taskQueue,
             )
         channel.setMethodCallHandler(this)
-        ortEnvironment = OrtEnvironment.getEnvironment()
     }
 
     override fun onMethodCall(
@@ -208,6 +232,25 @@ class FlutterOnnxruntimePlugin : FlutterPlugin, MethodCallHandler {
             when (call.method) {
                 "getPlatformVersion" -> {
                     result.success("Android ${android.os.Build.VERSION.RELEASE}")
+                }
+                "preloadNativeRuntime" -> {
+                    // System.load by absolute path registers the library under its
+                    // soname, which satisfies libonnxruntime4j_jni.so's DT_NEEDED
+                    // entry when OrtEnvironment later loads that JNI library.
+                    try {
+                        val path = call.argument<String>("path")
+                        if (path == null || !path.startsWith("/")) {
+                            result.error("INVALID_ARGUMENT", "path must be an absolute file path", null)
+                        } else if (!File(path).isFile) {
+                            result.error("RUNTIME_MISSING", "No file at $path", null)
+                        } else {
+                            System.load(path)
+                            nativeRuntimePreloaded = true
+                            result.success(null)
+                        }
+                    } catch (e: Throwable) {
+                        result.error("PRELOAD_ERROR", e.message, e.stackTraceToString())
+                    }
                 }
                 "createSession" -> {
                     try {
@@ -1209,7 +1252,7 @@ class FlutterOnnxruntimePlugin : FlutterPlugin, MethodCallHandler {
 
             // Close the environment
             try {
-                ortEnvironment.close()
+                ortEnvironmentOrNull?.close()
             } catch (e: Exception) {
                 // Ignore exceptions during cleanup
             }

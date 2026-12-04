@@ -219,6 +219,7 @@ pub async fn make_client_for(
     // own doc comment for the other half of this fix (routing sends through
     // the now-enabled queue instead of around it).
     client.send_queue().set_enabled(true).await;
+    register_probe_invalidation_handler(&client, state.clone());
     register_media_redaction_handler(&client, db_path.filter(|p| !p.is_empty()), store_key.copied(), state);
     // REQ-E2EE-007: turn on matrix-sdk's EventCache once per client, so
     // barechat_get_messages/barechat_clear_message_cache have a real,

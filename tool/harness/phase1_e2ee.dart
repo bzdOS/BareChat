@@ -37,10 +37,6 @@ typedef _AuthPollN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _AuthPollD = Pointer<Utf8> Function(Pointer<Void>);
 typedef _JobPollN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _JobPollD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _CreateRoomN = Int32 Function(
-    Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32);
-typedef _CreateRoomD = int Function(
-    Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int);
 typedef _SendN = Pointer<Utf8> Function(
     Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendD = Pointer<Utf8> Function(
@@ -202,8 +198,11 @@ void main(List<String> args) async {
       lib.lookupFunction<_AuthPollN, _AuthPollD>('barechat_auth_poll');
   final jobPoll =
       lib.lookupFunction<_JobPollN, _JobPollD>('barechat_job_poll');
-  final createRoom =
-      lib.lookupFunction<_CreateRoomN, _CreateRoomD>('barechat_create_room');
+  final _createRoomRaw = lib.lookupFunction<_CreateRoomRawN, _CreateRoomRawD>('barechat_create_room');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _createRoomOp = 'create_room'.toNativeUtf8();
+  int createRoom(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, int a3, Pointer<Utf8> a4, int a5) => _createRoomRaw(a0, a1, a2, a3, a4, a5, _createRoomOp);
   final sendMsg = lib.lookupFunction<_SendN, _SendD>('barechat_send_message');
   final syncFn = lib.lookupFunction<_SyncN, _SyncD>('barechat_sync');
   final getMessages =
@@ -461,3 +460,7 @@ void main(List<String> args) async {
 
   if (_failures > 0) exit(1);
 }
+
+// REQ-ROOM-045: raw bindings with the trailing job-slot-name argument.
+typedef _CreateRoomRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _CreateRoomRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int, Pointer<Utf8>);

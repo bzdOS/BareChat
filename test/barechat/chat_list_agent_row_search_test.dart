@@ -1,0 +1,155 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The on-device agent row belongs to the plain chat list only: while search
+// text is typed or a filter other than "all" is chosen it must not show, or it
+// sits above the only match and takes clicks meant for the room.
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show AgentListEntryKeys, ChatlistKeys;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    // Same harness ordering as chat_list_di_seam_test.dart: prefs mock and
+    // PackageInfo mock BEFORE BareChatBackend().init() (the backend init
+    // transitively touches SharedPreferences and hangs without the mock),
+    // and whats_new_seen_version pinned so _maybeShowWhatsNew does not push
+    // the whatsnew route out from under the tests.
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'chat.barechat.barechat',
+      version: 'test-version',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
+    await BareChatBackend().init();
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
+    await AppState().setRoomListFilter(BCChatFilter.all.name);
+    await AppState().setManualOrder(false);
+  });
+
+  BCRoom room(String id, {String? name, bool isDirectChat = false}) =>
+      BCRoom(id, name: name ?? id, isDirectChat: isDirectChat);
+
+  Widget chatListOf(List<BCRoom> rooms) {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) =>
+              BCChatList(rooms: rooms, isLoggedIn: true),
+        ),
+        GoRoute(
+          path: '/bc/login',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake login screen')),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake room screen')),
+        ),
+        GoRoute(
+          path: '/bc/whatsnew',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake whatsnew screen')),
+        ),
+      ],
+    );
+    return MaterialApp.router(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      routerConfig: router,
+    );
+  }
+
+  Future<void> pumpChatList(WidgetTester tester, List<BCRoom> rooms) async {
+    // 1280x720: the win repro window, where the chip row is a Wrap (both
+    // dimensions >= 600) and no chip is clipped or scrolled off to the side.
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(chatListOf(rooms));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openDirectFilter(WidgetTester tester) async {
+    await tester.tap(find.byKey(ChatlistKeys.moreFilters));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<Object>, 'Direct (1)'),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  // The search applies after a 250 ms debounce timer, which pumpAndSettle
+  // alone does not wait for.
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField).first, text);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  final agentRow = find.byKey(AgentListEntryKeys.agentListEntrySetup);
+
+  testWidgets('plain list (filter all, empty search) shows the agent row', (
+    tester,
+  ) async {
+    await pumpChatList(tester, [room('!a:s.org', name: 'scen-04182623')]);
+    expect(agentRow, findsOneWidget);
+    expect(find.byType(BCChatListItem), findsOneWidget);
+  });
+
+  testWidgets('typing a search hides the agent row, the matching room stays', (
+    tester,
+  ) async {
+    await pumpChatList(tester, [
+      room('!a:s.org', name: 'scen-04182623'),
+      room('!b:s.org', name: 'other room'),
+    ]);
+    await search(tester, 'scen-04182623');
+    expect(agentRow, findsNothing);
+    expect(find.byType(BCChatListItem), findsOneWidget);
+    expect(find.text('other room'), findsNothing);
+  });
+
+  testWidgets('clearing the search brings the agent row back', (tester) async {
+    await pumpChatList(tester, [room('!a:s.org', name: 'scen-04182623')]);
+    await search(tester, 'scen');
+    expect(agentRow, findsNothing);
+    await search(tester, '');
+    expect(agentRow, findsOneWidget);
+  });
+
+  testWidgets('a filter other than all (Direct) hides the agent row', (
+    tester,
+  ) async {
+    await pumpChatList(tester, [room('!a:s.org', name: 'Alpha DM', isDirectChat: true)]);
+    expect(agentRow, findsOneWidget);
+    await openDirectFilter(tester);
+    expect(agentRow, findsNothing);
+    expect(find.byType(BCChatListItem), findsOneWidget);
+  });
+}

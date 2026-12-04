@@ -79,7 +79,7 @@ sys.path.insert(0, HERE)
 import scenario_lib as lib
 import redaction_gate as gate  # noqa: E402
 
-PKG = "im.barechat"
+PKG = lib.APP_PKG
 
 
 def need(name):
@@ -263,9 +263,21 @@ DELETE_SHOW_LIMIT_MS = 10000
 # The phone's send can lag its own screen: poll the server view this long, once a second.
 WIRE_POLL_BUDGET_S = 15
 WIRE_POLL_STEP_S = 1
+# reaction_visible_both_sides: fresh dumps for this long. Device.nodes() itself retries a failed
+# dump three times (about 10 s with the 1 s pauses and the dump cost under load); the budget
+# allows one more full cycle after the first failure. The reaction is already on the phone's
+# screen (reaction_input_phone saw it), so this only waits out a dump that could not be taken.
+BOTH_SIDES_POLL_BUDGET_S = 20
 ENV_DELETE_LIMIT = "SCENARIO_DELETE_SHOW_LIMIT_MS"
 ENV_SHOW_LIMIT = "SCENARIO_REACTION_SHOW_LIMIT_MS"
 ENV_REDACT_LIMIT = "SCENARIO_REACTION_REDACT_LIMIT_MS"
+# The scenario host also builds the app, and a dump cycle under that load can
+# outrun a step budget by itself (04.12: first poll already held the label, the
+# poll itself took 19331 ms of the 10000 ms budget at load 5.97). Wait for the
+# load to drop before measuring, and take a second sample when the first one
+# cannot tell app latency from dump cost.
+SETTLE_LOAD = 3.0
+SETTLE_CAP_S = 120
 
 
 class Runner:
@@ -461,7 +473,7 @@ class Runner:
     def open_menu_for(self, text):
         d = self.dev
         self.hide_keyboard()
-        ns = d.nodes()
+        ns = d.wait_for(lambda n: self.message_node(n, text) is not None, 20)
         node = self.message_node(ns, text)
         if not node:
             return None
@@ -734,9 +746,21 @@ class Runner:
         ok, line = self.peer("reply", key, text)
         d.wait_for(lambda n: lib.message_visible(n, text), secs)
         name, ns = d.evidence(label)
-        got = lib.encrypted_message_visible(ns, text)
-        if lib.message_visible(ns, text) and key == "enc":
+        if ok and key == "enc":
+            # The server accepted the event, so it is the room's last message whatever the phone shows.
             self.expect_preview = text
+        blind = lambda n: n == [] and bool(getattr(d, "dump_failures", None))
+        if blind(ns):
+            # A failed uiautomator dump is no answer from the app: read again a bounded number of times.
+            for i in range(3):
+                time.sleep(3)
+                name, ns = d.evidence(label + "-retry")
+                if not blind(ns):
+                    break
+        if blind(ns):
+            last = str((getattr(d, "dump_failures", None) or ["?"])[-1])[:120]
+            return False, name, "phone screen unreadable: uiautomator dump failed (%s); %s" % (last, line)
+        got = lib.encrypted_message_visible(ns, text)
         return ok and got, name, line
 
     def s_new_room_setup(self):
@@ -923,9 +947,34 @@ class Runner:
 
     def s_reaction_both_sides(self):
         ok, line = self.peer("react", "enc", os.environ["SCENARIO_PHONE"], "60")
-        name, ns = self.dev.evidence("reaction-both-sides")
-        shown = lib.reaction_visible(ns, lib.THUMBS_UP)
-        return ok and shown, name, line + ("" if shown else "; reaction not shown on the phone in this frame")
+        # One snapshot is not enough: uiautomator can fail to take a dump while
+        # the app keeps sending accessibility events ("could not get idle
+        # state"; run 20261204T124250Z: three failed attempts, empty file, host
+        # load 15), and the empty dump read as "reaction not shown". Poll fresh
+        # dumps for BOTH_SIDES_POLL_BUDGET_S; a failed dump is no verdict.
+        taken = []   # whether any poll dump came back non-empty
+
+        def fetch():
+            n = self.dev.nodes()
+            taken.append(bool(n))
+            return n
+
+        start = time.monotonic()
+        found, _lo, hi, _ns = lib.poll_dumps(
+            fetch, lambda n: lib.reaction_visible(n, lib.THUMBS_UP),
+            time.monotonic, time.sleep, start, BOTH_SIDES_POLL_BUDGET_S)
+        name, ns_ev = self.dev.evidence("reaction-both-sides")
+        shown = found or lib.reaction_visible(ns_ev, lib.THUMBS_UP)
+        if found:
+            note = "; reaction seen on the phone after %d ms" % int(round(hi * 1000))
+        elif shown:
+            note = "; reaction shown on the evidence dump"
+        elif not any(taken) and not ns_ev:
+            note = ("; no ui dump could be taken within %d s (uiautomator dump failed), "
+                    "the reaction on the phone is not judged" % BOTH_SIDES_POLL_BUDGET_S)
+        else:
+            note = "; reaction not shown on the phone within %d s" % BOTH_SIDES_POLL_BUDGET_S
+        return ok and shown, name, line + note
 
     def s_reaction_redact_app_alive(self):
         d = self.dev
@@ -981,10 +1030,15 @@ class Runner:
             return "; delete snapshots not saved: %s" % type(e).__name__
         return "; delete snapshots: %s" % ", ".join(names) if names else ""
 
-    def _delete_message(self):
+    def _delete_measure(self, text):
+        """One delete-and-measure sample on a fresh message: compose, delete, measure
+        how long the phone needs to show the label, check the peer's server view.
+        Returns a dict with the verdict legs; `inconclusive` marks a sample whose
+        first poll already held the label and itself outran the limit (dump cost,
+        not app latency); `failed` carries a setup-failure note when deletion
+        could not even be attempted."""
         d = self.dev
         self.delete_snaps = {}
-        text = "delete-me %s" % self.stamp
         self.compose(text)
         self.hide_keyboard()
         d.wait_for(lambda n: lib.message_visible(n, text), 30)
@@ -996,13 +1050,16 @@ class Runner:
         deleted_before = lib.deleted_bubble_count(ns, markers) if ns is not None else 0
         if ns is None:
             name, _ = d.evidence("delete-no-message")
-            return False, name, lib.setup_failure("message to delete not found")
+            fails = getattr(d, "dump_failures", None)
+            why = ("message to delete not found: uiautomator dump failed (%s)" % fails[-1][:120]
+                   if fails else "message to delete not found")
+            return {"name": name, "failed": lib.setup_failure(why)}
         needles = lib.arb_strings(lib.DELETE_ACTION_KEYS)
         hide = lib.arb_strings(lib.HIDE_FOR_ME_KEYS)
         action = self.menu_item(needles, pick=lambda n: lib.delete_button(n, needles, hide))
         if action is None:
             name, _ = d.evidence("delete-no-menu")
-            return False, name, "no delete action in the message menu"
+            return {"name": name, "failed": "no delete action in the message menu"}
         d.tap_node(action)
         time.sleep(1.5)
         confirm_keys = lib.arb_strings(lib.DELETE_CONFIRM_KEYS)
@@ -1011,13 +1068,15 @@ class Runner:
             # No confirm tap means no deletion; going on would only end as a misleading
             # "peer does not see the message as redacted". Keep the dialog dump and stop here.
             name, _ = d.evidence("delete-confirm-missing")
-            return False, name, "delete confirm button not found in dialog; evidence: %s" % name
+            return {"name": name, "failed": "delete confirm button not found in dialog; evidence: %s" % name}
         d.tap_node(confirm)
         limit = lib.latency_limit_ms(os.environ, ENV_DELETE_LIMIT, DELETE_SHOW_LIMIT_MS)
         start = time.monotonic()
+        polls = [0]
 
         def fetch():
             got = d.nodes()
+            polls[0] += 1
             self.delete_snaps.setdefault("first_poll", getattr(d, "last_xml", ""))
             return got
         delay, _ = lib.measure_latency(
@@ -1034,9 +1093,29 @@ class Runner:
             if peer_ok or before is None or time.monotonic() - peer_start >= WIRE_POLL_BUDGET_S:
                 break
             time.sleep(WIRE_POLL_STEP_S)
-        self.latency.append(("delete_message", delay, limit))
-        ok, note = lib.delete_verdict(screen_ok, screen_why, peer_ok, delay, limit)
-        return ok, name, note
+        return {"name": name, "delay": delay, "limit": limit, "screen_ok": screen_ok,
+                "screen_why": screen_why, "peer_ok": peer_ok,
+                "inconclusive": lib.latency_inconclusive(polls[0] == 1, delay, limit)}
+
+    def settle(self):
+        """Wait for the host load to drop under SETTLE_LOAD, at most SETTLE_CAP_S;
+        returns seconds waited. The unit harness stubs this out like compose/peer."""
+        return lib.wait_host_load(SETTLE_LOAD, SETTLE_CAP_S)
+
+    def _delete_message(self):
+        self.settle()
+        r = self._delete_measure("delete-me %s" % self.stamp)
+        if r.get("inconclusive"):
+            self.settle()
+            r2 = self._delete_measure("delete-me2 %s" % self.stamp)
+            if not r2.get("inconclusive"):
+                r = r2
+        if "failed" in r:
+            return False, r["name"], r["failed"]
+        self.latency.append(("delete_message", r["delay"], r["limit"]))
+        ok, note = lib.delete_verdict(r["screen_ok"], r["screen_why"], r["peer_ok"], r["delay"], r["limit"],
+                                      first_pass=r["inconclusive"], load=lib.host_load())
+        return ok, r["name"], note
 
     def _no_trace(self, label):
         ok_p, line = self.peer("react", "enc", os.environ["SCENARIO_PHONE"], "1")

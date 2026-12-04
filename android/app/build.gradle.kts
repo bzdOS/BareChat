@@ -277,9 +277,15 @@ android {
     // Until that ships, exclude the unused, misaligned .so from the APK/AAB
     // instead of waiting on upstream or forking the package.
     // `scripts/check_16kb_alignment.py` enforces this stays fixed.
+    //
+    // `**/libonnxruntime.so` (ONNX Runtime, ~18 MB arm64) is excluded to keep
+    // the APK small: lib/barechat/features/onnx_runtime_fetch.dart downloads
+    // it (sha256-pinned) on first use of ML sticker background removal and the
+    // patched flutter_onnxruntime plugin System.load()s it. The small
+    // libonnxruntime4j_jni.so stays packaged.
     packaging {
         jniLibs {
-            excludes += setOf("**/libwebcrypto.so")
+            excludes += setOf("**/libwebcrypto.so", "**/libonnxruntime.so")
         }
     }
 }

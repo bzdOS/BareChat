@@ -349,6 +349,18 @@
     <verify>With the core's action held open (a fake that does not answer), the FFI start call returns at once and the Dart call's Future stays pending while the event loop runs; when the core job finishes the Future completes, and when the job fails it throws with the core's failure text. The same holds for the macro-generated start functions and the generated autogen ones.</verify>
     <issues>BareChat</issues>
   <user_summary>Leaving, banning or forgetting a room never freezes the app while the server is slow.</user_summary></room_actions_never_block_the_ui_req>
+  <!-- REQ-ROOM-046: the core keeps one job slot per name and a start under a name replaces
+       the older job of that name. Search, create room/space, upload, sticker, stories,
+       account flows and backup recovery used fixed names, so two overlapping calls of one
+       op swapped results and Dart had to serialize them behind SingleSlotGates. Each of
+       these FFI calls now takes the caller's own slot name as its last argument. -->
+  <overlapping_core_jobs_keep_own_results_req ID="REQ-ROOM-046" ISSUES="0" OPEN="0">
+    <actor>User (or the app on their behalf) running the same slow action twice at once, e.g. two user searches, two uploads, two homeserver checks</actor>
+    <action>Start a second call of an operation while the first is still waiting on the server</action>
+    <goal>Both calls run at the same time and each returns its own result; the second never aborts the first and neither is handed the other's answer, with no Dart-side queue in between</goal>
+    <verify>Through the exported entry point (barechat_discover_homeserver) start two jobs under different slot names against two local stub servers, the first one slower: each slot yields its own server's answer; under one shared slot name the older job stays aborted. With a fake core that keeps one slot per name, call each public backend method of the converted operations twice at once: both starts are seen before either answer is read and each call receives its own answer.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Doing the same thing twice at once, such as two searches or two uploads, gives each its own answer.</user_summary></overlapping_core_jobs_keep_own_results_req>
   <display_name_visible_to_other_users_req ID="REQ-ROOM-037" ISSUES="0" OPEN="0">
     <actor>A second, genuinely independent user in the same room</actor>
     <action>Views a room member whose display name contains internal spaces</action>
@@ -402,6 +414,18 @@
       never to the empty-room placeholder, for a room that demonstrably has members and traffic.</verify>
     <issues>BareChat</issues>
   <user_summary>See a room with no name labelled by its actual members, never as "Empty Room".</user_summary></unnamed_room_fallback_reflects_real_membership_req>
+  <!-- REQ-ROOM-047: opening a chat reads room facts from the core. Data the /sync response
+       already delivered (room state, the synced member list, the ignored-user account data)
+       is answered from the local store with no HTTP request; the core asks the server only
+       for what no sync can deliver: the full member list of a lazy-loaded room (once per
+       room), the encryption state of a plain room (once), the first history page. -->
+  <room_open_reads_answer_from_local_store_req ID="REQ-ROOM-047" ISSUES="0" OPEN="0">
+    <actor>User opening a chat on a slow connection</actor>
+    <action>Open a room whose state, members and account data came with the last sync</action>
+    <goal>The chat opens without waiting on network round trips for anything the core already holds: the ignored-user list, power levels, tombstone, custom emoji and encryption state cost no request, and an ignore made a moment ago is still reflected</goal>
+    <verify>Against a local mock homeserver that delays every response by 150 ms and logs each request, sync one joined room carrying create, two members, power levels and encryption plus an m.ignored_user_list in account data. Call the inner async function behind each room-open entry point (barechat_get_room_start, barechat_get_members_start, barechat_get_state_event_start, barechat_get_ignored_users_start, barechat_get_messages_start): the state reads and the ignored-user read make 0 requests, the member list makes one request the first time and none the second, the first history page makes exactly one. After barechat_ignore_user the next read returns the new entry with no request. Before any sync the ignored-user read asks the server once.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Opening a chat does not wait on the network for things the app already knows.</user_summary></room_open_reads_answer_from_local_store_req>
   <spaces_rooms_noise>
     <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
     <issue ID="#619" reason="Bridge infrastructure (MatterBridge/RSS feed) - not a core chat room feature"/>

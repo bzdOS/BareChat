@@ -26,8 +26,6 @@ typedef _EnableBackupN = Int32 Function(Pointer<Void>);
 typedef _EnableBackupD = int Function(Pointer<Void>);
 typedef _GetRecoveryKeyN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyD = Pointer<Utf8> Function(Pointer<Void>);
-typedef _RecoverBackupN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _RecoverBackupD = int Function(Pointer<Void>, Pointer<Utf8>);
 
 String ptrStr(Pointer<Utf8> p) => p == nullptr ? 'null' : p.toDartString();
 void freeP(Pointer<Utf8> p) { if (p != nullptr) malloc.free(p); }
@@ -66,7 +64,11 @@ void main() async {
   final backupStateFn = lib.lookupFunction<_BackupStateN, _BackupStateD>('barechat_backup_state');
   final enableBackupFn = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
   final getRecoveryKeyFn = lib.lookupFunction<_GetRecoveryKeyN, _GetRecoveryKeyD>('barechat_get_recovery_key');
-  final recoverBackupFn = lib.lookupFunction<_RecoverBackupN, _RecoverBackupD>('barechat_recover_backup');
+  final _recoverBackupFnRaw = lib.lookupFunction<_RecoverBackupFnRawN, _RecoverBackupFnRawD>('barechat_recover_backup');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _recoverBackupFnOp = 'recover_backup'.toNativeUtf8();
+  int recoverBackupFn(Pointer<Void> a0, Pointer<Utf8> a1) => _recoverBackupFnRaw(a0, a1, _recoverBackupFnOp);
 
   final hs = 'http://127.0.0.1:8449';
   final hsPtr = hs.toNativeUtf8(allocator: malloc);
@@ -180,3 +182,7 @@ void main() async {
   malloc.free(hsPtr);
   print('\n=== DONE ===');
 }
+
+// REQ-ROOM-045: raw bindings with the trailing job-slot-name argument.
+typedef _RecoverBackupFnRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RecoverBackupFnRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);

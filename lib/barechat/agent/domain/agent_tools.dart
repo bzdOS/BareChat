@@ -49,6 +49,16 @@ abstract class AgentTool {
     'description': description,
     'input_schema': inputSchema,
   };
+
+  /// OpenAI-compatible function-tool shape (REQ-MISC-035).
+  Map<String, dynamic> toOpenAi() => {
+    'type': 'function',
+    'function': {
+      'name': name,
+      'description': description,
+      'parameters': inputSchema,
+    },
+  };
 }
 
 class ToolRegistry {
@@ -60,6 +70,9 @@ class ToolRegistry {
   AgentTool? byName(String name) => _tools[name];
   List<Map<String, dynamic>> toApi() => [
     for (final t in _tools.values) t.toApi(),
+  ];
+  List<Map<String, dynamic>> toOpenAi() => [
+    for (final t in _tools.values) t.toOpenAi(),
   ];
 }
 

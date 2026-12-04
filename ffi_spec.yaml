@@ -463,6 +463,7 @@ functions:
       - {name: handle, type: pointer}
       - {name: query, type: string}
       - {name: limit, type: i32}
+      - {name: op, type: string}
     ret: i32
   # REQ-CHAT-076: the same history read as barechat_get_messages, but run under
   # the caller's own job-slot name `op` (a name with ':' is private to one call
@@ -530,6 +531,7 @@ functions:
       # handle create_room() itself returns — no separate follow-up call/
       # room_id lookup, see the doc comment on barechat_create_room).
       - {name: encrypt, type: i32}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_create_space
     params:
@@ -537,6 +539,7 @@ functions:
       - {name: name, type: string}
       - {name: topic, type: string}
       - {name: invitees_json, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_add_space_child
     params:
@@ -567,6 +570,7 @@ functions:
       - {name: len, type: i32}
       - {name: mime_type, type: string}
       - {name: filename, type: string}
+      - {name: op, type: string}
     ret: i32
   # Encrypted-attachment fix: room-aware upload — plain content.url for an
   # unencrypted room, an encrypted content.file for an encrypted one (see
@@ -581,12 +585,14 @@ functions:
       - {name: len, type: i32}
       - {name: mime_type, type: string}
       - {name: filename, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_prepare_sticker_media
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: mxc_url, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_decrypt_media
     params:
@@ -655,6 +661,7 @@ functions:
     params:
       - {name: handle, type: pointer}
       - {name: recovery_key, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_bootstrap_cross_signing_with_password
     params:
@@ -1000,12 +1007,14 @@ functions:
     params:
       - {name: handle, type: pointer}
       - {name: input, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_request_password_reset
     params:
       - {name: handle, type: pointer}
       - {name: homeserver, type: string}
       - {name: email, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_resend_password_reset
     params:
@@ -1014,6 +1023,7 @@ functions:
       - {name: email, type: string}
       - {name: client_secret, type: string}
       - {name: send_attempt, type: i32}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_confirm_password_reset
     params:
@@ -1040,6 +1050,7 @@ functions:
       - {name: homeserver, type: string}
       - {name: email, type: string}
       - {name: send_attempt, type: i32}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_request_registration_token_msisdn
     params:
@@ -1048,6 +1059,7 @@ functions:
       - {name: country, type: string}
       - {name: phone_number, type: string}
       - {name: send_attempt, type: i32}
+      - {name: op, type: string}
     ret: i32
   # REQ-AUTH-025: submit a received SMS/email verification code to whatever
   # submit_url the two functions above returned — needed before the sid they
@@ -1251,7 +1263,9 @@ functions:
   # All hand-written on MatrixBackend (ffi_overrides.tpl.dart), like every
   # other job-based function in this file.
   - name: barechat_ensure_story_room
-    params: [{name: handle, type: pointer}]
+    params:
+      - {name: handle, type: pointer}
+      - {name: op, type: string}
     ret: i32
   # bytes + two f64 params — hand-written override (postStory), like
   # uploadMediaForRoom's bytes precedent. overlay_dx/overlay_dy of exactly
@@ -1268,27 +1282,35 @@ functions:
       - {name: overlay_text, type: string}
       - {name: overlay_dx, type: f64}
       - {name: overlay_dy, type: f64}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_invite_story_viewer
     params:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_remove_story_viewer
     params:
       - {name: handle, type: pointer}
       - {name: user_id, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_list_story_viewers
-    params: [{name: handle, type: pointer}]
+    params:
+      - {name: handle, type: pointer}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_story_feed
-    params: [{name: handle, type: pointer}]
+    params:
+      - {name: handle, type: pointer}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_get_story_items
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
+      - {name: op, type: string}
     ret: i32
   # Synchronous, local-only (no network) — see the doc comment on
   # barechat_mark_story_seen in lib.rs for the custom_value storage choice.

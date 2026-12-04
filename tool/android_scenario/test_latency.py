@@ -12,6 +12,7 @@
 
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -95,6 +96,54 @@ class LatencyTest(unittest.TestCase):
         d = measure(3.0)
         lim = lib.latency_limit_ms({"X": "2000"}, "X", 10000)
         self.assertFalse(lib.latency_verdict(d, lim, "r")[0])
+
+
+class HostLoadValueAndSettle(unittest.TestCase):
+    """host_load_value and wait_host_load: float parse, and the settle wait that
+    returns as soon as the load drops under the threshold, capped at cap_s."""
+
+    def write_loadavg(self, text):
+        f = tempfile.NamedTemporaryFile("w", suffix="loadavg", delete=False)
+        f.write(text)
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        return f.name
+
+    def test_value_parse_and_missing(self):
+        self.assertEqual(lib.host_load_value(self.write_loadavg("5.97 3.1 2.0 4/9 1\n")), 5.97)
+        self.assertIsNone(lib.host_load_value("/nonexistent/loadavg"))
+        self.assertIsNone(lib.host_load_value(self.write_loadavg("garbage\n")))
+
+    def test_settle_returns_when_already_low(self):
+        c = Clock()
+        path = self.write_loadavg("2.0 1.0 1.0 1/2 3\n")
+        self.assertEqual(lib.wait_host_load(3.0, 120, sleep=c.sleep, now=c.now, path=path), 0.0)
+        self.assertEqual(c.t, 0.0)
+
+    def test_settle_waits_until_drop(self):
+        path = self.write_loadavg("6.0 1.0 1.0 1/2 3\n")
+        polls = {"n": 0}
+
+        def sleep(s):
+            polls["n"] += 1
+            if polls["n"] == 2:
+                with open(path, "w") as f:
+                    f.write("2.5 1.0 1.0 1/2 3\n")
+
+        waited = lib.wait_host_load(3.0, 120, sleep=sleep, now=lambda: polls["n"] * 5.0, path=path)
+        self.assertEqual(waited, 10.0)
+
+    def test_settle_caps_on_busy_host(self):
+        c = Clock()
+        path = self.write_loadavg("30.0 1.0 1.0 1/2 3\n")
+        waited = lib.wait_host_load(3.0, 120, sleep=c.sleep, now=c.now, path=path)
+        self.assertEqual(waited, 120.0)
+
+    def test_settle_caps_on_malformed_file(self):
+        c = Clock()
+        path = self.write_loadavg("garbage\n")
+        waited = lib.wait_host_load(3.0, 30, sleep=c.sleep, now=c.now, path=path)
+        self.assertEqual(waited, 30.0)
 
 
 if __name__ == "__main__":

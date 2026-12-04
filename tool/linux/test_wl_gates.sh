@@ -150,6 +150,24 @@ run_rs() { # $@ = scripted typed_count readings, consumed in call order; prints 
     steps_row() { printf '%s\n' "$2 $3 $5" >>"$tmp/rrows"; }
     with_b() { "$@"; }
     wl_input() { printf '%s\n' "$*" >>"$tmp/rb"; return 0; }
+    # a fixed clock: each call to date is one moment of the scenario (the focus timing, then the
+    # typing moment, 1 s apart, two per repeat), so the app log's INPUTTRACE lines can sit before,
+    # between and after the typing moments at known offsets; the counter lives in a file because
+    # date runs inside command substitution
+    : >"$tmp/dn"
+    date() { local i; i=$(( $(cat "$tmp/dn") + 1 )); printf '%s\n' "$i" >"$tmp/dn"
+             printf '%s' "$(( ${TRACE_T0:-1700000000000} + (i - 1) * 1000 ))"; }
+    # the app log for trace-mode cases: one landed edit just after repeat 1's typing moment (that
+    # repeat is ok), then — by TRACE_MODE — keys without edits after repeat 2's typing moment (a
+    # product loss: received, lost) or nothing more (a delivery miss: the burst never entered the
+    # app) or nothing at all (two delivery misses)
+    if [ -n "${TRACE_MODE:-}" ]; then
+      {
+        [ "${TRACE_MODE:-}" != empty ] && printf 'INPUTTRACE %s in TextInputClient.updateEditingState client=4 len=12\n' "$(( ${TRACE_T0:-1700000000000} + 1001 ))"
+        [ "${TRACE_MODE:-}" = keys ] && printf 'INPUTTRACE %s key #1 down\nINPUTTRACE %s key #1 up\n' "$(( ${TRACE_T0:-1700000000000} + 3005 ))" "$(( ${TRACE_T0:-1700000000000} + 3007 ))"
+        [ "${TRACE_MODE:-}" = empty ] && printf 'INPUTTRACE %s in TextInputClient.updateEditingState client=4 len=12\n' "$(( ${TRACE_T0:-1700000000000} - 500 ))"
+      } >"$tmp/app-b.log"
+    else : >"$tmp/app-b.log"; fi
     click_at() { printf '%s\n' "click_at $1 $2" >>"$tmp/rb"; }
     r_reopen_room() { printf '%s\n' "reopen" >>"$tmp/rb"; }
     room=scn-042421
@@ -179,6 +197,29 @@ t burst_lost_focused_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 lost_
 t burst_lost_focused_row_red test "$(grep -c 'r_p2_01 FAIL' "$tmp/rrows")" = 1
 t burst_lost_focused_row_names_it test -n "$(grep 'lost_focused' "$tmp/rrows")"
 t burst_lost_focused_no_retry test "$(grep -c 'click_at' "$tmp/rb")" = 2
+# the app's own trace separates a product loss from a delivery miss: keys reached Dart but no edit
+# followed is still lost_focused — the product received the burst and lost it. No key line at all
+# is nodelivery: the burst died in the stand's delivery before the app process (wtype rc=0, the
+# composer read focused, the app stayed focused), and the product cannot answer for keys it never
+# received. One delivery miss keeps the set green with nodelivery=K named; two keep it red.
+r_out="$(TRACE_MODE=keys run_rs 12 "")"
+t burst_trace_keys_red_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 lost_focused=1"
+t burst_trace_keys_row_names_it test -n "$(grep 'lost_focused' "$tmp/rrows")"
+r_out="$(TRACE_MODE=none run_rs 12 "")"
+t burst_trace_none_green_set test "$r_out" = "REPEAT: n=2 ok=1 truncated=0 nodelivery=1"
+t burst_trace_none_row_names_it test -n "$(grep 'nodelivery' "$tmp/rrows")"
+t burst_trace_none_row_unjudged test -n "$(grep 'not judged against the product' "$tmp/rrows")"
+r_out="$(TRACE_MODE=empty run_rs "" "")"
+t burst_trace_two_misses_named test "$r_out" = "REPEAT: n=2 ok=0 truncated=0 nodelivery=2"
+# the set's verdict: a single nodelivery line does not color it, two do, no nodelivery is unchanged
+sed -n '/^r_finish_row() {/,/^}/p' "$here/wl_gates.sh" >"$tmp/rfr.sh"
+# shellcheck source=/dev/null
+. "$tmp/rfr.sh"
+rfr() { ( r_ok=$1; r_nodelivery=$2; rline=$3; table="$tmp/rfr.tsv"; :>"$tmp/rfr.tsv"
+          steps_row() { printf '%s\n' "$5"; }; WL_R_N=2; gate_red=""; r_finish_row repeat 2 ); }
+t finish_one_nodelivery_green test "$(rfr 1 1 'REPEAT: n=2 ok=1 truncated=0 nodelivery=1')" = "REPEAT: n=2 ok=1 truncated=0 nodelivery=1 pause=2s GREEN"
+t finish_two_nodelivery_red test "$(rfr 0 2 'REPEAT: n=2 ok=0 truncated=0 nodelivery=2')" = "REPEAT: n=2 ok=0 truncated=0 nodelivery=2 pause=2s RED: 2/2 lines did not land whole"
+t finish_plain_unchanged test "$(rfr 1 0 'REPEAT: n=2 ok=1 truncated=0')" = "REPEAT: n=2 ok=1 truncated=0 pause=2s RED: 1/2 lines did not land whole"
 # a field that reads unfocused after the click is a missed click: it is clicked again and the line
 # types only focused — the set stays green, the REPEAT line marks refocus=K
 r_out="$(FOCUS_Q="no yes yes" run_rs 12 12)"

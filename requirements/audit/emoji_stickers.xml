@@ -351,7 +351,26 @@
       CPU-bound resize/tensor/mask-processing steps (all pure Dart in
       `image_background_remover`'s own `src/utils/*.dart`, not native code)
       off the main isolate at all — see this entry's own &lt;gap&gt; for
-      the honest, undressed-up statement of what that leaves unaddressed.</evidence>
+      the honest, undressed-up statement of what that leaves unaddressed.
+      Update: the APK no longer packages libonnxruntime.so (android/app/
+      build.gradle.kts excludes it; libonnxruntime4j_jni.so stays). On
+      Android lib/barechat/features/onnx_runtime_fetch.dart downloads the
+      onnxruntime-android 1.23.0 AAR from Maven Central on first ML use,
+      checks the AAR sha256 and the extracted jni/&lt;abi&gt;/libonnxruntime.so
+      sha256 against constants pinned in the source (never loading a file
+      that fails either check), installs it atomically in the app support
+      directory, and the patched flutter_onnxruntime plugin
+      (third_party/flutter_onnxruntime, PATCH.md) System.loads it before
+      OrtEnvironment is created. The ORT 1.23.0 Java class (decompiled from
+      the AAR's classes.jar) loads only onnxruntime4j_jni on Android, whose
+      DT_NEEDED libonnxruntime.so (SONAME libonnxruntime.so) a preloaded
+      library satisfies. sticker_manager.dart shows a progress bar with sizes
+      and Cancel during the download and a message when it fails; the
+      plain-background pass and the unchanged-bytes fallback still work.
+      test/barechat/onnx_runtime_fetch_test.dart covers install, AAR hash
+      mismatch, library hash mismatch, reuse without network, corrupted
+      file repair, monotonic progress, cancel and the Android-only gating
+      (falsified by disabling both hash checks: four tests failed).</evidence>
     <gap>Android-scoped by design, not accidentally: this verdict covers
       exactly what was build-and-package-verified (see evidence). Two
       residual, honestly-named limits: (a) the multi-image import's
@@ -365,8 +384,22 @@
       this sandbox (build/package-content-verified only, no
       emulator/device access permitted here). Every other platform this
       app ships is tracked separately and does not pretend to share this
-      verdict — see REQ-EMOJI-023.</gap>
+      verdict — see REQ-EMOJI-023. Running the first-use download and
+      preload on a real device is tracked in REQ-EMOJI-026.</gap>
   </sticker_busy_background_removal_req_audit>
+  <sticker_busy_background_removal_android_fetch_device_req_audit ID="REQ-EMOJI-026" VERDICT="missing">
+    <evidence>Split off from REQ-EMOJI-021 when the Android ONNX Runtime
+      library moved out of the APK. The download, sha256 verification,
+      atomic install and the Kotlin preload are written and the Dart part is
+      unit-tested with a fake HTTP client, but no APK was built and nothing
+      was run on an Android device or emulator in that change.</evidence>
+    <gap>Unverified on a device: that System.load of the downloaded
+      libonnxruntime.so from the app files directory is accepted by the
+      linker and satisfies libonnxruntime4j_jni.so, that a downloaded
+      library works on a 16 KB page size device, and that the whole flow
+      produces a transparent background. Needs a real arm64 device and an
+      x86_64 emulator run of the REQ-EMOJI-026 verify steps.</gap>
+  </sticker_busy_background_removal_android_fetch_device_req_audit>
   <sticker_busy_background_removal_linux_req_audit ID="REQ-EMOJI-023" VERDICT="implemented">
     <evidence>Split off from REQ-EMOJI-021 (2026-09-10) when that entry was
       narrowed to Android-only — see its own evidence for the real DI seam

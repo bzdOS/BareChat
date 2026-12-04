@@ -197,6 +197,18 @@ mod tests_misc_b;
 mod tests_sync_state;
 #[cfg(test)]
 mod tests_member_counts;
+#[cfg(test)]
+mod tests_room_open_requests;
+#[cfg(test)]
+mod tests_console_rooms;
+#[cfg(test)]
+mod tests_room_probe_store;
+#[cfg(test)]
+mod tests_room_probe_late_join;
+#[cfg(test)]
+mod tests_room_key_claim_timeout;
+#[cfg(test)]
+mod tests_multi_account_two_servers;
 
 pub use e2ee_guard::*;
 pub use client_types::*;

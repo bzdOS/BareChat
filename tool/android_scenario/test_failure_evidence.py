@@ -139,6 +139,7 @@ class DeleteConfirm(unittest.TestCase):
         r.compose = lambda t: None
         r.hide_keyboard = lambda: None
         r.open_menu_for = lambda t: []
+        r.settle = lambda: 0  # the real one waits for this host's load to drop
         peer_calls = []
 
         def peer(*a):

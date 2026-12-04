@@ -71,11 +71,23 @@
   <sticker_busy_background_removal_req ID="REQ-EMOJI-021" ISSUES="1" OPEN="0">
     <actor>A user with custom sticker packs, on Android</actor>
     <action>Uploads a photo with a busy (photographic/complex) background as a new sticker</action>
-    <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background</goal>
-    <user_summary>Upload a photo with a busy background and get a clean sticker with the background removed.</user_summary>
-    <verify>On Android, upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one.</verify>
+    <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background. On Android the ONNX Runtime native library is not shipped in the APK (about 18 MB smaller); it is downloaded on first use of this feature from a fixed Maven Central URL and installed only if its sha256 matches a hash pinned in the app, with a progress bar, its size and a Cancel button while it downloads. Offline, cancelled or failed downloads leave the plain-background removal working and busy images unchanged, with a clear message</goal>
+    <user_summary>Upload a photo with a busy background and get a clean sticker with the background removed; on Android the detection component is downloaded once, the first time you use it.</user_summary>
+    <verify>On Android with a fresh install, check the APK holds no libonnxruntime.so. Import a sticker pack with Remove backgrounds on, containing a busy-background photo; verify a progress bar with the size and a Cancel button shows once, the library file in the app support directory matches the pinned sha256, and the sticker is saved with a transparent background. Repeat offline or tap Cancel; verify a clear message appears, plain-background stickers are still processed, and the busy photo is saved unchanged. A second import downloads nothing.</verify>
     <issues>#1755</issues>
   </sticker_busy_background_removal_req>
+  <!-- Split off from REQ-EMOJI-021 when the Android ONNX Runtime library
+       moved out of the APK to a first-use, hash-pinned download: the Dart
+       fetch/verify/preload logic is unit-tested, but nothing here has run it
+       on a real Android device, so that remainder is tracked on its own. -->
+  <sticker_busy_background_removal_android_fetch_device_req ID="REQ-EMOJI-026" ISSUES="0" OPEN="0">
+    <actor>A user on a real Android device, on a fresh install of a build whose APK holds no libonnxruntime.so</actor>
+    <action>Imports a sticker pack with Remove backgrounds on, containing a busy-background photo</action>
+    <goal>The app downloads the pinned ONNX Runtime library once, the native linker accepts it (System.load by absolute path satisfies the JNI library's dependency on libonnxruntime.so), and the busy photo comes out with a transparent background, on arm64-v8a and on a 16 KB page size device</goal>
+    <user_summary>The first-use download of the background detection component works on a real phone.</user_summary>
+    <verify>On a real arm64 Android device and on an x86_64 emulator, install a release build, import a pack with a busy photo and Remove backgrounds on; verify the download completes, no crash or UnsatisfiedLinkError occurs, the sticker has a transparent background, the file in the app support directory has the pinned sha256, and a second import makes no network request.</verify>
+    <issues>#1755</issues>
+  </sticker_busy_background_removal_android_fetch_device_req>
   <!-- Split off from REQ-EMOJI-021 (2026-09-10): see that entry's own
        comment above for why Android was promotable and every other
        platform was not.

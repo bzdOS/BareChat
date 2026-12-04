@@ -121,10 +121,6 @@ abstract final class AppSettingsFinders {
       find.bySemanticsIdentifier(AppSettingsIds.agentSettingsTile);
   static Finder get agentSettingsTileByKey =>
       find.byKey(AppSettingsKeys.agentSettingsTile);
-  static Finder get agentHubTile =>
-      find.bySemanticsIdentifier(AppSettingsIds.agentHubTile);
-  static Finder get agentHubTileByKey =>
-      find.byKey(AppSettingsKeys.agentHubTile);
   static Finder get agentMcpTile =>
       find.bySemanticsIdentifier(AppSettingsIds.agentMcpTile);
   static Finder get agentMcpTileByKey =>
@@ -399,42 +395,6 @@ abstract final class SpacesSidebarFinders {
       find.byKey(SpacesSidebarKeys.railCollapseButton);
 }
 
-abstract final class AgentHubFinders {
-  static Finder get hubUnavailable =>
-      find.bySemanticsIdentifier(AgentHubIds.hubUnavailable);
-  static Finder get hubUnavailableByKey =>
-      find.byKey(AgentHubKeys.hubUnavailable);
-  static Finder get hubNode => find.bySemanticsIdentifier(AgentHubIds.hubNode);
-  static Finder get hubNodeByKey => find.byKey(AgentHubKeys.hubNode);
-  static Finder get hubNotFound =>
-      find.bySemanticsIdentifier(AgentHubIds.hubNotFound);
-  static Finder get hubNotFoundByKey => find.byKey(AgentHubKeys.hubNotFound);
-  static Finder get hubCreate =>
-      find.bySemanticsIdentifier(AgentHubIds.hubCreate);
-  static Finder get hubCreateByKey => find.byKey(AgentHubKeys.hubCreate);
-  static Finder get hubSync => find.bySemanticsIdentifier(AgentHubIds.hubSync);
-  static Finder get hubSyncByKey => find.byKey(AgentHubKeys.hubSync);
-  static Finder get hubSettings =>
-      find.bySemanticsIdentifier(AgentHubIds.hubSettings);
-  static Finder get hubSettingsByKey => find.byKey(AgentHubKeys.hubSettings);
-  static Finder get hubFolder =>
-      find.bySemanticsIdentifier(AgentHubIds.hubFolder);
-  static Finder get hubFolderByKey => find.byKey(AgentHubKeys.hubFolder);
-  static Finder get hubError =>
-      find.bySemanticsIdentifier(AgentHubIds.hubError);
-  static Finder get hubErrorByKey => find.byKey(AgentHubKeys.hubError);
-  static Finder get hubSyncMsg =>
-      find.bySemanticsIdentifier(AgentHubIds.hubSyncMsg);
-  static Finder get hubSyncMsgByKey => find.byKey(AgentHubKeys.hubSyncMsg);
-  static Finder get hubField =>
-      find.bySemanticsIdentifier(AgentHubIds.hubField);
-  static Finder hubFieldByKey(int index) =>
-      find.byKey(AgentHubKeys.hubField(index));
-  static Finder get hubTask => find.bySemanticsIdentifier(AgentHubIds.hubTask);
-  static Finder hubTaskByKey(String taskId) =>
-      find.byKey(AgentHubKeys.hubTask(taskId));
-}
-
 abstract final class AgentChatFinders {
   static Finder get agentToolRow =>
       find.bySemanticsIdentifier(AgentChatIds.agentToolRow);
@@ -467,6 +427,26 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentConfirmText);
   static Finder get agentConfirmTextByKey =>
       find.byKey(AgentChatKeys.agentConfirmText);
+  static Finder get agentModelChip =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelChip);
+  static Finder get agentModelChipByKey =>
+      find.byKey(AgentChatKeys.agentModelChip);
+  static Finder get agentModelOption =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelOption);
+  static Finder agentModelOptionByKey(String model) =>
+      find.byKey(AgentChatKeys.agentModelOption(model));
+  static Finder get agentModelManual =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelManual);
+  static Finder get agentModelManualByKey =>
+      find.byKey(AgentChatKeys.agentModelManual);
+  static Finder get agentModelUse =>
+      find.bySemanticsIdentifier(AgentChatIds.agentModelUse);
+  static Finder get agentModelUseByKey =>
+      find.byKey(AgentChatKeys.agentModelUse);
+  static Finder get agentEffortSelect =>
+      find.bySemanticsIdentifier(AgentChatIds.agentEffortSelect);
+  static Finder get agentEffortSelectByKey =>
+      find.byKey(AgentChatKeys.agentEffortSelect);
 }
 
 abstract final class AgentMcpFinders {
@@ -511,25 +491,57 @@ abstract final class AgentListEntryFinders {
       find.bySemanticsIdentifier(AgentListEntryIds.agentListEntry);
   static Finder get agentListEntryByKey =>
       find.byKey(AgentListEntryKeys.agentListEntry);
+  static Finder get agentListEntrySetup =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListEntrySetup);
+  static Finder get agentListEntrySetupByKey =>
+      find.byKey(AgentListEntryKeys.agentListEntrySetup);
 }
 
 abstract final class AgentSettingsFinders {
   static Finder get agentKeyInput =>
       find.bySemanticsIdentifier(AgentSettingsIds.agentKeyInput);
-  static Finder get agentKeyInputByKey =>
-      find.byKey(AgentSettingsKeys.agentKeyInput);
+  static Finder agentKeyInputByKey(String providerId) =>
+      find.byKey(AgentSettingsKeys.agentKeyInput(providerId));
   static Finder get agentKeySave =>
       find.bySemanticsIdentifier(AgentSettingsIds.agentKeySave);
-  static Finder get agentKeySaveByKey =>
-      find.byKey(AgentSettingsKeys.agentKeySave);
+  static Finder agentKeySaveByKey(String providerId) =>
+      find.byKey(AgentSettingsKeys.agentKeySave(providerId));
   static Finder get agentKeyMasked =>
       find.bySemanticsIdentifier(AgentSettingsIds.agentKeyMasked);
-  static Finder get agentKeyMaskedByKey =>
-      find.byKey(AgentSettingsKeys.agentKeyMasked);
+  static Finder agentKeyMaskedByKey(String providerId) =>
+      find.byKey(AgentSettingsKeys.agentKeyMasked(providerId));
   static Finder get agentKeyRemove =>
       find.bySemanticsIdentifier(AgentSettingsIds.agentKeyRemove);
-  static Finder get agentKeyRemoveByKey =>
-      find.byKey(AgentSettingsKeys.agentKeyRemove);
+  static Finder agentKeyRemoveByKey(String providerId) =>
+      find.byKey(AgentSettingsKeys.agentKeyRemove(providerId));
+  static Finder get agentProviderRow =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentProviderRow);
+  static Finder agentProviderRowByKey(String providerId) =>
+      find.byKey(AgentSettingsKeys.agentProviderRow(providerId));
+  static Finder get agentProviderActive =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentProviderActive);
+  static Finder agentProviderActiveByKey(String providerId) =>
+      find.byKey(AgentSettingsKeys.agentProviderActive(providerId));
+  static Finder get agentProviderSelect =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentProviderSelect);
+  static Finder get agentProviderSelectByKey =>
+      find.byKey(AgentSettingsKeys.agentProviderSelect);
+  static Finder get agentCustomBase =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentCustomBase);
+  static Finder get agentCustomBaseByKey =>
+      find.byKey(AgentSettingsKeys.agentCustomBase);
+  static Finder get agentModelField =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentModelField);
+  static Finder get agentModelFieldByKey =>
+      find.byKey(AgentSettingsKeys.agentModelField);
+  static Finder get agentModelLoad =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentModelLoad);
+  static Finder get agentModelLoadByKey =>
+      find.byKey(AgentSettingsKeys.agentModelLoad);
+  static Finder get agentEffortSelect =>
+      find.bySemanticsIdentifier(AgentSettingsIds.agentEffortSelect);
+  static Finder get agentEffortSelectByKey =>
+      find.byKey(AgentSettingsKeys.agentEffortSelect);
 }
 
 abstract final class StoryComposerFinders {
@@ -603,7 +615,6 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatlistIds.menuManualOrder: ChatlistKeys.menuManualOrder,
   ChatlistIds.menuLogout: ChatlistKeys.menuLogout,
   AppSettingsIds.agentSettingsTile: AppSettingsKeys.agentSettingsTile,
-  AppSettingsIds.agentHubTile: AppSettingsKeys.agentHubTile,
   AppSettingsIds.agentMcpTile: AppSettingsKeys.agentMcpTile,
   MediaSettingsIds.mediaArchiveTile: MediaSettingsKeys.mediaArchiveTile,
   MediaSettingsIds.mediaArchiveDelete: MediaSettingsKeys.mediaArchiveDelete,
@@ -640,15 +651,6 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StoriesBarIds.addStorySlot: StoriesBarKeys.addStorySlot,
   SpacesSidebarIds.railResizeHandle: SpacesSidebarKeys.railResizeHandle,
   SpacesSidebarIds.railCollapseButton: SpacesSidebarKeys.railCollapseButton,
-  AgentHubIds.hubUnavailable: AgentHubKeys.hubUnavailable,
-  AgentHubIds.hubNode: AgentHubKeys.hubNode,
-  AgentHubIds.hubNotFound: AgentHubKeys.hubNotFound,
-  AgentHubIds.hubCreate: AgentHubKeys.hubCreate,
-  AgentHubIds.hubSync: AgentHubKeys.hubSync,
-  AgentHubIds.hubSettings: AgentHubKeys.hubSettings,
-  AgentHubIds.hubFolder: AgentHubKeys.hubFolder,
-  AgentHubIds.hubError: AgentHubKeys.hubError,
-  AgentHubIds.hubSyncMsg: AgentHubKeys.hubSyncMsg,
   AgentChatIds.agentToolRow: AgentChatKeys.agentToolRow,
   AgentChatIds.agentConfirmCard: AgentChatKeys.agentConfirmCard,
   AgentChatIds.agentConfirmDecline: AgentChatKeys.agentConfirmDecline,
@@ -658,6 +660,10 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentClear: AgentChatKeys.agentClear,
   AgentChatIds.agentMcp: AgentChatKeys.agentMcp,
   AgentChatIds.agentConfirmText: AgentChatKeys.agentConfirmText,
+  AgentChatIds.agentModelChip: AgentChatKeys.agentModelChip,
+  AgentChatIds.agentModelManual: AgentChatKeys.agentModelManual,
+  AgentChatIds.agentModelUse: AgentChatKeys.agentModelUse,
+  AgentChatIds.agentEffortSelect: AgentChatKeys.agentEffortSelect,
   AgentMcpIds.mcpCommand: AgentMcpKeys.mcpCommand,
   AgentMcpIds.mcpArgs: AgentMcpKeys.mcpArgs,
   AgentMcpIds.mcpConnect: AgentMcpKeys.mcpConnect,
@@ -669,10 +675,12 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentMcpIds.mcpArgsInput: AgentMcpKeys.mcpArgsInput,
   AgentMcpIds.mcpArgsOk: AgentMcpKeys.mcpArgsOk,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
-  AgentSettingsIds.agentKeyInput: AgentSettingsKeys.agentKeyInput,
-  AgentSettingsIds.agentKeySave: AgentSettingsKeys.agentKeySave,
-  AgentSettingsIds.agentKeyMasked: AgentSettingsKeys.agentKeyMasked,
-  AgentSettingsIds.agentKeyRemove: AgentSettingsKeys.agentKeyRemove,
+  AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
+  AgentSettingsIds.agentProviderSelect: AgentSettingsKeys.agentProviderSelect,
+  AgentSettingsIds.agentCustomBase: AgentSettingsKeys.agentCustomBase,
+  AgentSettingsIds.agentModelField: AgentSettingsKeys.agentModelField,
+  AgentSettingsIds.agentModelLoad: AgentSettingsKeys.agentModelLoad,
+  AgentSettingsIds.agentEffortSelect: AgentSettingsKeys.agentEffortSelect,
   StoryComposerIds.storyPickCamera: StoryComposerKeys.storyPickCamera,
   StoryComposerIds.storyPickPhoto: StoryComposerKeys.storyPickPhoto,
   StoryComposerIds.storyPickVideo: StoryComposerKeys.storyPickVideo,
