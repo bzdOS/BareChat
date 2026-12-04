@@ -626,6 +626,15 @@ t app_class_notrace_keeps_lost test "$(g_app_line_class notrace lost)" = lost
 t app_class_notrace_keeps_ok test "$(g_app_line_class notrace ok)" = ok
 # falsification: the old frame judgment of an empty-composer frame is lost although the app said 12
 t old_frame_judgment_says_lost_on_empty_frame test "$(g_typed_class "сообщение..." "")" = lost
+# open-chat marker: the 04.12 b_to_a frame's OCR read the header count but not the faint hint; the
+# list frame of the same run has neither word, so a preview of the message in the list must not pass
+eval "$(grep -E "^chat_re=" "$here/wl_scenario.sh")"
+[ "${WL_TEST_MUTATE:-0}" = 1 ] && chat_re='сообщение'
+CHAT_NOHINT='scn-190658 < 1 сообщ. - 2 участника q hello-from-b-190658 только что'
+LIST_PREVIEW='поиск комнат все чаты scn-190658 hello-from-b-190658 4 сообщения'
+t chat_marker_header_count_passes has_all "$CHAT_NOHINT" "$chat_re && hello-from-b-190658"
+t chat_marker_hint_alone_passes has_all "сообщение... hello-from-b-190658" "$chat_re && hello-from-b-190658"
+t chat_marker_list_preview_fails test -z "$(has_all "$LIST_PREVIEW" "$chat_re && hello-from-b-190658" && echo y)"
 kill "$srv" 2>/dev/null
 if [ -n "$bad" ]; then echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; fi
 if [ "$skipped" -gt 0 ]; then echo "TEST: SKIP $skipped OCR cases ($((n - skipped))/$n passed) - install per stand-deps.txt"; exit 77; fi
