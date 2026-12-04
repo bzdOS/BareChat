@@ -283,6 +283,7 @@ SETTLE_CAP_S = 120
 class Runner:
     def __init__(self, dev, peer_env):
         self.dev, self.peer_env = dev, peer_env
+        self.reach = lib.stand_reach
         self.rows, self.notes = [], []
         self.stamp = time.strftime("%H%M%S")
         self.push_dialogs = 0
@@ -423,7 +424,18 @@ class Runner:
         return lib.notif_flags(txt)
 
     def composer(self, ns):
-        return lib.of_class(ns, "EditText")[-1]
+        """The chat's input field. A failed uiautomator dump reads as no nodes at all (run
+        7e11a785: "list index out of range" in the delete step), so wait up to 20 s of fresh
+        dumps for the field and, if it never shows, name the dump error instead of crashing."""
+        fields = lib.of_class(ns, "EditText")
+        if not fields:
+            ns = self.dev.wait_for(lambda n: bool(lib.of_class(n, "EditText")), 20)
+            fields = lib.of_class(ns, "EditText")
+        if not fields:
+            fails = getattr(self.dev, "dump_failures", None)
+            raise RuntimeError("composer not found: " + ("uiautomator dump failed (%s)" % fails[-1][:60]
+                                                         if fails else "no input field on screen"))
+        return fields[-1]
 
     def send_composer(self):
         """Press the on-screen send button; fall back to the keyboard's enter key."""
@@ -1237,6 +1249,8 @@ class Runner:
         return delay is not None, name, why
 
     def run_repeat(self, n):
+        if not self.stand_reach():
+            return
         peer_ok, line = self.peer("setup")
         if not peer_ok:
             self.record("peer_setup", False, [], line)
@@ -1250,7 +1264,15 @@ class Runner:
                       needs=["open_encrypted_chat"]) for i in range(1, n + 1)]
         lib.run_plan(plan, self.step, self.skip)
 
+    # The stand answers before anything else runs; an outage is its own env row (see lib.stand_reach).
+    def stand_reach(self):
+        ok, note = self.reach(self.peer_env.get("STAND_HOMESERVER", ""))
+        self.record("stand_reach", ok, [], note)
+        return ok
+
     def run(self):
+        if not self.stand_reach():
+            return
         peer_ok, line = self.peer("setup")
         if not peer_ok:
             self.record("peer_setup", False, [], line)
