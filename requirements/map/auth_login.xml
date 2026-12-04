@@ -54,7 +54,15 @@
        core ask but were honestly disclosed as untested — kept separate
        rather than silently dropped. Hand-added since the original
        map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+       longer exists in this repo — see HANDOFF.md.
+       Core part covered by native/barechat_core/src/tests_multi_account_two_servers.rs
+       (real FFI, local mock homeservers): two servers independent; three accounts
+       on three servers each get only their own messages and token; one server's
+       /sync failing (400 M_UNKNOWN) leaves the other synced and the failing handle
+       recovers without re-init; a handle on a fresh store directory never reuses the
+       registered account's store. The "Add account" dbPath registry is Dart
+       (account_manager.dart, test/barechat/account_manager_test.dart re-login case);
+       the on-device UI flow stays not live-proven. -->
   <multi_account_edge_case_verification_req ID="REQ-AUTH-032" ISSUES="0" OPEN="0">
     <actor>A user with multiple Matrix accounts</actor>
     <action>Use accounts on genuinely different homeservers, more than two accounts at once, or recover from one account's connection failing</action>

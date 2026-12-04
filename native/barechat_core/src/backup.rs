@@ -63,11 +63,14 @@ pub extern "C" fn barechat_enable_backup(
 pub extern "C" fn barechat_recover_backup(
     handle: *mut BareChatClient,
     recovery_key: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let key = ffi_core::cstr_arg!(bc, recovery_key).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
-    spawn_async_job(bc, "recover_backup", async move {
+    spawn_async_job(bc, &op, async move {
         client.encryption().recovery().recover_and_fix_backup(&key).await
             .map_err(|e| e.to_string())?;
         // Never return the literal "{}" here: barechat_job_poll (below) also

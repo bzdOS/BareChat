@@ -11,8 +11,8 @@ crate exposes no public accessor for that fact.
 - Vendored from the local cargo registry cache
   (`~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/matrix-sdk-crypto-0.18.0`),
   offline; no network involved.
-- Only `src/store/mod.rs` and `src/machine/mod.rs` differ from the registry
-  copy; every other file is byte-identical.
+- Only `src/store/mod.rs`, `src/machine/mod.rs` and
+  `src/session_manager/sessions.rs` differ from the registry copy; every other file is byte-identical.
 
 ## Why an upgrade is not an option
 
@@ -97,3 +97,14 @@ answered with a real `one_time_key_counts` (50 -> 35 across claim probes,
 the count per spec once the pool is non-empty; the empty map is what an
 EMPTY pool looks like. `stage_one_time_key_batch` therefore remains the
 bootstrap for a dead pool, and the spec path sustains it afterwards.
+
+## Last-claim missing devices (REQ-E2EE-030)
+
+`SessionManager` (`src/session_manager/sessions.rs`) keeps
+`last_claim_missing`: the devices the MOST RECENT `/keys/claim` response left
+without a one-time key (overwritten by every response, set in
+`handle_otk_exhaustion_failure`). New public `OlmMachine::take_last_claim_missing_devices(lift_backoff)`
+(`src/machine/mod.rs`) returns and empties it; with `lift_backoff` it also
+removes exactly those devices from `failed_devices`, so the next
+`get_missing_sessions` claims them again instead of skipping them for the
+back-off period. The matrix-sdk `preshare_room_key` retry loop is the only caller.

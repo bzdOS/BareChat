@@ -635,9 +635,12 @@ mod sync_truncation_ffi_tests {
         assert_eq!(rc, 0);
         assert!(t0.elapsed() < quick, "ignored start parked the caller for {:?}", t0.elapsed());
         let (ign, took) = poll_job_text(handle_addr, &op_ign, std::time::Duration::from_secs(20)).await;
-        assert!(took >= delay / 2, "ignored read arrived in {took:?}: it did not wait for the server");
-        assert_eq!(ign, r#"["@bob:localhost"]"#);
-        // Control: the blocking twin holds the thread for the delay.
+        // REQ-ROOM-047: the sync above delivered no `m.ignored_user_list`, and a
+        // synced store with none means nobody is ignored: the read answers from
+        // the store at once and never waits for the slow server (whose own copy
+        // of the list is not asked).
+        assert!(took < delay / 2, "ignored read took {took:?}: it must not wait for the server");
+        assert_eq!(ign, "[]");
         let t1 = std::time::Instant::now();
         let (blocked_for, blocked_out) = tokio::task::spawn_blocking(move || {
             let ptr = barechat_get_ignored_users(handle_addr as *mut BareChatClient);
@@ -645,7 +648,7 @@ mod sync_truncation_ffi_tests {
             unsafe { barechat_free_string(ptr) };
             (t1.elapsed(), s)
         }).await.unwrap();
-        assert!(blocked_for >= delay, "control: blocking ignored read returned in {blocked_for:?}");
+        assert!(blocked_for < delay / 2, "blocking ignored read took {blocked_for:?}");
         assert_eq!(blocked_out, ign);
 
         let _ = tokio::task::spawn_blocking(move || { barechat_destroy(handle_addr as *mut BareChatClient); }).await;

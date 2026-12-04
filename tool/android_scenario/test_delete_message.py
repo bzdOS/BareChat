@@ -12,6 +12,7 @@
 import os
 import sys
 import unittest
+import unittest.mock
 from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -115,6 +116,24 @@ class Verdict(unittest.TestCase):
         self.assertEqual(lib.latency_limit_ms({"SCENARIO_DELETE_SHOW_LIMIT_MS": "500"},
                                               "SCENARIO_DELETE_SHOW_LIMIT_MS", 10000), 500)
 
+    def test_first_poll_over_limit_is_inconclusive(self):
+        ok, note = lib.delete_verdict(True, "", True, 19331, 10000, first_pass=True, load="5.97")
+        self.assertFalse(ok)
+        self.assertIn("already shown at the first poll", note)
+        self.assertIn("dump overhead, not app latency", note)
+        self.assertNotIn("not shown within 10000 ms", note)
+
+    def test_inconclusive_needs_first_poll_over_limit(self):
+        self.assertFalse(lib.latency_inconclusive(False, 19331, 10000))
+        self.assertFalse(lib.latency_inconclusive(True, 9000, 10000))
+        self.assertFalse(lib.latency_inconclusive(True, None, 10000))
+        self.assertTrue(lib.latency_inconclusive(True, 19331, 10000))
+
+    def test_inconclusive_note_words_numbers(self):
+        note = lib.inconclusive_note(19331, 10000, "deleted message label on the phone", "5.97")
+        self.assertIn("19331 ms", note)
+        self.assertIn("host load 5.97", note)
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -198,6 +217,7 @@ class SwipeToDelete(unittest.TestCase):
         r.dev, r.stamp, r.latency = dev, "120000", []
         r.compose = lambda text, replace_existing=False: None
         r.hide_keyboard = lambda: None
+        r.settle = lambda: 0.0
         r.open_menu_for = lambda text: dev.nodes()
         r.peer = peer or (lambda *a: (False, ""))
         saved = (sc.time.sleep, os.environ.get("SCENARIO_PHONE"))
@@ -270,3 +290,74 @@ class SwipeToDelete(unittest.TestCase):
         finally:
             sc.time.sleep = old
         self.assertEqual(n["desc"], "Копировать")
+
+
+class MenuWait(unittest.TestCase):
+    """A failed uiautomator dump at the moment of the long press must not read as a missing bubble."""
+
+    class Dev(FakeDev):
+        def __init__(self, bad_first, always_bad=False):
+            FakeDev.__init__(self, [[[TEXT]]])
+            self.calls, self.bad_first, self.always_bad = 0, bad_first, always_bad
+            self.pressed = []
+            self.dump_failures = []
+
+        def nodes(self):
+            self.calls += 1
+            if self.always_bad or self.calls <= self.bad_first:
+                self.dump_failures = ["rc=0 ERROR: could not get idle state. "]
+                return []
+            self.dump_failures = []
+            return FakeDev.nodes(self)
+
+        def long_press(self, node):
+            self.pressed.append(node["desc"])
+
+    def runner(self, dev):
+        import scenario as sc
+        r = sc.Runner.__new__(sc.Runner)
+        r.dev, r.stamp, r.latency = dev, "120000", []
+        r.hide_keyboard = lambda: None
+        r.settle = lambda: 0.0
+        r.compose = lambda text, replace_existing=False: None
+        r.peer = lambda *a: (False, "")
+        dev.wait_for = lambda pred, secs=15, step=1.5, d=dev: sc.Device.wait_for(d, pred, secs, step)
+        return sc, r
+
+    def patched(self, sc):
+        clock = [0.0]
+
+        def sleep(s):
+            clock[0] += s
+
+        class T:
+            pass
+        t = T()
+        t.sleep, t.time = sleep, lambda: clock[0]
+        return unittest.mock.patch.object(sc, "time", t)
+
+    def test_bubble_found_after_failed_dump(self):
+        dev = self.Dev(bad_first=1)
+        sc, r = self.runner(dev)
+        with self.patched(sc):
+            ns = r.open_menu_for(TEXT)
+        self.assertIsNotNone(ns)
+        self.assertEqual(len(dev.pressed), 1)
+        self.assertTrue(dev.pressed[0].startswith(TEXT))
+
+    def test_delete_setup_failure_names_dump_error(self):
+        dev = self.Dev(bad_first=0, always_bad=True)
+        sc, r = self.runner(dev)
+        old = os.environ.get("SCENARIO_PHONE")
+        os.environ["SCENARIO_PHONE"] = "x"
+        try:
+            with self.patched(sc):
+                res = r._delete_measure(TEXT)
+        finally:
+            if old is None:
+                os.environ.pop("SCENARIO_PHONE", None)
+            else:
+                os.environ["SCENARIO_PHONE"] = old
+        self.assertIsInstance(res, dict)
+        self.assertIn("uiautomator dump failed", res["failed"])
+        self.assertIn("could not get idle state", res["failed"])

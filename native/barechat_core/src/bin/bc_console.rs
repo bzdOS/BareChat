@@ -713,15 +713,16 @@ fn form_login_sync(hs: &str, user: &str, pass: &str) -> Result<(), String> {
 
     // Step 1 — the form's pre-flight: _verifyHomeserver → discover_homeserver.
     let hs_c = cstr(hs)?;
-    let rc = unsafe { barechat_core::barechat_discover_homeserver(handle, hs_c.as_ptr()) };
+    // REQ-ROOM-045: the caller names the job slot (a ':' makes it per-call).
+    let disc_op = cstr("discover_homeserver:console")?;
+    let rc = unsafe { barechat_core::barechat_discover_homeserver(handle, hs_c.as_ptr(), disc_op.as_ptr()) };
     if rc != 0 {
         unsafe { barechat_core::barechat_destroy(handle) };
         return Err(format!("barechat_discover_homeserver rc={rc}"));
     }
     let mut discovered = serde_json::json!({});
     for _ in 0..600 {
-        let op = cstr("discover_homeserver")?;
-        discovered = peek(unsafe { barechat_core::barechat_job_poll(handle, op.as_ptr()) });
+        discovered = peek(unsafe { barechat_core::barechat_job_poll(handle, disc_op.as_ptr()) });
         if answered(&discovered) {
             break;
         }

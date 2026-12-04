@@ -13,14 +13,17 @@ pub extern "C" fn barechat_upload_media(
     len: i32,
     mime_type: *const c_char,
     filename: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
     let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "upload", async move {
+    spawn_async_job(bc, &op, async move {
         let mut req = create_content::v3::Request::new(data_vec);
         req.content_type = Some(mime_str);
         if !fname.is_empty() { req.filename = Some(fname); }
@@ -154,15 +157,18 @@ pub extern "C" fn barechat_upload_media_for_room(
     len: i32,
     mime_type: *const c_char,
     filename: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
     let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "upload", async move {
+    spawn_async_job(bc, &op, async move {
         upload_bytes_for_room(&client, &room, data_vec, mime_str, fname).await
     })
 }
@@ -183,13 +189,16 @@ pub extern "C" fn barechat_prepare_sticker_media(
     handle: *mut BareChatClient,
     room_id: *const c_char,
     mxc_url: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mxc = ffi_core::cstr_arg!(bc, mxc_url).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "prepare_sticker", async move {
+    spawn_async_job(bc, &op, async move {
         let encrypted = room.latest_encryption_state().await.map(|e| e.is_encrypted()).unwrap_or(false);
         if !encrypted {
             return Ok(serde_json::json!({"url": mxc}).to_string());

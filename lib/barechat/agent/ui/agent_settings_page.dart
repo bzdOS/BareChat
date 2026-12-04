@@ -2,16 +2,24 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/agent/domain/agent_client.dart';
+import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/ui/model_picker.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentSettingsIds, AgentSettingsKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 
-/// Add, replace or remove the API key. The saved key is only ever shown masked.
+/// Per-provider API keys (one expandable row for every provider, saved keys
+/// only ever shown masked) and the agent's active provider, model and effort.
 class AgentSettingsPage extends StatefulWidget {
   final AgentStore? store;
-  const AgentSettingsPage({super.key, this.store});
+
+  /// Used for the model list call; tests inject a fake.
+  final http.Client? httpClient;
+  const AgentSettingsPage({super.key, this.store, this.httpClient});
 
   @override
   State<AgentSettingsPage> createState() => _AgentSettingsPageState();
@@ -19,84 +27,292 @@ class AgentSettingsPage extends StatefulWidget {
 
 class _AgentSettingsPageState extends State<AgentSettingsPage> {
   late final AgentStore _store = widget.store ?? AgentStore.instance;
-  final _controller = TextEditingController();
-  String? _masked;
+  final _controllers = {
+    for (final p in AgentProvider.values) p: TextEditingController(),
+  };
+  final _baseController = TextEditingController();
+  final _modelController = TextEditingController();
+  final _masked = <AgentProvider, String?>{};
+  AgentProvider _provider = AgentProvider.anthropic;
+  String? _loadError;
+  AgentEffort _effort = AgentEffort.auto;
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _init();
+  }
+
+  /// REQ-MISC-036: restore the saved choice; nothing saved means anthropic
+  /// and its default model, as before multi-provider support.
+  Future<void> _init() async {
+    final sel = await _store.loadSelection();
+    final eff = await _store.loadEffort();
+    if (!mounted) return;
+    setState(() {
+      _effort = eff;
+      _provider = sel.provider ?? AgentProvider.anthropic;
+      _baseController.text = sel.customBase ?? '';
+      _modelController.text = sel.model ?? _provider.defaultModel ?? '';
+    });
+    await _reload();
+  }
+
+  String? get _base => normalizeCustomBase(_baseController.text);
+
+  Future<void> _persist() => _store.saveSelection(
+    _provider,
+    _modelController.text,
+    _baseController.text,
+  );
+
+  Future<void> _pickProvider(AgentProvider? p) async {
+    if (p == null || p == _provider) return;
+    setState(() {
+      _provider = p;
+      _modelController.text = p.defaultModel ?? '';
+      _loadError = null;
+    });
+    await _persist();
+  }
+
+  Future<void> _loadModels() async {
+    final key = await _store.readKey(_provider);
+    if (key == null) {
+      if (mounted) setState(() => _loadError = L10n.of(context).agentModelNeedKey);
+      return;
+    }
+    var models = <String>[];
+    var failed = false;
+    try {
+      models = await AgentClient(widget.httpClient ?? http.Client()).listModels(
+        _provider,
+        key,
+        customBase: _baseController.text,
+      );
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    final picked = await showAgentModelPicker(
+      context,
+      models: models,
+      current: _modelController.text,
+      failed: failed,
+    );
+    if (picked != null) {
+      setState(() => _modelController.text = picked);
+      await _persist();
+    }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    _baseController.dispose();
+    _modelController.dispose();
     super.dispose();
   }
 
   Future<void> _reload() async {
-    final k = await _store.readKey();
-    if (mounted) setState(() => _masked = k == null ? null : AgentStore.mask(k));
+    final m = <AgentProvider, String?>{};
+    for (final p in AgentProvider.values) {
+      final k = await _store.readKey(p);
+      m[p] = k == null ? null : AgentStore.mask(k);
+    }
+    if (!mounted) return;
+    setState(() {
+      _masked
+        ..clear()
+        ..addAll(m);
+    });
   }
 
-  Future<void> _save() async {
-    final v = _controller.text.trim();
+  /// Saves the key of [p] only. When the active provider has no key yet, [p]
+  /// becomes the active one, so the first saved key is the one in use.
+  Future<void> _save(AgentProvider p) async {
+    final v = _controllers[p]!.text.trim();
     if (v.isEmpty) return;
-    await _store.saveKey(v);
-    _controller.clear();
+    final activeHadKey = await _store.hasKey(_provider);
+    await _store.saveKey(v, p);
+    _controllers[p]!.clear();
+    if (!activeHadKey && p != _provider) {
+      setState(() {
+        _provider = p;
+        _modelController.text = p.defaultModel ?? '';
+        _loadError = null;
+      });
+      await _persist();
+    }
     await _reload();
   }
 
-  Future<void> _remove() async {
-    await _store.removeKey();
+  /// Removes the key of [p] only; the active provider never changes here.
+  Future<void> _remove(AgentProvider p) async {
+    await _store.removeKey(p);
     await _reload();
+  }
+
+  Widget _providerRow(L10n l10n, AgentProvider p) {
+    final masked = _masked[p];
+    final active = p == _provider;
+    return ExpansionTile(
+      key: AgentSettingsKeys.agentProviderRow(p.id),
+      title: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(p.title),
+          if (active)
+            withSemanticsId(AgentSettingsIds.agentProviderActive, Text(
+              l10n.agentProviderActive,
+              key: AgentSettingsKeys.agentProviderActive(p.id),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            )),
+        ],
+      ),
+      subtitle: withSemanticsId(AgentSettingsIds.agentKeyMasked, Text(
+        masked ?? l10n.agentKeyNotSet,
+        key: AgentSettingsKeys.agentKeyMasked(p.id),
+      )),
+      leading: Icon(masked == null ? Icons.key_off : Icons.key),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (p.isCustom) ...[
+          withSemanticsId(AgentSettingsIds.agentCustomBase, TextField(
+            key: AgentSettingsKeys.agentCustomBase,
+            controller: _baseController,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _persist(),
+            onEditingComplete: _persist,
+            decoration: InputDecoration(
+              labelText: l10n.agentCustomBaseLabel,
+              errorText: _baseController.text.isEmpty || _base != null
+                  ? null
+                  : l10n.agentCustomBaseInvalid,
+            ),
+          )),
+          const SizedBox(height: 12),
+        ],
+        withSemanticsId(AgentSettingsIds.agentKeyInput, TextField(
+          key: AgentSettingsKeys.agentKeyInput(p.id),
+          controller: _controllers[p],
+          obscureText: true,
+          enableSuggestions: false,
+          autocorrect: false,
+          decoration: InputDecoration(labelText: l10n.agentKeyLabel),
+        )),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            withSemanticsId(AgentSettingsIds.agentKeySave, FilledButton(
+              key: AgentSettingsKeys.agentKeySave(p.id),
+              onPressed: () => _save(p),
+              child: Text(masked == null ? l10n.agentKeySave : l10n.agentKeyReplace),
+            )),
+            if (masked != null)
+              withSemanticsId(AgentSettingsIds.agentKeyRemove, OutlinedButton(
+                key: AgentSettingsKeys.agentKeyRemove(p.id),
+                onPressed: () => _remove(p),
+                child: Text(l10n.agentKeyRemove),
+              )),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.agentSettingsTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ListTile(
-            leading: const Icon(Icons.key),
-            title: Text(l10n.agentKeyLabel),
-            subtitle: withSemanticsId(AgentSettingsIds.agentKeyMasked, Text(
-              _masked ?? l10n.agentKeyNotSet,
-              key: AgentSettingsKeys.agentKeyMasked,
-            )),
-          ),
-          withSemanticsId(AgentSettingsIds.agentKeyInput, TextField(
-            key: AgentSettingsKeys.agentKeyInput,
-            controller: _controller,
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            decoration: InputDecoration(labelText: l10n.agentKeyLabel),
-          )),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              withSemanticsId(AgentSettingsIds.agentKeySave, FilledButton(
-                key: AgentSettingsKeys.agentKeySave,
-                onPressed: _save,
-                child: Text(
-                  _masked == null ? l10n.agentKeySave : l10n.agentKeyReplace,
-                ),
-              )),
-              const SizedBox(width: 12),
-              if (_masked != null)
-                withSemanticsId(AgentSettingsIds.agentKeyRemove, OutlinedButton(
-                  key: AgentSettingsKeys.agentKeyRemove,
-                  onPressed: _remove,
-                  child: Text(l10n.agentKeyRemove),
-                )),
-            ],
-          ),
+          Text(l10n.agentProvidersTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (final p in AgentProvider.values) _providerRow(l10n, p),
           const SizedBox(height: 16),
           Text(l10n.agentKeyNote),
+          const Divider(height: 32),
+          Text(l10n.agentWorkTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          InputDecorator(
+            decoration: InputDecoration(labelText: l10n.agentProviderLabel),
+            child: withSemanticsId(AgentSettingsIds.agentProviderSelect, DropdownButton<AgentProvider>(
+              key: AgentSettingsKeys.agentProviderSelect,
+              value: _provider,
+              isExpanded: true,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final p in AgentProvider.values)
+                  DropdownMenuItem(
+                    value: p,
+                    child: Text(
+                      _masked[p] == null && _masked.isNotEmpty
+                          ? '${p.title} (${l10n.agentProviderNoKey})'
+                          : p.title,
+                    ),
+                  ),
+              ],
+              onChanged: _pickProvider,
+            )),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: withSemanticsId(AgentSettingsIds.agentModelField, TextField(
+                  key: AgentSettingsKeys.agentModelField,
+                  controller: _modelController,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onChanged: (_) => _persist(),
+                  decoration: InputDecoration(labelText: l10n.agentModelLabel),
+                )),
+              ),
+              const SizedBox(width: 8),
+              withSemanticsId(AgentSettingsIds.agentModelLoad, OutlinedButton(
+                key: AgentSettingsKeys.agentModelLoad,
+                onPressed: _loadModels,
+                child: Text(l10n.agentModelLoad),
+              )),
+            ],
+          ),
+          if (_loadError != null) Text(_loadError!),
+          const SizedBox(height: 12),
+          InputDecorator(
+            decoration: InputDecoration(labelText: l10n.agentEffortLabel),
+            child: withSemanticsId(AgentSettingsIds.agentEffortSelect, DropdownButton<AgentEffort>(
+              key: AgentSettingsKeys.agentEffortSelect,
+              value: _effort,
+              isExpanded: true,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final e in AgentEffort.values)
+                  DropdownMenuItem(value: e, child: Text(agentEffortText(l10n, e))),
+              ],
+              onChanged: (e) async {
+                if (e == null) return;
+                setState(() => _effort = e);
+                await _store.saveEffort(e);
+              },
+            )),
+          ),
         ],
       ),
     );

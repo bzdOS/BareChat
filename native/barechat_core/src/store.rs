@@ -202,6 +202,7 @@ pub extern "C" fn barechat_init(
                 // the actual fix for REQ-CHAT-065's "lost on relaunch" half.
                 client.send_queue().set_enabled(true).await;
                 register_media_redaction_handler(&client, Some(path.as_str()), store_key, account.clone());
+                register_probe_invalidation_handler(&client, account.clone());
                 // REQ-E2EE-001: catch incoming SAS verification requests from
                 // other devices — see register_verification_handler.
                 register_verification_handler(&client, verification);

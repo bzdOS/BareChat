@@ -886,6 +886,140 @@ def test_reaction_step_sends_no_escape_when_the_row_is_already_closed(
     assert ("key", "Escape") not in calls
 
 
+def _swallowed_click(tmp_path, monkeypatch, chunks, rows):
+    """The emoji click may be swallowed. chunks: B's /messages answers after
+    the first read; rows: answers of find_reaction_emoji, then None."""
+    sc = _react_scenario(tmp_path, monkeypatch, [])
+    sc.api = Api([[_ev("m.room.encrypted", eid="old")]] + chunks)
+    rows = iter(rows)
+    monkeypatch.setattr(S, "find_reaction_emoji",
+                        lambda p, y, **k: next(rows, None))
+    calls = []
+    sc.gi = lambda *a, **k: calls.append(a) or "OK"
+    return sc, calls
+
+
+def test_swallowed_emoji_click_is_repeated_once_when_nothing_was_sent(
+        tmp_path, monkeypatch):
+    """Run 20261204T122942Z: row open after the click, no event from A. The
+    first click is lost; the second one reacts."""
+    new = [_ev("m.room.encrypted", eid="n"), _ev("m.room.encrypted", eid="old")]
+    old = [_ev("m.room.encrypted", eid="old")]
+    # reads: before, check after the first click, then the wire polling
+    sc, calls = _swallowed_click(
+        tmp_path, monkeypatch, [old, new],
+        # 16b row, 16c-panel open, 16c-retry row, 16c-panel2 closed
+        [(290, 274), (290, 274), (290, 274), None])
+    sc.e2ee_reaction()
+    assert calls.count(("click", 290, 274)) == 2
+    assert ("key", "Escape") not in calls
+
+
+def test_open_row_with_the_event_already_sent_is_not_clicked_again(
+        tmp_path, monkeypatch):
+    """A slow tap that did send must not be toggled off by a second click."""
+    new = [_ev("m.room.encrypted", eid="n"), _ev("m.room.encrypted", eid="old")]
+    sc, calls = _swallowed_click(
+        tmp_path, monkeypatch, [new], [(290, 274), (290, 274), (290, 274)])
+    sc.e2ee_reaction()
+    assert calls.count(("click", 290, 274)) == 1
+
+
+def test_swallowed_click_twice_still_fails_naming_point_1(tmp_path,
+                                                          monkeypatch):
+    old = [_ev("m.room.encrypted", eid="old")]
+    sc, calls = _swallowed_click(
+        tmp_path, monkeypatch, [old], [(290, 274)] * 6)
+    with pytest.raises(S.StepFail, match="point 1"):
+        sc.e2ee_reaction()
+    assert calls.count(("click", 290, 274)) == 2   # never more than one retry
+
+
+def _menu_race(tmp_path, monkeypatch, rows, menu):
+    """rows: answers of find_reaction_emoji in order; menu: answers of
+    message_menu_open. Returns the scenario and the list of gi calls."""
+    sc = _react_scenario(tmp_path, monkeypatch,
+                         [_ev("m.room.encrypted", eid="n")])
+    rows, menu = iter(rows), iter(menu)
+    monkeypatch.setattr(S, "find_reaction_emoji",
+                        lambda p, y, **k: next(rows, None))
+    monkeypatch.setattr(S, "message_menu_open", lambda p: next(menu, False))
+    calls = []
+    sc.gi = lambda *a, **k: calls.append(a) or "OK"
+    return sc, calls
+
+
+def test_menu_race_row_found_first_sends_no_escape_for_it(tmp_path,
+                                                          monkeypatch):
+    # the row is there at once; the later "still open" check sees it closed
+    sc, calls = _menu_race(tmp_path, monkeypatch,
+                           [(290, 274), None], [True])
+    sc.e2ee_reaction()
+    assert ("key", "Escape") not in calls
+
+
+def test_menu_race_open_menu_gets_one_escape_then_the_hover_bar(
+        tmp_path, monkeypatch):
+    sc, calls = _menu_race(tmp_path, monkeypatch,
+                           [None, (290, 274), None], [True])
+    sc.e2ee_reaction()
+    assert calls.count(("key", "Escape")) == 1
+    assert calls.index(("key", "Escape")) < calls.index(("click", 290, 274))
+
+
+def test_menu_race_no_row_and_no_menu_fails_without_escape(tmp_path,
+                                                          monkeypatch):
+    sc, calls = _menu_race(tmp_path, monkeypatch, [None], [False])
+    with pytest.raises(S.StepFail, match="no row of emoji after the right"):
+        sc.e2ee_reaction()
+    assert ("key", "Escape") not in calls
+
+
+def test_menu_race_menu_open_and_still_no_row_fails_after_one_escape(
+        tmp_path, monkeypatch):
+    sc, calls = _menu_race(tmp_path, monkeypatch, [None, None], [True, True])
+    with pytest.raises(S.StepFail, match="no row of emoji after the right"):
+        sc.e2ee_reaction()
+    assert calls.count(("key", "Escape")) == 1
+
+
+REAL_FRAMES = "/var/lib/barechat-autobuild/master"
+MENU_OPEN_PNG = (REAL_FRAMES + "/windows/scn/20261204T045738Z-2016092/"
+                 "16b-toolbar-075738.png")
+HOVER_BAR_PNG = ("/var/lib/barechat-autobuild/master.fail-488d7120-"
+                 "20261204T032645Z/windows/scn/20261204T030814Z-3514168/"
+                 "16b-toolbar-060814.png")
+
+
+@pytest.mark.skipif(not os.path.exists(MENU_OPEN_PNG),
+                    reason="autobuild frame pruned")
+def test_message_menu_open_true_on_the_real_menu_frame():
+    assert S.message_menu_open(MENU_OPEN_PNG) is True
+
+
+@pytest.mark.skipif(not os.path.exists(HOVER_BAR_PNG),
+                    reason="autobuild frame pruned")
+def test_message_menu_open_false_on_the_real_hover_bar_frame():
+    assert S.message_menu_open(HOVER_BAR_PNG) is False
+
+
+def test_message_menu_open_on_synthetic_frames(tmp_path):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    p = str(tmp_path / "plain.png")
+    img.save(p)
+    assert S.message_menu_open(p) is False
+    ImageDraw.Draw(img).rectangle((364, 40, 644, 655), fill=(238, 238, 238))
+    p = str(tmp_path / "menu.png")
+    img.save(p)
+    assert S.message_menu_open(p) is True
+    img = Image.new("RGB", (1280, 720), (249, 249, 249))
+    ImageDraw.Draw(img).rectangle((364, 300, 644, 400), fill=(238, 238, 238))
+    p = str(tmp_path / "short.png")
+    img.save(p)
+    assert S.message_menu_open(p) is False   # too short for a menu
+
+
 def test_reaction_step_accepts_the_russian_reaction_text(tmp_path,
                                                          monkeypatch):
     sc = _react_scenario(tmp_path, monkeypatch,
@@ -2405,8 +2539,10 @@ def _join_tail(tmp_path, monkeypatch, texts):
     monkeypatch.setattr(sc, "frame_b", lambda name: name)
     monkeypatch.setattr(sc, "click_b", clicks.append)
     # the room row, as the OCR boxes (scale 2) would give it: centre B_ROOM
-    monkeypatch.setattr(sc, "tsv_b", lambda path: _menu_tsv(
-        ("scen-1", 1, 1, 2 * S.B_ROOM[0] - 40, 2 * S.B_ROOM[1] - 10, 80, 20)))
+    room_tsv = _menu_tsv(
+        ("scen-1", 1, 1, 2 * S.B_ROOM[0] - 40, 2 * S.B_ROOM[1] - 10, 80, 20))
+    monkeypatch.setattr(sc, "tsv_b", lambda path: INVITE_TSV
+                        if path.startswith("06-b-invite") else room_tsv)
     return sc, clicks
 
 
@@ -2414,7 +2550,7 @@ def test_b_join_happy_path_clicks_accept_then_room(tmp_path, monkeypatch):
     sc, clicks = _join_tail(tmp_path, monkeypatch,
                             ["scen-1 Принять", "scen-1 list", "Сообщение"])
     sc.b_accept_and_open()
-    assert clicks == [S.B_ACCEPT, S.B_ROOM]
+    assert clicks == [INVITE_ACCEPT, S.B_ROOM]
 
 
 def test_b_join_invite_dialog_is_not_the_room_open(tmp_path, monkeypatch):
@@ -2432,7 +2568,7 @@ def test_b_join_accept_fails_when_the_invite_never_goes(tmp_path,
     monkeypatch.setattr(S, "STEP_WAIT", 0)
     with pytest.raises(S.StepFail, match="invite was not accepted"):
         sc.b_accept_and_open()
-    assert clicks == [S.B_ACCEPT]
+    assert clicks == [INVITE_ACCEPT]
 
 
 def test_b_join_spinner_frame_does_not_vacuously_accept(tmp_path,
@@ -2501,6 +2637,13 @@ def _menu_tsv(*words):
     rows = [f"5\t1\t{b}\t1\t{ln}\t1\t{x}\t{y}\t{w}\t{h}\t90\t{t}"
             for t, b, ln, x, y, w, h in words]
     return "\n".join([head] + rows)
+
+
+# the «Принять» word of the invite frame (scale 2 boxes) and its screen centre;
+# an agent row above it, as in run 20261204T152623Z
+INVITE_TSV = _menu_tsv(("ИИ-агент", 1, 1, 100, 400, 120, 20),
+                       ("Принять", 2, 1, 304, 580, 100, 20))
+INVITE_ACCEPT = (177, 295)
 
 
 def _menu_scenario(tmp_path, monkeypatch, tsvs):
@@ -2594,6 +2737,8 @@ def _reply_scenario(tmp_path, monkeypatch, peer, after):
                         sc.room)
     sc.tsv_a = lambda path: (_ for _ in ()).throw(OSError())
     monkeypatch.setattr(S, "find_reply_arrow", lambda path, peer: (411, 303))
+    # the frames are names, not images: no open menu unless a test says so
+    monkeypatch.setattr(S, "message_menu_open", lambda path: False)
     # B's OCR would "see" the text (a notification popup) in every case
     sc.wait_text = lambda *a, **k: True
     return sc, clicks
@@ -2622,6 +2767,48 @@ def test_reply_without_an_arrow_fails_and_clicks_nothing_more(
     with pytest.raises(S.StepFail, match="no reply arrow in the toolbar"):
         sc.reply()
     assert clicks == [((358, 327), True)]
+
+
+def _reply_menu_race(tmp_path, monkeypatch, arrows, menu):
+    sc, clicks = _reply_scenario(tmp_path, monkeypatch, (358, 327), [
+        {"event_id": "n", "sender": f"@{_scenario_user(tmp_path, monkeypatch)}:srv",
+         "type": "m.room.encrypted"}])
+    arrows, menu = iter(arrows), iter(menu)
+    monkeypatch.setattr(S, "find_reply_arrow",
+                        lambda path, peer: next(arrows, None))
+    monkeypatch.setattr(S, "message_menu_open", lambda p: next(menu, False))
+    calls = []
+    sc.gi = lambda *a, **k: calls.append(a) or "OK"
+    return sc, clicks, calls
+
+
+def test_reply_menu_race_open_menu_gets_one_escape_then_the_arrow(
+        tmp_path, monkeypatch):
+    sc, clicks, calls = _reply_menu_race(tmp_path, monkeypatch,
+                                         [None, (411, 303)], [True])
+    sc.reply()
+    assert calls.count(("key", "Escape")) == 1
+    assert clicks[1][0] == (411, 303)
+
+
+def test_reply_menu_race_no_menu_and_no_arrow_fails_without_escape(
+        tmp_path, monkeypatch):
+    sc, clicks, calls = _reply_menu_race(tmp_path, monkeypatch, [None], [False])
+    with pytest.raises(S.StepFail) as e:
+        sc.reply()
+    assert "no reply arrow in the toolbar after the right click" in str(e.value)
+    assert "Escape did not" not in str(e.value)
+    assert ("key", "Escape") not in calls
+
+
+def test_reply_menu_race_menu_twice_fails_with_the_menu_wording(
+        tmp_path, monkeypatch):
+    sc, clicks, calls = _reply_menu_race(tmp_path, monkeypatch,
+                                         [None, None], [True, True])
+    with pytest.raises(S.StepFail, match="message menu opened instead and "
+                                         "Escape did not bring the hover bar"):
+        sc.reply()
+    assert calls.count(("key", "Escape")) == 1
 
 
 def _toolbar(tmp_path, name, arrow=True, emoji=True):
@@ -3523,6 +3710,8 @@ def _b_list(tmp_path, monkeypatch, texts, tsvs):
         return lt[0]
 
     def tv(path):
+        if path.startswith("06-b-invite"):
+            return INVITE_TSV
         lv[0] = next(tsvs, lv[0])
         return lv[0]
     monkeypatch.setattr(S, "ocr", nxt)
@@ -3537,9 +3726,9 @@ def test_b_room_row_is_clicked_where_the_ocr_found_it(tmp_path, monkeypatch):
     rows = _menu_tsv(("Other", 1, 1, 100, 100, 80, 20),
                      ("scen-77", 2, 1, 300, 500, 100, 40))
     sc, clicks = _b_list(tmp_path, monkeypatch,
-                         ["Принять", "x", "scen-77 list", "Сообщение"], [rows])
+                         ["Принять", "scen-77 x", "scen-77 list", "Сообщение"], [rows])
     sc.b_accept_and_open()
-    assert clicks == [S.B_ACCEPT, (175, 260)]
+    assert clicks == [INVITE_ACCEPT, (175, 260)]
 
 
 def test_b_active_filter_is_cleared_before_the_row_is_clicked(
@@ -3549,31 +3738,60 @@ def test_b_active_filter_is_cleared_before_the_row_is_clicked(
     rows = _menu_tsv(("scen-77", 1, 1, 300, 500, 100, 40))
     sc, clicks = _b_list(
         tmp_path, monkeypatch,
-        ["Принять", "x", "Показано 0 из 28 Очистить", "scen-77 list",
+        ["Принять", "scen-77 x", "Показано 0 из 28 Очистить", "scen-77 list",
          "Сообщение"],
         [chip, rows])
     sc.b_accept_and_open()
-    assert clicks == [S.B_ACCEPT, (225, 310), (175, 260)]
+    assert clicks == [INVITE_ACCEPT, (225, 310), (175, 260)]
 
 
 def test_b_filter_that_stays_on_fails_and_clicks_no_room(
         tmp_path, monkeypatch):
     chip = _menu_tsv(("Очистить", 1, 1, 400, 600, 100, 40))
     sc, clicks = _b_list(tmp_path, monkeypatch,
-                         ["Принять", "Очистить", "Очистить"], [chip])
+                         ["Принять", "scen-77 Очистить", "Очистить"], [chip])
     monkeypatch.setattr(S, "STEP_WAIT", 0)
     with pytest.raises(S.StepFail, match="filter was not cleared"):
         sc.b_accept_and_open()
-    assert clicks == [S.B_ACCEPT, (225, 310)]
+    assert clicks == [INVITE_ACCEPT, (225, 310)]
 
 
 def test_b_room_row_absent_is_a_clear_failure(tmp_path, monkeypatch):
     rows = _menu_tsv(("Other", 1, 1, 100, 100, 80, 20))
     sc, clicks = _b_list(tmp_path, monkeypatch,
-                         ["Принять", "x", "list"], [rows])
+                         ["Принять", "scen-77 x", "list"], [rows])
     with pytest.raises(S.StepFail, match="no row for scen-77"):
         sc.b_accept_and_open()
-    assert clicks == [S.B_ACCEPT]
+    assert clicks == [INVITE_ACCEPT]
+
+
+def test_b_accept_clicks_the_label_not_the_fixed_point(tmp_path, monkeypatch):
+    # (a) the agent row sits above, «Принять» is at y about 295
+    sc, clicks = _join_tail(tmp_path, monkeypatch,
+                            ["scen-1 Принять", "scen-1 list", "Сообщение"])
+    sc.b_accept_and_open()
+    assert clicks[0] == INVITE_ACCEPT == (177, 295)
+    assert clicks[0] != (152, 223)
+
+
+def test_b_accept_label_missing_from_the_tsv_fails(tmp_path, monkeypatch):
+    # (b) plain OCR sees «принять», the TSV has no such word: no fallback click
+    sc, clicks = _join_tail(tmp_path, monkeypatch, ["scen-1 Принять"])
+    monkeypatch.setattr(sc, "tsv_b", lambda path: _menu_tsv(
+        ("ИИ-агент", 1, 1, 100, 400, 120, 20)))
+    with pytest.raises(S.StepFail, match="«Принять» not found"):
+        sc.b_accept_and_open()
+    assert clicks == []
+
+
+def test_b_accept_other_page_opened_is_not_accepted(tmp_path, monkeypatch):
+    # (c) after the click neither «принять» nor the room name: another page
+    sc, clicks = _join_tail(tmp_path, monkeypatch,
+                            ["scen-1 Принять", "Добавьте API-ключ"])
+    monkeypatch.setattr(S, "STEP_WAIT", 0)
+    with pytest.raises(S.StepFail, match="invite was not accepted"):
+        sc.b_accept_and_open()
+    assert clicks == [INVITE_ACCEPT]
 
 
 # -- type_and_verify: the one typing step, on drawn frames ---------------------

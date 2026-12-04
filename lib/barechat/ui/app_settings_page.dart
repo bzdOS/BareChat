@@ -4,14 +4,13 @@
 
 // START_APP_SETTINGS_PAGE
 /// purpose: The app settings screen: every app-level preference in one
-/// place, plus entry points to the agent key and the local hub pages.
+/// place, plus the entry point to the agent key.
 // END_APP_SETTINGS_PAGE
 /// App settings hub — addresses 30+ FC issues in one place.
 /// All values live in AppState (single source of truth).
 /// Rows are generated from requirements/settings.xml (see kSettings).
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AppSettingsIds, AppSettingsKeys;
-import 'package:barechat/barechat/agent/hub/hub_page.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -82,6 +81,25 @@ class _BCAppSettingsState extends State<BCAppSettings> {
       ),
       body: ListView(
         children: [
+          withSemanticsId(AppSettingsIds.agentSettingsTile, ListTile(
+            key: AppSettingsKeys.agentSettingsTile,
+            leading: const Icon(Icons.smart_toy_outlined),
+            title: Text(l10n.agentSettingsTitle),
+            subtitle: Text(l10n.agentSettingsSubtitle),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const AgentSettingsPage())),
+          )),
+          if (PlatformInfos.isDesktop)
+            withSemanticsId(AppSettingsIds.agentMcpTile, ListTile(
+              key: AppSettingsKeys.agentMcpTile,
+              leading: const Icon(Icons.extension_outlined),
+              title: Text(l10n.agentMcpTitle),
+              subtitle: Text(l10n.agentMcpSubtitle),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const McpPage())),
+            )),
           for (final row in kSettings)
             if (row.page == 'settings')
               switch (row.type) {
@@ -156,34 +174,6 @@ class _BCAppSettingsState extends State<BCAppSettings> {
             title: Text(l10n.sourceCode),
             onTap: () => _openUrl(AppConfig.sourceCodeUrl),
           )),
-          withSemanticsId(AppSettingsIds.agentSettingsTile, ListTile(
-            key: AppSettingsKeys.agentSettingsTile,
-            leading: const Icon(Icons.smart_toy_outlined),
-            title: Text(l10n.agentSettingsTitle),
-            subtitle: Text(l10n.agentSettingsSubtitle),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const AgentSettingsPage())),
-          )),
-          withSemanticsId(AppSettingsIds.agentHubTile, ListTile(
-            key: AppSettingsKeys.agentHubTile,
-            leading: const Icon(Icons.hub_outlined),
-            title: Text(l10n.agentHubTitle),
-            subtitle: Text(l10n.agentHubSubtitle),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const HubPage())),
-          )),
-          if (PlatformInfos.isDesktop)
-            withSemanticsId(AppSettingsIds.agentMcpTile, ListTile(
-              key: AppSettingsKeys.agentMcpTile,
-              leading: const Icon(Icons.extension_outlined),
-              title: Text(l10n.agentMcpTitle),
-              subtitle: Text(l10n.agentMcpSubtitle),
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const McpPage())),
-            )),
           withSemanticsId(AppSettingsIds.bugReport, ListTile(
             leading: const Icon(Icons.bug_report),
             title: Text(l10n.bugReportPageTitle),

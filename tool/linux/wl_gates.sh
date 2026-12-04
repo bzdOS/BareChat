@@ -20,7 +20,10 @@
 #   field was focused at typing — judged with no retry, it is the loss the gate exists to catch;
 #   `wtype_fail` when the input call itself failed; `nofocus` when no click focused the field in
 #   three tries and the line was not typed into anything; `refocus=K` lines that typed after K
-#   extra clicks — the click was the miss, not the app); a set that missed lines is a red gate
+#   extra clicks — the click was the miss, not the app; `nodelivery` when the app's own trace
+#   shows zero key events since the typing began — the burst died in the stand's delivery before
+#   the app process, one such line keeps the set green, two color it red); a set that missed lines
+#   is a red gate
 #   (step=repeat) — it used to only note FAIL rows while SCENARIO stayed OK, then
 #   `SCENARIO: OK|FAIL step=<first red gate> table=<file>`.
 # END_WL_GATES
@@ -493,6 +496,18 @@ r_reopen_room() {
 # another room's composer counts just the same (the run of 30.11 typed lines 8-20 into
 # lite-125239 and every one counted ok), so the same frame's header must show the run's room
 # (g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
+#   The trace also says whether the burst entered the app at all: the same INPUTTRACE carries one
+# "key" line per hardware key event reaching Dart (g_app_keys_since counts them). A judged row
+# with NO edit AND NO key line since the typing began is nodelivery: the burst died in the
+# stand's delivery before the app process — wtype rc=0, the composer read focused, the app stayed
+# focused (its own composer lines say focus=true) and no surface received the line — and a product
+# cannot answer for keys it never received, so the line is not judged against the product. One
+# nodelivery line keeps the set green (nodelivery=K named in the REPEAT line); two or more keep
+# it red (r_finish_row). Why: 04.12, run of the afternoon: under a load spike of 30 (sampler
+# 15.5→30.0 across the window) line r_p0_06 read lost_focused while the app's trace showed zero
+# key events between its Return at 14:35:36Z and 14:36:03Z — the fourth master red of that week
+# on this gate, every earlier one closed by a mere green rerun of the next commit. A trace
+# without key lines (older log) still judges by the composer length alone, as before.
 # purpose: How long to sleep so the next shot starts at a given phase of the 1 s caret blink,
 #   counted from the start of the first shot. input: $1 ms elapsed since then, $2 phase ms (0..999).
 #   output: seconds as d.ddd, in 0.000..0.999 (the next time elapsed mod 1000 equals the phase).
@@ -501,10 +516,10 @@ blink_wait() {
   printf '%d.%03d\n' $((wt / 1000)) $((wt % 1000))
 }
 # purpose: One set of repeats. input: $1 tag, $2 pause s. output: sets r_ok r_tr r_lost r_other,
-#   r_typefail r_room r_refocus r_nofocus r_framelag, prints the line.
+#   r_typefail r_room r_refocus r_nofocus r_framelag r_nodelivery, prints the line.
 r_set() {
-  local i c c_frame al ts_ms cn w h wrc rn="${WL_R_N:-20}" hr note att fc cfr t0 fx k ph
-  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0; r_framelag=0
+  local i c c_frame al nk ts_ms cn w h wrc rn="${WL_R_N:-20}" hr note att fc cfr t0 fx k ph
+  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0; r_framelag=0; r_nodelivery=0
   with_b shot "b-08-r-$1-start" repeat
   read -r w h <<<"$(frame_size "$last_frame")"
   for i in $(seq 1 "$rn"); do
@@ -571,8 +586,17 @@ r_set() {
     with_b shot "r-$1-$(printf %02d "$i")" repeat
     cn="$(typed_count "$last_frame")"
     c_frame="$(g_typed_class "$(composer_text "$last_frame")" "$cn")"
-    if grep -q INPUTTRACE "$out/app-b.log" 2>/dev/null; then al="$(g_app_composer_len "$out/app-b.log" "$ts_ms")"; else al=notrace; fi
+    if grep -q INPUTTRACE "$out/app-b.log" 2>/dev/null; then
+      al="$(g_app_composer_len "$out/app-b.log" "$ts_ms")"
+      nk="$(g_app_keys_since "$out/app-b.log" "$ts_ms")"
+    else al=notrace; nk=notrace; fi
     c="$(g_app_line_class "$al" "$c_frame")"
+    # keys the app never saw were never the app's to lose: no edit AND no key line since the
+    # typing began means the burst died in the stand's delivery before the app process (the
+    # 04.12 run under a load spike of 30: wtype rc=0, composer read focused, the app trace has
+    # zero key lines, no surface received the line) — that is nodelivery, not a product loss.
+    # The composer reporting an empty length (al=0) is an edit that arrived and lost text: lost.
+    if [ "$c" = lost ] && [ -z "$al" ] && [ "$nk" = 0 ]; then c=nodelivery; fi
     hr="$(header_room_text "$last_frame")"
     c="$(g_room_line_class "$c" "$hr" "$room")"
     case "$c" in
@@ -581,10 +605,12 @@ r_set() {
       wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app's composer held ${al:-?} characters, the frame counts ${cn:-?})" ;;
       truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: the app's composer held ${al:-?} characters, the frame counts ${cn:-?}" ;;
       lost) r_lost=$((r_lost + 1)); say "R $1 $i lost_focused: the field was focused when the burst was typed (focus try $fc), the app's composer received nothing since typing started (wtype rc=$wrc)" ;;
+      nodelivery) r_nodelivery=$((r_nodelivery + 1)); say "R $1 $i nodelivery: no key event reached the app since typing started (wtype rc=$wrc, focus try $fc, the app trace shows zero key lines) — the burst died in the stand's delivery before the app process, the line is not judged against the product" ;;
       *) r_other=$((r_other + 1)) ;;
     esac
     note="typed line read as: $c, the app counts ${al:-none} characters (the frame counts ${cn:-?}), wtype rc=$wrc (pause before typing $2 s; the composer was focused at typing, focus try $fc)"
     [ "$c" = lost ] && note="$note; lost_focused: the app's composer received nothing since typing started, no retry"
+    [ "$c" = nodelivery ] && note="$note; nodelivery: the app's trace shows no key event since typing started — the stand's delivery, not judged against the product"
     [ "$c" = ok ] && [ "$c_frame" != ok ] && note="$note; the frame lagged the app: frame read $c_frame, the app's composer held $al characters"
     [ "$c" = wrongroom ] && note="$note; the header shows ${hr:-none}, not the run room $room"
     [ "$fc" -gt 0 ] && note="$note; the click took focus on try $fc ($fc extra click(s) before typing)"
@@ -593,6 +619,7 @@ r_set() {
   done
   rline="REPEAT: n=$rn ok=$r_ok truncated=$r_tr"
   [ "$r_lost" -gt 0 ] && rline="$rline lost_focused=$r_lost"
+  [ "$r_nodelivery" -gt 0 ] && rline="$rline nodelivery=$r_nodelivery"
   [ "$r_other" -gt 0 ] && rline="$rline other=$r_other"
   [ "$r_typefail" -gt 0 ] && rline="$rline wtype_fail=$r_typefail"
   [ "$r_room" -gt 0 ] && rline="$rline wrongroom=$r_room"
@@ -602,10 +629,16 @@ r_set() {
 }
 # purpose: Record one repeat set's table row and turn a missed line into a red gate: before, an
 #   ok=0/20 set only noted FAIL rows while SCENARIO stayed OK. The first missed set names the step
-#   (repeat | repeat_pause), later ones keep the first. input: $1 row name, $2 pause s.
-#   output: none. globals: r_ok, rline, gate_red, table.
+#   (repeat | repeat_pause), later ones keep the first. A single nodelivery line (the stand's
+#   delivery lost the burst before the app, the app's trace proves it) does not color the set:
+#   the line is not judged against the product. Two or more do — a compositor losing whole lines
+#   repeatedly is a broken stand, not a green run. input: $1 row name, $2 pause s.
+#   output: none. globals: r_ok, r_nodelivery, rline, gate_red, table.
 r_finish_row() {
-  local v; v="$(g_repeat_verdict "$r_ok" "${WL_R_N:-20}")"
+  local v ok
+  ok=$(( ${r_ok:-0} + ${r_nodelivery:-0} ))
+  [ "${r_nodelivery:-0}" -gt 1 ] && ok=${r_ok:-0}
+  v="$(g_repeat_verdict "$ok" "${WL_R_N:-20}")"
   steps_row "$table" "$1" "$([ "${v%%:*}" = GREEN ] && echo OK || echo FAIL)" "" "$rline pause=$2s $v"
   case "$v" in GREEN*) ;; *) [ -n "$gate_red" ] || gate_red="$1" ;; esac
 }

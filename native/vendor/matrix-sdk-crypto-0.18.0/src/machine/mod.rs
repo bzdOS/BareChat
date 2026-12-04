@@ -763,6 +763,16 @@ impl OlmMachine {
             .await
     }
 
+    /// BareChat patch (REQ-E2EE-030): devices the latest `/keys/claim`
+    /// response left without a one-time key; with `lift_backoff` also lifts their
+    /// claim back-off so the next `get_missing_sessions` asks for them again.
+    pub fn take_last_claim_missing_devices(
+        &self,
+        lift_backoff: bool,
+    ) -> BTreeMap<OwnedUserId, std::collections::BTreeSet<OwnedDeviceId>> {
+        self.inner.session_manager.take_last_claim_missing_devices(lift_backoff)
+    }
+
     /// Feed the machine a one-time-key count the client obtained on its own,
     /// outside a `/sync` response.
     ///

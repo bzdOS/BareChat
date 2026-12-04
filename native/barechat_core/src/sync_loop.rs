@@ -349,6 +349,214 @@ pub(crate) async fn failed_round_wait(
     wait_backoff_with_reachability_probe(delay, target, probe_down).await
 }
 
+// START_SYNC_ECHO_CLASSIFY
+/// purpose: Recognises an "echo round": a successful /sync response whose only
+///   non-empty section is `rooms.invite` (no join, leave, knock, presence,
+///   global account data, to-device or notifications). Some servers repeat the
+///   same pending invite in every incremental response, which makes the
+///   long-poll return at once and the loop spin. The fingerprint covers the
+///   invited room ids and each stripped-state event's (type, state_key, sender,
+///   content), order-independent; it is a hash, so no event content is kept.
+///   Device-list and one-time-key-count changes are consumed inside the SDK
+///   and are not visible in the response; they never need a UI rebuild.
+/// input: resp: &SyncResponse - the round's response.
+/// output: Option<u64> - Some(fingerprint) for an invite-only response, None
+///   for anything else (including an empty long-poll timeout).
+/// sideEffects: none
+// END_SYNC_ECHO_CLASSIFY
+pub(crate) fn invite_echo_fingerprint(resp: &matrix_sdk::sync::SyncResponse) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    if resp.rooms.invited.is_empty()
+        || !resp.rooms.joined.is_empty()
+        || !resp.rooms.left.is_empty()
+        || !resp.rooms.knocked.is_empty()
+        || !resp.presence.is_empty()
+        || !resp.account_data.is_empty()
+        || !resp.to_device.is_empty()
+        // The SDK raises a push notification for the invite itself every
+        // round; only a notification for some other room is news.
+        || resp.notifications.keys().any(|r| !resp.rooms.invited.contains_key(r))
+    {
+        return None;
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for (room_id, update) in &resp.rooms.invited {
+        room_id.as_str().hash(&mut h);
+        let mut events: Vec<String> = update
+            .invite_state
+            .events
+            .iter()
+            .map(|raw| {
+                let v = raw.deserialize_as::<serde_json::Value>().unwrap_or(serde_json::Value::Null);
+                let part = |k: &str| v.get(k).map(|x| x.to_string()).unwrap_or_default();
+                format!("{}|{}|{}|{}", part("type"), part("state_key"), part("sender"), part("content"))
+            })
+            .collect();
+        events.sort();
+        events.hash(&mut h);
+    }
+    Some(h.finish())
+}
+
+/// Fingerprint reserved for an early empty round (see `round_echo_fingerprint`).
+/// Not producible by a sensible invite hash; a collision would only pace one
+/// round of an invite echo, never lose data.
+pub(crate) const EARLY_EMPTY_FINGERPRINT: u64 = 0xEA51_E000_E111_7700;
+
+// START_SYNC_ROUND_ECHO_CLASSIFY
+/// purpose: Classifies a successful /sync round for echo pacing (REQ-CHAT-089).
+///   Two kinds of round are echoes: an invite-only round (see
+///   `invite_echo_fingerprint`) and an "early empty" round, i.e. a response
+///   with every section empty (no joined, invited, left or knocked rooms, no
+///   presence, account data, to-device or notifications) that came back in less
+///   than half of SYNC_LONG_POLL. A server may answer an empty incremental sync
+///   at once instead of holding it for the long-poll; asking again at once
+///   would hammer it. An empty round that took at least half the long-poll is a
+///   normal timeout and is not an echo.
+/// input: resp: &SyncResponse; elapsed: Duration - measured time of the round.
+/// output: Option<u64> - Some(fingerprint) for an echo (EARLY_EMPTY_FINGERPRINT
+///   for the early empty kind), None otherwise.
+/// sideEffects: none
+// END_SYNC_ROUND_ECHO_CLASSIFY
+pub(crate) fn round_echo_fingerprint(resp: &matrix_sdk::sync::SyncResponse, elapsed: Duration) -> Option<u64> {
+    if let Some(fp) = invite_echo_fingerprint(resp) {
+        return Some(fp);
+    }
+    let empty = resp.rooms.joined.is_empty()
+        && resp.rooms.invited.is_empty()
+        && resp.rooms.left.is_empty()
+        && resp.rooms.knocked.is_empty()
+        && resp.presence.is_empty()
+        && resp.account_data.is_empty()
+        && resp.to_device.is_empty()
+        && resp.notifications.is_empty();
+    if empty && elapsed < SYNC_LONG_POLL / 2 {
+        Some(EARLY_EMPTY_FINGERPRINT)
+    } else {
+        None
+    }
+}
+
+/// What the loop remembers between rounds to spot an echo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct EchoState {
+    /// Consecutive echo rounds so far (0 = the last round was not an echo).
+    pub(crate) count: u32,
+    /// Fingerprint of the previous successful round, if it was invite-only.
+    pub(crate) fp: Option<u64>,
+}
+
+// START_SYNC_ECHO_STEP
+/// purpose: Advances the echo counter by one successful round. A round is an
+///   echo when it is invite-only and its fingerprint equals the previous
+///   round's; anything else resets the counter to 0.
+/// input: prev: EchoState; fp: Option<u64> - `round_echo_fingerprint` of the
+///   new round.
+/// output: EchoState - count = prev.count + 1 on an echo, else 0.
+/// sideEffects: none
+// END_SYNC_ECHO_STEP
+pub(crate) fn echo_step(prev: EchoState, fp: Option<u64>) -> EchoState {
+    match (fp, prev.fp) {
+        (Some(a), Some(b)) if a == b => EchoState { count: prev.count.saturating_add(1), fp },
+        _ => EchoState { count: 0, fp },
+    }
+}
+
+/// How often an echo round still refreshes the UI's "Synced" stamp: about what
+/// a server honouring the 30 s long-poll would give. Shorter under test.
+#[cfg(not(test))]
+pub(crate) const ECHO_HEARTBEAT: Duration = Duration::from_secs(25);
+#[cfg(test)]
+pub(crate) const ECHO_HEARTBEAT: Duration = Duration::from_secs(4);
+
+// START_SYNC_ECHO_PUBLISH
+/// purpose: Decides whether a successful round publishes its result to the UI.
+///   A normal round always does. An echo round carries nothing new, so it does
+///   not (no rebuild), except as a heartbeat once ECHO_HEARTBEAT has passed
+///   since the last publish, so the chat list's "Synced" stamp (set from the
+///   published next_batch) does not freeze against an echoing server.
+/// input: echo_round: bool; since_last_publish: Duration.
+/// output: bool - true when st.result is to be set.
+/// sideEffects: none
+// END_SYNC_ECHO_PUBLISH
+pub(crate) fn echo_publishes(echo_round: bool, since_last_publish: Duration) -> bool {
+    !echo_round || since_last_publish >= ECHO_HEARTBEAT
+}
+
+// START_SYNC_ECHO_PACE
+/// purpose: The wait before the next /sync request while a server keeps
+///   echoing unchanged invites: 0, 0, then a flat 5 s for as long as echo
+///   rounds continue, indexed by the consecutive echo count. Flat, not
+///   growing: while paced, a real message reaches the app only at the next
+///   request, so the cap is the extra latency a user sees. A non-echo round
+///   has count 0 and so no wait.
+/// input: echo_count: u32 - consecutive echo rounds including this one.
+/// output: Duration - wait before the next request.
+/// sideEffects: none
+// END_SYNC_ECHO_PACE
+pub(crate) fn echo_pace_delay(echo_count: u32) -> Duration {
+    match echo_count {
+        0 | 1 => Duration::ZERO,
+        _ => Duration::from_secs(5),
+    }
+}
+
+// START_SYNC_RESPONSE_SHAPE
+/// purpose: One-line summary of what a `/sync` response carried, for the
+///   round-end log: counts per section and the event types of the sections
+///   that are not room timelines. A loop whose rounds come back at once
+///   shows here which section keeps carrying news (no ids, no content).
+/// input: resp: &SyncResponse - the round's response.
+/// output: String - e.g. `join=1 inv=0 left=0 tl=2 eph=m.receipt todev=0 acct=0 pres=0`.
+/// sideEffects: none
+// END_SYNC_RESPONSE_SHAPE
+pub(crate) fn sync_response_shape(resp: &matrix_sdk::sync::SyncResponse) -> String {
+    use std::collections::BTreeMap;
+    let mut tl = 0usize;
+    let mut eph: BTreeMap<String, usize> = BTreeMap::new();
+    let mut room_acct = 0usize;
+    for update in resp.rooms.joined.values() {
+        tl += update.timeline.events.len();
+        room_acct += update.account_data.len();
+        for raw in &update.ephemeral {
+            let t = raw
+                .deserialize_as::<serde_json::Value>()
+                .ok()
+                .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(str::to_owned))
+                .unwrap_or_else(|| "?".to_owned());
+            *eph.entry(t).or_default() += 1;
+        }
+    }
+    let list = |m: &BTreeMap<String, usize>| {
+        if m.is_empty() {
+            "0".to_owned()
+        } else {
+            m.iter().map(|(k, n)| format!("{k}x{n}")).collect::<Vec<_>>().join("+")
+        }
+    };
+    let mut acct: BTreeMap<String, usize> = BTreeMap::new();
+    for raw in &resp.account_data {
+        let t = raw
+            .deserialize_as::<serde_json::Value>()
+            .ok()
+            .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(str::to_owned))
+            .unwrap_or_else(|| "?".to_owned());
+        *acct.entry(t).or_default() += 1;
+    }
+    format!(
+        "join={} inv={} left={} tl={} eph={} room_acct={} todev={} acct={} pres={}",
+        resp.rooms.joined.len(),
+        resp.rooms.invited.len(),
+        resp.rooms.left.len(),
+        tl,
+        list(&eph),
+        room_acct,
+        resp.to_device.len(),
+        list(&acct),
+        resp.presence.len(),
+    )
+}
+
 // START_CRYPTO_FLUSHER
 /// purpose: Sends the pending outgoing E2EE requests (device keys, one-time
 ///   keys, key queries, key backup) from a background task so a sync round
@@ -471,6 +679,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         let mut probe_down = false;
         let crypto_flusher = CryptoFlusher::new(client.clone());
         let mut round_no: u64 = 0;
+        // REQ-CHAT-089: invite-echo pacing state (see echo_step).
+        let mut echo = EchoState::default();
+        let mut echo_wait = Duration::ZERO;
+        let mut last_published = std::time::Instant::now();
         loop {
             let settings = sync_settings_for(next.as_deref());
             let round_started = std::time::Instant::now();
@@ -512,6 +724,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             let mut payload: Option<String> = None;
             let mut nb: Option<String> = None;
             let mut refill_pending = false;
+            let mut echo_round = false;
+            // What this round's response held, for the round-end log line:
+            // a loop that returns at once every round is explained by this.
+            let mut round_shape = String::new();
             let round_outcome = match &resp {
                 Ok(Ok(_)) => "ok",
                 Ok(Err(_)) => "error",
@@ -519,6 +735,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             };
             match resp {
                 Ok(Ok(resp)) => {
+                    round_shape = sync_response_shape(&resp);
+                    echo = echo_step(echo, round_echo_fingerprint(&resp, round_started.elapsed()));
+                    echo_round = echo.count >= 1;
+                    echo_wait = echo_pace_delay(echo.count);
                     delay = Duration::from_secs(5);
                     sync_status_update(&state, |s| s.round_ok(unix_ms_now()));
                     startup_progress_update(&account, |p| { p.first_sync_done(); p.sync_round_ok(); });
@@ -631,7 +851,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             rooms.push(room_json);
                         }
                     }
-                    for (room_id, _update) in &resp.rooms.invited {
+                    // An echoed unchanged invite is not rebuilt (nothing new for Dart).
+                    for (room_id, _update) in resp.rooms.invited.iter().filter(|_| !echo_round) {
                         if let Some(room) = client.get_room(room_id) {
                             let mut room_json = room_to_json_async(&account, &client, &room).await;
                             room_json["membership"] = serde_json::json!("invite");
@@ -694,13 +915,31 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             if let (Some(p), Some(n)) = (payload, nb) {
                 next = Some(n.clone());
                 tracing::info!(
-                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}",
-                    round_started.elapsed().as_millis()
+                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={} shape={round_shape} echo={} pace_ms={}",
+                    round_started.elapsed().as_millis(),
+                    echo.count,
+                    echo_wait.as_millis()
                 );
                 {
                     let mut st = state.lock().unwrap();
-                    st.result = Some(p);
+                    // REQ-CHAT-089: an echo round carries nothing new; keep the
+                    // slot as is (no UI rebuild) but still advance next_batch.
+                    // Every ECHO_HEARTBEAT it publishes the payload anyway
+                    // (invites are not rebuilt in an echo round, so it holds
+                    // only next_batch and the empty rooms) so "Synced" stays
+                    // fresh. A still-undrained slot is never overwritten.
+                    if echo_publishes(echo_round, last_published.elapsed())
+                        && (!echo_round || st.result.is_none())
+                    {
+                        st.result = Some(p);
+                        last_published = std::time::Instant::now();
+                    }
                     st.next_batch = Some(n);
+                }
+                if echo_round {
+                    // Stop/logout abort this task, which ends the sleep too.
+                    tokio::time::sleep(echo_wait).await;
+                    continue;
                 }
                 // Success: the long-poll above already waited for events on
                 // the server, so go straight to the next one — no sleep. The
@@ -974,5 +1213,49 @@ pub(crate) fn is_per_call_slot(op: &str) -> bool {
 pub(crate) fn drop_finished_slot(bc: &BareChatClient, op: &str) {
     if let Ok(mut jobs) = bc.jobs.lock() {
         jobs.remove(op);
+    }
+}
+
+#[cfg(test)]
+#[path = "tests_sync_echo_pacing.rs"]
+mod tests_sync_echo_pacing;
+
+#[cfg(test)]
+mod sync_response_shape_tests {
+    use super::*;
+    use matrix_sdk::sync::{JoinedRoomUpdate, SyncResponse};
+
+    fn empty() -> SyncResponse {
+        SyncResponse {
+            next_batch: "s1".to_owned(),
+            rooms: Default::default(),
+            presence: Vec::new(),
+            account_data: Vec::new(),
+            to_device: Vec::new(),
+            notifications: Default::default(),
+        }
+    }
+
+    #[test]
+    fn empty_response_reads_all_zero() {
+        assert_eq!(
+            sync_response_shape(&empty()),
+            "join=0 inv=0 left=0 tl=0 eph=0 room_acct=0 todev=0 acct=0 pres=0"
+        );
+    }
+
+    #[test]
+    fn ephemeral_types_and_room_counts_show() {
+        let mut resp = empty();
+        let mut upd = JoinedRoomUpdate::default();
+        let raw: matrix_sdk::ruma::serde::Raw<matrix_sdk::ruma::events::AnySyncEphemeralRoomEvent> =
+            serde_json::from_str(r#"{"type":"m.receipt","content":{}}"#).unwrap();
+        upd.ephemeral.push(raw);
+        let rid = matrix_sdk::ruma::room_id!("!a:localhost").to_owned();
+        resp.rooms.joined.insert(rid, upd);
+        assert_eq!(
+            sync_response_shape(&resp),
+            "join=1 inv=0 left=0 tl=0 eph=m.receiptx1 room_acct=0 todev=0 acct=0 pres=0"
+        );
     }
 }

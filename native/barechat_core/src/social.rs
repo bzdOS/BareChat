@@ -125,7 +125,11 @@ pub extern "C" fn barechat_ignore_user(handle: *mut BareChatClient, user_id: *co
     let res = bc.rt.block_on(async {
         let mut content = fetch_ignored_user_list(&client).await;
         content.ignored_users.insert(uid, IgnoredUser::new());
-        client.account().set_account_data(content).await
+        let written: Vec<String> = content.ignored_users.keys().map(|u| u.to_string()).collect();
+        let before = local_ignored_ids(&client).await;
+        let r = client.account().set_account_data(content).await;
+        if r.is_ok() { note_ignored_write(&bc.account, before, written); }
+        r
     });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
 }
@@ -146,7 +150,11 @@ pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *
     let res = bc.rt.block_on(async {
         let mut content = fetch_ignored_user_list(&client).await;
         content.ignored_users.remove(&uid);
-        client.account().set_account_data(content).await
+        let written: Vec<String> = content.ignored_users.keys().map(|u| u.to_string()).collect();
+        let before = local_ignored_ids(&client).await;
+        let r = client.account().set_account_data(content).await;
+        if r.is_ok() { note_ignored_write(&bc.account, before, written); }
+        r
     });
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
 }
@@ -163,25 +171,72 @@ pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *
 /// exist yet (nobody has ever been ignored) — both are "ignore nobody",
 /// not a failure.
 ///
-/// Uses [fetch_ignored_user_list] — a fresh server fetch, NOT the local
-/// store's [Account::account_data] — for the same reason
-/// [barechat_ignore_user]/[barechat_unignore_user] do: see that function's
-/// doc comment. Caught live via a real homeserver round trip in
-/// tool/e2e_server_check.dart (this exact call immediately after
-/// `barechat_ignore_user` returning `[]` some of the time), not a
-/// hypothetical.
+/// Reads the account data the sync already stored (see [ignored_user_ids]):
+/// no request on room open. The stale-store problem [barechat_ignore_user]
+/// describes (the store learns of a write only from the next /sync, caught live
+/// in tool/e2e_server_check.dart) is covered by remembering the list this
+/// process wrote until the store changes. Only a handle that never synced
+/// asks the server.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_ignored_users(handle: *mut BareChatClient) -> *mut c_char {
     let bc = handle_mut!(handle, err_json("null client handle"));
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return to_c_string("[]") };
-    let ids: Vec<String> = bc.rt.block_on(ignored_user_ids(&client));
+    let ids: Vec<String> = bc.rt.block_on(ignored_user_ids(&bc.account, &client));
     to_c_string(&serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned()))
 }
 
-/// purpose: The ids of the accounts' ignored users, from a fresh server fetch.
-pub(crate) async fn ignored_user_ids(client: &Client) -> Vec<String> {
+// START_LOCAL_IGNORED_IDS
+/// purpose: The ignored user ids from the account data the sync stored locally.
+/// input: the client.
+/// output: `Some(ids)` (sorted) when the store holds an `m.ignored_user_list`,
+///   `None` when it holds none or cannot be read.
+/// sideEffects: none; no request.
+pub(crate) async fn local_ignored_ids(client: &Client) -> Option<Vec<String>> {
+    use ruma::events::ignored_user_list::IgnoredUserListEventContent;
+    let raw = client.account().account_data::<IgnoredUserListEventContent>().await.ok()??;
+    let content = raw.deserialize().ok()?;
+    Some(content.ignored_users.keys().map(|u| u.to_string()).collect())
+}
+// END_LOCAL_IGNORED_IDS
+
+// START_NOTE_IGNORED_WRITE
+/// purpose: Remember the list this process just wrote, together with what the
+///   local store held before the write. matrix-sdk does not update the store on
+///   a write (only the next /sync echoes it), so until the store changes the
+///   remembered list is the truth for [ignored_user_ids].
+/// input: the account state, the local list before the write, the written list.
+/// output: none.
+/// sideEffects: replaces the account's remembered write.
+pub(crate) fn note_ignored_write(account: &AccountState, before: Option<Vec<String>>, written: Vec<String>) {
+    *account.ignored_list_write.lock().unwrap_or_else(|p| p.into_inner()) = Some((before, written));
+}
+// END_NOTE_IGNORED_WRITE
+
+// START_IGNORED_USER_IDS
+/// purpose: The ids of the account's ignored users. Reads the synced account
+///   data from the local store (no request) when the store has the list, or
+///   when a sync has run at all (an absent list then means nobody is ignored);
+///   asks the server only before the first sync. A list this process wrote
+///   itself and the store has not caught up with is returned from memory.
+/// input: the account state, the client.
+/// output: sorted user ids.
+/// sideEffects: at most one request, only without any synced state.
+pub(crate) async fn ignored_user_ids(account: &AccountState, client: &Client) -> Vec<String> {
+    let local = local_ignored_ids(client).await;
+    let remembered = account.ignored_list_write.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    if let Some((before, written)) = remembered {
+        if before == local { return written; }
+        *account.ignored_list_write.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    }
+    if let Some(ids) = local { return ids; }
+    let synced = matches!(
+        client.state_store().get_kv_data(matrix_sdk_base::store::StateStoreDataKey::SyncToken).await,
+        Ok(Some(_))
+    );
+    if synced { return Vec::new(); }
     fetch_ignored_user_list(client).await.ignored_users.keys().map(|u| u.to_string()).collect()
 }
+// END_IGNORED_USER_IDS
 
 /// purpose: Non-blocking twin of `barechat_get_ignored_users`. Returns 0 at once
 /// and runs the server fetch as a job under `op`, result via
@@ -192,8 +247,9 @@ pub extern "C" fn barechat_get_ignored_users_start(handle: *mut BareChatClient, 
     let bc = handle_mut!(handle, -1);
     let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
     let Some(client) = bc.client.clone() else { return -1 };
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, ignored_user_ids(&client)).await {
+        match tokio::time::timeout(JOB_NETWORK_TIMEOUT, ignored_user_ids(&account, &client)).await {
             Ok(ids) => Ok(serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned())),
             Err(_) => Err("ignored users request timed out".to_owned()),
         }

@@ -16,7 +16,7 @@ void main() async {
   final backupStateFn = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>), Pointer<Utf8> Function(Pointer<Void>)>('barechat_backup_state');
   final enableBackupFn = lib.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('barechat_enable_backup');
   final getRecoveryKeyFn = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>), Pointer<Utf8> Function(Pointer<Void>)>('barechat_get_recovery_key');
-  final recoverBackupFn = lib.lookupFunction<Int32 Function(Pointer<Void>, Pointer<Utf8>), int Function(Pointer<Void>, Pointer<Utf8>)>('barechat_recover_backup');
+  final recoverBackupFn = lib.lookupFunction<Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>), int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)>('barechat_recover_backup');
 
   String ps(Pointer<Utf8> p) => p == nullptr ? 'null' : p.toDartString();
   void fp(Pointer<Utf8> p) { if (p != nullptr) malloc.free(p); }
@@ -65,7 +65,7 @@ void main() async {
   await doSync(h2);
   
   final rkPtr = rks.toNativeUtf8(allocator: malloc);
-  final recRc = recoverBackupFn(h2, rkPtr); malloc.free(rkPtr);
+  final recRc = recoverBackupFn(h2, rkPtr, 'recover_backup'.toNativeUtf8()); malloc.free(rkPtr); // REQ-ROOM-045: job slot name
   print('Recover rc=$recRc');
   
   for (var i = 0; i < 30; i++) {

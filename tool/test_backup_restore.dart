@@ -20,8 +20,6 @@ typedef _SendN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Ut
 typedef _SendD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _FreeN = Void Function(Pointer<Utf8>);
 typedef _FreeD = void Function(Pointer<Utf8>);
-typedef _CreateRoomN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32);
-typedef _CreateRoomD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int);
 typedef _EnableEncN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _EnableEncD = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _InviteUserN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -36,8 +34,6 @@ typedef _EnableBackupN = Int32 Function(Pointer<Void>);
 typedef _EnableBackupD = int Function(Pointer<Void>);
 typedef _GetRecoveryKeyN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyD = Pointer<Utf8> Function(Pointer<Void>);
-typedef _RecoverBackupN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _RecoverBackupD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 
 String ptrStr(Pointer<Utf8> p) => p == nullptr ? 'null' : p.toDartString();
 void freeP(Pointer<Utf8> p) { if (p != nullptr) malloc.free(p); }
@@ -75,7 +71,11 @@ void main() async {
   final syncFn = lib.lookupFunction<_SyncN, _SyncD>('barechat_sync');
   final sendMsg = lib.lookupFunction<_SendN, _SendD>('barechat_send_message');
   final freeStr = lib.lookupFunction<_FreeN, _FreeD>('barechat_free_string');
-  final createRoom = lib.lookupFunction<_CreateRoomN, _CreateRoomD>('barechat_create_room');
+  final _createRoomRaw = lib.lookupFunction<_CreateRoomRawN, _CreateRoomRawD>('barechat_create_room');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _createRoomOp = 'create_room'.toNativeUtf8();
+  int createRoom(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, int a3, Pointer<Utf8> a4, int a5) => _createRoomRaw(a0, a1, a2, a3, a4, a5, _createRoomOp);
   final enableEnc = lib.lookupFunction<_EnableEncN, _EnableEncD>('barechat_enable_encryption');
   final inviteUser = lib.lookupFunction<_InviteUserN, _InviteUserD>('barechat_invite_user');
   final joinRoom = lib.lookupFunction<_JoinRoomN, _JoinRoomD>('barechat_join_room');
@@ -83,7 +83,11 @@ void main() async {
   final backupState = lib.lookupFunction<_BackupStateN, _BackupStateD>('barechat_backup_state');
   final enableBackup = lib.lookupFunction<_EnableBackupN, _EnableBackupD>('barechat_enable_backup');
   final getRecoveryKey = lib.lookupFunction<_GetRecoveryKeyN, _GetRecoveryKeyD>('barechat_get_recovery_key');
-  final recoverBackup = lib.lookupFunction<_RecoverBackupN, _RecoverBackupD>('barechat_recover_backup');
+  final _recoverBackupRaw = lib.lookupFunction<_RecoverBackupRawN, _RecoverBackupRawD>('barechat_recover_backup');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _recoverBackupOp = 'recover_backup'.toNativeUtf8();
+  int recoverBackup(Pointer<Void> a0, Pointer<Utf8> a1) => _recoverBackupRaw(a0, a1, _recoverBackupOp);
 
   final hs = 'http://127.0.0.1:8449';
   final hsPtr = hs.toNativeUtf8(allocator: malloc);
@@ -188,3 +192,9 @@ void main() async {
   malloc.free(hsPtr);
   print('\n=== DONE ===');
 }
+
+// REQ-ROOM-045: raw bindings with the trailing job-slot-name argument.
+typedef _CreateRoomRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _CreateRoomRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _RecoverBackupRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RecoverBackupRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);

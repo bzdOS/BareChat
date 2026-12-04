@@ -243,6 +243,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   /// section below just disappeared (`if (_memberCount > 0)`) — indistinguishable
   /// from a room that genuinely has no other members.
   bool _membersLoadFailed = false;
+  bool _membersLoading = true;
   List<BCUser> _members = const [];
   String _memberQuery = '';
 
@@ -315,50 +316,57 @@ class BCRoomSettingsState extends State<BCRoomSettings>
     );
   }
 
+  /// purpose: Copies a room record into the page fields; encryption seen
+  /// once never reverts (getRoom() may not report it, the synced list does).
+  void _applyRoom(BCRoom? room) {
+    _name = room?.name;
+    _topic = room?.topic;
+    _avatarUrl = room?.avatarUrl;
+    _alias = room?.canonicalAlias;
+    _membership = room?.membership ?? BCMembership.unknown;
+    _isEncrypted =
+        _isEncrypted ||
+        (room?.isEncrypted ?? false) ||
+        _backend.rooms.any((r) => r.id == widget.roomId && r.isEncrypted);
+    _isDirect = room?.isDirectChat ?? false;
+    _nameCtrl.text = room?.name ?? '';
+    _topicCtrl.text = room?.topic ?? '';
+  }
+
+  /// purpose: Shows the page at once from the locally synced room record
+  /// (`_backend.rooms`, no network), then refreshes the fields from
+  /// `getRoom` in the background; a dead homeserver cannot hold the page.
+  /// Only when no local record exists does the spinner wait for `getRoom`.
+  /// A `getRoom` failure after a local seed is only logged. The member list
+  /// is loaded separately by [_loadMembers].
   Future<void> _load() async {
+    final local = _backend.rooms
+        .where((r) => r.id == widget.roomId)
+        .firstOrNull;
+    if (local != null) {
+      _applyRoom(local);
+      _loading = false;
+    }
+    unawaited(_loadMembers());
     try {
       final room = await _backend.getRoom(widget.roomId);
-      var members = <BCUser>[];
-      var membersFailed = false;
-      try {
-        members = await _backend.getMembers(widget.roomId);
-      } catch (e) {
-        membersFailed = true;
-        debugPrint(
-          'BCRoomSettingsPage: getMembers(${widget.roomId}) failed: $e',
-        );
-      }
       if (!mounted) return;
       setState(() {
-        _name = room?.name;
-        _topic = room?.topic;
-        _avatarUrl = room?.avatarUrl;
-        _alias = room?.canonicalAlias;
-        _membersLoadFailed = membersFailed;
-        _memberCount = members.length;
-        // REQ-ROOM-026: same power-level ordering as member_list.dart.
-        _members = sortMembersByPowerLevel(members);
-        _myPower = members
-            .where((m) => m.userId == _backend.userId)
-            .firstOrNull
-            ?.powerLevel;
-        _membership = room?.membership ?? BCMembership.unknown;
-        // getRoom() may not report encryption at all; the synced room list
-        // does, and a room once seen encrypted never reverts.
-        _isEncrypted =
-            (room?.isEncrypted ?? false) ||
-            _backend.rooms.any((r) => r.id == widget.roomId && r.isEncrypted);
-        _isDirect = room?.isDirectChat ?? false;
-        _nameCtrl.text = room?.name ?? '';
-        _topicCtrl.text = room?.topic ?? '';
+        if (room != null || local == null) _applyRoom(room);
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = e.toString();
-      });
+      if (local != null) {
+        debugPrint('BCRoomSettingsPage: getRoom(${widget.roomId}) failed: $e');
+      } else {
+        setState(() {
+          _loading = false;
+          _membersLoading = false;
+          _error = e.toString();
+        });
+        return;
+      }
     }
     // REQ-MOD-001: best-effort — a fetch failure (e.g. no such event yet,
     // which some backends surface as an error rather than an empty object)
@@ -375,6 +383,32 @@ class BCRoomSettingsState extends State<BCRoomSettings>
         _aclAllowIpLiterals = parseAclAllowIpLiterals(raw);
       });
     } catch (_) {}
+  }
+
+  /// purpose: Fetches the member list without blocking the page; only the
+  /// members section shows [_membersLoading]. Fills `_members`,
+  /// `_memberCount` and `_myPower`, or sets `_membersLoadFailed`.
+  Future<void> _loadMembers() async {
+    var members = <BCUser>[];
+    var membersFailed = false;
+    try {
+      members = await _backend.getMembers(widget.roomId);
+    } catch (e) {
+      membersFailed = true;
+      debugPrint('BCRoomSettingsPage: getMembers(${widget.roomId}) failed: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _membersLoading = false;
+      _membersLoadFailed = membersFailed;
+      _memberCount = members.length;
+      // REQ-ROOM-026: same power-level ordering as member_list.dart.
+      _members = sortMembersByPowerLevel(members);
+      _myPower = members
+          .where((m) => m.userId == _backend.userId)
+          .firstOrNull
+          ?.powerLevel;
+    });
   }
 
   /// REQ-MOD-001: sends the updated `m.room.server_acl` state event via the
@@ -1215,6 +1249,19 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   },
                 ),
                 const SizedBox(height: 4),
+                if (_membersLoading)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(0, 16, 0, 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        key: ValueKey('members-loading'),
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
                 if (_membersLoadFailed)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),

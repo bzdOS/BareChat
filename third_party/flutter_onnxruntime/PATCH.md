@@ -149,3 +149,24 @@ real `.so` file) and BareChat upgrades past that release, drop
 in the root `pubspec.yaml`, and go back to the plain hosted
 `flutter_onnxruntime` version resolved transitively via
 `image_background_remover`.
+
+## Android: ONNX Runtime native library is downloaded, not packaged
+
+The app's `android/app/build.gradle.kts` excludes `**/libonnxruntime.so`
+from the APK (about 18 MB on arm64). `FlutterOnnxruntimePlugin.kt` is
+patched accordingly:
+
+- New method-channel call `preloadNativeRuntime` (argument `path`, an
+  absolute file path) runs `System.load(path)`. The library is then
+  registered in the process under its soname `libonnxruntime.so`, so the
+  `DT_NEEDED` entry of the still-packaged `libonnxruntime4j_jni.so` is
+  satisfied when ORT Java's `OnnxRuntime.init()` calls
+  `System.loadLibrary("onnxruntime4j_jni")` (on Android it loads nothing
+  else; verified in the 1.23.0 `OnnxRuntime.class` bytecode).
+- `OrtEnvironment.getEnvironment()` is no longer called in
+  `onAttachedToEngine`. The `ortEnvironment` property creates it on first
+  use and throws a clear `IllegalStateException` when the runtime was
+  neither preloaded nor packaged in the APK.
+
+Dart side: `lib/barechat/features/onnx_runtime_fetch.dart` downloads and
+verifies the library, `sticker_background_removal.dart` calls the preload.

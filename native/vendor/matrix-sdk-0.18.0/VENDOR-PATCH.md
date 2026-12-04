@@ -89,3 +89,21 @@ The patch, `src/client/mod.rs` and `src/encryption/mod.rs`:
 There is no SDK setting or public hook that skips the flush: the pre-sync call
 sits in front of the `/sync` request itself, so an event handler or
 `subscribe_to_all_room_updates` could not help the first round.
+
+## Room-key claim retry (REQ-E2EE-030)
+
+`Room::preshare_room_key` (`src/room/mod.rs`) claimed one-time keys once. When
+the response left a known device without a one-time key (typically the server
+had handed the key out to an earlier claim whose answer was lost), the SDK put
+the device in its claim back-off, `share_room_key` gave it only
+`m.room_key.withheld` `m.no_olm`, and the event was sent: undecryptable for
+that device for good.
+
+The patch: the claim moves into the new `claim_room_key_recipients_with_retry`.
+After each claim it asks `OlmMachine::take_last_claim_missing_devices` (see the
+`matrix-sdk-crypto` vendor patch) which devices that response missed; if there
+are any it sleeps 2 s, then 4 s, and claims again, at most three claims. Before
+a retry the back-off of exactly those devices is lifted; after the last claim
+it stays, as before, and the send proceeds with today's `m.no_olm` withheld. The
+store lock (`spin_lock_store`) is now taken after the claims, so the sleeps hold
+no lock. A claim transport error still fails the send as before.

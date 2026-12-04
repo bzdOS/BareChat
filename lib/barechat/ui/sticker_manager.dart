@@ -12,6 +12,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/stickers.dart';
+import 'package:barechat/barechat/features/onnx_runtime_fetch.dart';
 import 'package:barechat/barechat/features/sticker_background_removal.dart';
 import 'package:barechat/barechat/generated/import_pack.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -407,6 +408,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
 
     final removeBackgrounds = await _backgroundRemovalDialog();
     if (!mounted) return;
+    OnnxRuntimeProvisioner.instance.resetFailure();
 
     _sm.dispatch(ImportPackEvent.picked);
     setState(() {});
@@ -479,6 +481,20 @@ class _BCStickerManagerState extends State<BCStickerManager> {
             ),
           ),
         );
+        final ort = OnnxRuntimeProvisioner.instance;
+        if (removeBackgrounds && ort.failure != null) {
+          // The ML runtime could not be fetched (offline, cancelled, bad
+          // hash): the plain-background pass above still ran.
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                ort.failureWasCancel
+                    ? l10n.onnxRuntimeDownloadCancelled
+                    : l10n.onnxRuntimeDownloadFailed,
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -554,6 +570,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       ),
       body: Column(
         children: [
+          const _OnnxRuntimeDownloadBar(),
           if (_sm.state == ImportPackState.importing)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -1440,6 +1457,53 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
           child: Text(l10n.done),
         ),
       ],
+    );
+  }
+}
+
+
+/// purpose: REQ-EMOJI-021 — while the ONNX Runtime library is downloaded for
+/// the first ML background removal, shows a progress bar with the size
+/// received and a Cancel button; renders nothing otherwise.
+/// intent: listens to [OnnxRuntimeProvisioner.progress]; Cancel aborts the
+/// download, the import then continues with the plain-background pass only.
+class _OnnxRuntimeDownloadBar extends StatelessWidget {
+  const _OnnxRuntimeDownloadBar();
+
+  static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  @override
+  Widget build(BuildContext context) {
+    final ort = OnnxRuntimeProvisioner.instance;
+    return ValueListenableBuilder<OnnxFetchProgress?>(
+      valueListenable: ort.progress,
+      builder: (context, p, _) {
+        if (p == null) return const SizedBox.shrink();
+        final l10n = L10n.of(context);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.onnxRuntimeDownloadProgress(_mb(p.received), _mb(p.total)),
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: p.total > 0 ? p.received / p.total : null,
+                    ),
+                  ),
+                  TextButton(onPressed: ort.cancel, child: Text(l10n.cancel)),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

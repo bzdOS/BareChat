@@ -486,6 +486,7 @@ def run_plan(plan, run, skip, reset=None):
 # Needle lists per UI concept; the device may run in any supported locale, so
 # each lists the strings of the locales the scenario has been seen under.
 N_CHAT_LIST = ["Чаты (", "Chats ("]
+APP_PKG = "im.barechat"
 N_BACK = ["Назад к комнатам", "Back to rooms"]
 N_SEND = ["Прислать", "Send"]
 N_ALLOW = ["Разрешить", "Allow"]
@@ -557,10 +558,16 @@ def accept_button_for(nodes, room):
 
 # purpose: Select the pending-invites filter, from the chip in the filter row when it is visible
 #   (older builds), else through the "More filters" menu (newer builds). Neither present is a failure.
+#   After the menu button is tapped the dump is polled for the fresh Invites entry: up to 4 dumps,
+#   1 s before each (the menu animates and the list rebuilds about once a second, so one dump is
+#   not enough). If none of those dumps shows ANY fresh node the popup never opened (closed by a
+#   rebuild, or every dump came back empty): the menu button is tapped ONE more time and the poll
+#   repeated; never a third tap. A menu that opened without an Invites entry is a real defect and
+#   returns None at once, with no second tap.
 # input: dev with nodes() and tap_node(node); sleep: pause function.
 # output: "chip", "menu", or None when neither the chip nor the menu button is in the dump, or the
-#   menu opened without an Invites entry.
-# sideEffects: taps through dev.tap_node.
+#   menu opened without an Invites entry, or the menu never opened.
+# sideEffects: taps through dev.tap_node (the menu button at most twice, then the entry).
 def open_invites_filter(dev, sleep=time.sleep):
     chip = find(dev.nodes(), N_INVITES_CHIP, cls="Button")
     if chip:
@@ -570,16 +577,29 @@ def open_invites_filter(dev, sleep=time.sleep):
     menu = find(before, N_MORE_FILTERS)
     if not menu:
         return None
-    dev.tap_node(menu)
-    sleep(1)
     # only a node the open menu added counts: the list header also names Invites while the filter is on
     seen = {(n["desc"], n["text"], n["bounds"]) for n in before}
-    fresh = [n for n in dev.nodes() if (n["desc"], n["text"], n["bounds"]) not in seen]
-    entry = find(fresh, N_INVITES_CHIP)
-    if not entry:
-        return None
-    dev.tap_node(entry)
-    return "menu"
+    for attempt in range(2):
+        dev.tap_node(menu)
+        opened = False
+        for _ in range(4):
+            sleep(1)
+            fresh = [n for n in dev.nodes() if (n["desc"], n["text"], n["bounds"]) not in seen]
+            entry = find(fresh, N_INVITES_CHIP)
+            if entry:
+                dev.tap_node(entry)
+                return "menu"
+            if fresh:
+                opened = True
+                break
+        if opened:
+            return None
+        if attempt == 0:
+            again = find(dev.nodes(), N_MORE_FILTERS)
+            if not again:
+                return None
+            menu = again
+    return None
 
 
 # purpose: Turn the Invites filter off: tap the Clear button when present (older builds), else the
@@ -620,19 +640,33 @@ def clear_invites_filter(dev, sleep=time.sleep):
     return "Invites filter still on after tapping Clear/All twice"
 
 
-# purpose: Get to the chat list with no list filter active, and prove it. Backs out of any open
-#   screen (back button when shown, else the back key), clears the Invites filter, and returns ""
+# purpose: Get to the chat list with no list filter active, and prove it. Backs out of an open
+#   BareChat screen (back button when shown, else the back key), clears the Invites filter, and returns ""
 #   only after TWO consecutive fresh dumps both show the chat list without the filter header.
-#   Navigation only: it never repeats an app action.
+#   Navigation only: it never repeats an app action. The system back key is NEVER sent on an empty
+#   dump (re-dumped after a pause, counts as a try) nor on a screen of another package (launcher):
+#   back on the root chat list leaves the app. A foreign screen brings the app to the front with
+#   the launcher intent (no force-stop, no data clear) and the reason says the app was not in front.
 # input: dev with nodes(), tap_node(node), adb(*args); sleep: pause function; tries: navigation rounds;
 #   allow_filter: True when an active Invites filter is acceptable (the invite-accept step needs it).
 # output: "" when the chat list is confirmed, else a reason naming what was last seen, e.g.
 #   "chat still open (Назад к комнатам)" or "invites filter still on".
-# sideEffects: taps the back button or sends the back key; may tap Clear/All.
+# sideEffects: taps the back button or sends the back key (recognised BareChat screens only); may tap
+#   Clear/All; may launch the app through monkey when another package is in front.
 def ensure_chat_list(dev, sleep=time.sleep, tries=5, allow_filter=False):
     last = "no screen dump taken"
     for _ in range(tries):
         ns = dev.nodes()
+        if not ns:
+            last = "no screen dump taken"
+            sleep(2)
+            continue
+        pkgs = {n["pkg"] for n in ns if n["pkg"]}
+        if pkgs and APP_PKG not in pkgs:
+            last = "app was not in front (%s shown); brought back" % ", ".join(sorted(pkgs))
+            dev.adb("shell", "monkey", "-p", APP_PKG, "-c", "android.intent.category.LAUNCHER", "1")
+            sleep(2)
+            continue
         if is_chat_list(ns):
             if find(ns, N_FILTERED_HEADER) and not allow_filter:
                 last = clear_invites_filter(dev, sleep) or "invites filter was on, re-checking"
@@ -922,11 +956,60 @@ def latency_verdict(delay_ms, limit_ms, what, verb="shown"):
 # input: path: loadavg file (injected by tests). output: first field with two
 #   decimals, or `-` when the file is unreadable or malformed.
 def host_load(path="/proc/loadavg"):
+    v = host_load_value(path)
+    return "-" if v is None else "%.2f" % v
+
+
+# START_LATENCY_HONESTY
+# purpose: Host load average as a float for comparisons.
+# input: path: loadavg file (injected by tests). output: float of the first
+#   field, or None when the file is unreadable or malformed.
+def host_load_value(path="/proc/loadavg"):
     try:
         with open(path) as f:
-            return "%.2f" % float(f.read().split()[0])
+            return float(f.read().split()[0])
     except (OSError, ValueError, IndexError):
-        return "-"
+        return None
+
+
+# purpose: Sleep until the host load drops under `threshold`, at most `cap_s`;
+#   returns the seconds actually waited. The scenario host also builds the app:
+#   one dump cycle under that load can outrun a step budget by itself, so a
+#   sample taken on a busy host re-measures the noise, not the app.
+# input: threshold: load to wait for; cap_s: maximum wait; sleep/now: injectable
+#   clock; path: loadavg file (injected by tests).
+# output: seconds waited.
+def wait_host_load(threshold, cap_s, sleep=time.sleep, now=time.monotonic, path="/proc/loadavg"):
+    start = now()
+    while now() - start < cap_s:
+        v = host_load_value(path)
+        if v is not None and v < threshold:
+            break
+        sleep(5)
+    return now() - start
+
+
+# purpose: Is a latency number unusable as app latency: the state was already
+#   present at the FIRST poll and that single poll took longer than the limit —
+#   the budget was spent inside the dump cycle, so "not shown within the limit"
+#   was never observed.
+# input: first_poll: the passing poll was the first fetch; delay_ms/limit_ms.
+# output: True when the measurement cannot tell app latency from dump cost.
+def latency_inconclusive(first_poll, delay_ms, limit_ms):
+    return bool(first_poll) and delay_ms is not None and delay_ms > limit_ms
+
+
+# purpose: Honest words for an inconclusive latency measurement: name the dump
+#   overhead and the host load instead of claiming a late appearance.
+# input: delay_ms/limit_ms: the poll cycle time and the limit; what: subject
+#   text; load: host load text.
+# output: note text.
+def inconclusive_note(delay_ms, limit_ms, what, load="-"):
+    return ("%s was already shown at the first poll, and that poll itself took %d ms "
+            "(limit %d ms, host load %s) — dump overhead, not app latency") % (what, delay_ms, limit_ms, load)
+
+
+# END_LATENCY_HONESTY
 
 
 # purpose: Machine-readable latency line for the build journal.
@@ -1490,9 +1573,16 @@ def parse_redacted_line(line):
 
 # purpose: Combined verdict of the delete step.
 # input: screen_ok/screen_why from own_deleted_state; peer_ok: peer saw the
-#   redaction; delay_ms/limit_ms as latency_verdict. output: (ok, note).
-def delete_verdict(screen_ok, screen_why, peer_ok, delay_ms, limit_ms):
-    lat_ok, lat_note = latency_verdict(delay_ms, limit_ms, "deleted message label on the phone")
+#   redaction; delay_ms/limit_ms as latency_verdict; first_pass/load: when the
+#   passing poll was the first one and it alone outran the limit, the latency
+#   leg is named as dump overhead (inconclusive_note), not as a late show.
+# output: (ok, note).
+def delete_verdict(screen_ok, screen_why, peer_ok, delay_ms, limit_ms, first_pass=False, load="-"):
+    what = "deleted message label on the phone"
+    lat_ok, lat_note = latency_verdict(delay_ms, limit_ms, what)
+    if latency_inconclusive(first_pass, delay_ms, limit_ms):
+        lat_ok = False
+        lat_note = inconclusive_note(delay_ms, limit_ms, what, load)
     bad = []
     if not lat_ok:
         bad.append(lat_note)

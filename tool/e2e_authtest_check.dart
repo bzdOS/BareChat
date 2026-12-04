@@ -65,8 +65,6 @@ typedef _HandleStrI32D = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _Handle4StrI32N = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _Handle4StrI32D = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 // handle + 2 strings + i32 -> i32 (barechat_request_registration_token_email).
-typedef _H2StrI32IntN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32);
-typedef _H2StrI32IntD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
 
 final _oidcHs = Platform.environment['E2E_OIDC_HS'] ?? 'http://localhost:8010';
 final _oidcToken = Platform.environment['E2E_OIDC_LOGIN_TOKEN'];
@@ -203,8 +201,16 @@ void main() async {
   final userId = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_user_id');
   final loginWithToken = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>('barechat_login_with_token');
   final registerWithAuth = lib.lookupFunction<_Handle4StrI32N, _Handle4StrI32D>('barechat_register_with_auth');
-  final requestRegTokenEmail = lib.lookupFunction<_H2StrI32IntN, _H2StrI32IntD>('barechat_request_registration_token_email');
-  final requestPasswordReset = lib.lookupFunction<_HandleStrStrI32N, _HandleStrStrI32D>('barechat_request_password_reset');
+  final _requestRegTokenEmailRaw = lib.lookupFunction<_RequestRegTokenEmailRawN, _RequestRegTokenEmailRawD>('barechat_request_registration_token_email');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _requestRegTokenEmailOp = 'reg_token_email'.toNativeUtf8();
+  int requestRegTokenEmail(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2, int a3) => _requestRegTokenEmailRaw(a0, a1, a2, a3, _requestRegTokenEmailOp);
+  final _requestPasswordResetRaw = lib.lookupFunction<_RequestPasswordResetRawN, _RequestPasswordResetRawD>('barechat_request_password_reset');
+  // REQ-ROOM-045: the core takes the job slot name as its last argument; this tool keeps the
+  // old fixed name, so its job_poll calls stay as they were.
+  final _requestPasswordResetOp = 'request_password_reset'.toNativeUtf8();
+  int requestPasswordReset(Pointer<Void> a0, Pointer<Utf8> a1, Pointer<Utf8> a2) => _requestPasswordResetRaw(a0, a1, a2, _requestPasswordResetOp);
   final confirmPasswordReset = lib.lookupFunction<_Handle4StrI32N, _Handle4StrI32D>('barechat_confirm_password_reset');
   final sync = lib.lookupFunction<_SyncN, _SyncD>('barechat_sync');
   final deactivateUiaInfo = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_deactivate_account_uia_info');
@@ -439,3 +445,9 @@ void main() async {
   print(_failures == 0 ? 'ALL CHECKS PASSED (or cleanly skipped)' : '$_failures CHECK(S) FAILED');
   exit(_failures == 0 ? 0 : 1);
 }
+
+// REQ-ROOM-045: raw bindings with the trailing job-slot-name argument.
+typedef _RequestRegTokenEmailRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _RequestRegTokenEmailRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
+typedef _RequestPasswordResetRawN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RequestPasswordResetRawD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);

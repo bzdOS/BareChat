@@ -112,6 +112,52 @@ class EnsureChatListTests(unittest.TestCase):
         self.assertNotEqual(lib.ensure_chat_list(dev, NOSLEEP), "")
 
 
+def pkg_dump(pkg, *nodes):
+    return dump(*nodes).replace("<node ", '<node package="%s" ' % pkg)
+
+
+BACK_KEY = ("shell", "input", "keyevent", "KEYCODE_BACK")
+MONKEY = ("shell", "monkey", "-p", "im.barechat", "-c", "android.intent.category.LAUNCHER", "1")
+
+
+class EnsureChatListNoBlindBackTests(unittest.TestCase):
+    def test_empty_first_dump_sends_no_back_key(self):
+        dev = FakeDev("", LIST, LIST)
+        self.assertEqual(lib.ensure_chat_list(dev, NOSLEEP), "")
+        self.assertNotIn(BACK_KEY, dev.keys)
+
+    def test_only_empty_dumps_never_send_back_and_say_so(self):
+        dev = FakeDev("")
+        self.assertIn("no screen dump taken", lib.ensure_chat_list(dev, NOSLEEP))
+        self.assertEqual(dev.keys, [])
+
+    def test_launcher_is_brought_back_without_back_key(self):
+        launcher = pkg_dump("com.android.launcher3", ("View", "Браузер", "[0,0][10,10]"))
+        app_list = pkg_dump("im.barechat", PLAIN, ROW)
+        dev = FakeDev(launcher, app_list, app_list)
+        self.assertEqual(lib.ensure_chat_list(dev, NOSLEEP), "")
+        self.assertNotIn(BACK_KEY, dev.keys)
+        self.assertEqual(dev.keys, [MONKEY])
+
+    def test_launcher_that_stays_names_it_in_reason(self):
+        dev = FakeDev(pkg_dump("com.android.launcher3", ("View", "Браузер", "[0,0][10,10]")))
+        self.assertIn("app was not in front", lib.ensure_chat_list(dev, NOSLEEP))
+        self.assertNotIn(BACK_KEY, dev.keys)
+
+    def test_app_open_chat_taps_back_button(self):
+        chat = pkg_dump("im.barechat", BACK, ("EditText", "Сообщение", "[0,900][400,960]"))
+        dev = FakeDev(chat, LIST, LIST)
+        self.assertEqual(lib.ensure_chat_list(dev, NOSLEEP), "")
+        self.assertEqual(dev.taps, ["Назад к комнатам"])
+        self.assertEqual(dev.keys, [])
+
+    def test_unknown_app_screen_without_back_button_still_sends_back_key(self):
+        other = pkg_dump("im.barechat", ("View", "Что-то", "[0,0][10,10]"))
+        dev = FakeDev(other, LIST, LIST)
+        self.assertEqual(lib.ensure_chat_list(dev, NOSLEEP), "")
+        self.assertEqual(dev.keys, [BACK_KEY])
+
+
 class OpenRoomTests(unittest.TestCase):
     def setUp(self):
         self._sleep = scenario.time.sleep

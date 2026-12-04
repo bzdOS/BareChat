@@ -238,14 +238,17 @@ pub extern "C" fn barechat_search_user_directory(
     handle: *mut BareChatClient,
     query: *const c_char,
     limit: i32,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let query = ffi_core::cstr_arg!(bc, query).to_owned();
     let lim = limit.max(1).min(50) as u64;
 
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "search_users", async move {
+    spawn_async_job(bc, &op, async move {
         let response = client.search_users(&query, lim).await.map_err(|e| e.to_string())?;
         let results: Vec<serde_json::Value> = response.results.iter().map(|u| {
             serde_json::json!({

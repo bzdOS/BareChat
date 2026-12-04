@@ -190,12 +190,14 @@ class ChatController extends ChangeNotifier {
       //   swallow the repaint and the edited text would not show until the
       //   room was reopened.
       final before = events;
-      unawaited(refreshReadUpTo());
+      // REQ-MISC-034: only when this room changed (or the max age passed).
+      if (_readUpToWantsRefresh(room)) unawaited(refreshReadUpTo());
       _rememberReactions(room.newEvents);
+      _forgetConfirmedDeleted(room.newEvents);
       final absorbed = <BCEvent>[];
       events = mergeIncomingEvents(
         events,
-        _withoutRevokedReactions(room.newEvents),
+        _withoutRevokedReactions(_withoutCancelledReactions(room.newEvents)),
         reactionIds: _reactionIds,
         myUserId: _backend.userId,
         absorbedEchoes: absorbed,
@@ -284,6 +286,44 @@ class ChatController extends ChangeNotifier {
   //   controller; a redact that fails forgets its id again.
   // END_CHAT_CONTROLLER_REVOKED_REACTIONS
   final Set<String> _revokedReactionIds = {};
+
+  // START_CHAT_CONTROLLER_CANCELLED_REACTIONS
+  // purpose: Take back a reaction the user removed while its send was still
+  //   in flight. REQ-CHAT-084.
+  // intent: The backend send returns no event id, so the cancelled reaction
+  //   is remembered by target event and key; when its server copy arrives
+  //   through sync it is redacted at once and kept out of the timeline,
+  //   instead of reappearing as a chip the user had just removed.
+  // END_CHAT_CONTROLLER_CANCELLED_REACTIONS
+  final List<({String target, String key})> _cancelledReactions = [];
+
+  List<BCEvent> _withoutCancelledReactions(List<BCEvent> incoming) {
+    if (_cancelledReactions.isEmpty) return incoming;
+    final myId = _backend.userId;
+    final out = <BCEvent>[];
+    for (final e in incoming) {
+      if (e.isReaction && myId != null && e.senderId == myId) {
+        final i = _cancelledReactions.indexWhere(
+          (c) => c.target == _annotationTarget(e) && c.key == _annotationKey(e),
+        );
+        if (i >= 0) {
+          _cancelledReactions.removeAt(i);
+          _revokedReactionIds.add(e.id);
+          unawaited(
+            _backend
+                .redact(roomId, e.id, reason: kUnreactReason)
+                .catchError((Object err) {
+                  _revokedReactionIds.remove(e.id);
+                  debugPrint('Cancelled reaction redact failed: $err');
+                }),
+          );
+          continue;
+        }
+      }
+      out.add(e);
+    }
+    return out;
+  }
 
   List<BCEvent> _withoutRevokedReactions(List<BCEvent> incoming) =>
       _revokedReactionIds.isEmpty
@@ -559,22 +599,38 @@ class ChatController extends ChangeNotifier {
   }
 
   /// purpose: Pin the message if it is not pinned, unpin it if it is.
-  ///   Returns the new state (true = pinned). The local state flips as soon
-  ///   as the server acknowledges the request; a failed request leaves it
-  ///   unchanged and rethrows so the caller can show the error.
+  ///   Returns the new state (true = pinned). The local state flips at once,
+  ///   before the server answers; a failed request reverts it and rethrows so
+  ///   the caller can show the error.
   Future<bool> togglePin(String eventId) async {
     final wasPinned = pinnedEventIds.contains(eventId);
-    if (wasPinned) {
-      await _backend.unpinEvent(roomId, eventId);
-    } else {
-      await _backend.pinEvent(roomId, eventId);
-    }
-    if (_disposed) return !wasPinned;
+    // REQ-CHAT-083: the change shows at once; a failed request puts the
+    // previous state back and rethrows.
+    final before = pinnedEventIds;
+    final hadPending = _pendingPins[eventId];
     _pendingPins[eventId] = !wasPinned;
     pinnedEventIds = wasPinned
         ? (List.of(pinnedEventIds)..remove(eventId))
         : [...pinnedEventIds, eventId];
     notifyListeners();
+    try {
+      if (wasPinned) {
+        await _backend.unpinEvent(roomId, eventId);
+      } else {
+        await _backend.pinEvent(roomId, eventId);
+      }
+    } catch (_) {
+      if (hadPending == null) {
+        _pendingPins.remove(eventId);
+      } else {
+        _pendingPins[eventId] = hadPending;
+      }
+      if (!_disposed) {
+        pinnedEventIds = before;
+        notifyListeners();
+      }
+      rethrow;
+    }
     return !wasPinned;
   }
   List<String> typingUserIds = [];
@@ -661,6 +717,38 @@ class ChatController extends ChangeNotifier {
   /// local-history: newest event another member has a read receipt on.
   String? readUpToEventId;
 
+  // START_CHAT_CONTROLLER_READ_UP_TO_ON_CHANGE
+  // purpose: Decide whether this sync tick warrants asking the core for the
+  //   read-up-to marker again (REQ-MISC-034). The core scans every member's
+  //   receipts and serialises the room's event cache per ask, so asking on
+  //   every ~1 Hz tick of an open chat was pure waste while nothing moved.
+  // input: [room] - this room's row from the tick (the tick carries all rooms).
+  // output: true on the first tick seen, when the row carried new events, or
+  //   when its latest event id, fully-read marker or unread/notification/
+  //   highlight counts differ from the previous tick; also true when
+  //   [_readUpToMaxAge] passed since the last ask, because a peer's bare read
+  //   receipt changes no field of the row.
+  // sideEffects: updates [_readUpToMemo] and [_readUpToAskedAt].
+  String? _readUpToMemo;
+  DateTime? _readUpToAskedAt;
+  static const _readUpToMaxAge = Duration(seconds: 10);
+
+  bool _readUpToWantsRefresh(BCRoom room) {
+    final memo = '${room.latestEvent?.id}|${room.fullyRead}|'
+        '${room.notificationCount}|${room.highlightCount}|'
+        '${room.unreadCount}|${room.hasNewMessages}';
+    final now = DateTime.now();
+    final asked = _readUpToAskedAt;
+    final want = _readUpToMemo != memo ||
+        room.newEvents.isNotEmpty ||
+        asked == null ||
+        now.difference(asked) >= _readUpToMaxAge;
+    _readUpToMemo = memo;
+    if (want) _readUpToAskedAt = now;
+    return want;
+  }
+  // END_CHAT_CONTROLLER_READ_UP_TO_ON_CHANGE
+
   /// Asks the core which of this user's newest events another member has
   /// read (`barechat_get_read_up_to`, local receipts, no network) and records
   /// it as [readUpToEventId].
@@ -673,7 +761,9 @@ class ChatController extends ChangeNotifier {
         readUpToEventId = id;
         notifyListeners();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('refreshReadUpTo failed for $roomId: $e');
+    }
   }
 
   // ── power levels (REQ-MOD-003) ──────────────────────────────────────
@@ -843,39 +933,69 @@ class ChatController extends ChangeNotifier {
     String latestInThread,
     String text,
   ) async {
-    // REQ-CHAT-045: a thread reply can mention someone too. This path goes
-    // through the generic sendMessage(json) call below (not the sendReply
-    // FFI helper), so `m.mentions` is just another inline content field —
-    // no native-side change needed here, unlike the sendEdit/sendReply
-    // branches in sendText above.
-    final mentions = await _buildMentions(text);
-    final content = {
-      'body': text,
-      'msgtype': 'm.text',
-      ...?(mentions != null ? {'m.mentions': mentions} : null),
-      'm.relates_to': {
-        'rel_type': 'm.thread',
-        'event_id': rootEventId,
-        'is_falling_back': true,
-        'm.in_reply_to': {'event_id': latestInThread},
-      },
+    // REQ-CHAT-087: the bubble is on screen at once, carrying the m.thread
+    // relation, before the mentions lookup and the send job. Dedupe is the
+    // plain message's: the sync copy is absorbed by body (see
+    // _isQueuedEchoOf) or, if it arrives first, kept while this bubble goes
+    // away (see replaceOutgoing).
+    final relatesTo = {
+      'rel_type': 'm.thread',
+      'event_id': rootEventId,
+      'is_falling_back': true,
+      'm.in_reply_to': {'event_id': latestInThread},
     };
-    final eventId = await _backend.sendMessage(roomId, jsonEncode(content));
-    if (eventId != null) {
-      events.insert(
-        0,
-        BCEvent(
-          eventId,
-          senderId: _backend.userId,
-          body: text,
-          messageType: 'm.text',
-          content: content,
-          originServerTs: DateTime.now().millisecondsSinceEpoch,
-        ),
-      );
+    final outgoing = addOutgoing(
+      text,
+      BCEventStatus.sending,
+      content: {'m.relates_to': relatesTo},
+    );
+    final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
+    try {
+      // REQ-CHAT-045: a thread reply can mention someone too. This path goes
+      // through the generic sendMessage(json) call below (not the sendReply
+      // FFI helper), so `m.mentions` is just another inline content field —
+      // no native-side change needed here, unlike the sendEdit/sendReply
+      // branches in sendText above.
+      final mentions = await _buildMentions(text);
+      final content = {
+        'body': text,
+        'msgtype': 'm.text',
+        ...?(mentions != null ? {'m.mentions': mentions} : null),
+        'm.relates_to': relatesTo,
+      };
+      final eventId = await _backend.sendMessage(roomId, jsonEncode(content));
+      if (eventId != null) {
+        final replaced = replaceOutgoing(
+          events,
+          outgoing,
+          () => BCEvent(
+            eventId,
+            senderId: _backend.userId,
+            body: text,
+            messageType: 'm.text',
+            content: content,
+            status: BCEventStatus.sent,
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+        if (replaced) notifyListeners();
+      } else {
+        events = events.where((x) => x.id != outgoing.id).toList();
+        notifyListeners();
+      }
+      _inFlightSends.remove(outgoing.id);
+      sendDone.complete(eventId);
+      return eventId;
+    } catch (e) {
+      // REQ-CHAT-087: the caller shows the error and keeps the text in its
+      // box; a failed bubble would offer a plain-text retry that drops the
+      // thread relation, so it is taken back.
+      events = events.where((x) => x.id != outgoing.id).toList();
+      _inFlightSends.remove(outgoing.id);
+      if (!sendDone.isCompleted) sendDone.complete(null);
       notifyListeners();
+      rethrow;
     }
-    return eventId;
   }
 
   /// START_GROUPED_REACTIONS
@@ -972,22 +1092,28 @@ class ChatController extends ChangeNotifier {
   /// `algorithm` is set) is trusted: an empty answer cannot tell "no such
   /// event" from "state not synced yet", so it leaves the state unknown
   /// rather than claiming the room is unencrypted.
-  Future<void> _probeEncryptionState() async {
+  /// Returns true when it changed what the header shows.
+  Future<bool> _probeEncryptionState() async {
     try {
       final raw = await _backend.getStateEvent(roomId, 'm.room.encryption');
-      if (_disposed) return;
-      if (raw == null || raw.isEmpty) return;
+      if (_disposed) return false;
+      if (raw == null || raw.isEmpty) return false;
       final data = jsonDecode(raw);
       if (data is Map && data['algorithm'] is String) {
+        final changed = !encryptionKnown || !isEncrypted;
         encryptionKnown = true;
         isEncrypted = true;
+        return changed;
       } else if (data is Map && data['unencrypted'] == true && !isEncrypted) {
         // The core asked the server, which said the room has no encryption.
+        final changed = !encryptionKnown;
         encryptionKnown = true;
+        return changed;
       }
     } catch (e) {
       debugPrint('Encryption state probe failed: $e');
     }
+    return false;
   }
 
   /// A freshly joined room's sync entry can carry a stale member count (the
@@ -1035,26 +1161,35 @@ class ChatController extends ChangeNotifier {
       final synced = _backend.rooms.where((r) => r.id == roomId).firstOrNull;
       _applyEncryptionState(synced);
       _applyMemberCount(synced);
-      if (!encryptionKnown) await _probeEncryptionState();
       if (_disposed) return;
       if (memberCount <= 1) unawaited(_completeJoinedState());
       isSpace = room?.isSpace ?? false;
       pinnedEventIds = _reconcilePins(room?.pinnedEventIds ?? const []);
+      // REQ-CHAT-082: the header paints now; the encryption probe (a server
+      // round-trip that can take seconds) must not hold it back.
       notifyListeners();
+      if (!encryptionKnown) {
+        unawaited(
+          _probeEncryptionState().then((changed) {
+            if (changed && !_disposed) notifyListeners();
+          }),
+        );
+      }
     } catch (e) {
       debugPrint('Failed to load room info: $e');
     }
     // The reads that answer from the local store come first, the one that asks
     // the server (the ignored-user list is a fresh account-data fetch) last, so
     // a slow network delays only its own result.
+    // REQ-CHAT-082: the four follow-up reads start together; each catches
+    // its own errors, and each checks _disposed before it notifies.
     if (_disposed) return;
-    await _loadTombstone();
-    if (_disposed) return;
-    await loadPowerLevels();
-    if (_disposed) return;
-    await loadCustomEmoji();
-    if (_disposed) return;
-    await loadIgnoredUsers();
+    await Future.wait([
+      _loadTombstone(),
+      loadPowerLevels(),
+      loadCustomEmoji(),
+      loadIgnoredUsers(),
+    ]);
   }
 
   /// REQ-ROOM-014: read `m.room.tombstone` (if any) so the view can offer a
@@ -1200,7 +1335,10 @@ class ChatController extends ChangeNotifier {
             // null (or empty) means "unknown", never "empty room".
             if (_disposed || networkDone) return;
             if (cached == null || cached.events.isEmpty) return;
-            events = applyEdits(cached.events, myUserId: _backend.userId);
+            events = applyEdits(
+              _keepDeleted(cached.events),
+              myUserId: _backend.userId,
+            );
             loading = false;
             cachedShown = true;
             await _restoreFailedSends();
@@ -1214,7 +1352,10 @@ class ChatController extends ChangeNotifier {
       cachedShown = false;
       if (_disposed) return;
       if (isInitialLoad) {
-        events = applyEdits(result.events, myUserId: _backend.userId);
+        events = applyEdits(
+          _keepDeleted(result.events),
+          myUserId: _backend.userId,
+        );
       } else {
         events = applyEdits(
           appendOlderPage(events, result.events),
@@ -1266,6 +1407,65 @@ class ChatController extends ChangeNotifier {
   }
   // END_load_messages_cache_first
 
+  // START_KEEP_DELETED
+  // purpose: Keep a message this user deleted shown as deleted when a page
+  //   fetched or cached before the server applied the redaction lands.
+  // intent: deleteMessage swaps the bubble to a redacted copy at once, but
+  //   loadMessages replaces the whole list with whatever the page holds, and a
+  //   page requested (or cached) earlier still carries the original text, so
+  //   the label vanished until the redaction synced. Ids are remembered from
+  //   the swap until the server's own redacted copy or redaction event shows
+  //   up, and forgotten when the redact fails; the set holds at most
+  //   [_maxDeletedIds] ids.
+  static const _maxDeletedIds = 256;
+  final Set<String> _deletedIds = <String>{};
+
+  void _rememberDeleted(String id) {
+    _deletedIds.remove(id);
+    _deletedIds.add(id);
+    while (_deletedIds.length > _maxDeletedIds) {
+      _deletedIds.remove(_deletedIds.first);
+    }
+  }
+
+  /// Drops ids the server has now confirmed as redacted, from a page or tick.
+  void _forgetConfirmedDeleted(List<BCEvent> incoming) {
+    if (_deletedIds.isEmpty) return;
+    for (final e in incoming) {
+      if (e.redacted) _deletedIds.remove(e.id);
+      final target = e.isRedaction ? e.redactsId : null;
+      if (target != null) _deletedIds.remove(target);
+    }
+  }
+
+  /// [page] with every event this controller deleted shown redacted.
+  List<BCEvent> _keepDeleted(List<BCEvent> page) {
+    if (_deletedIds.isEmpty) return page;
+    _forgetConfirmedDeleted(page);
+    if (_deletedIds.isEmpty) return page;
+    var out = page;
+    for (var i = 0; i < page.length; i++) {
+      final t = page[i];
+      if (t.redacted || !_deletedIds.contains(t.id)) continue;
+      if (identical(out, page)) out = [...page];
+      out[i] = BCEvent(
+        t.id,
+        senderId: t.senderId,
+        senderName: t.senderName,
+        body: '',
+        formattedBody: '',
+        messageType: t.messageType,
+        eventType: t.eventType,
+        originServerTs: t.originServerTs,
+        redacted: true,
+        status: t.status,
+        content: <String, dynamic>{},
+      );
+    }
+    return out;
+  }
+  // END_KEEP_DELETED
+
   Future<void> loadMore() async {
     if (loadingMore || !hasMore) return;
     loadingMore = true;
@@ -1291,6 +1491,7 @@ class ChatController extends ChangeNotifier {
   /// this one" affordance (`_CollapsedLinkHint` in message_bubble.dart) does
   /// its own on-demand fetch, so opting in stays possible one link at a time.
   void prefetchOGs() {
+    _pruneOgCache();
     if (!shouldPrefetchLinkPreviews()) return;
     for (final ev in events) {
       final urls = extractUrls(ev.body ?? '');
@@ -1314,10 +1515,22 @@ class ChatController extends ChangeNotifier {
               if (!list.any((o) => o.url == url)) list.add(og);
               notifyListeners();
             }
+          }).catchError((Object e) {
+            // A failing link preview is not worth a user-visible error.
+            debugPrint('Link preview fetch failed for $url: $e');
           });
         }
       }
     }
+  }
+
+  // REQ-CHAT-086
+  /// REQ-CHAT-086: drops preview entries of events that left [events]
+  /// (one pass over the list, then over the cache keys).
+  void _pruneOgCache() {
+    if (ogCache.isEmpty) return;
+    final live = {for (final e in events) e.id};
+    ogCache.removeWhere((id, _) => !live.contains(id));
   }
 
   // ── composer operations ──────────────────────────────────────────
@@ -1455,7 +1668,11 @@ class ChatController extends ChangeNotifier {
   /// [BCEvent] object (not just its id), so [sendText] can find and update
   /// *this specific* bubble once the send resolves — see [sendText]'s own
   /// comment on why `events.first` used to be wrong for this.
-  BCEvent addOutgoing(String text, BCEventStatus status) {
+  BCEvent addOutgoing(
+    String text,
+    BCEventStatus status, {
+    Map<String, dynamic>? content,
+  }) {
     final event = BCEvent(
       'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
       senderId: _backend.userId,
@@ -1463,6 +1680,7 @@ class ChatController extends ChangeNotifier {
       messageType: 'm.text',
       originServerTs: DateTime.now().millisecondsSinceEpoch,
       status: status,
+      content: content,
     );
     events.insert(0, event);
     notifyListeners();
@@ -1516,6 +1734,51 @@ class ChatController extends ChangeNotifier {
       // caption box falls back to the message's current body instead of
       // sending an empty one.
       final editBody = editBodyFor(editTarget, text);
+      // REQ-CHAT-087: the edited text is on screen before the server answers
+      // (and before the mentions lookup, which can read the member list over
+      // the network); a failed edit puts the original event back.
+      // START_EDIT_LOCAL_ECHO
+      // purpose: Update the edited bubble IN PLACE as the original message
+      //   carrying its new content (`m.new_content`), never as a
+      //   replacement event of its own, and do it BEFORE the send is awaited.
+      // intent: The previous echo rewrote the original into an `m.replace`
+      //   of itself with no `eventType`, so the server's own m.replace had
+      //   no target to fold into and the timeline ended up with two bubbles
+      //   carrying the edited body (live dump: two elements, both marked
+      //   edited, one with eventType null). Keeping the original id and
+      //   type lets [applyEdits] land the sync-delivered edit on this very
+      //   element instead of next to it. The echo used to wait for the send
+      //   job, which can take minutes on a slow network; now it goes in at
+      //   once and [original] is what a failure restores.
+      // Found by event id, not object identity: a sync may already have
+      // swapped the original for a new instance. If it is no longer in the
+      // timeline there is nothing to update.
+      BCEvent? original;
+      BCEvent? echo;
+      final at = events.indexWhere((x) => x.id == editTarget.id);
+      if (at >= 0) {
+        final current = events[at];
+        original = current;
+        echo = BCEvent(
+          editTarget.id,
+          senderId: _backend.userId,
+          body: editBody,
+          messageType: editMsgtype,
+          eventType: current.eventType ?? 'm.room.message',
+          originServerTs: current.originServerTs,
+          // REQ-MEDIA-044: keep the attachment's url/file/info in the local
+          // echo (a media edit must not drop the attachment locally), and
+          // mark it edited the same way a server-applied edit is marked
+          // (see BCEvent.isEdited).
+          content: {
+            ...?(current.content ?? editTarget.content),
+            'm.new_content': {'body': editBody, 'msgtype': editMsgtype},
+          },
+        );
+        events[at] = echo;
+        notifyListeners();
+      }
+      // END_EDIT_LOCAL_ECHO
       try {
         // REQ-CHAT-045: an edit can mention someone new too, not just a
         // freshly-composed message.
@@ -1539,48 +1802,15 @@ class ChatController extends ChangeNotifier {
           mentionsJson: editMentions != null ? jsonEncode(editMentions) : null,
           originalContentJson: originalContentJson,
         );
-        // Replace by event id, not by object identity: a sync may already
-        // have swapped the original for a new instance carrying the
-        // server-applied edit, and removing by identity then left that one
-        // in place and inserted a second, unmarked copy at the top. Keep the
-        // event where it is; if it is no longer in the timeline (reloaded
-        // away) there is nothing to update, and a stray copy at index 0
-        // would be wrong.
-        // START_EDIT_LOCAL_ECHO
-        // purpose: Update the edited bubble IN PLACE as the original message
-        //   carrying its new content (`m.new_content`), never as a
-        //   replacement event of its own.
-        // intent: The previous echo rewrote the original into an `m.replace`
-        //   of itself with no `eventType`, so the server's own m.replace had
-        //   no target to fold into and the timeline ended up with two bubbles
-        //   carrying the edited body (live dump: two elements, both marked
-        //   edited, one with eventType null). Keeping the original id and
-        //   type lets [applyEdits] land the sync-delivered edit on this very
-        //   element instead of next to it.
-        final at = events.indexWhere((x) => x.id == editTarget.id);
-        if (at >= 0) {
-          final current = events[at];
-          events[at] = BCEvent(
-            editTarget.id,
-            senderId: _backend.userId,
-            body: editBody,
-            messageType: editMsgtype,
-            eventType: current.eventType ?? 'm.room.message',
-            originServerTs: current.originServerTs,
-            // REQ-MEDIA-044: keep the attachment's url/file/info in the local
-            // echo (a media edit must not drop the attachment locally), and
-            // mark it edited the same way a server-applied edit is marked
-            // (see BCEvent.isEdited).
-            content: {
-              ...?(current.content ?? editTarget.content),
-              'm.new_content': {'body': editBody, 'msgtype': editMsgtype},
-            },
-          );
-        }
-        // END_EDIT_LOCAL_ECHO
-        notifyListeners();
       } catch (e) {
         debugPrint('Edit failed: $e');
+        // REQ-CHAT-087: take the local echo back. Only when the element is
+        // still the echo this call put in; anything a sync put there since
+        // is newer than this failure.
+        if (original != null) {
+          final i = events.indexWhere((x) => identical(x, echo));
+          if (i >= 0) events[i] = original;
+        }
         // Surface the failure, and put the user back into edit mode for
         // that message unless the composer has since been used for
         // something else (a newer edit or reply must not be clobbered).
@@ -1597,11 +1827,28 @@ class ChatController extends ChangeNotifier {
       replyTo = null;
       composerSendError = null;
       notifyListeners();
+      // REQ-CHAT-087: the reply bubble is on screen at once, before the
+      // mentions lookup (which can read the member list over the network)
+      // and before the send job answers. It carries the reply relation from
+      // its first frame (REQ-CHAT-042: no pop-in of the quote); the sync
+      // copy is absorbed by body like a plain message's (see
+      // _isQueuedEchoOf), and a copy that wins the race is kept while this
+      // bubble goes away (see replaceOutgoing).
+      final replyToId = replyTarget.id;
+      final outgoing = addOutgoing(
+        text,
+        BCEventStatus.sending,
+        content: {
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': replyToId},
+          },
+        },
+      );
+      final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
       try {
         // REQ-CHAT-045: a mention inside a reply now attaches m.mentions
         // too, not just on the plain-compose path.
         final replyMentions = await _buildMentions(text);
-        final replyToId = replyTarget.id;
         // REQ-E2EE-010: a reply composed while a self-destruct timer is
         // armed now carries the same absolute-expiry field a plain message
         // does — see selfDestructReplyContent's doc comment above for why
@@ -1634,18 +1881,9 @@ class ChatController extends ChangeNotifier {
                 : null,
           );
           // REQ-CHAT-042 fix ("the reply mention does not flicker on
-          // send"): without `m.relates_to.m.in_reply_to` here, this
-          // optimistic local echo has no `threadRoot` (see
-          // BCEvent.threadRoot), so BCMessageBubble's reply-quote block
-          // (_replyQuote) doesn't render at all on the very first frame —
-          // it only appeared once a full room reload replaced this thin
-          // local event with the real one from the server, since the
-          // sync-tick merge path (mergeIncomingEvents) dedupes by event id
-          // and never updates an already-known id's content. That pop-in
-          // (no quote, then suddenly a quote/mention once reloaded) is
-          // exactly the flicker the requirement calls out. sendThreadReply
-          // just below already builds this correctly for thread replies;
-          // this plain (non-thread) reply path was the one missing it.
+          // send"): the confirmed bubble keeps `m.relates_to.m.in_reply_to`
+          // and `m.mentions`, so the reply-quote block does not pop in or
+          // out when the id is swapped.
           localContent = {
             'm.mentions': ?replyMentions,
             'm.relates_to': {
@@ -1653,24 +1891,34 @@ class ChatController extends ChangeNotifier {
             },
           };
         }
-        if (eventId != null) {
-          events.insert(
-            0,
-            BCEvent(
-              eventId,
-              senderId: _backend.userId,
-              body: text,
-              messageType: 'm.text',
-              originServerTs: DateTime.now().millisecondsSinceEpoch,
-              content: localContent,
-            ),
-          );
-          notifyListeners();
-        } else {
+        if (eventId == null) {
           throw StateError('reply returned no event id');
         }
+        final replaced = replaceOutgoing(
+          events,
+          outgoing,
+          () => BCEvent(
+            eventId!,
+            senderId: _backend.userId,
+            body: text,
+            messageType: 'm.text',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            status: BCEventStatus.sent,
+            content: localContent,
+          ),
+        );
+        if (replaced) notifyListeners();
+        _inFlightSends.remove(outgoing.id);
+        sendDone.complete(eventId);
       } catch (e) {
         debugPrint('Reply failed: $e');
+        // REQ-CHAT-087: the bubble is taken back instead of being left as a
+        // failed one: a retry of a failed bubble resends its text as a plain
+        // message and would lose the reply relation. The reply target is put
+        // back in the composer (below) and the error is shown, as before.
+        events = events.where((x) => x.id != outgoing.id).toList();
+        _inFlightSends.remove(outgoing.id);
+        if (!sendDone.isCompleted) sendDone.complete(null);
         composerSendError = e;
         if (editing == null && replyTo == null) replyTo = replyTarget;
         notifyListeners();
@@ -2703,6 +2951,7 @@ class ChatController extends ChangeNotifier {
           content: <String, dynamic>{},
         );
         events = [...events]..[pre] = swapped;
+        _rememberDeleted(event.id);
         notifyListeners();
       }
     }
@@ -2735,6 +2984,7 @@ class ChatController extends ChangeNotifier {
     } catch (e) {
       debugPrint('Delete failed: $e');
       if (event.isReaction) _revokedReactionIds.remove(event.id);
+      _deletedIds.remove(event.id);
       // Undo the optimistic swap only while the list still holds exactly
       // it: once a sync tick carries the server-applied redaction, the
       // merged instance replaces ours and that server-won state stays.
@@ -2826,6 +3076,10 @@ class ChatController extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Reaction failed: $e');
+      // REQ-CHAT-084: a send that failed has nothing to take back.
+      _cancelledReactions.removeWhere(
+        (c) => c.target == eventId && c.key == reaction,
+      );
       if (optimistic != null) {
         events.removeWhere((ev) => ev.id == optimistic.id);
         notifyListeners();
@@ -2856,6 +3110,12 @@ class ChatController extends ChangeNotifier {
           );
     if (mine != null) {
       if (_isPendingLocalReaction(mine)) {
+        // REQ-CHAT-084: its send may already be on the server.
+        final target = _annotationTarget(mine);
+        final key = _annotationKey(mine);
+        if (target != null && key != null) {
+          _cancelledReactions.add((target: target, key: key));
+        }
         events.removeWhere((e) => e.id == mine.id);
         notifyListeners();
         return false;
@@ -2877,6 +3137,8 @@ class ChatController extends ChangeNotifier {
       await _backend.sendPollResponse(roomId, pollEvent.id, [answerId]);
     } catch (e) {
       debugPrint('Poll vote failed: $e');
+      // REQ-CHAT-085: the view shows the failure; a vote must not vanish.
+      rethrow;
     }
   }
 
@@ -2894,25 +3156,55 @@ class ChatController extends ChangeNotifier {
   /// MSC3381 fully.
   Future<String?> createPoll(String question, List<String> answers) async {
     final content = buildPollStartContent(question, answers);
-    final eventId = await _backend.sendCallEvent(
-      roomId,
-      'm.poll.start',
-      jsonEncode(content),
+    // REQ-CHAT-087: the poll is on screen at once, before the send job
+    // answers. The sync copy is a poll start with no body, which the echo
+    // absorption (by body) does not cover; a copy that arrives before the
+    // send returns is kept and this bubble goes away (see replaceOutgoing),
+    // one that arrives after finds the real id already there.
+    final outgoing = BCEvent(
+      'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
+      senderId: _backend.userId,
+      eventType: 'm.poll.start',
+      content: content,
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+      status: BCEventStatus.sending,
     );
-    if (eventId != null) {
-      events.insert(
-        0,
-        BCEvent(
-          eventId,
-          senderId: _backend.userId,
-          eventType: 'm.poll.start',
-          content: content,
-          originServerTs: DateTime.now().millisecondsSinceEpoch,
-        ),
+    events.insert(0, outgoing);
+    notifyListeners();
+    final sendDone = _inFlightSends[outgoing.id] = Completer<String?>();
+    try {
+      final eventId = await _backend.sendCallEvent(
+        roomId,
+        'm.poll.start',
+        jsonEncode(content),
       );
+      if (eventId != null) {
+        final replaced = replaceOutgoing(
+          events,
+          outgoing,
+          () => BCEvent(
+            eventId,
+            senderId: _backend.userId,
+            eventType: 'm.poll.start',
+            content: content,
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+        if (replaced) notifyListeners();
+      } else {
+        events = events.where((x) => x.id != outgoing.id).toList();
+        notifyListeners();
+      }
+      _inFlightSends.remove(outgoing.id);
+      sendDone.complete(eventId);
+      return eventId;
+    } catch (e) {
+      events = events.where((x) => x.id != outgoing.id).toList();
+      _inFlightSends.remove(outgoing.id);
+      if (!sendDone.isCompleted) sendDone.complete(null);
       notifyListeners();
+      rethrow;
     }
-    return eventId;
   }
 
   Future<void> reportMessage(BCEvent event, String reason) async {
@@ -3026,15 +3318,13 @@ class ChatController extends ChangeNotifier {
   }
 
   /// REQ-ROOM-014: join (if needed) the successor room from a tombstone and
-  /// return its id so the view can navigate there. Join failures (e.g.
-  /// already joined) are swallowed — the caller still navigates, and the
-  /// room view itself surfaces a clear error if access truly isn't possible.
+  /// return its id so the view can navigate there. REQ-CHAT-085: a failed
+  /// join is rethrown, so the view shows it and does not navigate to a room
+  /// that was never joined.
   Future<String?> followRoomUpgrade() async {
     final target = tombstoneReplacementRoomId;
     if (target == null) return null;
-    try {
-      await _backend.joinRoom(target);
-    } catch (_) {}
+    await _backend.joinRoom(target);
     if (_disposed) return null;
     return target;
   }

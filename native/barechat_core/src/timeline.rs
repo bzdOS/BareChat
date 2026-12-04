@@ -227,147 +227,157 @@ fn get_messages_job(bc: &mut BareChatClient, op: &str, rid: String, from_str: St
 
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, op, async move {
-        // REQ-E2EE-007: routed through matrix-sdk's own `Room::messages()`
-        // (matrix-sdk-0.18.0 src/room/mod.rs) instead of a raw
-        // `client.send(get_message_events::v3::Request)` + this function's
-        // own hand-rolled decrypt-if-encrypted heuristic (the REQ-E2EE-003
-        // fix this doc comment used to describe). Two real, independently
-        // verified effects, not just a refactor:
-        //
-        // (1) Decryption now goes through the SDK's own `try_decrypt_event`
-        //     (push-context aware) via `timeline_event_to_json` — the exact
-        //     same conversion this file already uses for live-synced
-        //     events — instead of the old bespoke "is the outer envelope
-        //     m.room.encrypted, and not redacted?" check. History-load and
-        //     live-sync now share one decrypt/serialize path instead of two
-        //     subtly different ones.
-        // (2) `Room::messages()` also calls `cache.save_events(...)` as a
-        //     side effect (see its own doc comment / source): every
-        //     historical message this app loads now genuinely populates
-        //     matrix-sdk's real per-room `RoomEventCache` — previously
-        //     nothing in this codebase ever wrote to or read from it
-        //     (grepped for "event_cache()": no hits, before this pass).
-        //     That's what makes `barechat_clear_message_cache` (below) —
-        //     backed by the real `RoomEventCache::clear()` purge API — a
-        //     real purge of real, app-populated state now, rather than a
-        //     no-op call against a store nothing ever touched.
-        //
-        // Deliberately NOT switched to a cache-read-first design (e.g.
-        // serving straight from `RoomEventCache::events()` on a fresh
-        // `from`-empty load and skipping the network entirely): matrix-sdk
-        // 0.18.0's public `RoomEventCache`/`RoomPagination` API is built
-        // around a SINGLE shared per-room back-pagination cursor (see
-        // `RoomEventCache::pagination()` — its only entry points are
-        // `run_backwards_once`/`run_backwards_until`, with no public way to
-        // read out a raw resume token), whereas this app drives
-        // *independent, concurrent* pagination walks over the very same
-        // room's history from more than one screen at once — e.g.
-        // ChatController's own `nextToken` walk (chat_controller.dart) and
-        // media_library.dart's separate `_nextToken` walk, which can both
-        // be live for the same room simultaneously. Routing pagination
-        // through the shared cursor would make those walks steal each
-        // other's pages; serving a "cache hit" page without a real
-        // continuation token would either lie about `hasMore` (claiming no
-        // more history when more may exist — a real, silent pagination
-        // regression) or require reaching into matrix-sdk internals this
-        // crate has no access to. So every call here — first page or a
-        // later page via an explicit `from` token — still does one real,
-        // stateless `/messages`-equivalent fetch, exactly like before;
-        // the only change is what performs and post-processes that fetch.
-        let room = client.get_room(&room_id);
-        match room {
-            Some(room) => {
-                let is_first_page = from_str.is_empty();
-                let mut options = MessagesOptions::backward();
-                if !is_first_page { options.from = Some(from_str); }
-                options.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
-                let response = match room.messages(options).await {
-                    Ok(r) => r,
-                    Err(e) => {
-                        // REQ-MISC-026: on a cold start without network, the
-                        // live /messages fetch fails. Fall back to the event
-                        // cache (populated by earlier successful syncs) so the
-                        // user can still read their local history. Only for
-                        // the first page — paginated loads (from != "")
-                        // legitimately need the server's continuation token.
-                        //
-                        // Deliberately gated on `!events.is_empty()` (restored
-                        // here — a follow-up pass, #81c/c7a09d67b, had
-                        // dropped this check on the theory that an empty
-                        // cache on a genuine cold-start-before-first-sync is
-                        // indistinguishable from "no messages yet" and can
-                        // just render a quiet empty room). That theory is the
-                        // exact failure mode REQ-MISC-026 exists to rule out:
-                        // this branch only runs when the LIVE call already
-                        // failed, so "cache is also empty" does not mean "the
-                        // room has no messages" — it means "we don't know
-                        // whether it does", because we have neither a live
-                        // answer nor a cached one. Returning a fabricated
-                        // `Ok` with an empty `events` array here would render
-                        // as a silent, confident "no messages here", when the
-                        // honest state is "could not load". Falling through
-                        // to `Err(e)` keeps the existing (and correct)
-                        // "Couldn't load messages" + Retry UI for that case,
-                        // and only short-circuits into a cache hit when the
-                        // cache actually has something to show.
-                        if is_first_page {
-                            if let Ok((cache, _handles)) = room.event_cache().await {
-                                if let Ok(events) = cache.events().await {
-                                    let jsons: Vec<serde_json::Value> = events.iter()
-                                        .filter_map(|e| timeline_event_to_json(e))
-                                        .collect();
-                                    if let Some(resp) = cache_fallback_response(&jsons) {
-                                        return Ok(resp);
-                                    }
+    spawn_async_job(bc, op, async move { messages_page_json(&client, &room_id, from_str, lim).await })
+}
+
+// START_MESSAGES_PAGE_JSON
+/// purpose: One history page of a room as the JSON the messages jobs return
+///   (`events`, `end`, `start`, `chunk_len`): exactly one `/messages` request
+///   (the page itself; a later page needs the server's continuation token).
+/// input: the client, the room id, `from` token (empty = newest page), page size.
+/// output: the JSON string, or the error text.
+/// sideEffects: one network request; fills the room event cache.
+pub(crate) async fn messages_page_json(client: &Client, room_id: &RoomId, from_str: String, lim: u64) -> Result<String, String> {
+    // REQ-E2EE-007: routed through matrix-sdk's own `Room::messages()`
+    // (matrix-sdk-0.18.0 src/room/mod.rs) instead of a raw
+    // `client.send(get_message_events::v3::Request)` + this function's
+    // own hand-rolled decrypt-if-encrypted heuristic (the REQ-E2EE-003
+    // fix this doc comment used to describe). Two real, independently
+    // verified effects, not just a refactor:
+    //
+    // (1) Decryption now goes through the SDK's own `try_decrypt_event`
+    //     (push-context aware) via `timeline_event_to_json` — the exact
+    //     same conversion this file already uses for live-synced
+    //     events — instead of the old bespoke "is the outer envelope
+    //     m.room.encrypted, and not redacted?" check. History-load and
+    //     live-sync now share one decrypt/serialize path instead of two
+    //     subtly different ones.
+    // (2) `Room::messages()` also calls `cache.save_events(...)` as a
+    //     side effect (see its own doc comment / source): every
+    //     historical message this app loads now genuinely populates
+    //     matrix-sdk's real per-room `RoomEventCache` — previously
+    //     nothing in this codebase ever wrote to or read from it
+    //     (grepped for "event_cache()": no hits, before this pass).
+    //     That's what makes `barechat_clear_message_cache` (below) —
+    //     backed by the real `RoomEventCache::clear()` purge API — a
+    //     real purge of real, app-populated state now, rather than a
+    //     no-op call against a store nothing ever touched.
+    //
+    // Deliberately NOT switched to a cache-read-first design (e.g.
+    // serving straight from `RoomEventCache::events()` on a fresh
+    // `from`-empty load and skipping the network entirely): matrix-sdk
+    // 0.18.0's public `RoomEventCache`/`RoomPagination` API is built
+    // around a SINGLE shared per-room back-pagination cursor (see
+    // `RoomEventCache::pagination()` — its only entry points are
+    // `run_backwards_once`/`run_backwards_until`, with no public way to
+    // read out a raw resume token), whereas this app drives
+    // *independent, concurrent* pagination walks over the very same
+    // room's history from more than one screen at once — e.g.
+    // ChatController's own `nextToken` walk (chat_controller.dart) and
+    // media_library.dart's separate `_nextToken` walk, which can both
+    // be live for the same room simultaneously. Routing pagination
+    // through the shared cursor would make those walks steal each
+    // other's pages; serving a "cache hit" page without a real
+    // continuation token would either lie about `hasMore` (claiming no
+    // more history when more may exist — a real, silent pagination
+    // regression) or require reaching into matrix-sdk internals this
+    // crate has no access to. So every call here — first page or a
+    // later page via an explicit `from` token — still does one real,
+    // stateless `/messages`-equivalent fetch, exactly like before;
+    // the only change is what performs and post-processes that fetch.
+    let room = client.get_room(&room_id);
+    match room {
+        Some(room) => {
+            let is_first_page = from_str.is_empty();
+            let mut options = MessagesOptions::backward();
+            if !is_first_page { options.from = Some(from_str); }
+            options.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
+            let response = match room.messages(options).await {
+                Ok(r) => r,
+                Err(e) => {
+                    // REQ-MISC-026: on a cold start without network, the
+                    // live /messages fetch fails. Fall back to the event
+                    // cache (populated by earlier successful syncs) so the
+                    // user can still read their local history. Only for
+                    // the first page — paginated loads (from != "")
+                    // legitimately need the server's continuation token.
+                    //
+                    // Deliberately gated on `!events.is_empty()` (restored
+                    // here — a follow-up pass, #81c/c7a09d67b, had
+                    // dropped this check on the theory that an empty
+                    // cache on a genuine cold-start-before-first-sync is
+                    // indistinguishable from "no messages yet" and can
+                    // just render a quiet empty room). That theory is the
+                    // exact failure mode REQ-MISC-026 exists to rule out:
+                    // this branch only runs when the LIVE call already
+                    // failed, so "cache is also empty" does not mean "the
+                    // room has no messages" — it means "we don't know
+                    // whether it does", because we have neither a live
+                    // answer nor a cached one. Returning a fabricated
+                    // `Ok` with an empty `events` array here would render
+                    // as a silent, confident "no messages here", when the
+                    // honest state is "could not load". Falling through
+                    // to `Err(e)` keeps the existing (and correct)
+                    // "Couldn't load messages" + Retry UI for that case,
+                    // and only short-circuits into a cache hit when the
+                    // cache actually has something to show.
+                    if is_first_page {
+                        if let Ok((cache, _handles)) = room.event_cache().await {
+                            if let Ok(events) = cache.events().await {
+                                let jsons: Vec<serde_json::Value> = events.iter()
+                                    .filter_map(|e| timeline_event_to_json(e))
+                                    .collect();
+                                if let Some(resp) = cache_fallback_response(&jsons) {
+                                    return Ok(resp);
                                 }
                             }
                         }
-                        return Err(e.to_string());
                     }
-                };
-                let events: Vec<serde_json::Value> = response.chunk.iter()
-                    .filter_map(timeline_event_to_json)
-                    .collect();
-                // `chunk_len` next to `events` is what makes one run
-                // conclusive instead of a guess: 0 against 8 means the SDK
-                // handed us an empty page, a shortfall means this conversion
-                // dropped something. Those need different fixes, and without
-                // the number the two look identical from the UI — a room with
-                // no messages and no error.
-                Ok(serde_json::json!({
-                    "events": events, "chunk_len": response.chunk.len(),
-                    "end": response.end.as_deref().unwrap_or(""), "start": response.start,
-                }).to_string())
-            }
-            None => {
-                // Fallback for the (rare/theoretical) case where the local
-                // client hasn't created a `Room` object for this id at all
-                // — `Room::messages()` needs one; the raw ruma call
-                // doesn't. Unchanged from this function's previous
-                // implementation for exactly this sub-case: no EventCache
-                // involvement, no decryption (there's no Room to decrypt
-                // with), so a room_id the local client doesn't know about
-                // degrades to the same raw/undecrypted content it always
-                // did rather than a hard failure.
-                let mut req = get_message_events::v3::Request::new(
-                    room_id.to_owned(), Direction::Backward,
-                );
-                req.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
-                if !from_str.is_empty() { req.from = Some(from_str); }
-                let response = client.send(req).await.map_err(|e| e.to_string())?;
-                let events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
-                    let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
-                    let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
-                    raw_timeline_to_json(raw.json().get(), &event_id, &sender)
-                }).collect();
-                Ok(serde_json::json!({
-                    "events": events, "end": response.end.as_deref().unwrap_or(""), "start": response.start,
-                }).to_string())
-            }
+                    return Err(e.to_string());
+                }
+            };
+            let events: Vec<serde_json::Value> = response.chunk.iter()
+                .filter_map(timeline_event_to_json)
+                .collect();
+            // `chunk_len` next to `events` is what makes one run
+            // conclusive instead of a guess: 0 against 8 means the SDK
+            // handed us an empty page, a shortfall means this conversion
+            // dropped something. Those need different fixes, and without
+            // the number the two look identical from the UI — a room with
+            // no messages and no error.
+            Ok(serde_json::json!({
+                "events": events, "chunk_len": response.chunk.len(),
+                "end": response.end.as_deref().unwrap_or(""), "start": response.start,
+            }).to_string())
         }
-    })
+        None => {
+            // Fallback for the (rare/theoretical) case where the local
+            // client hasn't created a `Room` object for this id at all
+            // — `Room::messages()` needs one; the raw ruma call
+            // doesn't. Unchanged from this function's previous
+            // implementation for exactly this sub-case: no EventCache
+            // involvement, no decryption (there's no Room to decrypt
+            // with), so a room_id the local client doesn't know about
+            // degrades to the same raw/undecrypted content it always
+            // did rather than a hard failure.
+            let mut req = get_message_events::v3::Request::new(
+                room_id.to_owned(), Direction::Backward,
+            );
+            req.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
+            if !from_str.is_empty() { req.from = Some(from_str); }
+            let response = client.send(req).await.map_err(|e| e.to_string())?;
+            let events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
+                let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
+                let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
+                raw_timeline_to_json(raw.json().get(), &event_id, &sender)
+            }).collect();
+            Ok(serde_json::json!({
+                "events": events, "end": response.end.as_deref().unwrap_or(""), "start": response.start,
+            }).to_string())
+        }
+    }
 }
+// END_MESSAGES_PAGE_JSON
 
 /// REQ-E2EE-007: a REAL local-cache purge for one room, replacing
 /// room_settings.dart's previous no-op "Local cache is managed

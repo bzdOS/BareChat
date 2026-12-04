@@ -160,6 +160,11 @@ abstract class BCChatListState extends State<BCChatList>
   final _searchCtrl = TextEditingController();
   String _searchQuery = '';
   BCChatFilter _filter = BCChatFilter.all;
+  // REQ-FIND-017: invite count seen by the previous evaluation of
+  // _dropInvitesFilterWhenNoInvites (null before the first one), and whether
+  // the one-time cold-start check of the restored filter has run yet.
+  int? _lastInviteCount;
+  bool _invitesRestoreChecked = false;
   bool _hideEmpty = false;
   bool _syncFailed = false;
   final AppState _app = AppState();
@@ -444,6 +449,11 @@ abstract class BCChatListState extends State<BCChatList>
 // ---------------------------------------------------------------------------
 // Room actions
 // ---------------------------------------------------------------------------
+/// Rooms marked read at once by "mark all read"; same bound as the
+/// chat-list preview work (SyncUsecase.kRoomWorkConcurrency, which is
+/// test-visible only and so not referenced here).
+const int _kMarkReadConcurrency = 8;
+
 mixin RoomActions on BCChatListState {
   Future<void> _markUnread(BCRoom room) async {
     await _app.toggleUnread(room.id);
@@ -474,23 +484,35 @@ mixin RoomActions on BCChatListState {
   /// Mark every room read: clear manual unread flags and send read receipts.
   Future<void> _markAllRead() async {
     await _app.clearUnreadRooms();
-    for (final room in rooms) {
-      if (room.membership != BCMembership.join) continue;
-      final eventId = room.latestEvent?.id;
-      try {
-        if (eventId != null && eventId.isNotEmpty) {
-          await _backend.markRead(room.id, eventId);
+    // REQ-CHAT-085: rooms run together, at most _kMarkReadConcurrency at a
+    // time; a failure in one room does not stop the rest but is counted.
+    var failed = 0;
+    await forEachBounded(
+      rooms.where((r) => r.membership == BCMembership.join).toList(),
+      _kMarkReadConcurrency,
+      (room) async {
+        final eventId = room.latestEvent?.id;
+        try {
+          if (eventId != null && eventId.isNotEmpty) {
+            await _backend.markRead(room.id, eventId);
+          }
+          await _backend.setUnreadFlag(room.id, false);
+        } catch (e) {
+          failed++;
+          debugPrint('BCChatListPage: mark read failed for ${room.id}: $e');
         }
-        await _backend.setUnreadFlag(room.id, false);
-      } catch (_) {
-        // One failure must not abort the rest.
-      }
-    }
+      },
+    );
     if (!mounted) return;
+    final l10n = L10n.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(L10n.of(context).chatListAllMarkedAsRead),
-        duration: const Duration(seconds: 1),
+        content: Text(
+          failed == 0
+              ? l10n.chatListAllMarkedAsRead
+              : l10n.chatListMarkAllReadFailed(failed),
+        ),
+        duration: Duration(seconds: failed == 0 ? 1 : 4),
       ),
     );
   }
@@ -939,6 +961,7 @@ class BCChatListController extends BCChatListState
         BCChatFilter.values.asNameMap()[_app.roomListFilter] ??
         BCChatFilter.all;
     _dropSpacesFilterWhenNoSpaces();
+    _dropInvitesFilterWhenNoInvites(coldStart: true);
     _searchCtrl.addListener(() {
       _searchDebounce?.cancel();
       _searchDebounce = Timer(const Duration(milliseconds: 250), () {
@@ -1030,6 +1053,37 @@ class BCChatListController extends BCChatListState
       _filter = BCChatFilter.all;
     }
   }
+
+  // START_CHAT_LIST_DROP_INVITES_FILTER
+  // purpose: Leave the "Invites" filter for "All" once no invite is pending,
+  //   so a room the user just joined is not hidden behind an empty view.
+  // input: coldStart -- true when the restored filter may be checked (initState
+  //   and backend data updates); false for plain widget updates.
+  // output: none; may set [_filter] to all and persist it via AppState.
+  // sideEffects: calls AppState.setRoomListFilter('all') when it switches;
+  //   updates [_lastInviteCount] and [_invitesRestoreChecked].
+  // REQ-FIND-017: unlike the spaces fallback the pref IS rewritten: an Invites
+  // filter with nothing to invite is not a choice worth keeping. Triggers are
+  // only a >0 to 0 invite-count transition and the one-time check of the
+  // restored filter once rooms are loaded; a user who taps the Invites chip
+  // while the count is already 0 keeps their empty view, and a new invite never
+  // flips the list back to Invites.
+  void _dropInvitesFilterWhenNoInvites({required bool coldStart}) {
+    final now = _inviteCount;
+    final prev = _lastInviteCount;
+    _lastInviteCount = now;
+    var drop = false;
+    if (coldStart && !_invitesRestoreChecked && rooms.isNotEmpty) {
+      _invitesRestoreChecked = true;
+      drop = true;
+    }
+    if (prev != null && prev > 0) drop = true;
+    if (drop && _filter == BCChatFilter.invites && now == 0) {
+      _filter = BCChatFilter.all;
+      unawaited(_app.setRoomListFilter(BCChatFilter.all.name));
+    }
+  }
+  // END_CHAT_LIST_DROP_INVITES_FILTER
 
   void _onAppState() {
     // REQ-ROOM-010: a "Spaces" button elsewhere (e.g. BCChatView's app bar)
@@ -1144,6 +1198,16 @@ class BCChatListController extends BCChatListState
   }
 
   @override
+  void didUpdateWidget(BCChatList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The injected room list (DI seam) changed: the same invite transition
+    // rule as for a backend data update applies (REQ-FIND-017).
+    if (widget.rooms != oldWidget.rooms) {
+      _dropInvitesFilterWhenNoInvites(coldStart: false);
+    }
+  }
+
+  @override
   void dispose() {
     _backend.removeListener(_onData);
     _syncOkSub?.cancel();
@@ -1164,6 +1228,7 @@ class BCChatListController extends BCChatListState
     // initState ran against whatever was loaded then, so the vacuous-filter
     // check has to re-run here too — see _dropSpacesFilterWhenNoSpaces.
     _dropSpacesFilterWhenNoSpaces();
+    _dropInvitesFilterWhenNoInvites(coldStart: true);
     setState(() {
       _initialLoading = false;
       _syncError = null;
@@ -1934,8 +1999,13 @@ class BCChatListController extends BCChatListState
   /// run with a collapsible "Favourites" header — collapsing it hides just
   /// those rooms while the rest of the list keeps rendering normally below.
   List<Widget> _chatListItems() {
-    // On-device agent contact (not a Matrix room); empty without a key.
-    final items = <Widget>[const AgentListEntry()];
+    // On-device agent contact (not a Matrix room); without a key it shows a prompt to add one.
+    // Only in the plain list: any search text or a filter other than "all" hides it, so it
+    // neither pushes the matching rooms down nor takes clicks meant for them.
+    final items = <Widget>[
+      if (_filter == BCChatFilter.all && _searchQuery.isEmpty)
+        const AgentListEntry(),
+    ];
     // Over every known room, not the filtered ones, so a tag does not come
     // and go as the search text or the filter changes.
     final disambiguators = roomDisambiguators(rooms);

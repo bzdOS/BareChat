@@ -260,4 +260,12 @@
     <verify>Two accounts in the same room member's chats: send from the first, then from the second within a minute, and check on the server that the second account made its own /keys/query for the member. Unit level: a query stamp for a member on one account's state does not mark that member fresh on another's.</verify>
     <issues>BareChat</issues>
   </key_query_throttle_is_per_account_req>
+  <encrypted_send_retries_one_time_key_claim_before_withholding_req ID="REQ-E2EE-030" ISSUES="0" OPEN="0">
+    <actor>User sending an encrypted message while a contact's one-time key claim was lost or came back empty</actor>
+    <action>Sends the message; the first /keys/claim for the contact's device gets no one-time key (for example the server handed it out and the answer timed out)</action>
+    <goal>Before the room key is shared, the send claims again after 2 s and after 4 s (three claims at most, the back-off for exactly those devices lifted); a device that then yields a session gets the room key before the event goes out, and only a device that still has none is given m.room_key.withheld m.no_olm and the event is sent, so the message is not left unreadable for a device that could be reached and a keyless device never freezes the room</goal>
+    <user_summary>A message sent just after a slow server lost a contact's key exchange is retried briefly instead of arriving unreadable for them.</user_summary>
+    <verify>native/barechat_core/src/tests_room_key_claim_timeout.rs against a mock homeserver: claim 1 times out, 2 empty, 3 answers the key gives a key to-device before the event PUT; every claim empty gives exactly three claims, a withheld to-device and the event within 15 s. Vendored change: Room::preshare_room_key and OlmMachine::take_last_claim_missing_devices (native/vendor/*/VENDOR-PATCH.md).</verify>
+    <issues>BareChat</issues>
+  </encrypted_send_retries_one_time_key_claim_before_withholding_req>
 </e2ee_crypto_area>

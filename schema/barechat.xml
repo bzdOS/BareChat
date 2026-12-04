@@ -49,7 +49,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <screen id="app-settings">
     <widget id="agent-settings-tile" kind="button" semantics-id="app-settings.agent-settings-tile" key="agent_settings_tile"/>
-    <widget id="agent-hub-tile" kind="button" semantics-id="app-settings.agent-hub-tile" key="agent_hub_tile"/>
     <widget id="agent-mcp-tile" kind="button" semantics-id="app-settings.agent-mcp-tile" key="agent_mcp_tile"/>
     <widget id="back" kind="button" semantics-id="app-settings.back" l10n-key="back"/>
     <widget id="clear-recent-emoji" kind="button" semantics-id="app-settings.clear-recent-emoji" l10n-key="clearRecentEmoji"/>
@@ -309,20 +308,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="rail-collapse-button" kind="button" semantics-id="spaces-sidebar.rail-collapse-button" key="spaces-rail-collapse-button"/>
   </screen>
 
-  <screen id="agent-hub">
-    <widget id="hub-unavailable" kind="text" semantics-id="agent-hub.hub-unavailable" key="hub_unavailable"/>
-    <widget id="hub-node" kind="text" semantics-id="agent-hub.hub-node" key="hub_node"/>
-    <widget id="hub-not-found" kind="text" semantics-id="agent-hub.hub-not-found" key="hub_not_found"/>
-    <widget id="hub-create" kind="button" semantics-id="agent-hub.hub-create" key="hub_create"/>
-    <widget id="hub-sync" kind="button" semantics-id="agent-hub.hub-sync" key="hub_sync"/>
-    <widget id="hub-settings" kind="button" semantics-id="agent-hub.hub-settings" key="hub_settings"/>
-    <widget id="hub-folder" kind="text" semantics-id="agent-hub.hub-folder" key="hub_folder"/>
-    <widget id="hub-error" kind="text" semantics-id="agent-hub.hub-error" key="hub_error"/>
-    <widget id="hub-sync-msg" kind="text" semantics-id="agent-hub.hub-sync-msg" key="hub_sync_msg"/>
-    <widget id="hub-field" kind="text-field" semantics-id="agent-hub.hub-field" key="hub_field_" param="index" param-type="int"/>
-    <widget id="hub-task" kind="list" semantics-id="agent-hub.hub-task" key="hub_task_" param="taskId"/>
-  </screen>
-
   <screen id="agent-chat">
     <widget id="agent-tool-row" kind="list" semantics-id="agent-chat.agent-tool-row" key="agent_tool_row"/>
     <widget id="agent-confirm-card" kind="list" semantics-id="agent-chat.agent-confirm-card" key="agent_confirm_card"/>
@@ -333,6 +318,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-clear" kind="button" semantics-id="agent-chat.agent-clear" key="agent_clear"/>
     <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp"/>
     <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text"/>
+    <widget id="agent-model-chip" kind="button" semantics-id="agent-chat.agent-model-chip" key="agent_model_chip"/>
+    <widget id="agent-model-option" kind="list" semantics-id="agent-chat.agent-model-option" key="agent_model_option_" param="model"/>
+    <widget id="agent-model-manual" kind="text-field" semantics-id="agent-chat.agent-model-manual" key="agent_model_manual"/>
+    <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use"/>
+    <widget id="agent-effort-select" kind="button" semantics-id="agent-chat.agent-effort-select" key="agent_effort_select"/>
   </screen>
 
   <screen id="agent-mcp">
@@ -351,13 +341,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <screen id="agent-list-entry">
     <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry"/>
+    <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup"/>
   </screen>
 
   <screen id="agent-settings">
-    <widget id="agent-key-input" kind="text-field" semantics-id="agent-settings.agent-key-input" key="agent_key_input"/>
-    <widget id="agent-key-save" kind="button" semantics-id="agent-settings.agent-key-save" key="agent_key_save"/>
-    <widget id="agent-key-masked" kind="text" semantics-id="agent-settings.agent-key-masked" key="agent_key_masked"/>
-    <widget id="agent-key-remove" kind="button" semantics-id="agent-settings.agent-key-remove" key="agent_key_remove"/>
+    <widget id="agent-key-input" kind="text-field" semantics-id="agent-settings.agent-key-input" key="agent_key_input_" param="providerId"/>
+    <widget id="agent-key-save" kind="button" semantics-id="agent-settings.agent-key-save" key="agent_key_save_" param="providerId"/>
+    <widget id="agent-key-masked" kind="text" semantics-id="agent-settings.agent-key-masked" key="agent_key_masked_" param="providerId"/>
+    <widget id="agent-key-remove" kind="button" semantics-id="agent-settings.agent-key-remove" key="agent_key_remove_" param="providerId"/>
+    <widget id="agent-provider-row" kind="list" semantics-id="agent-settings.agent-provider-row" key="agent_provider_row_" param="providerId"/>
+    <widget id="agent-provider-active" kind="text" semantics-id="agent-settings.agent-provider-active" key="agent_provider_active_" param="providerId"/>
+    <widget id="agent-provider-select" kind="button" semantics-id="agent-settings.agent-provider-select" key="agent_provider_select"/>
+    <widget id="agent-custom-base" kind="text-field" semantics-id="agent-settings.agent-custom-base" key="agent_custom_base"/>
+    <widget id="agent-model-field" kind="text-field" semantics-id="agent-settings.agent-model-field" key="agent_model_field"/>
+    <widget id="agent-model-load" kind="button" semantics-id="agent-settings.agent-model-load" key="agent_model_load"/>
+    <widget id="agent-effort-select" kind="button" semantics-id="agent-settings.agent-effort-select" key="agent_effort_select"/>
   </screen>
 
   <screen id="story-composer">

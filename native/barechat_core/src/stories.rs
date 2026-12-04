@@ -275,11 +275,13 @@ pub(crate) async fn fetch_story_items(client: &Client, room: &Room) -> Result<Ve
 /// Idempotent room bootstrap: returns this account's own story room,
 /// creating (and encrypting) one on first use.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient) -> i32 {
+pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient, op: *const c_char) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "ensure_story_room", async move {
+    spawn_async_job(bc, &op, async move {
         let room = ensure_story_room_impl(&client).await?;
         Ok(serde_json::json!({"room_id": room.room_id().to_string()}).to_string())
     })
@@ -303,8 +305,11 @@ pub extern "C" fn barechat_post_story(
     overlay_text: *const c_char,
     overlay_dx: f64,
     overlay_dy: f64,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
@@ -315,7 +320,7 @@ pub extern "C" fn barechat_post_story(
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     let account = bc.account.clone();
-    spawn_async_job(bc, "post_story", async move {
+    spawn_async_job(bc, &op, async move {
         let upload_json = upload_bytes_for_room(&client, &room, data_vec, mime_str.clone(), fname).await?;
         let upload_val: serde_json::Value = serde_json::from_str(&upload_json).map_err(|e| e.to_string())?;
 
@@ -360,12 +365,14 @@ pub extern "C" fn barechat_post_story(
 /// Invites [user_id] to view this account's story, creating the story room
 /// first if this is the very first invite ever sent.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user_id: *const c_char, op: *const c_char) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let uid_str = ffi_core::cstr_arg!(bc, user_id).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "invite_story_viewer", async move {
+    spawn_async_job(bc, &op, async move {
         let uid = UserId::parse(&uid_str).map_err(|_| "invalid user id".to_string())?;
         let room = ensure_story_room_impl(&client).await?;
         room.invite_user_by_id(&uid).await.map_err(|e| e.to_string())?;
@@ -377,12 +384,14 @@ pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user
 /// account has never posted a story (no room to remove anyone from) —
 /// unlike invite, there is nothing sensible to auto-create here.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user_id: *const c_char, op: *const c_char) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let uid_str = ffi_core::cstr_arg!(bc, user_id).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "remove_story_viewer", async move {
+    spawn_async_job(bc, &op, async move {
         let uid = UserId::parse(&uid_str).map_err(|_| "invalid user id".to_string())?;
         let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
         let room = find_own_story_room(&client, &own_id).await.ok_or_else(|| "no story room".to_string())?;
@@ -397,11 +406,13 @@ pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user
 /// a normal state for REQ-MISC-018's settings screen to render, not a
 /// failure.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient) -> i32 {
+pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient, op: *const c_char) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "list_story_viewers", async move {
+    spawn_async_job(bc, &op, async move {
         let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
         let Some(room) = find_own_story_room(&client, &own_id).await else {
             return Ok(serde_json::json!({"viewers": []}).to_string());
@@ -425,11 +436,13 @@ pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient) -> i3
 /// `has_unseen` compares the room's latest story item against whatever
 /// barechat_mark_story_seen last recorded for it.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32 {
+pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient, op: *const c_char) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "story_feed", async move {
+    spawn_async_job(bc, &op, async move {
         let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
         let mut candidates = client.joined_rooms();
         candidates.extend(client.invited_rooms());
@@ -488,12 +501,14 @@ pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32 {
 
 /// This story room's items from the last 24h — see fetch_story_items.
 #[unsafe(no_mangle)]
-pub extern "C" fn barechat_get_story_items(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
+pub extern "C" fn barechat_get_story_items(handle: *mut BareChatClient, room_id: *const c_char, op: *const c_char) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
-    spawn_async_job(bc, "get_story_items", async move {
+    spawn_async_job(bc, &op, async move {
         let items = fetch_story_items(&client, &room).await?;
         Ok(serde_json::json!({"items": items}).to_string())
     })

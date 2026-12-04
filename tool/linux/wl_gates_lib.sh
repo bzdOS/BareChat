@@ -74,10 +74,21 @@ g_app_composer_len() {
   } END { if (v != "") print v }' "$1"
 }
 
+# purpose: How many hardware key events REACHED the app's Dart side since a moment (the INPUTTRACE
+#   "key" lines, see lib/barechat/devtools/input_trace.dart). input: $1 app log, $2 epoch ms the
+#   typing began. output: the count; 0 when the log is unreadable or no key line followed. This is
+#   the delivery probe: keys counted here entered the app process, keys not counted here never did,
+#   whatever wtype's exit code said.
+g_app_keys_since() {
+  [ -r "${1:-}" ] || { echo 0; return; }
+  awk -v since="${2:-0}" '$1 == "INPUTTRACE" && $3 == "key" && $2 + 0 >= since + 0 { n++ }
+    END { print n + 0 }' "$1"
+}
+
 # purpose: The class of a typed line judged by the client's own composer length; the frame is only
 #   evidence. input: $1 app length (empty: no edit since typing began; "notrace": the log has no
 #   input trace), $2 the class the frame gave (g_typed_class). output: ok (12) | truncated (1..11) |
-#   extra (>12) | lost (empty); with notrace the frame class unchanged.
+#   extra (>12) | lost (empty or 0); with notrace the frame class unchanged.
 g_app_line_class() {
   case "${1:-}" in
     notrace) echo "${2:-unread}"; return ;;

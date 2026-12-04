@@ -262,10 +262,13 @@ async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<Strin
 pub extern "C" fn barechat_discover_homeserver(
     handle: *mut BareChatClient,
     input: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let hs = ffi_core::cstr_arg!(bc, input).to_owned();
-    spawn_async_job(bc, "discover_homeserver", async move {
+    spawn_async_job(bc, &op, async move {
         resolve_homeserver(&hs)
             .await
             .map(|hs| serde_json::json!({"homeserver": hs}).to_string())
@@ -367,11 +370,14 @@ pub extern "C" fn barechat_request_password_reset(
     handle: *mut BareChatClient,
     homeserver: *const c_char,
     email: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let email = ffi_core::cstr_arg!(bc, email).to_owned();
-    spawn_async_job(bc, "request_password_reset", async move {
+    spawn_async_job(bc, &op, async move {
         let client = make_client(&hs, None, None).await?;
         let secret = gen_client_secret();
         let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
@@ -399,12 +405,15 @@ pub extern "C" fn barechat_resend_password_reset(
     email: *const c_char,
     client_secret: *const c_char,
     send_attempt: i32,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let email = ffi_core::cstr_arg!(bc, email).to_owned();
     let secret = ffi_core::cstr_arg!(bc, client_secret).to_owned();
-    spawn_async_job(bc, "request_password_reset", async move {
+    spawn_async_job(bc, &op, async move {
         let client = make_client(&hs, None, None).await?;
         let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
         let req = request_password_change_token_via_email::v3::Request::new(
@@ -488,11 +497,14 @@ pub extern "C" fn barechat_request_registration_token_email(
     homeserver: *const c_char,
     email: *const c_char,
     send_attempt: i32,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let email = ffi_core::cstr_arg!(bc, email).to_owned();
-    spawn_async_job(bc, "reg_token_email", async move {
+    spawn_async_job(bc, &op, async move {
         let client = make_client(&hs, None, None).await?;
         let secret = gen_client_secret();
         let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
@@ -536,12 +548,15 @@ pub extern "C" fn barechat_request_registration_token_msisdn(
     country: *const c_char,
     phone_number: *const c_char,
     send_attempt: i32,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let hs = ffi_core::cstr_arg!(bc, homeserver).to_owned();
     let country = ffi_core::cstr_arg!(bc, country).to_owned();
     let phone = ffi_core::cstr_arg!(bc, phone_number).to_owned();
-    spawn_async_job(bc, "reg_token_msisdn", async move {
+    spawn_async_job(bc, &op, async move {
         let client = make_client(&hs, None, None).await?;
         let secret = gen_client_secret();
         let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;

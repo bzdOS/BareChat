@@ -202,8 +202,8 @@ typedef _AbortPendingSendDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Ut
 typedef _SendMediaStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMediaStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _SearchUserDirectoryC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32);
-typedef _SearchUserDirectoryDart = int Function(Pointer<Void>, Pointer<Utf8>, int);
+typedef _SearchUserDirectoryC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _SearchUserDirectoryDart = int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Utf8>);
 
 typedef _GetMessagesStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
 typedef _GetMessagesStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
@@ -223,11 +223,11 @@ typedef _JoinRoomDart = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _JoinRoomViaC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _JoinRoomViaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _CreateRoomC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32);
-typedef _CreateRoomDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int);
+typedef _CreateRoomC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _CreateRoomDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int, Pointer<Utf8>);
 
-typedef _CreateSpaceC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _CreateSpaceDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _CreateSpaceC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _CreateSpaceDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _AddSpaceChildC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
 typedef _AddSpaceChildDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
@@ -238,14 +238,14 @@ typedef _RemoveSpaceChildDart = int Function(Pointer<Void>, Pointer<Utf8>, Point
 typedef _GetSpaceChildrenC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetSpaceChildrenDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _UploadMediaC = Int32 Function(Pointer<Void>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>);
-typedef _UploadMediaDart = int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UploadMediaC = Int32 Function(Pointer<Void>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UploadMediaDart = int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _UploadMediaForRoomC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>);
-typedef _UploadMediaForRoomDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UploadMediaForRoomC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _UploadMediaForRoomDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _PrepareStickerMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _PrepareStickerMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _PrepareStickerMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _PrepareStickerMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _DecryptMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _DecryptMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -274,8 +274,8 @@ typedef _EnsureHistoryBackupDart = Pointer<Utf8> Function(Pointer<Void>);
 typedef _ResetHistoryBackupC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _ResetHistoryBackupDart = Pointer<Utf8> Function(Pointer<Void>);
 
-typedef _RecoverBackupC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _RecoverBackupDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _RecoverBackupC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RecoverBackupDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _BootstrapCrossSigningWithPasswordC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _BootstrapCrossSigningWithPasswordDart = int Function(Pointer<Void>, Pointer<Utf8>);
@@ -400,14 +400,14 @@ typedef _LoginWithTokenDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer
 typedef _LoginWithAccessTokenC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _LoginWithAccessTokenDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _DiscoverHomeserverC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _DiscoverHomeserverDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _DiscoverHomeserverC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _DiscoverHomeserverDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _RequestPasswordResetC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _RequestPasswordResetDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RequestPasswordResetC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RequestPasswordResetDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _ResendPasswordResetC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32);
-typedef _ResendPasswordResetDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int);
+typedef _ResendPasswordResetC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _ResendPasswordResetDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
 
 typedef _ConfirmPasswordResetC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _ConfirmPasswordResetDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -415,11 +415,11 @@ typedef _ConfirmPasswordResetDart = int Function(Pointer<Void>, Pointer<Utf8>, P
 typedef _RegisterWithAuthC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _RegisterWithAuthDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _RequestRegistrationTokenEmailC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32);
-typedef _RequestRegistrationTokenEmailDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
+typedef _RequestRegistrationTokenEmailC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _RequestRegistrationTokenEmailDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
 
-typedef _RequestRegistrationTokenMsisdnC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32);
-typedef _RequestRegistrationTokenMsisdnDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int);
+typedef _RequestRegistrationTokenMsisdnC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>);
+typedef _RequestRegistrationTokenMsisdnDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>);
 
 typedef _SubmitVerificationTokenC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SubmitVerificationTokenDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -493,26 +493,26 @@ typedef _EraseMediaDart = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _EraseRoomMediaC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _EraseRoomMediaDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _EnsureStoryRoomC = Int32 Function(Pointer<Void>);
-typedef _EnsureStoryRoomDart = int Function(Pointer<Void>);
+typedef _EnsureStoryRoomC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _EnsureStoryRoomDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _PostStoryC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Double, Double);
-typedef _PostStoryDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, double, double);
+typedef _PostStoryC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Double, Double, Pointer<Utf8>);
+typedef _PostStoryDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, double, double, Pointer<Utf8>);
 
-typedef _InviteStoryViewerC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _InviteStoryViewerDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _InviteStoryViewerC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _InviteStoryViewerDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _RemoveStoryViewerC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _RemoveStoryViewerDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _RemoveStoryViewerC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _RemoveStoryViewerDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _ListStoryViewersC = Int32 Function(Pointer<Void>);
-typedef _ListStoryViewersDart = int Function(Pointer<Void>);
+typedef _ListStoryViewersC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _ListStoryViewersDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _StoryFeedC = Int32 Function(Pointer<Void>);
-typedef _StoryFeedDart = int Function(Pointer<Void>);
+typedef _StoryFeedC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _StoryFeedDart = int Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _GetStoryItemsC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
-typedef _GetStoryItemsDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetStoryItemsC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _GetStoryItemsDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _MarkStorySeenC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _MarkStorySeenDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -750,7 +750,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_AbortPendingSendC, _AbortPendingSendDart>('barechat_abort_pending_send');
     _sendMediaStart = PerfTrace.w13('send_media_start', _native<_SendMediaStartDart>('barechat_send_media_start', () => _lib!.lookupFunction<_SendMediaStartC, _SendMediaStartDart>('barechat_send_media_start')));
-    _searchUserDirectory = PerfTrace.w3('search_user_directory', _native<_SearchUserDirectoryDart>('barechat_search_user_directory', () => _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory')));
+    _searchUserDirectory = PerfTrace.w4('search_user_directory', _native<_SearchUserDirectoryDart>('barechat_search_user_directory', () => _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory')));
     _getMessagesStart = PerfTrace.w5('get_messages_start', _native<_GetMessagesStartDart>('barechat_get_messages_start', () => _lib!.lookupFunction<_GetMessagesStartC, _GetMessagesStartDart>('barechat_get_messages_start')));
     _getCachedMessages = PerfTrace.w4('get_cached_messages', _native<_GetCachedMessagesDart>('barechat_get_cached_messages', () => _lib!.lookupFunction<_GetCachedMessagesC, _GetCachedMessagesDart>('barechat_get_cached_messages')));
     _clearMessageCache = PerfTrace.w2('clear_message_cache', _native<_ClearMessageCacheDart>('barechat_clear_message_cache', () => _lib!.lookupFunction<_ClearMessageCacheC, _ClearMessageCacheDart>('barechat_clear_message_cache')));
@@ -761,8 +761,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_JoinRoomViaC, _JoinRoomViaDart>('barechat_join_room_via');
-    _createRoom = PerfTrace.w6('create_room', _native<_CreateRoomDart>('barechat_create_room', () => _lib!.lookupFunction<_CreateRoomC, _CreateRoomDart>('barechat_create_room')));
-    _createSpace = PerfTrace.w4('create_space', _native<_CreateSpaceDart>('barechat_create_space', () => _lib!.lookupFunction<_CreateSpaceC, _CreateSpaceDart>('barechat_create_space')));
+    _createRoom = PerfTrace.w7('create_room', _native<_CreateRoomDart>('barechat_create_room', () => _lib!.lookupFunction<_CreateRoomC, _CreateRoomDart>('barechat_create_room')));
+    _createSpace = PerfTrace.w5('create_space', _native<_CreateSpaceDart>('barechat_create_space', () => _lib!.lookupFunction<_CreateSpaceC, _CreateSpaceDart>('barechat_create_space')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_AddSpaceChildC, _AddSpaceChildDart>('barechat_add_space_child');
@@ -772,9 +772,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_GetSpaceChildrenC, _GetSpaceChildrenDart>('barechat_get_space_children');
-    _uploadMedia = PerfTrace.w5('upload_media', _native<_UploadMediaDart>('barechat_upload_media', () => _lib!.lookupFunction<_UploadMediaC, _UploadMediaDart>('barechat_upload_media')));
-    _uploadMediaForRoom = PerfTrace.w6('upload_media_for_room', _native<_UploadMediaForRoomDart>('barechat_upload_media_for_room', () => _lib!.lookupFunction<_UploadMediaForRoomC, _UploadMediaForRoomDart>('barechat_upload_media_for_room')));
-    _prepareStickerMedia = PerfTrace.w3('prepare_sticker_media', _native<_PrepareStickerMediaDart>('barechat_prepare_sticker_media', () => _lib!.lookupFunction<_PrepareStickerMediaC, _PrepareStickerMediaDart>('barechat_prepare_sticker_media')));
+    _uploadMedia = PerfTrace.w6('upload_media', _native<_UploadMediaDart>('barechat_upload_media', () => _lib!.lookupFunction<_UploadMediaC, _UploadMediaDart>('barechat_upload_media')));
+    _uploadMediaForRoom = PerfTrace.w7('upload_media_for_room', _native<_UploadMediaForRoomDart>('barechat_upload_media_for_room', () => _lib!.lookupFunction<_UploadMediaForRoomC, _UploadMediaForRoomDart>('barechat_upload_media_for_room')));
+    _prepareStickerMedia = PerfTrace.w4('prepare_sticker_media', _native<_PrepareStickerMediaDart>('barechat_prepare_sticker_media', () => _lib!.lookupFunction<_PrepareStickerMediaC, _PrepareStickerMediaDart>('barechat_prepare_sticker_media')));
     _decryptMedia = PerfTrace.w3('decrypt_media', _native<_DecryptMediaDart>('barechat_decrypt_media', () => _lib!.lookupFunction<_DecryptMediaC, _DecryptMediaDart>('barechat_decrypt_media')));
     _pruneMediaCache = PerfTrace.w3('prune_media_cache', _native<_PruneMediaCacheDart>('barechat_prune_media_cache', () => _lib!.lookupFunction<_PruneMediaCacheC, _PruneMediaCacheDart>('barechat_prune_media_cache')));
     _sendEditStart = PerfTrace.w8('send_edit_start', _native<_SendEditStartDart>('barechat_send_edit_start', () => _lib!.lookupFunction<_SendEditStartC, _SendEditStartDart>('barechat_send_edit_start')));
@@ -790,7 +790,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_ResetHistoryBackupC, _ResetHistoryBackupDart>('barechat_reset_history_backup');
-    _recoverBackup = PerfTrace.w2('recover_backup', _native<_RecoverBackupDart>('barechat_recover_backup', () => _lib!.lookupFunction<_RecoverBackupC, _RecoverBackupDart>('barechat_recover_backup')));
+    _recoverBackup = PerfTrace.w3('recover_backup', _native<_RecoverBackupDart>('barechat_recover_backup', () => _lib!.lookupFunction<_RecoverBackupC, _RecoverBackupDart>('barechat_recover_backup')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_BootstrapCrossSigningWithPasswordC, _BootstrapCrossSigningWithPasswordDart>('barechat_bootstrap_cross_signing_with_password');
@@ -886,15 +886,15 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _lib!.lookupFunction<_GetSsoUrlC, _GetSsoUrlDart>('barechat_get_sso_url');
     _loginWithToken = PerfTrace.w3('login_with_token', _native<_LoginWithTokenDart>('barechat_login_with_token', () => _lib!.lookupFunction<_LoginWithTokenC, _LoginWithTokenDart>('barechat_login_with_token')));
     _loginWithAccessToken = PerfTrace.w5('login_with_access_token', _native<_LoginWithAccessTokenDart>('barechat_login_with_access_token', () => _lib!.lookupFunction<_LoginWithAccessTokenC, _LoginWithAccessTokenDart>('barechat_login_with_access_token')));
-    _discoverHomeserver = PerfTrace.w2('discover_homeserver', _native<_DiscoverHomeserverDart>('barechat_discover_homeserver', () => _lib!.lookupFunction<_DiscoverHomeserverC, _DiscoverHomeserverDart>('barechat_discover_homeserver')));
-    _requestPasswordReset = PerfTrace.w3('request_password_reset', _native<_RequestPasswordResetDart>('barechat_request_password_reset', () => _lib!.lookupFunction<_RequestPasswordResetC, _RequestPasswordResetDart>('barechat_request_password_reset')));
-    _resendPasswordReset = PerfTrace.w5('resend_password_reset', _native<_ResendPasswordResetDart>('barechat_resend_password_reset', () => _lib!.lookupFunction<_ResendPasswordResetC, _ResendPasswordResetDart>('barechat_resend_password_reset')));
+    _discoverHomeserver = PerfTrace.w3('discover_homeserver', _native<_DiscoverHomeserverDart>('barechat_discover_homeserver', () => _lib!.lookupFunction<_DiscoverHomeserverC, _DiscoverHomeserverDart>('barechat_discover_homeserver')));
+    _requestPasswordReset = PerfTrace.w4('request_password_reset', _native<_RequestPasswordResetDart>('barechat_request_password_reset', () => _lib!.lookupFunction<_RequestPasswordResetC, _RequestPasswordResetDart>('barechat_request_password_reset')));
+    _resendPasswordReset = PerfTrace.w6('resend_password_reset', _native<_ResendPasswordResetDart>('barechat_resend_password_reset', () => _lib!.lookupFunction<_ResendPasswordResetC, _ResendPasswordResetDart>('barechat_resend_password_reset')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_ConfirmPasswordResetC, _ConfirmPasswordResetDart>('barechat_confirm_password_reset');
     _registerWithAuth = PerfTrace.w5('register_with_auth', _native<_RegisterWithAuthDart>('barechat_register_with_auth', () => _lib!.lookupFunction<_RegisterWithAuthC, _RegisterWithAuthDart>('barechat_register_with_auth')));
-    _requestRegistrationTokenEmail = PerfTrace.w4('request_registration_token_email', _native<_RequestRegistrationTokenEmailDart>('barechat_request_registration_token_email', () => _lib!.lookupFunction<_RequestRegistrationTokenEmailC, _RequestRegistrationTokenEmailDart>('barechat_request_registration_token_email')));
-    _requestRegistrationTokenMsisdn = PerfTrace.w5('request_registration_token_msisdn', _native<_RequestRegistrationTokenMsisdnDart>('barechat_request_registration_token_msisdn', () => _lib!.lookupFunction<_RequestRegistrationTokenMsisdnC, _RequestRegistrationTokenMsisdnDart>('barechat_request_registration_token_msisdn')));
+    _requestRegistrationTokenEmail = PerfTrace.w5('request_registration_token_email', _native<_RequestRegistrationTokenEmailDart>('barechat_request_registration_token_email', () => _lib!.lookupFunction<_RequestRegistrationTokenEmailC, _RequestRegistrationTokenEmailDart>('barechat_request_registration_token_email')));
+    _requestRegistrationTokenMsisdn = PerfTrace.w6('request_registration_token_msisdn', _native<_RequestRegistrationTokenMsisdnDart>('barechat_request_registration_token_msisdn', () => _lib!.lookupFunction<_RequestRegistrationTokenMsisdnC, _RequestRegistrationTokenMsisdnDart>('barechat_request_registration_token_msisdn')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_SubmitVerificationTokenC, _SubmitVerificationTokenDart>('barechat_submit_verification_token');
@@ -943,13 +943,13 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _deleteMediaArchive = PerfTrace.w1('delete_media_archive', _native<_DeleteMediaArchiveDart>('barechat_delete_media_archive', () => _lib!.lookupFunction<_DeleteMediaArchiveC, _DeleteMediaArchiveDart>('barechat_delete_media_archive')));
     _eraseMedia = PerfTrace.w2('erase_media', _native<_EraseMediaDart>('barechat_erase_media', () => _lib!.lookupFunction<_EraseMediaC, _EraseMediaDart>('barechat_erase_media')));
     _eraseRoomMedia = PerfTrace.w2('erase_room_media', _native<_EraseRoomMediaDart>('barechat_erase_room_media', () => _lib!.lookupFunction<_EraseRoomMediaC, _EraseRoomMediaDart>('barechat_erase_room_media')));
-    _ensureStoryRoom = PerfTrace.w1('ensure_story_room', _native<_EnsureStoryRoomDart>('barechat_ensure_story_room', () => _lib!.lookupFunction<_EnsureStoryRoomC, _EnsureStoryRoomDart>('barechat_ensure_story_room')));
-    _postStory = PerfTrace.w10('post_story', _native<_PostStoryDart>('barechat_post_story', () => _lib!.lookupFunction<_PostStoryC, _PostStoryDart>('barechat_post_story')));
-    _inviteStoryViewer = PerfTrace.w2('invite_story_viewer', _native<_InviteStoryViewerDart>('barechat_invite_story_viewer', () => _lib!.lookupFunction<_InviteStoryViewerC, _InviteStoryViewerDart>('barechat_invite_story_viewer')));
-    _removeStoryViewer = PerfTrace.w2('remove_story_viewer', _native<_RemoveStoryViewerDart>('barechat_remove_story_viewer', () => _lib!.lookupFunction<_RemoveStoryViewerC, _RemoveStoryViewerDart>('barechat_remove_story_viewer')));
-    _listStoryViewers = PerfTrace.w1('list_story_viewers', _native<_ListStoryViewersDart>('barechat_list_story_viewers', () => _lib!.lookupFunction<_ListStoryViewersC, _ListStoryViewersDart>('barechat_list_story_viewers')));
-    _storyFeed = PerfTrace.w1('story_feed', _native<_StoryFeedDart>('barechat_story_feed', () => _lib!.lookupFunction<_StoryFeedC, _StoryFeedDart>('barechat_story_feed')));
-    _getStoryItems = PerfTrace.w2('get_story_items', _native<_GetStoryItemsDart>('barechat_get_story_items', () => _lib!.lookupFunction<_GetStoryItemsC, _GetStoryItemsDart>('barechat_get_story_items')));
+    _ensureStoryRoom = PerfTrace.w2('ensure_story_room', _native<_EnsureStoryRoomDart>('barechat_ensure_story_room', () => _lib!.lookupFunction<_EnsureStoryRoomC, _EnsureStoryRoomDart>('barechat_ensure_story_room')));
+    _postStory = PerfTrace.w11('post_story', _native<_PostStoryDart>('barechat_post_story', () => _lib!.lookupFunction<_PostStoryC, _PostStoryDart>('barechat_post_story')));
+    _inviteStoryViewer = PerfTrace.w3('invite_story_viewer', _native<_InviteStoryViewerDart>('barechat_invite_story_viewer', () => _lib!.lookupFunction<_InviteStoryViewerC, _InviteStoryViewerDart>('barechat_invite_story_viewer')));
+    _removeStoryViewer = PerfTrace.w3('remove_story_viewer', _native<_RemoveStoryViewerDart>('barechat_remove_story_viewer', () => _lib!.lookupFunction<_RemoveStoryViewerC, _RemoveStoryViewerDart>('barechat_remove_story_viewer')));
+    _listStoryViewers = PerfTrace.w2('list_story_viewers', _native<_ListStoryViewersDart>('barechat_list_story_viewers', () => _lib!.lookupFunction<_ListStoryViewersC, _ListStoryViewersDart>('barechat_list_story_viewers')));
+    _storyFeed = PerfTrace.w2('story_feed', _native<_StoryFeedDart>('barechat_story_feed', () => _lib!.lookupFunction<_StoryFeedC, _StoryFeedDart>('barechat_story_feed')));
+    _getStoryItems = PerfTrace.w3('get_story_items', _native<_GetStoryItemsDart>('barechat_get_story_items', () => _lib!.lookupFunction<_GetStoryItemsC, _GetStoryItemsDart>('barechat_get_story_items')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_MarkStorySeenC, _MarkStorySeenDart>('barechat_mark_story_seen');
@@ -1645,38 +1645,43 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
   @override Future<String> discoverHomeserver(String input) async {
     _check(); final i = _toUtf8(input);
+    // REQ-ROOM-046: own job slot per call, so overlapping calls never share one.
+    final jobOp = _jobSlotId('discover_homeserver'); final jo = _toUtf8(jobOp);
     try {
-      final start = _discoverHomeserver(_handle, i);
+      final start = _discoverHomeserver(_handle, i, jo);
       if (start != 0) throw Exception(_lastFfiError('Discover homeserver'));
-    } finally { malloc.free(i); }
-    final data = await _awaitJob('discover_homeserver', action: 'Discover homeserver');
+    } finally { malloc.free(i); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'Discover homeserver');
     return data['homeserver']?.toString() ?? '';
   }
   @override Future<Map<String, String>> requestPasswordReset(String homeserver, String email) async {
     _check(); final h = _toUtf8(homeserver); final e = _toUtf8(email);
+    final jobOp = _jobSlotId('request_password_reset'); final jo = _toUtf8(jobOp);
     try {
-      final start = _requestPasswordReset(_handle, h, e);
+      final start = _requestPasswordReset(_handle, h, e, jo);
       if (start != 0) throw Exception(_lastFfiError('Request password reset'));
-    } finally { malloc.free(h); malloc.free(e); }
-    final data = await _awaitJob('request_password_reset', action: 'Request password reset');
+    } finally { malloc.free(h); malloc.free(e); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'Request password reset');
     return {'sid': data['sid']?.toString() ?? '', 'client_secret': data['client_secret']?.toString() ?? ''};
   }
   @override Future<Map<String, String>> resendPasswordReset(String homeserver, String email, String clientSecret, int sendAttempt) async {
     _check(); final h = _toUtf8(homeserver); final e = _toUtf8(email); final c = _toUtf8(clientSecret);
+    final jobOp = _jobSlotId('resend_password_reset'); final jo = _toUtf8(jobOp);
     try {
-      final start = _resendPasswordReset(_handle, h, e, c, sendAttempt);
+      final start = _resendPasswordReset(_handle, h, e, c, sendAttempt, jo);
       if (start != 0) throw Exception(_lastFfiError('Resend password reset'));
-    } finally { malloc.free(h); malloc.free(e); malloc.free(c); }
-    final data = await _awaitJob('request_password_reset', action: 'Resend password reset');
+    } finally { malloc.free(h); malloc.free(e); malloc.free(c); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'Resend password reset');
     return {'sid': data['sid']?.toString() ?? '', 'client_secret': data['client_secret']?.toString() ?? ''};
   }
   @override Future<Map<String, String>> requestRegistrationTokenEmail(String homeserver, String email, int sendAttempt) async {
     _check(); final h = _toUtf8(homeserver); final e = _toUtf8(email);
+    final jobOp = _jobSlotId('reg_token_email'); final jo = _toUtf8(jobOp);
     try {
-      final start = _requestRegistrationTokenEmail(_handle, h, e, sendAttempt);
+      final start = _requestRegistrationTokenEmail(_handle, h, e, sendAttempt, jo);
       if (start != 0) throw Exception(_lastFfiError('Request registration code'));
-    } finally { malloc.free(h); malloc.free(e); }
-    final data = await _awaitJob('reg_token_email', action: 'Request registration code');
+    } finally { malloc.free(h); malloc.free(e); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'Request registration code');
     return {
       'sid': data['sid']?.toString() ?? '',
       'client_secret': data['client_secret']?.toString() ?? '',
@@ -1685,11 +1690,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
   @override Future<Map<String, String>> requestRegistrationTokenMsisdn(String homeserver, String country, String phoneNumber, int sendAttempt) async {
     _check(); final h = _toUtf8(homeserver); final c = _toUtf8(country); final p = _toUtf8(phoneNumber);
+    final jobOp = _jobSlotId('reg_token_msisdn'); final jo = _toUtf8(jobOp);
     try {
-      final start = _requestRegistrationTokenMsisdn(_handle, h, c, p, sendAttempt);
+      final start = _requestRegistrationTokenMsisdn(_handle, h, c, p, sendAttempt, jo);
       if (start != 0) throw Exception(_lastFfiError('Request registration code'));
-    } finally { malloc.free(h); malloc.free(c); malloc.free(p); }
-    final data = await _awaitJob('reg_token_msisdn', action: 'Request registration code');
+    } finally { malloc.free(h); malloc.free(c); malloc.free(p); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'Request registration code');
     return {
       'sid': data['sid']?.toString() ?? '',
       'client_secret': data['client_secret']?.toString() ?? '',
@@ -2302,13 +2308,19 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         'barechat_bootstrap_cross_signing_with_password', [password]);
     if (r[0] != '0') throw Exception(_isolateError('Bootstrap cross-signing', r[1]));
   }
-  @override Future<void> recoverBackup(String recoveryKey) async {
+  // REQ-ROOM-046: each recovery has its own core slot, so two recoveries are
+  // serialized here (the second waits, then runs with its own key).
+  final SingleSlotGate _recoverBackupGate = SingleSlotGate();
+  @override Future<void> recoverBackup(String recoveryKey) =>
+      _recoverBackupGate.run(() => _recoverBackupNow(recoveryKey));
+  Future<void> _recoverBackupNow(String recoveryKey) async {
     _check(); final k = _toUtf8(recoveryKey);
+    final jobOp = _jobSlotId('recover_backup'); final jo = _toUtf8(jobOp);
     try {
-      final start = _recoverBackup(_handle, k);
+      final start = _recoverBackup(_handle, k, jo);
       if (start != 0) throw Exception(_lastFfiError('RecoverBackup'));
-    } finally { malloc.free(k); }
-    await _awaitJob('recover_backup', action: 'RecoverBackup');
+    } finally { malloc.free(k); malloc.free(jo); }
+    await _awaitJob(jobOp, action: 'RecoverBackup');
   }
   @override Future<String?> getRoomNotificationMode(String roomId) async {
     _check();
@@ -2490,11 +2502,19 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   // ── Stories (REQ-CHAT-016 / REQ-MISC-018) — see matrix_backend.dart's doc
   // comments on each method for the contract; native/barechat_core/src/
   // lib.rs's "stories" section for the Rust side.
-  @override Future<String?> ensureStoryRoom() async {
+  // REQ-ROOM-046: find-or-create must run once; concurrent callers share it.
+  Future<String?>? _ensureStoryRoomInFlight;
+  @override Future<String?> ensureStoryRoom() =>
+      _ensureStoryRoomInFlight ??=
+          _ensureStoryRoomNow().whenComplete(() => _ensureStoryRoomInFlight = null);
+  Future<String?> _ensureStoryRoomNow() async {
     _check();
-    final start = _ensureStoryRoom(_handle);
-    if (start != 0) throw Exception(_lastFfiError('EnsureStoryRoom'));
-    final data = await _awaitJob('ensure_story_room', action: 'EnsureStoryRoom');
+    final jobOp = _jobSlotId('ensure_story_room'); final jo = _toUtf8(jobOp);
+    try {
+      final start = _ensureStoryRoom(_handle, jo);
+      if (start != 0) throw Exception(_lastFfiError('EnsureStoryRoom'));
+    } finally { malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'EnsureStoryRoom');
     return data['room_id']?.toString();
   }
 
@@ -2515,76 +2535,74 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     final smt = _toUtf8(storyMediaMsgtype);
     final ov = _toUtf8(overlayText);
     final ptr = _mallocBytes(data);
+    final jobOp = _jobSlotId('post_story'); final jo = _toUtf8(jobOp);
     try {
-      final start = _postStory(_handle, r, ptr, data.length, mime, fname, smt, ov, overlayDx, overlayDy);
+      final start = _postStory(_handle, r, ptr, data.length, mime, fname, smt, ov, overlayDx, overlayDy, jo);
       if (start != 0) throw Exception(_lastFfiError('PostStory'));
     } finally {
       malloc.free(r); malloc.free(ptr); malloc.free(mime);
       if (fname != nullptr) malloc.free(fname);
-      malloc.free(smt); malloc.free(ov);
+      malloc.free(smt); malloc.free(ov); malloc.free(jo);
     }
-    final result = await _awaitJob('post_story', action: 'PostStory');
+    final result = await _awaitJob(jobOp, action: 'PostStory');
     return result['event_id']?.toString();
   }
 
-  @override Future<void> inviteStoryViewer(String userId) =>
-      _storyViewerInviteGate.run(() => _inviteStoryViewerOnce(userId));
-
-  Future<void> _inviteStoryViewerOnce(String userId) async {
+  @override Future<void> inviteStoryViewer(String userId) async {
     _check();
     final u = _toUtf8(userId);
+    final jobOp = _jobSlotId('invite_story_viewer'); final jo = _toUtf8(jobOp);
     try {
-      final start = _inviteStoryViewer(_handle, u);
+      final start = _inviteStoryViewer(_handle, u, jo);
       if (start != 0) throw Exception(_lastFfiError('InviteStoryViewer'));
-    } finally { malloc.free(u); }
-    await _awaitJob('invite_story_viewer', action: 'InviteStoryViewer');
+    } finally { malloc.free(u); malloc.free(jo); }
+    await _awaitJob(jobOp, action: 'InviteStoryViewer');
   }
 
-  @override Future<void> removeStoryViewer(String userId) =>
-      _storyViewerRemoveGate.run(() => _removeStoryViewerOnce(userId));
-
-  Future<void> _removeStoryViewerOnce(String userId) async {
+  @override Future<void> removeStoryViewer(String userId) async {
     _check();
     final u = _toUtf8(userId);
+    final jobOp = _jobSlotId('remove_story_viewer'); final jo = _toUtf8(jobOp);
     try {
-      final start = _removeStoryViewer(_handle, u);
+      final start = _removeStoryViewer(_handle, u, jo);
       if (start != 0) throw Exception(_lastFfiError('RemoveStoryViewer'));
-    } finally { malloc.free(u); }
-    await _awaitJob('remove_story_viewer', action: 'RemoveStoryViewer');
+    } finally { malloc.free(u); malloc.free(jo); }
+    await _awaitJob(jobOp, action: 'RemoveStoryViewer');
   }
 
-  @override Future<List<Map<String, dynamic>>> listStoryViewers() =>
-      _storyViewersListGate.run(_listStoryViewersOnce);
-
-  Future<List<Map<String, dynamic>>> _listStoryViewersOnce() async {
+  @override Future<List<Map<String, dynamic>>> listStoryViewers() async {
     _check();
-    final start = _listStoryViewers(_handle);
-    if (start != 0) throw Exception(_lastFfiError('ListStoryViewers'));
-    final data = await _awaitJob('list_story_viewers', action: 'ListStoryViewers');
+    final jobOp = _jobSlotId('list_story_viewers'); final jo = _toUtf8(jobOp);
+    try {
+      final start = _listStoryViewers(_handle, jo);
+      if (start != 0) throw Exception(_lastFfiError('ListStoryViewers'));
+    } finally { malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'ListStoryViewers');
     final list = (data['viewers'] as List?) ?? const [];
     return list.cast<Map<String, dynamic>>();
   }
 
   @override Future<List<Map<String, dynamic>>> storyFeed() async {
     _check();
-    final start = _storyFeed(_handle);
-    if (start != 0) throw Exception(_lastFfiError('StoryFeed'));
-    final data = await _awaitJob('story_feed', action: 'StoryFeed');
+    final jobOp = _jobSlotId('story_feed'); final jo = _toUtf8(jobOp);
+    try {
+      final start = _storyFeed(_handle, jo);
+      if (start != 0) throw Exception(_lastFfiError('StoryFeed'));
+    } finally { malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'StoryFeed');
     final list = (data['authors'] as List?) ?? const [];
     return list.cast<Map<String, dynamic>>();
   }
 
-  @override Future<List<Map<String, dynamic>>> getStoryItems(String roomId) =>
-      _storyItemsGate.run(() => _getStoryItemsOnce(roomId));
-
-  Future<List<Map<String, dynamic>>> _getStoryItemsOnce(String roomId) async {
+  @override Future<List<Map<String, dynamic>>> getStoryItems(String roomId) async {
     _check();
     final r = _toUtf8(roomId);
+    final jobOp = _jobSlotId('get_story_items'); final jo = _toUtf8(jobOp);
     try {
-      final start = _getStoryItems(_handle, r);
+      final start = _getStoryItems(_handle, r, jo);
       if (start != 0) throw Exception(_lastFfiError('GetStoryItems'));
-    } finally { malloc.free(r); }
-    final data = await _awaitJob('get_story_items', action: 'GetStoryItems');
+    } finally { malloc.free(r); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'GetStoryItems');
     final list = (data['items'] as List?) ?? const [];
     return list.cast<Map<String, dynamic>>();
   }
@@ -3326,17 +3344,15 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// cache read like getMembers' `members_no_sync`), so the UI never blocks
   /// on it.
   @override
-  Future<List<BCUser>> searchUserDirectory(String query, {int limit = 10}) =>
-      _searchUsersGate.run(() => _searchUserDirectoryOnce(query, limit: limit));
-
-  Future<List<BCUser>> _searchUserDirectoryOnce(String query, {int limit = 10}) async {
+  Future<List<BCUser>> searchUserDirectory(String query, {int limit = 10}) async {
     _check();
     final q = _toUtf8(query);
+    final jobOp = _jobSlotId('search_users'); final jo = _toUtf8(jobOp);
     try {
-      final start = _searchUserDirectory(_handle, q, limit);
+      final start = _searchUserDirectory(_handle, q, limit, jo);
       if (start != 0) throw Exception(_lastFfiError('SearchUserDirectory'));
-    } finally { malloc.free(q); }
-    final data = await _awaitJob('search_users', action: 'SearchUserDirectory');
+    } finally { malloc.free(q); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'SearchUserDirectory');
     final results = (data['results'] as List?) ?? const [];
     return results.map((m) => BCUser(
       (m as Map<String, dynamic>)['user_id'] as String,
@@ -3355,20 +3371,11 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   String _jobSlotId(String base) => '$base:${_jobSlotSeq++}';
   int _jobSlotSeq = 0;
 
-  /// One gate per fixed job-slot name that two calls can reach at the same
-  /// time (the slot name carries no room, user or file). Each start+poll pair
-  /// runs through its name's gate, so a later call never replaces the slot an
-  /// earlier call is still polling and neither is handed the other's result.
-  /// `upload` is shared by [uploadMedia] and [uploadMediaForRoom].
-  final SingleSlotGate _searchUsersGate = SingleSlotGate();
-  final SingleSlotGate _createRoomGate = SingleSlotGate();
-  final SingleSlotGate _createSpaceGate = SingleSlotGate();
-  final SingleSlotGate _uploadGate = SingleSlotGate();
-  final SingleSlotGate _prepareStickerGate = SingleSlotGate();
-  final SingleSlotGate _storyItemsGate = SingleSlotGate();
-  final SingleSlotGate _storyViewersListGate = SingleSlotGate();
-  final SingleSlotGate _storyViewerInviteGate = SingleSlotGate();
-  final SingleSlotGate _storyViewerRemoveGate = SingleSlotGate();
+  // REQ-ROOM-046: every core job (search, create room/space, upload, sticker,
+  // stories, account flows, backup recovery) now starts under its own
+  // [_jobSlotId] slot, so overlapping calls of one op neither replace each
+  // other's slot nor read each other's result. The per-name SingleSlotGates
+  // that only worked around the shared fixed names are gone.
 
   /// REQ-CHAT-076: history reads of different rooms run at the same time. Each
   /// call starts the core job under its own slot name ([_jobSlotId]) and polls
@@ -3464,10 +3471,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<String?> createRoom({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds, bool? encrypt}) =>
-      _createRoomGate.run(() => _createRoomOnce(name: name, topic: topic, isDm: isDm, inviteUserIds: inviteUserIds, encrypt: encrypt));
-
-  Future<String?> _createRoomOnce({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds, bool? encrypt}) async {
+  Future<String?> createRoom({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds, bool? encrypt}) async {
     _check();
     final n = name != null ? _toUtf8(name) : nullptr;
     final t = topic != null ? _toUtf8(topic) : nullptr;
@@ -3481,28 +3485,27 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // (the New Group dialog's toggle) wins over the stored default.
     final prefs = await SharedPreferences.getInstance();
     final encryptByDefault = encrypt ?? prefs.getBool('encryptNewRoomsByDefault') ?? false;
+    final jobOp = _jobSlotId('create_room'); final jo = _toUtf8(jobOp);
     try {
-      final start = _createRoom(_handle, n ?? nullptr, t ?? nullptr, isDm ? 1 : 0, invites ?? nullptr, encryptByDefault ? 1 : 0);
+      final start = _createRoom(_handle, n ?? nullptr, t ?? nullptr, isDm ? 1 : 0, invites ?? nullptr, encryptByDefault ? 1 : 0, jo);
       if (start != 0) throw Exception(_lastFfiError('CreateRoom'));
-    } finally { if (n != nullptr) malloc.free(n); if (t != nullptr) malloc.free(t); if (invites != nullptr) malloc.free(invites); }
-    final data = await _awaitJob('create_room', action: 'CreateRoom');
+    } finally { if (n != nullptr) malloc.free(n); if (t != nullptr) malloc.free(t); if (invites != nullptr) malloc.free(invites); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'CreateRoom');
     return data['room_id']?.toString();
   }
 
   @override
-  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) =>
-      _createSpaceGate.run(() => _createSpaceOnce(name: name, topic: topic, inviteUserIds: inviteUserIds));
-
-  Future<String?> _createSpaceOnce({String? name, String? topic, List<String>? inviteUserIds}) async {
+  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) async {
     _check();
     final n = name != null ? _toUtf8(name) : nullptr;
     final t = topic != null ? _toUtf8(topic) : nullptr;
     final invites = inviteUserIds != null && inviteUserIds.isNotEmpty ? _toUtf8(jsonEncode(inviteUserIds)) : nullptr;
+    final jobOp = _jobSlotId('create_space'); final jo = _toUtf8(jobOp);
     try {
-      final start = _createSpace(_handle, n ?? nullptr, t ?? nullptr, invites ?? nullptr);
+      final start = _createSpace(_handle, n ?? nullptr, t ?? nullptr, invites ?? nullptr, jo);
       if (start != 0) throw Exception(_lastFfiError('CreateSpace'));
-    } finally { if (n != nullptr) malloc.free(n); if (t != nullptr) malloc.free(t); if (invites != nullptr) malloc.free(invites); }
-    final data = await _awaitJob('create_space', action: 'CreateSpace');
+    } finally { if (n != nullptr) malloc.free(n); if (t != nullptr) malloc.free(t); if (invites != nullptr) malloc.free(invites); malloc.free(jo); }
+    final data = await _awaitJob(jobOp, action: 'CreateSpace');
     return data['room_id']?.toString();
   }
 
@@ -3563,19 +3566,17 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename}) =>
-      _uploadGate.run(() => _uploadMediaOnce(data, mimeType, filename: filename));
-
-  Future<String?> _uploadMediaOnce(List<int> data, String mimeType, {String? filename}) async {
+  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename}) async {
     _check();
     final mime = _toUtf8(mimeType);
     final fname = filename != null ? _toUtf8(filename) : nullptr;
     final ptr = _mallocBytes(data);
+    final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
-      final start = _uploadMedia(_handle, ptr, data.length, mime, fname ?? nullptr);
+      final start = _uploadMedia(_handle, ptr, data.length, mime, fname ?? nullptr, jo);
       if (start != 0) throw Exception(_lastFfiError('UploadMedia'));
-    } finally { malloc.free(ptr); malloc.free(mime); if (fname != nullptr) malloc.free(fname); }
-    final result = await _awaitJob('upload', action: 'UploadMedia');
+    } finally { malloc.free(ptr); malloc.free(mime); if (fname != nullptr) malloc.free(fname); malloc.free(jo); }
+    final result = await _awaitJob(jobOp, action: 'UploadMedia');
     return result['content_uri']?.toString();
   }
 
@@ -3583,23 +3584,22 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   // uploaded/downloaded in plaintext — see upload_bytes_for_room in lib.rs):
   // room-aware upload, sticker re-encryption, and decrypt-to-local-file.
   @override
-  Future<Map<String, dynamic>?> uploadMediaForRoom(String roomId, List<int> data, String mimeType, {String? filename}) =>
-      _uploadGate.run(() => _uploadMediaForRoomOnce(roomId, data, mimeType, filename: filename));
-
-  Future<Map<String, dynamic>?> _uploadMediaForRoomOnce(String roomId, List<int> data, String mimeType, {String? filename}) async {
+  Future<Map<String, dynamic>?> uploadMediaForRoom(String roomId, List<int> data, String mimeType, {String? filename}) async {
     _check();
     final r = _toUtf8(roomId);
     final mime = _toUtf8(mimeType);
     final fname = filename != null ? _toUtf8(filename) : nullptr;
     final ptr = _mallocBytes(data);
+    final jobOp = _jobSlotId('upload'); final jo = _toUtf8(jobOp);
     try {
-      final start = _uploadMediaForRoom(_handle, r, ptr, data.length, mime, fname ?? nullptr);
+      final start = _uploadMediaForRoom(_handle, r, ptr, data.length, mime, fname ?? nullptr, jo);
       if (start != 0) throw Exception(_lastFfiError('UploadMediaForRoom'));
     } finally {
       malloc.free(r); malloc.free(ptr); malloc.free(mime);
       if (fname != nullptr) malloc.free(fname);
+      malloc.free(jo);
     }
-    return await _awaitJob('upload', action: 'UploadMediaForRoom');
+    return await _awaitJob(jobOp, action: 'UploadMediaForRoom');
   }
 
   // REQ-CHAT-064/065's own recorded gap ("media/voice sends still go through
@@ -3672,18 +3672,16 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl) =>
-      _prepareStickerGate.run(() => _prepareStickerMediaOnce(roomId, mxcUrl));
-
-  Future<Map<String, dynamic>?> _prepareStickerMediaOnce(String roomId, String mxcUrl) async {
+  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl) async {
     _check();
     final r = _toUtf8(roomId);
     final u = _toUtf8(mxcUrl);
+    final jobOp = _jobSlotId('prepare_sticker'); final jo = _toUtf8(jobOp);
     try {
-      final start = _prepareStickerMedia(_handle, r, u);
+      final start = _prepareStickerMedia(_handle, r, u, jo);
       if (start != 0) throw Exception(_lastFfiError('PrepareStickerMedia'));
-    } finally { malloc.free(r); malloc.free(u); }
-    return await _awaitJob('prepare_sticker', action: 'PrepareStickerMedia');
+    } finally { malloc.free(r); malloc.free(u); malloc.free(jo); }
+    return await _awaitJob(jobOp, action: 'PrepareStickerMedia');
   }
 
   @override

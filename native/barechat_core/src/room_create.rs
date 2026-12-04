@@ -14,8 +14,11 @@ pub extern "C" fn barechat_create_room(
     is_dm: i32,
     invitees_json: *const c_char,
     encrypt: i32,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
 
     let name_str = if name.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, name).to_owned()) };
     let topic_str = if topic.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, topic).to_owned()) };
@@ -34,7 +37,7 @@ pub extern "C" fn barechat_create_room(
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     let account = bc.account.clone();
-    spawn_async_job(bc, "create_room", async move {
+    spawn_async_job(bc, &op, async move {
         create_room_impl(&account, &client, name_str, topic_str, is_dm != 0, invitees, encrypt, CREATE_ROOM_TIMEOUT)
             .await
             .map(|room_id| serde_json::json!({"room_id": room_id}).to_string())
@@ -222,8 +225,11 @@ pub extern "C" fn barechat_create_space(
     name: *const c_char,
     topic: *const c_char,
     invitees_json: *const c_char,
+    op: *const c_char,
 ) -> i32 {
     let bc = handle_mut!(handle, -1);
+    // REQ-ROOM-046: the job slot is named by the caller, one per call.
+    let op = ffi_core::cstr_arg!(bc, op).to_owned();
 
     let name_str = if name.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, name).to_owned()) };
     let topic_str = if topic.is_null() { None } else { Some(ffi_core::cstr_arg!(bc, topic).to_owned()) };
@@ -241,7 +247,7 @@ pub extern "C" fn barechat_create_space(
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     let account = bc.account.clone();
-    spawn_async_job(bc, "create_space", async move {
+    spawn_async_job(bc, &op, async move {
         let mut creation_content = create_room::v3::CreationContent::new();
         creation_content.room_type = Some(RoomType::Space);
         let raw_creation_content = ruma::serde::Raw::new(&creation_content).map_err(|e| e.to_string())?;

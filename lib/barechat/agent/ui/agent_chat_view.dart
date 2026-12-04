@@ -4,9 +4,12 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
+import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/ui/model_picker.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -27,7 +30,19 @@ class AgentChatView extends StatefulWidget {
   /// Tools the agent may call. Defaults to reminders and sending into the
   /// user's rooms through the real backend.
   final ToolRegistry? tools;
-  const AgentChatView({super.key, this.client, this.store, this.tools});
+
+  /// Extra tools added to the built-in ones (hubd's MCP tools on desktop).
+  /// Loaded once, when the chat opens, bounded by [extraToolsTimeout]; a
+  /// failure or timeout means no extra tools. Ignored when [tools] is given.
+  final Future<List<AgentTool>> Function()? extraTools;
+  static const extraToolsTimeout = Duration(seconds: 5);
+  const AgentChatView({
+    super.key,
+    this.client,
+    this.store,
+    this.tools,
+    this.extraTools,
+  });
 
   @override
   State<AgentChatView> createState() => _AgentChatViewState();
@@ -42,9 +57,42 @@ class _AgentChatViewState extends State<AgentChatView> {
   bool _busy = false;
   ToolConfirmation? _pending;
   Completer<bool>? _decision;
-  late final ToolRegistry _tools = widget.tools ?? _defaultTools();
+  // Extra tools start loading when the chat opens; the send waits for them at
+  // most [AgentChatView.extraToolsTimeout] (the timer starts only at the send).
+  Future<List<AgentTool>>? _extraLoad;
+  ToolRegistry? _registry;
 
-  static ToolRegistry _defaultTools() => ToolRegistry([
+  Future<List<AgentTool>> _startExtra() async {
+    final load =
+        widget.extraTools ??
+        (PlatformInfos.isDesktop ? HubAgentTools.instance.load : null);
+    if (load == null) return const [];
+    try {
+      return await load();
+    } catch (e) {
+      debugPrint('AgentChatView: extra tools unavailable: ${e.runtimeType}');
+      return const [];
+    }
+  }
+
+  Future<ToolRegistry> _loadTools() async {
+    final given = widget.tools;
+    if (given != null) return given;
+    final done = _registry;
+    if (done != null) return done;
+    var extra = <AgentTool>[];
+    try {
+      extra = await (_extraLoad ??= _startExtra()).timeout(
+        AgentChatView.extraToolsTimeout,
+      );
+    } catch (e) {
+      debugPrint('AgentChatView: extra tools unavailable: ${e.runtimeType}');
+      return ToolRegistry(_defaultTools());
+    }
+    return _registry = ToolRegistry([..._defaultTools(), ...extra]);
+  }
+
+  static List<AgentTool> _defaultTools() => [
     CreateReminderTool(ReminderStore()),
     ListRoomsTool(() {
       try {
@@ -72,7 +120,7 @@ class _AgentChatViewState extends State<AgentChatView> {
         await BareChatBackend().sendTextMessage(id, text);
       },
     ),
-  ]);
+  ];
 
   Future<bool> _confirm(ToolConfirmation c) {
     final done = Completer<bool>();
@@ -95,9 +143,61 @@ class _AgentChatViewState extends State<AgentChatView> {
   @override
   void initState() {
     super.initState();
+    // Start the hub tools now so the first send does not wait for hubd.
+    if (widget.tools == null) _extraLoad = _startExtra();
     _store.loadHistory().then((h) {
       if (mounted) setState(() => _messages = h);
     });
+    _store.loadEffort().then((e) {
+      // auto (nothing saved) keeps the client as constructed.
+      if (e != AgentEffort.auto && mounted) setState(() => _client.effort = e);
+    });
+    _store.loadSelection().then((sel) {
+      // REQ-MISC-036: a saved choice wins; nothing saved leaves the client as
+      // constructed (anthropic + default model in production).
+      final p = sel.provider;
+      if (p == null || !mounted) return;
+      setState(() {
+        _client.provider = p;
+        _client.model = sel.model;
+        _client.customBase = sel.customBase;
+      });
+    });
+  }
+
+  /// Header chip: pick another model for the current provider. The list comes
+  /// from the provider when a key exists; manual entry is always offered.
+  Future<void> _pickModel() async {
+    final provider = _client.provider;
+    var models = <String>[];
+    var failed = false;
+    try {
+      final key = await _store.readKey(provider);
+      if (key != null || provider.wire == AgentWire.anthropicMessages) {
+        models = await _client.listModels(
+          provider,
+          key ?? '',
+          customBase: _client.customBase,
+        );
+      }
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    final picked = await showAgentModelPicker(
+      context,
+      models: models,
+      current: _client.model,
+      failed: failed,
+      effort: _client.effort,
+      onEffort: (e) {
+        setState(() => _client.effort = e);
+        _store.saveEffort(e);
+      },
+    );
+    if (picked == null) return;
+    setState(() => _client.model = picked);
+    await _store.saveSelection(provider, picked, _client.customBase);
   }
 
   @override
@@ -123,9 +223,15 @@ class _AgentChatViewState extends State<AgentChatView> {
       _messages = [..._messages, AgentMessage('user', text)];
       _busy = true;
     });
-    final key = await _store.readKey();
+    final key = await _store.readKey(_client.provider);
     AgentMessage reply;
-    if (key == null) {
+    if (!_client.isConfigured) {
+      reply = AgentMessage(
+        'assistant',
+        _client.model.isEmpty ? l10n.agentNoModel : l10n.agentCustomBaseInvalid,
+        isError: true,
+      );
+    } else if (key == null) {
       reply = AgentMessage('assistant', l10n.agentNoKey, isError: true);
     } else {
       try {
@@ -134,7 +240,7 @@ class _AgentChatViewState extends State<AgentChatView> {
           await _client.run(
             key,
             _messages,
-            tools: _tools,
+            tools: await _loadTools(),
             confirm: _confirm,
             onToolResult: (name, result) {
               if (mounted) {
@@ -177,7 +283,20 @@ class _AgentChatViewState extends State<AgentChatView> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.agentName),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.agentName),
+            withSemanticsId(AgentChatIds.agentModelChip, InkWell(
+              key: AgentChatKeys.agentModelChip,
+              onTap: _pickModel,
+              child: Text(
+                '${_client.provider.title} · ${_client.model.isEmpty ? l10n.agentModelNotSet : _client.model}',
+                style: theme.textTheme.bodySmall,
+              ),
+            )),
+          ],
+        ),
         actions: [
           if (PlatformInfos.isDesktop)
             withSemanticsId(AgentChatIds.agentMcp, IconButton(

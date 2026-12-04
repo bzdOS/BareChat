@@ -37,6 +37,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:barechat/barechat/features/onnx_runtime_fetch.dart';
 import 'package:image_background_remover/image_background_remover.dart';
 
 class _Rgba {
@@ -294,6 +295,13 @@ typedef BusyBackgroundRemover =
 /// **Android, Linux desktop, and Windows desktop** — all three
 /// build-*and*-run verified "yes", not a guess.
 ///
+/// Android (update): the APK no longer packages `libonnxruntime.so` (the
+/// build excludes it to save ~18 MB). On first ML use
+/// [defaultBusyBackgroundRemover] has [OnnxRuntimeProvisioner] download the
+/// sha256-pinned library, then preload it into the process; see
+/// onnx_runtime_fetch.dart. The packaging inspection below describes the
+/// APK before that change.
+///
 /// Android: `flutter build apk --debug` from this sandbox (real Gradle 8 +
 /// NDK toolchain) succeeds, and the resulting APK was inspected directly
 /// (`unzip -l`) to confirm it genuinely contains `lib/<abi>/libonnxruntime.so`
@@ -387,6 +395,11 @@ bool _ortInitialized = false;
 /// happen in a given session and initialization has a real cost).
 Future<Uint8List> defaultBusyBackgroundRemover(Uint8List imageBytes) async {
   if (!isBusyBackgroundRemovalSupported) return imageBytes;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    // REQ-EMOJI-021: the native runtime is fetched on first use. A failure
+    // throws; removeBackgroundAutomatically then keeps the original bytes.
+    await OnnxRuntimeProvisioner.instance.ensureLoaded();
+  }
   if (!_ortInitialized) {
     await BackgroundRemover.instance.initializeOrt();
     _ortInitialized = true;

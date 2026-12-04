@@ -23,9 +23,20 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+/// How long the page waits on the network reads before it gives up and shows
+/// an error with a retry button. Just above the core's own 60 s job bound.
+const Duration spaceLoadTimeout = Duration(seconds: 65);
+
 class BCSpaceBrowser extends StatefulWidget {
   final String spaceId;
-  const BCSpaceBrowser({super.key, required this.spaceId});
+
+  /// The bound on the network reads; see [spaceLoadTimeout].
+  final Duration loadTimeout;
+  const BCSpaceBrowser({
+    super.key,
+    required this.spaceId,
+    this.loadTimeout = spaceLoadTimeout,
+  });
 
   @override
   State<BCSpaceBrowser> createState() => _BCSpaceBrowserState();
@@ -68,19 +79,37 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
     if (mounted) setState(() {});
   }
 
+  /// purpose: Load the space's children. The ids the local room list already
+  ///   holds show at once; the network reads (children, room, hierarchy) then
+  ///   replace them, bounded by [BCSpaceBrowser.loadTimeout]. A failure keeps
+  ///   the local rows and shows the error row with retry above them.
   Future<void> _load() async {
+    final local = _backend.rooms
+        .where((r) => r.id == widget.spaceId)
+        .firstOrNull;
     setState(() {
       _loading = true;
       _error = null;
+      if (_children.isEmpty && local != null) {
+        _children = [
+          for (final id in local.spaceChildren) BCSpaceChild(roomId: id),
+        ];
+      }
     });
     try {
-      var children = await _backend.getSpaceChildren(widget.spaceId);
-      final space = await _backend.getRoom(widget.spaceId);
+      var children = await _backend
+          .getSpaceChildren(widget.spaceId)
+          .timeout(widget.loadTimeout);
+      final space = await _backend
+          .getRoom(widget.spaceId)
+          .timeout(widget.loadTimeout);
       // Best-effort: the server's view of the hierarchy lists children the
       // user has not joined together with their name, topic and member count.
       final hierarchy = <String, BCHierarchyRoom>{};
       try {
-        final page = await _backend.getSpaceHierarchy(widget.spaceId);
+        final page = await _backend
+            .getSpaceHierarchy(widget.spaceId)
+            .timeout(widget.loadTimeout);
         for (final r in page.rooms) {
           hierarchy[r.roomId] = r;
         }
@@ -104,7 +133,9 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
       for (final id in unjoined.take(20)) {
         if (hierarchy[id]?.name?.isNotEmpty ?? false) continue;
         try {
-          final name = await _backend.getStateEvent(id, 'm.room.name');
+          final name = await _backend
+              .getStateEvent(id, 'm.room.name')
+              .timeout(widget.loadTimeout);
           if (name != null && name.isNotEmpty) {
             String? decoded;
             try {
@@ -549,7 +580,29 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                 ),
               ),
             ),
-          if (!_loading && _error == null)
+          if (_error != null && _children.isNotEmpty)
+            Container(
+              key: const ValueKey('space-load-error'),
+              width: double.infinity,
+              color: theme.colorScheme.errorContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.errorWithMessage(_error!),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                  TextButton(onPressed: _load, child: Text(l10n.retry)),
+                ],
+              ),
+            ),
+          if ((!_loading && _error == null) || _children.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
@@ -563,9 +616,9 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
               ),
             ),
           Expanded(
-            child: _loading
+            child: (_loading && _children.isEmpty)
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null
+                : (_error != null && _children.isEmpty)
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

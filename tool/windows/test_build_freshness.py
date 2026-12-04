@@ -203,9 +203,9 @@ def _build_script(monkeypatch, *extra):
 
 def test_build_runs_with_workdir_and_passes_allow_up_to_date_unless_clean(monkeypatch):
     warm = _build_script(monkeypatch)
-    assert "-WorkDir 'C:\\bc-gb'" in warm and "-AllowUpToDate" in warm
+    assert "-WorkDir 'E:\\bc-gb'" in warm and "-AllowUpToDate" in warm
     cold = _build_script(monkeypatch, "--clean")
-    assert "-WorkDir 'C:\\bc-gb'" in cold and "-AllowUpToDate" not in cold
+    assert "-WorkDir 'E:\\bc-gb'" in cold and "-AllowUpToDate" not in cold
 
 
 def test_guest_script_is_started_with_policy_bypass(monkeypatch):

@@ -376,4 +376,36 @@
     <verify>Account A adds a custom profile field entry. Account B, a genuinely independent client, must see that field when viewing A's profile.</verify>
     <issues>BareChat</issues>
   </custom_profile_field_visible_to_others_req>
+  <open_chat_asks_read_up_to_only_when_room_changed_req ID="REQ-MISC-034" ISSUES="0" OPEN="0">
+    <actor>User with a chat open while sync ticks about once a second</actor>
+    <action>Keeps the chat open and idle while nothing in it changes</action>
+    <goal>The chat does not ask the core for the read-up-to marker on every tick (the core scans every member's receipts and serialises the room's event cache per ask); it asks on the first tick, when this room's new events, latest event, fully-read marker or unread counts change, and at most every 10 seconds otherwise so a peer's bare read receipt still moves the marker</goal>
+    <verify>Open a chat, let five ticks pass with the room unchanged: the backend sees one read-up-to ask, not six. A tick with a new event in this room, or with only this room's unread count changed, asks once more and the marker updates; a tick where only another room changed asks nothing. Covered by test/barechat/chat_read_up_to_on_change_test.dart.</verify>
+    <issues>BareChat</issues>
+    <user_summary>An open chat stays smooth because it no longer re-scans read receipts on every sync tick.</user_summary>
+  </open_chat_asks_read_up_to_only_when_room_changed_req>
+  <agent_uses_several_llm_providers_req ID="REQ-MISC-035" ISSUES="0" OPEN="0">
+    <actor>User of the in-app AI agent who has an API key for OpenRouter, OpenCode Zen, Command Code, Z.ai or another OpenAI-compatible service</actor>
+    <action>Picks a provider in the agent settings, saves that provider's key and chats with the agent, including tool use</action>
+    <goal>The agent works with Anthropic (unchanged) and with OpenRouter, OpenCode Zen, Command Code, Z.ai, Z.ai Coding Plan and a custom https OpenAI-compatible base URL; each provider has its own saved key (the Anthropic key keeps its old storage slot so existing users keep it); tool calls go through OpenAI function calling and outward tools still need the user's confirmation; no error text ever contains the key or a response body</goal>
+    <verify>Covered by test/barechat/agent_provider_test.dart with a fake http client: each preset posts to its exact {base}/chat/completions with a Bearer header and the chosen model; a tool_calls reply runs the tool and sends role=tool with the same tool_call_id; a declined outward tool sends 'declined by user'; 401 is badKey, non-JSON is emptyReply, endless tool calls end in toolLoopCap; per-provider keys are independent and the Anthropic key still reads from agent_api_key_v1. The Anthropic path is covered unchanged by test/barechat/agent_client_test.dart.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Use the AI agent with OpenRouter, OpenCode Zen, Command Code, Z.ai or your own OpenAI-compatible service, with a separate key for each.</user_summary>
+  </agent_uses_several_llm_providers_req>
+  <agent_model_choice_persisted_req ID="REQ-MISC-036" ISSUES="0" OPEN="0">
+    <actor>User of the in-app AI agent</actor>
+    <action>Chooses the model in the agent settings (typed or from the provider's list) or by tapping the provider and model shown in the chat header; also chooses the reasoning effort (Default, Low, Medium, High, Very high, Maximum) in the same two places</action>
+    <goal>The chosen provider, model and custom base URL are saved on the device and the next request uses them; with nothing saved the agent behaves as before (Anthropic, claude-sonnet-5-5); a provider without a default model shows a clear error line instead of sending until a model is chosen; the chosen effort is saved (agent_effort_v1) and reaches the request body per provider: Anthropic output_config.effort, OpenRouter reasoning.effort (xhigh and max as high), OpenCode Zen, Command Code and custom reasoning_effort (same mapping), Z.ai thinking.type enabled (disabled for Low); Default sends no effort field at all</goal>
+    <verify>Covered by test/barechat/agent_provider_test.dart: listModels parses {data:[{id}]} sorted and returns the fixed list for Anthropic; the selection persists in SharedPreferences (agent_provider_v1, agent_model_v1, agent_custom_base_v1); choosing a model in the settings page or the chat header changes the model field of the next request; sending with no model chosen makes no request and shows the error line; effort mapping per provider, omission for Default, and persistence are asserted on captured request bodies.</verify>
+    <issues>BareChat</issues>
+    <user_summary>Pick which AI model the agent uses, in settings or right from the chat header.</user_summary>
+  </agent_model_choice_persisted_req>
+  <agent_knows_the_hub_through_hubd_mcp_req ID="REQ-MISC-037" ISSUES="0" OPEN="0">
+    <actor>Desktop user of the in-app AI agent who has the hubd hub on the device</actor>
+    <action>Asks the agent about hub tasks, the journal or queue state, or asks it to add a task or send a message to a role queue</action>
+    <goal>The agent reads hub tasks, journal and queue state through hubd's own MCP server (the hubd executable over stdio, found on the device from HUBD_DIR, then ~/.hubd, then the app hub folder); adding a task or sending to a role queue is asked from the user first with the exact arguments and sends nothing when declined; the hub has no page, tile or setting; only tools on the fixed list (or marked read-only by the server) are ever offered to the model, all others are never exposed; a missing hub or a failed start only goes to the log and the chat works as before; on Android and iOS no hub tools are offered</goal>
+    <verify>Covered by test/barechat/agent_mcp_agent_tools_test.dart (fake MCP transport: exposed set is exactly the allowed tools; read tools run without asking; a declined outward call sends no tools/call and an accepted one sends exactly one with the same arguments; an MCP error reaches the model as is_error; the chat request lists the extra tool next to the built-in ones and still works when loading fails or hangs), test/barechat/agent_hub_locator_test.dart (lookup order, missing binary, the four environment variables, failures swallowed, loaded once) and test/barechat/agent_hubd_mcp_live_test.dart (real hubd in a fresh temp folder: add a task, read it back).</verify>
+    <issues>BareChat</issues>
+    <user_summary>The AI agent can look at your hub tasks and queues and, after you confirm, add a task or message a role queue.</user_summary>
+  </agent_knows_the_hub_through_hubd_mcp_req>
 </other_area>

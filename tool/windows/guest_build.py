@@ -14,7 +14,7 @@
 # input:
 #   --rev/--repo: git revision (sha or ref) and git dir, tree read from objects
 #   --guest-dir: guest checkout directory, forward slashes; one permanent
-#     directory by default (C:/bc-gb), so build caches survive between runs
+#     directory by default (E:/bc-gb), so build caches survive between runs
 #   --clean: empty build\\ and the flutter cache first (cold build, strict
 #     freshness); without it the build is incremental
 #   --verify-only: no push/build, only check the existing bundle against --rev
@@ -433,8 +433,9 @@ def make_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo", default=os.path.join(HERE, "..", ".."))
     ap.add_argument("--rev", required=True)
-    ap.add_argument("--guest-dir", default="C:/bc-gb",
-                    help="permanent guest build directory (default C:/bc-gb)")
+    ap.add_argument("--guest-dir", default="E:/bc-gb",
+                    help="permanent guest build directory on disk E: "
+                         "(default E:/bc-gb; C: has too little space)")
     ap.add_argument("--publish-dir", "--host-dest", dest="publish_dir",
                     default=None,
                     help="host directory that receives the zip, replacing "

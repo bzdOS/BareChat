@@ -1732,6 +1732,8 @@ class BCChatViewController extends BCChatViewState
     unawaited(_recoverLostMediaPick());
     _scrollController.addListener(_onScroll);
     _textController.addListener(_onTextChanged);
+    _textController.addListener(_noteComposerTextForSendBarrier);
+    HardwareKeyboard.instance.addHandler(_countTypedKey);
     _backend.cancelRoomNotification(widget.roomId);
     _syncStatusSub = _backend.onSync.listen((_) => _markSyncOnline());
     _syncErrorSub = _backend.onSyncError.listen((err) {
@@ -2146,6 +2148,8 @@ class BCChatViewController extends BCChatViewState
     if (AppState().activeRoomId == widget.roomId)
       AppState().activeRoomId = null;
     _typingTimer?.cancel();
+    _sendBarrierTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(_countTypedKey);
     _highlightTimer?.cancel();
     _recordingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -4012,7 +4016,78 @@ class BCChatViewController extends BCChatViewState
     });
   }
 
+  // REQ-CHAT-081: on Linux desktop the key events of a typed burst reach the
+  // framework ahead of the text the platform input method commits for them
+  // (under load the gap is long enough for Return to land first). A send that
+  // runs at that moment would take only the characters committed so far, clear
+  // the composer, and the late characters would then pile up as an unsent
+  // remainder. Every printable key event is counted when it is seen
+  // ([_unarrivedChars]); the count shrinks as text lands in the composer. A
+  // send asked while characters are still on their way waits until those
+  // characters (a barrier fixed at the time of the request) have arrived, so
+  // the line goes out whole and once. If the text of a key never arrives (the
+  // input method swallowed it), a short fallback sends what is there.
+  int _unarrivedChars = 0;
+  final List<int> _sendBarriers = <int>[];
+  Timer? _sendBarrierTimer;
+  String _lastComposerText = '';
+  static const Duration _sendBarrierFallback = Duration(milliseconds: 400);
+
+  bool _countTypedKey(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
+    if (!_focusNode.hasFocus) return false;
+    final ch = event.character;
+    if (ch == null || ch.isEmpty) return false;
+    final unit = ch.codeUnitAt(0);
+    if (unit < 0x20 || unit == 0x7f) return false;
+    final kb = HardwareKeyboard.instance;
+    if (kb.isControlPressed || kb.isMetaPressed) return false;
+    _unarrivedChars += ch.length;
+    return false; // observe only
+  }
+
+  void _noteComposerTextForSendBarrier() {
+    final text = _textController.text;
+    final grew = text.length - _lastComposerText.length;
+    _lastComposerText = text;
+    if (grew <= 0 || _unarrivedChars == 0) return;
+    _unarrivedChars = grew >= _unarrivedChars ? 0 : _unarrivedChars - grew;
+    for (var i = 0; i < _sendBarriers.length; i++) {
+      _sendBarriers[i] -= grew;
+    }
+    var due = 0;
+    while (_sendBarriers.isNotEmpty && _sendBarriers.first <= 0) {
+      _sendBarriers.removeAt(0);
+      due++;
+    }
+    if (_sendBarriers.isEmpty) _sendBarrierTimer?.cancel();
+    for (var i = 0; i < due; i++) {
+      scheduleMicrotask(() {
+        if (mounted) _sendMessageNow();
+      });
+    }
+  }
+
+  void _flushSendBarriers() {
+    final n = _sendBarriers.length;
+    _sendBarriers.clear();
+    _unarrivedChars = 0;
+    for (var i = 0; i < n; i++) {
+      if (mounted) _sendMessageNow();
+    }
+  }
+
   Future<void> _sendMessage() async {
+    if (_unarrivedChars > 0) {
+      _sendBarriers.add(_unarrivedChars);
+      _sendBarrierTimer?.cancel();
+      _sendBarrierTimer = Timer(_sendBarrierFallback, _flushSendBarriers);
+      return;
+    }
+    await _sendMessageNow();
+  }
+
+  Future<void> _sendMessageNow() async {
     final text = _textController.text.trim();
     final pendingImage = _pendingImage;
     final pendingFiles = _pendingFiles;
@@ -6999,8 +7074,15 @@ class BCChatViewController extends BCChatViewState
                                   const SizedBox(width: 8),
                                   FilledButton.tonal(
                                     onPressed: () async {
-                                      final target = await c
-                                          .followRoomUpgrade();
+                                      // REQ-CHAT-085: a failed join shows the
+                                      // error and does not navigate.
+                                      String? target;
+                                      try {
+                                        target = await c.followRoomUpgrade();
+                                      } catch (e) {
+                                        if (mounted) showError(e);
+                                        return;
+                                      }
                                       if (!context.mounted) return;
                                       if (target != null)
                                         context.go(
@@ -7596,8 +7678,17 @@ class BCChatViewController extends BCChatViewState
                                                 },
                                           onPollVote:
                                               event.eventType == 'm.poll.start'
-                                              ? (answerId) =>
-                                                    c.votePoll(event, answerId)
+                                              ? (answerId) async {
+                                                  // REQ-CHAT-085
+                                                  try {
+                                                    await c.votePoll(
+                                                      event,
+                                                      answerId,
+                                                    );
+                                                  } catch (e) {
+                                                    if (mounted) showError(e);
+                                                  }
+                                                }
                                               : null,
                                           // REQ-CHAT-024: a failed voice bubble never
                                           // has a resendable `content` (see

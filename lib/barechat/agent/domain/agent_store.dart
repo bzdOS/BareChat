@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
+import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,13 +21,19 @@ class AgentStore extends ChangeNotifier {
   /// Replaced by tests; production uses the real store.
   static AgentStore instance = AgentStore();
 
-  static const _keyName = 'agent_api_key_v1';
   static const _historyName = 'agent_history_v1';
+  static const providerPref = 'agent_provider_v1';
+  static const modelPref = 'agent_model_v1';
+  static const effortPref = 'agent_effort_v1';
+  static const customBasePref = 'agent_custom_base_v1';
   final FlutterSecureStorage _secure;
 
-  Future<String?> readKey() async {
+  /// Key of one provider (REQ-MISC-035); anthropic is the pre-existing slot.
+  Future<String?> readKey([
+    AgentProvider provider = AgentProvider.anthropic,
+  ]) async {
     try {
-      final k = await _secure.read(key: _keyName);
+      final k = await _secure.read(key: provider.keyName);
       return (k == null || k.isEmpty) ? null : k;
     } catch (e) {
       debugPrint('AgentStore.readKey failed: ${e.runtimeType}');
@@ -34,22 +41,90 @@ class AgentStore extends ChangeNotifier {
     }
   }
 
-  Future<bool> hasKey() async => (await readKey()) != null;
+  Future<bool> hasKey([AgentProvider provider = AgentProvider.anthropic]) async =>
+      (await readKey(provider)) != null;
 
-  Future<void> saveKey(String key) async {
+  Future<void> saveKey(
+    String key, [
+    AgentProvider provider = AgentProvider.anthropic,
+  ]) async {
     try {
-      await _secure.write(key: _keyName, value: key.trim());
+      await _secure.write(key: provider.keyName, value: key.trim());
     } catch (e) {
       debugPrint('AgentStore.saveKey failed: ${e.runtimeType}');
     }
     notifyListeners();
   }
 
-  Future<void> removeKey() async {
+  Future<void> removeKey([
+    AgentProvider provider = AgentProvider.anthropic,
+  ]) async {
     try {
-      await _secure.delete(key: _keyName);
+      await _secure.delete(key: provider.keyName);
     } catch (e) {
       debugPrint('AgentStore.removeKey failed: ${e.runtimeType}');
+    }
+    notifyListeners();
+  }
+
+  /// Selected provider, model and custom base (REQ-MISC-036). All null
+  /// provider/model/base fields mean "nothing saved": callers fall back to
+  /// anthropic + its default model.
+  Future<AgentSelection> loadSelection() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final id = p.getString(providerPref);
+      return AgentSelection(
+        id == null ? null : AgentProvider.byId(id),
+        p.getString(modelPref),
+        p.getString(customBasePref),
+      );
+    } catch (e) {
+      debugPrint('AgentStore.loadSelection failed: ${e.runtimeType}');
+      return const AgentSelection(null, null, null);
+    }
+  }
+
+  Future<AgentEffort> loadEffort() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return effortByName(p.getString(effortPref));
+    } catch (e) {
+      debugPrint('AgentStore.loadEffort failed: ${e.runtimeType}');
+      return AgentEffort.auto;
+    }
+  }
+
+  Future<void> saveEffort(AgentEffort effort) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(effortPref, effort.name);
+    } catch (e) {
+      debugPrint('AgentStore.saveEffort failed: ${e.runtimeType}');
+    }
+    notifyListeners();
+  }
+
+  Future<void> saveSelection(
+    AgentProvider provider,
+    String? model,
+    String? customBase,
+  ) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(providerPref, provider.id);
+      if (model == null || model.trim().isEmpty) {
+        await p.remove(modelPref);
+      } else {
+        await p.setString(modelPref, model.trim());
+      }
+      if (customBase == null || customBase.trim().isEmpty) {
+        await p.remove(customBasePref);
+      } else {
+        await p.setString(customBasePref, customBase.trim());
+      }
+    } catch (e) {
+      debugPrint('AgentStore.saveSelection failed: ${e.runtimeType}');
     }
     notifyListeners();
   }
@@ -86,4 +161,12 @@ class AgentStore extends ChangeNotifier {
     if (key.length <= 8) return '••••';
     return '${key.substring(0, 3)}••••••${key.substring(key.length - 4)}';
   }
+}
+
+/// Saved provider choice; [provider] is null when the user never chose one.
+class AgentSelection {
+  final AgentProvider? provider;
+  final String? model;
+  final String? customBase;
+  const AgentSelection(this.provider, this.model, this.customBase);
 }

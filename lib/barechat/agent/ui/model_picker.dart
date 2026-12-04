@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_AGENT_MODEL_PICKER
+// purpose: Dialog to choose an LLM model from a loaded list or by typing its name (REQ-MISC-036).
+// intent: Same picker for the settings page and the chat header; manual entry is always available because a provider's list call can fail.
+// END_AGENT_MODEL_PICKER
+
+import 'package:barechat/barechat/agent/domain/agent_provider.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show AgentChatIds, AgentChatKeys;
+import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+
+/// purpose: Localized label of an effort level.
+/// input: l10n; e.
+/// output: String.
+/// sideEffects: none.
+String agentEffortText(L10n l10n, AgentEffort e) => switch (e) {
+  AgentEffort.auto => l10n.agentEffortAuto,
+  AgentEffort.low => l10n.agentEffortLow,
+  AgentEffort.medium => l10n.agentEffortMedium,
+  AgentEffort.high => l10n.agentEffortHigh,
+  AgentEffort.xhigh => l10n.agentEffortXhigh,
+  AgentEffort.max => l10n.agentEffortMax,
+};
+
+/// purpose: Ask the user for a model name.
+/// input: context; models: ids to offer (may be empty); current: preselected id; failed: show the "list could not be loaded" note.
+/// output: `Future<String?>` - chosen model id, null when dismissed.
+/// sideEffects: shows a dialog.
+Future<String?> showAgentModelPicker(
+  BuildContext context, {
+  required List<String> models,
+  String? current,
+  bool failed = false,
+  AgentEffort? effort,
+  void Function(AgentEffort)? onEffort,
+}) {
+  final l10n = L10n.of(context);
+  var eff = effort ?? AgentEffort.auto;
+  final controller = TextEditingController(text: current ?? '');
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final q = controller.text.trim().toLowerCase();
+        final shown = [
+          for (final m in models)
+            if (q.isEmpty || m.toLowerCase().contains(q)) m,
+        ];
+        return AlertDialog(
+          title: Text(l10n.agentModelPickTitle),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (failed) Text(l10n.agentModelLoadFailed),
+                if (onEffort != null)
+                  InputDecorator(
+                    decoration: InputDecoration(labelText: l10n.agentEffortLabel),
+                    child: withSemanticsId(
+                      AgentChatIds.agentEffortSelect,
+                      DropdownButton<AgentEffort>(
+                        key: AgentChatKeys.agentEffortSelect,
+                        value: eff,
+                        isExpanded: true,
+                        isDense: true,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final e in AgentEffort.values)
+                            DropdownMenuItem(
+                              value: e,
+                              child: Text(agentEffortText(l10n, e)),
+                            ),
+                        ],
+                        onChanged: (e) {
+                          if (e == null) return;
+                          setState(() => eff = e);
+                          onEffort(e);
+                        },
+                      ),
+                    ),
+                  ),
+                withSemanticsId(
+                  AgentChatIds.agentModelManual,
+                  TextField(
+                    key: AgentChatKeys.agentModelManual,
+                    controller: controller,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: l10n.agentModelManual,
+                    ),
+                  ),
+                ),
+                if (shown.isNotEmpty)
+                  Flexible(
+                    child: SizedBox(
+                      height: 260,
+                      child: ListView(
+                        children: [
+                          for (final m in shown)
+                            withSemanticsId(
+                              AgentChatIds.agentModelOption,
+                              ListTile(
+                                key: AgentChatKeys.agentModelOption(m),
+                                dense: true,
+                                title: Text(m),
+                                selected: m == current,
+                                onTap: () => Navigator.of(ctx).pop(m),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            withSemanticsId(
+              AgentChatIds.agentModelUse,
+              FilledButton(
+                key: AgentChatKeys.agentModelUse,
+                onPressed: controller.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(ctx).pop(controller.text.trim()),
+                child: Text(l10n.agentModelUse),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}

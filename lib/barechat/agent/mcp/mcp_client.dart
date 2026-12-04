@@ -11,7 +11,16 @@ class McpTool {
   final String name;
   final String description;
   final Map<String, dynamic> inputSchema;
-  const McpTool(this.name, this.description, this.inputSchema);
+
+  /// annotations.readOnlyHint from tools/list; false when the server says
+  /// nothing.
+  final bool readOnlyHint;
+  const McpTool(
+    this.name,
+    this.description,
+    this.inputSchema, {
+    this.readOnlyHint = false,
+  });
 }
 
 /// What the user is shown before any tools/call leaves the device.
@@ -167,6 +176,9 @@ class McpClient {
             m['name'] as String,
             (m['description'] as String?) ?? '',
             Map<String, dynamic>.from((m['inputSchema'] as Map?) ?? const {}),
+            readOnlyHint:
+                (m['annotations'] is Map &&
+                (m['annotations'] as Map)['readOnlyHint'] == true),
           ),
         );
       }

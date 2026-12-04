@@ -158,9 +158,10 @@ COMPOSER = (690, 633)
 HEADER_BOX = (60, 20, 700, 100)      # A: room name in the chat header
 # Screen points of side B (Linux, 1280x800).
 B_SEARCH = (640, 104)
-# B_ACCEPT (inline "Принять" of the search result row) and B_ROOM (the row's
-# room name) were measured on frame 06-b-invite of run 20261122T184644Z.
-B_ACCEPT = (152, 223)
+# B_ROOM (the search result row's room name) was measured on frame
+# 06-b-invite of run 20261122T184644Z. The inline "Принять" has no fixed
+# point: other rows (the «ИИ-агент» row, run 20261204T152623Z) shift it, so
+# it is found by its label on the frame that showed it.
 B_ROOM = (165, 193)
 B_COMPOSER = (640, 688)
 # the composer pill on side B, measured on frame 07-b-sent of a real run
@@ -658,6 +659,37 @@ def peer_bubble_box(path, step=1):
         if best is None or y1 > best[3]:
             best = (x0, y0, x1, y1)
     return best
+
+
+# the open message context menu is a flat light-grey panel (238) about 280 px
+# wide and over 400 px tall; the page behind it is 249, so the panel shows as
+# one long run of 238 grey in each of its rows (a real frame: 410 such rows,
+# the hover-bar frame: 21)
+MENU_GREY, MENU_GREY_TOL = 238, 2
+MENU_WIDTH = (250, 320)
+MENU_MIN_ROWS = 300
+
+
+# CONTRACT: png path -> True when the message context menu is open in the
+#   frame (at least MENU_MIN_ROWS rows hold a MENU_WIDTH run of grey)
+def message_menu_open(path):
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    px = img.load()
+    rows = 0
+    for y in range(40, h):
+        run = best = 0
+        for x in range(w):
+            r, g, b = px[x, y]
+            if abs(r - MENU_GREY) <= MENU_GREY_TOL and r == g == b:
+                run += 1
+                best = max(best, run)
+            else:
+                run = 0
+        if MENU_WIDTH[0] <= best <= MENU_WIDTH[1]:
+            rows += 1
+    return rows >= MENU_MIN_ROWS
 
 
 # CONTRACT: png path, y of the right click, pick -> (x, y) centre of the
@@ -2667,15 +2699,29 @@ class Scenario:
         # gone check below would pass vacuously — an empty screen is not an
         # accepted invite (run 20261128T153525Z: clicks into «Чаты (0)»,
         # b_room_centre then failed "no row").
-        self.await_frame(lambda: self.frame_b("06-b-invite"),
-                         lambda path: contains(ocr(path, lang="rus+eng"),
-                                               "принять"),
+        seen = []
+
+        def invite_shown(path):
+            seen.append(path)
+            return contains(ocr(path, lang="rus+eng"), "принять")
+        self.await_frame(lambda: self.frame_b("06-b-invite"), invite_shown,
                          "side B invite button never showed",
                          "invite button")
-        self.click_b(B_ACCEPT)
-        self.await_frame(lambda: self.frame_b("06a-b-accepted"),
-                         lambda path: not contains(
-                             ocr(path, lang="rus+eng"), "принять"),
+        # The button is found by its label on that very frame: a fixed point
+        # hit the «ИИ-агент» row that search put above the room row.
+        accept = label_centre_from_tsv(self.tsv_b(seen[-1]), "Принять")
+        if accept is None:
+            raise StepFail(
+                "side B invite: «Принять» not found on the frame")
+        self.click_b(accept)
+
+        def accepted(path):
+            # gone AND still the chat list: another page (the agent key page)
+            # has no «принять» either, which proves nothing
+            text = ocr(path, lang="rus+eng")
+            return not contains(text, "принять") and \
+                contains(text, self.room)
+        self.await_frame(lambda: self.frame_b("06a-b-accepted"), accepted,
                          "side B invite was not accepted", "invite gone")
         self.b_clear_filter()
         self.click_b(self.b_room_centre())
@@ -2893,6 +2939,26 @@ class Scenario:
             raise StepFail(f"A left the scenario room during {when}: "
                            f"header shows {text.strip()[:80]}")
 
+    # CONTRACT: frame name, finder(png path) -> the finder's (x, y) on the hover
+    # bar after a right click, else None; when the finder fails and the full
+    # message menu is open (the click beat the hover bar) press Escape once and
+    # look again in frame name + "2"; self.hover_menu_seen tells if the menu was seen
+    def hover_toolbar_item(self, frame, finder):
+        path = self.frame_a(frame)
+        found = finder(path)
+        self.hover_menu_seen = False
+        if found is None and message_menu_open(path):
+            # the click beat the hover bar: the full menu is open. Escape is
+            # safe here (it pops the chat route only on a closed menu); the
+            # cursor stays over the bubble, so the hover bar shows next.
+            self.hover_menu_seen = True
+            self.say("right-click opened the message menu before the hover "
+                     "bar: Escape, use the hover bar")
+            self.gi("key", "Escape")
+            time.sleep(1)
+            found = finder(self.frame_a(frame + "2"))
+        return found
+
     def reply(self):
         known = self.room_event_ids()
         peer = find_peer_bubble(self.frame_a("10-before-reply-a"))
@@ -2900,8 +2966,13 @@ class Scenario:
             raise StepFail("no peer bubble in the frame to reply to")
         self.click(peer, right=True)   # opens the message toolbar
         time.sleep(1.5)
-        arrow = find_reply_arrow(self.frame_a("10b-toolbar-a"), peer)
+        arrow = self.hover_toolbar_item(
+            "10b-toolbar-a", lambda path: find_reply_arrow(path, peer))
         if arrow is None:
+            if self.hover_menu_seen:
+                raise StepFail("no reply arrow in the toolbar after the right "
+                               "click; the message menu opened instead and "
+                               "Escape did not bring the hover bar")
             raise StepFail("no reply arrow in the toolbar after the right click")
         self.click(arrow)
         time.sleep(1.5)
@@ -3137,22 +3208,42 @@ class Scenario:
             raise StepFail("no peer bubble in the frame to react to")
         self.click(peer, right=True)
         time.sleep(1.5)
-        emoji = find_reaction_emoji(self.frame_a("16b-toolbar"), peer[1])
+        emoji = self.hover_toolbar_item(
+            "16b-toolbar", lambda path: find_reaction_emoji(path, peer[1]))
         if emoji is None:
             raise StepFail("no row of emoji after the right click")
         self.click(emoji)
         time.sleep(3)
+        sender = f"@{self.user(self.ua)}:{self.server_domain()}"
+        # A swallowed click leaves the row open and sends nothing (run
+        # 20261204T122942Z: three identical frames after the click, app
+        # rendering, no event from A). A tap that took effect closes the row at
+        # once, so an open row AND no event from A on the wire means the click
+        # never landed: click once more on a fresh frame. The wire is read
+        # first so a merely slow tap is never toggled off by the second click.
+        still_open = (find_reaction_emoji(self.frame_a("16c-panel"), peer[1])
+                      is not None)
+        if still_open and not any(
+                e.get("sender") == sender
+                for e in new_events(self.b_messages(), known)):
+            again = find_reaction_emoji(self.frame_a("16c-retry"), peer[1])
+            if again is not None:
+                self.say("emoji click not taken (row open, no event from A "
+                         "on the wire): click once more")
+                self.click(again)
+                time.sleep(3)
+                still_open = (find_reaction_emoji(
+                    self.frame_a("16c-panel2"), peer[1]) is not None)
         # The click normally closes the toolbar itself, and Escape on a closed
         # toolbar pops the chat route; so press it only while the emoji row is
         # still open (an open row would intercept the withdraw click).
-        if find_reaction_emoji(self.frame_a("16c-panel"), peer[1]) is not None:
+        if still_open:
             self.say("emoji row still open after the click: Escape")
             self.gi("key", "Escape")
             time.sleep(1)
         else:
             self.say("emoji row closed by the click: no Escape")
         problems = []
-        sender = f"@{self.user(self.ua)}:{self.server_domain()}"
         wire = None
         for _ in range(3):   # the event may take a moment to reach the server
             wire = new_events(self.b_messages(), known)
