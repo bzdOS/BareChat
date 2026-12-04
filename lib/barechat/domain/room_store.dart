@@ -256,6 +256,22 @@ class RoomStore {
     return rooms;
   }
 
+  /// Marks this tick's timeline delta (`newEvents`, `limited`, `prevBatch`) as
+  /// delivered: every room that still carries one is replaced by a copy with
+  /// the delta cleared. Call it right after the tick was emitted. A delta is
+  /// for one emission only; without this every later emission of the store
+  /// (an empty tick, a preview hydration, another room's tick) handed the same
+  /// events to the open chat again, which re-added anything removed locally in
+  /// between (an un-reacted reaction, a deleted own message, a replaced echo).
+  /// Rooms already emitted keep their own list, so listeners are unaffected.
+  void consumeDeltas() {
+    for (final e in _rooms.entries.toList()) {
+      final r = e.value;
+      if (r.newEvents.isEmpty && !r.limited && r.prevBatch == null) continue;
+      _rooms[e.key] = r.copyWith();
+    }
+  }
+
   /// Rooms that [merge] confirmed as left and dropped, so a late
   /// [addMissing] cannot bring one back from a stale local-store read.
   final Set<String> _removedIds = {};

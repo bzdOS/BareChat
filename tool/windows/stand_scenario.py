@@ -62,6 +62,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from urllib.parse import quote, urlparse
 
@@ -139,6 +140,11 @@ ROOM_MENU_SETTINGS = (1096, 355)
 ENABLE_ENCRYPTION = (640, 189)
 ENABLE_CONFIRM = (886, 393)
 ENCRYPT_ENABLE_TRIES = 3   # enable presses, each judged by the frame read
+ENCRYPT_SETTLE_CAP = 45    # s to wait for the enable request to answer
+ENCRYPT_SETTLE_POLL = 3    # s between frame reads while it is in flight
+# the confirm dialog's question: on the frame only while the dialog is open
+# (the frozen UI of a request in flight shows it too)
+ENCRYPT_DIALOG_TEXT = "сквозное шифрование для этой"
 COMPOSER = (690, 633)
 # A right click on a peer bubble opens NO PopupMenu: it opens a white pill
 # toolbar above the bubble's top-left, with 5 coloured emoji and then dark
@@ -348,6 +354,21 @@ def fw_sweep_script(prefix):
 def fw_count(text):
     found = re.findall(r"rules=(\d+)", text or "")
     return int(found[-1]) if found else None
+
+
+# purpose: The one-line guest command for the warm-up request sent right
+# before the sign-in Enter: curl to the homeserver versions URL, printing
+# "<http_code> <time_connect> <time_total>". Holds no account data.
+# intent: The guest's first request over a cold path (ARP entry absent) has
+# stalled for tens of seconds; warming it just before Enter keeps that stall
+# out of the sign-in wait. The short --max-time keeps a dead path cheap.
+WARMUP_MAX_TIME = 10
+
+
+def warmup_command(homeserver):
+    url = homeserver.rstrip("/") + "/_matrix/client/versions"
+    return ('curl.exe -s -o NUL -w "%{http_code} %{time_connect} '
+            f'%{{time_total}}" --max-time {WARMUP_MAX_TIME} {url}')
 
 
 # CONTRACT: "LOCKED=<n>" line (LogonUI processes in session 1), "LOCKAPP=<n>"
@@ -783,6 +804,22 @@ def find_b_reaction_chip(path):
 # END_FIND_B_REACTION_CHIP
 
 
+# CONTRACT: tesseract argument tail, per-call timeout -> completed process.
+#   OMP is pinned to one thread: the login frame OCRs in 0.32s single-threaded
+#   against 0.94s with tesseract's own thread pool (measured on the build host,
+#   2560x1440 frame), and a stalled pool must not multiply. One fresh retry on
+#   a timeout: run 20261203T041240Z lost the whole login step to one call that
+#   held its 120s while the same call takes under a second today.
+def tesseract_run(args, timeout):
+    env = dict(os.environ, OMP_THREAD_LIMIT="1")
+    try:
+        return subprocess.run(["tesseract"] + args, capture_output=True,
+                              text=True, timeout=timeout, env=env)
+    except subprocess.TimeoutExpired:
+        return subprocess.run(["tesseract"] + args, capture_output=True,
+                              text=True, timeout=timeout, env=env)
+
+
 # CONTRACT: png path, lang -> tesseract tsv of the frame at scale 2
 def tsv_of(path, lang="rus+eng"):
     from PIL import Image
@@ -790,9 +827,7 @@ def tsv_of(path, lang="rus+eng"):
     big = path + ".tsv.png"
     try:
         img.resize((img.width * 2, img.height * 2)).save(big)
-        res = subprocess.run(["tesseract", big, "-", "-l", lang,
-                              "--psm", "11", "tsv"],
-                             capture_output=True, text=True, timeout=120)
+        res = tesseract_run([big, "-", "-l", lang, "--psm", "11", "tsv"], 120)
     finally:
         if os.path.exists(big):
             os.unlink(big)
@@ -906,9 +941,7 @@ def _server_box_reads(img, box):
         try:
             chan.resize((chan.width * 3, chan.height * 3)).save(big)
             for psm in ("7", "6"):
-                res = subprocess.run(["tesseract", big, "-", "-l", "rus+eng",
-                                      "--psm", psm], capture_output=True,
-                                     text=True, timeout=60)
+                res = tesseract_run([big, "-", "-l", "rus+eng", "--psm", psm], 60)
                 if re.search(r"http|://|домашн|сервер|homeserver",
                              res.stdout.lower()):
                     return True
@@ -1623,8 +1656,7 @@ def ocr(path, box=None, scale=2, lang="eng"):
     try:
         for variant in (img, ImageOps.invert(img)):
             variant.save(tmp)
-            res = subprocess.run(["tesseract", tmp, "-", "-l", lang, "--psm", "11"],
-                                 capture_output=True, text=True, timeout=120)
+            res = tesseract_run([tmp, "-", "-l", lang, "--psm", "11"], 120)
             out.append(res.stdout)
     finally:
         if os.path.exists(tmp):
@@ -1674,6 +1706,10 @@ class Scenario:
         self.pid_x = None
         self.cleanup_left = ""
         self.room_attempted = False   # the Create button was pressed: a room may exist
+        self.b_tok = None             # B's API session, logged in once, lazily
+        self.b_uid = ""               # B's user id from that login answer
+        self.b_rid = None             # the scenario room's id for B, cached
+        self.b_rid_name = None        # the room name b_rid was resolved for
         self.room_id = None           # id of this run's own room, once the server named it
         self.pid_b = None
         self.t0 = time.time()
@@ -2002,6 +2038,26 @@ class Scenario:
         if reason:
             raise StepFail(reason)
 
+    # purpose: One warm-up request from the guest to the homeserver, right
+    # before sign-in Enter; the outcome is logged and appended to preflight.
+    # intent: Never fails the step and never retries; any exception or bad
+    # answer is only recorded, the sign-in wait stays as it is.
+    def warm_up_path(self):
+        try:
+            rc, out = self.ps(warmup_command(self.cfg["STAND_HOMESERVER"]))
+            result = " ".join((out or "").split()) or f"no output rc={rc}"
+        except Exception as exc:
+            result = type(exc).__name__
+        line = f"warm-up before sign-in: {result}"
+        self.say(line)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        try:
+            with open(os.path.join(self.out, REACH_FILE), "a",
+                      encoding="utf-8") as fh:
+                fh.write(f"{stamp} {line}\n")
+        except OSError:
+            pass
+
     def reset_app(self):
         """Close the app, then delete its persisted state in the session-1
         user's profile, so the login step starts from the sign-in form.
@@ -2162,6 +2218,7 @@ class Scenario:
         if mask_verdict(count, len(secret)) == "empty":
             raise StepFail(f"password not in field: {count} masks, "
                            f"expected {len(secret)}")
+        self.warm_up_path()
         self.gi("key", "Enter")
         self.await_signin(
             self.user(self.ua),
@@ -2375,21 +2432,24 @@ class Scenario:
                     f"{'OK' if ok else 'FAIL'} {ROOM_CLEANUP_STEP} {text}")
 
     def server_domain(self):
-        """The domain of the user ids: what the login answer of B says."""
+        """The domain of the user ids: B's id from the login answer of B's
+        kept API session (no extra login, no logout here)."""
         if self.domain is None:
-            ans = self.api("POST", "/login", body={
-                "type": "m.login.password", "password": self.secret(self.ub),
-                "identifier": {"type": "m.id.user", "user": self.user(self.ub)}})
-            try:
-                uid = ans.get("user_id", "")
-                if ":" not in uid:
-                    raise StepFail("the login answer has no user id")
-                self.domain = uid.split(":", 1)[1]
-            finally:
+            uid = self.b_uid
+            if not uid:
                 try:
-                    self.api("POST", "/logout", ans.get("access_token"), {})
-                except Exception as exc:
-                    self.say(f"domain api logout: {exc}")
+                    self._b_login()
+                except (TimeoutError, urllib.error.URLError) as exc:
+                    reason = exc.reason if isinstance(
+                        exc, urllib.error.URLError) else exc
+                    if not isinstance(reason, TimeoutError):
+                        raise
+                    self.say("B api POST /login: timed out, retrying once")
+                    self._b_login()
+                uid = self.b_uid
+            if ":" not in uid:
+                raise StepFail("the login answer has no user id")
+            self.domain = uid.split(":", 1)[1]
         return self.domain
 
     def tsv_a(self, path):
@@ -2479,8 +2539,7 @@ class Scenario:
         big = path + ".tsv.png"
         try:
             img.resize((img.width * 2, img.height * 2)).save(big)
-            res = subprocess.run(["tesseract", big, "-", "--psm", "11", "tsv"],
-                                 capture_output=True, text=True, timeout=120)
+            res = tesseract_run([big, "-", "--psm", "11", "tsv"], 120)
         finally:
             if os.path.exists(big):
                 os.unlink(big)
@@ -2492,6 +2551,32 @@ class Scenario:
     def chat_open(self):
         self.open_room()
         self.await_text_a("04-chat", "scen", "the room did not open", "chat")
+
+    def encrypt_app_log(self):
+        """The app log as text (fetch_app_log's own file); "" when none."""
+        self.fetch_app_log()
+        try:
+            with open(os.path.join(self.out, "app.log"), encoding="utf-8",
+                      errors="replace") as fh:
+                return fh.read()
+        except OSError:
+            return ""
+
+    def encrypt_settle(self):
+        """After the confirm click: read the frame until it proves ON or the
+        dialog is gone (the app answered), at most ENCRYPT_SETTLE_CAP s. The
+        enable request is a blocking call that freezes the UI while a slow
+        server holds it, so a dialog on the frame means "in flight", and no
+        press may be repeated meanwhile."""
+        waited = 0
+        while True:
+            time.sleep(ENCRYPT_SETTLE_POLL)
+            waited += ENCRYPT_SETTLE_POLL
+            seen = self.body_a(self.frame_a("05-encrypted"))
+            if encryption_on(seen) or not contains(seen, ENCRYPT_DIALOG_TEXT):
+                return seen
+            if waited >= ENCRYPT_SETTLE_CAP:
+                return seen
 
     def encrypt(self):
         """Enable the room's end-to-end encryption, proven on the frame.
@@ -2519,10 +2604,18 @@ class Scenario:
             self.click(ENABLE_ENCRYPTION)
             time.sleep(1.5)
             self.click(ENABLE_CONFIRM)
-            time.sleep(3)
-            seen = self.body_a(self.frame_a("05-encrypted"))
+            seen = self.encrypt_settle()
             if encryption_on(seen):
                 break
+            log = self.encrypt_app_log()
+            if "enable_encryption" in log and "TimedOut" in log:
+                raise StepFail("env: stand did not answer PUT "
+                               "m.room.encryption (app.log: enable_encryption "
+                               "TimedOut)")
+            if contains(seen, ENCRYPT_DIALOG_TEXT):
+                raise StepFail(f"the enable request did not finish in "
+                               f"{ENCRYPT_SETTLE_CAP} s: the dialog is still "
+                               f"on the frame {seen.strip()[:160]!r}")
             if not encryption_off_button(seen):
                 raise StepFail(f"the frame after enabling reads "
                                f"{seen.strip()[:160]!r}: neither the enabled "
@@ -2908,7 +3001,7 @@ class Scenario:
         if token:
             req.add_header("Authorization", "Bearer " + token)
         op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with op.open(req, timeout=30) as resp:
+        with op.open(req, timeout=self.api_timeout) as resp:
             return json.loads(resp.read() or b"{}")
 
     def room_event_ids(self):
@@ -2936,22 +3029,82 @@ class Scenario:
                            "new event of A in it")
         return mine
 
+    api_timeout = 30   # seconds per request; a test may shorten it
+
+    def _b_login(self):
+        """Side B's API session: one password login per run, token kept."""
+        ans = self.api("POST", "/login", body={
+            "type": "m.login.password", "password": self.secret(self.ub),
+            "identifier": {"type": "m.id.user", "user": self.user(self.ub)}})
+        self.b_tok = ans["access_token"]
+        self.b_uid = ans.get("user_id", "")
+        return self.b_tok
+
+    def _b_call(self, method, path):
+        """One call as B on the kept session. A request that timed out is
+        repeated once; a dead token (401 M_UNKNOWN_TOKEN) means one new login
+        and the same call again."""
+        relogged = retried = False
+        while True:
+            try:
+                tok = self.b_tok or self._b_login()
+                return self.api(method, path, tok)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 401 and not relogged \
+                        and b"M_UNKNOWN_TOKEN" in (exc.read() or b""):
+                    relogged = True
+                    self.say("B api: token rejected, logging in again")
+                    self.b_tok = None
+                    continue
+                raise
+            except (TimeoutError, urllib.error.URLError) as exc:
+                reason = exc.reason if isinstance(exc, urllib.error.URLError) \
+                    else exc
+                if retried or not isinstance(reason, TimeoutError):
+                    raise
+                retried = True
+                self.say(f"B api {method} {path.split('?')[0]}: timed out, "
+                         "retrying once")
+
+    def _b_room_named(self, rid):
+        """Is the room's name event the scenario room's name (one event)."""
+        try:
+            ev = self._b_call(
+                "GET", f"/rooms/{quote(rid, safe='')}/state/m.room.name/")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:   # a room without a name
+                return False
+            raise
+        if "name" in ev:
+            return ev["name"] == self.room
+        # an answer without a name (an older server, an emptied name): the
+        # full state of this one room decides
+        st = self._b_call("GET", f"/rooms/{quote(rid, safe='')}/state")
+        return any(e.get("type") == "m.room.name"
+                   and e["content"].get("name") == self.room for e in st)
+
+    def _b_room_id(self):
+        """The scenario room's id as B sees it, looked up once and kept while
+        it is still among B's joined rooms and the room name is unchanged."""
+        joined = self._b_call("GET", "/joined_rooms")["joined_rooms"]
+        if self.b_rid and self.b_rid_name == self.room and self.b_rid in joined:
+            return self.b_rid
+        self.b_rid = None
+        for rid in joined:
+            if self._b_room_named(rid):
+                self.b_rid, self.b_rid_name = rid, self.room
+                return rid
+        raise StepFail("B does not see the scenario room through the API")
+
     def b_messages(self):
         """The raw /messages of the scenario room as side B reads it."""
-        tok = self.api("POST", "/login", body={
-            "type": "m.login.password", "password": self.secret(self.ub),
-            "identifier": {"type": "m.id.user", "user": self.user(self.ub)}}
-        )["access_token"]
-        try:
-            for rid in self.api("GET", "/joined_rooms", tok)["joined_rooms"]:
-                st = self.api("GET", f"/rooms/{quote(rid, safe='')}/state", tok)
-                if any(e.get("type") == "m.room.name"
-                       and e["content"].get("name") == self.room for e in st):
-                    return self.api(
-                        "GET", f"/rooms/{quote(rid, safe='')}/messages"
-                        "?dir=b&limit=30", tok)["chunk"]
-            raise StepFail("B does not see the scenario room through the API")
-        finally:
+        rid = quote(self._b_room_id(), safe="")
+        return self._b_call("GET", f"/rooms/{rid}/messages?dir=b&limit=30")["chunk"]
+
+    def b_api_logout(self):
+        """End of the run: the one logout of B's kept session, best effort."""
+        tok, self.b_tok, self.b_rid = self.b_tok, None, None
+        if tok:
             try:
                 self.api("POST", "/logout", tok, {})
             except Exception as exc:
@@ -3418,6 +3571,7 @@ class Scenario:
                 self.cleanup()
                 self.end_check()
                 self.room_cleanup()
+                self.b_api_logout()
                 pw_reason, pw_warn = self.check_password_absent()
             finally:
                 self.fetch_app_log()

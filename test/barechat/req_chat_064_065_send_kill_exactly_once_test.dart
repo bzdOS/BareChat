@@ -55,7 +55,6 @@ class _FakeBackend implements MatrixBackend {
   @override
   Future<void> markRead(String roomId, String eventId) async {}
 
-  @override
   Future<void> cancelRoomNotification(String roomId) async {}
 
   @override
@@ -81,8 +80,7 @@ void main() {
       expect(
         ctrl.events.where((e) => e.body == 'exactly once body').length,
         1,
-        reason:
-            'precondition: queued send is present exactly once before kill',
+        reason: 'precondition: queued send is present exactly once before kill',
       );
       expect(
         ctrl.events.single.status,
@@ -141,7 +139,9 @@ void main() {
       await restarted.loadMessages();
       await Future<void>.delayed(Duration.zero);
 
-      final sameBody = restarted.events.where((e) => e.body == 'exactly once body');
+      final sameBody = restarted.events.where(
+        (e) => e.body == 'exactly once body',
+      );
       expect(
         sameBody.length,
         1,

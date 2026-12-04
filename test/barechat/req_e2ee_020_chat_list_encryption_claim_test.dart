@@ -194,11 +194,11 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test(
+    testWidgets(
       'ChatController.isEncrypted does not update when a live sync tick '
       'delivers the room with isEncrypted flipped true, with no '
       'loadRoomInfo() call in between',
-      () async {
+      (tester) async {
         const roomId = '!enc:s.org';
         // Tick 1: server confirms the room as NOT yet encrypted (matches
         // what the initial loadRoomInfo() below also reads).
@@ -227,7 +227,6 @@ void main() {
         addTearDown(BareChatBackend.resetBackend);
 
         final ctrl = ChatController(roomId, BareChatBackend());
-        addTearDown(ctrl.dispose);
 
         // Establish the baseline the same way the real chat screen does:
         // an explicit loadRoomInfo() call (chat_view.dart's initState).
@@ -243,8 +242,8 @@ void main() {
         // real-world "server confirms it, UI never re-reads it" scenario.
         await BareChatBackend().startSync();
         addTearDown(() => BareChatBackend().stopSync());
-        await Future.delayed(const Duration(milliseconds: 1300));
-        await Future.delayed(const Duration(milliseconds: 1300));
+        await tester.pump(const Duration(milliseconds: 1300));
+        await tester.pump(const Duration(milliseconds: 1300));
 
         expect(
           ctrl.isEncrypted,
@@ -255,6 +254,8 @@ void main() {
               'must follow that change instead of keeping the value read at '
               'the last explicit loadRoomInfo() call',
         );
+        BareChatBackend().stopSync();
+        ctrl.dispose();
       },
       // FIXED (REQ-E2EE-020): ChatController's onSync handler now applies
       // every delivered room's isEncrypted via _applyEncryptionState (the

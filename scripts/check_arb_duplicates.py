@@ -56,6 +56,12 @@ TEMPLATE = os.path.join(ROOT, 'lib/l10n/intl_en.arb')
 # (or more) keys that are allowed to share text, with the reason a human
 # checked and decided to keep them separate.
 ALLOWED = {
+    frozenset({'userSettingsDisplayNameLabel', 'userSettingsDisplayNameWhatOthersSee'}):
+        "userSettingsDisplayNameLabel is the floating label of the name "
+        "text input. userSettingsDisplayNameWhatOthersSee is the section "
+        "heading above that input in the user settings screen. Same "
+        "English words, different widget role (input label versus "
+        "section header); the two are translated independently.",
     frozenset({'roomDirectoryFallbackName', 'roomSettingsRoomLabel'}):
         "roomDirectoryFallbackName stands in for a room's proper NAME (the "
         "fallback display name for an unnamed room, and the '@room' "

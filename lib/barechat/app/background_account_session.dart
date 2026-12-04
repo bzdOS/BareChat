@@ -37,6 +37,7 @@
 /// AccountManager._startBackgroundSessionForUserId's own dbPath guard.
 // END_BACKGROUND_ACCOUNT_SESSION
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart'
     show BareChatBackend, resolveMxcUrl;
@@ -61,8 +62,9 @@ class BackgroundAccountSession {
     required String userId,
     required String homeserver,
     required String dbPath,
+    @visibleForTesting RustSdkBackend Function()? backendFactory,
   }) async {
-    final backend = RustSdkBackend();
+    final backend = (backendFactory ?? RustSdkBackend.new)();
     await diagTraced('TL bgInit', () => backend.initOffUi(dbPath: dbPath));
     if (!backend.isLoggedIn) {
       backend.dispose();

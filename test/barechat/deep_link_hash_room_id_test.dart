@@ -24,9 +24,6 @@ void main() {
       Uri.parse('https://matrix.to/#/$roomWithHash'),
     );
 
-    // ignore: avoid_print
-    print('DEEPLINK raw=#/$roomWithHash -> roomId=${target?.roomId}');
-
     expect(
       target?.roomId,
       roomWithHash,
@@ -38,9 +35,6 @@ void main() {
 
   test('a percent-encoded id is decoded, not carried as text', () {
     final target = targetFromUri(Uri.parse('https://matrix.to/#/!a%23b:c'));
-
-    // ignore: avoid_print
-    print('DEEPLINK encoded=#/!a%23b:c -> roomId=${target?.roomId}');
 
     expect(
       target?.roomId,

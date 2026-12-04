@@ -50,10 +50,7 @@ final _history = <BCEvent>[
       // (EncryptedMediaCache.resolve → Image.file), so the image actually
       // assembles at its declared size instead of collapsing on the
       // mock-HTTP 400 every flutter widget test gets.
-      'file': {
-        'url': 'mxc://localhost/photo',
-        'mimetype': 'image/png',
-      },
+      'file': {'url': 'mxc://localhost/photo', 'mimetype': 'image/png'},
       'info': {
         'w': _fixtureWidth,
         'h': _fixtureHeight,
@@ -196,15 +193,20 @@ void main() {
     // fake's decryptMedia), so the image is assembled and on screen — the
     // media block is measured on the loaded image, not on an error card.
     final mediaKey = find.byKey(const ValueKey<int>(0));
-    expect(mediaKey, findsOneWidget,
-        reason: 'the keyed media block must be on screen for the frame');
-    expect(find.text('Image failed to load'), findsNothing,
-        reason: 'local bytes must actually load the media');
-    final mediaBox =
-        mediaKey.evaluate().first.findRenderObject()! as RenderBox;
+    expect(
+      mediaKey,
+      findsOneWidget,
+      reason: 'the keyed media block must be on screen for the frame',
+    );
+    expect(
+      find.text('Image failed to load'),
+      findsNothing,
+      reason: 'local bytes must actually load the media',
+    );
+    final mediaBox = mediaKey.evaluate().first.findRenderObject()! as RenderBox;
     // Media block = the ClipRRect the loaded image sits in (the clamp
     // _ImageContent._buildImage wraps it with), sized by _mediaWidth.
-    RenderObject? clip = mediaBox.parent;
+    var clip = mediaBox.parent;
     while (clip != null && clip is! RenderClipRRect) {
       clip = clip.parent;
     }
@@ -221,16 +223,7 @@ void main() {
     final blockW = block.size.width;
     final bubbleW = bubble.size.width;
     final leftInset = captionPos.dx - bubblePos.dx;
-    final captionRight =
-        captionPos.dx + captionBox.size.width - bubblePos.dx;
-    // ignore: avoid_print
-    print(
-      'B5_GEOMETRY: mediaBlockW=${blockW.toStringAsFixed(1)} '
-      'bubbleW=${bubbleW.toStringAsFixed(1)} '
-      'captionLeftInset=${leftInset.toStringAsFixed(1)} '
-      'captionRight=${captionRight.toStringAsFixed(1)} '
-      'viewportW=1280',
-    );
+    final captionRight = captionPos.dx + captionBox.size.width - bubblePos.dx;
 
     late List<int> bytes;
     await tester.runAsync(() async {
@@ -256,8 +249,6 @@ void main() {
     final path = '${outDir.path}/$filename';
     File(path).writeAsBytesSync(bytes);
 
-    // ignore: avoid_print
-    print('FRAME_CAPTURED: $path ${bytes.length} bytes sha=$sha');
     expect(bytes.length, greaterThan(10000));
 
     // Acceptance: the media block is proportionate (not the full feed
@@ -265,7 +256,8 @@ void main() {
     expect(
       blockW,
       lessThanOrEqualTo(480.0),
-      reason: 'media block must hug its content, not the 0.75×screen bubble '
+      reason:
+          'media block must hug its content, not the 0.75×screen bubble '
           'allowance (960px at 1280)',
     );
     expect(blockW, greaterThanOrEqualTo(96.0));

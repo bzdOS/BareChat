@@ -20,6 +20,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 const _roomId = '!header:localhost';
 
@@ -109,8 +110,7 @@ void main() {
   /// the merged subtitle text. The AppBar's own header node has an empty
   /// label, so "header flag plus a non-empty name" identifies ours.
   String headerName(WidgetTester tester) {
-    final root =
-        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     SemanticsNode? walk(SemanticsNode node) {
       if (node.flagsCollection.isHeader && node.label.isNotEmpty) return node;
       SemanticsNode? found;
@@ -235,10 +235,7 @@ void main() {
       // participant by fact (the same [_participantCount] the header
       // subtitle uses), never echoing the server's 0.
       expect(find.textContaining('0 участников'), findsNothing);
-      expect(
-        find.textContaining('В комнате 1 участник'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('В комнате 1 участник'), findsOneWidget);
     },
   );
 }

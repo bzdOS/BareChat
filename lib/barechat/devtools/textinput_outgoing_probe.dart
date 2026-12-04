@@ -20,12 +20,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'input_trace.dart';
+
 const String _probeChannel = 'flutter/textinput';
 const String _marker = 'TEXTINPUT-PROBE-OUT';
 
-/// Installs the probe. A no-op in a non-debug build.
+/// Installs the probe. A no-op in a non-debug build unless the opt-in
+/// `BARECHAT_INPUT_TRACE=1` switch is set (see `input_trace.dart`); under the
+/// switch the redacted `INPUTTRACE` lines are emitted, in release too.
 void installTextinputOutgoingProbe() {
-  if (!kDebugMode) {
+  if (!kDebugMode && !InputTrace.enabled) {
     return;
   }
   // Constructing the subclass registers it as the binding instance, so the
@@ -37,8 +41,14 @@ class _TextinputProbeBinding extends WidgetsFlutterBinding {
   BinaryMessenger? _probe;
 
   @override
-  BinaryMessenger get defaultBinaryMessenger =>
-      _probe ??= _ProbeMessenger(super.defaultBinaryMessenger);
+  BinaryMessenger get defaultBinaryMessenger => _probe ??= _build();
+
+  BinaryMessenger _build() {
+    var m = super.defaultBinaryMessenger;
+    if (kDebugMode) m = _ProbeMessenger(m);
+    if (InputTrace.enabled) m = InputTraceMessenger(m);
+    return m;
+  }
 }
 
 class _ProbeMessenger implements BinaryMessenger {

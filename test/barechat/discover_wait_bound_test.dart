@@ -78,16 +78,13 @@ void main() {
     final buttonFinder = find.byKey(LoginKeys.signIn);
     await tester.ensureVisible(buttonFinder);
     await tester.pumpAndSettle();
-    final button = tester.widget<ButtonStyleButton>(buttonFinder);
-    // ignore: avoid_print
-    print('DISCOVER-WAIT buttonLive=${button.onPressed != null}');
+    expect(
+      tester.widget<ButtonStyleButton>(buttonFinder).onPressed,
+      isNotNull,
+      reason: 'the sign-in button must be live, or the tap below does nothing',
+    );
     await tester.tap(buttonFinder);
     await tester.pump();
-    // ignore: avoid_print
-    print(
-      'DISCOVER-WAIT submitted, waiting '
-      'spinner=${find.byType(CircularProgressIndicator).evaluate().length}',
-    );
 
     // Past the bound the form must have come back. The clock here is the test's
     // own, so this costs no real time.
@@ -96,11 +93,6 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pump(const Duration(seconds: 1));
 
-    // ignore: avoid_print
-    print(
-      'DISCOVER-WAIT after 31s '
-      'spinner=${find.byType(CircularProgressIndicator).evaluate().length}',
-    );
     expect(
       find.byType(CircularProgressIndicator),
       findsNothing,

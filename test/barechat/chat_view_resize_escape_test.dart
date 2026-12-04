@@ -6,7 +6,6 @@
 // a room was open and Escape then returned to the chat list. This drives the
 // real BCChatList and BCChatView through that sequence and requires that no
 // framework exception is raised.
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';

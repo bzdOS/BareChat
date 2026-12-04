@@ -40,7 +40,7 @@ Future<String> _read(_OneSlotCore core, String room) async {
 }
 
 // That RustSdkBackend.getMessages hands its work to the gate is a static guard
-// in static_guards_backend_test.dart (fixed_job_slot_gate group).
+// in backend_behaviour_job_gate_test.dart.
 void main() {
   test('control: without the gate an overlapping read returns another room', () async {
     final core = _OneSlotCore();

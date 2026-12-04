@@ -337,6 +337,18 @@
     <verify>Create a room with `creation_content.type` set (either a custom value or the spec's own "m.space"); after syncing, confirm the room's type is readable back — locally by any member (including the creator, from a fresh client/session with no prior local cache) and, independently, directly from the homeserver's own persisted `m.room.create` state event.</verify>
     <issues>BareChat</issues>
   <user_summary>Have a room created with a custom type still recognised as that type by every member.</user_summary></story_room_type_detection_req>
+  <!-- REQ-ROOM-045: room actions that wait on the homeserver (leave, kick, ban,
+       forget, set-unread-flag) ran their network call inside the FFI call on the
+       Flutter UI isolate, so the UI froze until the homeserver answered. They now
+       run as core background jobs the Dart side awaits (ffi-core `_start`
+       macros, ffi_autogen.py, gen_ffi.py `job: true`). -->
+  <room_actions_never_block_the_ui_req ID="REQ-ROOM-045" ISSUES="0" OPEN="0">
+    <actor>User leaving, forgetting, kicking from, banning from or marking unread a room while the homeserver is slow or unreachable</actor>
+    <action>Trigger one of those room actions</action>
+    <goal>The UI keeps drawing and answering input until the homeserver answers; the action then completes, or fails with the core's own error text</goal>
+    <verify>With the core's action held open (a fake that does not answer), the FFI start call returns at once and the Dart call's Future stays pending while the event loop runs; when the core job finishes the Future completes, and when the job fails it throws with the core's failure text. The same holds for the macro-generated start functions and the generated autogen ones.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Leaving, banning or forgetting a room never freezes the app while the server is slow.</user_summary></room_actions_never_block_the_ui_req>
   <display_name_visible_to_other_users_req ID="REQ-ROOM-037" ISSUES="0" OPEN="0">
     <actor>A second, genuinely independent user in the same room</actor>
     <action>Views a room member whose display name contains internal spaces</action>

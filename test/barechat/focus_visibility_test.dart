@@ -48,7 +48,6 @@
 // video_preview.dart's fullscreen chrome-toggle (Wave 9), which is where
 // this file finds a real, concrete, previously-undetected bug — see below.
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:barechat/barechat/barechat_backend.dart';

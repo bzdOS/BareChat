@@ -27,6 +27,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -79,8 +80,7 @@ void main() {
       final handle = tester.ensureSemantics();
       try {
         await pump(tester, cfg.$1, cfg.$2);
-        final root =
-            tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+        final root = rootSemanticsNodeOf(tester);
         // ignore: avoid_print
         print('=== ${cfg.$3} ===\n${dump(root)}\n=== /${cfg.$3} ===');
 

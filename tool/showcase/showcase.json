@@ -1,7 +1,17 @@
 {
+  "excluded_accounts": ["bc_and_phone", "bc_and_peer", "bc_lin_a1", "bc_lin_b1", "bc_lin_snap1"],
+  "excluded_prefixes": ["BC_WIN_", "bc_win_"],
   "client": {
     "server_address": "https://matrix.example.org",
     "windows_display_name": "anna"
+  },
+  "capture": {
+    "user_env": "SHOWCASE_USER",
+    "password_env": "SHOWCASE_PASSWORD",
+    "chat_room": "Дача: планы на выходные",
+    "reactions_room": "Книжный клуб",
+    "settings_label": "Настройки",
+    "ready_timeout_s": 90
   },
   "personas": {
     "anna": "Анна Соколова",

@@ -6,8 +6,6 @@
 // the session and route to sign-in without further polling; a soft logout
 // must not.
 
-import 'dart:async';
-
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -42,7 +40,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('hard logout: router goes to sign-in, sync stops polling', () async {
+  testWidgets('hard logout: router goes to sign-in, sync stops polling', (tester) async {
     final b = _RevokedBackend(hard: true);
     final uc = SyncUseCase(b);
     final calls = <String>[];
@@ -51,21 +49,24 @@ void main() {
       endSession: () async => calls.add('end'),
       goToSignIn: () => calls.add('signin'),
     );
+    final ended = uc.onSessionEnded.first.timeout(const Duration(seconds: 8));
     uc.start();
-    await uc.onSessionEnded.first.timeout(const Duration(seconds: 8));
-    await Future<void>.delayed(const Duration(seconds: 5));
+    // the first poll fires after 1 s; the bound below is the old timeout
+    await tester.pump(const Duration(seconds: 8));
+    await ended;
+    await tester.pump(const Duration(seconds: 5));
     uc.stop();
     expect(calls, ['end', 'signin']);
     expect(b.polls, 1);
   });
 
-  test('soft logout: no sign-in, local data kept, loop keeps retrying', () async {
+  testWidgets('soft logout: no sign-in, local data kept, loop keeps retrying', (tester) async {
     final b = _RevokedBackend(hard: false);
     final uc = SyncUseCase(b);
     var ended = 0;
     uc.onSessionEnded.listen((_) => ended++);
     uc.start();
-    await Future<void>.delayed(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 6));
     uc.stop();
     expect(ended, 0);
     expect(b.polls, greaterThan(1));

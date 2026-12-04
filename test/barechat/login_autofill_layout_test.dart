@@ -75,12 +75,6 @@ void main() {
 
     final groups = find.byType(AutofillGroup);
     final afterCrossing = tester.element(groups.first);
-    // ignore: avoid_print
-    print(
-      'CROSSING groups=${groups.evaluate().length} '
-      'sameGroupElement=${identical(afterCrossing, groupBefore)} '
-      'hasAnyClients=${tester.testTextInput.hasAnyClients}',
-    );
 
     expect(
       groups,
@@ -143,7 +137,6 @@ void main() {
       reason: 'the tap must open a connection to begin with',
     );
 
-    final elementBefore = tester.element(username);
     // What a keyboard actually does: it takes body height away. The screen
     // switches arrangement below 300 logical pixels, so this is the crossing
     // the device makes — and it is not the same crossing as a narrow window.
@@ -156,17 +149,6 @@ void main() {
     // matters is which arrangement ran and what happened to the field.
     tester.takeException();
     addTearDown(tester.view.reset);
-
-    // ignore: avoid_print
-    print(
-      'KEYBOARD-UP connection=${tester.testTextInput.hasAnyClients} '
-      'fieldPresent=${username.evaluate().length} '
-      'sameElement='
-      '${identical(tester.element(username), elementBefore)} '
-      'body=${tester.getSize(find.byType(Scaffold)).height} '
-      'scrollsAroundField='
-      '${find.ancestor(of: username, matching: find.byType(SingleChildScrollView)).evaluate().length}',
-    );
 
     expect(
       tester.testTextInput.hasAnyClients,

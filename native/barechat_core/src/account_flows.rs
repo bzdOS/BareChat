@@ -209,8 +209,14 @@ pub(crate) const POINTED_TO_PREFIX: &str = "The server pointed to ";
 /// typed, the typed URL is checked and used instead; if neither answers the
 /// error names the discovered address and why it failed.
 pub(crate) async fn resolve_homeserver(input: &str) -> Result<String, String> {
+    resolve_homeserver_within(input, Duration::from_secs(20)).await
+}
+
+/// [resolve_homeserver] with the discovery bound as a parameter (tests only
+/// pass something other than 20s).
+async fn resolve_homeserver_within(input: &str, limit: Duration) -> Result<String, String> {
     let built = tokio::time::timeout(
-        Duration::from_secs(20),
+        limit,
         Client::builder().user_agent(USER_AGENT).server_name_or_homeserver_url(input).build(),
     )
     .await;
@@ -709,4 +715,26 @@ pub extern "C" fn barechat_submit_verification_token(
 
     let res = bc.rt.block_on(submit_verification_token(&url, &sid, &client_secret, &token));
     match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+#[cfg(test)]
+mod discovery_timeout_tests {
+    use super::*;
+
+    /// Discovery against a server that accepts the connection and never
+    /// answers must end in the native timeout text, and that text must be
+    /// classified as the `timeout` kind (what Dart's loginErrorText keys on).
+    #[tokio::test]
+    async fn silent_server_gives_timeout_text_and_kind() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let started = std::time::Instant::now();
+        let err = resolve_homeserver_within(&url, Duration::from_secs(2))
+            .await
+            .expect_err("a silent server must not resolve");
+        assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+        assert!(err.contains("Timed out contacting the homeserver"), "got: {err}");
+        assert_eq!(crate::error_kinds::auth_error_kind(&err), Some("timeout"));
+        drop(listener);
+    }
 }

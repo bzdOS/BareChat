@@ -14,8 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Backend implements MatrixBackend {
   @override
   String? get userId => '@me:localhost';
-  @override
-  List<BCRoom> get rooms => [BCRoom('!r:localhost', name: 'Room', memberCount: 1)];
+  List<BCRoom> get rooms => [
+    BCRoom('!r:localhost', name: 'Room', memberCount: 1),
+  ];
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -34,7 +35,9 @@ void main() {
     BareChatBackend.resetBackend();
   });
 
-  testWidgets('Enter with a non-empty search opens the first filtered room', (tester) async {
+  testWidgets('Enter with a non-empty search opens the first filtered room', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -57,12 +60,15 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(MaterialApp.router(
-      routerConfig: router,
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-    ));
-    for (var i = 0; i < 10; i++) await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+      ),
+    );
+    for (var i = 0; i < 10; i++)
+      await tester.pump(const Duration(milliseconds: 120));
 
     await tester.enterText(find.byType(TextField).first, 'Room');
     await tester.pump(const Duration(milliseconds: 300));
@@ -94,12 +100,15 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(MaterialApp.router(
-      routerConfig: router,
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-    ));
-    for (var i = 0; i < 10; i++) await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+      ),
+    );
+    for (var i = 0; i < 10; i++)
+      await tester.pump(const Duration(milliseconds: 120));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

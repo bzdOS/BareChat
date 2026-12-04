@@ -5,9 +5,7 @@
 // purpose: The core answers a failed call (a null native handle among them,
 // since the core's null-handle guard) with {"error": "..."} where the success
 // answer is a list or an object. decodeCoreJson is the one place that turns
-// such an answer into a CoreError; the template and generated wrappers no
-// longer decode core JSON themselves (that last rule is a static guard in
-// static_guards_backend_test.dart).
+// such an answer into a CoreError.
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 

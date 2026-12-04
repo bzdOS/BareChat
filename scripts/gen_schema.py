@@ -343,7 +343,8 @@ void main() {
 
 # Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
 # reads their step tables: no generated Dart test for them, but their steps are still checked here.
-DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "restart"}
+DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reaction", "restart",
+                         "delete-own"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -394,7 +395,7 @@ def generate_headless(xml):
             sid, act = st.get("semantics-id"), st.get("action")
             if st.get("by") == "key" and sid not in key_finder:
                 raise SystemExit("step %s: widget %s has no key" % (st.get("id"), sid))
-            if (act in ("enter-text", "tap", "expect-present", "expect-absent") or (act == "expect-text" and sid)) and sid not in finder:
+            if (act in ("enter-text", "tap", "expect-present") or (act in ("expect-text", "expect-absent") and sid)) and sid not in finder:
                 raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
             body.append("    // step %s" % st.get("id"))
             if act == "enter-text":
@@ -420,10 +421,21 @@ def generate_headless(xml):
                 if sid:
                     text = "find.descendant(of: %s, matching: %s)" % (finder[sid], text)
                 body.append("    expect(%s, findsOneWidget);" % text)
+            elif act == "long-press" and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                if sid not in finder:
+                    raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
             elif act in ("expect-absent", "backend-emit") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
                 # run by the generic widget test only; no generated Dart for them
                 if act == "backend-emit" and st.get("value") is None:
                     raise SystemExit("step %s: backend-emit needs a value" % st.get("id"))
+            elif act in ("wait-sync", "expect-backend-call", "expect-count") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # wait-sync: let the scripted backend's next sync answer reach the app;
+                # expect-backend-call: value is the recorded call "send:<body>", "react:<event id> <key>"
+                # or "redact:<event id>"; expect-count: value is how many widgets carry the semantics id.
+                if act == "expect-backend-call" and st.get("value") is None:
+                    raise SystemExit("step %s: expect-backend-call needs a value" % st.get("id"))
+                if act == "expect-count" and (sid is None or st.get("value") is None):
+                    raise SystemExit("step %s: expect-count needs a semantics-id and a value" % st.get("id"))
             else:
                 raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))
         if scn.get("id") in DRIVER_ONLY_SCENARIOS:

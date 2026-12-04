@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -721,7 +722,7 @@ mixin RoomJoining on BCChatListState {
       await _refresh();
       if (roomId != null && mounted) {
         context.go(
-          '/bc/rooms/${Uri.encodeComponent(roomId)}',
+          roomLocation(roomId),
         ); // #1844: open DM on creation
       }
     } catch (e) {
@@ -1087,9 +1088,11 @@ class BCChatListController extends BCChatListState
   void onChatTapById(String roomId, [String? eventId]) {
     if (!mounted) return;
     final target = eventId == null || eventId.isEmpty
-        ? '/bc/rooms/${Uri.encodeComponent(roomId)}'
-        : '/bc/rooms/${Uri.encodeComponent(roomId)}'
-              '?event=${Uri.encodeQueryComponent(eventId)}';
+        ? roomLocation(roomId)
+        : roomLocation(
+            roomId,
+            suffix: '?event=${Uri.encodeQueryComponent(eventId)}',
+          );
     context.go(target);
   }
 
@@ -1889,7 +1892,7 @@ class BCChatListController extends BCChatListState
       context.push('/bc/spaces/${room.id}');
       return;
     }
-    context.go('/bc/rooms/${Uri.encodeComponent(room.id)}');
+    context.go(roomLocation(room.id));
   }
 
   Future<void> _logout() async {

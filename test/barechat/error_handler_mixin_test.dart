@@ -27,7 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Host extends StatefulWidget {
-  const _Host({super.key});
+  const _Host();
   @override
   State<_Host> createState() => _HostState();
 }

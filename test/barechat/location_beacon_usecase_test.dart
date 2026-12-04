@@ -274,7 +274,7 @@ void main() {
   });
 
   group('periodic sampling', () {
-    test('samples and sends a fresh m.beacon update on each tick', () async {
+    testWidgets('samples and sends a fresh m.beacon update on each tick', (tester) async {
       final usecase = LocationBeaconUseCase(
         backend,
         sampleInterval: const Duration(milliseconds: 20),
@@ -289,7 +289,7 @@ void main() {
         hasLength(1),
       ); // the immediate one from start()
 
-      await Future<void>.delayed(const Duration(milliseconds: 90));
+      await tester.pump(const Duration(milliseconds: 90));
       await usecase.stop(
         '!room:localhost',
       ); // stop before asserting so the timer can't fire again mid-assert
@@ -305,9 +305,9 @@ void main() {
       );
     });
 
-    test(
+    testWidgets(
       'stopping cancels the periodic timer — no further updates after stop',
-      () async {
+      (tester) async {
         final usecase = LocationBeaconUseCase(
           backend,
           sampleInterval: const Duration(milliseconds: 15),
@@ -319,7 +319,7 @@ void main() {
         await usecase.stop('!room:localhost');
         final countAtStop = backend.updateCalls.length;
 
-        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await tester.pump(const Duration(milliseconds: 80));
 
         expect(backend.updateCalls.length, countAtStop);
       },
@@ -349,9 +349,9 @@ void main() {
       expect(backend.stopCalls, isEmpty);
     });
 
-    test(
+    testWidgets(
       'automatic expiry stops the share on its own once the chosen duration elapses',
-      () async {
+      (tester) async {
         final usecase = LocationBeaconUseCase(
           backend,
           sampleInterval: const Duration(hours: 1),
@@ -363,7 +363,7 @@ void main() {
         );
         expect(usecase.activeFor('!room:localhost'), isNotNull);
 
-        await Future<void>.delayed(const Duration(milliseconds: 90));
+        await tester.pump(const Duration(milliseconds: 90));
 
         expect(usecase.activeFor('!room:localhost'), isNull);
         expect(backend.stopCalls, ['!room:localhost']);
@@ -371,9 +371,9 @@ void main() {
     );
   });
 
-  test(
+  testWidgets(
     'dispose cancels every room\'s timers so nothing fires after the app tears it down',
-    () async {
+    (tester) async {
       final usecase = LocationBeaconUseCase(
         backend,
         sampleInterval: const Duration(milliseconds: 15),
@@ -389,7 +389,7 @@ void main() {
       final countAtDispose = backend.updateCalls.length;
 
       usecase.dispose();
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await tester.pump(const Duration(milliseconds: 80));
 
       expect(backend.updateCalls.length, countAtDispose);
     },

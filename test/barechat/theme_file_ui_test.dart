@@ -197,11 +197,13 @@ void main() {
       chatBackground: 0xFF263238,
     );
     final bytes = Uint8List.fromList(imported.encode().codeUnits);
-    installPicker(_FakeFilePicker(
-      FilePickerResult([
-        PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
-      ]),
-    ));
+    installPicker(
+      _FakeFilePicker(
+        FilePickerResult([
+          PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
+        ]),
+      ),
+    );
 
     await pumpSettings(tester);
     await scrollToButton(tester, 'Import theme from file');
@@ -228,11 +230,13 @@ void main() {
   testWidgets('REQ-THEME-025: importing a corrupt file shows an error and '
       'does not change any persisted setting', (tester) async {
     final bytes = Uint8List.fromList('not a valid theme file'.codeUnits);
-    installPicker(_FakeFilePicker(
-      FilePickerResult([
-        PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
-      ]),
-    ));
+    installPicker(
+      _FakeFilePicker(
+        FilePickerResult([
+          PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
+        ]),
+      ),
+    );
 
     await pumpSettings(tester);
     await scrollToButton(tester, 'Import theme from file');

@@ -6,7 +6,6 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -74,8 +73,9 @@ void main() {
     );
   }
 
-  testWidgets('chat list scroll-to-top FAB is at least 48 logical px tall',
-      (tester) async {
+  testWidgets('chat list scroll-to-top FAB is at least 48 logical px tall', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -92,16 +92,19 @@ void main() {
 
     final fab = find.byIcon(Icons.keyboard_arrow_up);
     expect(fab, findsOneWidget);
-    final semantics = find.ancestor(
-      of: fab,
-      matching: find.byType(Semantics),
-    );
+    final semantics = find.ancestor(of: fab, matching: find.byType(Semantics));
     // The outer Semantics node carries the tap target.
     final target = semantics.first;
     final size = tester.getSize(target);
-    expect(size.height, greaterThanOrEqualTo(48.0),
-        reason: 'FAB height ${size.height} < 48');
-    expect(size.width, greaterThanOrEqualTo(48.0),
-        reason: 'FAB width ${size.width} < 48');
+    expect(
+      size.height,
+      greaterThanOrEqualTo(48.0),
+      reason: 'FAB height ${size.height} < 48',
+    );
+    expect(
+      size.width,
+      greaterThanOrEqualTo(48.0),
+      reason: 'FAB width ${size.width} < 48',
+    );
   });
 }

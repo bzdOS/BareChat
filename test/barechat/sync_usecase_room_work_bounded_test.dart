@@ -6,7 +6,6 @@
 // before any per-room future completes, nothing already in the sync is asked
 // again per room, concurrency is bounded and above one, and a repeat start
 // asks for nothing it already knows.
-import 'dart:async';
 
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -78,7 +77,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('200 rooms: list first, no state requests, bounded parallel members', () async {
+  testWidgets('200 rooms: list first, no state requests, bounded parallel members', (tester) async {
     final backend = _Backend([
       BCSyncResult('b0', rooms: _rooms()),
       BCSyncResult('b1', rooms: const []),
@@ -93,8 +92,11 @@ void main() {
       }
     });
     u.start(fromLogin: true);
-    await Future.delayed(const Duration(milliseconds: 3000));
+    await tester.pump(const Duration(milliseconds: 3000));
     u.stop();
+    // stop() does not cancel a poll already in flight: it reschedules a 1 s
+    // timer that then sees the loop stopped. Let that run out.
+    await tester.pump(const Duration(milliseconds: 1100));
     // (a) list shown before any per-room future finished; no per-room state.
     expect(firstListRooms, 200);
     expect(completedAtFirstList, 0);

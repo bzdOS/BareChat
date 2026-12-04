@@ -29,14 +29,27 @@ class _ThinBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async => null;
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      BCMessagesResult([
-        BCEvent(r'$a', senderId: '@bob:localhost', body: 'm1', messageType: 'm.text', eventType: 'm.room.message', originServerTs: DateTime.now().millisecondsSinceEpoch),
-      ], end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult([
+    BCEvent(
+      r'$a',
+      senderId: '@bob:localhost',
+      body: 'm1',
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+    ),
+  ], end: '');
   @override
-  Future<BCRoom?> getRoom(String roomId) async => BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
+  Future<BCRoom?> getRoom(String roomId) async =>
+      BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
   @override
-  Future<List<BCRoom>> getRooms() async => [BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false)];
+  Future<List<BCRoom>> getRooms() async => [
+    BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false),
+  ];
   @override
   Future<String?> getStateEvent(String roomId, String eventType) async => null;
   @override
@@ -67,22 +80,26 @@ void main() {
   testWidgets('delete dialog on ru: Russian strings, honest text, no English', (
     tester,
   ) async {
-    final ru = jsonDecode(File('lib/l10n/intl_ru.arb').readAsStringSync())
-        as Map<String, dynamic>;
-    final en = jsonDecode(File('lib/l10n/intl_en.arb').readAsStringSync())
-        as Map<String, dynamic>;
+    final ru =
+        jsonDecode(File('lib/l10n/intl_ru.arb').readAsStringSync())
+            as Map<String, dynamic>;
+    final en =
+        jsonDecode(File('lib/l10n/intl_en.arb').readAsStringSync())
+            as Map<String, dynamic>;
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     const locale = Locale('ru');
     await tester.runAsync(() => L10n.delegate.load(locale));
-    await tester.pumpWidget(MaterialApp(
-      locale: locale,
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: '!r:localhost'),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: locale,
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: '!r:localhost'),
+      ),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
@@ -90,7 +107,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('Выбрать все сообщения'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byTooltip(ru['chatViewDeleteSelectedTooltip'] as String));
+    await tester.tap(
+      find.byTooltip(ru['chatViewDeleteSelectedTooltip'] as String),
+    );
     await tester.pump(const Duration(milliseconds: 500));
 
     final dialog = find.byType(AlertDialog);
@@ -105,10 +124,17 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: dialog, matching: find.text(ru['chatViewDeleteMessageBody'] as String)),
+      find.descendant(
+        of: dialog,
+        matching: find.text(ru['chatViewDeleteMessageBody'] as String),
+      ),
       findsOneWidget,
     );
-    for (final english in [en['cancel'], en['chatViewDeleteMessageBody'], en['chatViewCannotBeUndone']]) {
+    for (final english in [
+      en['cancel'],
+      en['chatViewDeleteMessageBody'],
+      en['chatViewCannotBeUndone'],
+    ]) {
       expect(
         find.descendant(of: dialog, matching: find.text(english as String)),
         findsNothing,

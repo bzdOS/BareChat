@@ -48,10 +48,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('cold-loaded encrypted room gets its last message as preview', () async {
+  testWidgets('cold-loaded encrypted room gets its last message as preview', (tester) async {
     final uc = SyncUseCase(_ColdBackend());
     uc.start();
-    await Future.delayed(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(uc.store.byId('!e:s')!.latestEvent?.body, 'last words');
     uc.stop();
   });

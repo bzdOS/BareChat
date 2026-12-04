@@ -131,6 +131,19 @@ pub trait FfiContext {
     /// purpose: Record the last FFI error message (for Dart to surface).
     /// default: no-op; implement to store into the handle.
     fn record_error(&self, _msg: String) {}
+    /// purpose: Start `fut` as a background job under the slot name `op` and
+    ///   return at once; the caller polls the slot for the outcome. REQ-ROOM-045.
+    /// input: op: &str - the job slot name (a name with ':' is private to one
+    ///   call); fut: the owned, 'static work, resolving to Ok(()) or the
+    ///   failure text.
+    /// output: 0 when the job was started, nonzero when it could not be.
+    /// sideEffects: spawns a task on the context's runtime and stores its
+    ///   outcome in the slot: a non-empty success marker, or the failure text.
+    fn spawn_status_job(
+        &self,
+        op: &str,
+        fut: std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>>,
+    ) -> i32;
 }
 
 /// purpose: Run a closure's future and convert `Result<T, E>` into i32 status,
@@ -145,6 +158,7 @@ pub fn result_to_status<C: FfiContext, T, E: std::fmt::Display>(ctx: &C, res: Re
 /// purpose: Generate extern "C" fn that looks up a Room, calls an async closure
 ///   on it with no extra params, returns i32 (0 = ok, -1 = error).
 /// input: $ctx: FfiContext implementor, $fn: C function name, $body: |Room| -> impl Future.
+///   Also emits `<fn>_start` (background job form, REQ-ROOM-045).
 #[macro_export]
 macro_rules! ffi_room_void {
     ($ctx:ty, $fn:ident, $body:expr) => {
@@ -160,6 +174,35 @@ macro_rules! ffi_room_void {
                 Err(e) => e,
             }
         }
+
+        // START_FFI_ROOM_VOID_START
+        const _: () = {
+            #[unsafe(export_name = concat!(stringify!($fn), "_start"))]
+            /// purpose: `<fn>_start`: the same action as a background job, so the
+            ///   caller (the Flutter UI isolate) never waits for the homeserver. REQ-ROOM-045.
+            /// input: handle, room_id, op: the job slot name; every C string is
+            ///   copied to an owned String before the job is spawned.
+            /// output: 0 when the job was started, else the room-lookup error code.
+            /// sideEffects: spawns one task on the context's runtime; its outcome is
+            ///   read through the context's job poll under `op`.
+            pub extern "C" fn start(
+                handle: *mut ::std::ffi::c_void,
+                room_id: *const ::std::os::raw::c_char,
+                op: *const ::std::os::raw::c_char,
+            ) -> i32 {
+                let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+                let rid = $crate::cstr_arg!(ctx, room_id).to_owned();
+                let op = $crate::cstr_arg!(ctx, op).to_owned();
+                match ctx.room_by_id(&rid) {
+                    Ok(room) => ctx.spawn_status_job(
+                        &op,
+                        Box::pin(async move { $body(room).await.map(|_| ()).map_err(|e| e.to_string()) }),
+                    ),
+                    Err(e) => e,
+                }
+            }
+        };
+        // END_FFI_ROOM_VOID_START
     };
 }
 
@@ -184,6 +227,35 @@ macro_rules! ffi_room_str {
                 Err(e) => e,
             }
         }
+
+        // START_FFI_ROOM_STR_START
+        const _: () = {
+            #[unsafe(export_name = concat!(stringify!($fn), "_start"))]
+            /// purpose: `<fn>_start`: the same action as a background job (REQ-ROOM-045).
+            /// input: handle, room_id, param, op: the job slot name; every C string
+            ///   is copied to an owned String before the job is spawned.
+            /// output: 0 when the job was started, else the room-lookup error code.
+            /// sideEffects: spawns one task on the context's runtime.
+            pub extern "C" fn start(
+                handle: *mut ::std::ffi::c_void,
+                room_id: *const ::std::os::raw::c_char,
+                param: *const ::std::os::raw::c_char,
+                op: *const ::std::os::raw::c_char,
+            ) -> i32 {
+                let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+                let rid = $crate::cstr_arg!(ctx, room_id).to_owned();
+                let p = $crate::cstr_arg!(ctx, param).to_owned();
+                let op = $crate::cstr_arg!(ctx, op).to_owned();
+                match ctx.room_by_id(&rid) {
+                    Ok(room) => ctx.spawn_status_job(
+                        &op,
+                        Box::pin(async move { $body(room, p).await.map(|_| ()).map_err(|e| e.to_string()) }),
+                    ),
+                    Err(e) => e,
+                }
+            }
+        };
+        // END_FFI_ROOM_STR_START
     };
 }
 
@@ -237,6 +309,41 @@ macro_rules! ffi_room_kick {
                 Err(e) => e,
             }
         }
+
+        // START_FFI_ROOM_KICK_START
+        const _: () = {
+            #[unsafe(export_name = concat!(stringify!($fn), "_start"))]
+            /// purpose: `<fn>_start`: the same action as a background job (REQ-ROOM-045).
+            /// input: handle, room_id, user_id, reason (nullable), op: the job slot
+            ///   name; every C string is copied to an owned String before the job
+            ///   is spawned.
+            /// output: 0 when the job was started, else the lookup/parse error code.
+            /// sideEffects: spawns one task on the context's runtime.
+            pub extern "C" fn start(
+                handle: *mut ::std::ffi::c_void,
+                room_id: *const ::std::os::raw::c_char,
+                user_id: *const ::std::os::raw::c_char,
+                reason: *const ::std::os::raw::c_char,
+                op: *const ::std::os::raw::c_char,
+            ) -> i32 {
+                let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
+                let rid = $crate::cstr_arg!(ctx, room_id).to_owned();
+                let uid = match ctx.parse_user_id($crate::cstr_arg!(ctx, user_id)) {
+                    Ok(u) => u,
+                    Err(e) => return e,
+                };
+                let rsn = if reason.is_null() { None } else { Some($crate::cstr_arg!(ctx, reason).to_owned()) };
+                let op = $crate::cstr_arg!(ctx, op).to_owned();
+                match ctx.room_by_id(&rid) {
+                    Ok(room) => ctx.spawn_status_job(
+                        &op,
+                        Box::pin(async move { $body(room, uid, rsn).await.map(|_| ()).map_err(|e| e.to_string()) }),
+                    ),
+                    Err(e) => e,
+                }
+            }
+        };
+        // END_FFI_ROOM_KICK_START
     };
 }
 
@@ -295,4 +402,206 @@ macro_rules! ffi_client_str {
             }
         }
     };
+}
+
+// START_TEST_FFI_CORE_JOBS
+// purpose: The `<fn>_start` function each room macro emits returns at once with
+//   0 while the action is still pending, delivers the outcome through the
+//   context's job slot once the action finishes (success and failure text),
+//   copies its C strings before returning, and reports a lookup failure without
+//   spawning. The synchronous fn of the same macro blocks until the action
+//   finishes: that control run shows the test can tell the two apart.
+// covers: REQ-ROOM-045
+// END_TEST_FFI_CORE_JOBS
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+    use std::ffi::c_void;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+    use tokio::sync::oneshot;
+
+    struct Fake {
+        rt: Runtime,
+        outcomes: Arc<Mutex<HashMap<String, Result<(), String>>>>,
+    }
+
+    impl FfiContext for Fake {
+        type Room = String;
+        type Client = ();
+        type UserId = String;
+        fn rt(&self) -> &Runtime { &self.rt }
+        fn room_by_id(&self, id: &str) -> Result<String, i32> {
+            if id.starts_with("!missing") { Err(-7) } else { Ok(id.to_owned()) }
+        }
+        fn client(&self) -> Result<&(), i32> { Ok(&()) }
+        fn parse_user_id(&self, s: &str) -> Result<String, i32> {
+            if s.starts_with('@') { Ok(s.to_owned()) } else { Err(-9) }
+        }
+        fn spawn_status_job(
+            &self,
+            op: &str,
+            fut: std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>>,
+        ) -> i32 {
+            let out = self.outcomes.clone();
+            let op = op.to_owned();
+            self.rt.spawn(async move {
+                let r = fut.await;
+                out.lock().unwrap().insert(op, r);
+            });
+            0
+        }
+    }
+
+    fn fake() -> Box<Fake> {
+        Box::new(Fake {
+            rt: tokio::runtime::Builder::new_multi_thread().worker_threads(2).build().unwrap(),
+            outcomes: Arc::default(),
+        })
+    }
+
+    /// Per-room gates: a body waits for the gate registered under its room id.
+    static GATES: Mutex<Option<HashMap<String, oneshot::Receiver<()>>>> = Mutex::new(None);
+    /// What the kick body saw: (room, user, reason).
+    static SEEN: Mutex<Vec<(String, String, Option<String>)>> = Mutex::new(Vec::new());
+
+    fn gate(room: &str) -> oneshot::Sender<()> {
+        let (tx, rx) = oneshot::channel();
+        GATES.lock().unwrap().get_or_insert_with(HashMap::new).insert(room.to_owned(), rx);
+        tx
+    }
+
+    async fn wait_gate(room: String) -> Result<(), String> {
+        let rx = GATES.lock().unwrap().as_mut().unwrap().remove(&room);
+        match rx {
+            Some(rx) => rx.await.map_err(|_| "gate dropped".to_owned()),
+            None => Ok(()),
+        }
+    }
+
+    ffi_room_void!(Fake, t_void, |room: String| async move {
+        wait_gate(room.clone()).await?;
+        if room.contains("fail") { Err("homeserver said no".to_owned()) } else { Ok(()) }
+    });
+    ffi_room_str!(Fake, t_str, |room: String, p: String| async move {
+        wait_gate(room).await?;
+        if p == "bad" { Err("bad param".to_owned()) } else { Ok(()) }
+    });
+    ffi_room_kick!(Fake, t_kick, |room: String, user: String, reason: Option<String>| async move {
+        wait_gate(room.clone()).await?;
+        SEEN.lock().unwrap().push((room, user, reason));
+        Ok::<(), String>(())
+    });
+
+    // The `<fn>_start` functions are reachable only by their exported C symbol.
+    unsafe extern "C" {
+        #[link_name = "t_void_start"]
+        fn start_void(h: *mut c_void, room: *const c_char, op: *const c_char) -> i32;
+        #[link_name = "t_str_start"]
+        fn start_str(h: *mut c_void, room: *const c_char, p: *const c_char, op: *const c_char) -> i32;
+        #[link_name = "t_kick_start"]
+        fn start_kick(h: *mut c_void, room: *const c_char, user: *const c_char, reason: *const c_char, op: *const c_char) -> i32;
+    }
+
+    fn c(s: &str) -> CString { CString::new(s).unwrap() }
+
+    /// Runs `f` on its own thread; true when it returned within `limit`.
+    fn returns_within<F: FnOnce() + Send + 'static>(limit: Duration, f: F) -> bool {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || { f(); let _ = tx.send(()); });
+        rx.recv_timeout(limit).is_ok()
+    }
+
+    fn outcome(f: &Fake, op: &str) -> Option<Result<(), String>> {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if let Some(r) = f.outcomes.lock().unwrap().get(op) { return Some(r.clone()); }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        None
+    }
+
+    #[test]
+    fn void_start_returns_while_pending_then_delivers() {
+        let f = fake();
+        let h = &*f as *const Fake as usize;
+        let open = gate("!room-a");
+        let (room, op) = (c("!room-a"), c("leave:1"));
+        let started = returns_within(Duration::from_millis(500), move || {
+            assert_eq!(unsafe { start_void(h as *mut c_void, room.as_ptr(), op.as_ptr()) }, 0);
+        });
+        assert!(started, "_start must return while the action is still pending");
+        assert!(f.outcomes.lock().unwrap().get("leave:1").is_none(), "no outcome before the gate opens");
+        open.send(()).unwrap();
+        assert_eq!(outcome(&f, "leave:1"), Some(Ok(())));
+    }
+
+    #[test]
+    fn control_sync_fn_blocks_until_the_action_finishes() {
+        let f = fake();
+        let h = &*f as *const Fake as usize;
+        let open = gate("!room-b");
+        let room = c("!room-b");
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let r = t_void(h as *mut c_void, room.as_ptr());
+            let _ = tx.send(r);
+        });
+        assert!(rx.recv_timeout(Duration::from_millis(500)).is_err(),
+            "the synchronous fn is expected to still be blocked here");
+        open.send(()).unwrap();
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), 0);
+    }
+
+    #[test]
+    fn start_reports_the_action_failure_text() {
+        let f = fake();
+        let h = &*f as *const Fake as usize;
+        let (room, op) = (c("!room-fail"), c("leave:2"));
+        assert_eq!(unsafe { start_void(h as *mut c_void, room.as_ptr(), op.as_ptr()) }, 0);
+        assert_eq!(outcome(&f, "leave:2"), Some(Err("homeserver said no".to_owned())));
+    }
+
+    #[test]
+    fn start_with_unknown_room_returns_the_lookup_code_and_spawns_nothing() {
+        let f = fake();
+        let h = &*f as *const Fake as usize;
+        let (room, op) = (c("!missing:s"), c("leave:3"));
+        assert_eq!(unsafe { start_void(h as *mut c_void, room.as_ptr(), op.as_ptr()) }, -7);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(f.outcomes.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn str_start_copies_its_strings_before_returning() {
+        let f = fake();
+        let h = &*f as *const Fake as usize;
+        let open = gate("!room-c");
+        let (room, param, op) = (c("!room-c"), c("bad"), c("s:1"));
+        assert_eq!(unsafe { start_str(h as *mut c_void, room.as_ptr(), param.as_ptr(), op.as_ptr()) }, 0);
+        drop((room, param, op)); // the C buffers are gone while the job is pending
+        open.send(()).unwrap();
+        assert_eq!(outcome(&f, "s:1"), Some(Err("bad param".to_owned())));
+    }
+
+    #[test]
+    fn kick_start_passes_user_and_optional_reason_and_rejects_a_bad_user() {
+        let f = fake();
+        let h = &*f as *const Fake as usize;
+        let open = gate("!room-d");
+        let (room, user, reason, op) = (c("!room-d"), c("@u:s"), c("spam"), c("k:1"));
+        assert_eq!(unsafe { start_kick(h as *mut c_void, room.as_ptr(), user.as_ptr(), reason.as_ptr(), op.as_ptr()) }, 0);
+        drop((room, user, reason, op));
+        open.send(()).unwrap();
+        assert_eq!(outcome(&f, "k:1"), Some(Ok(())));
+        let (room, user, op) = (c("!room-e"), c("@v:s"), c("k:2"));
+        assert_eq!(unsafe { start_kick(h as *mut c_void, room.as_ptr(), user.as_ptr(), std::ptr::null(), op.as_ptr()) }, 0);
+        assert_eq!(outcome(&f, "k:2"), Some(Ok(())));
+        let seen = SEEN.lock().unwrap().clone();
+        assert!(seen.contains(&("!room-d".into(), "@u:s".into(), Some("spam".into()))));
+        assert!(seen.contains(&("!room-e".into(), "@v:s".into(), None)));
+        let (room, user, op) = (c("!room-f"), c("nobody"), c("k:3"));
+        assert_eq!(unsafe { start_kick(h as *mut c_void, room.as_ptr(), user.as_ptr(), std::ptr::null(), op.as_ptr()) }, -9);
+    }
 }

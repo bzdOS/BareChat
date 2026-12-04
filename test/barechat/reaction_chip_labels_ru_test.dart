@@ -5,7 +5,6 @@
 // chips and of a message bubble's reaction chips follow the app locale
 // (Russian here); none of the English strings screen readers used to read
 // out may appear.
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -18,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
+import 'support/semantics.dart';
 
 class _ThinBackend implements MatrixBackend {
   @override
@@ -31,7 +31,11 @@ BCEvent _reaction(String id, String sender, String key) => BCEvent(
   senderId: sender,
   eventType: 'm.reaction',
   content: {
-    'm.relates_to': {'event_id': r'$t1', 'key': key, 'rel_type': 'm.annotation'},
+    'm.relates_to': {
+      'event_id': r'$t1',
+      'key': key,
+      'rel_type': 'm.annotation',
+    },
   },
 );
 
@@ -111,7 +115,7 @@ void main() {
       findsWidgets,
     );
     final all = StringBuffer();
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     void walk(SemanticsNode n) {
       final d = n.getSemanticsData();
       all.writeln('${d.label} | ${d.tooltip}');
@@ -185,15 +189,14 @@ void main() {
       });
     }
 
-    walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+    walk(rootSemanticsNodeOf(tester));
     final text = all.toString();
     expect(text, contains('реакци'));
     expect(text, contains('долгое нажатие — копировать'));
     _noEnglish(text);
 
     final node = tester.getSemantics(find.text('hello'));
-    tester.binding.pipelineOwner.semanticsOwner!
-        .performAction(node.id, SemanticsAction.longPress);
+    semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.longPress);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.takeException(); // pre-existing sheet overflow, not under test
@@ -211,7 +214,7 @@ void main() {
       });
     }
 
-    walkMenu(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+    walkMenu(rootSemanticsNodeOf(tester));
     expect(menu.toString(), contains('Шрифт: '));
     expect(menu.toString().contains('Font:'), isFalse);
     expect(menu.toString().contains('Text message'), isFalse);

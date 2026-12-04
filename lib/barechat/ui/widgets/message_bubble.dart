@@ -40,6 +40,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/ui/room_location.dart';
 
 /// Build a matrix.to permalink for a room, or (when [eventId] is given) a
 /// specific event inside it. REQ-ROOM-012: the room-only form (no event id)
@@ -3749,10 +3750,12 @@ class BCMessageBubble extends StatelessWidget {
         return;
       }
       context.go(
-        eventId == null
-            ? '/bc/rooms/${Uri.encodeComponent(parsed.roomId)}'
-            : '/bc/rooms/${Uri.encodeComponent(parsed.roomId)}'
-                  '?event=${Uri.encodeQueryComponent(eventId)}',
+        roomLocation(
+          parsed.roomId,
+          suffix: eventId == null
+              ? ''
+              : '?event=${Uri.encodeQueryComponent(eventId)}',
+        ),
       );
       return;
     }
@@ -3941,6 +3944,7 @@ class BCMessageBubble extends StatelessWidget {
         ? '$tooltip — ${l10n?.chatViewReactionsCount(total) ?? (total == 1 ? '1 reaction' : '$total reactions')} — ${l10n?.chatViewTapReactionToToggleHint ?? 'tap to toggle'} · $longPressCopy'
         : '$tooltip — $longPressCopy';
     final body = Semantics(
+      identifier: ChatIds.reactionChip,
       button: true,
       label: fullLabel,
       selected: isMine,
@@ -4857,6 +4861,7 @@ class BCMessageBubble extends StatelessWidget {
                             _quickReactions
                                 .map<Widget>(
                                   (emoji) => Semantics(
+                                    identifier: ChatIds.quickReaction,
                                     button: true,
                                     label:
                                         l10n?.chatViewReactWithLabel(emoji) ??
@@ -6064,13 +6069,17 @@ class BCMessageBubble extends StatelessWidget {
                     message:
                         l10n?.chatViewDeleteMessageTooltip ??
                         'Delete this message — this cannot be undone',
-                    child: ListTile(
-                      leading: const Icon(Icons.delete_outline),
-                      title: Text(l10n?.delete ?? 'Delete'),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        onDelete();
-                      },
+                    child: withSemanticsId(
+                      ChatIds.chatMenuDelete,
+                      ListTile(
+                        key: ChatKeys.chatMenuDelete,
+                        leading: const Icon(Icons.delete_outline),
+                        title: Text(l10n?.delete ?? 'Delete'),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          onDelete();
+                        },
+                      ),
                     ),
                   ),
               ],

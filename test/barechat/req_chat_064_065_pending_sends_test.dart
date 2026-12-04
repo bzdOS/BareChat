@@ -220,9 +220,9 @@ void main() {
       },
     );
 
-    test(
+    testWidgets(
       'a bubble the backend no longer reports pending is removed by the next sync-tick reconciliation',
-      () async {
+      (tester) async {
         final backend = _FakeBackend()
           ..historyEvents = <BCEvent>[]
           ..pending = [
@@ -245,10 +245,9 @@ void main() {
         BareChatBackend.injectTestBackend(backend);
 
         final ctrl = ChatController(roomId, BareChatBackend());
-        addTearDown(ctrl.dispose);
 
-        await ctrl.loadMessages();
-        await Future<void>.delayed(Duration.zero);
+        await tester.runAsync(ctrl.loadMessages);
+        await tester.pump();
         expect(
           ctrl.events.any((e) => e.body == 'will resolve soon'),
           isTrue,
@@ -262,7 +261,7 @@ void main() {
         backend.pending = const [];
         await BareChatBackend().startSync();
         addTearDown(() => BareChatBackend().stopSync());
-        await Future.delayed(const Duration(milliseconds: 1300));
+        await tester.pump(const Duration(milliseconds: 1300));
 
         expect(
           ctrl.events.any((e) => e.body == 'will resolve soon'),
@@ -272,6 +271,8 @@ void main() {
               'reports it pending — the real event (if it was actually sent) arrives '
               'separately via the normal timeline merge',
         );
+        BareChatBackend().stopSync();
+        ctrl.dispose();
       },
     );
   });

@@ -83,10 +83,9 @@ void main() {
     BareChatBackend.resetBackend();
   });
 
-  test('queued send plus a sync tick that lists it as pending: one bubble',
-      () async {
+  testWidgets('queued send plus a sync tick that lists it as pending: one bubble',
+      (tester) async {
     final ctrl = ChatController(_id, BareChatBackend());
-    addTearDown(ctrl.dispose);
     await ctrl.sendText('after restore');
     expect(ctrl.events.where((e) => e.body == 'after restore'), hasLength(1));
 
@@ -106,29 +105,30 @@ void main() {
     ];
     await BareChatBackend().startSync();
     for (var i = 0; i < 50 && backend.polled < 1; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
     }
     expect(backend.polled, 1);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
 
     expect(
       ctrl.events.where((e) => e.body == 'after restore'),
       hasLength(1),
       reason: 'optimistic bubble and the send-queue entry are one request',
     );
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 
   // The SDK queue already holds the request while the send call is still
   // waiting for its result; a tick in that window used to add a second
   // (clock) bubble next to the optimistic one, and the finished send left
   // the first one as sent.
-  test('tick while the send is in flight and already queued: one bubble',
-      () async {
+  testWidgets('tick while the send is in flight and already queued: one bubble',
+      (tester) async {
     backend.sendGate = Completer<String?>();
     final ctrl = ChatController(_id, BareChatBackend());
-    addTearDown(ctrl.dispose);
     final sending = ctrl.sendText('after restore');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
 
     backend.pending = [
       {
@@ -146,9 +146,9 @@ void main() {
     ];
     await BareChatBackend().startSync();
     for (var i = 0; i < 50 && backend.polled < 1; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
     }
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(
       ctrl.events.where((e) => e.body == 'after restore'),
       hasLength(1),
@@ -160,5 +160,7 @@ void main() {
     await sending;
     expect(ctrl.events.where((e) => e.body == 'after restore'), hasLength(1));
     expect(ctrl.events.single.status, BCEventStatus.sent);
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 }

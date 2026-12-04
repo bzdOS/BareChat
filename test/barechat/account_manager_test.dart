@@ -5,8 +5,8 @@
 import 'dart:io';
 
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +101,32 @@ void main() {
     }
   });
 
+  final origStarter = AccountManager.backgroundSessionStarter;
+  final origWaiter = AccountManager.firstSyncWaiter;
+  late List<String> startedBackground;
+
+  // Drains the (purely microtask/zero-timer) start path of an unawaited
+  // background start: the waiter below is already complete and the recorder
+  // does no I/O, so a few zero-delay turns are exhaustive, not a real wait.
+  Future<void> drainStartPath() async {
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  tearDown(() {
+    AccountManager.backgroundSessionStarter = origStarter;
+    AccountManager.firstSyncWaiter = origWaiter;
+  });
+
   setUp(() {
+    startedBackground = [];
+    AccountManager.firstSyncWaiter = () async {};
+    AccountManager.backgroundSessionStarter =
+        ({required userId, required homeserver, required dbPath}) async {
+          startedBackground.add(userId);
+          return null as BackgroundAccountSession?;
+        };
     SharedPreferences.setMockInitialValues({});
     AccountManager.resetDocsDirCacheForTest();
     AccountManager.resetForTest();
@@ -116,6 +141,10 @@ void main() {
 
   const soPath = 'native/barechat_core/target/debug/libbarechat_core.so';
   final soAvailable = File(soPath).existsSync();
+  // Null when the native core is built, else the skip reason.
+  final soSkip = soAvailable
+      ? null
+      : 'SKIP: $soPath not built — run native/build.sh first';
 
   // covers: REQ-PLAT-008
   test(
@@ -160,9 +189,7 @@ void main() {
             'which some distros clear on every boot',
       );
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   test(
@@ -184,9 +211,7 @@ void main() {
       );
       expect(account.dbPath, startsWith(Directory.systemTemp.path));
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   test(
@@ -196,9 +221,7 @@ void main() {
       await expectLater(BareChatBackend().init(dbPath: null), completes);
       expect(BareChatBackend().isInitialized, isTrue);
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   test(
@@ -213,9 +236,7 @@ void main() {
         completes,
       );
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   // covers: REQ-AUTH-006
@@ -248,9 +269,7 @@ void main() {
         contains('@b:localhost'),
       );
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   // covers: REQ-AUTH-006
@@ -270,9 +289,7 @@ void main() {
       );
       expect(AccountManager().accounts.length, before);
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   test(
@@ -315,9 +332,7 @@ void main() {
       // fail a test whose real assertions already passed.
       if (await tmp.exists()) await tmp.delete(recursive: true);
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
   );
 
   test(
@@ -357,9 +372,7 @@ void main() {
       // shared /tmp, not a check on this test's own behavior.
       if (await tmp.exists()) await tmp.delete(recursive: true);
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
     // A fresh, never-logged-in dbPath makes barechat_init attempt (and fail)
     // a homeserver well-known lookup against "https://localhost" before
     // giving up — usually well under a second, but this project's shared
@@ -413,7 +426,12 @@ void main() {
         ),
         completes,
       );
-      await Future.delayed(const Duration(milliseconds: 500));
+      await drainStartPath();
+      expect(
+        startedBackground,
+        isNot(contains('@handoff-a:localhost')),
+        reason: 'the session starter must never have been invoked for it',
+      );
       expect(
         AccountManager().backgroundSessionUserIdsForTest,
         isNot(contains('@handoff-a:localhost')),
@@ -426,9 +444,7 @@ void main() {
       // shared /tmp, not a check on this test's own behavior.
       if (await tmp.exists()) await tmp.delete(recursive: true);
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
     timeout: const Timeout(Duration(seconds: 90)),
   );
 
@@ -473,15 +489,14 @@ void main() {
             'switchTo must re-point the backend at the target account\'s own store, which is '
             'what determines whose rooms/content the app now shows',
       );
-      await Future.delayed(const Duration(milliseconds: 500));
+      await drainStartPath();
+      expect(startedBackground, isNot(contains('@switch-a:localhost')));
       expect(
         AccountManager().backgroundSessionUserIdsForTest,
         isNot(contains('@switch-a:localhost')),
       );
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
     timeout: const Timeout(Duration(seconds: 90)),
   );
 
@@ -546,9 +561,7 @@ void main() {
         }
       }
     },
-    skip: soAvailable
-        ? false
-        : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soSkip,
     timeout: const Timeout(Duration(seconds: 90)),
   );
 
@@ -639,9 +652,7 @@ void main() {
             isNot(contains('@active:localhost')),
           );
         },
-        skip: soAvailable
-            ? false
-            : 'SKIP: $soPath not built — run native/build.sh first',
+        skip: soSkip,
       );
 
       test(
@@ -709,9 +720,7 @@ void main() {
                 'session must never be left running',
           );
         },
-        skip: soAvailable
-            ? false
-            : 'SKIP: $soPath not built — run native/build.sh first',
+        skip: soSkip,
       );
     },
   );

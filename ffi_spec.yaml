@@ -291,7 +291,16 @@ functions:
       - {name: room_id, type: string}
     ret: i32
     result: status
+    job: true
     error: "Leave room failed"
+  # REQ-ROOM-045: `barechat_leave_room` as a core background job under the caller's own
+  # per-call slot `op`; called only by the generated `job: true` body of it.
+  - name: barechat_leave_room_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_set_room_name
     params:
       - {name: handle, type: pointer}
@@ -343,7 +352,18 @@ functions:
       - {name: reason, type: string, optional: named}
     ret: i32
     result: status
+    job: true
     error: "Kick failed"
+  # REQ-ROOM-045: `barechat_kick_user` as a core background job under the caller's own
+  # per-call slot `op`; called only by the generated `job: true` body of it.
+  - name: barechat_kick_user_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+      - {name: reason, type: string}
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_ban_user
     params:
       - {name: handle, type: pointer}
@@ -352,7 +372,18 @@ functions:
       - {name: reason, type: string, optional: named}
     ret: i32
     result: status
+    job: true
     error: "Ban failed"
+  # REQ-ROOM-045: `barechat_ban_user` as a core background job under the caller's own
+  # per-call slot `op`; called only by the generated `job: true` body of it.
+  - name: barechat_ban_user_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+      - {name: reason, type: string}
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_unban_user
     params:
       - {name: handle, type: pointer}
@@ -390,6 +421,16 @@ functions:
       - {name: room_id, type: string}
     ret: string
     result: list
+  # Cancels an own message still in the send queue, by its transaction id
+  # (the `local_id` a queued send reported). Answer `{"outcome": "aborted" |
+  # "already_sent" | "not_found"}` or `{"error"}`. Hand-written override in
+  # scripts/ffi_overrides.tpl.dart (abortPendingSend, off the UI isolate).
+  - name: barechat_abort_pending_send
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: txn_id, type: string}
+    ret: string
   # REQ-CHAT-064/065's own recorded gap: media/voice sends routed through
   # matrix-sdk's persisted RoomSendQueue::send_attachment instead of the old
   # barechat_upload_media_for_room + barechat_send_message two-step — see
@@ -423,12 +464,27 @@ functions:
       - {name: query, type: string}
       - {name: limit, type: i32}
     ret: i32
-  - name: barechat_get_messages
+  # REQ-CHAT-076: the same history read as barechat_get_messages, but run under
+  # the caller's own job-slot name `op` (a name with ':' is private to one call
+  # and is dropped by the core once its result is read), so reads of different
+  # rooms run at the same time. Called only by the getMessages override.
+  - name: barechat_get_messages_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: from, type: string}
       - {name: limit, type: i32}
+      - {name: op, type: string}
+    ret: i32
+  # REQ-CHAT-075: newest `limit` events of the room's local event cache, no
+  # network call; result JSON carries cacheEmpty=true when nothing is cached.
+  # Called only by the getCachedMessages override.
+  - name: barechat_get_cached_messages
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: limit, type: i32}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_clear_message_cache
     params:
@@ -580,6 +636,10 @@ functions:
     result: recovery_key
     nullable_ptr: true
   - name: barechat_startup_progress
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_sync_state
     params:
       - {name: handle, type: pointer}
     ret: string
@@ -1040,9 +1100,17 @@ functions:
       - {name: room_id, type: string}
     ret: i32
     result: status
-    sync: true
+    job: true
     error: "Forget"
     last_error: true
+  # REQ-ROOM-045: `barechat_forget` as a core background job under the caller's own
+  # per-call slot `op`; called only by the generated `job: true` body of it.
+  - name: barechat_forget_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_set_unread_flag
     params:
       - {name: handle, type: pointer}
@@ -1050,8 +1118,18 @@ functions:
       - {name: unread, type: i32}
     ret: i32
     result: status
+    job: true
     error: "SetUnreadFlag"
     last_error: true
+  # REQ-ROOM-045: `barechat_set_unread_flag` as a core background job under the caller's own
+  # per-call slot `op`; called only by the generated `job: true` body of it.
+  - name: barechat_set_unread_flag_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: unread, type: i32}
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_get_room_notification_mode
     params:
       - {name: handle, type: pointer}

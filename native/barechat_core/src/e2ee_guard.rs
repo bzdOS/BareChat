@@ -145,9 +145,70 @@ pub fn mark_recipient_stale(user_id: &str) {
 /// recoverable` and this fix's own new `media_kill_mid_upload_survives_and_
 /// is_recoverable` pass after this change.
 pub async fn ensure_recipient_devices_fresh(room: &Room) {
-    let encrypted = room.encryption_state().is_encrypted();
-    if !encrypted {
-        return;
+    let _ = refresh_recipient_devices(room, false, RECIPIENT_REFRESH_BUDGET).await;
+}
+
+/// Result of one member's device refresh attempt, for the zero-recipient
+/// diagnostic line. Never carries an identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RefreshOutcome {
+    /// Not queried: the last live query was younger than the TTL.
+    Fresh,
+    /// `/keys/query` answered.
+    Ok,
+    /// `/keys/query` returned an error.
+    Failed,
+    /// The budget ran out while this member was in flight or still waiting.
+    TimedOut,
+}
+
+impl RefreshOutcome {
+    fn label(self) -> &'static str {
+        match self {
+            RefreshOutcome::Fresh => "fresh",
+            RefreshOutcome::Ok => "ok",
+            RefreshOutcome::Failed => "failed",
+            RefreshOutcome::TimedOut => "timeout",
+        }
+    }
+}
+
+/// Outcomes of one refresh pass, one entry per ACTIVE member other than the
+/// sender, in an arbitrary but stable order (an index, never an id).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RefreshReport {
+    pub(crate) outcomes: Vec<RefreshOutcome>,
+    pub(crate) elapsed_ms: u64,
+}
+
+impl RefreshReport {
+    /// True when every member's list was answered by a live query.
+    fn all_ok(&self) -> bool {
+        self.outcomes.iter().all(|o| *o == RefreshOutcome::Ok)
+    }
+    fn labels(&self) -> String {
+        let v: Vec<&str> = self.outcomes.iter().map(|o| o.label()).collect();
+        format!("[{}]", v.join(","))
+    }
+}
+
+/// Budget of the one forced second refresh done when the first pass left zero
+/// known recipient devices (see `guard_recipient_devices`). Three times the
+/// first budget: the stand answers /keys/query in 6 s and more under load
+/// (which is why the 5 s first pass can miss it), so 15 s covers a slow answer
+/// without making a send of an offline client wait for minutes. The total wait
+/// of one send is therefore bounded by 5 s + 15 s.
+pub const RECIPIENT_FORCED_REFRESH_BUDGET: Duration = Duration::from_secs(15);
+
+/// One refresh pass over the other active members of `room`. With `force`
+/// every member is queried regardless of the TTL. The query is
+/// `Encryption::request_user_identity`, which builds a `/keys/query` for the
+/// user straight from `OlmMachine::query_keys_for_users` (no tracking or
+/// dirty flag involved) and feeds the answer to the machine.
+pub(crate) async fn refresh_recipient_devices(room: &Room, force: bool, budget: Duration) -> RefreshReport {
+    let started = std::time::Instant::now();
+    if !room.encryption_state().is_encrypted() {
+        return RefreshReport::default();
     }
     let client = room.client();
     let own_user_id = client.user_id().map(|u| u.to_owned());
@@ -159,36 +220,110 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
     // the room key with it on the next send without rotation: the SDK
     // tracks the share state per device and shares to every device that is
     // NotShared (matrix-sdk-crypto group_sessions/mod.rs).
+    let members: Vec<_> = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|m| own_user_id.as_deref() != Some(m.as_ref()))
+        .collect();
+    // Anything not reached before the budget ends stays TimedOut.
+    let mut outcomes = vec![RefreshOutcome::TimedOut; members.len()];
     let refresh = async {
+        for (i, member) in members.iter().enumerate() {
+            let key = member.to_string();
+            let now = std::time::Instant::now();
+            let last = RECIPIENT_LAST_QUERY
+                .lock()
+                .ok()
+                .and_then(|g| g.as_ref().and_then(|m| m.get(&key).copied()));
+            if !force && !recipient_query_due(last, now, RECIPIENT_QUERY_TTL) {
+                outcomes[i] = RefreshOutcome::Fresh;
+                continue;
+            }
+            // Best-effort: a failure must not block the send; stamp only on
+            // success so a failed query is retried on the next send.
+            if client.encryption().request_user_identity(member).await.is_ok() {
+                if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
+                    g.get_or_insert_with(HashMap::new).insert(key, std::time::Instant::now());
+                }
+                outcomes[i] = RefreshOutcome::Ok;
+            } else {
+                outcomes[i] = RefreshOutcome::Failed;
+            }
+        }
+    };
+    // Never stall a send on these queries; on timeout proceed with what is known.
+    let _ = tokio::time::timeout(budget, refresh).await;
+    RefreshReport { outcomes, elapsed_ms: started.elapsed().as_millis() as u64 }
+}
+
+/// The send guard: refresh stale members, count recipient devices, and when
+/// that count is zero although the refresh did not fully succeed (failed,
+/// timed out or was skipped as fresh) do ONE forced refresh with
+/// `RECIPIENT_FORCED_REFRESH_BUDGET` and count again. Only a zero after that
+/// is `ZeroRecipients`, and then one warn line with counts only is logged.
+pub(crate) async fn guard_recipient_devices(room: &Room) -> RecipientDeviceCheck {
+    guard_recipient_devices_with(room, RECIPIENT_REFRESH_BUDGET, RECIPIENT_FORCED_REFRESH_BUDGET).await
+}
+
+pub(crate) async fn guard_recipient_devices_with(
+    room: &Room,
+    first_budget: Duration,
+    forced_budget: Duration,
+) -> RecipientDeviceCheck {
+    let started = std::time::Instant::now();
+    let first = refresh_recipient_devices(room, false, first_budget).await;
+    let mut check = check_recipient_devices(room).await;
+    let mut forced: Option<RefreshReport> = None;
+    if check == RecipientDeviceCheck::ZeroRecipients && !first.all_ok() {
+        let report = refresh_recipient_devices(room, true, forced_budget).await;
+        check = check_recipient_devices(room).await;
+        forced = Some(report);
+    }
+    if check == RecipientDeviceCheck::ZeroRecipients {
+        let devices = recipient_device_counts(room).await;
+        let counts: Vec<String> = devices.iter().map(|c| c.to_string()).collect();
+        tracing::warn!(
+            "zero_recipient_devices: members={} devices=[{}] first_refresh={} first_ms={} forced_refresh={} forced_ms={} elapsed_ms={}",
+            devices.len(),
+            counts.join(","),
+            first.labels(),
+            first.elapsed_ms,
+            forced.as_ref().map(|r| r.labels()).unwrap_or_else(|| "none".to_string()),
+            forced.as_ref().map(|r| r.elapsed_ms).unwrap_or(0),
+            started.elapsed().as_millis() as u64,
+        );
+    }
+    check
+}
+
+/// Known-device count of each ACTIVE member other than the sender (index
+/// order only, no identifiers).
+pub(crate) async fn recipient_device_counts(room: &Room) -> Vec<usize> {
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
     let members = client
         .state_store()
         .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
         .await
         .unwrap_or_default();
+    let mut counts = Vec::new();
     for member in members {
         if own_user_id.as_deref() == Some(member.as_ref()) {
             continue;
         }
-        let key = member.to_string();
-        let now = std::time::Instant::now();
-        let last = RECIPIENT_LAST_QUERY
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().and_then(|m| m.get(&key).copied()));
-        if !recipient_query_due(last, now, RECIPIENT_QUERY_TTL) {
-            continue;
-        }
-        // Best-effort: a failure must not block the send; stamp only on
-        // success so a failed query is retried on the next send.
-        if client.encryption().request_user_identity(&member).await.is_ok() {
-            if let Ok(mut g) = RECIPIENT_LAST_QUERY.lock() {
-                g.get_or_insert_with(HashMap::new).insert(key, std::time::Instant::now());
-            }
-        }
+        counts.push(
+            client
+                .encryption()
+                .get_user_devices(&member)
+                .await
+                .map(|d| d.devices().count())
+                .unwrap_or(0),
+        );
     }
-    };
-    // Never stall a send on these queries; on timeout proceed with what is known.
-    let _ = tokio::time::timeout(RECIPIENT_REFRESH_BUDGET, refresh).await;
+    counts
 }
 
 /// REQ-E2EE-003 (room-key_withheld_no_olm defect): keep THIS device's
@@ -232,9 +367,13 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
 ///    `OlmMachine::stage_one_time_key_batch` (same vendor patch) stages ONE
 ///    batch of fresh keys without touching the machine's bookkeeping, so the
 ///    pool leaves the dead state and grows by at most one batch per call.
-///    Throttled to one call per hour per device (per-process state): a
-///    compliant server never hits this path at all once it reports any real
-///    count, and a silent one sees bounded growth (≤1 batch/hour/device).
+///    Throttled to one call per five minutes per device (per-process
+///    state): a compliant server never hits this path at all once it
+///    reports any real count, and a silent one sees bounded growth
+///    (≤1 batch/5 min/device). The hour this replaced (measured 03.12) is
+///    too slow for churn days: rerun-heavy cycles drained the claimable
+///    stock to zero between two of them and every new Olm session attempt
+///    landed as `m.room_key.withheld` / `m.no_olm` again.
 ///
 /// WHERE CALLED: after every successful sync round (both FFI sync paths) and
 /// after every `bc_console` sync round, which is "after login and before any
@@ -242,7 +381,7 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
 /// send latency), because the sender's OWN pool is irrelevant to its own send
 /// — what the send needs is the RECIPIENTS' pools, which their clients
 /// refill on their own sync rounds. A staged/count-driven batch rides the
-/// very sync round that follows (the function runs a short extra sync itself
+/// very sync round that follows (the function flushes the upload itself
 /// only when a batch is actually pending, so the steady state costs exactly
 /// one small POST per sync round and nothing else).
 ///
@@ -314,9 +453,12 @@ pub async fn refill_own_one_time_keys(client: &Client) {
         }
     };
     if must_flush {
-        let _ = client
-            .sync_once(SyncSettings::default().timeout(Duration::from_secs(2)))
-            .await;
+        // Only the pending key upload has to leave. A `sync_once` here would
+        // also consume a `/sync` response whose room events and to-device
+        // room keys this function throws away, and the background loop's next
+        // round would then get "the same sync response twice" (empty): a
+        // message that arrived in that window never reached the app.
+        let _ = client.send_outgoing_requests().await;
     }
 }
 
@@ -382,15 +524,16 @@ pub(crate) async fn otk_count_via_keys_query(
 }
 
 /// Per-device, per-process throttle for the silent-server last resort:
-/// at most one staged batch per hour per device. In-process state only —
-/// each one-shot `bc_console` process starts fresh, which is exactly right:
-/// a console command MAY re-stage once (the pool heals within one command),
-/// while a long-lived app loop cannot grow the server pool faster than one
-/// batch per hour per device.
+/// at most one staged batch per five minutes per device. In-process state
+/// only — each one-shot `bc_console` process starts fresh, which is exactly
+/// right: a console command MAY re-stage once (the pool heals within one
+/// command), while a long-lived app loop cannot grow the server pool faster
+/// than one batch per five minutes per device (still a hard bound: at most
+/// twelve 50-key batches per hour per device, measured bound unchanged).
 pub(crate) static OTK_FORCE_LAST: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
 > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-pub(crate) const OTK_FORCE_MIN_INTERVAL: Duration = Duration::from_secs(3600);
+pub(crate) const OTK_FORCE_MIN_INTERVAL: Duration = Duration::from_secs(300);
 
 pub(crate) fn otk_force_stage_allowed(machine: &matrix_sdk_crypto::OlmMachine) -> bool {
     let key = format!("{}@{}", machine.user_id(), machine.device_id());

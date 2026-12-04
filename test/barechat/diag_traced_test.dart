@@ -4,8 +4,7 @@
 // Measurement for the 30 s seen when adding an account while the current
 // account's server is unreachable: each step of that path is traced with its
 // elapsed milliseconds. This checks the helper writes start before done, in
-// order, with a number. That every step is still wired to it is a static guard
-// in static_guards_backend_test.dart.
+// order, with a number.
 import 'dart:io';
 
 import 'package:barechat/barechat/diag_trace.dart';

@@ -239,3 +239,115 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
         }
     }
 }
+
+/// Result of [`abort_pending_send`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AbortOutcome {
+    /// The send was still in the matrix-sdk send queue and was cancelled; the
+    /// server will not receive it (an upload in progress is cancelled too).
+    Aborted,
+    /// The queue still knew the transaction, but `SendHandle::abort` answered
+    /// `false`: the request had already gone out (or the echo vanished between
+    /// the lookup and the abort), so it could not be taken back.
+    AlreadySent,
+    /// The queue holds no local echo with this transaction id: it was never
+    /// queued in this room, was already confirmed and dropped from the queue,
+    /// or was cancelled before.
+    NotFound,
+}
+
+/// Cancels an own message that is still in `room_id`'s matrix-sdk send queue,
+/// looked up by its transaction id.
+///
+/// `SendHandle::abort` (vendored matrix-sdk 0.18.0, src/send_queue/mod.rs)
+/// returns `Ok(true)` if the event was removed from the queue before being
+/// sent (for an event currently being sent it saves a redaction instead and
+/// also returns true), `Ok(false)` if the request no longer exists in the
+/// queue, i.e. it was already sent. For a media send the handle carries the
+/// upload handles and `abort` first tries to cancel the file/thumbnail upload
+/// and only then falls back to cancelling the event, so a plain event and a
+/// media send are handled by the same call. Media echoes are
+/// `LocalEchoContent::Event` too (see `barechat_get_pending_sends`).
+///
+/// This only touches the send queue. The caller that owns the sqlite outbox
+/// row for this transaction must delete it too, or the next outbox flush
+/// would enqueue the message again.
+pub(crate) async fn abort_pending_send(
+    client: &Client,
+    room_id: &RoomId,
+    txn_id: &str,
+) -> Result<AbortOutcome, String> {
+    let room = client.get_room(room_id).ok_or_else(|| "room not found".to_string())?;
+    let (echoes, _updates) = room.send_queue().subscribe().await.map_err(|e| e.to_string())?;
+    for echo in echoes {
+        if echo.transaction_id.as_str() != txn_id {
+            continue;
+        }
+        let LocalEchoContent::Event { send_handle, .. } = echo.content else {
+            // Reactions and redactions have their own handles and are not a
+            // message the user can cancel through this call.
+            return Ok(AbortOutcome::NotFound);
+        };
+        return match send_handle.abort().await.map_err(|e| e.to_string())? {
+            true => Ok(AbortOutcome::Aborted),
+            false => Ok(AbortOutcome::AlreadySent),
+        };
+    }
+    Ok(AbortOutcome::NotFound)
+}
+
+impl AbortOutcome {
+    /// The wire word the Dart side matches on.
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            AbortOutcome::Aborted => "aborted",
+            AbortOutcome::AlreadySent => "already_sent",
+            AbortOutcome::NotFound => "not_found",
+        }
+    }
+}
+
+/// [abort_pending_send] plus the sqlite outbox row. The row must go whenever
+/// the message will not be sent by the queue (aborted, or the queue no longer
+/// knows it): `flush_outbox` re-enqueues any row whose txn is not in the
+/// queue, so a stale row would send the deleted message after all. On
+/// `AlreadySent` the row stays: the request went out and the normal
+/// confirmation path owns it.
+pub(crate) async fn abort_pending_send_and_forget(
+    client: &Client,
+    db_path: Option<&str>,
+    room_id: &RoomId,
+    txn_id: &str,
+) -> Result<AbortOutcome, String> {
+    let out = abort_pending_send(client, room_id, txn_id).await?;
+    if out != AbortOutcome::AlreadySent {
+        if let Some(db) = db_path {
+            outbox_delete(db, txn_id)?;
+        }
+    }
+    Ok(out)
+}
+
+/// Cancels an own message still in the send queue, by transaction id (the
+/// `local_id` a queued send reported, i.e. the `queued-<txn>` bubble's
+/// suffix). Returns `{"outcome": "aborted" | "already_sent" | "not_found"}`
+/// or `{"error": ...}`. Waits on the send queue's lock inside the call, so
+/// the Dart side runs it off the UI isolate.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_abort_pending_send(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    txn_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let room_str = ffi_core::cstr_arg!(bc, room_id);
+    let txn = ffi_core::cstr_arg!(bc, txn_id);
+    let Ok(rid) = RoomId::parse(room_str) else { return err_json("invalid room_id") };
+    let Some(client) = bc.client.clone() else { return err_json("not logged in") };
+    let db = bc.db_path.clone();
+    let res = bc.rt.block_on(abort_pending_send_and_forget(&client, db.as_deref(), &rid, txn));
+    match res {
+        Ok(o) => to_c_string(&serde_json::json!({"outcome": o.as_str()}).to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}

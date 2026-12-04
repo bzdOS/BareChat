@@ -633,6 +633,20 @@
     <verify>With TalkBack enabled on a real device, take a uiautomator dump of the chat list and of the timeline. No node carrying a tap action may have NAF="true". Specifically: the chat-search android.widget.EditText must carry its own content-desc rather than leaving it on the parent, and every android.widget.Button in the composer's attachment and formatting rows must do the same. Report the bounds of any node that still fails, since the width is what tells you whether it is also a tap-target defect.</verify>
     <issues>BareChat</issues>
   <user_summary>Move screen-reader focus to search and the composer buttons and hear each one's own name.</user_summary></android_control_names_reach_the_platform_tree_req>
+  <core_live_log_overlay_req ID="REQ-PLAT-063" ISSUES="0" OPEN="0">
+    <actor>Developer or tester diagnosing the app on a device</actor>
+    <action>Opens the app and watches the core live-log overlay</action>
+    <goal>The overlay shows the core's live log; it is on in debug and profile builds, and off in release builds unless the developer setting (chat.barechat.core_log_overlay) or the BC_LOG_OVERLAY build define is set; the core masks secrets (tokens, passwords, user ids) before storing a line, and the log is bounded to 500 lines</goal>
+    <verify>In a release build with no setting the overlay is absent; with the developer setting or the define it shows the core's lines and new lines append; the core's stored lines contain no access token, password or user id; after more than 500 lines only the newest 500 remain.</verify>
+    <issues>BareChat</issues>
+  <user_summary>See what the core is doing live on screen, without leaking secrets.</user_summary></core_live_log_overlay_req>
+  <input_trace_connection_and_composer_req ID="REQ-PLAT-064" ISSUES="0" OPEN="0">
+    <actor>Developer diagnosing a lost typed line on desktop</actor>
+    <action>Runs the app with the opt-in input trace (BARECHAT_INPUT_TRACE=1) and types in the composer</action>
+    <goal>The trace also shows the text-input connection lifecycle (attach, detach, re-attach, each with its client id and a trigger: focus, rebuild, connection-error or unknown) and one line per composer build with the controller text length, the selection offsets and the focus state, emitted only when a value changed; no line ever carries typed text</goal>
+    <verify>With the switch on, focusing the composer prints an attach line with a client id and unfocusing prints a detach line with the same id and trigger focus; typing three characters prints composer lines with len=3 and none of the typed characters; with the switch off nothing is printed.</verify>
+    <issues>BareChat</issues>
+  <user_summary>See in a diagnostic log whether the composer lost its connection or its text, without exposing what was typed.</user_summary></input_trace_connection_and_composer_req>
   <communication_without_central_cloud_req ID="REQ-TRANSPORT-001" ISSUES="0" OPEN="0">
     <actor>A user chatting with a contact</actor>
     <action>sends a message, with each side running its own homeserver node on its own installation, either directly or through a relay</action>

@@ -49,7 +49,8 @@ newm >/dev/null; bash "$SCRIPT"   # baseline
 
 # both optional platforms off: shown as off
 reset; unset PB_LINUX PB_WINDOWS; newm >/dev/null; bash "$SCRIPT"
-chk "off: three rows" "$(wc -l < "$S/master/verdict3")" 3
+chk "off: four rows" "$(wc -l < "$S/master/verdict3")" 4
+chk "off: fourth row is HEADLESS" "$(sed -n 4p "$S/master/verdict3" | cut -d" " -f1,2)" "HEADLESS off"
 chk "off: android row" "$(row 1)" "ANDROID OK"
 chk "off: linux row" "$(row 2)" "LINUX off"
 chk "off: windows row" "$(row 3)" "WINDOWS off"

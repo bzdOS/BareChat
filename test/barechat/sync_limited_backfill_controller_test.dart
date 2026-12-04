@@ -21,6 +21,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _roomId = '!capped:localhost';
 
@@ -125,6 +126,7 @@ BCSyncResult _tick({required bool limited}) {
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     BareChatBackend.injectTestBackend(_FakeBackend());
   });
   tearDown(BareChatBackend.resetBackend);
@@ -147,22 +149,24 @@ void main() {
     },
   );
 
-  test(
+  testWidgets(
     'a sync that says it is truncated makes the client page the rest in',
-    () async {
+    (tester) async {
       final backend = _FakeBackend();
       BareChatBackend.injectTestBackend(backend);
 
       final ctrl = ChatController(_roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
 
-      await ctrl.loadMessages();
+      await tester.runAsync(ctrl.loadMessages);
       expect(ctrl.events, hasLength(2), reason: 'precondition: tail only.');
 
       backend.pollResults = [_tick(limited: true)];
       await BareChatBackend().startSync();
-      addTearDown(() => BareChatBackend().stopSync());
-      await Future<void>.delayed(const Duration(milliseconds: 1300));
+      await tester.pump(const Duration(milliseconds: 1300));
+      // addTearDown runs after the pending-timer check: stop the poll and
+      // dispose the controller here.
+      BareChatBackend().stopSync();
+      ctrl.dispose();
 
       expect(
         backend.getMessagesFrom,
@@ -189,20 +193,22 @@ void main() {
     },
   );
 
-  test('a sync that claims no truncation does not re-page the room', () async {
+  testWidgets('a sync that claims no truncation does not re-page the room', (tester) async {
     final backend = _FakeBackend();
     BareChatBackend.injectTestBackend(backend);
 
     final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
 
-    await ctrl.loadMessages();
+    await tester.runAsync(ctrl.loadMessages);
     final callsAfterOpen = backend.getMessagesFrom.length;
 
     backend.pollResults = [_tick(limited: false)];
     await BareChatBackend().startSync();
-    addTearDown(() => BareChatBackend().stopSync());
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1300));
+    // addTearDown runs after the pending-timer check: stop the poll and
+    // dispose the controller here.
+    BareChatBackend().stopSync();
+    ctrl.dispose();
 
     expect(
       backend.getMessagesFrom,

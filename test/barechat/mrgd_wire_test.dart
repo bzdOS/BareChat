@@ -138,8 +138,8 @@ void main() {
 
       var joined = false;
       String? bobSees;
-      for (var i = 0; i < 25 && !joined; i++) {
-        await Future.delayed(const Duration(milliseconds: 200));
+      for (var i = 0; i < 250 && !joined; i++) {
+        await Future.delayed(const Duration(milliseconds: 20));
         final room = await bob.getRoom(roomId);
         if (room != null && room.membership.name == 'join') {
           final msgs = await bob.getMessages(roomId, limit: 10);
@@ -163,8 +163,8 @@ void main() {
         }),
       );
       var aliceSaw = false;
-      for (var i = 0; i < 25 && !aliceSaw; i++) {
-        await Future.delayed(const Duration(milliseconds: 200));
+      for (var i = 0; i < 250 && !aliceSaw; i++) {
+        await Future.delayed(const Duration(milliseconds: 20));
         final msgs = await alice.getMessages(roomId, limit: 10);
         if (msgs.events.any(
           (e) => e.body == 'mrgd hears barechat loud and clear',

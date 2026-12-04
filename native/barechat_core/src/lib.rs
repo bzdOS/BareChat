@@ -143,12 +143,14 @@ mod client_build;
 mod room_json;
 mod room_probe;
 mod logging;
+mod log_mask;
 mod store;
 mod login;
 mod error_kinds;
 mod account;
 mod crypto_devices;
 mod sync_loop;
+mod sync_state;
 mod room_list;
 mod timeline;
 mod media_send;
@@ -173,7 +175,11 @@ mod tests_story_space;
 #[cfg(test)]
 mod tests_e2ee_send;
 #[cfg(test)]
+mod tests_zero_recipient;
+#[cfg(test)]
 mod tests_send_repro;
+#[cfg(test)]
+mod tests_abort_send;
 mod autogen_ffi;
 #[cfg(test)]
 mod tests_sync_truncation;
@@ -187,6 +193,10 @@ mod tests_misc_a;
 mod typing;
 #[cfg(test)]
 mod tests_misc_b;
+#[cfg(test)]
+mod tests_sync_state;
+#[cfg(test)]
+mod tests_member_counts;
 
 pub use e2ee_guard::*;
 pub use client_types::*;
@@ -200,6 +210,7 @@ pub(crate) use error_kinds::*;
 pub use account::*;
 pub use crypto_devices::*;
 pub use sync_loop::*;
+pub use sync_state::*;
 pub use room_list::*;
 pub use timeline::*;
 pub use media_send::*;

@@ -63,6 +63,32 @@ g_typed_class() {
   [ -n "$(printf '%s' "$1" | tr -d ' ')" ] && echo truncated || echo unread
 }
 
+# purpose: The length of the composer text as the client itself reported it after typing began.
+#   input: $1 app log, $2 epoch ms the typing began. output: the len of the LAST
+#   "INPUTTRACE <ms> in TextInputClient.updateEditingState ... len=<n>" line with ms >= $2; nothing
+#   when there is no such line or the log has no INPUTTRACE line at all (no trace, nothing to ask).
+g_app_composer_len() {
+  [ -r "${1:-}" ] || return 0
+  awk -v since="${2:-0}" '$1 == "INPUTTRACE" && $3 == "in" && $4 == "TextInputClient.updateEditingState" && $2 + 0 >= since + 0 {
+    for (i = 5; i <= NF; i++) if ($i ~ /^len=[0-9]+$/) v = substr($i, 5)
+  } END { if (v != "") print v }' "$1"
+}
+
+# purpose: The class of a typed line judged by the client's own composer length; the frame is only
+#   evidence. input: $1 app length (empty: no edit since typing began; "notrace": the log has no
+#   input trace), $2 the class the frame gave (g_typed_class). output: ok (12) | truncated (1..11) |
+#   extra (>12) | lost (empty); with notrace the frame class unchanged.
+g_app_line_class() {
+  case "${1:-}" in
+    notrace) echo "${2:-unread}"; return ;;
+    '') echo lost; return ;;
+    *[!0-9]*) echo "${2:-unread}"; return ;;
+    0) echo lost; return ;;
+    12) echo ok ;;
+    *) [ "$1" -lt 12 ] && echo truncated || echo extra ;;
+  esac
+}
+
 # purpose: Verdict for one set of the R repeats: GREEN when every repeat typed the whole line, RED
 #   naming the missed count otherwise (the set must color the scenario, see r_finish_row).
 #   input: $1 ok count, $2 n (configured repeats). output: "GREEN" | "RED: k/n lines did not land whole".

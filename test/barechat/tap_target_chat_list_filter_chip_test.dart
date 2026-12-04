@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -83,13 +84,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Find a filter chip's semantics node by its label.
-    final l10n = L10n.of(tester.element(find.byType(BCChatList)));
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     double? chipHeight;
     void walk(SemanticsNode n) {
       final d = n.getSemanticsData();
       final label = d.label ?? '';
-      if (label.contains('Unread') || label.contains('Непрочитанные') ||
+      if (label.contains('Unread') ||
+          label.contains('Непрочитанные') ||
           label.contains('All')) {
         chipHeight ??= n.rect.height;
       }
@@ -98,10 +99,18 @@ void main() {
         return true;
       });
     }
+
     walk(root);
 
-    expect(chipHeight, isNotNull, reason: 'no filter chip semantics node found');
-    expect(chipHeight!, greaterThanOrEqualTo(48.0),
-        reason: 'filter chip height $chipHeight < 48');
+    expect(
+      chipHeight,
+      isNotNull,
+      reason: 'no filter chip semantics node found',
+    );
+    expect(
+      chipHeight!,
+      greaterThanOrEqualTo(48.0),
+      reason: 'filter chip height $chipHeight < 48',
+    );
   });
 }

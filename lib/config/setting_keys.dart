@@ -27,7 +27,10 @@ enum AppSettings<T> {
   // Android/iOS/Linux/macOS/Windows via config_file_reader.dart's
   // conditional import) or in-app, persisted the same way as every other
   // setting here (SharedPreferences).
-  homeserverListUrl<String>('chat.barechat.homeserver_list_url', '');
+  homeserverListUrl<String>('chat.barechat.homeserver_list_url', ''),
+  // Developer setting: show the core live-log overlay in release builds too
+  // (debug and profile builds always show it). Read once at startup.
+  coreLogOverlay<bool>('chat.barechat.core_log_overlay', false);
 
   final String key;
   final T defaultValue;
@@ -63,11 +66,14 @@ enum AppSettings<T> {
           if (store.get(setting.key) != null) continue;
           final configValue = configJson[setting.name];
           if (configValue == null) continue;
-          if (configValue is String) {
+          if (configValue is String && setting.defaultValue is String) {
             await store.setString(setting.key, configValue);
           }
-          if (configValue is int) {
+          if (configValue is int && setting.defaultValue is int) {
             await store.setInt(setting.key, configValue);
+          }
+          if (configValue is bool && setting.defaultValue is bool) {
+            await store.setBool(setting.key, configValue);
           }
         }
       } on FormatException catch (_) {
@@ -88,4 +94,8 @@ extension AppSettingsStringExtension on AppSettings<String> {
 
 extension AppSettingsIntExtension on AppSettings<int> {
   int get value => AppSettings.store.getInt(key) ?? defaultValue;
+}
+
+extension AppSettingsBoolExtension on AppSettings<bool> {
+  bool get value => AppSettings.store.getBool(key) ?? defaultValue;
 }

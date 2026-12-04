@@ -2,5 +2,7 @@
 step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
 tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
 expect-no-incoming-yet	expect-absent	chat.message-bubble	-	-	-	hello from the other side	-	yes
+expect-sender-not-shown-yet	expect-absent	-	-	-	-	yuki	-	yes
 backend-emits-message	backend-emit	-	-	-	-	hello from the other side	-	yes
 expect-incoming-message	expect-text	chat.message-bubble	-	-	-	hello from the other side	-	yes
+expect-incoming-sender-name	expect-text	-	-	-	-	yuki	-	yes

@@ -89,7 +89,7 @@ void main() {
   });
   tearDown(BareChatBackend.resetBackend);
 
-  test('a room opened after the capping sync still pages the rest in', () async {
+  testWidgets('a room opened after the capping sync still pages the rest in', (tester) async {
     // 4 of 8, the device's repro: the tail the server was willing to hand over.
     final backend = _FakeBackend()
       ..tailSize = 4
@@ -117,12 +117,11 @@ void main() {
     ];
     await BareChatBackend().startSync();
     addTearDown(() => BareChatBackend().stopSync());
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 1300));
 
     final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
 
-    await ctrl.loadMessages();
+    await tester.runAsync(ctrl.loadMessages);
     expect(
       ctrl.events,
       hasLength(4),
@@ -131,8 +130,8 @@ void main() {
 
     // What the user does next: scroll towards the older end, which is what
     // chat_view's own scroll handler turns into loadMore().
-    await ctrl.loadMore();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await tester.runAsync(ctrl.loadMore);
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(
       ctrl.events,
@@ -143,11 +142,13 @@ void main() {
           'tail for as long as the room stays quiet, which is what the device '
           'repro shows (three swipes up, no older message built)',
     );
+    BareChatBackend().stopSync();
+    ctrl.dispose();
   });
 
-  test(
+  testWidgets(
     'a capped page with no token leaves the withheld history unreachable',
-    () async {
+    (tester) async {
       // The other shape a capped page can take: the tail arrives and the token
       // to page the rest does not. Nothing in the room can then ask for the
       // withheld messages, so this records what the client does with it.
@@ -157,11 +158,10 @@ void main() {
       BareChatBackend.injectTestBackend(backend);
 
       final ctrl = ChatController(_roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
 
-      await ctrl.loadMessages();
-      await ctrl.loadMore();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await tester.runAsync(ctrl.loadMessages);
+      await tester.runAsync(ctrl.loadMore);
+      await tester.pump(const Duration(milliseconds: 50));
 
       expect(
         ctrl.events,
@@ -173,6 +173,7 @@ void main() {
             'the test exists so the number is on record instead of a guess.',
       );
       expect(ctrl.hasMore, isFalse);
+      ctrl.dispose();
     },
   );
 }

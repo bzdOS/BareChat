@@ -43,6 +43,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 /// Replicates scripts/check_ui_snapshot.py's own two classifications (see
 /// check_screen()'s "unlabeled actionable" / "tooltip-only" blocks) against a
@@ -55,8 +56,8 @@ List<String> sweepForUnnamedActionableNodes(SemanticsNode root) {
     final hasTapOrLongPress =
         data.hasAction(SemanticsAction.tap) ||
         data.hasAction(SemanticsAction.longPress);
-    final isHidden = data.hasFlag(SemanticsFlag.isHidden);
-    final isTextField = data.hasFlag(SemanticsFlag.isTextField);
+    final isHidden = data.hasSemanticsFlag(SemanticsFlag.isHidden);
+    final isTextField = data.hasSemanticsFlag(SemanticsFlag.isTextField);
     if (hasTapOrLongPress && !isHidden) {
       if (data.label.isEmpty && !isTextField) {
         if (data.tooltip.isNotEmpty) {
@@ -133,7 +134,7 @@ void main() {
       await tester.pump();
 
       final problems = sweepForUnnamedActionableNodes(
-        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+        rootSemanticsNodeOf(tester),
       );
       expect(
         problems.length,
@@ -177,7 +178,7 @@ void main() {
       await tester.pump();
 
       final problems = sweepForUnnamedActionableNodes(
-        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+        rootSemanticsNodeOf(tester),
       );
       expect(problems, isEmpty);
     });
@@ -402,18 +403,14 @@ void main() {
       // scroll position past the first viewport instead, so every message
       // shape in the history is examined, not just the last few.
       final problems = <String>{
-        ...sweepForUnnamedActionableNodes(
-          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
-        ),
+        ...sweepForUnnamedActionableNodes(rootSemanticsNodeOf(tester)),
       };
       final maxExtent = controller.position.maxScrollExtent;
       for (var offset = 700.0; offset < maxExtent; offset += 350) {
         controller.jumpTo(offset);
         await tester.pumpAndSettle();
         problems.addAll(
-          sweepForUnnamedActionableNodes(
-            tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
-          ),
+          sweepForUnnamedActionableNodes(rootSemanticsNodeOf(tester)),
         );
       }
       expect(

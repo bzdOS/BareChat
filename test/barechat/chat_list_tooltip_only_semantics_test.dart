@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 List<SemanticsNode> _all(SemanticsNode n) {
   final out = <SemanticsNode>[n];
@@ -84,7 +85,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final nodes = _all(root);
     final offenders = <String>[];
     for (final n in nodes) {
@@ -159,9 +160,7 @@ void main() {
     // the name is still drawn at its natural height (visual unchanged)
     expect(tester.getSize(find.text('Ilya Petrov')).height, lessThan(24));
     // and no tappable semantics node is the name chip
-    final chipNodes = _all(
-      tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
-    ).where((n) {
+    final chipNodes = _all(rootSemanticsNodeOf(tester)).where((n) {
       final d = n.getSemanticsData();
       // the avatar next to the name is a legitimate 48 dp target; the chip is
       // the short one
@@ -180,7 +179,7 @@ void main() {
     // Pointer long-press loses the gesture arena to SelectionArea under
     // flutter_test, so trigger the bubble's own long-press semantics action
     // (the same callback), as message_bubble_test.dart does.
-    final owner = tester.binding.pipelineOwner.semanticsOwner!;
+    final owner = semanticsOwnerOf(tester);
     final bubbleNode = _all(owner.rootSemanticsNode!).firstWhere(
       (n) => n.getSemanticsData().hasAction(SemanticsAction.longPress),
     );

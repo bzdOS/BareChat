@@ -11,6 +11,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _roomId = '!burst:localhost';
 const _total = 20;
@@ -84,14 +85,18 @@ BCSyncResult _tick(String batch, List<int> ids, String prevBatch) {
 }
 
 void main() {
+  // The controller reads its reaction ids from preferences; without a mock
+  // that read waits on a platform channel nobody answers.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(BareChatBackend.resetBackend);
 
-  test('a capped sync arriving during a backfill is still backfilled', () async {
+  testWidgets('a capped sync arriving during a backfill is still backfilled', (tester) async {
     final backend = _FakeBackend();
     BareChatBackend.injectTestBackend(backend);
     final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
-    await ctrl.loadMessages();
+    // The first load reads the failed-send store: real I/O, so it runs
+    // outside the fake-time zone. Everything after it uses fake time.
+    await tester.runAsync(ctrl.loadMessages);
 
     // Server caps each tick: messages 1-10 are withheld from the first tick
     // (tail 11-12), 1-18 from the second (tail 19-20).
@@ -100,8 +105,11 @@ void main() {
       _tick('b2', [19, 20], 'p18'),
     ];
     await BareChatBackend().startSync();
-    addTearDown(() => BareChatBackend().stopSync());
-    await Future<void>.delayed(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 20));
+    // addTearDown runs after the pending-timer check: stop the poll and
+    // dispose the controller (its self-destruct ticker) here.
+    BareChatBackend().stopSync();
+    ctrl.dispose();
 
     final ids = ctrl.events.map((e) => e.id).toSet();
     final missing = [

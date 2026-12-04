@@ -6,6 +6,7 @@
 // purpose: Room member list screen — members sorted by power level, with presence and per-member actions.
 // END_MEMBER_LIST
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -609,7 +610,7 @@ class BCMemberListState extends State<BCMemberList>
                   Navigator.pop(context);
                   if (dmId != null) {
                     // ignore: use_build_context_synchronously
-                    context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
+                    context.push(roomLocation(dmId));
                   }
                 },
               ),

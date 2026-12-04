@@ -8,7 +8,6 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -71,7 +70,9 @@ void main() {
     );
   }
 
-  testWidgets('empty chat list renders hint node and create button', (tester) async {
+  testWidgets('empty chat list renders hint node and create button', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -81,13 +82,17 @@ void main() {
     await tester.pumpAndSettle();
 
     // Hint node (by label) and create button (by key) must be present.
-    final hint = find.bySemanticsLabel('No rooms yet — join one from the directory');
+    final hint = find.bySemanticsLabel(
+      'No rooms yet — join one from the directory',
+    );
     expect(hint, findsWidgets, reason: 'empty-state hint not found');
     final createBtn = find.widgetWithText(FilledButton, 'Join a Room');
     expect(createBtn, findsOneWidget, reason: 'create chat button not found');
   });
 
-  testWidgets('non-empty chat list does not render empty state', (tester) async {
+  testWidgets('non-empty chat list does not render empty state', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -97,9 +102,19 @@ void main() {
     await tester.pumpWidget(chatList(rooms));
     await tester.pumpAndSettle();
 
-    final hint = find.bySemanticsLabel('No rooms yet — join one from the directory');
-    expect(hint, findsNothing, reason: 'empty-state hint shown for non-empty list');
+    final hint = find.bySemanticsLabel(
+      'No rooms yet — join one from the directory',
+    );
+    expect(
+      hint,
+      findsNothing,
+      reason: 'empty-state hint shown for non-empty list',
+    );
     final createBtn = find.widgetWithText(FilledButton, 'Join a Room');
-    expect(createBtn, findsNothing, reason: 'create button shown for non-empty list');
+    expect(
+      createBtn,
+      findsNothing,
+      reason: 'create button shown for non-empty list',
+    );
   });
 }

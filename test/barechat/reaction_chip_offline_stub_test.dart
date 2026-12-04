@@ -15,7 +15,6 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -94,10 +93,6 @@ void main() {
   test('accepted peer reaction is a chip', () {
     final ctrl = _controller(_NoEchoBackend());
     ctrl.events = mergeIncomingEvents(ctrl.events, [_reaction(r'$X')]);
-    debugPrint(
-      'stub: event_types=${ctrl.events.map((e) => e.eventType).toList()} '
-      'grouped_keys=${ctrl.groupedReactions().keys.toList()}',
-    );
     expect(ctrl.groupedReactions()[_msgId]?.length, 1);
     expect(ctrl.filteredEvents.map((e) => e.id).toList(), [_msgId]);
   });
@@ -108,10 +103,6 @@ void main() {
       _reaction(r'$X', type: 'm.room.encrypted', withRelation: false),
     ]);
     ctrl.events = mergeIncomingEvents(ctrl.events, [_reaction(r'$X')]);
-    debugPrint(
-      'stub: event_types=${ctrl.events.map((e) => e.eventType).toList()} '
-      'grouped_keys=${ctrl.groupedReactions().keys.toList()}',
-    );
     expect(
       ctrl.groupedReactions()[_msgId]?.length,
       1,
@@ -126,11 +117,6 @@ void main() {
     final backend = _NoEchoBackend();
     final ctrl = _controller(backend);
     await ctrl.toggleReaction(_msgId, '👍');
-    debugPrint(
-      'stub: sends=${backend.sends} '
-      'event_types=${ctrl.events.map((e) => e.eventType).toList()} '
-      'grouped_keys=${ctrl.groupedReactions().keys.toList()}',
-    );
     expect(backend.sends, 1);
     expect(
       ctrl.groupedReactions()[_msgId]?.length,
@@ -147,10 +133,6 @@ void main() {
       _reaction(r'$server', sender: _me),
     ]);
     final chips = ctrl.groupedReactions()[_msgId]!;
-    debugPrint(
-      'stub: chips=${chips.map((e) => e.id).toList()} '
-      'message_count=${ctrl.messageCount}',
-    );
     expect(chips.length, 1);
     expect(chips.single.id, r'$server');
     expect(ctrl.messageCount, 1);
@@ -167,11 +149,7 @@ void main() {
     final backend = _NoEchoBackend()..fail = true;
     final ctrl = _controller(backend);
     final errors = <Object>[];
-    final added = await ctrl.toggleReaction(
-      _msgId,
-      '👍',
-      onError: errors.add,
-    );
+    final added = await ctrl.toggleReaction(_msgId, '👍', onError: errors.add);
     expect(added, isFalse);
     expect(errors.length, 1);
     expect(errors.single.toString(), contains('offline'));
@@ -181,11 +159,7 @@ void main() {
     final backend = _NoEchoBackend();
     final ctrl = _controller(backend);
     final errors = <Object>[];
-    final added = await ctrl.toggleReaction(
-      _msgId,
-      '👍',
-      onError: errors.add,
-    );
+    final added = await ctrl.toggleReaction(_msgId, '👍', onError: errors.add);
     expect(added, isTrue);
     expect(errors, isEmpty);
   });

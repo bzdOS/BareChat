@@ -49,6 +49,7 @@
 // END_SPACES_SIDEBAR
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -199,7 +200,7 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     if (room.isSpace) {
       context.push('/bc/spaces/${room.id}');
     } else {
-      context.go('/bc/rooms/${Uri.encodeComponent(room.id)}');
+      context.go(roomLocation(room.id));
     }
   }
 

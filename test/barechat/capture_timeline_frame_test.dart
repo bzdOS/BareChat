@@ -21,7 +21,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _roomId = '!counter:localhost';
 final _history = <String>[for (var i = 8; i >= 1; i--) '\$t$i'];
-const _unread = 4;
 const _readMarker = '\$t4';
 
 BCEvent _event(String id) => BCEvent(
@@ -150,8 +149,6 @@ void main() {
     final path = '${outDir.path}/$filename';
     File(path).writeAsBytesSync(bytes);
 
-    // ignore: avoid_print
-    print('FRAME_CAPTURED: $path ${bytes.length} bytes');
     expect(bytes.length, greaterThan(10000));
   });
 }

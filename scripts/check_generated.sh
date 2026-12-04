@@ -21,7 +21,7 @@ CHECKS=(
 # Red on base but not yet fixed go here (informational unless STRICT=1). Empty since fb3.
 KNOWN_RED=()
 # Slow (20-30 s each): FULL=1 only.
-SLOW=(test_check_gen.py test_gen_ffi_guard.py test_ffi_snapshot.py)
+SLOW=(test_check_gen.py test_ffi_snapshot.py)
 
 fail=0; n=0
 run() { # $1 script, $2 gating(1/0)

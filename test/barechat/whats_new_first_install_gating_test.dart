@@ -18,7 +18,6 @@
 // file's own setUp already documents this call reading it.
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';

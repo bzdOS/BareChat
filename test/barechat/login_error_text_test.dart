@@ -16,20 +16,30 @@
 //
 // The regression this file guards is the wiring, not only the wording: a
 // correct table that some catch site bypasses reproduces the frame exactly. So
-// there is a test here that reads login.dart and fails if any catch on that
-// screen routes around the table again.
+// the last groups here pump the real login screen with a backend whose calls
+// throw, and read what the user sees.
 import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart'
     show pollUntilSettled;
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/config/setting_keys.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
 import 'package:barechat/l10n/l10n_ru.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../mocks/mock_matrix_backend.dart';
 
 /// The exact text the native bound produces, copied from
 /// native/barechat_core/src/lib.rs (`barechat_discover_homeserver`). If that
@@ -168,19 +178,6 @@ void main() {
       expect(coreErrorKindOf(const CoreError('x')), isNull);
       expect(coreErrorKindOf(Exception('x')), isNull);
     });
-
-    test('every _error assignment on the login screen also sets _errorKind', () {
-      final lines = File('lib/barechat/ui/login.dart').readAsLinesSync();
-      var assignments = 0;
-      for (var i = 0; i < lines.length; i++) {
-        if (RegExp(r'\b_error = ').hasMatch(lines[i])) {
-          assignments++;
-          final near = lines.sublist(i, (i + 2).clamp(0, lines.length)).join('\n');
-          expect(near, contains('_errorKind'), reason: 'line ${i + 1}');
-        }
-      }
-      expect(assignments, greaterThan(20));
-    });
   });
 
   group('the banner never shows the raw backend text', () {
@@ -300,75 +297,237 @@ void main() {
     });
   });
 
-  group('the screen cannot route around the table', () {
-    late String login;
+  group('the login screen cannot route around the table', () {
+    late MockMatrixBackend mock;
 
-    setUpAll(() {
-      login = File('lib/barechat/ui/login.dart').readAsStringSync();
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await AppSettings.init(loadWebConfigFile: false);
+      mock = MockMatrixBackend();
+      when(
+        () => mock.discoverHomeserver(any()),
+      ).thenAnswer((_) async => 'https://example.org');
+      BareChatBackend.injectTestBackend(mock);
     });
 
-    test('no catch puts a raw exception into the banner', () {
-      expect(
-        login,
-        isNot(contains('_error = e.toString()')),
-        reason: 'the frame happened because exactly this line existed',
+    tearDown(BareChatBackend.resetBackend);
+
+    Future<void> pumpLogin(WidgetTester tester, {String locale = 'en'}) async {
+      tester.view.physicalSize = const Size(400, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      // The locale file is a deferred library: load it on the real clock,
+      // fake-time frames never complete that load.
+      await tester.runAsync(() => L10n.delegate.load(Locale(locale)));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCLogin(),
+        ),
       );
+      // Locale loading is deferred: give it frames until the form exists, so
+      // no step runs against a blank first frame.
+      for (var i = 0; i < 60 && find.byKey(LoginKeys.homeserver).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(LoginKeys.homeserver),
+        'https://example.org',
+      );
+    }
+
+    /// Sign in with a backend whose login throws [error].
+    Future<void> signInFailing(
+      WidgetTester tester,
+      Object error, {
+      String locale = 'en',
+    }) async {
+      when(
+        () => mock.login(any(), any(), any()),
+      ).thenAnswer((_) async => throw error);
+      await pumpLogin(tester, locale: locale);
+      await tester.enterText(find.byKey(LoginKeys.username), 'u');
+      await tester.enterText(find.byKey(LoginKeys.password), 'p');
+      await tester.pump();
+      await tester.tap(find.byType(FilledButton).first);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    void expectNothingRaw(String raw) {
+      expect(find.textContaining('Exception'), findsNothing);
+      expect(find.textContaining('internal.example'), findsNothing);
+      expect(find.textContaining(nativeTimeoutText), findsNothing);
+      expect(find.textContaining(raw), findsNothing);
+    }
+
+    // The frame that started this file, and the other kinds of failure, each
+    // through the real screen: the banner must be the table's sentence and
+    // the backend's wording must not be on screen anywhere.
+    final cases = <String, (Object, String)>{
+      'a discover timeout': (
+        Exception('Discover homeserver failed: $nativeTimeoutText'),
+        en.loginErrorTimeout,
+      ),
+      'a refused connection': (
+        Exception('SocketException: Connection refused'),
+        en.loginErrorUnreachable,
+      ),
+      'a wrong password': (
+        Exception('403 Forbidden: M_FORBIDDEN wrong password'),
+        en.loginErrorWrongPassword,
+      ),
+      'an expired session': (
+        Exception('M_UNKNOWN_TOKEN'),
+        en.loginErrorSessionExpired,
+      ),
+      'an error nobody anticipated': (
+        Exception('M_WEIRD: quorum loss on node-7.internal.example:8448'),
+        en.loginErrorUnknown,
+      ),
+      'a classified error whose text says something else': (
+        const CoreError(
+          'M_FORBIDDEN: Wrong password',
+          kind: CoreErrorKind.timeout,
+        ),
+        en.loginErrorTimeout,
+      ),
+    };
+    for (final c in cases.entries) {
+      testWidgets('${c.key} reaches the banner as its table sentence', (
+        tester,
+      ) async {
+        await signInFailing(tester, c.value.$1);
+        expect(find.text(c.value.$2), findsOneWidget);
+        expectNothingRaw(c.value.$1.toString());
+      });
+    }
+
+    testWidgets('the banner is Russian in a Russian UI', (tester) async {
+      await signInFailing(
+        tester,
+        Exception('Discover homeserver failed: $nativeTimeoutText'),
+        locale: 'ru',
+      );
+      expect(find.text(ru.loginErrorTimeout), findsOneWidget);
+      expect(find.text(en.loginErrorTimeout), findsNothing);
+      expectNothingRaw(nativeTimeoutText);
     });
 
-    test('no catch on this screen uses the English formatter any more', () {
-      expect(
-        login,
-        isNot(contains('friendlyError')),
-        reason:
-            'friendlyError returns hardcoded English and falls through '
-            'to the raw text — the two properties this defect was made of',
+    testWidgets('the server hint shows from the core kind, in any locale', (
+      tester,
+    ) async {
+      // The Russian sentence holds none of the English words the text match
+      // looks for: the hint can only appear if the screen stored the kind
+      // together with the sentence.
+      await signInFailing(
+        tester,
+        const CoreError('x', kind: CoreErrorKind.unreachable),
+        locale: 'ru',
       );
+      expect(find.text(ru.loginErrorUnreachable), findsOneWidget);
+      expect(find.text(ru.loginServerErrorHint), findsOneWidget);
     });
 
-    test('every catch on this screen goes through the table', () {
-      expect(login, contains('loginErrorText(L10n.of(context), e)'));
+    testWidgets('no server hint for a kind that is not about the server', (
+      tester,
+    ) async {
+      await signInFailing(
+        tester,
+        const CoreError(
+          'server network connect',
+          kind: CoreErrorKind.forbidden,
+        ),
+      );
+      expect(find.text(en.loginErrorUnknown), findsOneWidget);
+      expect(find.text(en.loginServerErrorHint), findsNothing);
     });
 
-    test('every dialog catch ASSIGNS the sentence it computed', () {
-      // The bug this group exists because of: the first version of this file
-      // replaced `setDialogState(() => error = friendlyError(e))` with
-      // `setDialogState(() => loginErrorText(...))` — the mapping was right,
-      // the sentence was computed and thrown away, and `error` kept its old
-      // value, so the user saw nothing at all. A guard that only asks "does
-      // the screen mention the formatter" cannot see that; only asking
-      // whether each dialog catch assigns can.
-      final assignments = RegExp(
-        r'setDialogState\([\s\n]*\(\) => (\w+) = loginErrorText',
-      ).allMatches(login).length;
-      final unassigned = RegExp(
-        r'setDialogState\([\s\n]*\(\) => loginErrorText',
-      ).allMatches(login).length;
-      expect(
-        unassigned,
-        0,
-        reason:
-            'a catch that computes a sentence without assigning it '
-            'leaves the dialog showing its previous state',
+    testWidgets('dismissing the banner also drops the server hint', (
+      tester,
+    ) async {
+      await signInFailing(
+        tester,
+        const CoreError('x', kind: CoreErrorKind.timeout),
       );
-      expect(
-        assignments,
-        greaterThan(0),
-        reason:
-            'the dialog catches must still be there — this screen has '
-            'dialogs that report password-reset failures',
+      expect(find.text(en.loginServerErrorHint), findsOneWidget);
+      await tester.tap(find.byTooltip(en.loginDismissErrorTooltip));
+      await tester.pump();
+      expect(find.text(en.loginErrorTimeout), findsNothing);
+      expect(find.text(en.loginServerErrorHint), findsNothing);
+    });
+
+    // The password-reset dialog has its own catches. The defect they once had
+    // was a sentence computed and thrown away, so the dialog kept its old
+    // state and showed nothing: assert the sentence is on screen.
+    Future<void> openResetDialog(WidgetTester tester) async {
+      await pumpLogin(tester);
+      await tester.ensureVisible(find.text(en.loginForgotPasswordTitle));
+      await tester.tap(find.text(en.loginForgotPasswordTitle));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'a@example.org',
       );
-      // And the general shape, which catches a site nobody has looked at yet:
-      // every call must be the right-hand side of an assignment.
-      final calls = RegExp(r'loginErrorText\(').allMatches(login).length;
-      final assigned = RegExp(r'=\s*loginErrorText\(').allMatches(login).length;
-      expect(calls, greaterThan(10), reason: 'the whole screen is converted');
+    }
+
+    testWidgets('the reset dialog shows the sentence when the request fails', (
+      tester,
+    ) async {
+      when(
+        () => mock.requestPasswordReset(any(), any()),
+      ).thenAnswer((_) async => throw Exception('Request timed out'));
+      await openResetDialog(tester);
+      await tester.tap(find.text(en.loginSendResetEmail));
+      await tester.pumpAndSettle();
       expect(
-        assigned,
-        calls,
-        reason:
-            'every loginErrorText call must assign its result — a bare '
-            'call computes a sentence nobody reads',
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(en.loginErrorTimeout),
+        ),
+        findsOneWidget,
       );
+      expect(find.textContaining('Exception'), findsNothing);
+    });
+
+    testWidgets('the reset dialog shows the sentence when the confirm fails', (
+      tester,
+    ) async {
+      when(
+        () => mock.requestPasswordReset(any(), any()),
+      ).thenAnswer((_) async => {'sid': 's', 'client_secret': 'c'});
+      when(
+        () => mock.confirmPasswordReset(any(), any(), any(), any()),
+      ).thenAnswer(
+        (_) async => throw Exception('SocketException: Connection refused'),
+      );
+      await openResetDialog(tester);
+      await tester.tap(find.text(en.loginSendResetEmail));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(fields, findsNWidgets(2));
+      await tester.enterText(fields.at(0), 'newpass123');
+      await tester.enterText(fields.at(1), 'newpass123');
+      await tester.tap(find.text(en.loginSetNewPassword));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(en.loginErrorUnreachable),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Exception'), findsNothing);
     });
   });
 }

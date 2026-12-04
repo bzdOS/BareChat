@@ -65,6 +65,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -219,10 +220,7 @@ void main() {
             'excludeSemantics discards the IconButton\'s own tap '
             'action along with everything else it contributed',
       );
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.tap,
-      );
+      semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
       expect(
         tapped,
         isFalse,
@@ -386,10 +384,7 @@ void main() {
           isTrue,
           reason: '"$label" must carry a real tap action, not just a label',
         );
-        tester.binding.pipelineOwner.semanticsOwner!.performAction(
-          node.id,
-          SemanticsAction.tap,
-        );
+        semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
       }
 
       // Emoji and stickers: with onSticker wired the tap action opens the
@@ -397,9 +392,7 @@ void main() {
       semanticTap('Emoji and stickers');
       await tester.pumpAndSettle();
       expect(emojiTapped, isFalse, reason: 'opening the menu picks nothing');
-      await tester.tap(
-        find.byKey(ChatKeys.chatComposerStickerEntry),
-      );
+      await tester.tap(find.byKey(ChatKeys.chatComposerStickerEntry));
       await tester.pumpAndSettle();
       expect(stickerTapped, isTrue);
       expect(emojiTapped, isFalse);
@@ -438,10 +431,7 @@ void main() {
       var changes = 0;
       Future<void> openFormatMenu() async {
         final node = tester.getSemantics(find.bySemanticsLabel('Formatting'));
-        tester.binding.pipelineOwner.semanticsOwner!.performAction(
-          node.id,
-          SemanticsAction.tap,
-        );
+        semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
         await tester.pumpAndSettle();
       }
 
@@ -492,10 +482,7 @@ void main() {
 
       final node = tester.getSemantics(find.bySemanticsLabel('Formatting'));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.tap,
-      );
+      semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
       await tester.pumpAndSettle();
 
       expect(
@@ -567,10 +554,7 @@ void main() {
       await tester.pump();
       node = tester.getSemantics(find.bySemanticsLabel('Send'));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.tap,
-      );
+      semanticsOwnerOf(tester).performAction(node.id, SemanticsAction.tap);
       expect(sent, isTrue);
     });
   });

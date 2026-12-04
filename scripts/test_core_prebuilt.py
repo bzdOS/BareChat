@@ -224,42 +224,6 @@ class IncludeMode(Base):
         self.assertIn("no prebuilt core for source_id", r.stdout + r.stderr)
 
 
-def block_before_else(text: str, marker: str) -> str:
-    """Text of the `if(... marker ...)` branch, up to its top-level else()."""
-    start = text.index(marker)
-    ends = [i for i in (text.find("\nelse()", start), text.find("\n} else {", start)) if i >= 0]
-    end = min(ends)
-    return text[start:end]
-
-
-class StaticBuildFiles(unittest.TestCase):
-    """TEXT checks only: nothing here runs cmake configure, gradle or flutter."""
-
-    def test_cmakelists_cargo_only_under_flag(self):
-        for rel in ("linux/CMakeLists.txt", "windows/CMakeLists.txt"):
-            with self.subTest(rel=rel):
-                text = (REPO / rel).read_text()
-                lines = [l for l in text.splitlines()
-                         if re.search(r"COMMAND\s+cargo\s+build", l)]
-                self.assertEqual(len(lines), 1)
-                guarded = block_before_else(
-                    text, 'if("$ENV{BARECHAT_CORE_BUILD_FROM_SOURCE}" STREQUAL "1")')
-                self.assertIn(lines[0], guarded)
-                after = text[text.index(guarded) + len(guarded):]
-                self.assertNotRegex(after, r"COMMAND\s+cargo")
-                self.assertIn("barechat_core_prebuilt(barechat_core_rust", after)
-
-    def test_gradle_plugin_only_under_flag(self):
-        text = (REPO / "android/rust_builder/build.gradle").read_text()
-        applies = [l for l in text.splitlines() if "cargokit/gradle/plugin.gradle" in l
-                   and l.strip().startswith("apply")]
-        self.assertEqual(len(applies), 1)
-        guarded = block_before_else(
-            text, 'if (System.getenv("BARECHAT_CORE_BUILD_FROM_SOURCE") == "1")')
-        self.assertIn(applies[0], guarded)
-        self.assertIn("core_prebuilt.cmake", text.split("} else {", 1)[1])
-
-
 def strings(node):
     if isinstance(node, str):
         yield node

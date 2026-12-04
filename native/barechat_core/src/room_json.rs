@@ -675,3 +675,111 @@ pub(crate) async fn fetch_type_marker(client: &Client, room: &Room, marker_type:
         Err(_) => false,
     }
 }
+
+// ──────────────── member counts after a membership change ────────────────
+
+/// The `membership` values a delta's `m.room.member` events carry, per user:
+/// `(user_id, membership)`, in event order, later events of a user replacing
+/// earlier ones.
+fn member_changes_in_delta(update: &matrix_sdk::sync::JoinedRoomUpdate) -> Vec<(String, String)> {
+    use matrix_sdk_base::sync::State;
+    let mut raw: Vec<serde_json::Value> = Vec::new();
+    match &update.state {
+        State::Before(evs) | State::After(evs) => {
+            raw.extend(evs.iter().filter_map(|e| e.deserialize_as::<serde_json::Value>().ok()));
+        }
+    }
+    raw.extend(update.timeline.events.iter().filter_map(|e| {
+        e.raw().deserialize_as::<serde_json::Value>().ok()
+    }));
+    let mut out: Vec<(String, String)> = Vec::new();
+    for ev in raw {
+        if ev.get("type").and_then(|t| t.as_str()) != Some("m.room.member") { continue; }
+        let Some(user) = ev.get("state_key").and_then(|s| s.as_str()) else { continue };
+        let membership = ev.pointer("/content/membership").and_then(|m| m.as_str()).unwrap_or("").to_owned();
+        out.retain(|(u, _)| u != user);
+        out.push((user.to_owned(), membership));
+    }
+    out
+}
+
+/// Pure rule behind [`reconcile_member_counts`].
+///
+/// `sdk_*` are the counts the SDK holds (the last room summary, which the SDK
+/// never updates from member events); `local_*` are the joined / invited
+/// members counted in the local state store; `changes` are the membership
+/// values the current sync delta carried.
+///
+/// Lazy-loaded member lists may be incomplete, so the local count is never
+/// trusted to LOWER a count by itself:
+///  - joined  = max(local_joined,  sdk_joined  - users now not `join`)
+///  - invited = max(local_invited, sdk_invited - users now not `invite`)
+/// A join seen locally raises the joined count (it is part of `local_joined`),
+/// a leave/ban in the delta lowers it by one per leaving user at most, and a
+/// complete local list gives the exact answer. Known limit: an invitee who
+/// declines (invite -> leave) is counted as one leaver of the joined count too
+/// when the local list is incomplete, so the joined count may read one low in
+/// that rare case until the next summary.
+pub(crate) fn reconciled_member_counts(
+    sdk_joined: u64, sdk_invited: u64,
+    local_joined: u64, local_invited: u64,
+    changes: &[(String, String)],
+) -> (u64, u64) {
+    let not_joined = changes.iter().filter(|(_, m)| m != "join").count() as u64;
+    let not_invited = changes.iter().filter(|(_, m)| m != "invite").count() as u64;
+    (
+        local_joined.max(sdk_joined.saturating_sub(not_joined)),
+        local_invited.max(sdk_invited.saturating_sub(not_invited)),
+    )
+}
+
+/// `room_to_json_async` for a room of this tick's `rooms.join`, with the
+/// member counts corrected after a membership change.
+///
+/// matrix-sdk-base changes `joined_members_count()` / `invited_members_count()`
+/// only when a sync carries a room `summary` (or via sliding sync), so on a
+/// server that omits the summary a join or leave left the count stale. When
+/// this sync carried a summary that changed a count (`before` is the SDK's
+/// `(joined, invited)` taken before the sync) the summary wins and nothing is
+/// read. Otherwise, only when the delta has an `m.room.member` event or the SDK
+/// count is 0, the member lists the SDK already stored from the sync are read
+/// locally (no network) and combined per [`reconciled_member_counts`].
+pub(crate) async fn joined_room_json_async(
+    client: &Client,
+    room: &Room,
+    update: &matrix_sdk::sync::JoinedRoomUpdate,
+    before: Option<(u64, u64)>,
+) -> serde_json::Value {
+    let mut json = room_to_json_async(client, room).await;
+    let sdk_joined = json["member_count"].as_u64().unwrap_or(0);
+    let sdk_invited = json["invited_member_count"].as_u64().unwrap_or(0);
+    // The SDK exposes no "this sync had a summary" flag on the delta, but its
+    // counts change only through a summary, so a count that differs from the
+    // one before the sync means a summary was sent: it wins.
+    if let Some(b) = before {
+        if b != (sdk_joined, sdk_invited) { return json; }
+    }
+    let changes = member_changes_in_delta(update);
+    if changes.is_empty() && sdk_joined != 0 { return json; }
+    let local_joined = match room.members_no_sync(RoomMemberships::JOIN).await {
+        Ok(m) => m.len() as u64,
+        Err(_) => return json,
+    };
+    let local_invited = match room.members_no_sync(RoomMemberships::INVITE).await {
+        Ok(m) => m.len() as u64,
+        Err(_) => return json,
+    };
+    let (j, i) = reconciled_member_counts(sdk_joined, sdk_invited, local_joined, local_invited, &changes);
+    json["member_count"] = serde_json::json!(j);
+    json["invited_member_count"] = serde_json::json!(i);
+    json
+}
+
+/// The SDK's `(joined, invited)` counts of every joined room, in memory (no
+/// store or network read), taken before a sync round for
+/// [`joined_room_json_async`].
+pub(crate) fn member_count_snapshot(client: &Client) -> std::collections::HashMap<matrix_sdk::ruma::OwnedRoomId, (u64, u64)> {
+    client.joined_rooms().into_iter()
+        .map(|r| (r.room_id().to_owned(), (r.joined_members_count(), r.invited_members_count())))
+        .collect()
+}

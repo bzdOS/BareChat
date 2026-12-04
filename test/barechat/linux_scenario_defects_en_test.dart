@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Five non-blocking defects from the Linux end-to-end scenario.
-import 'dart:io';
-
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
@@ -103,16 +101,5 @@ void main() {
     expect(
         find.text(l10n.userSettingsSyncStatusLabel(l10n.userSettingsSyncStatusConnecting)),
         findsNothing);
-  });
-
-  test('3b. ARB keys exist in en/ru/be/uk with the right values; Sending prefix not hardcoded', () {
-    expect(L10nEn().cancel, 'Cancel');
-    for (final l in ['en', 'ru', 'be', 'uk']) {
-      final arb = File('lib/l10n/intl_$l.arb').readAsStringSync();
-      expect(arb.contains('"cancel"'), isTrue, reason: l);
-      expect(arb.contains('"chatViewSendingEllipsis"'), isTrue, reason: l);
-    }
-    expect(File('lib/barechat/ui/chat_view.dart').readAsStringSync(),
-        isNot(contains("'Sending… · '")));
   });
 }

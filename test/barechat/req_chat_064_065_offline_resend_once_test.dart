@@ -51,7 +51,6 @@ class _FakeBackend implements MatrixBackend {
   @override
   Future<void> markRead(String roomId, String eventId) async {}
 
-  @override
   Future<void> cancelRoomNotification(String roomId) async {}
 
   @override
@@ -116,7 +115,8 @@ void main() {
             .firstWhere((e) => e.body == 'offline once body')
             .status,
         BCEventStatus.queued,
-        reason: 'precondition: after restart before network return still queued',
+        reason:
+            'precondition: after restart before network return still queued',
       );
 
       // Network returned, queue drained: pending empty, real sent event present.
@@ -135,8 +135,9 @@ void main() {
       await restarted.loadMessages();
       await Future<void>.delayed(Duration.zero);
 
-      final sameBody =
-          restarted.events.where((e) => e.body == 'offline once body');
+      final sameBody = restarted.events.where(
+        (e) => e.body == 'offline once body',
+      );
       expect(
         sameBody.length,
         1,

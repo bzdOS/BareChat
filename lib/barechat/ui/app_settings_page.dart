@@ -12,6 +12,7 @@
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AppSettingsIds, AppSettingsKeys;
 import 'package:barechat/barechat/agent/hub/hub_page.dart';
+import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/bug_report_page.dart';
@@ -173,6 +174,16 @@ class _BCAppSettingsState extends State<BCAppSettings> {
               context,
             ).push(MaterialPageRoute(builder: (_) => const HubPage())),
           )),
+          if (PlatformInfos.isDesktop)
+            withSemanticsId(AppSettingsIds.agentMcpTile, ListTile(
+              key: AppSettingsKeys.agentMcpTile,
+              leading: const Icon(Icons.extension_outlined),
+              title: Text(l10n.agentMcpTitle),
+              subtitle: Text(l10n.agentMcpSubtitle),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const McpPage())),
+            )),
           withSemanticsId(AppSettingsIds.bugReport, ListTile(
             leading: const Icon(Icons.bug_report),
             title: Text(l10n.bugReportPageTitle),

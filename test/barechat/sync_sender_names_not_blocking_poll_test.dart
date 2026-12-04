@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,18 +52,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('a never-completing getMembers does not stall the poll loop', () async {
-    final backend = _Backend();
-    final uc = SyncUseCase(backend);
-    final batches = <String>[];
-    final sub = uc.onSync.listen((r) => batches.add(r.nextBatch));
-    uc.start();
-    await Future.delayed(const Duration(seconds: 4));
-    uc.stop();
-    await sub.cancel();
-    expect(uc.store.byId('!g:x'), isNotNull, reason: 'batch 1 reached store');
-    expect(batches, contains('b1'));
-    expect(backend.polls, greaterThan(1), reason: 'next poll still happened');
-    expect(backend.getMembersCalls, 1);
+  test('a never-completing getMembers does not stall the poll loop', () {
+    fakeAsync((async) {
+      final backend = _Backend();
+      final uc = SyncUseCase(backend);
+      final batches = <String>[];
+      final sub = uc.onSync.listen((r) => batches.add(r.nextBatch));
+      uc.start();
+      async.elapse(const Duration(seconds: 4));
+      uc.stop();
+      sub.cancel();
+      async.flushMicrotasks();
+      expect(uc.store.byId('!g:x'), isNotNull, reason: 'batch 1 reached store');
+      expect(batches, contains('b1'));
+      expect(backend.polls, greaterThan(1), reason: 'next poll still happened');
+      expect(backend.getMembersCalls, 1);
+    });
   });
 }

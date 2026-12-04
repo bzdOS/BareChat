@@ -41,6 +41,8 @@ mod otk_refill_tests {
         pool: AtomicU64,
         silent: AtomicBool,
         uploads_with_otks: std::sync::Mutex<Vec<usize>>,
+        /// Number of `/sync` requests the mock has answered.
+        sync_hits: AtomicU64,
     }
 
     impl OtkServerState {
@@ -49,6 +51,7 @@ mod otk_refill_tests {
                 pool: AtomicU64::new(0),
                 silent: AtomicBool::new(silent),
                 uploads_with_otks: std::sync::Mutex::new(Vec::new()),
+                sync_hits: AtomicU64::new(0),
             })
         }
         fn uploads(&self) -> Vec<usize> {
@@ -156,6 +159,7 @@ mod otk_refill_tests {
             } else if path.contains("/sync") {
                 // NO `device_one_time_keys_count` — the stand-shaped silence
                 // this whole defect lives in.
+                state.sync_hits.fetch_add(1, Ordering::SeqCst);
                 sync_body.to_string()
             } else {
                 // `Client::send` fetches and caches /_matrix/client/versions
@@ -351,6 +355,41 @@ mod otk_refill_tests {
             state.uploaded_batches().len(),
             batches_after_heal,
             "throttled refill must not stage a second batch within the window"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The refill's key upload must not run its own `/sync`: the response of
+    /// such a sync is dropped by the caller, and the loop's next round then
+    /// gets "the same sync response twice" (empty) - the room events and
+    /// to-device room keys it carried never reach the app. Seen on the
+    /// Windows stand: a message from the other side arrived in the refill's
+    /// 2 s sync and the open chat never showed it.
+    #[tokio::test]
+    async fn otk_refill_flush_does_not_consume_a_sync_response() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let mock_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let sync_body: std::sync::Arc<str> =
+            serde_json::json!({"next_batch": "s_otk_nosync", "rooms": {"join": {}}}).to_string().into();
+        let state = OtkServerState::new(false);
+        let _server = tokio::spawn(serve_forever(listener, state.clone(), sync_body));
+
+        let (client, dir) = otk_test_client("nosync", "@otk_probe_c:localhost", "OTKDEV_C", &mock_url).await;
+        sync_round(&client).await;
+        state.pool.store(0, Ordering::SeqCst);
+        let batches_before = state.uploaded_batches().len();
+        let syncs_before = state.sync_hits.load(Ordering::SeqCst);
+
+        tokio::time::timeout(Duration::from_secs(60), refill_own_one_time_keys(&client))
+            .await
+            .expect("refill must finish within 60s offline");
+        let healed = wait_for_batch(&state, batches_before);
+        assert!(healed >= 10, "heal must still upload a real one-time-key batch, got size {healed}");
+        assert_eq!(
+            state.sync_hits.load(Ordering::SeqCst),
+            syncs_before,
+            "the refill must send its keys without calling /sync (its response would be thrown away)"
         );
 
         let _ = std::fs::remove_dir_all(&dir);

@@ -13,7 +13,6 @@
 // This test verifies that a BCRoom constructed from a sync JSON payload
 // with a populated `latest_event` field renders its body in BCChatListItem's
 // preview text, not the empty-state placeholder.
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';

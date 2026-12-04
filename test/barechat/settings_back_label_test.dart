@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -18,34 +19,45 @@ void main() {
     await AppSettings.init(loadWebConfigFile: false);
   });
 
-  testWidgets('app settings back button is named and tappable in the semantics tree', (tester) async {
-    tester.view.physicalSize = const Size(800, 2000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'app settings back button is named and tappable in the semantics tree',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCAppSettings(),
-    ));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCAppSettings(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final l10n = L10n.of(tester.element(find.byType(BCAppSettings)));
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
-    SemanticsNode? back;
-    void walk(SemanticsNode node) {
-      if (node.label == l10n.back && node.getSemanticsData().hasAction(SemanticsAction.tap)) {
-        back = node;
-        return;
+      final l10n = L10n.of(tester.element(find.byType(BCAppSettings)));
+      final root = rootSemanticsNodeOf(tester);
+      SemanticsNode? back;
+      void walk(SemanticsNode node) {
+        if (node.label == l10n.back &&
+            node.getSemanticsData().hasAction(SemanticsAction.tap)) {
+          back = node;
+          return;
+        }
+        node.visitChildren((child) {
+          if (back == null) walk(child);
+          return back == null;
+        });
       }
-      node.visitChildren((child) {
-        if (back == null) walk(child);
-        return back == null;
-      });
-    }
-    walk(root);
 
-    expect(back, isNotNull, reason: 'no back button semantics node with label and tap action');
-  });
+      walk(root);
+
+      expect(
+        back,
+        isNotNull,
+        reason: 'no back button semantics node with label and tap action',
+      );
+    },
+  );
 }

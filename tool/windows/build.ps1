@@ -85,6 +85,46 @@ function Write-Log {
     Add-Content -Path $logFile -Value $line
 }
 
+# Per-step timing of the build stage. Start-Step closes the step that is still
+# open and opens the next, so a step runs from its Start-Step to the next one;
+# the last is closed by Stop-Step before the script ends. One line per step,
+# the same shape as guest_build.py's `stage` lines, on stdout and in the log
+# without the clock prefix so the host can pick it out:
+#   step <name> started_at=<UTC ISO8601 Z> seconds=<one decimal>
+# A step still open when the script exits on a failure path is not reported.
+$script:stepName = $null
+$script:stepStartedUtc = $null
+$script:stepClock = $null
+function Format-StepLine {
+    param([string]$Name, [datetime]$StartedUtc, [double]$Seconds)
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    return ("step {0} started_at={1} seconds={2}" -f $Name,
+        $StartedUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss'Z'", $inv),
+        $Seconds.ToString("0.0", $inv))
+}
+function Stop-Step {
+    if (-not $script:stepName) { return }
+    $line = Format-StepLine -Name $script:stepName -StartedUtc $script:stepStartedUtc -Seconds $script:stepClock.Elapsed.TotalSeconds
+    $script:stepName = $null
+    Write-Host $line
+    Add-Content -Path $logFile -Value $line
+}
+function Start-Step {
+    param([string]$Name)
+    Stop-Step
+    $script:stepName = $Name
+    $script:stepStartedUtc = (Get-Date).ToUniversalTime()
+    $script:stepClock = [Diagnostics.Stopwatch]::StartNew()
+}
+# flutter's own phase timing ("Building Windows application... 83.2s") is kept
+# in the log: the -v output of a green build is otherwise dropped.
+function Write-FlutterPhaseLines {
+    param([object[]]$Output)
+    foreach ($l in @($Output | ForEach-Object { "$_" })) {
+        if ($l -match 'Building Windows application\.\.\.\s+[\d.,]+\s*m?s') { Write-Log ("flutter phase: " + $l.Trim()) }
+    }
+}
+
 # A failed build is only diagnosable if its own output reached the log, so the
 # captured stream is appended before the script exits -- a wrapper that reports
 # "exited with code 1" and nothing else throws the diagnosis away.
@@ -224,6 +264,7 @@ Write-Log ("Run started at: {0}" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss.ff
 #   6. cargokit populates its generated build tool with a bare `pub upgrade`,
 #      which has no --offline form and always opens a connection.
 
+Start-Step "trust_git"
 # --- 1. trust the Flutter SDK checkout ------------------------------------
 # git's ownership check refuses to operate on a repository owned by another
 # principal. Flutter shells out to git inside C:\flutter to read its engine
@@ -244,6 +285,7 @@ Write-Log "Trusted the Flutter SDK checkout for git (safe.directory)"
 # mismatch re-runs the bootstrap, and the bootstrap needs pub.dev. Pin the stamp
 # to the SDK's real revision and then move the snapshot's timestamp forward, so
 # both comparisons pass and the prebuilt 43 MB tool is used as-is.
+Start-Step "tool_stamp"
 $snapshot = Join-Path $flutterRoot "bin\cache\flutter_tools.snapshot"
 $stampPath = Join-Path $flutterRoot "bin\cache\flutter_tools.stamp"
 if (Test-Path $snapshot) {
@@ -262,6 +304,7 @@ if (Test-Path $snapshot) {
 }
 
 # --- 4. make the pub cache readable by the build user ----------------------
+Start-Step "pub_cache_acl"
 $pubCache = "C:\pubcache"
 Write-Log ("Setting PUB_CACHE to: {0}" -f $pubCache)
 $env:PUB_CACHE = $pubCache
@@ -305,6 +348,7 @@ Write-Log ("Granted the build user read access to the pub cache ({0})" -f $build
 # "candidate versions found which didn't match" and stops. So the cache is
 # filled from the lock, once, deliberately -- and this flag is what makes the
 # rest of the builds reproducible instead of network-dependent.
+Start-Step "cargo_env"
 $env:CARGO_NET_OFFLINE = "true"
 Write-Log "Setting CARGO_NET_OFFLINE=true (cargo reads the registry cache, not the network)"
 
@@ -439,6 +483,7 @@ if ($treeOnSystem -and $env:CARGO_TARGET_DIR) {
 # guest with no network the build cannot rebuild it (it would resolve
 # package:build_tool from pub.dev and die). The dill is preserved across the
 # wipe, so a moved tree still builds offline.
+Start-Step "cmake_state"
 $cmakeState = Join-Path $workDir "build\windows\x64"
 $cargokitDill = Join-Path $cmakeState "plugins\super_native_extensions\cargokit_build\tool\bin\build_tool_runner.dill"
 $stashedDill = $null
@@ -484,6 +529,7 @@ if (Test-Path (Join-Path $cmakeState "CMakeCache.txt")) {
 # showed up as a plain `dart pub upgrade --suppress-analytics` and went to the
 # network -- the exact hang this block is meant to remove. Invoking dart keeps
 # the flag.
+Start-Step "cargokit_pub_upgrade"
 $dartPath = Join-Path $flutterRoot "bin\cache\dart-sdk\bin\dart.exe"
 $cargokitTool = Join-Path $workDir "build\windows\x64\plugins\super_native_extensions\cargokit_build\tool"
 if ((Test-Path $dartPath) -and (Test-Path (Join-Path $cargokitTool "pubspec.yaml"))) {
@@ -504,6 +550,7 @@ if ((Test-Path $dartPath) -and (Test-Path (Join-Path $cargokitTool "pubspec.yaml
 # Its `pub get --example` is what fails on "package test" when the tool snapshot
 # is judged stale, so a warm resolution here is what keeps that path offline.
 # Dart directly again, for the same --offline reason as the cargokit call above.
+Start-Step "flutter_tools_pub_get"
 $flutterToolsDir = Join-Path $flutterRoot "packages\flutter_tools"
 if ((Test-Path $dartPath) -and (Test-Path (Join-Path $flutterToolsDir "pubspec.yaml"))) {
     Write-Log "Pre-resolving the SDK's flutter_tools offline..."
@@ -589,6 +636,7 @@ function Write-FlutterToolsStamp {
     return $false
 }
 
+Start-Step "flutter_tools_stamp"
 Write-Log "Writing the flutter tool's snapshot stamp..."
 # Before pub get, and every run. If shared.bat misses this gate it runs
 # `dart pub upgrade --suppress-analytics` (shared.bat L183), which has no
@@ -600,6 +648,7 @@ if (-not (Write-FlutterToolsStamp -FlutterRoot (Split-Path -Parent (Split-Path -
     exit 1
 }
 
+Start-Step "pub_get"
 Write-Log "Running flutter pub get --offline..."
 # --offline, not decoration: the guest has no NAT, so a plain `pub get` resolves
 # pub.dev and dies on DNS. C:\pubcache is already complete from a green build,
@@ -668,6 +717,7 @@ if ($pubGetExitCode -ne 0) {
 #   CMake downloads the zip at configure time unless it is already present,
 #   which cannot work here (no NAT). The pub.dev copy of the same version
 #   fetched it earlier into the pub cache.
+Start-Step "vendor_webrtc"
 Write-Log "Vendoring the libwebrtc prebuilt for the local flutter_webrtc fork..."
 $webrtcZipName = "libwebrtc-win-x64-release.zip"
 $webrtcZipTarget = Join-Path $workDir ("third_party\flutter_webrtc\third_party\downloads\" + $webrtcZipName)
@@ -696,6 +746,7 @@ if (Test-Path $webrtcZipTarget) {
 
 # END_VENDOR_LIBWEBRTC_ZIP
 
+Start-Step "vendor_onnx"
 Write-Log "Vendoring the ONNX Runtime from the canon..."
 # third_party/flutter_onnxruntime/windows/CMakeLists.txt resolves the runtime
 # by DOWNLOADING it at configure time, which cannot work here: the guest has
@@ -736,6 +787,7 @@ if ($onnxIncomplete) {
 # agree. $extraArgs is an array and the call sites splat it with @, so each
 # flag reaches flutter as its own argument: a define whose value contained a
 # space would otherwise arrive as two arguments.
+Start-Step "pre_build_env"
 $extraArgs = @()
 if ($ExtraBuildArgs.Trim()) { $extraArgs = $ExtraBuildArgs.Trim() -split '\s+' }
 $extraArgsSuffix = ""
@@ -765,6 +817,7 @@ if ($CoreStore) {
 # limit failure, and without these numbers in the log there is no telling a
 # too-small pagefile from a genuinely full machine afterwards. Informational
 # only, so a failing CIM query must not stop the build.
+Start-Step "memory_probe"
 try {
     $osInfo = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
     $pageFiles = @(Get-CimInstance -ClassName Win32_PageFileUsage -ErrorAction Stop)
@@ -820,8 +873,10 @@ function Stop-StaleBuildProcesses {
     }
     exit 1
 }
+Start-Step "stop_stale_processes"
 Stop-StaleBuildProcesses -BuildRoot (Join-Path $workDir "build\windows")
 
+Start-Step "flutter_build"
 Write-Log ("Running flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
 # --no-pub is load-bearing, not an optimisation. `flutter build` runs its own
 # pub get unless told not to, and THAT one goes to the network (it fetches
@@ -838,6 +893,7 @@ $buildResult = Invoke-FlutterBuildTraced -Arguments (@("build", "windows", "--$b
 $ErrorActionPreference = $previousPreference
 $buildExitCode = $LASTEXITCODE
 Write-Log ("build completed with exit code: {0}" -f $buildExitCode)
+Write-FlutterPhaseLines -Output $buildResult
 
 # Second phase, and only for the failure we know exactly what to do about.
 # super_native_extensions ships cargokit, whose build step generates a small
@@ -857,6 +913,7 @@ Write-Log ("build completed with exit code: {0}" -f $buildExitCode)
 if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Path $cargokitTool "bin\build_tool_runner.dart"))) {
     $combined = ($buildResult | Out-String)
     if ($combined -match "package:build_tool" -or $combined -match "Couldn't resolve the package 'build_tool'") {
+Start-Step "cargokit_retry_pub_get"
         Write-Log "cargokit build_tool unresolved; resolving it offline from the local pub cache..."
         # The resolution must happen IN the cargokit tool directory. The script
         # has cd'd into $workDir at the top and stays there, so without this the
@@ -883,6 +940,7 @@ if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Pa
             exit $cargokitExitCode
         }
 
+Start-Step "flutter_build_retry"
         Write-Log ("Retrying flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
         $previousPreference = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
@@ -890,6 +948,7 @@ if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Pa
         $ErrorActionPreference = $previousPreference
         $buildExitCode = $LASTEXITCODE
         Write-Log ("build (retry) completed with exit code: {0}" -f $buildExitCode)
+        Write-FlutterPhaseLines -Output $buildResult
     }
 }
 
@@ -910,6 +969,7 @@ if ($buildExitCode -ne 0) {
 # runner\Release, so a hardcoded Debug path would make this script report a
 # successful release build and then fail its own not-found check while the real
 # binary sits one directory over.
+Start-Step "artifact_check"
 $artifactPath = Join-Path $workDir "build\windows\x64\runner\$buildDirName\barechat.exe"
 Write-Log "Build successful!"
 Write-Log ("Artifact: {0}" -f $artifactPath)
@@ -949,6 +1009,7 @@ Write-Log ("Artifact size: {0} bytes" -f $artifact.Length)
 #   so any file written AFTER the run began (the fresh case, e.g. -376 s on a
 #   6 minute build) printed negative. The log now says how long after the start the
 #   file was written, which is non-negative for fresh files.
+Start-Step "artifact_freshness"
 $freshnessSlackSeconds = 2
 $releaseDir = Split-Path -Parent $artifactPath
 $bundleFiles = @("barechat.exe", "data\app.so", "data\flutter_assets\kernel_blob.bin")
@@ -1013,6 +1074,7 @@ if ($freshArtifacts.Count) { Write-Log ("Artifact is fresh: {0}" -f ($freshArtif
 # Redistributable. Debug stays as it was: it only runs where it was built. A
 # missing runtime fails the recipe rather than being skipped, for the same reason
 # as the freshness check above: a green exit must mean a usable bundle.
+Start-Step "vc_runtime"
 if ($Configuration -eq "Release") {
     $copyRuntime = Join-Path $workDir "tool\windows\copy-vc-runtime.ps1"
     if (-not (Test-Path $copyRuntime)) {
@@ -1029,6 +1091,7 @@ if ($Configuration -eq "Release") {
     }
 }
 
+Stop-Step
 Write-Log "Exit code: 0"
 Write-Log ("Log file: {0}" -f $logFile)
 exit 0

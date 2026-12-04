@@ -40,6 +40,8 @@ def make_handler(st):
             path = unquote(path)
             st.log.append((method, path))
             me = self.who()
+            if path == '/register':
+                return self.reply({'access_token': 'reg', 'user_id': '@reg:x'})
             if path == '/login':
                 u = body['identifier']['user']
                 return self.reply({'access_token': u, 'user_id': '@%s:x' % u})
@@ -137,7 +139,7 @@ class SeedTest(unittest.TestCase):
         orig = seed.make_console
         seed.make_console = lambda server: FakeConsole(self.st)
         try:
-            return seed.main(['--server', self.url, '--accounts', self.acc.name, '--prefix', 'sc_t_'])
+            return seed.main(['--server', self.url, '--accounts', self.acc.name, '--prefix', 'sc_t_', '--apply'])
         finally:
             seed.make_console = orig
 
@@ -267,6 +269,77 @@ class SeedTest(unittest.TestCase):
         self.assertEqual(self.run_seed(), 0)
         named = [v.get('displayname') for v in self.st.members.values()]
         self.assertEqual(len([n for n in named if n]), 9)
+
+    def run_main(self, *args):
+        import io, contextlib
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = seed.main(list(args))
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_default_is_dry_run_no_writes(self):
+        rc, out, _ = self.run_main('--server', self.url, '--accounts', self.acc.name, '--prefix', 'sc_t_')
+        self.assertEqual(rc, 0)
+        self.assertEqual([m for m, p in self.st.log if m in ('POST', 'PUT')], [])
+        self.assertEqual(self.st.log, [])
+        self.assertIn('sc_t_anna displayname Анна Соколова', out)
+        self.assertIn('room Книжный клуб', out)
+        self.assertNotIn('pw', out)  # password value never printed
+        self.assertEqual(self.st.rooms, {})
+
+    def test_excluded_account_refused_before_any_request(self):
+        for prefix, keys in (('', ['bc_and_phone']), ('BC_WIN_', ['x']), ('bc_win_', ['x'])):
+            data = {'personas': {k: 'N' for k in keys}, 'rooms': [],
+                    'excluded_accounts': ['bc_and_phone'], 'excluded_prefixes': ['BC_WIN_', 'bc_win_']}
+            f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
+            json.dump(data, f); f.close()
+            try:
+                for extra in ([], ['--apply']):
+                    rc, out, err = self.run_main('--server', self.url, '--accounts', self.acc.name,
+                                                 '--prefix', prefix, '--data', f.name, *extra)
+                    self.assertNotEqual(rc, 0, (prefix, extra))
+                    self.assertIn('exclusion list', err)
+            finally:
+                os.unlink(f.name)
+        self.assertEqual(self.st.log, [])
+
+    def test_shipped_data_excludes_live_accounts(self):
+        data = json.load(open(os.path.join(seed.HERE, 'showcase.json'), encoding='utf-8'))
+        for k in ('bc_and_phone', 'bc_and_peer', 'bc_lin_a1', 'bc_lin_b1', 'bc_lin_snap1'):
+            self.assertEqual(seed.excluded_personas('', {**data, 'personas': {k: 'x'}}), [k])
+        self.assertEqual(seed.excluded_personas('BC_WIN_', data), ['BC_WIN_' + k for k in data['personas']])
+        self.assertEqual(seed.excluded_personas('sc_t_', data), [])
+
+    def test_apply_never_calls_register(self):
+        # The mock answers /register too, so any call would be logged.
+        self.assertEqual(self.run_seed(), 0)
+        self.assertGreater(len(self.st.log), 10)
+        self.assertEqual([p for m, p in self.st.log if 'register' in p], [])
+
+    def test_register_probe_is_detected(self):
+        """Falsification of the register check: a client that registers is caught by the same assertion."""
+        orig = seed.Client.__init__
+        def bad(c, server, user, password):
+            orig(c, server, user, password)
+            try:
+                c.call('POST', '/register', {})
+            except RuntimeError:
+                pass
+        seed.Client.__init__ = bad
+        try:
+            self.run_seed()
+        finally:
+            seed.Client.__init__ = orig
+        self.assertTrue([p for m, p in self.st.log if 'register' in p])
+
+    def test_non_showcase_room_never_left_or_forgotten(self):
+        other = self.seed_old_room('Чужая комната', False)
+        other_enc = self.seed_old_room('Семья', True)
+        self.run_seed()
+        self.assertEqual([(m, p) for m, p in self.st.log
+                          if re.search(r'/rooms/(%s|%s)/(leave|forget)' % (re.escape(other), re.escape(other_enc)), p)], [])
+        self.assertEqual(len(self.st.joined[other]), 4)
+        self.assertEqual(len(self.st.joined[other_enc]), 4)
 
     def test_missing_account_fails(self):
         with open(self.acc.name, 'w') as f:

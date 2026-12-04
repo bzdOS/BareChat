@@ -104,6 +104,8 @@ pub struct SyncState {
     pub next_batch: Option<String>,
     pub result: Option<String>,
     pub error: Option<String>,
+    /// What `barechat_sync_state` reports (see sync_state.rs).
+    pub status: crate::sync_state::SyncStatus,
 }
 
 /// One in-flight async job (upload, pagination, ...) — the generic non-blocking
@@ -322,4 +324,19 @@ impl ffi_core::FfiContext for BareChatClient {
     fn record_error(&self, msg: String) {
         set_err(self, msg);
     }
+    // START_BARECHAT_SPAWN_STATUS_JOB
+    // purpose: Run a room action as a core background job (REQ-ROOM-045): the
+    //   FFI call returns at once and Dart polls the slot `op`.
+    // input: op: job slot name; fut: the action, Ok(()) or the failure text.
+    // output: 0 (the job was started).
+    // sideEffects: spawn_async_job stores the outcome in bc.jobs[op]; success is
+    //   the non-empty marker {"ok":true} (an empty "{}" means "still running").
+    fn spawn_status_job(
+        &self,
+        op: &str,
+        fut: std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>>,
+    ) -> i32 {
+        spawn_async_job(self, op, async move { fut.await.map(|_| r#"{"ok":true}"#.to_string()) })
+    }
+    // END_BARECHAT_SPAWN_STATUS_JOB
 }

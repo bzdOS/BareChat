@@ -13,7 +13,6 @@
 // NEGATIVE — that no logout dialog is present at startup and that tapping a
 // room navigates — and is expected to FAIL (red) on the buggy commit and
 // PASS (green) once the fix lands.
-import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
@@ -51,15 +50,13 @@ void main() {
         ),
         GoRoute(
           path: '/bc/rooms/:roomid',
-          builder: (context, state) => const Scaffold(
-            body: Center(child: Text('fake room screen')),
-          ),
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: Text('fake room screen'))),
         ),
         GoRoute(
           path: '/bc/login',
-          builder: (context, state) => const Scaffold(
-            body: Center(child: Text('fake login screen')),
-          ),
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: Text('fake login screen'))),
         ),
       ],
     );

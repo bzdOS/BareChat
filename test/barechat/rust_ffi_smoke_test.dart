@@ -71,7 +71,7 @@ void main() {
   // Skip gracefully if the Rust library isn't built (e.g. non-build machines).
   const soPath = 'native/barechat_core/target/debug/libbarechat_core.so';
   if (!File(soPath).existsSync()) {
-    print('SKIP: $soPath not built — run native/build.sh first');
+    // Library not built here (run native/build.sh): nothing to check.
     return;
   }
   final lib = DynamicLibrary.open(soPath);
@@ -118,43 +118,36 @@ void main() {
   // path and used to create a matrix-sdk sqlite store at a garbled relative
   // path under the repo root. Passing nullptr explicitly = no persistent store.
   final h = init(nullptr, nullptr);
-  print('handle allocated OK');
 
   // 1. Initial state
   assert(loggedIn(h) == 0);
-  print('isLoggedIn = false OK');
 
   // 2. userId when not logged in
   final uid = userId(h);
   assert(uid.toDartString().isEmpty);
   freeStr(uid);
-  print('userId = "" OK');
 
   // 3. getRooms when not logged in
   final r = rooms(h);
   assert(r.toDartString() == '[]');
   freeStr(r);
-  print('getRooms = [] OK');
 
   // 4. sync when not logged in
   final sy = sync_(h, nullptr);
   assert(sy.toDartString().contains('not logged in'));
   freeStr(sy);
-  print('sync error when not logged in OK');
 
   // 5. setDisplayName when not logged in (should fail)
   final n = 'TestName'.toNativeUtf8(allocator: malloc);
   final setNameResult = setName(h, n);
   assert(setNameResult == -1);
   malloc.free(n);
-  print('setDisplayName when not logged in = -1 OK');
 
   // 6. sendMessage when not logged in → JSON error string
   final rid = '!nonexistent:localhost'.toNativeUtf8(allocator: malloc);
   final body = 'hello'.toNativeUtf8(allocator: malloc);
   final sendPtr = sendMsg(h, rid, body);
   final sendStr = sendPtr.toDartString();
-  print('sendMessage(no room) = "$sendStr"');
   assert(
     sendStr.contains('not logged in'),
     'expected "not logged in", got: $sendStr',
@@ -175,7 +168,6 @@ void main() {
     'expected non-zero (error) status, got $typingResult',
   );
   malloc.free(typingFlag);
-  print('setTyping(no room) = $typingResult (error) OK');
 
   final eventIdForRead = '\$nonexistent'.toNativeUtf8(allocator: malloc);
   final markReadResult = markRead(h, ridForRoom, eventIdForRead);
@@ -185,7 +177,6 @@ void main() {
   );
   malloc.free(eventIdForRead);
   malloc.free(ridForRoom);
-  print('markRead(no room) = $markReadResult (error) OK');
 
   // 7. Login to a non-existent host — now async: spawns a background tokio
   // task and returns immediately; poll barechat_auth_poll until it fails.
@@ -194,7 +185,6 @@ void main() {
   final p = 'test'.toNativeUtf8(allocator: malloc);
   final loginResult = login(h, hs, u, p);
   assert(loginResult == 0, 'async login should return 0 immediately');
-  print('login(nonexistent) spawned async job OK');
   var authJson = '{}';
   for (var i = 0; i < 200; i++) {
     final ap = authPoll(h);
@@ -203,7 +193,6 @@ void main() {
     if (authJson != '{}') break;
     sleep(const Duration(milliseconds: 50));
   }
-  print('auth_poll = "$authJson"');
   assert(authJson.contains('error'), 'expected login error, got: $authJson');
   malloc.free(hs);
   malloc.free(u);
@@ -211,7 +200,6 @@ void main() {
 
   // 8. Still not logged in
   assert(loggedIn(h) == 0);
-  print('isLoggedIn still false OK');
 
   // 8b. REQ-MEDIA-031 (issue #2592): barechat_prune_media_cache must not
   // let the decrypted-media cache grow unbounded. `h` has no db_path, so
@@ -255,7 +243,6 @@ void main() {
     newFile.existsSync(),
     'fresh cache file should survive an age-based prune',
   );
-  print('barechat_prune_media_cache age-based eviction OK');
 
   // Size-based: the remaining 2MB file must be evicted by a 1MB cap
   // (max_age_secs=0 means "no age limit", isolating this to purely the
@@ -266,7 +253,6 @@ void main() {
     'expected at least 1 file removed by a 1MB cap, got $removedBySize',
   );
   assert(!newFile.existsSync(), 'cache should be emptied by a 1MB size cap');
-  print('barechat_prune_media_cache size-based eviction OK');
 
   // REQ-ROOM-025: session export/reimport raw C ABI smoke coverage. `h`
   // here has no db_path/session (initialized with a null db_path at the
@@ -282,7 +268,6 @@ void main() {
     exportText.contains('error'),
     'export without an active session must report an error, got: $exportText',
   );
-  print('barechat_export_session(not logged in) = error OK');
 
   // Malformed/foreign input must fail closed with a clean JSON error, not
   // crash or silently write a bogus session.json — see
@@ -309,7 +294,6 @@ void main() {
     importText.contains('error'),
     'import of garbage input must report an error, got: $importText',
   );
-  print('barechat_import_session(garbage input) = error OK');
 
   // Clean the shared path back up rather than asserting it's exactly
   // empty — same "don't assume exclusive ownership of a shared system
@@ -318,7 +302,4 @@ void main() {
 
   // 9. Destroy
   destroy(h);
-  print('destroyed OK');
-
-  print('\nAll FFI smoke tests PASSED!');
 }

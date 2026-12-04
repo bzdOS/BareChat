@@ -14,9 +14,12 @@
 # sideEffects: none
 # usedBy: [pytest]
 # END_TEST_BUILD_FRESHNESS_MODULE
+import json
 import pytest
 import os
 import re
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -95,13 +98,25 @@ def test_slack_boundary():
     assert not F.judge({"barechat.exe": late, "data/app.so": late}, START)[0]
 
 
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="no local pwsh")
 def test_build_ps1_names_the_same_witnesses():
+    # PowerShell's own parser finds the `$bundleFiles = ...` statement in
+    # build.ps1 and evaluates it; the resulting list must be the judge's list.
     here = os.path.dirname(os.path.abspath(__file__))
-    src = open(os.path.join(here, "build.ps1"), encoding="utf-8").read()
-    m = re.search(r'^\$bundleFiles = @\((.*?)\)\s*$', src, re.M)
-    assert m, "build.ps1 has no $bundleFiles list"
-    names = tuple(s.replace("\\", "/") for s in re.findall(r'"([^"]+)"',
-                                                           m.group(1)))
+    driver = (
+        "$ast = [System.Management.Automation.Language.Parser]::ParseFile("
+        "$env:BUILD_PS1, [ref]$null, [ref]$null)\n"
+        "$a = $ast.Find({ param($n) $n -is [System.Management.Automation.Language."
+        "AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$bundleFiles' }, $true)\n"
+        "if (-not $a) { exit 3 }\n"
+        "Invoke-Expression $a.Extent.Text\n"
+        "ConvertTo-Json -Compress -InputObject @($bundleFiles)\n")
+    r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", driver],
+                       capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, BUILD_PS1=os.environ.get(
+                           "BUILD_PS1", os.path.join(here, "build.ps1"))))
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    names = tuple(n.replace("\\", "/") for n in json.loads(r.stdout))
     assert names == F.WITNESSES
 
 
@@ -157,10 +172,60 @@ def test_webrtc_verdicts():
     assert not GB.parse_webrtc("", "x")[0]
 
 
-def test_build_runs_with_workdir_and_policy_bypass():
-    src = open(GB.__file__).read()
-    assert "-WorkDir " in src
-    assert "Bypass" in open(GB.G.__file__).read()
+class _Stop(Exception):
+    pass
+
+
+def _build_script(monkeypatch, *extra):
+    """Run guest_build.run_build with a fake guest; return the build.ps1
+    invocation it sends (the fake stops the run right after capturing it)."""
+    sent = []
+
+    def fake_ps(script, timeout=1800):
+        sent.append(script)
+        if "build.ps1" in script:
+            raise _Stop()
+        if "WEBRTC" in script:
+            return 0, "WEBRTC|copied|abc\n"
+        return 0, "2026-11-17T05:00:00.0000000Z"
+
+    monkeypatch.setattr(GB, "ps", fake_ps)
+    monkeypatch.setattr(GB.P, "git", lambda *a: b"0123456789abcdef0123\n")
+    monkeypatch.setattr(GB.P, "push_core", lambda ns: "core (1 pushed, 0 skipped)")
+    monkeypatch.setattr(GB.P, "push_tree", lambda ns: "tree 3 changed/9")
+    monkeypatch.setattr(GB, "timed", lambda name, fn: fn())
+    a = GB.make_parser().parse_args(
+        ["--rev", "HEAD", "--core-id", "cid", "--publish-dir", "", *extra])
+    with pytest.raises(_Stop):
+        GB.run_build(a)
+    return [x for x in sent if "build.ps1" in x][0]
+
+
+def test_build_runs_with_workdir_and_passes_allow_up_to_date_unless_clean(monkeypatch):
+    warm = _build_script(monkeypatch)
+    assert "-WorkDir 'C:\\bc-gb'" in warm and "-AllowUpToDate" in warm
+    cold = _build_script(monkeypatch, "--clean")
+    assert "-WorkDir 'C:\\bc-gb'" in cold and "-AllowUpToDate" not in cold
+
+
+def test_guest_script_is_started_with_policy_bypass(monkeypatch):
+    execs = []
+
+    def fake_exec(path, args, timeout):
+        execs.append((path, " ".join(args)))
+        if len(execs) == 1:
+            raise _Stop()
+        return 0
+
+    monkeypatch.setattr(GB.G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(GB.G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(GB.G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(GB.G, "_exec", fake_exec)
+    with pytest.raises(_Stop):
+        GB.G.guest_ps("exit 0\n")
+    assert "-ExecutionPolicy Bypass -File" in execs[0][1]
+    assert "-ExecutionPolicy Bypass" in " ".join(
+        GB.G.encoded_ps_payload("x", "powershell")["arguments"]["arg"])
 
 
 def test_parse_utc_offset_already_present_and_long_fraction():
@@ -247,10 +312,22 @@ def test_package_script_targets_release_dir_and_outdir():
     assert "package.ps1" in s and "-ReleaseDir" in s and "-OutDir" in s
 
 
-def test_build_ps1_has_allow_up_to_date_and_guest_build_passes_it():
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="no local pwsh")
+def test_build_ps1_declares_the_allow_up_to_date_switch():
+    # the guest build passes -AllowUpToDate (test above); build.ps1 must accept
+    # it as a switch parameter, which PowerShell's parser reports
     here = os.path.dirname(os.path.abspath(__file__))
-    assert "[switch]$AllowUpToDate" in open(os.path.join(here, "build.ps1"), encoding="utf-8").read()
-    assert "-AllowUpToDate" in open(B.__file__).read()
+    driver = (
+        "$ast = [System.Management.Automation.Language.Parser]::ParseFile("
+        "$env:BUILD_PS1, [ref]$null, [ref]$null)\n"
+        "$ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath + "
+        "'|' + $_.StaticType.Name }\n")
+    r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", driver],
+                       capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, BUILD_PS1=os.environ.get(
+                           "BUILD_PS1", os.path.join(here, "build.ps1"))))
+    assert r.returncode == 0, r.stderr
+    assert "AllowUpToDate|SwitchParameter" in r.stdout.split()
 
 
 # --- host delivery: one latest directory, replaced by the next run
@@ -285,8 +362,8 @@ def test_store_and_webrtc_defaults_do_not_depend_on_a_build_directory():
     assert B.DEFAULT_GUEST_STORE == "C:/bc-store"
     assert B.DEFAULT_WEBRTC_ZIP == "C:/bc-store/libwebrtc-win-x64-release.zip"
     assert "bc-gb" not in B.DEFAULT_WEBRTC_ZIP
-    src = open(B.__file__).read()
-    assert "default=DEFAULT_WEBRTC_ZIP" in src and "default=DEFAULT_GUEST_STORE" in src
+    a = B.make_parser().parse_args(["--rev", "x"])
+    assert a.webrtc_zip == B.DEFAULT_WEBRTC_ZIP and a.guest_store == B.DEFAULT_GUEST_STORE
 
 
 def test_default_publish_dir_from_a_worktree_is_in_the_canon(tmp_path):

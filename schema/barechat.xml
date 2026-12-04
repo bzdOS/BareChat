@@ -22,6 +22,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="wide-form" kind="list" semantics-id="login.wide-form" key="login_wide_form"/>
   </screen>
 
+  <screen id="user-settings">
+    <widget id="loading-profile" kind="text" semantics-id="user-settings.loading-profile" key="user_settings_loading_profile" l10n-key="userSettingsLoadingProfile"/>
+    <widget id="server-unavailable" kind="text" semantics-id="user-settings.server-unavailable" key="user_settings_server_unavailable" l10n-key="userSettingsServerUnavailableBanner"/>
+    <widget id="custom-fields-timed-out" kind="text" semantics-id="user-settings.custom-fields-timed-out" key="user_settings_custom_fields_timed_out" l10n-key="userSettingsCustomFieldsTimedOut"/>
+    <widget id="danger-zone" kind="text" semantics-id="user-settings.danger-zone" key="user_settings_danger_zone" l10n-key="userSettingsDangerZone"/>
+  </screen>
+
   <screen id="chatlist">
     <widget id="room-tooltip" kind="list" semantics-id="chatlist.room-tooltip" key="tt_" param="roomId"/>
     <widget id="bc-chat-list-item-highlight-container" kind="list" semantics-id="chatlist.bc-chat-list-item-highlight-container" key="bc_chat_list_item_highlight_container"/>
@@ -43,6 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <screen id="app-settings">
     <widget id="agent-settings-tile" kind="button" semantics-id="app-settings.agent-settings-tile" key="agent_settings_tile"/>
     <widget id="agent-hub-tile" kind="button" semantics-id="app-settings.agent-hub-tile" key="agent_hub_tile"/>
+    <widget id="agent-mcp-tile" kind="button" semantics-id="app-settings.agent-mcp-tile" key="agent_mcp_tile"/>
     <widget id="back" kind="button" semantics-id="app-settings.back" l10n-key="back"/>
     <widget id="clear-recent-emoji" kind="button" semantics-id="app-settings.clear-recent-emoji" l10n-key="clearRecentEmoji"/>
     <widget id="clear-recent-stickers" kind="button" semantics-id="app-settings.clear-recent-stickers" l10n-key="clearRecentStickers"/>
@@ -100,6 +108,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <screen id="chat">
     <widget id="message-list" kind="list" semantics-id="chat.message-list"/>
     <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble"/>
+    <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction"/>
+    <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip"/>
     <widget id="url-preview-stack" kind="list" semantics-id="chat.url-preview-stack" key="bc-url-preview-stack-" param="url"/>
     <widget id="x-edit-version" kind="list" semantics-id="chat.x-edit-version" key="x_edit_version_" param="index" param-type="int"/>
     <widget id="bc-timestamp-text" kind="text" semantics-id="chat.bc-timestamp-text" key="bc-timestamp-text"/>
@@ -114,6 +124,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="timeline-box" kind="list" semantics-id="chat.timeline-box" key="timelineBox"/>
     <widget id="x-edit-history-dialog" kind="list" semantics-id="chat.x-edit-history-dialog" key="x_edit_history_dialog"/>
     <widget id="x-edit-history-open" kind="button" semantics-id="chat.x-edit-history-open" key="x_edit_history_open"/>
+    <widget id="chat-menu-delete" kind="button" semantics-id="chat.chat-menu-delete" key="chat_menu_delete"/>
+    <widget id="chat-delete-confirm" kind="button" semantics-id="chat.chat-delete-confirm" key="chat_delete_confirm"/>
     <widget id="x-tick-deleted" kind="icon" semantics-id="chat.x-tick-deleted" key="x_tick_deleted"/>
     <widget id="x-tick-delivered" kind="icon" semantics-id="chat.x-tick-delivered" key="x_tick_delivered"/>
     <widget id="x-tick-read" kind="icon" semantics-id="chat.x-tick-read" key="x_tick_read"/>
@@ -197,6 +209,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="hello headless" platforms="headless"/>
     <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
     <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless"/>
+    <step id="expect-backend-got-send" action="expect-backend-call" value="send:hello headless" platforms="headless"/>
+    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
+    <step id="expect-sent-message-after-confirm" action="expect-text" semantics-id="chat.message-bubble" value="hello headless" platforms="headless"/>
+    <step id="expect-one-bubble-per-message" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
   </scenario>
 
   <!-- Headless receive-message scenario: the room is open; the other side's message is emitted by
@@ -205,8 +221,48 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <scenario id="receive-message">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
     <step id="expect-no-incoming-yet" action="expect-absent" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless"/>
+    <step id="expect-sender-not-shown-yet" action="expect-absent" value="yuki" platforms="headless"/>
     <step id="backend-emits-message" action="backend-emit" value="hello from the other side" platforms="headless"/>
     <step id="expect-incoming-message" action="expect-text" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless"/>
+    <step id="expect-incoming-sender-name" action="expect-text" value="yuki" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless reaction scenario: the room is open; a long-press on a bubble (value = a text inside
+       it) opens the message menu, the quick reaction whose emoji is the value of the tap step is
+       chosen, and the scripted backend records it and reflects it back; the reaction chip with the
+       count 1 shows (expect-text inside the chip). Run by the generic widget test. -->
+  <scenario id="reaction">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-chip-yet" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless"/>
+    <step id="long-press-bubble" action="long-press" semantics-id="chat.message-bubble" value="body number 0" platforms="headless"/>
+    <step id="pick-quick-reaction" action="tap" semantics-id="chat.quick-reaction" value="👍" platforms="headless"/>
+    <step id="expect-chip-emoji" action="expect-text" semantics-id="chat.reaction-chip" value="👍" platforms="headless"/>
+    <step id="expect-chip-count" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="headless"/>
+    <step id="expect-backend-got-reaction" action="expect-backend-call" value="react:$e0 👍" platforms="headless"/>
+    <step id="backend-reflects-reaction" action="wait-sync" platforms="headless"/>
+    <step id="expect-chip-count-after-sync" action="expect-text" semantics-id="chat.reaction-chip" value="1" platforms="headless"/>
+    <step id="tap-chip-again" action="tap" semantics-id="chat.reaction-chip" platforms="headless"/>
+    <step id="expect-backend-got-unreact" action="expect-backend-call" value="redact:$react1" platforms="headless"/>
+    <step id="backend-syncs-redaction" action="wait-sync" platforms="headless"/>
+    <step id="expect-chip-gone" action="expect-absent" semantics-id="chat.reaction-chip" platforms="headless"/>
+  </scenario>
+
+  <!-- Headless delete-own scenario: a message sent from the composer is deleted through its
+       message menu; the confirmation dialog is confirmed, the scripted backend records the
+       redaction of the real event id (the id its send answer returned), and the bubble shows the
+       removed-message label instead of the text. Run by the generic widget test. -->
+  <scenario id="delete-own">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="delete me" platforms="headless"/>
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="backend-confirms" action="wait-sync" platforms="headless"/>
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
+    <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
+    <step id="choose-delete" action="tap" semantics-id="chat.chat-menu-delete" by="key" platforms="headless"/>
+    <step id="confirm-delete" action="tap" semantics-id="chat.chat-delete-confirm" by="key" platforms="headless"/>
+    <step id="expect-backend-got-redact" action="expect-backend-call" value="redact:$sent1" platforms="headless"/>
+    <step id="expect-text-gone" action="expect-absent" semantics-id="chat.message-bubble" value="delete me" platforms="headless"/>
+    <step id="expect-removed-label" action="expect-text" semantics-id="chat.message-bubble" l10n-key="chatViewMessageRemovedLabel" platforms="headless"/>
   </scenario>
 
   <!-- Headless restart scenario: the app starts from the real route table with a saved session
@@ -275,7 +331,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-input" kind="text-field" semantics-id="agent-chat.agent-input" key="agent_input"/>
     <widget id="agent-send" kind="button" semantics-id="agent-chat.agent-send" key="agent_send"/>
     <widget id="agent-clear" kind="button" semantics-id="agent-chat.agent-clear" key="agent_clear"/>
+    <widget id="agent-mcp" kind="button" semantics-id="agent-chat.agent-mcp" key="agent_mcp"/>
     <widget id="agent-confirm-text" kind="text" semantics-id="agent-chat.agent-confirm-text" key="agent_confirm_text"/>
+  </screen>
+
+  <screen id="agent-mcp">
+    <widget id="mcp-command" kind="text-field" semantics-id="agent-mcp.mcp-command" key="mcp_command"/>
+    <widget id="mcp-args" kind="text-field" semantics-id="agent-mcp.mcp-args" key="mcp_args"/>
+    <widget id="mcp-connect" kind="button" semantics-id="agent-mcp.mcp-connect" key="mcp_connect"/>
+    <widget id="mcp-error" kind="text" semantics-id="agent-mcp.mcp-error" key="mcp_error"/>
+    <widget id="mcp-result" kind="text" semantics-id="agent-mcp.mcp-result" key="mcp_result"/>
+    <widget id="mcp-confirm-dialog" kind="list" semantics-id="agent-mcp.mcp-confirm-dialog" key="mcp_confirm_dialog"/>
+    <widget id="mcp-confirm-yes" kind="button" semantics-id="agent-mcp.mcp-confirm-yes" key="mcp_confirm_yes"/>
+    <widget id="mcp-confirm-no" kind="button" semantics-id="agent-mcp.mcp-confirm-no" key="mcp_confirm_no"/>
+    <widget id="mcp-args-input" kind="text-field" semantics-id="agent-mcp.mcp-args-input" key="mcp_args_input"/>
+    <widget id="mcp-args-ok" kind="button" semantics-id="agent-mcp.mcp-args-ok" key="mcp_args_ok"/>
+    <widget id="mcp-tool" kind="list" semantics-id="agent-mcp.mcp-tool" key="mcp_tool_" param="toolName"/>
   </screen>
 
   <screen id="agent-list-entry">

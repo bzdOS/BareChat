@@ -39,17 +39,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../devtools/input_trace.dart';
+
 class FocusTrace {
   FocusTrace._();
 
   static bool _installed = false;
   static Stopwatch? _clock;
 
-  /// Installs the listener. A no-op outside debug builds: a diagnostic that
-  /// ships enabled in a release build is a release build that has to keep the
-  /// diagnostic forever, so this is pinned rather than left to a setting.
+  /// Installs the listener. A no-op outside debug builds unless the opt-in
+  /// `BARECHAT_INPUT_TRACE=1` switch is set, in which case it emits redacted
+  /// `INPUTTRACE focus ...` lines (node label and runtimeType only).
   static void install() {
-    if (_installed || !kDebugMode) return;
+    if (_installed || !(kDebugMode || InputTrace.enabled)) return;
     _installed = true;
     _clock = Stopwatch()..start();
     FocusManager.instance.addListener(_onFocusChange);
@@ -65,6 +67,11 @@ class FocusTrace {
     final clock = _clock;
     if (clock == null) return;
     final node = FocusManager.instance.primaryFocus;
+    InputTrace.emit(
+      'focus node=${_label(node)} type=${node?.runtimeType} '
+      'primary=${node?.hasPrimaryFocus}',
+    );
+    if (!kDebugMode) return;
     // The node that just CHANGED is not necessarily the primary one — when
     // focus leaves A for B, the notification fires while the manager already
     // reports B. Printing the node that changed is the whole point, so the

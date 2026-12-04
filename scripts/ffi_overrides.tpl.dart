@@ -866,6 +866,25 @@
     return BCThreadPage.fromJson(data is Map<String, dynamic> ? data : const {});
   }
 
+  /// Cancels an own message that is still in the core's send queue, by its
+  /// transaction id. The core takes the queue lock and edits the stored
+  /// requests inside the call, so it runs off the UI isolate. Returns the
+  /// core's outcome word: `aborted`, `already_sent` or `not_found`. A core
+  /// error (`{"error": ...}`) throws.
+  @override
+  Future<String> abortPendingSend(String roomId, String txnId) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_abort_pending_send', address, [roomId, txnId]));
+    final data = decodeCoreJson(json);
+    final outcome = data is Map<String, dynamic> ? data['outcome'] : null;
+    if (outcome is! String) {
+      throw Exception('AbortPendingSend failed: unexpected answer');
+    }
+    return outcome;
+  }
+
   /// A threaded read receipt: the user has read the thread rooted at
   /// [threadRootId] up to [eventId]. The core sends it to the server inside
   /// the call, so it runs off the UI isolate. A failure throws.
@@ -947,6 +966,20 @@
           jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
     } catch (_) {
       return BCStartupProgress.none;
+    }
+  }
+  /// purpose: The core's sync state (phase, last success, failures, session
+  ///   end); the none value when the library predates it or the call fails.
+  @override
+  BCSyncState readSyncState() {
+    if (!_available || _handle == nullptr) return BCSyncState.none;
+    try {
+      final ptr = _syncState(_handle);
+      if (ptr == nullptr) return BCSyncState.none;
+      return BCSyncState.fromJson(
+          jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>);
+    } catch (_) {
+      return BCSyncState.none;
     }
   }
   /// #1846: creates secret storage plus the server-side key backup when the
@@ -1694,6 +1727,63 @@
     );
   }
 
+  /// The core's `barechat_enable_encryption` sends a PUT of
+  /// `m.room.encryption` and waits for the homeserver inside the call
+  /// (`block_on`). On the UI isolate a slow server froze the whole app until
+  /// the HTTP timeout; here it runs on a short-lived isolate under the dispose
+  /// guard, and only the caller waits. Same failure text as before.
+  @override
+  Future<void> enableEncryption(String roomId) async {
+    _check();
+    final address = _handle.address;
+    final out = await PerfTrace.background(
+      'enable_encryption',
+      () => _guardedOffIsolate(() => _enableEncryptionIsolate(address, roomId)),
+    );
+    if (out[0] != '0') {
+      throw Exception(out[1].isEmpty
+          ? 'EnableEncryption failed'
+          : 'EnableEncryption failed: ${out[1]}');
+    }
+  }
+
+  /// Static on purpose, for the reason given at [_stringCallIsolate].
+  static Future<List<String>> _enableEncryptionIsolate(
+          int address, String roomId) =>
+      Isolate.run(() => _enableEncryptionInIsolate(address, roomId));
+
+  /// `[code, error]`; the error is the core's last error, read on this
+  /// isolate right after the call and only when the code is not zero.
+  static List<String> _enableEncryptionInIsolate(
+      int handleAddress, String roomId) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final call = lib.lookupFunction<_EnableEncryptionC, _EnableEncryptionDart>(
+        'barechat_enable_encryption');
+    final handle = Pointer<Void>.fromAddress(handleAddress);
+    final room = roomId.toNativeUtf8(allocator: malloc);
+    try {
+      final rc = call(handle, room);
+      var error = '';
+      if (rc != 0) {
+        try {
+          final lastError = lib.lookupFunction<_LastErrorC, _LastErrorDart>(
+              'barechat_last_error');
+          final freeString = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+              'barechat_free_string');
+          final ptr = lastError(handle);
+          if (ptr != nullptr) {
+            error = ptr.toDartString();
+            freeString(ptr);
+          }
+        } catch (_) {}
+      }
+      return <String>['$rc', error];
+    } finally {
+      malloc.free(room);
+    }
+  }
+
   /// A room action that changes something on the server (rename, topic, pin,
   /// invite, unban, delete a story). The core makes the request inside the
   /// call and waits for the answer, so on the UI isolate a slow or unreachable
@@ -1858,12 +1948,15 @@
     )).toList();
   }
 
-  /// The core's job slot for a history read is the single name `messages`
-  /// (no room in it): a second start replaces the first and both pollers read
-  /// whatever is in the slot. Reads are therefore run strictly one after the
-  /// other, so a chat open on room A can never be handed room B's page (the
-  /// chat-list preview fetch reads other rooms at the same time).
-  final SingleSlotGate _messagesGate = SingleSlotGate();
+  /// purpose: The one place a per-call core job-slot name is built
+  ///   (`<base>:<n>`). A slot with a ':' is private to one call: the core drops
+  ///   it once its result has been read (see `is_per_call_slot` in the core), so
+  ///   two calls never share or replace each other's slot and need no gate.
+  /// input: base: String - the operation name, e.g. `messages`.
+  /// output: String - a name unused by any earlier call of this backend.
+  /// sideEffects: advances the per-backend slot counter.
+  String _jobSlotId(String base) => '$base:${_jobSlotSeq++}';
+  int _jobSlotSeq = 0;
 
   /// One gate per fixed job-slot name that two calls can reach at the same
   /// time (the slot name carries no room, user or file). Each start+poll pair
@@ -1880,19 +1973,22 @@
   final SingleSlotGate _storyViewerInviteGate = SingleSlotGate();
   final SingleSlotGate _storyViewerRemoveGate = SingleSlotGate();
 
+  /// REQ-CHAT-076: history reads of different rooms run at the same time. Each
+  /// call starts the core job under its own slot name ([_jobSlotId]) and polls
+  /// that exact name, so no call waits behind another and each is handed its own
+  /// room's page.
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) =>
-      _messagesGate.run(() => _getMessagesOnce(roomId, from: from, limit: limit));
-
-  Future<BCMessagesResult> _getMessagesOnce(String roomId, {String? from, int limit = 30}) async {
+  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async {
     _check();
     final r = _toUtf8(roomId);
     final f = from != null ? _toUtf8(from) : nullptr;
+    final op = _jobSlotId('messages');
+    final o = _toUtf8(op);
     try {
-      final start = _getMessages(_handle, r, f ?? nullptr, limit);
+      final start = _getMessagesStart(_handle, r, f ?? nullptr, limit, o);
       if (start != 0) throw Exception(_lastFfiError('GetMessages'));
-    } finally { malloc.free(r); if (f != nullptr) malloc.free(f); }
-    final data = await _awaitJob('messages', action: 'GetMessages');
+    } finally { malloc.free(r); if (f != nullptr) malloc.free(f); malloc.free(o); }
+    final data = await _awaitJob(op, action: 'GetMessages');
     final events = (data['events'] as List?)?.map((e) => BCEvent.fromJson(e as Map<String, dynamic>)).toList() ?? [];
     return BCMessagesResult(
       events,
@@ -1900,6 +1996,41 @@
       start: data['start']?.toString() ?? '',
       fromCache: data['fromCache'] == true,
     );
+  }
+
+  /// REQ-CHAT-075: the newest [limit] events of the room's local event cache,
+  /// read with no network call, so an opened room can show its last messages at
+  /// once. Own per-call slot, so it never waits behind a history read. Returns
+  /// null when nothing is cached: that is "unknown", not "the room is empty".
+  @override
+  Future<BCMessagesResult?> getCachedMessages(String roomId, {int limit = 30}) async {
+    _check();
+    final r = _toUtf8(roomId);
+    final op = _jobSlotId('cached_messages');
+    final o = _toUtf8(op);
+    try {
+      final start = _getCachedMessages(_handle, r, limit, o);
+      if (start != 0) throw Exception(_lastFfiError('GetCachedMessages'));
+    } finally { malloc.free(r); malloc.free(o); }
+    final data = await _pollSendJob(op, 'GetCachedMessages');
+    return parseCachedMessages(data);
+  }
+
+  /// purpose: Turn the core's cache-only history answer into a result.
+  /// input: data: `Map<String, dynamic>` - the decoded `cached_messages` job JSON.
+  /// output: the cached page (newest first, `fromCache` true), or null when the
+  ///   core marked the cache empty or sent no events. Null means "nothing is
+  ///   cached", never "the room has no messages".
+  /// sideEffects: none.
+  @visibleForTesting
+  static BCMessagesResult? parseCachedMessages(Map<String, dynamic> data) {
+    if (data['cacheEmpty'] == true) return null;
+    final events = (data['events'] as List?)
+            ?.map((e) => BCEvent.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        <BCEvent>[];
+    if (events.isEmpty) return null;
+    return BCMessagesResult(events, end: '', start: '', fromCache: true);
   }
 
   /// purpose: The reason string handed to `barechat_redact`; the native side

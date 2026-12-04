@@ -39,6 +39,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -101,12 +102,11 @@ void main() {
       );
     }
 
-    SemanticsNode rootOf(WidgetTester tester) =>
-        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    SemanticsNode rootOf(WidgetTester tester) => rootSemanticsNodeOf(tester);
 
     List<SemanticsNode> textFieldNodes(SemanticsNode node) {
       final out = <SemanticsNode>[];
-      if (node.getSemanticsData().hasFlag(SemanticsFlag.isTextField)) {
+      if (node.getSemanticsData().hasSemanticsFlag(SemanticsFlag.isTextField)) {
         out.add(node);
       }
       node.visitChildren((child) {
@@ -221,7 +221,7 @@ void main() {
               reason: 'the tooltip node and the field node must be distinct',
             );
             expect(
-              d.hasFlag(SemanticsFlag.isTextField),
+              d.hasSemanticsFlag(SemanticsFlag.isTextField),
               isFalse,
               reason:
                   'the tooltip node is the prefix icon\'s, not the field\'s',

@@ -10,7 +10,6 @@
 // ancestor >=48x48 (insideBigTap) are excluded from the red-list, since
 // their effective tap area is the ancestor's.
 import 'package:barechat/barechat/app/app_state.dart';
-import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -31,6 +30,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'support/semantics.dart';
 
 class _Backend implements MatrixBackend {
   @override
@@ -53,25 +53,27 @@ class _ThinBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async => null;
   @override
-  Future<BCMessagesResult> getMessages(String roomId,
-          {String? from, int limit = 30}) async =>
-      BCMessagesResult(
-        [
-          BCEvent(r'$a',
-              senderId: '@bob:localhost',
-              body: 'm1',
-              messageType: 'm.text',
-              eventType: 'm.room.message',
-              originServerTs: DateTime.now().millisecondsSinceEpoch),
-        ],
-        end: '',
-      );
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult([
+    BCEvent(
+      r'$a',
+      senderId: '@bob:localhost',
+      body: 'm1',
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+    ),
+  ], end: '');
   @override
   Future<BCRoom?> getRoom(String roomId) async =>
       BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
   @override
-  Future<List<BCRoom>> getRooms() async =>
-      [BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false)];
+  Future<List<BCRoom>> getRooms() async => [
+    BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false),
+  ];
   @override
   Future<String?> getStateEvent(String roomId, String eventType) async => null;
   @override
@@ -101,13 +103,16 @@ List<String> _violations(SemanticsNode root) {
     final big = isTap && r.width >= 48 && r.height >= 48;
     if (isTap && !insideBigTap && !big && (r.width < 48 || r.height < 48)) {
       final label = d.label.isEmpty ? '(unlabeled)' : d.label;
-      out.add('$label  ${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)}');
+      out.add(
+        '$label  ${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)}',
+      );
     }
     n.visitChildren((c) {
       walk(c, insideBigTap || big);
       return true;
     });
   }
+
   walk(root, false);
   return out;
 }
@@ -154,10 +159,12 @@ void main() {
         home: const BCLogin(),
       ),
     );
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final v = _violations(root);
+    // ignore: avoid_print
     print('RED-LIST login (${v.length}):');
     for (final e in v) {
+      // ignore: avoid_print
       print('  $e');
     }
     debugDefaultTargetPlatformOverride = null;
@@ -176,12 +183,23 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) =>
-              BCChatList(rooms: [BCRoom('!r:localhost', name: 'Room')], isLoggedIn: true),
+          builder: (context, state) => BCChatList(
+            rooms: [BCRoom('!r:localhost', name: 'Room')],
+            isLoggedIn: true,
+          ),
         ),
-        GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('x'))),
-        GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('x'))),
-        GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('x'))),
+        GoRoute(
+          path: '/bc/login',
+          builder: (context, state) => const Scaffold(body: Text('x')),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid',
+          builder: (context, state) => const Scaffold(body: Text('x')),
+        ),
+        GoRoute(
+          path: '/bc/whatsnew',
+          builder: (context, state) => const Scaffold(body: Text('x')),
+        ),
       ],
     );
     await _pump(
@@ -192,10 +210,12 @@ void main() {
         routerConfig: router,
       ),
     );
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final v = _violations(root);
+    // ignore: avoid_print
     print('RED-LIST chat-list (${v.length}):');
     for (final e in v) {
+      // ignore: avoid_print
       print('  $e');
     }
     debugDefaultTargetPlatformOverride = null;
@@ -212,10 +232,12 @@ void main() {
         home: const BCChatView(roomId: '!r:localhost'),
       ),
     );
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final v = _violations(root);
+    // ignore: avoid_print
     print('RED-LIST room-view (${v.length}):');
     for (final e in v) {
+      // ignore: avoid_print
       print('  $e');
     }
     debugDefaultTargetPlatformOverride = null;
@@ -228,8 +250,9 @@ void main() {
     mock.fakeLogin('alice', 'https://example.org');
     when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
     when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Alice');
-    when(() => mock.listCustomProfileFields())
-        .thenAnswer((_) async => <Map<String, String>>[]);
+    when(
+      () => mock.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
     BareChatBackend.injectTestBackend(mock);
 
     tester.view.physicalSize = const Size(800, 4000);
@@ -248,7 +271,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final v = _violations(root);
     // ignore: avoid_print
     print('RED-LIST user-settings (${v.length}):');
@@ -282,10 +305,16 @@ void main() {
       );
       expect(btnFinder, findsOneWidget, reason: 'button for $icon present');
       final size = tester.getSize(btnFinder);
-      expect(size.height, greaterThanOrEqualTo(48.0),
-          reason: 'button for $icon height ${size.height} < 48');
-      expect(size.width, greaterThanOrEqualTo(48.0),
-          reason: 'button for $icon width ${size.width} < 48');
+      expect(
+        size.height,
+        greaterThanOrEqualTo(48.0),
+        reason: 'button for $icon height ${size.height} < 48',
+      );
+      expect(
+        size.width,
+        greaterThanOrEqualTo(48.0),
+        reason: 'button for $icon width ${size.width} < 48',
+      );
     }
 
     BareChatBackend.resetBackend();

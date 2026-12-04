@@ -268,6 +268,16 @@ class GateTests(unittest.TestCase):
         self.assertFalse(lib.cold_start_verdict(False, False, False, False)[0])
         self.assertIn("again", lib.cold_start_verdict(False, False, True, False)[1])
         self.assertTrue(lib.cold_start_verdict(True, True, True, True)[0])
+        # A blind window (no dump ever taken) is not "the list is absent":
+        # only a taken dump may claim that.
+        blind = lib.cold_start_verdict(False, False, False, False, blind_polls=8)
+        self.assertFalse(blind[0])
+        self.assertIn("not observed", blind[1])
+        self.assertIn("never read", blind[1])
+        self.assertIn("not reached", lib.cold_start_verdict(False, False, False, False, read_polls=2)[1])
+        self.assertIn("2 screen read(s)", lib.cold_start_verdict(
+            False, False, False, False, blind_polls=3, read_polls=2)[1])
+        self.assertEqual(lib.cold_start_verdict(True, False, False, False, blind_polls=5), (True, ""))
 
     def test_room_preview(self):
         def rows(text):

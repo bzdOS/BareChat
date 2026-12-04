@@ -56,9 +56,10 @@ DISPLAY="$disp" LANG=ru_RU.UTF-8 LC_ALL=ru_RU.UTF-8 \
 setsid dbus-run-session -- bash -c '
   printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
   # the keyring daemon of THIS bus: same bus address in its environment
-  for d in /proc/[0-9]*; do
-    [ "$(cat "$d/comm" 2>/dev/null)" = gnome-keyring-d ] &&
-      tr "\0" "\n" <"$d/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && echo "${d#/proc/}"
+  # only keyring daemons are checked (pgrep), not a fork per /proc entry: on a
+  # loaded host that scan alone ate the start window and side B never started
+  for p in $(pgrep -x gnome-keyring-d); do
+    tr "\0" "\n" <"/proc/$p/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && echo "$p"
   done >"$3"
   echo $$ > "$1"
   exec "$2/barechat"

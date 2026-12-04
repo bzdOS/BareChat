@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import 'dart:typed_data';
 
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
@@ -295,9 +294,9 @@ void main() {
       originServerTs: DateTime.now().millisecondsSinceEpoch,
       content: {
         'msgtype': 'im.barechat.story',
-        if (body != null) 'body': body,
-        if (url != null) 'url': url,
-        if (file != null) 'file': file,
+        'body': ?body,
+        'url': ?url,
+        'file': ?file,
         'info': {'mimetype': 'image/jpeg'},
       },
     );
@@ -572,7 +571,7 @@ void main() {
       expect(cancelled, isTrue);
     });
 
-    testWidgets("cancel button meets the REQ-PLAT-039 48dp minimum", (
+    testWidgets('cancel button meets the REQ-PLAT-039 48dp minimum', (
       tester,
     ) async {
       await tester.pumpWidget(

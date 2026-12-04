@@ -4,12 +4,14 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatIds, AgentChatKeys;
@@ -177,6 +179,15 @@ class _AgentChatViewState extends State<AgentChatView> {
       appBar: AppBar(
         title: Text(l10n.agentName),
         actions: [
+          if (PlatformInfos.isDesktop)
+            withSemanticsId(AgentChatIds.agentMcp, IconButton(
+              key: AgentChatKeys.agentMcp,
+              tooltip: l10n.agentMcpTitle,
+              icon: const Icon(Icons.extension_outlined),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const McpPage())),
+            )),
           withSemanticsId(AgentChatIds.agentClear, IconButton(
             key: AgentChatKeys.agentClear,
             tooltip: l10n.agentClearChat,

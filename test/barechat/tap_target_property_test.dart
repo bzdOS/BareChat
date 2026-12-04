@@ -13,25 +13,66 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/semantics.dart';
 
 class _ThinBackend implements MatrixBackend {
-  @override String? get userId => '@me:localhost';
-  @override Future<void> syncStart({String? since}) async {}
-  @override Future<void> markRead(String roomId, String eventId) async {}
-  @override Future<BCSyncResult?> syncPoll() async => null;
-  @override Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async => BCMessagesResult([BCEvent(r'$a', senderId: '@bob:localhost', body: 'm1', messageType: 'm.text', eventType: 'm.room.message', originServerTs: DateTime.now().millisecondsSinceEpoch), BCEvent(r'$b', senderId: '@bob:localhost', body: 'm2', messageType: 'm.text', eventType: 'm.room.message', originServerTs: DateTime.now().millisecondsSinceEpoch - 2 * 86400000)], end: '');
-  @override Future<BCRoom?> getRoom(String roomId) async => BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
-  @override Future<List<BCRoom>> getRooms() async => [BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false)];
-  @override Future<String?> getStateEvent(String roomId, String eventType) async => null;
-  @override Future<List<String>> getIgnoredUsers() async => const [];
-  @override Future<String?> getRoomImagePack(String roomId) async => null;
-  @override Future<String?> getUserImagePack() async => null;
-  @override Future<List<BCUser>> getMembers(String roomId) async => const [];
-  @override String? getAccessTokenSync() => null;
-  @override Future<String?> decryptMedia(String jobId, String fileJson) async => null;
+  @override
+  String? get userId => '@me:localhost';
+  @override
+  Future<void> syncStart({String? since}) async {}
+  @override
+  Future<void> markRead(String roomId, String eventId) async {}
+  @override
+  Future<BCSyncResult?> syncPoll() async => null;
+  @override
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult([
+    BCEvent(
+      r'$a',
+      senderId: '@bob:localhost',
+      body: 'm1',
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+    ),
+    BCEvent(
+      r'$b',
+      senderId: '@bob:localhost',
+      body: 'm2',
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: DateTime.now().millisecondsSinceEpoch - 2 * 86400000,
+    ),
+  ], end: '');
+  @override
+  Future<BCRoom?> getRoom(String roomId) async =>
+      BCRoom(roomId, name: 'Room', memberCount: 2, isEncrypted: false);
+  @override
+  Future<List<BCRoom>> getRooms() async => [
+    BCRoom('!r:localhost', name: 'Room', memberCount: 2, isEncrypted: false),
+  ];
+  @override
+  Future<String?> getStateEvent(String roomId, String eventType) async => null;
+  @override
+  Future<List<String>> getIgnoredUsers() async => const [];
+  @override
+  Future<String?> getRoomImagePack(String roomId) async => null;
+  @override
+  Future<String?> getUserImagePack() async => null;
+  @override
+  Future<List<BCUser>> getMembers(String roomId) async => const [];
+  @override
+  String? getAccessTokenSync() => null;
+  @override
+  Future<String?> decryptMedia(String jobId, String fileJson) async => null;
   // Focus lands in the composer field, whose listener reports typing.
-  @override Future<void> setTyping(String roomId, bool typing) async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  Future<void> setTyping(String roomId, bool typing) async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 const _targetLabels = [
@@ -69,14 +110,17 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: '!r:localhost'),
-    ));
-    for (var i = 0; i < 10; i++) await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: '!r:localhost'),
+      ),
+    );
+    for (var i = 0; i < 10; i++)
+      await tester.pump(const Duration(milliseconds: 120));
 
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final root = rootSemanticsNodeOf(tester);
     final found = <String>[];
     final small = <String>[];
     void walk(SemanticsNode n) {
@@ -89,15 +133,21 @@ void main() {
           small.add('${d.label} ${r.width}x${r.height}');
         }
       }
-      n.visitChildren((c) { walk(c); return true; });
+      n.visitChildren((c) {
+        walk(c);
+        return true;
+      });
     }
+
     walk(root);
     // ignore: avoid_print
     print('FOUND: ${found.length} SMALL: ${small.length}');
     for (final label in _targetLabels) {
-      expect(found.any((f) => f.contains(label.split(' — ').first)),
-          isTrue,
-          reason: 'target "$label" must be present');
+      expect(
+        found.any((f) => f.contains(label.split(' — ').first)),
+        isTrue,
+        reason: 'target "$label" must be present',
+      );
     }
     debugDefaultTargetPlatformOverride = null;
     expect(small, isEmpty, reason: 'all tap targets must be >=48dp');

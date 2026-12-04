@@ -28,6 +28,7 @@ import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -84,7 +85,7 @@ Map<String, String> loadEnglish() {
 /// What a scenario needs around the widgets: its first screen and how long a
 /// tap is waited for. Registered by scenario id; an unknown id fails the test.
 class Fixture {
-  Fixture(this.pump, this.afterTap, {this.finish, this.verify, this.emit});
+  Fixture(this.pump, this.afterTap, {this.finish, this.emit, this.calls, this.sync});
   final Future<void> Function(WidgetTester) pump;
   final Future<void> Function(WidgetTester) afterTap;
 
@@ -92,9 +93,15 @@ class Fixture {
   /// (flutter_test checks for pending timers before any addTearDown runs).
   final void Function()? finish;
 
-  /// Runs after the last step passed: checks what the stub backend saw (a bubble
-  /// alone also shows for a send the backend refused).
-  final void Function()? verify;
+  /// The calls the stub backend recorded, as `send:<body>`,
+  /// `react:<event id> <key>` and `redact:<event id>` (the expect-backend-call
+  /// step compares against them: a bubble alone also shows for a send the
+  /// backend refused); null when the scenario's backend records none.
+  final List<String> Function()? calls;
+
+  /// Lets the stub backend's next sync answer (the confirmation of a send, the
+  /// reflection of a reaction) reach the app (the wait-sync step).
+  final Future<void> Function(WidgetTester)? sync;
 
   /// Makes the scripted backend deliver one message from the other side with
   /// its next sync answer (the backend-emit step); null when the scenario's
@@ -115,15 +122,66 @@ class _ChatBackend implements MatrixBackend {
 
   void emit(String body) => _incoming.add(body);
 
+  /// True once every answer the backend had queued (incoming messages, send
+  /// confirmations, reflected reactions) was handed to the app's sync poll.
+  bool get synced => _incoming.isEmpty && _confirmations.isEmpty && _reflected.isEmpty;
+
   @override
   bool get isLoggedIn => signedIn;
 
   /// Bodies of the messages the app sent; they come back from [getMessages].
   final List<String> sent = [];
 
+  /// Every call the app made that a step can assert on, in order.
+  final List<String> calls = [];
+
+  /// Event ids the app redacted; [getMessages] serves them as removed.
+  final Set<String> redacted = {};
+
+  /// Own sent events the next sync answer confirms (the echo of the send).
+  final List<BCEvent> _confirmations = [];
+
+  /// Reactions the app sent, as `eventId key`; each is reflected back as the
+  /// user's own reaction event with the next sync answer.
+  final List<String> reactions = [];
+  final List<BCEvent> _reflected = [];
+
+  @override
+  Future<void> redact(String roomId, String eventId, {String? reason}) async {
+    calls.add('redact:$eventId');
+    redacted.add(eventId);
+    // a revoked reaction is no longer reflected back
+    _reflected.removeWhere((e) => e.id == eventId);
+  }
+
+  @override
+  Future<void> sendReaction(String roomId, String eventId, String reaction) async {
+    calls.add('react:$eventId $reaction');
+    reactions.add('$eventId $reaction');
+    _reflected.add(
+      BCEvent(
+        '\$react${reactions.length}',
+        senderId: '@me:localhost',
+        eventType: 'm.reaction',
+        originServerTs: 1700000300000 + reactions.length,
+        status: BCEventStatus.sent,
+        content: {
+          'm.relates_to': {
+            'rel_type': 'm.annotation',
+            'event_id': eventId,
+            'key': reaction,
+          },
+        },
+      ),
+    );
+  }
+
   @override
   Future<String?> sendMessage(String roomId, String contentJson) async {
-    sent.add((jsonDecode(contentJson) as Map<String, dynamic>)['body'] as String);
+    final body = (jsonDecode(contentJson) as Map<String, dynamic>)['body'] as String;
+    sent.add(body);
+    calls.add('send:$body');
+    _confirmations.add(_ownEvent(sent.length - 1));
     return '\$sent${sent.length}';
   }
 
@@ -139,7 +197,10 @@ class _ChatBackend implements MatrixBackend {
   Future<BCSyncResult?> syncPoll() async {
     final bodies = List<String>.of(_incoming);
     _incoming.clear();
-    if (!signedIn && bodies.isEmpty) return BCSyncResult('b', rooms: const []);
+    final reflected = [..._confirmations, ..._reflected];
+    _confirmations.clear();
+    _reflected.clear();
+    if (!signedIn && bodies.isEmpty && reflected.isEmpty) return BCSyncResult('b', rooms: const []);
     return BCSyncResult(
       'b${++_incomingSeq}',
       rooms: [
@@ -151,11 +212,12 @@ class _ChatBackend implements MatrixBackend {
           isEncrypted: true,
           latestEventTime: 1700000200000,
           newEvents: [
+            ...reflected,
             for (final b in bodies)
               BCEvent(
                 '\$in${++_incomingSeq}',
-                senderId: '@zara:localhost',
-                senderName: 'Zara',
+                senderId: '@yuki:localhost',
+                senderName: 'Yuki',
                 body: b,
                 messageType: 'm.text',
                 eventType: 'm.room.message',
@@ -167,22 +229,27 @@ class _ChatBackend implements MatrixBackend {
       ],
     );
   }
+  BCEvent _ownEvent(int i) {
+    final id = '\$sent${i + 1}';
+    return BCEvent(
+      id,
+      senderId: '@me:localhost',
+      body: sent[i],
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: 1700000100000 + i * 1000,
+      redacted: redacted.contains(id),
+      status: BCEventStatus.sent,
+    );
+  }
+
   @override
   Future<BCMessagesResult> getMessages(
     String roomId, {
     String? from,
     int limit = 30,
   }) async => BCMessagesResult([
-    for (var i = 0; i < sent.length; i++)
-      BCEvent(
-        '\$sent${i + 1}',
-        senderId: '@me:localhost',
-        body: sent[i],
-        messageType: 'm.text',
-        eventType: 'm.room.message',
-        originServerTs: 1700000100000 + i * 1000,
-        status: BCEventStatus.sent,
-      ),
+    for (var i = 0; i < sent.length; i++) _ownEvent(i),
     for (var i = 0; i < 3; i++)
       BCEvent(
         '\$e$i',
@@ -244,7 +311,7 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
-Fixture _chatListToRoomFixture({List<String>? expectSent, bool canEmit = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false}) {
   final backend = _ChatBackend();
   return Fixture((tester) async {
     _bigView(tester, const Size(800, 1600));
@@ -275,9 +342,10 @@ Fixture _chatListToRoomFixture({List<String>? expectSent, bool canEmit = false})
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
-  }, finish: () => BareChatBackend().stopSync(), verify: () {
-    if (expectSent != null) expect(backend.sent, expectSent);
-  }, emit: canEmit ? backend.emit : null);
+  }, finish: () => BareChatBackend().stopSync(),
+      emit: canEmit ? backend.emit : null,
+      calls: () => backend.calls,
+      sync: (tester) => _driveUntil(tester, () => backend.synced));
 }
 
 // The app's own route table with a saved session: `/` redirects by the
@@ -294,6 +362,23 @@ Fixture _restartFixture() {
       await tester.pump(const Duration(milliseconds: 120));
     }
   }, finish: () => BareChatBackend().stopSync());
+}
+
+/// Drives the fake clock and the real event loop (the app's sync poll is a
+/// fake-clock Timer plus awaits) until [done] holds; a hard cap fails loudly.
+Future<void> _driveUntil(WidgetTester tester, bool Function() done) async {
+  const maxRounds = 60;
+  for (var i = 0; i < maxRounds && !done(); i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  }
+  if (!done()) {
+    throw TestFailure(
+      'the backend answer was not consumed after $maxRounds rounds of '
+      'pump(120ms) plus a real event-loop turn',
+    );
+  }
+  await tester.pump(const Duration(milliseconds: 120));
 }
 
 final Map<String, Fixture> fixtures = {
@@ -322,7 +407,10 @@ final Map<String, Fixture> fixtures = {
   }),
   'logout': Fixture((tester) async {
     _bigView(tester, const Size(800, 1600));
-    await BareChatBackend().init();
+    // a stub backend: the scenario must not load the native core
+    final mock = MockMatrixBackend();
+    when(mock.logout).thenAnswer((_) async {});
+    BareChatBackend.injectTestBackend(mock);
     await _pumpRouter(
       tester,
       GoRouter(
@@ -344,9 +432,13 @@ final Map<String, Fixture> fixtures = {
   // the chat list opens a room on the stub backend, which serves three messages
   'open-room': _chatListToRoomFixture(),
   // the same screens; a text typed into the composer and sent shows up as a bubble
-  'send-message': _chatListToRoomFixture(expectSent: ['hello headless']),
+  'send-message': _chatListToRoomFixture(),
   // the open room gets a message from the other side with the next sync answer
   'receive-message': _chatListToRoomFixture(canEmit: true),
+  // long-press a bubble, pick a quick reaction: the backend records it, the chip shows
+  'reaction': _chatListToRoomFixture(),
+  // a sent message is deleted through its menu and the confirmation; the backend redacts it
+  'delete-own': _chatListToRoomFixture(),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
 };
@@ -358,6 +450,35 @@ Finder _find(Step s, String sid) {
     return find.byKey(key);
   }
   return find.bySemanticsIdentifier(sid);
+}
+
+/// The widget a tap or long-press hits: the one carrying the semantics id, or
+/// with a value the text of that value inside it (several bubbles share an id).
+Finder _target(Step s, String sid) {
+  final v = s.value;
+  if (v == null) return _find(s, sid);
+  final hit = find.descendant(of: _find(s, sid), matching: find.text(v));
+  if (hit.evaluate().isEmpty) {
+    throw TestFailure('no "$v" text inside the widget with id $sid');
+  }
+  return hit.first;
+}
+
+/// Long-press as assistive technology does it: the long-press action of the
+/// nearest enclosing semantics node that offers one. A pointer long-press on
+/// message text is taken by the text selection, never by the bubble's menu.
+void _longPress(WidgetTester tester, Step s, Finder target) {
+  SemanticsNode? node = tester.getSemantics(target);
+  while (node != null && !node.getSemanticsData().hasAction(SemanticsAction.longPress)) {
+    node = node.parent;
+  }
+  if (node == null) {
+    throw TestFailure('nothing around ${s.sid} offers a long-press action');
+  }
+  tester.binding.renderViews.single.owner!.semanticsOwner!.performAction(
+    node.id,
+    SemanticsAction.longPress,
+  );
 }
 
 String _text(Step s, Map<String, String> english) {
@@ -381,6 +502,8 @@ Future<void> runStep(
   Map<String, String> english,
   Future<void> Function(WidgetTester) afterTap, {
   void Function(String body)? emit,
+  List<String> Function()? calls,
+  Future<void> Function(WidgetTester)? sync,
 }) async {
   try {
     if (!s.wired) throw TestFailure('no widget carries the semantics id (wired=no)');
@@ -390,7 +513,13 @@ Future<void> runStep(
         await tester.enterText(_find(s, sid!), s.value ?? '');
         await tester.pump();
       case 'tap':
-        await tester.tap(_find(s, sid!));
+        // a long menu or dialog may extend past the viewport
+        await tester.ensureVisible(_target(s, sid!));
+        await tester.pump();
+        await tester.tap(_target(s, sid!));
+        await afterTap(tester);
+      case 'long-press':
+        _longPress(tester, s, _target(s, sid!));
         await afterTap(tester);
       case 'expect-present':
         expect(_find(s, sid!), findsOneWidget);
@@ -410,8 +539,37 @@ Future<void> runStep(
         if (send == null) {
           throw TestFailure('this scenario\'s backend cannot emit a message');
         }
-        send(_text(s, english));
+        final body = _text(s, english);
+        send(body);
+        // The backend answer is consumed by the app's sync poll (a fake-clock
+        // Timer plus awaits that may need the real event loop), so a fixed
+        // number of pumps races on a loaded host. Drive both the fake clock and
+        // the real loop until the message is on screen; a hard cap fails loudly.
+        const maxRounds = 60;
+        var shown = false;
+        for (var i = 0; i < maxRounds && !shown; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          shown = find.text(body).evaluate().isNotEmpty;
+        }
+        if (!shown) {
+          throw TestFailure(
+            'the emitted message "$body" was not rendered after $maxRounds '
+            'rounds of pump(120ms) plus a real event-loop turn',
+          );
+        }
         await afterTap(tester);
+      case 'wait-sync':
+        final drive = sync;
+        if (drive == null) throw TestFailure('this scenario\'s backend has no sync to wait for');
+        await drive(tester);
+        await afterTap(tester);
+      case 'expect-backend-call':
+        final recorded = calls?.call();
+        if (recorded == null) throw TestFailure('this scenario\'s backend records no calls');
+        expect(recorded, contains(_text(s, english)));
+      case 'expect-count':
+        expect(_find(s, sid!), findsNWidgets(int.parse(_text(s, english))));
       case 'expect-text':
         final text = find.text(_text(s, english));
         expect(
@@ -448,8 +606,10 @@ Future<void> runStep(
       default:
         throw TestFailure('action ${s.action} is not implemented by this driver');
     }
-  } on TestFailure catch (e) {
-    throw TestFailure('step ${s.id}: ${e.message}');
+  } on Object catch (e) {
+    // a finder that matches nothing throws a FlutterError, not a TestFailure: it
+    // is reported with the step id as well
+    throw TestFailure('step ${s.id}: ${e is TestFailure ? e.message : e}');
   }
 }
 
@@ -490,9 +650,9 @@ void main() {
       try {
         await fixture.pump(tester);
         for (final s in loadSteps(f.readAsStringSync())) {
-          await runStep(tester, s, english, fixture.afterTap, emit: fixture.emit);
+          await runStep(tester, s, english, fixture.afterTap,
+              emit: fixture.emit, calls: fixture.calls, sync: fixture.sync);
         }
-        fixture.verify?.call();
       } finally {
         fixture.finish?.call();
         handle.dispose();

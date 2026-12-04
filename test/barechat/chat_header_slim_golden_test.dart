@@ -4,11 +4,9 @@
 // Golden capture of the slimmed chat header (task 468).
 // Captures the AppBar/header area at 1280x800 (desktop) and 360x800 (phone).
 // Uses a minimal AppBar setup to avoid plugin initialization issues.
-import 'dart:ui' as ui;
 
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 

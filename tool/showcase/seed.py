@@ -3,7 +3,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fill a test stand with clean showcase data through the Matrix client API.
 
-Usage: seed.py --server URL --accounts FILE [--prefix <prefix>|''] [--data showcase.json]
+Usage: seed.py --server URL --accounts FILE [--prefix <prefix>|''] [--data showcase.json] [--apply]
+Without --apply the script is a dry run (the default): it prints the accounts it would use,
+the display names it would set and the rooms it would create, and sends nothing
+(--inspect additionally logs in and reads state, no writes; --dry-run is a no-op alias).
+Passwords are never printed. Accounts listed in the data file keys `excluded_accounts` and
+`excluded_prefixes` (live-run accounts) are refused before any request. No register call is ever made.
 Environment fallbacks: STAND_HOMESERVER, STAND_ACCOUNTS_FILE, STAND_USER_PREFIX.
 
 The accounts file has one `<user>=<password>` line per account, as written by
@@ -145,6 +150,18 @@ def room_body(room, prefix_or_mxids):
                                'content': {'algorithm': 'm.megolm.v1.aes-sha2'}}]}
 
 
+def excluded_personas(prefix, data):
+    """Persona users that resolve to an account on the exclusion list (live-run accounts)."""
+    names = set(data.get('excluded_accounts', []))
+    prefixes = tuple(data.get('excluded_prefixes', []))
+    bad = []
+    for key in data['personas']:
+        user = prefix + key
+        if user in names or (prefixes and user.startswith(prefixes)):
+            bad.append(user)
+    return bad
+
+
 def seed(server, accounts, prefix, data, console=None):
     console = console or make_console(server)
     clients = {}
@@ -240,10 +257,12 @@ def main(argv=None):
     ap.add_argument('--server', default=os.environ.get('STAND_HOMESERVER'))
     ap.add_argument('--accounts', default=os.environ.get('STAND_ACCOUNTS_FILE'))
     ap.add_argument('--prefix', default=os.environ.get('STAND_USER_PREFIX'))
+    ap.add_argument('--apply', action='store_true',
+                    help='really log in, set names and create rooms; without it the run is a dry run')
     ap.add_argument('--dry-run', action='store_true',
-                    help='print what would be created and make no network request')
+                    help='no-op alias: dry run is the default')
     ap.add_argument('--inspect', action='store_true',
-                    help='with --dry-run: log in and read room state (no writes) to print reuse or recreate')
+                    help='without --apply: log in and read room state (no writes) to print reuse or recreate')
     ap.add_argument('--data', default=os.path.join(HERE, 'showcase.json'))
     ap.add_argument('--print-client', metavar='KEY',
                     help='print one value from the data file client section (server_address, '
@@ -254,7 +273,15 @@ def main(argv=None):
         return 0
     with open(a.data, encoding='utf-8') as f:
         data = json.load(f)
-    if a.dry_run:
+    if a.prefix is not None:
+        bad = excluded_personas(a.prefix, data)
+        if bad:
+            print('refusing: persona account(s) on the exclusion list: %s' % ', '.join(bad),
+                  file=sys.stderr)
+            return 2
+    if a.apply and a.dry_run:
+        ap.error('--apply and --dry-run contradict each other')
+    if not a.apply:
         if a.prefix is None:
             ap.error('prefix is required (flag or environment); empty string selects bare persona names')
         for key, display in data['personas'].items():
@@ -280,7 +307,7 @@ def main(argv=None):
                 enc = [r for r in found if c.is_encrypted(r)]
                 print('room %s: %s' % (room['name'], 'reused' if enc else
                       ('recreated (plaintext room present)' if found else 'created (absent)')))
-        print('dry run: nothing sent')
+        print('dry run: nothing sent (pass --apply to do it)')
         return 0
     if a.prefix is None or not (a.server and a.accounts):
         ap.error('server, accounts file and prefix are required (flags or environment); '

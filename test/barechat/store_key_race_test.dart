@@ -99,7 +99,7 @@ void main() {
   // input: none.
   // output: test results.
   // sideEffects: temp directory only.
-  test('a late first attempt does not overwrite the key the retry used', () async {
+  testWidgets('a late first attempt does not overwrite the key the retry used', (tester) async {
     final storage = _SlowFirstReadStorage();
     final backend = _KeyRecordingBackend();
     BareChatBackend.injectTestBackend(backend);
@@ -107,14 +107,16 @@ void main() {
     final path = '${tempDir.path}/barechat.db';
 
     BareChatBackend().storeKeyTimeout = const Duration(milliseconds: 100);
-    await expectLater(BareChatBackend().init(dbPath: path), throwsA(isA<TimeoutException>()));
+    final firstAttempt = expectLater(BareChatBackend().init(dbPath: path), throwsA(isA<TimeoutException>()));
+    await tester.pump(const Duration(milliseconds: 150));
+    await firstAttempt;
 
     BareChatBackend().storeKeyTimeout = const Duration(seconds: 5);
     final retry = BareChatBackend().init(dbPath: path);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
     storage.release();
     await retry;
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
 
     final stored = storage.data[StoreKeyService.secureStorageKeyFor(path)];
     expect(backend.lastStoreKey, isNotNull);
