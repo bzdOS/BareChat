@@ -107,6 +107,7 @@ mod member_count_tests {
         /// One sync round with this body; returns the room JSON the sync loop
         /// would emit for the room.
         async fn tick(&self, body: String) -> serde_json::Value {
+            let st = AccountState::shared();
             *self.body.lock().unwrap() = body;
             let before = member_count_snapshot(&self.client);
             let resp = tokio::time::timeout(
@@ -116,7 +117,7 @@ mod member_count_tests {
             let id = RoomId::parse(ROOM).unwrap();
             let update = resp.rooms.joined.get(&id).expect("room in delta");
             let room = self.client.get_room(&id).expect("room");
-            joined_room_json_async(&self.client, &room, update, before.get(&id).copied()).await
+            joined_room_json_async(&st, &self.client, &room, update, before.get(&id).copied()).await
         }
         fn done(self) { self.server.abort(); let _ = std::fs::remove_dir_all(&self.dir); }
     }

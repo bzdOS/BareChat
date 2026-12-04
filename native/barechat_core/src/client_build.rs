@@ -148,7 +148,27 @@ pub(crate) fn attach_store(
     }
 }
 
+/// A client for callers that own no BareChatClient handle (tests, the console
+/// tool, throwaway probes): it gets its own empty per-account state. Anything
+/// attached to a handle goes through [`make_client_for`] with the handle's state.
 pub async fn make_client(
+    hs: &str,
+    db_path: Option<&str>,
+    store_key: Option<&[u8; 32]>,
+) -> Result<Client, String> {
+    make_client_for(AccountState::shared(), hs, db_path, store_key).await
+}
+
+// START_MAKE_CLIENT_FOR
+/// purpose: Build a Client whose per-account handlers (member events that
+///   mark recipients stale, REQ-E2EE-029) write into [state], the state of the
+///   handle the client will be attached to.
+/// input: the handle's AccountState, homeserver, optional store path and key.
+/// output: the built Client, or an error string.
+/// sideEffects: opens the store, registers event handlers holding a clone of [state].
+// END_MAKE_CLIENT_FOR
+pub async fn make_client_for(
+    state: Arc<AccountState>,
     hs: &str,
     db_path: Option<&str>,
     store_key: Option<&[u8; 32]>,
@@ -199,7 +219,7 @@ pub async fn make_client(
     // own doc comment for the other half of this fix (routing sends through
     // the now-enabled queue instead of around it).
     client.send_queue().set_enabled(true).await;
-    register_media_redaction_handler(&client, db_path.filter(|p| !p.is_empty()), store_key.copied());
+    register_media_redaction_handler(&client, db_path.filter(|p| !p.is_empty()), store_key.copied(), state);
     // REQ-E2EE-007: turn on matrix-sdk's EventCache once per client, so
     // barechat_get_messages/barechat_clear_message_cache have a real,
     // observable local cache to populate/purge (see their own doc
@@ -786,6 +806,8 @@ pub(crate) fn spawn_session_listener(bc: &mut BareChatClient) {
     if let Some(task) = bc.session_listener_task.take() { task.abort(); }
     bc.session_ended.store(false, Ordering::SeqCst);
     let session_ended = bc.session_ended.clone();
+    // REQ-AUTH-034: this listener marks THIS handle's progress only.
+    let account = bc.account.clone();
     let Some(client) = bc.client.clone() else { return };
     let Some(db_path) = bc.db_path.clone() else { return };
     let store_key = bc.store_key;
@@ -808,7 +830,7 @@ pub(crate) fn spawn_session_listener(bc: &mut BareChatClient) {
                     }
                     if session_change_ends_session(&change) {
                         session_ended.store(true, Ordering::SeqCst);
-                        startup_progress_update(|p| p.sync_session_ended());
+                        startup_progress_update(&account, |p| p.sync_session_ended());
                     }
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,

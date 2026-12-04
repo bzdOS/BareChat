@@ -228,11 +228,12 @@ mod zero_recipient_retry {
     /// device: the guard must let the send through.
     #[tokio::test]
     async fn first_query_error_then_peer_device_is_not_zero_recipients() {
+        let st = AccountState::shared();
         let (cap, _g) = capture_logs();
         let f = fixture("err").await;
         let before = *f.hs.peer_queries.lock().unwrap();
         *f.hs.script.lock().unwrap() = VecDeque::from([Answer::Error, Answer::Peer]);
-        let check = guard_recipient_devices(&f.room).await;
+        let check = guard_recipient_devices(&st, &f.room).await;
         let asked = *f.hs.peer_queries.lock().unwrap() - before;
         assert_eq!(check, RecipientDeviceCheck::HasRecipients, "log: {}", logged(&cap));
         assert_eq!(asked, 2, "one failed query and one forced retry, no loop");
@@ -243,9 +244,10 @@ mod zero_recipient_retry {
     /// short here to keep the test quick), the forced one answers.
     #[tokio::test]
     async fn first_query_timeout_then_peer_device_is_not_zero_recipients() {
+        let st = AccountState::shared();
         let f = fixture("slow").await;
         *f.hs.script.lock().unwrap() = VecDeque::from([Answer::SlowPeer(3000), Answer::Peer]);
-        let check = guard_recipient_devices_with(&f.room, Duration::from_millis(800), RECIPIENT_FORCED_REFRESH_BUDGET).await;
+        let check = guard_recipient_devices_with(&st, &f.room, Duration::from_millis(800), RECIPIENT_FORCED_REFRESH_BUDGET).await;
         assert_eq!(check, RecipientDeviceCheck::HasRecipients);
     }
 
@@ -254,12 +256,13 @@ mod zero_recipient_retry {
     /// end in ZeroRecipients, bounded, with one counts-only warn line.
     #[tokio::test]
     async fn always_empty_is_zero_recipients_with_one_diagnostic_line() {
+        let st = AccountState::shared();
         let (cap, _g) = capture_logs();
         let f = fixture("empty").await;
         let t = std::time::Instant::now();
-        assert_eq!(guard_recipient_devices(&f.room).await, RecipientDeviceCheck::ZeroRecipients);
+        assert_eq!(guard_recipient_devices(&st, &f.room).await, RecipientDeviceCheck::ZeroRecipients);
         let q1 = *f.hs.peer_queries.lock().unwrap();
-        assert_eq!(guard_recipient_devices(&f.room).await, RecipientDeviceCheck::ZeroRecipients);
+        assert_eq!(guard_recipient_devices(&st, &f.room).await, RecipientDeviceCheck::ZeroRecipients);
         let q2 = *f.hs.peer_queries.lock().unwrap();
         assert_eq!(q2 - q1, 1, "second guard: member fresh, exactly one forced query");
         assert!(t.elapsed() < Duration::from_secs(20), "bounded wait");

@@ -314,6 +314,7 @@ pub extern "C" fn barechat_post_story(
     let data_len = data_vec.len();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
+    let account = bc.account.clone();
     spawn_async_job(bc, "post_story", async move {
         let upload_json = upload_bytes_for_room(&client, &room, data_vec, mime_str.clone(), fname).await?;
         let upload_val: serde_json::Value = serde_json::from_str(&upload_json).map_err(|e| e.to_string())?;
@@ -350,7 +351,7 @@ pub extern "C" fn barechat_post_story(
         // (room.send), so a viewer whose device list hasn't been queried
         // yet (e.g. just invited/joined) would otherwise get a
         // megolm-undecryptable story exactly like the original bug.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         let sent = room.send(content).await.map_err(|e| e.to_string())?;
         Ok(serde_json::json!({"event_id": sent.response.event_id.to_string()}).to_string())
     })

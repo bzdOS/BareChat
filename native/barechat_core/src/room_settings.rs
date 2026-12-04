@@ -23,12 +23,13 @@ pub extern "C" fn barechat_send_poll_response(
         "m.relates_to": { "rel_type": "m.reference", "event_id": event_id },
         "m.selections": answers,
     });
+    let account = bc.account.clone();
     bc.rt.block_on(async {
         // REQ-E2EE-016: same zero-recipient-device race as ordinary
         // messages — a poll response is a real message-like event
         // (send_raw), Megolm-encrypted for an encrypted room exactly like
         // a chat message.
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&account, &room).await;
         room.send_raw("m.poll.response", content).await.ok()
     });
     0

@@ -297,6 +297,14 @@
     <verify>Fresh install, register a new account against a real homeserver. Confirm server-side the account was created. Verify the app itself navigates to the room list within a bounded time (e.g. under the app's own network-timeout budget) without any further user action. If it does not, force-kill and relaunch the app and confirm it lands on the room list this time — the presence of that fallback path does not satisfy this requirement; the first attempt must succeed.</verify>
     <issues>BareChat</issues>
   </registration_reliably_reaches_main_interface_req>
+  <session_end_of_one_account_never_signs_out_another_req ID="REQ-AUTH-034" ISSUES="0" OPEN="0">
+    <actor>User signed in to several accounts at once, one of them in the background</actor>
+    <action>The server ends the session of the background account (its token is revoked)</action>
+    <goal>Only that background account is reported as signed out; the account in front keeps its data and stays signed in, because the core keeps the startup and sync state of each account separately</goal>
+    <user_summary>When one of your other accounts is signed out by its server, the account you are using is not wiped or logged out.</user_summary>
+    <verify>Sign in to two accounts on one device, make the server revoke the token of the background one, and confirm the active account stays signed in and keeps its local data while only the background one is flagged. Unit level: two per-account states, session end on one leaves the other's progress unchanged.</verify>
+    <issues>BareChat</issues>
+  </session_end_of_one_account_never_signs_out_another_req>
   <auth_login_noise>
     <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
     <issue ID="#24" reason="Admin API infrastructure, not user-facing"/>

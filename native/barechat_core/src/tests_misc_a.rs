@@ -422,10 +422,11 @@ mod recipient_requery_tests {
     fn mark_recipient_stale_forces_requery() {
         let u = "@stale_probe:example.invalid";
         let now = std::time::Instant::now();
-        RECIPIENT_LAST_QUERY.lock().unwrap().get_or_insert_with(HashMap::new).insert(u.to_string(), now);
-        let last = || RECIPIENT_LAST_QUERY.lock().unwrap().as_ref().and_then(|m| m.get(u).copied());
+        let st = AccountState::shared();
+        st.recipient_last_query.lock().unwrap().insert(u.to_string(), now);
+        let last = || st.recipient_last_query.lock().unwrap().get(u).copied();
         assert!(!recipient_query_due(last(), now, RECIPIENT_QUERY_TTL));
-        mark_recipient_stale(u);
+        mark_recipient_stale(&st, u);
         assert!(recipient_query_due(last(), now, RECIPIENT_QUERY_TTL));
     }
 }

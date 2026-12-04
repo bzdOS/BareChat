@@ -87,9 +87,9 @@ pub extern "C" fn barechat_sync(
                         let mut rooms = Vec::new();
                         for (room_id, update) in &resp.rooms.joined {
                             if let Some(room) = client.get_room(room_id) {
-                let mut room_json = joined_room_json_async(&client, &room, update, counts_before.get(room_id).copied()).await;
+                let mut room_json = joined_room_json_async(&bc.account, &client, &room, update, counts_before.get(room_id).copied()).await;
                                 room_json["membership"] = serde_json::json!("join");
-                                if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
+                                if let Some(flag) = room_encrypted_nonblocking(&bc.account, &client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
                             }
                             let typing_ids = typing_user_ids_excluding_self(
@@ -146,7 +146,7 @@ pub extern "C" fn barechat_sync(
 
                     for (room_id, _update) in &resp.rooms.invited {
                         if let Some(room) = client.get_room(room_id) {
-                            let mut room_json = room_to_json_async(&client, &room).await;
+                            let mut room_json = room_to_json_async(&bc.account, &client, &room).await;
                             room_json["membership"] = serde_json::json!("invite");
                             rooms.push(room_json);
                         }
@@ -155,7 +155,7 @@ pub extern "C" fn barechat_sync(
                     for (room_id, _update) in &resp.rooms.left {
                         evict_unread(&bc.unread, room_id.as_str());
                         if let Some(room) = client.get_room(room_id) {
-                            let mut room_json = room_to_json_async(&client, &room).await;
+                            let mut room_json = room_to_json_async(&bc.account, &client, &room).await;
                             room_json["membership"] = serde_json::json!("leave");
                             rooms.push(room_json);
                         }
@@ -436,6 +436,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
     };
     let state = bc.sync.clone();
     let session_ended = bc.session_ended.clone();
+    // REQ-AUTH-034: progress and probes of THIS handle's account only.
+    let account = bc.account.clone();
     spawn_redecrypt_listener(bc, client.clone());
     let redecrypted = bc.redecrypted.clone();
     let unread = bc.unread.clone();
@@ -486,7 +488,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             // sync_once only fires while the connection stays OPEN — on a
             // blackholed route nothing ever answers, and without this bound a
             // single dead round holds the loop past any recovery window.
-            startup_progress_update(|p| p.sync_round_started());
+            startup_progress_update(&account, |p| p.sync_round_started());
             let counts_before = member_count_snapshot(&client);
             let resp =
                 tokio::time::timeout(SYNC_ROUND_BUDGET, client.sync_once_without_outgoing_requests(settings)).await;
@@ -519,7 +521,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 Ok(Ok(resp)) => {
                     delay = Duration::from_secs(5);
                     sync_status_update(&state, |s| s.round_ok(unix_ms_now()));
-                    startup_progress_update(|p| { p.first_sync_done(); p.sync_round_ok(); });
+                    startup_progress_update(&account, |p| { p.first_sync_done(); p.sync_round_ok(); });
                     // REQ-E2EE-003: keep the one-time-key pool refilled on
                     // every successful sync round (see refill_own_one_time_keys'
                     // own doc comment; the background loop is the app's steady
@@ -570,9 +572,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             // neither ever exercised it). Idempotent and cheap once a room
                             // is already registered — safe to call on every poll.
                             let _ = client.latest_events().await.listen_to_room(room_id).await;
-                            let mut room_json = joined_room_json_async(&client, &room, update, counts_before.get(room_id).copied()).await;
+                            let mut room_json = joined_room_json_async(&account, &client, &room, update, counts_before.get(room_id).copied()).await;
                             room_json["membership"] = serde_json::json!("join");
-                            if let Some(flag) = room_encrypted_nonblocking(&client, &room) {
+                            if let Some(flag) = room_encrypted_nonblocking(&account, &client, &room) {
                                 room_json["is_encrypted"] = serde_json::json!(flag);
                             }
                             let typing_ids = typing_user_ids_excluding_self(
@@ -631,7 +633,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     }
                     for (room_id, _update) in &resp.rooms.invited {
                         if let Some(room) = client.get_room(room_id) {
-                            let mut room_json = room_to_json_async(&client, &room).await;
+                            let mut room_json = room_to_json_async(&account, &client, &room).await;
                             room_json["membership"] = serde_json::json!("invite");
                             rooms.push(room_json);
                         }
@@ -639,7 +641,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     for (room_id, _update) in &resp.rooms.left {
                         evict_unread(&unread, room_id.as_str());
                         if let Some(room) = client.get_room(room_id) {
-                            let mut room_json = room_to_json_async(&client, &room).await;
+                            let mut room_json = room_to_json_async(&account, &client, &room).await;
                             room_json["membership"] = serde_json::json!("leave");
                             rooms.push(room_json);
                         }
@@ -661,7 +663,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     }
                     let err_kind = classify_sync_error(e.client_api_error_kind(), server_answered);
                     sync_status_update(&state, |s| s.round_failed(err_kind, ended));
-                    startup_progress_update(|p| p.sync_round_failed(&e.to_string()));
+                    startup_progress_update(&account, |p| p.sync_round_failed(&e.to_string()));
                     if ended {
                         tracing::info!(
                             "sync round end first={first_round} round={round_no} outcome=session_ended ms={}",
@@ -670,7 +672,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         // The server revoked the token for good: flag it for
                         // Dart (barechat_session_ended) and stop retrying.
                         session_ended.store(true, Ordering::SeqCst);
-                        startup_progress_update(|p| p.sync_session_ended());
+                        startup_progress_update(&account, |p| p.sync_session_ended());
                         break;
                     }
                 }
@@ -686,7 +688,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             Some("sync round timed out; network unreachable".to_string());
                     }
                     sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network, false));
-                    startup_progress_update(|p| p.sync_round_failed("sync round timed out; network unreachable"));
+                    startup_progress_update(&account, |p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }
             }
             if let (Some(p), Some(n)) = (payload, nb) {

@@ -56,11 +56,12 @@ pub extern "C" fn barechat_login_with_token(
     let store_key = bc.store_key;
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
+    let account = bc.account.clone();
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
         let result = with_auth_timeout(async {
-            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let client = make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()).await?;
             client.matrix_auth().login_token(&token)
                 .initial_device_display_name("BareChat")
                 .device_id(new_device_id().as_str())
@@ -115,11 +116,12 @@ pub extern "C" fn barechat_login_with_access_token(
     let store_key = bc.store_key;
     let auth = bc.auth.clone();
     let verification = bc.verification.clone();
+    let account = bc.account.clone();
     if let Some(task) = bc.auth_task.take() { task.abort(); }
 
     let task = bc.rt.spawn(async move {
         let result = with_auth_timeout(async {
-            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let client = make_client_for(account, &hs, db_path.as_deref(), store_key.as_ref()).await?;
             let user_id = UserId::parse(&uid_s).map_err(|_| "invalid user id".to_string())?;
             if device_s.is_empty() { return Err("device id is required".to_string()); }
             let device_id: ruma::OwnedDeviceId = device_s.as_str().into();

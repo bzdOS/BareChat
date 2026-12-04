@@ -94,7 +94,7 @@ pub extern "C" fn barechat_send_media(
         Ok(a) => a,
         Err(e) => return err_json(&e),
     };
-    match bc.rt.block_on(run_media_send(room, args, MEDIA_SEND_WAIT, Duration::ZERO)) {
+    match bc.rt.block_on(run_media_send(bc.account.clone(), room, args, MEDIA_SEND_WAIT, Duration::ZERO)) {
         Ok(o) => to_c_string(&media_outcome_json(o)),
         Err(e) => { set_err(bc, &e); err_json(&e) }
     }
@@ -150,8 +150,9 @@ pub extern "C" fn barechat_send_media_start(
         Err(e) => return start_failed_job(bc, &op_name, e),
     };
     let (wait, pause) = media_send_limits(&op_name);
+    let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        run_media_send(room, args, wait, pause).await.map(media_outcome_json)
+        run_media_send(account, room, args, wait, pause).await.map(media_outcome_json)
     })
 }
 
@@ -291,7 +292,7 @@ pub(crate) async fn media_wait_begin(wait: Duration, setup_pause: Duration) -> M
 
 /// The durable send-queue upload plus bounded (20 s) wait, as an async fn so
 /// the blocking call can `block_on` it and the `_start` twin can spawn it.
-pub(crate) async fn run_media_send(room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration) -> Result<MediaSendOutcome, String> {
+pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration) -> Result<MediaSendOutcome, String> {
     let MediaSendArgs { fname, mime, data: data_vec, config } = args;
     // The 20 s bound is for the whole call: measured from here, not from after
     // the setup below, so a slow setup (device refresh, queue subscribe, local
@@ -301,7 +302,7 @@ pub(crate) async fn run_media_send(room: Room, args: MediaSendArgs, wait: Durati
         // queueing" fix barechat_send_message already applies — now via the
         // local-only encryption_state() check (see ensure_recipient_devices_
         // fresh's own doc comment for the regression this fixed).
-        ensure_recipient_devices_fresh(&room).await;
+        ensure_recipient_devices_fresh(&state, &room).await;
         let queue = room.send_queue();
         let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
         let _send_handle = queue

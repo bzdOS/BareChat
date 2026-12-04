@@ -745,12 +745,13 @@ pub(crate) fn reconciled_member_counts(
 /// count is 0, the member lists the SDK already stored from the sync are read
 /// locally (no network) and combined per [`reconciled_member_counts`].
 pub(crate) async fn joined_room_json_async(
+    state: &Arc<AccountState>,
     client: &Client,
     room: &Room,
     update: &matrix_sdk::sync::JoinedRoomUpdate,
     before: Option<(u64, u64)>,
 ) -> serde_json::Value {
-    let mut json = room_to_json_async(client, room).await;
+    let mut json = room_to_json_async(state, client, room).await;
     let sdk_joined = json["member_count"].as_u64().unwrap_or(0);
     let sdk_invited = json["invited_member_count"].as_u64().unwrap_or(0);
     // The SDK exposes no "this sync had a summary" flag on the delta, but its

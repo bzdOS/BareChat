@@ -436,6 +436,7 @@ mod space_marker_req_room_044 {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn space_marker_resolves_via_room_to_json_for_creator_and_other_member() {
+        let st = AccountState::shared();
         init_logging();
         let suffix = unique_suffix();
         let owner_user = format!("bc_space_marker_owner_{}", suffix);
@@ -470,14 +471,14 @@ mod space_marker_req_room_044 {
         let mut plain_req = create_room::v3::Request::new();
         plain_req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
         let plain_room = owner.create_room(plain_req).await.expect("create plain room");
-        let plain_json = room_to_json_async(&owner, &plain_room).await;
+        let plain_json = room_to_json_async(&st, &owner, &plain_room).await;
         assert_eq!(
             plain_json["is_space"], serde_json::json!(false),
             "an ordinary room with no marker must not be misclassified as a space"
         );
 
         // (1) The creator's own (original, same-session) room handle.
-        let owner_json = room_to_json_async(&owner, &space_room).await;
+        let owner_json = room_to_json_async(&st, &owner, &space_room).await;
         assert_eq!(
             owner_json["is_space"], serde_json::json!(true),
             "the creator's own session must resolve is_space via the marker"
@@ -485,7 +486,7 @@ mod space_marker_req_room_044 {
 
         // (2) A genuinely separate member, never the creator.
         let viewer_room = viewer.get_room(&room_id).expect("viewer has the room locally");
-        let viewer_json = room_to_json_async(&viewer, &viewer_room).await;
+        let viewer_json = room_to_json_async(&st, &viewer, &viewer_room).await;
         assert_eq!(
             viewer_json["is_space"], serde_json::json!(true),
             "a genuinely separate member (never the creator) must also resolve is_space via the marker"

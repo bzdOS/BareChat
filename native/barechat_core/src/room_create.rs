@@ -33,8 +33,9 @@ pub extern "C" fn barechat_create_room(
 
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
+    let account = bc.account.clone();
     spawn_async_job(bc, "create_room", async move {
-        create_room_impl(&client, name_str, topic_str, is_dm != 0, invitees, encrypt, CREATE_ROOM_TIMEOUT)
+        create_room_impl(&account, &client, name_str, topic_str, is_dm != 0, invitees, encrypt, CREATE_ROOM_TIMEOUT)
             .await
             .map(|room_id| serde_json::json!({"room_id": room_id}).to_string())
     })
@@ -72,6 +73,7 @@ pub(crate) fn build_create_room_request(
 }
 
 pub(crate) async fn create_room_impl(
+    state: &AccountState,
     client: &Client,
     name: Option<String>,
     topic: Option<String>,
@@ -94,7 +96,7 @@ pub(crate) async fn create_room_impl(
                     tracing::error!("Failed to mark room as DM: {e}");
                 }
             }
-            note_room_entered(response.room_id.as_str());
+            note_room_entered(state, response.room_id.as_str());
             Ok(response.room_id.to_string())
         }
         Err(e) => {
@@ -115,7 +117,7 @@ pub(crate) async fn create_room_impl(
                                 "the room \"{want}\" was created but is not encrypted; leave it and create it again ({e})"
                             ));
                         }
-                        note_room_entered(r.room_id().as_str());
+                        note_room_entered(state, r.room_id().as_str());
                         return Ok(r.room_id().to_string());
                     }
                     if tokio::time::Instant::now() >= deadline { break; }
@@ -136,13 +138,13 @@ pub(crate) async fn create_room_impl(
 ///   be joined over federation when it is told which servers to ask; without
 ///   `via` that join fails with M_NOT_FOUND ("no known servers"). Entries that
 ///   are not valid server names are dropped.
-pub(crate) async fn join_with_via(client: &Client, target: &str, via: &[String]) -> Result<matrix_sdk::Room, String> {
+pub(crate) async fn join_with_via(state: &AccountState, client: &Client, target: &str, via: &[String]) -> Result<matrix_sdk::Room, String> {
     let alias = RoomOrAliasId::parse(target).map_err(|_| "invalid room id or alias".to_string())?;
     let servers: Vec<ruma::OwnedServerName> = via.iter()
         .filter_map(|v| ruma::ServerName::parse(v.as_str()).ok())
         .collect();
     client.join_room_by_id_or_alias(&alias, &servers).await
-        .inspect(|room| note_room_entered(room.room_id().as_str()))
+        .inspect(|room| note_room_entered(state, room.room_id().as_str()))
         .map_err(|e| e.to_string())
 }
 
@@ -186,7 +188,7 @@ pub(crate) fn join_room_ffi(handle: *mut BareChatClient, room_id_or_alias: *cons
     };
 
     tracing::info!("join_room start: {} via {:?}", alias_str, via);
-    let result = bc.rt.block_on(join_with_via(client, &alias_str, &via));
+    let result = bc.rt.block_on(join_with_via(&bc.account, client, &alias_str, &via));
 
     match result {
         Ok(_) => { tracing::info!("join_room outcome: ok {}", alias_str); 0 }
@@ -238,6 +240,7 @@ pub extern "C" fn barechat_create_space(
 
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
+    let account = bc.account.clone();
     spawn_async_job(bc, "create_space", async move {
         let mut creation_content = create_room::v3::CreationContent::new();
         creation_content.room_type = Some(RoomType::Space);
@@ -263,7 +266,7 @@ pub extern "C" fn barechat_create_space(
         // before/after-encryption ordering question here.
         response.send_state_event_raw(SPACE_ROOM_MARKER_TYPE, "", serde_json::json!({"marked": true})).await
             .map_err(|e| e.to_string())?;
-        note_room_entered(response.room_id().as_str());
+        note_room_entered(&account, response.room_id().as_str());
         Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
     })
 }
