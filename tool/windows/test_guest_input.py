@@ -615,7 +615,7 @@ def test_session1_text_goes_through_the_scheduled_task_and_returns_lines(
 
 @pytest.mark.parametrize("report,match", [
     (b"session=1\r\nEXCEPTION: boom\r\nEND\r\n", "raised"),
-    (b"session=0\r\nEND\r\n", "outside session 1"),
+    (b"session=0\r\nEND\r\n", "outside the user session"),
     (b"session=1\r\nREP-DROPPED n=2\r\nEND\r\n", "REP-DROPPED"),
     (b"session=1\r\nUIA1\tx\tEND\r\n", "did not finish")])
 def test_session1_text_failures_raise_and_still_clean_up(monkeypatch, report,
@@ -654,7 +654,7 @@ def test_exception_with_equals_still_surfaced():
 def test_no_session_no_exception_lists_keys_not_values():
     secret = "hunter2-secret"
     ok, text = I.judge("type", I.parse(f"length={secret}\r\nEND\r\n"), 3)
-    assert not ok and "not 1" in text
+    assert not ok and "not the user session" in text
     assert "length" in text and "END" in text and secret not in text
 
 

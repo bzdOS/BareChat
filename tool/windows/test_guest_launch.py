@@ -407,12 +407,12 @@ def test_unreadable_session_fails_distinctly(monkeypatch, capsys):
     code, out, calls = _launch_without_session_line(
         monkeypatch, capsys, [(0, "")])
     assert code != 0 and "session of pid 12072 could not be read" in out
-    assert "not 1" not in out
+    assert "not the user session" not in out
 
 
 def test_session_read_as_other_than_1_fails(monkeypatch, capsys):
     code, out, _ = _launch_without_session_line(monkeypatch, capsys, [(0, "0")])
-    assert code != 0 and "runs in session 0, not 1" in out
+    assert code != 0 and "runs in session 0, not the user session" in out
 
 
 def test_launch_template_has_rust_log_slot_before_start_process():

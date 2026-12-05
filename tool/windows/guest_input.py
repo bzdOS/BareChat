@@ -178,6 +178,7 @@ try {
   }
   [void][Inp]::SetProcessDPIAware()
   Rep ('session=' + (Get-Process -Id $PID).SessionId)
+@USERSESSIONREP@
   $sent = 0
 @BODY@
   Rep ('sent=' + $sent)
@@ -383,7 +384,7 @@ def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
     else:
         raise G.GuestError(f"unknown command {kind}")
     return (SCRIPT.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
-            .replace("@REP@", G.REP_PS)
+            .replace("@REP@", G.REP_PS).replace("@USERSESSIONREP@", G.USER_SESSION_REP_PS)
             .replace("@KIND@", G.ps_quote(kind))
             .replace("@BODY@", body).replace("@FINALLY@", fin))
 
@@ -452,10 +453,11 @@ def judge(kind, kv, length):
         if "ADDTYPE" in kv:
             text += " (Add-Type failed: " + kv["ADDTYPE"][:300] + ")"
         return False, text
-    if kv.get("session") != "1":
+    if not G.in_user_session(kv.get("session"), kv.get("usersession")):
         # key names only: a value may be typed text or file content
         return False, (f"input script ran in session {kv.get('session')}, "
-                       f"not 1 (report keys: {', '.join(kv)})")
+                       f"not the user session {kv.get('usersession') or '?'} "
+                       f"(report keys: {', '.join(kv)})")
     sent, exp = kv.get("sent"), kv.get("expected")
     if kind == "close":
         if exp == "0":
@@ -688,8 +690,9 @@ def check_text_report(report):
     for ln in report.splitlines():
         if ln.startswith("EXCEPTION"):
             raise G.GuestError("session-1 script raised: " + ln[:200] + addtype)
-    if "session=1" not in lines:
-        raise G.GuestError("script ran outside session 1: "
+    if not G.in_user_session(G.report_value(lines, "session"),
+                             G.report_value(lines, "usersession")):
+        raise G.GuestError("script ran outside the user session: "
                            + report.replace("\n", " | ")[:200])
 
 

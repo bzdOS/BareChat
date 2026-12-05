@@ -384,6 +384,32 @@ function Get-UserSessionId {
 }
 """
 
+# The report line naming the user session, for a script that already defines Rep:
+# `usersession=<id>`, empty when no explorer.exe runs in any user session.
+USER_SESSION_REP_PS = USER_SESSION_FN + "\nRep ('usersession=' + (Get-UserSessionId))\n"
+
+
+# CONTRACT: (session id the script or process ran in, user session id or None) -> bool
+# purpose: Did a session script (or the process it started) run in the user session? It must be a
+#   session above 0 (0 is the services session with an empty desktop) and, when the guest named its user
+#   session, that very one. The id is never compared to a literal: it changes with every logoff/logon.
+def in_user_session(sess, user_sess=None):
+    sess = "" if sess is None else str(sess).strip()
+    if not sess.isdigit() or int(sess) == 0:
+        return False
+    user_sess = "" if user_sess is None else str(user_sess).strip()
+    return user_sess == "" or user_sess == sess
+
+
+# CONTRACT: report lines -> value of the first `key=` line, None when absent
+def report_value(lines, key):
+    for ln in lines:
+        ln = ln.strip()
+        if ln.startswith(key + "="):
+            return ln[len(key) + 1:]
+    return None
+
+
 SCHTASKS_HELPER = r"""
 function Invoke-Sch {
   $text = ''
