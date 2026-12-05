@@ -90,8 +90,10 @@ List<String> restartSortLines(String stage, List<BCRoom> rooms) {
   for (final r in rooms.take(40)) {
     final sfx = r.id.length > 6 ? r.id.substring(r.id.length - 6) : r.id;
     final ev = r.latestEvent == null ? 'null' : 'set';
-    out.add('BCSORT $stage $sfx let=${r.latestEventTime} '
-        'join=${r.joinedAtTime} ev=$ev');
+    out.add(
+      'BCSORT $stage $sfx let=${r.latestEventTime} '
+      'join=${r.joinedAtTime} ev=$ev',
+    );
   }
   return out;
 }
@@ -142,7 +144,16 @@ class SyncUseCase {
   /// summary notification, and opts this instance out of updating the
   /// shared OS launcher badge (see [_updatesBadge]'s doc comment).
   final String? _accountKey;
-  final RoomStore store = RoomStore();
+  late final RoomStore store = RoomStore(
+    ownUserId: () {
+      try {
+        return _backend.userId;
+      } catch (_) {
+        // A backend not signed in (or a bare fake) has no own user.
+        return null;
+      }
+    },
+  );
   Timer? _pollTimer;
   bool _started = false;
   // Bumped by [stop] (and so by [start]): a poll already in flight when it
@@ -187,7 +198,8 @@ class SyncUseCase {
     final Object b = _backend;
     // The core's sync state is authoritative; the per-handle flag stays as
     // the fallback for a backend that only has that.
-    final ended = (b is SyncStateSource && b.readSyncState().sessionEnded) ||
+    final ended =
+        (b is SyncStateSource && b.readSyncState().sessionEnded) ||
         (b is SessionEndedSource && b.sessionEnded) ||
         (b is StartupProgressSource &&
             b.readStartupProgress().syncState == 'session_ended');
@@ -481,7 +493,8 @@ class SyncUseCase {
   /// after the freeze fails until the native loop's own backoff (up to a
   /// minute) and the Dart backoff above have both run out. The network is
   /// fine the moment the app is back, so on `resumed` drop the stale loop,
-  /// start a fresh native one and poll now instead of waiting.
+  /// start a fresh native one and poll now instead of waiting. Only a real
+  /// `paused` counts (see [_ResumeObserver]); a focus change does not.
   void _observeLifecycle() {
     if (_resumeObserver != null) return;
     try {
@@ -537,7 +550,11 @@ class SyncUseCase {
     try {
       final sw = Stopwatch()..start();
       final cached = await _backend.getRooms();
-      PerfTrace.event('seed_read', n: cached.length, ms: sw.elapsedMilliseconds);
+      PerfTrace.event(
+        'seed_read',
+        n: cached.length,
+        ms: sw.elapsedMilliseconds,
+      );
       if (cached.isEmpty) return;
       // The read runs off the UI isolate, so a sync batch may have landed
       // before it returns. That batch lists only the rooms that changed; the
@@ -664,6 +681,7 @@ class SyncUseCase {
   }
 
   bool _hydratingPreviews = false;
+
   /// Per room: the latest-event time the preview fetch last saw and what it
   /// found (null when nothing previewable or the fetch failed). A room is
   /// fetched again only when a newer event arrives; the stored result is
@@ -672,7 +690,7 @@ class SyncUseCase {
   /// empty result counts as final: right after a restart the room keys have
   /// not landed yet, so the first fetches legitimately see nothing.
   final Map<String, ({int time, BCEvent? event, int fetchedAt, int attempts})>
-      _previewFetched = {};
+  _previewFetched = {};
 
   /// An empty preview fetch is retried at most this many times, this far
   /// apart, before it counts as final (see [_previewFetched]).
@@ -871,7 +889,8 @@ class SyncUseCase {
                   ev?.senderId == _backend.userId ||
                   isEventTypeMuted(ev) ||
                   isRoomKindMuted(room) ||
-                  (app.boolOf(SettingKeys.notifyFirstUnreadOnly) && previouslyUnread);
+                  (app.boolOf(SettingKeys.notifyFirstUnreadOnly) &&
+                      previouslyUnread);
               if (!suppressed && ev != null) notifyCandidates.add((room, ev));
               _knownLatestEvents[room.id] = latestId;
               knownChanged = true;
@@ -1076,7 +1095,8 @@ class SyncUseCase {
   bool isEventTypeMuted(BCEvent? ev) {
     if (ev == null) return false;
     final app = AppState();
-    if (ev.eventType == 'm.reaction') return !app.boolOf(SettingKeys.notifyReactions);
+    if (ev.eventType == 'm.reaction')
+      return !app.boolOf(SettingKeys.notifyReactions);
     if (ev.eventType == 'm.room.avatar')
       return !app.boolOf(SettingKeys.notifyAvatarChanges);
     if (ev.isRedaction) return !app.boolOf(SettingKeys.notifyRedactions);
@@ -1236,11 +1256,7 @@ class SyncUseCase {
           sound: null,
         );
       default:
-        return (
-          channelId: 'messages',
-          channelName: l10n.messages,
-          sound: null,
-        );
+        return (channelId: 'messages', channelName: l10n.messages, sound: null);
     }
   }
 
@@ -1280,7 +1296,9 @@ class SyncUseCase {
     final body = ev?.body?.isNotEmpty == true
         ? ev!.body!
         : _reactionText(ev, l10n);
-    return (body == null || body.isEmpty) ? l10n.chatViewNewMessageTooltip : body;
+    return (body == null || body.isEmpty)
+        ? l10n.chatViewNewMessageTooltip
+        : body;
   }
 
   /// REQ-PLAT-034: the Reply/Mark-as-read actions shown on a room
@@ -1527,9 +1545,7 @@ class SyncUseCase {
   /// from [L10n] because notifications have no BuildContext.
   @visibleForTesting
   Future<String> groupSummaryText(int roomCount) async {
-    return (await loadNotificationL10n()).notificationGroupSummary(
-      roomCount,
-    );
+    return (await loadNotificationL10n()).notificationGroupSummary(roomCount);
   }
 
   /// purpose: Android group-summary notification so multiple rooms' unread
@@ -1653,12 +1669,30 @@ class SyncUseCase {
   }
 }
 
+/// Calls [_onResumed] when the app returns to the foreground after a real
+/// `paused`, and only then.
+///
+/// `paused` is the state in which Android freezes the process and its
+/// sockets die. A plain window focus change on desktop (inactive -> resumed)
+/// never froze anything, and restarting the native loop on it aborted the
+/// running sync round and the E2EE requests with it. A desktop minimise
+/// reports `hidden`, not `paused`, and the process keeps running too, so
+/// `hidden` does not arm the restart either. The paused flag survives the
+/// inactive/hidden steps Android passes through on the way back (paused ->
+/// hidden -> inactive -> resumed) and is cleared by the restart.
 class _ResumeObserver with WidgetsBindingObserver {
   _ResumeObserver(this._onResumed);
   final void Function() _onResumed;
+  bool _wasPaused = false;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _onResumed();
+    if (state == AppLifecycleState.paused) {
+      _wasPaused = true;
+    } else if (state == AppLifecycleState.resumed) {
+      final wasPaused = _wasPaused;
+      _wasPaused = false;
+      if (wasPaused) _onResumed();
+    }
   }
 }

@@ -1,0 +1,9 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+expect-no-picture-yet	expect-absent	chat.message-bubble	-	-	-	16 × 12 px	-	yes
+backend-emits-media	backend-emit	-	-	-	-	m.image|photo1.jpg|image/jpeg|695|w=16|h=12	-	yes
+expect-image-shown	expect-media	chat.message-bubble	-	-	-	image|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059	-	yes
+expect-image-size	expect-text	chat.message-bubble	-	-	-	695 B	-	yes
+expect-image-dimensions	expect-text	chat.message-bubble	-	-	-	16 × 12 px	-	yes
+expect-one-new-bubble	expect-count	chat.message-bubble	-	-	-	4	-	yes

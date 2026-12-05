@@ -260,6 +260,37 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.chatComposerAttachFile);
   static Finder get chatComposerAttachFileByKey =>
       find.byKey(ChatKeys.chatComposerAttachFile);
+  static Finder get attachSheetCamera =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetCamera);
+  static Finder get attachSheetCameraByKey =>
+      find.byKey(ChatKeys.attachSheetCamera);
+  static Finder get attachSheetPhotos =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetPhotos);
+  static Finder get attachSheetPhotosByKey =>
+      find.byKey(ChatKeys.attachSheetPhotos);
+  static Finder get attachSheetFiles =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetFiles);
+  static Finder get attachSheetFilesByKey =>
+      find.byKey(ChatKeys.attachSheetFiles);
+  static Finder get attachSheetLocation =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetLocation);
+  static Finder get attachSheetLocationByKey =>
+      find.byKey(ChatKeys.attachSheetLocation);
+  static Finder get attachSheetLiveLocation =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetLiveLocation);
+  static Finder get attachSheetLiveLocationByKey =>
+      find.byKey(ChatKeys.attachSheetLiveLocation);
+  static Finder get attachSheetGif =>
+      find.bySemanticsIdentifier(ChatIds.attachSheetGif);
+  static Finder get attachSheetGifByKey => find.byKey(ChatKeys.attachSheetGif);
+  static Finder get recentFilesBrowse =>
+      find.bySemanticsIdentifier(ChatIds.recentFilesBrowse);
+  static Finder get recentFilesBrowseByKey =>
+      find.byKey(ChatKeys.recentFilesBrowse);
+  static Finder get recentFilesItem =>
+      find.bySemanticsIdentifier(ChatIds.recentFilesItem);
+  static Finder recentFilesItemByKey(int index) =>
+      find.byKey(ChatKeys.recentFilesItem(index));
   static Finder get chatComposerEmojiEntry =>
       find.bySemanticsIdentifier(ChatIds.chatComposerEmojiEntry);
   static Finder get chatComposerEmojiEntryByKey =>
@@ -268,6 +299,8 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.chatComposerField);
   static Finder get chatComposerFieldByKey =>
       find.byKey(ChatKeys.chatComposerField);
+  static Finder get chatComposerEmojiStickers =>
+      find.bySemanticsIdentifier(ChatIds.chatComposerEmojiStickers);
   static Finder get chatComposerStickerEntry =>
       find.bySemanticsIdentifier(ChatIds.chatComposerStickerEntry);
   static Finder get chatComposerStickerEntryByKey =>
@@ -307,6 +340,30 @@ abstract final class ChatFinders {
   static Finder get xTickReadByKey => find.byKey(ChatKeys.xTickRead);
   static Finder get xTickSent => find.bySemanticsIdentifier(ChatIds.xTickSent);
   static Finder get xTickSentByKey => find.byKey(ChatKeys.xTickSent);
+  static Finder get cancelUpload =>
+      find.bySemanticsIdentifier(ChatIds.cancelUpload);
+  static Finder get cancelUploadByKey => find.byKey(ChatKeys.cancelUpload);
+  static Finder get videoNoteBubble =>
+      find.bySemanticsIdentifier(ChatIds.videoNoteBubble);
+  static Finder get videoNoteBubbleByKey =>
+      find.byKey(ChatKeys.videoNoteBubble);
+  static Finder get attachVideoNote =>
+      find.bySemanticsIdentifier(ChatIds.attachVideoNote);
+  static Finder get attachVideoNoteByKey =>
+      find.byKey(ChatKeys.attachVideoNote);
+  static Finder get menuRoomSettings =>
+      find.bySemanticsIdentifier(ChatIds.menuRoomSettings);
+  static Finder get menuRoomSettingsByKey =>
+      find.byKey(ChatKeys.menuRoomSettings);
+}
+
+abstract final class StickerManagerFinders {
+  static Finder get importPack =>
+      find.bySemanticsIdentifier(StickerManagerIds.importPack);
+  static Finder get importPhotos =>
+      find.bySemanticsIdentifier(StickerManagerIds.importPhotos);
+  static Finder get stickerTile =>
+      find.bySemanticsIdentifier(StickerManagerIds.stickerTile);
 }
 
 abstract final class StartupErrorFinders {
@@ -447,6 +504,16 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentEffortSelect);
   static Finder get agentEffortSelectByKey =>
       find.byKey(AgentChatKeys.agentEffortSelect);
+  static Finder get agentHubTask =>
+      find.bySemanticsIdentifier(AgentChatIds.agentHubTask);
+  static Finder get agentHubTaskByKey => find.byKey(AgentChatKeys.agentHubTask);
+  static Finder get agentHubOverview =>
+      find.bySemanticsIdentifier(AgentChatIds.agentHubOverview);
+  static Finder get agentHubOverviewByKey =>
+      find.byKey(AgentChatKeys.agentHubOverview);
+  static Finder get agentTyping =>
+      find.bySemanticsIdentifier(AgentChatIds.agentTyping);
+  static Finder get agentTypingByKey => find.byKey(AgentChatKeys.agentTyping);
 }
 
 abstract final class AgentMcpFinders {
@@ -586,6 +653,47 @@ abstract final class AdaptiveShellFinders {
       find.byKey(AdaptiveShellKeys.sidebarCollapseButton);
 }
 
+abstract final class AppShellFinders {
+  static Finder get root => find.bySemanticsIdentifier(AppShellIds.root);
+  static Finder get rootByKey => find.byKey(AppShellKeys.root);
+  static Finder get rail => find.bySemanticsIdentifier(AppShellIds.rail);
+  static Finder get railByKey => find.byKey(AppShellKeys.rail);
+  static Finder get railNewChat =>
+      find.bySemanticsIdentifier(AppShellIds.railNewChat);
+  static Finder get railNewChatByKey => find.byKey(AppShellKeys.railNewChat);
+  static Finder get railAvatar =>
+      find.bySemanticsIdentifier(AppShellIds.railAvatar);
+  static Finder get railAvatarByKey => find.byKey(AppShellKeys.railAvatar);
+  static Finder get railChats =>
+      find.bySemanticsIdentifier(AppShellIds.railChats);
+  static Finder get railChatsByKey => find.byKey(AppShellKeys.railChats);
+  static Finder get railDirectory =>
+      find.bySemanticsIdentifier(AppShellIds.railDirectory);
+  static Finder get railDirectoryByKey =>
+      find.byKey(AppShellKeys.railDirectory);
+  static Finder get railSettings =>
+      find.bySemanticsIdentifier(AppShellIds.railSettings);
+  static Finder get railSettingsByKey => find.byKey(AppShellKeys.railSettings);
+  static Finder get tabBar => find.bySemanticsIdentifier(AppShellIds.tabBar);
+  static Finder get tabBarByKey => find.byKey(AppShellKeys.tabBar);
+  static Finder get tabChats =>
+      find.bySemanticsIdentifier(AppShellIds.tabChats);
+  static Finder get tabChatsByKey => find.byKey(AppShellKeys.tabChats);
+  static Finder get tabDirectory =>
+      find.bySemanticsIdentifier(AppShellIds.tabDirectory);
+  static Finder get tabDirectoryByKey => find.byKey(AppShellKeys.tabDirectory);
+  static Finder get tabSettings =>
+      find.bySemanticsIdentifier(AppShellIds.tabSettings);
+  static Finder get tabSettingsByKey => find.byKey(AppShellKeys.tabSettings);
+  static Finder get chatPane =>
+      find.bySemanticsIdentifier(AppShellIds.chatPane);
+  static Finder get chatPaneByKey => find.byKey(AppShellKeys.chatPane);
+  static Finder get chatPaneEmpty =>
+      find.bySemanticsIdentifier(AppShellIds.chatPaneEmpty);
+  static Finder get chatPaneEmptyByKey =>
+      find.byKey(AppShellKeys.chatPaneEmpty);
+}
+
 const Map<String, ValueKey<String>> keysBySemanticsId = {
   LoginIds.homeserver: LoginKeys.homeserver,
   LoginIds.username: LoginKeys.username,
@@ -623,6 +731,13 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.chatHeaderRoomName: ChatKeys.chatHeaderRoomName,
   ChatIds.chatHeaderSubtitle: ChatKeys.chatHeaderSubtitle,
   ChatIds.chatComposerAttachFile: ChatKeys.chatComposerAttachFile,
+  ChatIds.attachSheetCamera: ChatKeys.attachSheetCamera,
+  ChatIds.attachSheetPhotos: ChatKeys.attachSheetPhotos,
+  ChatIds.attachSheetFiles: ChatKeys.attachSheetFiles,
+  ChatIds.attachSheetLocation: ChatKeys.attachSheetLocation,
+  ChatIds.attachSheetLiveLocation: ChatKeys.attachSheetLiveLocation,
+  ChatIds.attachSheetGif: ChatKeys.attachSheetGif,
+  ChatIds.recentFilesBrowse: ChatKeys.recentFilesBrowse,
   ChatIds.chatComposerEmojiEntry: ChatKeys.chatComposerEmojiEntry,
   ChatIds.chatComposerField: ChatKeys.chatComposerField,
   ChatIds.chatComposerStickerEntry: ChatKeys.chatComposerStickerEntry,
@@ -637,6 +752,10 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   ChatIds.xTickDelivered: ChatKeys.xTickDelivered,
   ChatIds.xTickRead: ChatKeys.xTickRead,
   ChatIds.xTickSent: ChatKeys.xTickSent,
+  ChatIds.cancelUpload: ChatKeys.cancelUpload,
+  ChatIds.videoNoteBubble: ChatKeys.videoNoteBubble,
+  ChatIds.attachVideoNote: ChatKeys.attachVideoNote,
+  ChatIds.menuRoomSettings: ChatKeys.menuRoomSettings,
   StartupErrorIds.title: StartupErrorKeys.title,
   StartupErrorIds.details: StartupErrorKeys.details,
   StartupErrorIds.retry: StartupErrorKeys.retry,
@@ -664,6 +783,9 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentModelManual: AgentChatKeys.agentModelManual,
   AgentChatIds.agentModelUse: AgentChatKeys.agentModelUse,
   AgentChatIds.agentEffortSelect: AgentChatKeys.agentEffortSelect,
+  AgentChatIds.agentHubTask: AgentChatKeys.agentHubTask,
+  AgentChatIds.agentHubOverview: AgentChatKeys.agentHubOverview,
+  AgentChatIds.agentTyping: AgentChatKeys.agentTyping,
   AgentMcpIds.mcpCommand: AgentMcpKeys.mcpCommand,
   AgentMcpIds.mcpArgs: AgentMcpKeys.mcpArgs,
   AgentMcpIds.mcpConnect: AgentMcpKeys.mcpConnect,
@@ -690,4 +812,17 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   StoryComposerIds.storyChangeMedia: StoryComposerKeys.storyChangeMedia,
   AdaptiveShellIds.sidebarResizeHandle: AdaptiveShellKeys.sidebarResizeHandle,
   AdaptiveShellIds.sidebarCollapseButton: AdaptiveShellKeys.sidebarCollapseButton,
+  AppShellIds.root: AppShellKeys.root,
+  AppShellIds.rail: AppShellKeys.rail,
+  AppShellIds.railNewChat: AppShellKeys.railNewChat,
+  AppShellIds.railAvatar: AppShellKeys.railAvatar,
+  AppShellIds.railChats: AppShellKeys.railChats,
+  AppShellIds.railDirectory: AppShellKeys.railDirectory,
+  AppShellIds.railSettings: AppShellKeys.railSettings,
+  AppShellIds.tabBar: AppShellKeys.tabBar,
+  AppShellIds.tabChats: AppShellKeys.tabChats,
+  AppShellIds.tabDirectory: AppShellKeys.tabDirectory,
+  AppShellIds.tabSettings: AppShellKeys.tabSettings,
+  AppShellIds.chatPane: AppShellKeys.chatPane,
+  AppShellIds.chatPaneEmpty: AppShellKeys.chatPaneEmpty,
 };

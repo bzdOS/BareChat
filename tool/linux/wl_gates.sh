@@ -12,10 +12,10 @@
 #   driving did not work), GREEN otherwise; a red gate does not stop the later blocks.
 #   Input is real keys and pointer through the nested sways; nothing writes into an app's state.
 # context: Sourced by wl_scenario.sh (WL_GATES=1) after the room_state step; uses its helpers and
-#   globals (shot, ocr, wait_text, word_at, click_at, step, fail, peer, tokB, rid, run, pids, out).
+#   globals (shot (evidence only), wait_text, media_sem_act, sem_has, sem_text, composer_read, step, fail, peer, tokB, rid, run, pids, out).
+#   Every state read is the app's accessibility tree (wl_semantics.py), never a frame: no OCR, no pixels, no coordinates.
 #   Env: WL_R_N (repeats of R, default 20), WL_R_PAUSE (s between the focus click and typing in R,
-#   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6), (the hover bar is found on the frame by its yellow emoji, g_bar_find;
-#   the old WL_HOVER_DX/WL_HOVER_DY offsets are gone). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
+#   default 0; a second set runs with WL_R_PAUSE2, default 2, empty = none), WL_R_SETTLE (s after each send, default 6). Output: rows in the table, lines `GATE G1|G2: GREEN|RED|BLOCKED ...`,
 #   `REPEAT: n=N ok=K truncated=M` (plus `lost_focused` when a whole line read nothing while the
 #   field was focused at typing — judged with no retry, it is the loss the gate exists to catch;
 #   `wtype_fail` when the input call itself failed; `nofocus` when no click focused the field in
@@ -46,77 +46,87 @@ gate_row() {
   else steps_row "$table" "$1" FAIL "$3" "$2"; [ -n "$gate_red" ] || gate_red="$1"; fi
   say "$1 $2"; printf 'GATE %s: %s\n' "$1" "$2"
 }
-# purpose: Header message count of the chat in a frame text ("· N сообщ."). output: integer or nothing.
+# purpose: Read the accessibility tree text of the CURRENT side (STAND_WL_RUN, with_b swaps it) into the global
+#   tree_txt: the names and descriptions of its nodes, one per line, lower case (sem_text). Run it in the MAIN shell,
+#   never inside $(...). A tree that cannot be read FAILS the step with "accessibility tree unavailable ...".
+#   input: $1 the step to fail. output: global tree_txt.
+#   ONE walk of the tree (the text verb), bounded by WL_SEMANTICS_TIMEOUT (not extended); it used to be two (has '.',
+#   then text). Every read logs "tree_read ms=<n> nodes=<n>" so growth of the read shows in the next scenario log.
+tree_read() {
+  local pid all rc why t0 ms n
+  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"; t0="$(date +%s%3N)"
+  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} text ${pid:+--pid "$pid"} 2>&1; echo "rc=$?")"
+  rc="${all##*rc=}"; ms=$(( $(date +%s%3N) - t0 ))
+  if [ "$rc" != 0 ]; then
+    why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
+    [ "$rc" = 124 ] && why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
+    sem_why="accessibility tree unavailable (rc $rc): ${why:-no output}"
+    say "tree_read ms=$ms nodes=0 rc=$rc"
+    fail "$1" "$sem_why"
+  fi
+  tree_txt="$(printf '%s' "${all%rc=*}" | python3 -c 'import sys; sys.stdout.write(sys.stdin.read().lower())')"
+  n="$(printf '%s' "${all%rc=*}" | grep -c .)"
+  say "tree_read ms=$ms nodes=$n"
+}
+# purpose: Header message count of the chat in a tree text ("· N сообщ." / "· N msgs", chatViewMsgsCount,
+#   chat_view.dart:2636, intl_ru.arb:897, intl_en.arb:1219). output: integer or nothing.
+# purpose: Read a side's tree until message $3 shows the wanted chip state ($2 chip|none): the other side's reaction
+#   (or its removal) arrives by sync, so ONE read right after the press misjudges (run of 05.12: B read none a moment
+#   after A's reaction, g2_both_sides RED on a race). Bounded: WL_CHIP_TRIES reads (default 15), WL_CHIP_POLL s apart
+#   (default 2). The last tree is kept; the verdict is the caller's. input: $1 side (a|b), $2 wanted, $3 message
+#   token, $4 step name. output: global chip_tree. rc 0 reached, 1 not reached in the bound.
+chip_wait() {
+  local k=0
+  while :; do
+    if [ "$1" = b ]; then with_b tree_read "$4"; else tree_read "$4"; fi
+    chip_tree="$tree_txt"
+    [ "$(g_chip_state "$chip_tree" "$3")" = "$2" ] && return 0
+    k=$((k + 1)); [ "$k" -ge "${WL_CHIP_TRIES:-15}" ] && return 1
+    sleep "${WL_CHIP_POLL:-2}"
+  done
+}
 header_count() { printf '%s' "$1" | grep -Eo '[0-9]+ ?(сообщ|msg)' | head -1 | grep -Eo '[0-9]+'; }
-# purpose: OCR of the composer strip only (the last 60 px). input: $1 png. output: lower-case text.
-composer_text() {
-  local w h; read -r w h <<<"$(frame_size "$1")"
-  magick "$1" -crop "$(( w * 60 / 100 ))x60+$(( w * 22 / 100 ))+$((h - 60))" +repage -colorspace Gray -resize 300% "$out/.cmp.png" &&
-    tesseract "$out/.cmp.png" - -l rus+eng --psm 7 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
-}
-# purpose: Whether the composer field of a frame holds focus. input: $1 png. The field's own grey
-#   says it: #E2E2E2 idle, #D9D9D9 focused (the same two shades the composer read masks, each at
-#   fuzz 1%, so the shades stay apart). The lowest grey run of the lower 70% is the field (the same
-#   row scan as the composer read in wl_scenario.sh); the run's own shade then decides — pixels of
-#   the #D9D9D9 shade dominate the run's rows only when the field is focused. A pixel scan, not an
-#   OCR: nothing here must sit seconds between the click and the burst. output: rc 0 focused,
-#   rc 1 idle or no field grey found (a covered or unfocused field is a miss for the caller),
-#   rc 2 focused grey but no caret in this frame (hover, or the caret is in its blink-off half).
-#   The grey is not enough (hover paints it too): the caret must also be seen (caret_pixels).
+# purpose: Whether the composer text field of the current side holds keyboard focus, from the AT-SPI state FOCUSED of
+#   the node composer_needle names (wl_semantics.py focused; l10n chatInputMessageHint, chat_input.dart). Nothing is
+#   drawn or measured. output: rc 0 focused, 1 the node is there and not focused, 3 no such node in a readable tree,
+#   2 the tree cannot be read. The reason of rc 2 and 3 is in the global composer_why.
 composer_focused() {
-  local h y0 y1
-  h="$(identify -format '%h' "$1")"
-  read -r y0 y1 <<<"$(magick "$1" -alpha off -fuzz 1% -fill white -opaque '#E2E2E2' -opaque '#D9D9D9' -fill black +opaque white -colorspace Gray -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' -v lo="$((h * 70 / 100))" 'NR>1 && $2 >= lo { v = substr($0, index($0, "gray(") + 5) + 0
-      if (v > 12) { if (s == "") s = $2; e = $2; next }
-      if (s != "" && e - s >= 19) { rs = s; re = e } s = "" }
-      END { if (s != "" && e - s >= 19) { rs = s; re = e } if (rs != "") print rs, re }')"
-  [ -n "$y1" ] || return 1
-  [ "$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage -alpha off -fuzz 1% -fill white -opaque '#D9D9D9' -fill black +opaque white -colorspace Gray -scale '1x1!' -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0 } END { print (v > 12 ? "yes" : "no") }')" = yes ] || return 1
-  # the grey alone is not focus: on Linux the same #D9D9D9 shows on mouse hover. Focus needs the
-  # text caret, a thin vertical Material-primary bar inside the field (left 60%, inside y0..y1).
-  [ "$(caret_pixels "$1" "$y0" "$y1")" -ge 8 ] || return 2
+  local pid all rc; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"; composer_why=""
+  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} focused --regex ${pid:+--pid "$pid"} --role text "$(composer_needle)" 2>&1; echo "rc=$?")"
+  rc="${all##*rc=}"
+  case "$rc" in
+    0) return 0 ;;
+    1) return 1 ;;
+    4) composer_why="accessibility tree has no composer text field: $(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"; return 3 ;;
+    124) composer_why="accessibility tree unavailable (rc 124): the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"; return 2 ;;
+    *) composer_why="accessibility tree unavailable (rc $rc): $(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"; return 2 ;;
+  esac
 }
-# purpose: Count the caret-blue pixels (blue clearly above red, red low) in the left part of the
-#   composer band y0..y1 of a frame. input: $1 png, $2 y0, $3 y1. output: integer. Pixel read only.
-caret_pixels() {
-  local w; w="$(identify -format '%w' "$1")"
-  magick "$1" -alpha off -crop "$(( w * 60 / 100 ))x$(( $3 - $2 + 1 ))+$(( w * 5 / 100 ))+$2" +repage -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[(),: ]+' 'NR>1 && $5 - $3 >= 90 && $3 < 90 && $5 >= 140 { n++ } END { print n + 0 }'
+# purpose: The character count the app shows above the composer: "12 символов" / "12 chars" (chatViewCharsCount,
+#   chat_view.dart:8537, intl_ru.arb:633, intl_en.arb:779). input: $1 tree text. output: the number, or nothing.
+typed_count() { printf '%s' "$1" | grep -Eo '[0-9]+ (символов|chars)\b' | head -1 | grep -Eo '^[0-9]+'; }
+# purpose: Which room a tree text of side B shows: the room view is the composer node (composer_needle) WITHOUT the
+#   room search field (list_needle), and the run's room name is in the text (the title node of the chat header).
+#   input: $1 tree text. output: globals hr_txt (the tree text when it is the room view, else empty, for
+#   g_room_line_class) and hr (words for a note: the room name when it matched, or what was seen instead).
+r_room_of() {
+  hr_txt=""; hr=""
+  if printf '%s\n' "$1" | grep -Eq "$(list_needle)"; then hr="the chat list"
+  elif ! printf '%s\n' "$1" | grep -Eq "$(composer_needle)"; then hr="no open chat"
+  else hr_txt="$1"; g_room_listed "$1" "$room" && hr="$room" || hr="another room"; fi
 }
-# purpose: The character count the app shows above the composer ("12 символов"). input: $1 png.
-# output: the number, or nothing when the line is not readable. The line sits 63..88 px above the
-# bottom edge in every kept run (23-26.11, both focus-ring layouts: glyphs at y 972..988 of 1051),
-# so the old 24 px band at h-115 (936..960) read nothing in every run: the focus probe counted
-# lost-focus and the count fell back to composer OCR. A 40 px band at h-92 covers 959..999.
-typed_count() {
-  local w h; read -r w h <<<"$(frame_size "$1")"
-  magick "$1" -crop "$(( w * 60 / 100 ))x40+0+$((h - 92))" +repage -colorspace Gray -resize 400% "$out/.cnt.png" &&
-    tesseract "$out/.cnt.png" - -l rus+eng --psm 6 2>/dev/null | grep -Eo '[0-9]+ ?(симв|char)' | head -1 | grep -Eo '[0-9]+'
-}
-# purpose: Lower-case OCR text of the chat header strip (the room title line, "scn-041421"), the same
-#   line the repeat room check is judged on. The title sits after the avatar, before the search icon:
-#   in every frame of the run of 30.11 (r-p0-01..20, 632x1022) the band 320x44+76+30 reads the name
-#   exactly, hence the proportional crop w/2 x h*44/1000 at (w*12/100, h*30/1000). input: $1 png.
-#   output: one line, or nothing when the band reads nothing.
-header_room_text() {
-  local t w h; read -r w h <<<"$(frame_size "$1")"; t="$(mktemp -d)"
-  magick "$1" -crop "$(( w / 2 ))x$(( h * 44 / 1000 ))+$(( w * 12 / 100 ))+$(( h * 30 / 1000 ))" +repage -colorspace Gray -resize 300% "$t/a.png" &&
-    tesseract "$t/a.png" - -l rus+eng --psm 7 2>/dev/null | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
-  rm -rf "$t"
-}
-# purpose: What the current frame of the current side shows. output: global login_st = form, ready (chat list or a
-# chat screen), syncing (signed in, header «Чаты (N)» and the first-sync spinner, no list yet) or other. A fresh frame is taken on every call.
+# purpose: What the current side's accessibility tree shows. output: global login_st = form, ready (chat list or a
+# chat screen), syncing (signed in, header «Чаты (N)» and the first-sync spinner, no list yet) or other. A frame is
+# taken on every call as evidence only; a tree that cannot be read fails the step ($2) with the reason.
 login_state() {
-  local txt; shot "$1" "$2"; txt="$(ocr "$last_frame")"
-  if has_all "$txt" 'вход в barechat|имя пользователя'; then login_st=form
-  elif has_all "$txt" "$(list_needle)|сообщение"; then login_st=ready
-  elif chats_syncing "$txt"; then login_st=syncing
+  shot "$1" "$2"; tree_read "$2"
+  if has_all "$tree_txt" 'вход в barechat|имя пользователя'; then login_st=form
+  elif has_all "$tree_txt" "$(list_needle)|сообщение"; then login_st=ready
+  elif chats_syncing "$tree_txt"; then login_st=syncing
   else login_st=other; fi
 }
 # purpose: Sign in through the form on the current side. input: $1 user, $2 step name.
-# Nothing is typed unless a fresh frame shows the login form: a blind retry after a successful
+# Nothing is typed unless a fresh tree read shows the login form: a blind retry after a successful
 # sign-in would type into the chat composer and send it.
 # purpose: The sign-in succeeded and the first sync is still running: keep waiting for the chat list, bounded
 #   by WL_SYNC_EXTRA polls of 3 s (default 30 = 90 s). input: $1 step name. rc 0 ready, 1 still not ready.
@@ -154,71 +164,68 @@ ui_login() {
   return 1
 }
 # purpose: Type one line into the open chat's composer on the current side and send it.
-# input: $1 text, $2 step. The line is read back from a frame before Return (a key may be lost).
+# input: $1 text, $2 step. The line is read back from the composer's accessibility text field before Return (a key
+#   may be lost); a tree that cannot be read fails the step with the reason (composer_read).
 type_send() {
-  local ok=0 w h i want; want="$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
-  read -r w h <<<"$(frame_size "$last_frame")"
-  click_at "$(( w / 2 ))" "$(( h - 35 ))" || fail "$2" "click on the composer"
+  local ok=0 i want; want="$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
+  composer_focus || fail "$2" "click on the composer: $sem_why"
   sleep 0.5
   for i in 1 2 3; do
     wl_input key ctrl+a; printf '%s' "$1" | wl_input type; sleep 1
     shot "typed-$2" "$2"
-    case "$(composer_text "$last_frame")$(ocr "$last_frame")" in *"$want"*) ok=1; break ;; esac
+    composer_read "$2"
+    composer_has "$composer_txt" "$want" && { ok=1; break; }
   done
   [ "$ok" = 1 ] || fail "$2" "typed text visible in the composer before Return"
   wl_input key Return; sleep 2
 }
-# purpose: Move A's pointer onto a message word and click the first emoji of the hover bar.
-# input: $1 word, $2 frame to find it in, $3 name of the hover frame. output: none; sets last_frame.
+# purpose: The semantics name of a quick-reaction emoji button: the row of the message menu (message_bubble.dart:4962-4970)
+#   and the desktop hover bar (HoverReactionBar, chat_view.dart:9487-9490) both use Semantics(button: true, label:
+#   l10n.chatViewReactWithLabel(e)): "React with 👍" / «Реагировать: 👍» (intl_en.arb:1327, intl_ru.arb:956). An ERE,
+#   anchored at the start of the name, no `$`, no role.
+react_needle() { printf '%s' '^(react with|реагировать:)'; }
+# purpose: React to a message through its own semantics actions, no pointer: the bubble's LongPress action opens the
+#   message menu (message_bubble.dart ~810-835, Semantics(onLongPress: _showMenu) when onMessageTap is null), the menu
+#   carries the quick-reaction row, and the first emoji is pressed by its label (react_needle).
+# input: $1 word of the message (a regex on its node's name), $2 name of the evidence frames. output: none.
+#   rc 0 the first emoji was pressed, 1 no node of the message has a LongPress action (the reason is in sem_why),
+#   2 the long-press ran but no reaction entry showed in the tree after 4 tries. A tree that cannot be read fails the
+#   step g2_react with the reason. Frames are evidence for a human and are read by nothing.
 hover_react() {
-  local xy x y t sock bar=0 bxy bx by ox oy
-  read -r ox oy <<<"$(wl_frame_origin)"
-  xy="$(word_at "$2" "$1")" || return 1
-  read -r x y <<<"$xy"
-  sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
-  # the bar shows only after the app saw the pointer move over the row; it is judged on the frame itself
-  # (g_bar_find, band from 90 px above the message word to its line) and its first emoji is clicked where
-  # it was found (a bottom-anchored message has its bar 25 px above the word, not 69). Each failed try
-  # closes whatever bar or tooltip is open before the next one.
+  local t src arc bar=0
   for t in 1 2 3 4; do
-    swaymsg -s "$sock" seat seat0 cursor set "$((x + ox + t * 4))" "$((y + oy + t))" >/dev/null; sleep 0.7
-    swaymsg -s "$sock" seat seat0 cursor set "$((x + ox + t * 4 + 2))" "$((y + oy + t + 1))" >/dev/null; sleep 1.2
-    shot "$3" react
-    bxy="$(g_bar_find "$last_frame" "$((y > 90 ? y - 90 : 0))" "$((y + 5))")" && { bar=1; break; }
+    SEM_ACTION=LongPress media_sem_act "message long-press" "$1"; arc=$?
+    [ "$arc" = 2 ] && fail g2_react "accessibility tree unavailable: message long-press: $sem_why"
+    [ "$arc" = 0 ] || return 1
+    sleep 1.5
+    shot "$2" react
+    sem_has "$(react_needle)"; src=$?
+    [ "$src" = 2 ] && fail g2_react "reaction menu: $sem_why"
+    [ "$src" = 0 ] && { bar=1; break; }
     close_bar
   done
-  say "hover bar seen=$bar after $t tries"
+  say "reaction menu seen=$bar after $t tries"
   [ "$bar" = 1 ] || { close_bar; return 2; }
-  read -r bx by <<<"$bxy"
-  click_at "$bx" "$by"
+  media_sem_act "first quick reaction" "$(react_needle)"; arc=$?
+  [ "$arc" = 0 ] || fail g2_react "first emoji of the reaction menu: $sem_why"
   sleep 3
-  shot "$3-after" react
-  case "$(ocr "$last_frame")" in *"скопировать id пользователя"*) say "sender sheet opened by the click, closed"; wl_input key Escape; sleep 1 ;; esac
+  shot "$2-after" react
   close_bar
 }
-# purpose: Park the pointer, and if a hover bar is still open on a fresh frame press Escape and park again
-#   (three tries), so that no bar or tooltip covers the next bubble (14b: the bar of a failed hover stayed
-#   open and hid the next message).
+# purpose: If the reaction menu is still open in the tree press Escape (three tries), so that no menu covers the next
+#   bubble. A tree that cannot be read fails the step close_bar with the reason.
 close_bar() {
-  local i
+  local i src
   for i in 1 2 3; do
-    park_pointer
     shot pp-check close_bar
-    g_bar_find "$last_frame" >/dev/null || return 0
-    say "hover bar still open after parking (try $i), Escape"
+    sem_has "$(react_needle)"; src=$?
+    [ "$src" = 2 ] && fail close_bar "$sem_why"
+    [ "$src" = 0 ] || return 0
+    say "reaction menu still open (try $i), Escape"
     wl_input key Escape; sleep 1
   done
-  say "hover bar could not be closed"
+  say "reaction menu could not be closed"
 }
-# purpose: Park the pointer on empty background so that no hover bar or tooltip is in a frame.
-park_pointer() {
-  local sock w h ox oy; sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
-  read -r w h <<<"$(frame_size "$last_frame")"; read -r ox oy <<<"$(wl_frame_origin)"
-  swaymsg -s "$sock" seat seat0 cursor set "$((ox + w / 2))" "$((oy + h * 25 / 100))" >/dev/null; sleep 1
-}
-# purpose: Count of differing pixels between the same region of two frames (0 = identical).
-# input: $1 png, $2 png, $3 region WxH+X+Y. output: integer.
-reg_diff() { magick compare -metric AE -fuzz 12% "$1[$3]" "$2[$3]" null: 2>&1 | grep -Eo '^[0-9]+' | head -1; }
 
 # ================= side B: second app instance =================
 with_b wl_nested_start >>"$log" 2>&1 || fail b_start "nested sway of side B started"
@@ -230,11 +237,10 @@ with_b wl_wait_first_frame "$out/app-b.log" 90 2>>"$log" || fail b_start "first 
 with_b wait_text b-01-start b_start 'вход в barechat|имя пользователя' 30 || fail b_start "login form on side B"
 with_b ui_login "$ub" b-02-login || fail b_login "side B's app signed in"
 with_b wait_text b-03-list b_list "$(g_room_re "$room")" 40 || fail b_list "room $room listed on side B"
-xy="$(word_at "$last_frame" "$rkey")" || fail b_list "room row of $room found on B's frame"
-# shellcheck disable=SC2086
-set -- $xy
 for i in 1 2 3; do
-  with_b click_at "$1" "$2"
+  # B's row is tapped through B's accessibility tree (its own app.pid) and nothing else: a miss fails the step
+  # with the reason (chat_list_item.dart:211-215, the row's name is the room's name)
+  with_b media_sem_act "b room row" "$room" || fail b_list "room row of $room on side B: $sem_why"
   with_b wait_text b-04-chat b_open "$chat_re" 12 && break
 done
 printf '%s' "$text" | grep -Eq -- "$chat_re" || fail b_open "chat screen of the room on side B"
@@ -245,53 +251,56 @@ mb="hello-from-b-$run"
 with_b type_send "$mb" b_to_a
 wait_text 07-b-to-a b_to_a "$chat_re && $mb" 60 || fail b_to_a "B's encrypted message shown decrypted in A's chat (A is in the open room)"
 step b_to_a "B typed $mb in its own window; A's chat shows it decrypted"
-b_frame_before="$out/b-05-before-react.png"
-park_pointer; shot 07b-before-react-a b_to_a; a_before="$out/07b-before-react-a.png"
-with_b park_pointer; with_b shot b-05-before-react b_to_a
-msgs_before="$(header_count "$(ocr "$a_before")")"
+shot 07b-before-react-a b_to_a; a_before="$out/07b-before-react-a.png"
+with_b shot b-05-before-react b_to_a; b_frame_before="$out/b-05-before-react.png"
+tree_read b_to_a; ta_before="$tree_txt"; with_b tree_read b_to_a; tb_before="$tree_txt"
+msgs_before="$(header_count "$ta_before")"
 raw_before="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"; say "raw before: $raw_before"
 
 # ================= G2: reaction by A =================
-hover_rc=0; hover_react "$mb" "$a_before" 08-hover-a || hover_rc=$?
+hover_rc=0; hover_react "$mb" 08-hover-a || hover_rc=$?
 if [ "$hover_rc" = 0 ]; then
-  park_pointer; shot 09-react-a g2_react
-  a_react="$out/09-react-a.png"; text="$(ocr "$a_react")"
-  say "pointer put on B's message, first emoji of the hover bar clicked (frames 08, 08-after, 09); whether it took is judged by the wire"
+  shot 09-react-a g2_react
+  a_react="$out/09-react-a.png"; tree_read g2_react; ta_react="$tree_txt"
+  say "long-press on B's message, first quick reaction pressed through the accessibility tree (frames 08, 08-after, 09); whether it took is judged by the wire"
   raw_after="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"; say "raw after: $raw_after"
   gate_row g2_wire "$(g_wire_verdict "$raw_before" "$raw_after")" "$a_react"
-  gate_row g2_count "$(g_count_verdict "$msgs_before" "$(header_count "$text")")" "$a_react"
-  with_b park_pointer; with_b shot b-06-react-b g2_both
-  # the chip is judged on each frame itself: the bubble grows upward when a chip appears, so the message
-  # text is located again on every frame (a band taken from the before frame hit the footer, changed px 0)
-  cba="$(g_chip_state "$a_before" "$mb")"; caa="$(g_chip_state "$a_react" "$mb")"
-  cbb="$(g_chip_state "$b_frame_before" "$mb")"; cab="$(g_chip_state "$out/b-06-react-b.png" "$mb")"
+  gate_row g2_count "$(g_count_verdict "$msgs_before" "$(header_count "$ta_react")")" "$a_react"
+  with_b shot b-06-react-b g2_both
+  chip_wait a chip "$mb" g2_react || true; ta_react="$chip_tree"
+  chip_wait b chip "$mb" g2_both || say "B shows no chip for $mb after ${WL_CHIP_TRIES:-15} reads"; tb_react="$chip_tree"
+  # the chip is judged on each side's tree: a node of the reacted message that names the reactions
+  cba="$(g_chip_state "$ta_before" "$mb")"; caa="$(g_chip_state "$ta_react" "$mb")"
+  cbb="$(g_chip_state "$tb_before" "$mb")"; cab="$(g_chip_state "$tb_react" "$mb")"
   say "chip state A before=$cba after=$caa, B before=$cbb after=$cab"
   v="$(g_both_verdict "$cba" "$caa" "$cbb" "$cab")"
   gate_row g2_both_sides "$v" "$out/b-06-react-b.png"
   # revoke: the same emoji again removes it
-  hover_react "$mb" "$a_react" 10-hover-revoke-a || true
+  hover_react "$mb" 10-hover-revoke-a || true
   sleep 3
   a_pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
-  park_pointer; shot 11-revoke-a g2_revoke; with_b shot b-07-revoke-b g2_revoke
+  shot 11-revoke-a g2_revoke; with_b shot b-07-revoke-b g2_revoke
   raw_rev="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"; say "raw revoke: $raw_rev"
   if [ -z "$a_pid" ] || ! kill -0 "$a_pid" 2>/dev/null; then
     a_dead=1
     gate_row g2_revoke "RED: A's app process is gone after the reaction was toggled off (crash; see the last frames, nothing of it was asked to stop); $raw_rev" "$out/11-revoke-a.png"
   else
-    c2a="$(g_chip_state "$out/11-revoke-a.png" "$mb")"; c2b="$(g_chip_state "$out/b-07-revoke-b.png" "$mb")"
+    chip_wait a none "$mb" g2_revoke || true; ta_rev="$chip_tree"; chip_wait b none "$mb" g2_revoke || true; tb_rev="$chip_tree"
+    c2a="$(g_chip_state "$ta_rev" "$mb")"; c2b="$(g_chip_state "$tb_rev" "$mb")"
     rd0="$(printf '%s' "$raw_after" | sed -n 's/.*redactions_from_sender=\([0-9]*\).*/\1/p')"
     rd1="$(printf '%s' "$raw_rev" | sed -n 's/.*redactions_from_sender=\([0-9]*\).*/\1/p')"
     dl=0
-    case "$(g_ocr_text "$out/11-revoke-a.png") $(g_ocr_text "$out/b-07-revoke-b.png")" in *"сообщение удалено"*|*"message deleted"*) dl=1 ;; esac
-    cn2="$(header_count "$(g_ocr_text "$out/11-revoke-a.png")")"; cn1="$(header_count "$(g_ocr_text "$a_react")")"
+    [ "$(g_deleted_marks "$ta_rev")" -gt "$(g_deleted_marks "$ta_react")" ] && dl=1
+    [ "$(g_deleted_marks "$tb_rev")" -gt "$(g_deleted_marks "$tb_react")" ] && dl=1
+    cn2="$(header_count "$ta_rev")"; cn1="$(header_count "$ta_react")"
     say "revoke: chip A=$c2a B=$c2b deleted-bubble=$dl count $cn1 to $cn2 redactions $rd0 to $rd1"
     v="$(g_revoke_verdict "$c2a" "$c2b" "$dl" "$cn1" "$cn2" "$([ "${rd1:-0}" -gt "${rd0:-0}" ] && echo 1 || echo 0)")"
     gate_row g2_revoke "$v" "$out/11-revoke-a.png"
   fi
 elif [ "$hover_rc" = 2 ]; then
-  gate_row g2_wire "BLOCKED: the message word was found but no hover bar showed after 4 tries, nothing clicked" "$out/08-hover-a.png"
+  gate_row g2_wire "BLOCKED: the long-press on B's message ran but no reaction entry showed in the accessibility tree after 4 tries, nothing pressed" "$out/08-hover-a.png"
 else
-  gate_row g2_wire "BLOCKED: B's message word not found in A's frame, nothing clicked" "$a_before"
+  gate_row g2_wire "BLOCKED: no node of B's message with a LongPress action in A's accessibility tree, nothing pressed: $sem_why" "$a_before"
 fi
 
 # ================= G3: delete a message =================
@@ -299,31 +308,29 @@ fi
 # bar / context menu delete action of B's own bubble could not be confirmed to be reachable by pointer here and
 # the live scenario is not run by the author of this block; the row says "path api".
 md="del-$run"; del_path=api
-close_bar   # an open hover bar of an earlier step would cover the next bubble
+close_bar   # an open reaction menu of an earlier step would cover the next bubble
 with_b type_send "$md" g3_delete_keep
 if wait_text 14b-del-before-a g3_delete_keep "$chat_re && $md" 60; then
-  park_pointer; shot 14b-del-before-a g3_delete_keep; dba="$out/14b-del-before-a.png"
-  with_b park_pointer; with_b shot b-08-del-before-b g3_delete_erase
-  ta_b="$(g_ocr_marks_text "$dba")"; tb_b="$(g_ocr_marks_text "$out/b-08-del-before-b.png")"
-  cdb="$(header_count "$(g_ocr_text "$dba")")"
-  redb="$(g_red_count "$dba")"
+  shot 14b-del-before-a g3_delete_keep; dba="$out/14b-del-before-a.png"
+  with_b shot b-08-del-before-b g3_delete_erase
+  tree_read g3_delete_keep; ta_b="$tree_txt"; with_b tree_read g3_delete_erase; tb_b="$tree_txt"
+  redb="$(g_deleted_cross_count "$ta_b")"
   rd="$(peer redact "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "redact: $rd"
   case "$rd" in redacted*) ;; *)
     gate_row g3_delete_keep "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba"
     gate_row g3_delete_erase "BLOCKED: the redaction was not accepted by the server ($rd)" "$dba" ;; esac
   if [ "${rd%% *}" = redacted ]; then
     # B's own deletion erases its copy whatever the setting; the wait below is for the stub, which must NOT come, which gets the same redaction
-    with_b wait_text b-08-del-b g3_delete_erase 'сообщение удалено|message deleted' 30 || true
+    with_b wait_text b-08-del-b g3_delete_erase 'сообщение удалено|message removed|message deleted' 30 || true
     sleep 6
-    park_pointer; shot 15-del-a g3_delete_keep
-    with_b park_pointer; with_b shot b-08-del-b g3_delete_erase
-    ta_a="$(g_ocr_marks_text "$out/15-del-a.png")"; tb_a="$(g_marks_text_best "$out/b-08-del-b.png")"
-    cda="$(header_count "$(g_ocr_text "$out/15-del-a.png")")"
-    reda="$(g_red_count "$out/15-del-a.png")"
-    say "delete: red pixels on A $redb to $reda, marks B $(g_deleted_marks "$tb_b") to $(g_deleted_marks "$tb_a"), count B $(header_count "$(g_ocr_text "$out/b-08-del-before-b.png")") to $(header_count "$(g_ocr_text "$out/b-08-del-b.png")")"
+    shot 15-del-a g3_delete_keep
+    with_b shot b-08-del-b g3_delete_erase
+    tree_read g3_delete_keep; ta_a="$tree_txt"; with_b tree_read g3_delete_erase; tb_a="$tree_txt"
+    reda="$(g_deleted_cross_count "$ta_a")"
+    say "delete: deleted-by-sender crosses on A $redb to $reda, marks B $(g_deleted_marks "$tb_b") to $(g_deleted_marks "$tb_a"), count B $(header_count "$tb_b") to $(header_count "$tb_a")"
     # keep: A, Allow erase off (default). erase: B, default settings, own deletion (owner's rule: always erased)
     gate_row g3_delete_keep "$(g_delete_keep_verdict "$ta_b" "$tb_b" "$ta_a" "$tb_a" "$md" "$redb" "$reda" "$del_path")" "$out/15-del-a.png"
-    gate_row g3_delete_erase "$(g_delete_erase_verdict "$tb_b" "$tb_a" "$md" "$(header_count "$(g_ocr_text "$out/b-08-del-before-b.png")")" "$(header_count "$(g_ocr_text "$out/b-08-del-b.png")")" "$del_path")" "$out/b-08-del-b.png"
+    gate_row g3_delete_erase "$(g_delete_erase_verdict "$tb_b" "$tb_a" "$md" "$(header_count "$tb_b")" "$(header_count "$tb_a")" "$del_path")" "$out/b-08-del-b.png"
   fi
 else
   gate_row g3_delete_keep "BLOCKED: B's message $md never appeared in A's chat (path $del_path, nothing deleted)" "$out/14b-del-before-a.png"
@@ -347,37 +354,33 @@ wl_set_a_erase() {
 #   wait for the chat. Unread rooms of older runs sit above this (read) room, so the visible list is not enough.
 #   input: $1 frame prefix, $2 step. Bounded: 3 tries, each with its own waits.
 wl_open_room_by_search() {
-  local pre="$1" stp="$2" try xy3 j
+  local pre="$1" stp="$2" try j
   for try in 1 2 3; do
     wait_text "$pre" "$stp" "$(list_needle)" 60 || continue
-    xy3="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || continue
-    # shellcheck disable=SC2086
-    set -- $xy3
-    click_at "$1" "$2"; sleep 1
+    media_sem_act "search field" "$(search_needle)" || continue   # the miss reason is logged and in sem_why
+    sleep 1
     wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
     shot "$pre-s$try" "$stp"
-    # the digits also stand in the search field and the "1 комната соответствует" line: take the lowest match, the row
-    xy3="$(WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || continue
-    # shellcheck disable=SC2086
-    set -- $xy3
+    # the tree names the row by the room's name (the field's text is not part of its name)
     for j in 1 2 3; do
-      click_at "$1" "$2"
+      media_sem_act "room row" "$room" || continue 2
       wait_text "$pre-chat" "$stp" "$chat_re" 12 && break
     done
     printf '%s' "$text" | grep -Eq -- "$chat_re" && return 0
   done
+  say "open room by search failed${sem_why:+: $sem_why}"
   return 1
 }
 if wl_set_a_erase; then
   me="delr-$run"
   with_b type_send "$me" g3_delete_erase_receiver
   if wait_text 14e-delr-before-a g3_delete_erase_receiver "$chat_re && $me" 60; then
-    park_pointer; shot 14e-delr-before-a g3_delete_erase_receiver; ea0="$(g_ocr_marks_text "$last_frame")"
-    ec0="$(header_count "$(g_ocr_text "$last_frame")")"
+    shot 14e-delr-before-a g3_delete_erase_receiver; tree_read g3_delete_erase_receiver; ea0="$tree_txt"
+    ec0="$(header_count "$ea0")"
     rd="$(peer redact "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "redact (receiver pass): $rd"
     if [ "${rd%% *}" = redacted ]; then
-      sleep 8; park_pointer; shot 14f-delr-after-a g3_delete_erase_receiver
-      ea1="$(g_marks_text_best "$last_frame")"; ec1="$(header_count "$(g_ocr_text "$last_frame")")"
+      sleep 8; shot 14f-delr-after-a g3_delete_erase_receiver
+      tree_read g3_delete_erase_receiver; ea1="$tree_txt"; ec1="$(header_count "$ea1")"
       gate_row g3_delete_erase_receiver "$(g_delete_erase_receiver_verdict "$ea0" "$ea1" "$me" "$ec0" "$ec1" "$del_path")" "$last_frame"
     else
       gate_row g3_delete_erase_receiver "BLOCKED: the redaction was not accepted by the server ($rd)" "$last_frame"
@@ -405,7 +408,9 @@ else
   close_bar
   # a failed receiver pass may have left A on the chat list: reopen the room first, never fail g1_last for it
   shot 12-pre-a g1_last
-  case "$(ocr "$last_frame")" in *"$(list_needle)"*) wl_open_room_by_search 12-reopen-a g1_last || true ;; esac
+  sem_has "$(list_needle)"; src=$?
+  [ "$src" = 2 ] && fail g1_last "$sem_why"
+  [ "$src" = 0 ] && { wl_open_room_by_search 12-reopen-a g1_last || true; }
   with_b type_send "$ml" g1_last
   wait_text 12-last-a g1_last "$chat_re && $ml" 60 || fail g1_last "B's last message shown in A's chat before the restart"
   step g1_last "B's last message $ml shown in A's chat before the restart"
@@ -424,7 +429,7 @@ g1_restart() {
   wait_text "$2-list-first" restart_a "$(list_needle)" 60 || fail restart_a "chat list shown after restart ($3)"
   printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользователя' && fail restart_a "sign-in form shown after restart ($3)"
   lt1="$text"
-  sleep 5; shot "$2-list-settled" restart_a; lt2="$(ocr "$last_frame")"
+  sleep 5; shot "$2-list-settled" restart_a; tree_read restart_a; lt2="$tree_txt"
   g_room_listed "$lt2" "$room" || { gate_row "$1" "BLOCKED: room $room not in the list after restart ($3)" "$last_frame"; return; }
   v="$(g_preview_verdict "$lt1" "$ml")"
   case "$v" in RED*) v="$v (first list frame, $3 restart)" ;; *) v="$(g_preview_verdict "$lt2" "$ml") ($3 restart)" ;; esac
@@ -438,24 +443,19 @@ g1_restart g1_preview_kill 14 kill
 #   or another room): Shift+H is the app's own "to the room list" key on the chat screen, the
 #   search field then narrows the list to the run's room (stale rooms of older runs sit around —
 #   the same reason wl_open_room_by_search searches on A), the lowest rkey match is the row.
-#   input: none (reads $room, $rkey, $chat_re). output: rc 0 when the run room's chat is back on
-#   B's frame (last_frame), rc 1 after 3 tries; the caller's next line re-checks the header anyway.
+#   input: none (reads $room, $rkey, $chat_re). output: rc 0 when the run room's chat is open on
+#   B again (its tree has the composer), rc 1 after 3 tries; the caller's next line re-checks the room anyway.
 r_reopen_room() {
-  local try xy3 j
+  local try j
   for try in 1 2 3; do
     with_b wl_input key shift+h
     sleep 2
     with_b wait_text "r-reopen-$try" r_reopen "$(list_needle)" 30 || continue
-    xy3="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || continue
-    # shellcheck disable=SC2086
-    set -- $xy3
-    with_b click_at "$1" "$2"; sleep 1
+    with_b media_sem_act "search field" "$(search_needle)" || continue   # the miss reason is logged and in sem_why
+    sleep 1
     with_b wl_input key ctrl+a; printf '%s' "$room" | with_b wl_input type; sleep 2
-    xy3="$(WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || continue
-    # shellcheck disable=SC2086
-    set -- $xy3
     for j in 1 2 3; do
-      with_b click_at "$1" "$2"
+      with_b media_sem_act "room row" "$room" || continue 2
       with_b wait_text "r-reopen-$try-chat" r_reopen_chat "$chat_re" 12 && return 0
     done
   done
@@ -463,118 +463,96 @@ r_reopen_room() {
 }
 
 # ================= R: repeated typing in B's window =================
-# Each repeat: click on the composer, the field's own grey decides what the click did — a pixel
-# scan, not an OCR, so nothing slow sits between the click and the burst — then ctrl+a, the full
-# line back-to-back, the app's own character count above the composer from one frame (12 = whole
-# line) and Return. The snackbar that follows a send covers the composer for a few seconds and
-# swallows the next click, so the loop waits it out first.
-#   A field that reads unfocused after the click is a click that went somewhere else: up to two
-# more clicks, each judged the same way, and the line types only once the field reads focused
-# (refocus=K in the REPEAT line, the frame of every try kept as evidence) — the miss was the
-# stand's delivery, not the app. A field that never reads focused is not typed into at all: a
-# burst typed while unfocused lands in whatever holds focus, which is the wrongroom lie, not
-# evidence (nofocus=K, the line is not judged, the set stays red). The typed one-character focus
-# probe stays gone: verifying it needed tesseract between the probe and the line, and that
-# shot->tesseract window is exactly where a whole line was lost under load — the probe's 'x'
-# stayed in the field while the line typed seconds later went nowhere. The shade read is
-# milliseconds (composer_focused), and it reads the state the burst types into.
+# Each repeat: focus the composer through the accessibility tree (media_sem_act), read its FOCUSED state from the same
+# tree (composer_focused, AT-SPI state FOCUSED of the composer node: no pixels, no caret), then ctrl+a, the full
+# line back-to-back, the app's own character count above the composer and the composer's text from the tree (12 =
+# whole line) and Return. The snackbar that follows a send covers the composer for a few seconds, so the loop waits
+# it out first.
+#   A field that reads unfocused after the focus action is judged the same way twice more, and the line types
+# only once the field reads focused (refocus=K in the REPEAT line, the frame of every try kept as evidence for a
+# human). A field that never reads focused is not typed into at all: a burst typed while unfocused lands in whatever
+# holds focus, which is the wrongroom lie, not evidence (nofocus=K, the line is not judged, the set stays red). A
+# tree that cannot be read fails the step with "accessibility tree unavailable ...", it is never a nofocus line.
 #   A field that reads focused, takes the whole burst at wtype rc=0 and still shows nothing is
 # the loss the gate exists to catch — a family's typed text vanishing — so it is lost_focused
-# and judged with no retry: the product answers for it, the instrument does not hide it (the run
-# of 30.11 lost 5 of 20 this way, every one of them on a focused field, r-p0-04 among them).
-# The line is judged by the client's own composer state, not by the frame: the app log
-# (app-b.log, input trace) carries "TextInputClient.updateEditingState ... len=<n>" for every edit,
-# and the last one since the typing began (g_app_composer_len) is the length the composer held
-# (g_app_line_class: 12 ok, 1..11 truncated, >12 extra, no edit at all lost). The frame is
-# evidence for a human. Why: on 04.12 (autobuild d66f1294, run scn-20261204-040836) line r_p0_07
-# was marked lost_focused by the frame read 0.8 s after typing, while the app's trace showed
-# len=12 at 1796347035234 ms and the Return that emptied the field after it; the frame (01:17:16)
-# showed an empty composer because the paint lagged under load of about 22. When the app says ok
-# and the frame said otherwise the row stays green and counts framelag=K. A log with no input
-# trace falls back to the frame judgment. Any class but ok is a red row — the gate
-# still colors on the first missed line. The count alone does not say WHERE the line went:
-# another room's composer counts just the same (the run of 30.11 typed lines 8-20 into
-# lite-125239 and every one counted ok), so the same frame's header must show the run's room
-# (g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
+# and judged with no retry: the product answers for it, the instrument does not hide it.
+# The line is judged by the client's own composer state: the app log (app-b.log, input trace) carries
+# "TextInputClient.updateEditingState ... len=<n>" for every edit, and the last one since the typing began
+# (g_app_composer_len) is the length the composer held (g_app_line_class: 12 ok, 1..11 truncated, >12 extra, no edit
+# at all lost). When the app says ok and the tree read said otherwise the row stays green and counts treelag=K
+# (the tree is read 0.8 s after typing; Flutter republishes semantics a frame later). A log with no input trace
+# falls back to the tree-text judgment. Any class but ok is a red row — the gate still colors on the first missed
+# line. The count alone does not say WHERE the line went: another room's composer counts just the same (the run of
+# 30.11 typed lines 8-20 into lite-125239 and every one counted ok), so the same tree must show the run's room
+# (r_room_of, g_room_line_class) — a line in any other room is wrongroom, a red row however clean the count.
 #   The trace also says whether the burst entered the app at all: the same INPUTTRACE carries one
 # "key" line per hardware key event reaching Dart (g_app_keys_since counts them). A judged row
 # with NO edit AND NO key line since the typing began is nodelivery: the burst died in the
-# stand's delivery before the app process — wtype rc=0, the composer read focused, the app stayed
-# focused (its own composer lines say focus=true) and no surface received the line — and a product
-# cannot answer for keys it never received, so the line is not judged against the product. One
-# nodelivery line keeps the set green (nodelivery=K named in the REPEAT line); two or more keep
-# it red (r_finish_row). Why: 04.12, run of the afternoon: under a load spike of 30 (sampler
-# 15.5→30.0 across the window) line r_p0_06 read lost_focused while the app's trace showed zero
-# key events between its Return at 14:35:36Z and 14:36:03Z — the fourth master red of that week
-# on this gate, every earlier one closed by a mere green rerun of the next commit. A trace
-# without key lines (older log) still judges by the composer length alone, as before.
-# purpose: How long to sleep so the next shot starts at a given phase of the 1 s caret blink,
-#   counted from the start of the first shot. input: $1 ms elapsed since then, $2 phase ms (0..999).
-#   output: seconds as d.ddd, in 0.000..0.999 (the next time elapsed mod 1000 equals the phase).
-blink_wait() {
-  local wt=$(( ( ($2 - $1 % 1000) % 1000 + 1000 ) % 1000 ))
-  printf '%d.%03d\n' $((wt / 1000)) $((wt % 1000))
+# stand's delivery before the app process, and a product cannot answer for keys it never received, so the line is
+# not judged against the product. One nodelivery line keeps the set green (nodelivery=K named in the REPEAT line);
+# two or more keep it red (r_finish_row). A trace without key lines (older log) still judges by the composer
+# length alone, as before.
+# purpose: Read side B's tree and say which room it shows (r_room_of). A tree that shows NO open chat (neither the list
+#   nor a composer) is read again up to WL_R_TREE_TRIES (default 4) times, 2 s apart, before it counts: a tree being
+#   rebuilt is not a navigation. A B app whose process is gone (runB/app.pid, kill -0) FAILS the step with that reason
+#   instead of being booked as "wrong room" (run of 05.12: B hung at 09:14:40Z, died 09:14:50Z, the line was read as
+#   wrongroom and the next probe as a missing accessibility application). input: $1 step name. output: globals tree_txt,
+#   hr_txt, hr. sideEffects: fail on a dead B process.
+r_room_read() {
+  local k=0 bpid
+  while :; do
+    with_b tree_read "$1"; r_room_of "$tree_txt"
+    [ "$hr" = "no open chat" ] || return 0
+    bpid="$(cat "$runB/app.pid" 2>/dev/null)"
+    [ -n "$bpid" ] && ! kill -0 "$bpid" 2>/dev/null && fail "$1" "side B's app process $bpid is gone (its tree shows no open chat; see app-b.log), not a wrong room"
+    k=$((k + 1)); [ "$k" -ge "${WL_R_TREE_TRIES:-4}" ] && return 0
+    sleep 2
+  done
 }
 # purpose: One set of repeats. input: $1 tag, $2 pause s. output: sets r_ok r_tr r_lost r_other,
-#   r_typefail r_room r_refocus r_nofocus r_framelag r_nodelivery, prints the line.
+#   r_typefail r_room r_refocus r_nofocus r_treelag r_nodelivery, prints the line.
 r_set() {
-  local i c c_frame al nk ts_ms cn w h wrc rn="${WL_R_N:-20}" hr note att fc cfr t0 fx k ph
-  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0; r_framelag=0; r_nodelivery=0
+  local i c c_tree al nk ts_ms cn wrc foc_why rn="${WL_R_N:-20}" note att fc cfr arc
+  r_ok=0; r_tr=0; r_lost=0; r_other=0; r_typefail=0; r_room=0; r_refocus=0; r_nofocus=0; r_treelag=0; r_nodelivery=0
   with_b shot "b-08-r-$1-start" repeat
-  read -r w h <<<"$(frame_size "$last_frame")"
   for i in $(seq 1 "$rn"); do
     sleep "${WL_R_SETTLE:-6}"
-    # the pre-click frame is the state the click lands on: a click on the chat list opens the row
-    # under (w/2, h-35) — the oldest room — and everything typed after goes there, not to the run's
-    # room (the run of 30.11 lost lines 7-20 exactly this way); it is evidence for the cause, the
-    # verdict below is read from the frame after the typing.
+    # the pre-click frame is evidence for a human (what the focus action lands on); the room is judged on the tree
+    # BEFORE the focus action, so nothing is typed into a chat list or another room (the run of 30.11 lost lines
+    # 7-20 typed into the oldest stale room).
     with_b shot "r-$1-$(printf %02d "$i")-pre" repeat
-    # the pre frame also decides the room: a header naming another room means the app navigated
-    # away since the last Return — one such navigation (the run of 30.11 21:07Z, at line 14, right
-    # after a send-completed snackbar) had the gate type the remaining 5 lines and the whole pause
-    # set into the oldest stale room lite-check-130502. The line is not typed into the foreign
-    # room: the row is red, the run room is re-opened, the next line measures the room again.
-    # The check reads the pre frame, BEFORE the click — nothing slow sits between the click and
-    # the burst: the old probe's tesseract window was exactly where a whole line was lost.
-    hr="$(header_room_text "$last_frame")"
-    if [ "$(g_room_line_class ok "$hr" "$room")" = wrongroom ]; then
+    r_room_read repeat
+    if [ "$(g_room_line_class ok "$hr_txt" "$room")" = wrongroom ]; then
       r_room=$((r_room + 1))
       say "R $1 $i not the run room before typing: ${hr:-none}, the run room is $room; nothing typed, re-opening"
-      steps_row "$table" "r_$1_$(printf %02d "$i")" FAIL "$last_frame" "the app left the run room before the line was typed (the header shows ${hr:-none}, not the run room $room); nothing typed, the run room was re-opened"
-      r_reopen_room || say "R $1 $i re-open failed; the next line re-checks the header"
+      steps_row "$table" "r_$1_$(printf %02d "$i")" FAIL "$last_frame" "the app left the run room before the line was typed (the tree shows ${hr:-none}, not the run room $room); nothing typed, the run room was re-opened"
+      r_reopen_room || say "R $1 $i re-open failed; the next line re-checks the room"
       continue
     fi
-    # the click is judged before anything is typed: the field's grey says whether it took focus
-    fc=""
+    # the focus action is judged before anything is typed: the node's own FOCUSED state says whether it took focus
+    fc=""; foc_why=""
     for att in 0 1 2; do
-      with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"
-      [ "$2" != 0 ] && sleep "$2"
-      t0="$(date +%s%N)"
-      with_b shot "r-$1-$(printf %02d "$i")-focus$att" repeat
-      composer_focused "$last_frame"; cfr=$?
-      if [ "$cfr" = 0 ]; then fc=$att; break; fi
-      # grey without a caret: hover paints the same grey, but the caret also blinks (500 ms on,
-      # 500 ms off, free-running: a click on a focused field does not restart it). One more frame
-      # at a fixed delay can land in the same off phase every time (the 30.11-01.12 nofocus lines:
-      # a ~1.0 s shot spacing against the 1.0 s blink period). So two more frames are started at
-      # 1/3 and 2/3 of the period after this one (mod 1 s, measured from the start of each shot):
-      # the off half-period covers at most two of three points a third apart, so a focused field
-      # shows its caret in at least one. A caret in any frame is focus; none leaves it unfocused.
-      if [ "$cfr" = 2 ]; then
-        fx=""
-        for k in b c; do
-          [ "$k" = b ] && ph=333 || ph=667
-          sleep "$(blink_wait "$(( ($(date +%s%N) - t0) / 1000000 ))" "$ph")"
-          with_b shot "r-$1-$(printf %02d "$i")-focus${att}$k" repeat
-          if composer_focused "$last_frame"; then fx=1; break; fi
-        done
-        if [ -n "$fx" ]; then fc=$att; break; fi
+      # the composer is focused through the tree only; a miss is an attempt that focused nothing (reason kept
+      # in foc_why), after 3 such tries the line is a nofocus row carrying the reason; an unreadable tree fails
+      with_b media_sem_act composer "$(composer_needle)" text; arc=$?
+      if [ "$arc" != 0 ]; then
+        [ "$arc" = 2 ] && fail repeat "accessibility tree unavailable: $sem_why"
+        foc_why="$sem_why"; continue
       fi
+      [ "$2" != 0 ] && sleep "$2"
+      with_b shot "r-$1-$(printf %02d "$i")-focus$att" repeat
+      with_b composer_focused; cfr=$?
+      case "$cfr" in
+        0) fc=$att; break ;;
+        2) fail repeat "$composer_why" ;;
+        3) foc_why="$composer_why" ;;
+        *) foc_why="the composer node is there but not focused (AT-SPI state FOCUSED missing)" ;;
+      esac
     done
     if [ -z "$fc" ]; then
       r_nofocus=$((r_nofocus + 1))
-      say "R $1 $i nofocus: no click focused the composer in 3 tries, nothing typed (frames -focus0..2)"
-      steps_row "$table" "r_$1_$(printf %02d "$i")" FAIL "$last_frame" "the click never focused the composer (3 tries, frames -focus0..2), the line was not typed into anything and is not judged (pause before typing $2 s)"
+      say "R $1 $i nofocus: nothing focused the composer in 3 tries, nothing typed (frames -focus0..2)${foc_why:+; $foc_why}"
+      steps_row "$table" "r_$1_$(printf %02d "$i")" FAIL "$last_frame" "the composer was never focused (3 tries, frames -focus0..2)${foc_why:+, last semantics miss: $foc_why}, the line was not typed into anything and is not judged (pause before typing $2 s)"
       continue
     fi
     [ "$fc" -gt 0 ] && r_refocus=$((r_refocus + 1))
@@ -584,35 +562,35 @@ r_set() {
     [ "$wrc" = 0 ] || r_typefail=$((r_typefail + 1))
     sleep 0.8
     with_b shot "r-$1-$(printf %02d "$i")" repeat
-    cn="$(typed_count "$last_frame")"
-    c_frame="$(g_typed_class "$(composer_text "$last_frame")" "$cn")"
+    r_room_read repeat; cn="$(typed_count "$tree_txt")"
+    with_b composer_read repeat
+    c_tree="$(g_typed_class "$composer_txt" "$cn")"
     if grep -q INPUTTRACE "$out/app-b.log" 2>/dev/null; then
       al="$(g_app_composer_len "$out/app-b.log" "$ts_ms")"
       nk="$(g_app_keys_since "$out/app-b.log" "$ts_ms")"
     else al=notrace; nk=notrace; fi
-    c="$(g_app_line_class "$al" "$c_frame")"
+    c="$(g_app_line_class "$al" "$c_tree")"
     # keys the app never saw were never the app's to lose: no edit AND no key line since the
     # typing began means the burst died in the stand's delivery before the app process (the
     # 04.12 run under a load spike of 30: wtype rc=0, composer read focused, the app trace has
     # zero key lines, no surface received the line) — that is nodelivery, not a product loss.
     # The composer reporting an empty length (al=0) is an edit that arrived and lost text: lost.
     if [ "$c" = lost ] && [ -z "$al" ] && [ "$nk" = 0 ]; then c=nodelivery; fi
-    hr="$(header_room_text "$last_frame")"
-    c="$(g_room_line_class "$c" "$hr" "$room")"
+    c="$(g_room_line_class "$c" "$hr_txt" "$room")"
     case "$c" in
       ok) r_ok=$((r_ok + 1))
-        case "$c_frame" in ok) ;; *) r_framelag=$((r_framelag + 1)); say "R $1 $i the frame lagged the app: frame read $c_frame, the app's composer held $al characters" ;; esac ;;
-      wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app's composer held ${al:-?} characters, the frame counts ${cn:-?})" ;;
-      truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: the app's composer held ${al:-?} characters, the frame counts ${cn:-?}" ;;
+        case "$c_tree" in ok) ;; *) r_treelag=$((r_treelag + 1)); say "R $1 $i the tree lagged the app: tree read $c_tree, the app's composer held $al characters" ;; esac ;;
+      wrongroom) r_room=$((r_room + 1)); say "R $1 $i wrong room: ${hr:-none}, the run room is $room (the app's composer held ${al:-?} characters, the tree counts ${cn:-?})" ;;
+      truncated) r_tr=$((r_tr + 1)); say "R $1 $i truncated: the app's composer held ${al:-?} characters, the tree counts ${cn:-?}" ;;
       lost) r_lost=$((r_lost + 1)); say "R $1 $i lost_focused: the field was focused when the burst was typed (focus try $fc), the app's composer received nothing since typing started (wtype rc=$wrc)" ;;
       nodelivery) r_nodelivery=$((r_nodelivery + 1)); say "R $1 $i nodelivery: no key event reached the app since typing started (wtype rc=$wrc, focus try $fc, the app trace shows zero key lines) — the burst died in the stand's delivery before the app process, the line is not judged against the product" ;;
       *) r_other=$((r_other + 1)) ;;
     esac
-    note="typed line read as: $c, the app counts ${al:-none} characters (the frame counts ${cn:-?}), wtype rc=$wrc (pause before typing $2 s; the composer was focused at typing, focus try $fc)"
+    note="typed line read as: $c, the app counts ${al:-none} characters (the tree counts ${cn:-?}), wtype rc=$wrc (pause before typing $2 s; the composer was focused at typing, focus try $fc)"
     [ "$c" = lost ] && note="$note; lost_focused: the app's composer received nothing since typing started, no retry"
     [ "$c" = nodelivery ] && note="$note; nodelivery: the app's trace shows no key event since typing started — the stand's delivery, not judged against the product"
-    [ "$c" = ok ] && [ "$c_frame" != ok ] && note="$note; the frame lagged the app: frame read $c_frame, the app's composer held $al characters"
-    [ "$c" = wrongroom ] && note="$note; the header shows ${hr:-none}, not the run room $room"
+    [ "$c" = ok ] && [ "$c_tree" != ok ] && note="$note; the tree lagged the app: tree read $c_tree, the app's composer held $al characters"
+    [ "$c" = wrongroom ] && note="$note; the tree shows ${hr:-none}, not the run room $room"
     [ "$fc" -gt 0 ] && note="$note; the click took focus on try $fc ($fc extra click(s) before typing)"
     steps_row "$table" "r_$1_$(printf %02d "$i")" "$([ "$c" = ok ] && echo OK || echo FAIL)" "$last_frame" "$note"
     with_b wl_input key Return
@@ -625,7 +603,7 @@ r_set() {
   [ "$r_room" -gt 0 ] && rline="$rline wrongroom=$r_room"
   [ "$r_nofocus" -gt 0 ] && rline="$rline nofocus=$r_nofocus"
   [ "$r_refocus" -gt 0 ] && rline="$rline refocus=$r_refocus"
-  [ "$r_framelag" -gt 0 ] && rline="$rline framelag=$r_framelag"
+  [ "$r_treelag" -gt 0 ] && rline="$rline treelag=$r_treelag"
 }
 # purpose: Record one repeat set's table row and turn a missed line into a red gate: before, an
 #   ok=0/20 set only noted FAIL rows while SCENARIO stayed OK. The first missed set names the step
@@ -656,13 +634,28 @@ if [ -n "${WL_R_PAUSE2-2}" ] && [ "${WL_R_PAUSE2-2}" != "$rp" ]; then
   printf '%s  (pause before typing %ss)\n' "$rline" "${WL_R_PAUSE2-2}"
 fi
 # the instrument is shown to see a cut line: a deliberately short line must be read as truncated
-read -r w h <<<"$(frame_size "$last_frame")"
 sleep "${WL_R_SETTLE:-6}"
-with_b click_at "$(( w / 2 ))" "$(( h - 35 ))"; with_b wl_input key ctrl+a; printf '%s' "hello fr" | with_b wl_input type; sleep 1
-with_b shot r-probe repeat; cn="$(typed_count "$last_frame")"
-pc="$(g_typed_class "$(composer_text "$last_frame")" "$cn")"
+with_b composer_focus || fail r_probe "composer focus: $sem_why"
+with_b wl_input key ctrl+a; printf '%s' "hello fr" | with_b wl_input type; sleep 1
+with_b shot r-probe repeat; with_b tree_read r_probe; cn="$(typed_count "$tree_txt")"
+with_b composer_read r_probe
+pc="$(g_typed_class "$composer_txt" "$cn")"
 steps_row "$table" r_probe "$([ "$pc" = truncated ] && echo OK || echo FAIL)" "$last_frame" "instrument check: the 8-character line 'hello fr' is read as $pc (count ${cn:-?})"
 with_b wl_input key ctrl+a; with_b wl_input key BackSpace
+
+# ---- media steps in the encrypted gates room, on side A (the default STAND_WL_RUN) ----
+# A was last restarted by g1_restart (kill) and stands on the chat list, so its chat of this run's room is
+# opened first, the way g1_last does it (list -> search -> row); the repeat set above only drives side B.
+# Both sides are signed in. A no-op when WL_MEDIA=0.
+if [ "$media_on" = 1 ]; then
+  shot 15-pre-media-a media_open
+  sem_has "$(list_needle)"; src=$?
+  [ "$src" = 2 ] && fail media_open "$sem_why"
+  [ "$src" = 0 ] && { wl_open_room_by_search 15-reopen-a media_open || true; }
+  wait_text 15-media-open-a media_open "$chat_re" 30 || fail media_open "A's chat of the run room is open before the media steps"
+fi
+media_recv_steps
+media_send_steps
 
 # ---- finish ----
 left="$(teardown_pids "$pids")" || fail teardown "all processes of this run stopped (alive: $left)"

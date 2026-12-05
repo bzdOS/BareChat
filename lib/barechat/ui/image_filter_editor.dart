@@ -186,6 +186,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Scaffold(
+      // Fixed on purpose: the editor judges photo colours on black, so chrome stays black/white in every theme.
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,

@@ -22,7 +22,7 @@ import 'b3_chat_view_harness.dart';
 class _SendRecorder extends B3ChatBackend {
   final sent = <String>[];
   @override
-  Future<String?> sendMessage(String roomId, String body) async {
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) async {
     sent.add((jsonDecode(body) as Map)['body'] as String);
     return '\$sent${sent.length}';
   }

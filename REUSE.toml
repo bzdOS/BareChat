@@ -507,3 +507,19 @@ path = "flatpak/vendor/precompiled-e150673d77a4fd6654b60843c3cbb22d.tar.xz"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2022 Superlist, Matej Knopp and the contributors"
 SPDX-License-Identifier = "MIT"
+
+# Bundled fonts of design system 0.9 (SIL Open Font License 1.1); the
+# copyright line of each family is the one in its own OFL.txt.
+[[annotations]]
+path = [
+    "assets/fonts/Inter/**",
+    "assets/fonts/JetBrainsMono/**",
+    "assets/fonts/Unbounded/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2016 The Inter Project Authors (https://github.com/rsms/inter)",
+    "2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+    "2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)"
+]
+SPDX-License-Identifier = "OFL-1.1"

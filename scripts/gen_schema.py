@@ -344,7 +344,9 @@ void main() {
 # Scenarios run only by the generic widget test (test/barechat/schema_scenarios_test.dart), which
 # reads their step tables: no generated Dart test for them, but their steps are still checked here.
 DRIVER_ONLY_SCENARIOS = {"open-room", "send-message", "receive-message", "reaction", "restart",
-                         "delete-own"}
+                         "delete-own", "send-file", "send-image", "receive-file", "receive-image",
+                         "receive-video", "receive-voice", "receive-sticker",
+                         "send-sticker-own-photo", "send-sticker-from-jpeg-photo"}
 
 # scenario id -> (file header, test prologue, lines that wait after a tap). Only these screens are wired.
 HEADLESS_SCENARIOS = {
@@ -436,6 +438,18 @@ def generate_headless(xml):
                     raise SystemExit("step %s: expect-backend-call needs a value" % st.get("id"))
                 if act == "expect-count" and (sid is None or st.get("value") is None):
                     raise SystemExit("step %s: expect-count needs a semantics-id and a value" % st.get("id"))
+            elif act in ("tap-text", "arm-picker", "expect-media") and scn.get("id") in DRIVER_ONLY_SCENARIOS:
+                # tap-text: tap the widget showing the text of l10n-key or value (a sheet tile or a text
+                # button without a semantics id); arm-picker: value "files:<name>[,<name>]" or
+                # "media:<name>[,<name>]" sets what the fake pickers return next; expect-media: the
+                # bubbles carrying the semantics id show the media kind of value
+                # "<image|sticker|video|file|audio>[|<sha256 of the picture file shown>]"
+                if act == "tap-text" and st.get("value") is None and st.get("l10n-key") is None:
+                    raise SystemExit("step %s: tap-text needs a value or an l10n-key" % st.get("id"))
+                if act == "arm-picker" and st.get("value") is None:
+                    raise SystemExit("step %s: arm-picker needs a value" % st.get("id"))
+                if act == "expect-media" and (sid is None or st.get("value") is None):
+                    raise SystemExit("step %s: expect-media needs a semantics-id and a value" % st.get("id"))
             else:
                 raise SystemExit("step %s: action %s is not supported headless" % (st.get("id"), act))
         if scn.get("id") in DRIVER_ONLY_SCENARIOS:

@@ -166,6 +166,13 @@
     <issues>#3120</issues>
   <user_summary>Read message bubbles and muted captions clearly, with contrast that meets WCAG AA in every theme.</user_summary></wcag_contrast_met_req>
   
+  <design_tokens_from_data_file_req ID="REQ-THEME-041" ISSUES="0" OPEN="0">
+    <actor>User</actor>
+    <action>Use the app in the light and in the dark theme</action>
+    <goal>The app's colours, fonts, type sizes and radii come from one design-token data file (design system 0.9) for light and dark themes; fonts are bundled</goal>
+    <verify>Run python3 scripts/gen_design_tokens.py --check (the committed lib/barechat/generated/design_tokens.g.dart equals what schema/design_tokens.xml generates), python3 scripts/test_gen_design_tokens.py, flutter test test/barechat/design_tokens_theme_test.dart (buildTheme takes primary, surface, scaffold background and the Inter text theme from the tokens in both brightnesses, BCPalette is on the theme, the Inter, JetBrains Mono and Unbounded assets declared in pubspec.yaml exist and load) and python3 scripts/check_theme_contrast.py (WCAG AA pairs read from the token file).</verify>
+    <issues>BareChat</issues>
+  <user_summary>See one consistent look in light and dark themes, with the same bundled fonts on every platform.</user_summary></design_tokens_from_data_file_req>
   <wcag_headings_and_live_regions_met_req ID="REQ-THEME-040" ISSUES="1" OPEN="0">
     <actor>User relying on a screen reader</actor>
     <!-- NEXT-INDEX-EDIT (marked 2026-09-12, REDACTED-173): drop "self-destruct-armed"

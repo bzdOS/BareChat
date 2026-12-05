@@ -51,7 +51,17 @@ non-authority-Uri `query()` for `_data`) is now wrapped in a
 `catch (exception: SecurityException)` that logs a warning and degrades
 to "this file's metadata/content could not be resolved" (a `null` return,
 or a generated placeholder filename) instead of letting the exception
-propagate. Nothing else in the plugin changed.
+propagate.
+
+`ReceiveSharingIntentPlugin.kt`, `getThumbnailAndDuration()`: for a shared
+video the plugin reads a thumbnail and the duration with
+`MediaMetadataRetriever.setDataSource(path)`. A video the app cannot read
+(a `file://` path outside its storage access, a broken file) threw
+`IllegalArgumentException` uncaught from `onNewIntent` and killed the app
+(stand run 05.12: `FATAL EXCEPTION: main ... MediaMetadataRetriever.setDataSource
+... onNewIntent`). The retriever calls are now in a `try`, a
+`RuntimeException` degrades to no thumbnail and no duration, and `release()`
+runs in `finally`. Nothing else in the plugin changed.
 
 This does not silently hide a real problem: if the permission genuinely
 never becomes available, the specific shared file just doesn't come

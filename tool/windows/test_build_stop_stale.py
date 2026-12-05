@@ -24,10 +24,14 @@ pytestmark = pytest.mark.skipif(shutil.which("pwsh") is None, reason="no local p
 
 DRIVER = r'''
 $ErrorActionPreference = 'Stop'
+$spec = $env:PROCS | ConvertFrom-Json
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($env:BUILD_PS1, [ref]$null, [ref]$null)
 $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Stop-StaleBuildProcesses' }, $true)
 if (-not $fn) { Write-Output 'NO-FUNCTION'; exit 3 }
-$spec = $env:PROCS | ConvertFrom-Json
+$fn2 = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-RealPath' }, $true)
+if (-not $fn2) { Write-Output 'NO-HELPER'; exit 3 }
+$script:links = @{}
+foreach ($k in $spec.links.PSObject.Properties) { $script:links[$k.Name.ToLowerInvariant()] = $k.Value }
 $script:alive = @{}
 foreach ($p in $spec.procs) { $script:alive[[int]$p.Id] = $p }
 $script:stubborn = @($spec.stubborn)
@@ -45,15 +49,22 @@ function Stop-Process {
 }
 function Get-Date { $script:now = $script:now.AddSeconds(3); $script:now }
 function Start-Sleep { param($Milliseconds) }
+function Get-Item {
+    [CmdletBinding()] param([string]$LiteralPath, [switch]$Force)
+    $k = $LiteralPath.ToLowerInvariant()
+    if ($script:links.ContainsKey($k)) { [pscustomobject]@{ LinkType = 'Junction'; Target = @($script:links[$k]) } }
+}
+Invoke-Expression $fn2.Extent.Text
 Invoke-Expression $fn.Extent.Text
-Stop-StaleBuildProcesses -BuildRoot $env:ROOT
+Stop-StaleBuildProcesses -BuildRoot $(if ($spec.root) { $spec.root } else { $env:ROOT })
 Write-Output 'RETURNED'
 '''
 
 
-def _run(procs, stubborn=()):
+def _run(procs, stubborn=(), root=None, links=None):
     env = dict(os.environ, BUILD_PS1=SRC, ROOT=ROOT,
-               PROCS=json.dumps({"procs": procs, "stubborn": list(stubborn)}))
+               PROCS=json.dumps({"procs": procs, "stubborn": list(stubborn),
+                                 "root": root, "links": links or {}}))
     r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", DRIVER],
                        capture_output=True, text=True, timeout=120, env=env)
     lines = r.stdout.splitlines()
@@ -61,7 +72,7 @@ def _run(procs, stubborn=()):
 
 
 def P(pid, path, name="barechat"):
-    return {"Id": pid, "Path": path, "Name": name}
+    return {"Id": pid, "Path": path, "Name": name, "SessionId": 0}
 
 
 def test_stops_by_path_prefix_case_insensitive_not_by_name_or_sibling_dir():
@@ -79,7 +90,8 @@ def test_stops_by_path_prefix_case_insensitive_not_by_name_or_sibling_dir():
 
 def test_nothing_stale_stops_nothing_and_returns():
     rc, killed, lines, err = _run([P(4, "/elsewhere/barechat.exe")])
-    assert rc == 0 and killed == [] and lines == ["RETURNED"], (lines, err)
+    assert rc == 0 and killed == [] and lines[-1] == "RETURNED", (lines, err)
+    assert not any("Stopping" in l for l in lines)
 
 
 def test_survivor_is_reported_and_exits_1():
@@ -89,3 +101,35 @@ def test_survivor_is_reported_and_exits_1():
     assert sorted(killed) == [7, 8] and "RETURNED" not in lines
     fail = [l for l in lines if "FAIL" in l]
     assert len(fail) == 1 and "PID 8 " in fail[0] and "PID 7 " not in fail[0]
+
+
+WROOT = "E:\\bc-gb\\build\\windows"
+LINKS = {"C:\\bc-gb": "E:\\bc-gb"}
+LINKED = "C:\\bc-gb\\build\\windows\\x64\\runner\\Release\\barechat.exe"
+
+
+def test_process_started_through_a_link_is_stopped():
+    rc, killed, lines, err = _run([P(11, LINKED)], root=WROOT, links=LINKS)
+    assert rc == 0, (lines, err)
+    assert killed == [11] and lines[-1] == "RETURNED", lines
+
+
+def test_unlinked_barechat_elsewhere_is_logged_not_stopped_other_names_silent():
+    rc, killed, lines, err = _run([
+        P(21, "C:\\other\\barechat.exe"),
+        P(22, "C:\\other\\notepad.exe", "notepad"),
+        P(23, None),
+        P(24, WROOT + "-old\\x.exe", "x"),
+        P(25, "E:\\bc-gb\\build\\windows-old\\x.exe", "x"),
+    ], root=WROOT, links=LINKS)
+    assert rc == 0 and killed == [], (lines, err)
+    logs = sorted(l for l in lines if l.startswith("LOG ") and "NOT stopped" in l)
+    assert len(logs) == 2, logs
+    assert "PID 21 " in logs[0] and "SessionId 0" in logs[0] and "C:\\other\\barechat.exe" in logs[0]
+    assert "PID 23 " in logs[1] and "path unknown" in logs[1]
+
+
+def test_sibling_dir_through_root_is_not_stopped():
+    rc, killed, lines, err = _run([P(31, "E:\\bc-gb\\build\\windows-old\\x.exe", "x")],
+                                  root=WROOT, links=LINKS)
+    assert rc == 0 and killed == [] and lines == ["RETURNED"], (lines, err)

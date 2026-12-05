@@ -29,6 +29,8 @@ import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/sent_file_history.dart';
 import 'package:barechat/barechat/domain/tenor_gif_service.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
+import 'package:barechat/barechat/features/video_note.dart';
+import 'package:barechat/barechat/ui/widgets/video_note_recorder.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/image_filter_editor.dart';
 import 'package:barechat/barechat/ui/sticker_manager.dart';
@@ -1025,7 +1027,12 @@ mixin ChatMediaSender on BCChatViewState {
   Future<void> _pickAndSendMedia() async {
     await showModalBottomSheet(
       context: context,
-      builder: (ctx) => BCMediaSheet(
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // REQ-MEDIA-071: absent where the camera is unsupported.
+          VideoNoteAttachTile(onRecord: _recordAndSendVideoNote),
+          BCMediaSheet(
         onCamera: _pickCamera,
         onMedia: _pickMediaMulti,
         onFile: _pickFile,
@@ -1036,8 +1043,38 @@ mixin ChatMediaSender on BCChatViewState {
         // REQ-MEDIA-052: don't offer Camera where it's guaranteed to fail —
         // see BCMediaSheet.showCamera's doc comment.
         showCamera: ImagePicker().supportsImageSource(ImageSource.camera),
+          ),
+        ],
       ),
     );
+  }
+
+  /// REQ-MEDIA-071: record a video note from the front camera and send it
+  /// through the normal media path (encrypts in E2E rooms, queues offline).
+  Future<void> _recordAndSendVideoNote() async {
+    try {
+      final note = await recordVideoNote();
+      if (note == null || !mounted) return;
+      await _ctrl.sendMedia(
+        note.bytes,
+        note.mimeType,
+        note.filename,
+        'm.video',
+        thumbnailBytes: note.thumbnail?.bytes,
+        thumbnailMimeType: note.thumbnail?.mimeType,
+        thumbnailWidth: note.thumbnail?.width,
+        thumbnailHeight: note.thumbnail?.height,
+        width: note.side,
+        height: note.side,
+        durationMs: note.durationMs,
+        videoNote: true,
+      );
+      await _archiveSent(note.bytes);
+    } catch (e) {
+      if (mounted) {
+        showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
+      }
+    }
   }
 
   /// REQ-FIND-008: one unified picker for photos and videos, instead of two
@@ -3706,7 +3743,8 @@ class BCChatViewController extends BCChatViewState
         child: BCStickerManager(
           roomId: widget.roomId,
           onSend: (mxcUrl) {
-            Navigator.pop(context);
+            // BCStickerManager closes its own sheet right after this call; a
+            // second pop here took the chat page off the stack as well.
             _ctrl.sendSticker(mxcUrl);
           },
         ),
@@ -5633,10 +5671,12 @@ class BCChatViewController extends BCChatViewState
                   ),
                 ),
               PopupMenuItem(
+                key: ChatKeys.menuRoomSettings,
                 value: 'room_settings',
-                child: Tooltip(
-                  message: l10n.chatViewConfigureRoomTooltip,
-                  child: ListTile(
+                child: withSemanticsIdAndTooltip(
+                  ChatIds.menuRoomSettings,
+                  l10n.chatViewConfigureRoomTooltip,
+                  ListTile(
                     leading: const Icon(Icons.settings),
                     title: Text(l10n.roomSettingsTitle),
                   ),
@@ -7635,6 +7675,12 @@ class BCChatViewController extends BCChatViewState
                                         final showReadMarker =
                                             c.fullyRead != null &&
                                             event.id == c.fullyRead;
+                                        final stickerSize = AppState().doubleOf(
+                                          SettingKeys.stickerSize,
+                                        );
+                                        final size = stickerSize > 0
+                                            ? stickerSize
+                                            : 100.0;
                                         final bubble = BCMessageBubble(
                                           event: event,
                                           roomId: widget.roomId,
@@ -7775,6 +7821,12 @@ class BCChatViewController extends BCChatViewState
                                                     BCEventStatus.error
                                               ? () => c.discardFailedSend(event)
                                               : () => _deleteMessage(event),
+                                          onCancelUpload: outgoing &&
+                                                  isAttachmentMsgtype(event.messageType) &&
+                                                  (event.status == BCEventStatus.sending ||
+                                                      event.status == BCEventStatus.queued)
+                                              ? () => c.cancelUpload(event)
+                                              : null,
                                           onReply: () => _startReply(event),
                                           onReplyPrivate: () =>
                                               _replyPrivate(event),
@@ -7850,23 +7902,9 @@ class BCChatViewController extends BCChatViewState
                                           // comment for why this has to be re-armable
                                           // rather than routed through context.go().
                                           onJumpToEvent: jumpToEvent,
+                                          stickerMaxExtent: size,
                                         );
-                                        final stickerSize = AppState().doubleOf(
-                                          SettingKeys.stickerSize,
-                                        );
-                                        final size = stickerSize > 0
-                                            ? stickerSize
-                                            : 100.0;
-                                        var messageWidget =
-                                            event.messageType == 'm.sticker'
-                                            ? ConstrainedBox(
-                                                constraints: BoxConstraints(
-                                                  maxWidth: size,
-                                                  maxHeight: size,
-                                                ),
-                                                child: bubble,
-                                              )
-                                            : bubble;
+                                        Widget messageWidget = bubble;
                                         if (event.id == _highlightedId) {
                                           messageWidget = Container(
                                             decoration: BoxDecoration(

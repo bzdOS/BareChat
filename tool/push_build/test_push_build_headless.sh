@@ -71,7 +71,7 @@ chk "a: four rows" "$(wc -l < "$V")" 4
 chk "a: fourth row" "$(row4)" "HEADLESS OK"
 chk "a: last gate line in the row" "$(sed -n 4p "$V" | grep -c 'HEADLESS GATE: OK app=ok')" 1
 chk "a: gate ran once" "$(wc -l < "$T/gate_called")" 1
-chk "a: HG_OUT is the branch dir headless" "$(cat "$T/gate_env")" "HG_OUT=$S/master/headless"
+chk "a: HG_OUT is the branch dir headless" "$(cat "$T/gate_env")" "HG_OUT=$S/run-$(cut -c1-12 "$S/master/SHA")/headless"   # per-run directory since the parallel dispatcher
 chk "a: hub note has the row" "$(grep 'push_build verdict' "$T/hub" | grep -c ' | HEADLESS OK')" 1
 chk "a: first rows unchanged" "$(row 1)|$(row 2)|$(row 3)" "ANDROID OK|LINUX OK|WINDOWS OK"
 

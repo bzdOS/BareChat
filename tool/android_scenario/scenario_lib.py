@@ -315,12 +315,13 @@ def peer_summary(cmd, state, key, got, events, phone="", peer=""):
 
 # purpose: Render one step verdict line.
 # output: `OK <step>` or `FAIL <step> <reason>`.
-def mark(step, ok, reason=""):
+def mark(step, ok, reason="", ms=None):
+    tail = "" if ms is None else " ms=%d" % ms
     if ok and reason.startswith(SKIP_MARK):
         return "SKIP %s %s" % (step, reason[len(SKIP_MARK):])
     if ok:
-        return "OK " + step
-    return ("FAIL %s %s" % (step, reason or "no reason given")).rstrip()
+        return "OK " + step + tail
+    return ("FAIL %s %s" % (step, reason or "no reason given")).rstrip() + tail
 
 
 # purpose: Name what a step's evidence was taken with in each build mode.
@@ -454,16 +455,37 @@ def provenance_verdict(expected_sha: str, installed_sha: str) -> tuple[bool, str
 # purpose: Rows are (step, ok, evidence_files, reason). Table text: a header
 #   comment line with mode and apk hash, then step x result x method x
 #   evidence x reason, tab separated.
-def steps_table(rows, mode, apk_sha):
+def steps_table(rows, mode, apk_sha, ms=None):
     method = evidence_method(mode)
-    out = ["# mode=%s apk_sha256=%s" % (mode, apk_sha), "step\tresult\tmethod\tevidence\treason"]
-    for name, ok, files, reason in rows:
+    out = ["# mode=%s apk_sha256=%s" % (mode, apk_sha),
+           "step\tresult\tmethod\tevidence\treason" + ("" if ms is None else "\tms")]
+    ms = None if ms is None else list(ms)
+    for i, (name, ok, files, reason) in enumerate(rows):
         res = "OK" if ok else "FAIL"
         if is_skip((name, ok, files, reason)):
             res, reason = "SKIP", reason[len(SKIP_MARK):]
         out.append("\t".join([name, res, method, ",".join(files) or "-",
-                              (reason or "").replace("\t", " ").replace("\n", " ")]))
+                              (reason or "").replace("\t", " ").replace("\n", " ")]
+                             + ([] if ms is None else [str(ms[i]) if i < len(ms) and ms[i] is not None else ""])))
     return "\n".join(out) + "\n"
+
+
+# purpose: Wait for something observable on the screen instead of sleeping a fixed time. The
+#   screen is read at once; when `pred` holds it returns at once, else it pauses `interval_s`
+#   (never past the bound) and reads again. The last read is taken at or after `secs`, so a miss
+#   ends after the same bound the fixed sleep had and hands back that last read.
+# input: fetch() -> screen; pred(screen) -> bool; now() clock; sleep(s); secs: the bound.
+# output: (screen, held). sideEffects: reads and sleeps only.
+def poll_until(fetch, pred, now, sleep, secs, interval_s=0.4):
+    end = now() + secs
+    while True:
+        ns = fetch()
+        if pred(ns):
+            return ns, True
+        left = end - now()
+        if left <= 0:
+            return ns, False
+        sleep(min(interval_s, left))
 
 
 # purpose: The one result line of a run. output: `SCENARIO: OK steps=N/N ...`
@@ -640,12 +662,22 @@ def open_invites_filter(dev, sleep=time.sleep):
 # purpose: Turn the Invites filter off: tap the Clear button when present (older builds), else the
 #   "All" chip (exact text or description match). "Off" is proven only by TWO consecutive dumps
 #   without the Invites list header: a single dump can be stale or partial, including the first one.
-#   At most two taps; only the filter is touched, nothing else.
-# input: dev with nodes() and tap_node(node); sleep: pause function.
+#   At most two taps; only the filter is touched, nothing else. When neither Clear nor All is in the
+#   dump (a long list scrolled the filter row away) the list is swiped back towards its top, at most
+#   6 swipes, stopping as soon as Clear/All is visible.
+# input: dev with nodes(), tap_node(node) and adb(*args); sleep: pause function.
 # output: "" when the filter is confirmed off, else a failure reason.
-# sideEffects: taps through dev.tap_node.
+# sideEffects: taps through dev.tap_node; up to 6 scroll swipes through dev.adb per attempt.
 def clear_invites_filter(dev, sleep=time.sleep):
     low = [n.lower() for n in N_ALL_CHIP]
+
+    def pick_target(ns):
+        target = find(ns, N_CLEAR, cls="Button")
+        if not target:
+            for n in ns:
+                if visible(n) and (n["desc"].strip().lower() in low or n["text"].strip().lower() in low):
+                    return n
+        return target
 
     def off_confirmed(first):
         # `first` is a dump already taken; a second fresh dump must agree.
@@ -659,12 +691,15 @@ def clear_invites_filter(dev, sleep=time.sleep):
         off, ns = off_confirmed(dev.nodes())
         if off:
             return ""
-        target = find(ns, N_CLEAR, cls="Button")
-        if not target:
-            for n in ns:
-                if visible(n) and (n["desc"].strip().lower() in low or n["text"].strip().lower() in low):
-                    target = n
-                    break
+        target = pick_target(ns)
+        swipes = 0
+        while not target and swipes < 6:
+            # a long list scrolled the filter row off the top: swipe back towards it
+            dev.adb("shell", "input", "swipe", "200", "300", "200", "800", "300")
+            swipes += 1
+            sleep(1.2)
+            ns = dev.nodes()
+            target = pick_target(ns)
         if not target:
             return "Invites filter still on and neither a Clear button nor the All chip is on screen"
         dev.tap_node(target)
@@ -925,21 +960,37 @@ def reaction_visible(nodes, emoji):
                for n in nodes)
 
 
+# purpose: Is a dump a blind one: the fetch returned an empty list (the dump
+#   itself failed, e.g. "could not get idle state"), so the screen was never read.
+def blind_dump(dump):
+    return isinstance(dump, list) and dump == []
+
+
 # purpose: Poll screen dumps until `check` accepts one, for at most `timeout_s`
 #   seconds from `start` (the moment of the action). `fetch` returns a dump,
-#   `now` the clock, `sleep` waits. The first dump is taken at once.
+#   `now` the clock, `sleep` waits. The first dump is taken at once. A blind
+#   poll (`blind(dump)` true, default: an empty list) says nothing about the
+#   screen: `check` is not asked and it is not a "read screen without the
+#   change" (a "gone" check on an empty dump would pass by itself).
+# input: polls: optional list, gets one (t, is_blind, error_text) per poll;
+#   error: optional callable giving the last dump error text of the device.
 # output: (found, last_without, first_with, last_dump): the interval in seconds
-#   since `start` in which the change appeared (last_without is 0.0 when the
-#   very first dump already had it), or found False with first_with the elapsed
-#   time at the last dump.
-def poll_dumps(fetch, check, now, sleep, start, timeout_s, interval_s=1.0):
+#   since `start` in which the change appeared (last_without is the time of the
+#   last READ poll without it, 0.0 when the very first dump already had it),
+#   or found False with first_with the elapsed time at the last dump.
+def poll_dumps(fetch, check, now, sleep, start, timeout_s, interval_s=1.0,
+               blind=blind_dump, polls=None, error=None):
     last_without = 0.0
     while True:
         dump = fetch()
         t = now() - start
-        if check(dump):
+        is_blind = bool(blind(dump))
+        if polls is not None:
+            polls.append((t, is_blind, (error() if error and is_blind else "")))
+        if not is_blind and check(dump):
             return True, last_without, t, dump
-        last_without = t
+        if not is_blind:
+            last_without = t
         if t >= timeout_s:
             return False, last_without, t, dump
         sleep(interval_s)
@@ -963,15 +1014,62 @@ def latency_limit_ms(env, name, default_ms):
 
 
 # purpose: Measure when a screen condition starts to hold, and tell a late
-#   arrival from a loss. Polls up to limit_s, then (without changing the verdict)
-#   up to late_s more to see whether it came after all. No retries: one pass.
-# input: fetch/check/now/sleep/start as poll_dumps; limit_s, late_s: seconds.
-# output: (delay_ms or None when never seen, last screen dump).
-def measure_latency(fetch, check, now, sleep, start, limit_s, late_s):
-    found, _lo, hi, dump = poll_dumps(fetch, check, now, sleep, start, limit_s)
+#   arrival from a loss and from an unreadable screen. Polls up to limit_s, then
+#   (without changing the verdict) up to late_s more to see whether it came
+#   after all. No retries: one pass. Blind polls (see poll_dumps) are no answer
+#   from the app: a delay over the limit is "late" only when a READ poll without
+#   the change was taken at or after the limit; when every poll after the last
+#   read one (up to the first read poll that has it) was blind, the window that
+#   decides the verdict could not be read and the sample is inconclusive.
+# input: fetch/check/now/sleep/start as poll_dumps; limit_s, late_s: seconds;
+#   blind/error as poll_dumps; info: optional dict, filled with `status`
+#   (seen | never | inconclusive | unreadable), `blind_polls`, `read_polls`,
+#   `last_error`.
+# output: (delay_ms, last screen dump); delay_ms is None when never seen or
+#   when the status is inconclusive/unreadable (no usable delay).
+def measure_latency(fetch, check, now, sleep, start, limit_s, late_s,
+                    blind=blind_dump, error=None, info=None):
+    polls = []
+    found, lo, hi, dump = poll_dumps(fetch, check, now, sleep, start, limit_s,
+                                     blind=blind, polls=polls, error=error)
     if not found and late_s > 0:
-        found, _lo, hi, dump = poll_dumps(fetch, check, now, sleep, start, limit_s + late_s)
+        found, lo, hi, dump = poll_dumps(fetch, check, now, sleep, start, limit_s + late_s,
+                                         blind=blind, polls=polls, error=error)
+    blinds = [p for p in polls if p[1]]
+    reads = [p for p in polls if not p[1]]
+    errs = [p[2] for p in blinds if p[2]]
+    status = "seen" if found else "never"
+    if blinds and not reads:
+        status = "unreadable"
+    elif blinds:
+        if found and hi > limit_s and lo < limit_s:
+            status = "inconclusive"   # lo is the last read poll without it; all after it were blind
+            if not any(lo <= p[0] < hi for p in blinds):
+                status = "seen"      # a slow gap between two read polls, not a blind window
+        elif not found and lo < limit_s:
+            status = "inconclusive"   # nothing read at or after the limit
+    if info is not None:
+        info.update(status=status, blind_polls=len(blinds), read_polls=len(reads),
+                    last_error=errs[-1] if errs else "")
+    if status in ("inconclusive", "unreadable"):
+        return None, dump
     return (int(round(hi * 1000)) if found else None), dump
+
+
+# purpose: Honest words for a blind-aware latency sample that is not a measured
+#   delay: the screen could not be read, which says nothing about the app.
+# input: info: the dict filled by measure_latency; limit_ms; what: subject;
+#   load: host load text. output: note, or "" when the status is seen/never.
+def blind_note(info, limit_ms, what, load="-"):
+    st = (info or {}).get("status")
+    n, err = info.get("blind_polls", 0) if info else 0, (info or {}).get("last_error") or "-"
+    if st == "unreadable":
+        return ("%s: screen unreadable: %d blind poll(s), last dump error: %s "
+                "(host load %s) - not judged as app latency" % (what, n, err, load))
+    if st == "inconclusive":
+        return ("%s: %d blind poll(s) (no dump taken, last dump error: %s) covered the time around the "
+                "limit of %d ms, host load %s - dump failures, not app latency" % (what, n, err, limit_ms, load))
+    return ""
 
 
 # purpose: Verdict and words for a measured delay against its limit.
@@ -1610,12 +1708,18 @@ def parse_redacted_line(line):
 # input: screen_ok/screen_why from own_deleted_state; peer_ok: peer saw the
 #   redaction; delay_ms/limit_ms as latency_verdict; first_pass/load: when the
 #   passing poll was the first one and it alone outran the limit, the latency
-#   leg is named as dump overhead (inconclusive_note), not as a late show.
+#   leg is named as dump overhead (inconclusive_note), not as a late show;
+#   blind_info: measure_latency's info, an inconclusive/unreadable status is
+#   named by blind_note (blind polls, host load), never as a late show.
 # output: (ok, note).
-def delete_verdict(screen_ok, screen_why, peer_ok, delay_ms, limit_ms, first_pass=False, load="-"):
+def delete_verdict(screen_ok, screen_why, peer_ok, delay_ms, limit_ms, first_pass=False, load="-",
+                   blind_info=None):
     what = "deleted message label on the phone"
     lat_ok, lat_note = latency_verdict(delay_ms, limit_ms, what)
-    if latency_inconclusive(first_pass, delay_ms, limit_ms):
+    if blind_note(blind_info, limit_ms, what, load):
+        lat_ok = False
+        lat_note = blind_note(blind_info, limit_ms, what, load)
+    elif latency_inconclusive(first_pass, delay_ms, limit_ms):
         lat_ok = False
         lat_note = inconclusive_note(delay_ms, limit_ms, what, load)
     bad = []

@@ -87,7 +87,7 @@ pub fn client_view_with_names(
             None => (s(e, "/content/body"), s(e, "/content/formatted_body")),
         };
         let msgtype = s(e, "/content/msgtype");
-        json!({
+        let mut it = json!({
             "event_id": id,
             "sender": sender,
             "sender_name": name,
@@ -101,7 +101,9 @@ pub fn client_view_with_names(
             "in_reply_to": s(e, "/content/m.relates_to/m.in_reply_to/event_id"),
             "mentions_user_ids": e.pointer("/content/m.mentions/user_ids").cloned().unwrap_or_else(|| json!([])),
             "reactions": reactions.get(&id).cloned().unwrap_or_default(),
-        })
+        });
+        crate::console_media::add_media_fields(&mut it, e);
+        it
     };
 
     // Pass 2: list items.

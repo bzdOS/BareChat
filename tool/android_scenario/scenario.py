@@ -50,7 +50,7 @@
 #                       installed app (debuggable means capture)
 # output: per step `OK <step>` or `FAIL <step> <reason>`, then one line
 #   `SCENARIO: OK steps=N/N mode=.. apk=<sha256>` or `SCENARIO: FAIL ...`; the
-#   table steps.tsv (step, result, method, evidence, reason) and the journal
+#   table steps.tsv (step, result, method, evidence, reason, ms) and the journal
 #   scenario.log (the same lines as this output) in the run directory
 #   run-<mode>-<stamp>-<pid>.
 #   rc 0 only if every step is OK. The release build blocks screen capture, so
@@ -70,6 +70,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -242,7 +243,7 @@ class Device:
         self.adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
         self.adb("shell", "input", "keyevent", *(["KEYCODE_DEL"] * n))
 
-    def wait_for(self, pred, secs=15, step=1.5):
+    def wait_for(self, pred, secs=15, step=0.5):
         end = time.time() + secs
         ns = []
         while time.time() < end:
@@ -280,11 +281,27 @@ SETTLE_LOAD = 3.0
 SETTLE_CAP_S = 120
 
 
+class ScenarioKilled(BaseException):
+    """SIGTERM (the autobuild's `timeout` on rc=124) arrived while the steps ran."""
+
+    def __init__(self, signame="SIGTERM"):
+        super().__init__(signame)
+        self.signame = signame
+
+
+def _raise_killed(signum, _frame):
+    raise ScenarioKilled(signal.Signals(signum).name)
+
+
 class Runner:
     def __init__(self, dev, peer_env):
+        self.cur_step = ""
         self.dev, self.peer_env = dev, peer_env
         self.reach = lib.stand_reach
         self.rows, self.notes = [], []
+        self.row_ms = []  # parallel to rows: step start to result, ms (steps.tsv last column)
+        self.clock = time.monotonic
+        self._step_t0 = None
         self.stamp = time.strftime("%H%M%S")
         self.push_dialogs = 0
         self.expect_preview = ""
@@ -300,10 +317,10 @@ class Runner:
         self.peer_calls.append((args, r.returncode, r.stdout, r.stderr))
         return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1]
 
-    def peer_full(self, *args):
-        """Whole stdout of a peer command (evidence only)."""
+    def peer_full(self, *args, timeout=400):
+        """Whole stdout of a peer command (evidence only). `timeout` bounds the child process."""
         r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py")] + list(args),
-                           env=self.peer_env, capture_output=True, text=True, timeout=400)
+                           env=self.peer_env, capture_output=True, text=True, timeout=timeout)
         self.peer_calls.append((args, r.returncode, r.stdout, r.stderr))
         return r.returncode == 0, r.stdout
 
@@ -359,8 +376,11 @@ class Runner:
         return "; evidence: " + ", ".join(names)
 
     def record(self, name, ok, files, note=""):
+        t0, self._step_t0 = self._step_t0, None
+        ms = 0 if t0 is None else int(round((self.clock() - t0) * 1000))
         self.rows.append((name, ok, files, note))
-        print(lib.mark(name, ok, note), flush=True)
+        self.row_ms.append(ms)
+        print(lib.mark(name, ok, note, ms), flush=True)
 
     def skip(self, name, why):
         self.record(name, False, [], "skipped: " + why)
@@ -391,6 +411,8 @@ class Runner:
         return made
 
     def step(self, name, fn):
+        self.cur_step = name
+        self._step_t0 = self.clock()
         self.dev.made, self.dev.flat = [], []
         self.peer_calls = []
         try:
@@ -440,14 +462,17 @@ class Runner:
     def send_composer(self):
         """Press the on-screen send button; fall back to the keyboard's enter key."""
         d = self.dev
-        time.sleep(1.5)
-        ns = d.nodes()
+
+        def composer_empty(n):
+            return bool(lib.of_class(n, "EditText")) and lib.of_class(n, "EditText")[-1]["text"] == ""
+        # Was a fixed 1.5 s: the send button shows once the text is in; same bound.
+        ns, _ = self.poll_screen(lambda n: lib.find(n, lib.N_SEND, cls="Button") is not None, 1.5)
         btn = lib.find(ns, lib.N_SEND, cls="Button")
         if btn:
             d.tap_node(btn)
-            time.sleep(2)
-            ns = d.nodes()
-            if lib.of_class(ns, "EditText") and lib.of_class(ns, "EditText")[-1]["text"] == "":
+            # Was a fixed 2 s: the composer empties once the app took the send; same bound.
+            ns, _ = self.poll_screen(composer_empty, 2)
+            if composer_empty(ns):
                 return
             self.notes.append("send button tap left the text in the composer; sent with enter key")
         d.adb("shell", "input", "keyevent", "KEYCODE_ENTER")
@@ -475,12 +500,28 @@ class Runner:
     def message_node(self, ns, text):
         cands = [n for n in ns if n["cls"] == "Button" and text in n["desc"] and lib.visible(n)
                  and n["bounds"][3] - n["bounds"][1] > 40]
-        return cands[-1] if cands else None
+        if cands:
+            return cands[-1]
+        # A file bubble carries only "Encrypted, Message options" in its own description; the file
+        # name is the text of a child node inside it. Take the bubble that contains such a child.
+        inner = [n for n in ns if lib.visible(n) and (text in n["text"] or text in n["desc"])
+                 and n["rid"] != "chat.message-bubble"]
+        bubbles = [b for b in ns if b["cls"] == "Button" and b["rid"] == "chat.message-bubble"
+                   and lib.visible(b) and b["bounds"][3] - b["bounds"][1] > 40
+                   and any(b["bounds"][0] <= c["bounds"][0] and b["bounds"][1] <= c["bounds"][1]
+                           and c["bounds"][2] <= b["bounds"][2] and c["bounds"][3] <= b["bounds"][3]
+                           for c in inner)]
+        return bubbles[-1] if bubbles else None
 
     def hide_keyboard(self):
         """Deliberately does nothing: the escape key on this app also leaves the chat, and
         every action used here works with the keyboard up. Kept so call sites read clearly."""
         time.sleep(0.5)
+
+    def poll_screen(self, pred, secs, interval_s=0.4):
+        """Read the screen until `pred` holds, at most `secs` (lib.poll_until). Returns (nodes, held)."""
+        return lib.poll_until(self.dev.nodes, pred, lambda: getattr(self, "clock", time.monotonic)(),
+                              lambda t: time.sleep(t), secs, interval_s)
 
     def open_menu_for(self, text):
         d = self.dev
@@ -516,8 +557,9 @@ class Runner:
             n = lib.find(ns, room_name, cls="Button")
             if n and lib.is_chat_list(ns):
                 d.tap_node(n)
-                time.sleep(3)
-                return d.nodes()
+                # Was a fixed 3 s: the room is open once its screen and title show; same bound.
+                ns, _ = self.poll_screen(lambda x: lib.is_room_open(x) and lib.find(x, room_name) is not None, 3)
+                return ns
             d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
             time.sleep(0.8)
         return d.nodes()
@@ -611,6 +653,11 @@ class Runner:
         d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
         return True, name, ""
 
+    # Accepts the invite of THIS run's encrypted room (name from rooms.json, resolved when the step
+    # runs): the account may hold many invites of older runs, the first one in the list is not ours.
+    def s_accept_enc_invite(self):
+        return self.s_accept_invite(room=self.rooms["names"]["enc"])
+
     def s_accept_invite(self, want=1, label="invites-accepted", room=None):
         d = self.dev
         want_room = room
@@ -618,11 +665,11 @@ class Runner:
         # Seconds the list has been up without a sync: from the login step when it ran.
         waited_from = getattr(self, "list_reached_at", None) or step_start
         window_start = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
-        time.sleep(4)
-        ns = d.nodes()
         def filter_row_shown(nodes):
             return (lib.find(nodes, lib.N_INVITES_CHIP, cls="Button")
                     or lib.find(nodes, lib.N_MORE_FILTERS))
+        # Was a fixed 4 s: the filter row shows once the list is up; same bound.
+        ns, _ = self.poll_screen(lambda n: bool(filter_row_shown(n)), 4)
         shown = filter_row_shown(ns)
         for _ in range(6):  # the filter row scrolls away with a long list; bring it back
             if shown:
@@ -902,14 +949,27 @@ class Runner:
         d.tap_node(thumb[0])
         limit = lib.latency_limit_ms(os.environ, ENV_SHOW_LIMIT, REACTION_SHOW_LIMIT_MS)
         start = time.monotonic()
+        info = {}
         delay, _ = lib.measure_latency(
             d.nodes, lambda ns: lib.reaction_visible(ns, lib.THUMBS_UP),
-            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
+            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S,
+            blind=self.dump_blind, error=self.dump_error, info=info)
         name, _ = d.evidence("reaction")
         ok, note = lib.latency_verdict(delay, limit, "reaction on the phone")
+        if lib.blind_note(info, limit, "reaction on the phone", lib.host_load()):
+            # Unreadable screen in the deciding window: FAIL with the honest text, no retry here.
+            ok, note = False, lib.blind_note(info, limit, "reaction on the phone", lib.host_load())
         self.latency.append(("reaction_input_phone", delay, limit))
         self.reaction_shown = ok
         return ok, name, note
+
+    def dump_blind(self, ns):
+        """A poll answer that is no screen: empty list while the device reports dump failures."""
+        return ns == [] and bool(getattr(self.dev, "dump_failures", None))
+
+    def dump_error(self):
+        fails = getattr(self.dev, "dump_failures", None)
+        return fails[-1][:120] if fails else ""
 
     def s_reaction_wire(self):
         ok, name, note = self._reaction_wire()
@@ -999,10 +1059,14 @@ class Runner:
         limit = lib.latency_limit_ms(os.environ, ENV_REDACT_LIMIT, REACTION_REDACT_LIMIT_MS)
         d.tap_node(chip)  # tapping the own reaction takes it back
         start = time.monotonic()
+        info = {}
         delay, _ = lib.measure_latency(
             d.nodes, lambda ns: lib.own_reaction_chip(ns, lib.THUMBS_UP) is None,
-            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
+            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S,
+            blind=self.dump_blind, error=self.dump_error, info=info)
         lat_ok, lat_note = lib.latency_verdict(delay, limit, "own reaction", "gone")
+        if lib.blind_note(info, limit, "own reaction", lib.host_load()):
+            lat_ok, lat_note = False, lib.blind_note(info, limit, "own reaction", lib.host_load())
         self.latency.append(("reaction_redact_app_alive", delay, limit))
         pid_after = d.adb("shell", "pidof", PKG)
         log = d.adb("logcat", "-d")
@@ -1091,9 +1155,11 @@ class Runner:
             polls[0] += 1
             self.delete_snaps.setdefault("first_poll", getattr(d, "last_xml", ""))
             return got
+        info = {}
         delay, _ = lib.measure_latency(
             fetch, lambda ns: lib.own_deleted_state(ns, text, markers, deleted_before)[0],
-            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S)
+            time.monotonic, time.sleep, start, limit / 1000.0, LATE_WINDOW_S,
+            blind=self.dump_blind, error=self.dump_error, info=info)
         name, ns2 = d.evidence("delete-message")
         screen_ok, screen_why = lib.own_deleted_state(ns2, text, markers, deleted_before)
         # The peer's server view can lag the phone's own label: poll it like the wire check.
@@ -1107,7 +1173,9 @@ class Runner:
             time.sleep(WIRE_POLL_STEP_S)
         return {"name": name, "delay": delay, "limit": limit, "screen_ok": screen_ok,
                 "screen_why": screen_why, "peer_ok": peer_ok,
-                "inconclusive": lib.latency_inconclusive(polls[0] == 1, delay, limit)}
+                "blind_info": info,
+                "inconclusive": bool(lib.blind_note(info, limit, "x"))
+                or lib.latency_inconclusive(polls[0] == 1, delay, limit)}
 
     def settle(self):
         """Wait for the host load to drop under SETTLE_LOAD, at most SETTLE_CAP_S;
@@ -1126,7 +1194,8 @@ class Runner:
             return False, r["name"], r["failed"]
         self.latency.append(("delete_message", r["delay"], r["limit"]))
         ok, note = lib.delete_verdict(r["screen_ok"], r["screen_why"], r["peer_ok"], r["delay"], r["limit"],
-                                      first_pass=r["inconclusive"], load=lib.host_load())
+                                      first_pass=r["inconclusive"], load=lib.host_load(),
+                                      blind_info=r.get("blind_info"))
         return ok, r["name"], note
 
     def _no_trace(self, label):
@@ -1173,8 +1242,22 @@ class Runner:
             return ok, name, note
         return run
 
+    def room_guard(self, ns, key="enc"):
+        """'' when the dump shows the room `key` open (back button, composer, its title); else what was
+        searched and what the dump had. The net steps act only inside that room."""
+        title = self.rooms["names"][key]
+        if lib.is_room_open(ns) and lib.find(ns, title) is not None:
+            return ""
+        shown = sorted({n["desc"][:40] for n in ns if n["desc"]})[:8]
+        return "room %r not open (back button + composer + title searched); screen had: %s" % (title, shown)
+
     def s_net_cut(self):
         d = self.dev
+        # Earlier steps (media) may leave the app on another screen (the share picker); open the
+        # room first and cut nothing when that fails.
+        ok, name, note = self.s_open_enc("enc")
+        if not ok:
+            return False, name, "setup: " + note
         d.adb("shell", "cmd", "connectivity", "set-chain3-enabled", "true")
         d.adb("shell", "cmd", "connectivity", "set-package-networking-enabled", "false", PKG)
         chain, allowed = self.net_state()
@@ -1201,12 +1284,20 @@ class Runner:
     def s_net_peer_after(self):
         d = self.dev
         text = "offline %s" % self.stamp
+        bad = self.room_guard(d.nodes())
+        if bad:
+            name, _ = d.evidence("net-peer-message-arrived")
+            return False, name, bad
         ns = d.wait_for(lambda n: lib.message_visible(n, text), 90)
         name, ns = d.evidence("net-peer-message-arrived")
         return lib.encrypted_message_visible(ns, text), name, lib.encrypted_message_reason(ns, text)
 
     def s_net_phone_after(self):
         text = "back %s" % self.stamp
+        bad = self.room_guard(self.dev.nodes())
+        if bad:
+            name, _ = self.dev.evidence("net-phone-sent")
+            return False, name, bad
         self.compose(text)
         self.hide_keyboard()
         name, ns = self.dev.evidence("net-phone-sent")
@@ -1258,7 +1349,7 @@ class Runner:
         self.rooms = json.load(open(os.path.join(self.peer_env["SCENARIO_DIR"], "rooms.json")))
         self.repeat_rows = []
         plan = [dict(name="login", fn=self.s_login, needs=[]),
-                dict(name="accept_invite", fn=self.s_accept_invite, needs=["login"]),
+                dict(name="accept_invite", fn=self.s_accept_enc_invite, needs=["login"]),
                 dict(name="open_encrypted_chat", fn=self.s_open_enc, needs=["accept_invite"])]
         plan += [dict(name="peer_to_phone_%d" % i, fn=lambda i=i: self.s_repeat_peer_to_phone(i),
                       needs=["open_encrypted_chat"]) for i in range(1, n + 1)]
@@ -1288,7 +1379,7 @@ class Runner:
         def e(name, fn, needs=(), **kw):
             return dict(name=name, fn=fn, needs=list(needs), **kw)
         p = [e("login", self.s_login),
-             e("accept_invite", self.s_accept_invite, ["login"])]
+             e("accept_invite", self.s_accept_enc_invite, ["login"])]
         if lib.optional_on(self.peer_env, "SCENARIO_FRAME_LIST_MENU"):
             p.append(e("frame_list_menu", self.s_frame_list_menu, ["login"]))
         if lib.optional_on(self.peer_env, "SCENARIO_FRAME_LIST_SEARCH"):
@@ -1316,6 +1407,7 @@ class Runner:
               e("reaction_redacted_no_trace_after_restart", self.s_reaction_redacted_no_trace_after_restart,
                 ["reaction_redacted_no_trace"]),
               e("delete_message_both_sides", self.s_delete_message, ["reopen_encrypted_chat"]),
+              ] + self.media_plan() + [
               e("net_cut", self.logcat_on_fail("net_cut", self.s_net_cut), ["reopen_encrypted_chat"]),
               e("net_offline_peer_message", self.logcat_on_fail("net_offline_peer_message", self.s_net_offline_peer_message), ["net_cut"]),
               e("net_restore", self.logcat_on_fail("net_restore", self.s_net_restore), cleanup_for="net_cut"),
@@ -1323,6 +1415,33 @@ class Runner:
                 ["net_restore", "encrypted_peer_to_phone"]),
               e("net_phone_message_after_restore", self.logcat_on_fail("net_phone_message_after_restore", self.s_net_phone_after),
                 ["net_restore", "encrypted_phone_to_peer"])]
+        return p
+
+    def media_plan(self):
+        """Media steps per kind, after delete_message_both_sides. On unless SCENARIO_MEDIA=0;
+        any value other than unset/0/1 is refused."""
+        sw = self.peer_env.get("SCENARIO_MEDIA", "")
+        if sw not in ("", "0", "1"):
+            raise SystemExit("scenario: SCENARIO_MEDIA must be unset, 0 (off) or 1 (on), got %r" % sw)
+        if sw == "0":
+            return []
+        import media_fixtures as mf
+        need = ["reopen_encrypted_chat"]
+        p = [dict(name="media_recv_" + k, fn=lambda k=k: mf.step_recv(self, k), needs=list(need))
+             for k in mf.KINDS]
+        p += [dict(name="media_send_" + k, fn=lambda k=k: mf.step_send(self, k), needs=list(need))
+              for k in mf.SEND_KINDS]
+        p += [dict(name="media_send_" + k, fn=lambda k=k: mf.APP_SEND_STEPS[k](self), needs=list(need))
+              for k in mf.APP_SEND_KINDS]
+        if lib.optional_on(self.peer_env, "SCENARIO_MEDIA_LARGE"):
+            p += [dict(name="media_recv_" + k, fn=lambda k=k: mf.step_recv(self, k), needs=list(need))
+                  for k in mf.LARGE_KINDS]
+            p += [dict(name="media_send_" + k, fn=lambda k=k: mf.step_send(self, k), needs=list(need))
+                  for k in mf.LARGE_KINDS]
+        p.append(dict(name="media_autosave_gallery", fn=lambda: mf.step_autosave_gallery(self), needs=list(need)))
+        p += [dict(name="media_offline_send", fn=lambda: mf.step_send_offline(self), needs=list(need)),
+              dict(name="media_cancel_upload", fn=lambda: mf.step_cancel_upload(self), needs=list(need)),
+              dict(name="media_saved_file_sha", fn=lambda: mf.step_recv_saved_sha(self), needs=list(need))]
         return p
 
 
@@ -1396,12 +1515,15 @@ def main():
 
 
 def run_locked(parent):
+    signal.signal(signal.SIGTERM, _raise_killed)
     outdir = lib.begin_run(parent)
     os.environ["SCENARIO_DIR"] = outdir
     tee = lib.Tee(lib.journal_file(outdir), sys.stdout)
     sys.stdout = tee
     try:
         return run_main(parent, outdir)
+    except ScenarioKilled:
+        raise  # run_main committed (or failed to); never discard the evidence of a killed run
     except BaseException:
         lib.discard_run(outdir)
         raise
@@ -1504,22 +1626,33 @@ def run_main(parent, outdir):
     r.record("register_accounts", True, [],
              lib.SKIP_MARK + "existing accounts from the accounts file, nothing registered")
     args = sys.argv[1:]
-    if args[:2] == ["--repeat-block", "peer_to_phone"] and len(args) == 3 and args[2].isdigit():
-        run_with_peer_logout(r, lambda: r.run_repeat(int(args[2])))
-        print("REPEAT peer_to_phone: " + lib.repeat_summary(getattr(r, "repeat_rows", [])))
-    elif args:
-        print("scenario: usage: scenario.py [--repeat-block peer_to_phone N]", file=sys.stderr)
-        return 2
-    else:
-        run_with_peer_logout(r, r.run)
+    killed = None
+    try:
+        if args[:2] == ["--repeat-block", "peer_to_phone"] and len(args) == 3 and args[2].isdigit():
+            run_with_peer_logout(r, lambda: r.run_repeat(int(args[2])))
+            print("REPEAT peer_to_phone: " + lib.repeat_summary(getattr(r, "repeat_rows", [])))
+        elif args:
+            print("scenario: usage: scenario.py [--repeat-block peer_to_phone N]", file=sys.stderr)
+            return 2
+        else:
+            run_with_peer_logout(r, r.run)
+    except ScenarioKilled as e:
+        # Keep the run: later SIGTERMs must not interrupt the commit.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        killed = e
+        running = getattr(r, "cur_step", "") if getattr(r, "_step_t0", None) is not None else ""
+        where = running or ("after " + r.rows[-1][0] if r.rows else "-")
+        r.record("scenario_killed", False, [], "killed by %s during step %s" % (e.signame, where))
     for n in r.notes:
         print("note: " + n, file=sys.stderr)
     with open(os.path.join(outdir, "steps.tsv"), "w", encoding="utf-8") as f:
-        f.write(lib.steps_table(r.rows, mode, sha))
+        f.write(lib.steps_table(r.rows, mode, sha, getattr(r, "row_ms", None)))
     for step, delay, limit in r.latency:
         print(lib.latency_line(step, delay, limit))
     print(lib.final_line(r.rows, mode, sha))
     print("RESULT: " + lib.commit_run(parent, outdir, mode))
+    if killed is not None:
+        return 124
     return 0 if r.rows and all(row[1] for row in r.rows) else 1
 
 

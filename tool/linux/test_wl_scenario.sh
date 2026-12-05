@@ -2,9 +2,11 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_TEST_WL_SCENARIO
-# purpose: Offline test of wl_scenario.sh with stubs for sway, swaymsg, wtype, grim, ImageMagick,
-#   tesseract, curl, the keyring and session bus, the app, the server scripts, the peer and the
-#   accounts script. Frames are text files named after the step; the OCR stub prints them.
+# purpose: Offline test of wl_scenario.sh with stubs for sway, swaymsg, wtype, grim, the accessibility-tree
+#   reader, curl, the keyring and session bus, the app, the server scripts, the peer and the accounts script.
+#   Frames are text files named after the step; the tree stub shows what the last frame shows (the fixtures are
+#   the model of the app). ImageMagick and tesseract stubs exist only to FAIL the run if anything calls them:
+#   no state of the app is ever read from a frame.
 # intent: Checks the order of the blocks, that the server is stopped and started, that every
 #   recorded process is gone after a failure in the middle, that the server is brought back when
 #   the run dies while it is down, that the last line names the failing step, and that a password
@@ -23,6 +25,15 @@ RUN=123456; ROOM="scn-$RUN"
 # the scenario under test lives in a copy so that it finds its own repo layout
 mkdir -p "$tmp/repo/tool" "$tmp/repo/scripts"; cp -r "$dir" "$tmp/repo/tool/linux"
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then sed -i '/WL_HS_DIR\/stop.sh/d' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+# deliberately broken copies for the semantics-act cases: sem_act never acts / sem_field never reads
+if [ "${WL_TEST_MUTATE:-0}" = noact ]; then sed -i 's/^sem_act() {$/sem_act() { return 1/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+if [ "${WL_TEST_MUTATE:-0}" = nofield ]; then sed -i 's/^sem_field() {$/sem_field() { return 1/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+# deliberately broken copies for the tree-read group (falsification): an old frame read put back into room_state / net_down /
+# net_up (a call of a frame reader), or net_down reading the frame text instead of the tree
+if [ "${WL_TEST_MUTATE:-0}" = ocr_room ]; then sed -i '/^banner_re=/a identify "$out/06-chat-room-state.png" >/dev/null 2>\&1' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+if [ "${WL_TEST_MUTATE:-0}" = ocr_net_down ]; then sed -i 's/shot 11-net-down net_down;/shot 11-net-down net_down; tesseract "$out\/11-net-down.png" x >\/dev\/null 2>\&1;/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+if [ "${WL_TEST_MUTATE:-0}" = ocr_net_up ]; then sed -i 's/^  shot 12-net-up net_up$/  shot 12-net-up net_up; magick "$out\/12-net-up.png" x.png >\/dev\/null 2>\&1/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+if [ "${WL_TEST_MUTATE:-0}" = frame_net_down ]; then sed -i 's/shot 11-net-down net_down; sem_has "$offline_re"; src=$?/shot 11-net-down net_down; grep -Eiq "$offline_re" "$out\/11-net-down.png"; src=$?/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
 scn="$tmp/repo/tool/linux/wl_scenario.sh"
 mkdir -p "$tmp/bin" "$tmp/hs" "$tmp/fix" "$tmp/out"; ev="$tmp/events"; : >"$ev"
 # --- stubs ---
@@ -50,23 +61,55 @@ if [ -f "\$f.late" ] && [ -f "\$f.seen" ]; then f="\$f.late"; fi
 [ -f "\$f.late" ] && : >"\$f.seen"
 if [ -f "\$f.search" ] && [ "\$(grep -o -F "$ROOM" "$tmp/stdin" 2>/dev/null | wc -l)" -ge "\$(cat "$tmp/search_min")" ]; then f="\$f.search"; fi
 if [ -f "\$f" ]; then sed "s/@ROOM@/$ROOM/g; s/@RUN@/$RUN/g" "\$f" >"\$1"; else echo unknown-screen >"\$1"; fi
+cp "\$1" "$tmp/lastframe"
 S
-w magick <<'S'
+# the frame readers: any call is recorded and fails (frames_called is checked by the no_frame_helper_called tests)
+for h in magick identify tesseract convert; do
+w $h <<S
 #!/bin/sh
-for a in "$@"; do last="$a"; done
-cp "$1" "$last"
+echo "$h \$*" >>"$tmp/frames_called"
+exit 97
 S
-w identify <<'S'
+done
+# the accessibility-tree reader (wl_semantics.py): $tmp/sem_mode = hit (every needle is in the tree) |
+# miss (none is) | absent (the reader says UNAVAILABLE, as without an a11y bus) | unset = frame: the tree shows
+# what the last fixture frame shows (has greps the needle in it, text prints it), so the fixtures stay the model of the app
+w sem <<S
 #!/bin/sh
-case "$*" in *'%w %h'*) echo "956 1000" ;; *) echo 1000 ;; esac
-S
-w tesseract <<'S'
-#!/bin/sh
-img="$1"; base="$2"
-case "$*" in
-  *tsv) i=0; : >"$base.tsv"
-        for word in $(cat "$img"); do i=$((i+1)); printf '5\t1\t1\t1\t1\t1\t%s\t%s\t60\t20\t90\t%s\n' $((i*70)) $((i*30)) "$word" >>"$base.tsv"; done ;;
-  *) cat "$img" ;;
+printf '%s\n' "sem \$*" >>"$tmp/sem.calls"
+# sem_down_nth = "<needle substring>:<N>": the Nth call that carries the needle finds no tree (rc 2, as without an a11y bus)
+if [ -f "$tmp/sem_down_nth" ]; then
+  sdn_needle="\$(cut -d: -f1 "$tmp/sem_down_nth")"; sdn_n="\$(cut -d: -f2 "$tmp/sem_down_nth")"
+  case "\$*" in *"\$sdn_needle"*)
+    echo x >>"$tmp/sem_down_hits"
+    if [ "\$(wc -l <"$tmp/sem_down_hits")" -ge "\$sdn_n" ]; then echo "UNAVAILABLE no accessibility bus: stub"; exit 2; fi ;;
+  esac
+fi
+[ "\$1" = act ] && printf '%s\n' "sem \$*" >>"$ev"
+# act: \$tmp/act_mode = unset or ok (the app took the action) | fail (no such node / no action: rc 1, reason on stderr) | unavailable.
+# field: prints $tmp/field_text when that file exists (rc 0), else the line(s) of the last frame the needle matches (rc 1 when none); independent of sem_mode
+if [ "\$1" = act ]; then
+  case "\$(cat "$tmp/act_mode" 2>/dev/null)" in
+    fail) echo "MISS stub: no node matches" >&2; exit 1 ;;
+    unavailable) echo "UNAVAILABLE no accessibility bus: stub"; exit 2 ;;
+    *) exit 0 ;;
+  esac
+fi
+if [ "\$1" = field ]; then
+  [ -f "$tmp/field_text" ] && { cat "$tmp/field_text"; exit 0; }
+  for n in "\$@"; do last="\$n"; done
+  grep -Ei -- "\$last" "$tmp/lastframe" 2>/dev/null; exit \$?
+fi
+if [ "\$1" = tree ]; then
+  printf '0\tframe\tshowing,visible\t0,0,1280,800\tBareChat\t\n1\tlabel\tvisible\t-1,-1,-1,-1\t1 комната соответствует be_alice_x1y2z3\t\n'; exit 0
+fi
+case "\$(cat "$tmp/sem_mode" 2>/dev/null)" in
+  hit) [ "\$1" = text ] && echo "BareChat tree"; exit 0 ;;
+  miss) exit 1 ;;
+  absent) echo "UNAVAILABLE no accessibility bus: stub"; exit 2 ;;
+  *) [ "\$1" = text ] && { cat "$tmp/lastframe" 2>/dev/null; exit 0; }
+     for n in "\$@"; do last="\$n"; done
+     grep -Eiq -- "\$last" "$tmp/lastframe" 2>/dev/null ;;
 esac
 S
 w curl <<S
@@ -173,11 +216,13 @@ good_fixtures() {
   f 13-send-after "after-outage-a-@RUN@ сообщение"
   f 14-recv-after "after-outage-b-@RUN@ сообщение"
 }
+# media steps are on unless WL_MEDIA=0: the stubbed runs switch them off; media_env overrides that
+media_env=(WL_MEDIA=0)
 run_scn() { # run_scn <outdir>: the scenario with all stubs on PATH; prints its last line
-  PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
+  env -u WL_MEDIA "${media_env[@]}" PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
     WL_ACCOUNTS="$tmp/acc" WL_OUT="$1" STAND_WL_PARENT=parent STAND_WL_CONF="$tmp/conf" \
     WL_RUN_ID=$RUN WL_USER_A=fixa WL_USER_B=fixb WL_PEER_CMD="$tmp/peer" WL_ACCOUNTS_CMD="$tmp/accounts" WL_LEFTOVER_CHECK="$tmp/leftover.py" \
-    WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "$scn" 2>>"$tmp/stderr" | tail -1
+    WL_SEMANTICS_CMD="$tmp/bin/sem" WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "$scn" 2>>"$tmp/stderr" | tail -1
 }
 n=0; bad=""
 t() { local name="$1"; shift; n=$((n + 1)); "$@" >/dev/null 2>&1 || bad="$bad $name"; }
@@ -214,12 +259,11 @@ t fixed_pair_used bash -c 'grep -q "^accounts get fixa" "$0" && grep -q "^accoun
 t room_per_run grep -q "^peer create .* scn-$RUN " "$ev"
 t peer_password_stdin grep -q "$SECRET" "$tmp/peer.stdin"
 t no_secret_in_table bash -c '! grep -rq "$0" "$1"' "$SECRET" "$tmp/out1"
-# clicks on the filtered list: the stub OCR puts word number i at x=(i*70+30)/2
 click_xs="$(grep -o 'cursor set [0-9]* ' "$ev" | cut -d' ' -f3 | tr '\n' ' ')"
-# join_a presses the Accept button (word 10 of 03-invite-a: x=365), not a row found by digits
-t join_clicks_accept_button test "$(echo $click_xs | cut -d' ' -f2)" = 365
-# opening the joined room takes the LOWEST digit match (row title, word 8 of 04-list-a: x=295), not the search field
-t open_clicks_lowest_room_match test "$(echo $click_xs | cut -d' ' -f3)" = 295
+# every app element is acted on through the semantics reader (act), never by a pointer move
+t no_pointer_move_in_a_run test -z "$click_xs"
+t join_accepts_through_semantics bash -c 'grep -q "^sem act --regex --pid [0-9]* ^(принять|accept)\\\\b$" "$0"' "$ev"
+t open_acts_on_the_room_row bash -c 'grep -q "^sem act --regex --pid [0-9]* scn-'"$RUN"'$" "$0"' "$ev"
 t typed_a_message grep -q "hello-from-a-$RUN" "$tmp/stdin"
 # tokens: none left in the run dir, each logged-in session logged out, no token text in the run dir
 tok_clean() { # tok_clean <outdir> <ev>: no .tok* file, no token text, a logout per login on a token path that is gone
@@ -278,6 +322,72 @@ t fail4_net_up test "${last4%% table=*}" = "SCENARIO: FAIL step=net_up"
 good_fixtures; f 12-net-up "ничего не показано"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last4b="$(run_scn "$tmp/out4b")"
 t fail4b_net_up_blank test "${last4b%% table=*}" = "SCENARIO: FAIL step=net_up"
+# ---- 4c: room_state / net_down / net_up read the accessibility tree: hit goes on, miss fails with the reason in the
+# steps table, an unavailable tree fails with "accessibility tree unavailable"; no frame helper is ever called ----
+tbl_of() { ls -dt "$tmp/$1"/scn-*/steps.tsv 2>/dev/null | head -1; }
+down_nth() { printf '%s\n' "$1" >"$tmp/sem_down_nth"; : >"$tmp/sem_down_hits"; }
+clean_run() { good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/sem_mode" "$tmp/act_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; }
+# the good run above already asked for the banner, the offline text and the back-online text
+t room_state_asked_the_tree_for_the_banner grep -q '^sem has --regex --pid [0-9]* не защищена сквозным шифрованием|is not end-to-end encrypted$' "$tmp/sem.calls"
+t tree_hit_good_run_passes_room_state_net_down_net_up bash -c 'grep -q "^room_state	OK" "$0" && grep -q "^net_down	OK.*app shows: нет сети" "$0" && grep -q "^net_up	OK" "$0"' "$table1"
+# room_state: the plain room's notice is not in the tree
+clean_run; f 06-chat-room-state "@ROOM@ сообщение..."
+last4c="$(run_scn "$tmp/out4c")"
+t room_state_tree_miss_fails_step test "${last4c%% table=*}" = "SCENARIO: FAIL step=room_state"
+t room_state_tree_miss_reason_in_steps bash -c 'grep -q "^room_state	FAIL.*the accessibility tree has no «room is not end-to-end encrypted» notice" "$0"' "$(tbl_of out4c)"
+# room_state: no tree at all
+clean_run; down_nth "не защищена сквозным:1"
+last4d="$(run_scn "$tmp/out4d")"
+t room_state_tree_down_fails_step test "${last4d%% table=*}" = "SCENARIO: FAIL step=room_state"
+t room_state_tree_down_reason_in_steps bash -c 'grep -q "^room_state	FAIL.*accessibility tree unavailable (rc 2)" "$0"' "$(tbl_of out4d)"
+# net_down: the offline text is not in the tree (case 3 above) names the step; here the reason, and the tree-down case
+clean_run; f 11-net-down "ничего не показано"
+last4e="$(run_scn "$tmp/out4e")"
+t net_down_tree_miss_fails_step test "${last4e%% table=*}" = "SCENARIO: FAIL step=net_down"
+t net_down_tree_miss_reason_in_steps bash -c 'grep -q "^net_down	FAIL.*app shows a no-network state" "$0"' "$(tbl_of out4e)"
+clean_run; down_nth "no connection:1"
+last4f="$(run_scn "$tmp/out4f")"
+t net_down_tree_down_fails_step test "${last4f%% table=*}" = "SCENARIO: FAIL step=net_down"
+t net_down_tree_down_reason_in_steps bash -c 'grep -q "^net_down	FAIL.*accessibility tree unavailable (rc 2)" "$0"' "$(tbl_of out4f)"
+t server_restored_after_net_down_tree_down test -e "$tmp/hs/up"
+# net_up: the offline text is still in the tree
+clean_run; f 12-net-up "нет сети поиск комнат"
+last4g="$(run_scn "$tmp/out4g")"
+t net_up_tree_still_offline_fails_step test "${last4g%% table=*}" = "SCENARIO: FAIL step=net_up"
+t net_up_tree_still_offline_reason_in_steps bash -c 'grep -q "^net_up	FAIL.*app back to the synchronized state" "$0"' "$(tbl_of out4g)"
+# net_up: neither offline nor the chat/list text (a blank tree) is not back either
+clean_run; f 12-net-up "ничего не показано"
+last4h="$(run_scn "$tmp/out4h")"
+t net_up_tree_blank_fails_step test "${last4h%% table=*}" = "SCENARIO: FAIL step=net_up"
+t net_up_tree_blank_reason_in_steps bash -c 'grep -q "^net_up	FAIL.*app back to the synchronized state" "$0"' "$(tbl_of out4h)"
+# net_up: the tree is gone (the second offline read; the first one is net_down's)
+clean_run; down_nth "no connection:2"
+last4i="$(run_scn "$tmp/out4i")"
+t net_up_tree_down_fails_step test "${last4i%% table=*}" = "SCENARIO: FAIL step=net_up"
+t net_up_tree_down_reason_in_steps bash -c 'grep -q "^net_up	FAIL.*accessibility tree unavailable (rc 2)" "$0"' "$(tbl_of out4i)"
+# room_state, encrypted room: the notice must NOT be in the tree (the block cut out of the scenario, run on its own)
+sed -n '/^banner_re=/,/^esac$/p' "$scn" >"$tmp/rs_block.sh"
+rs_run() { # rs_run <enc> <tree text>: prints "ok" or "FAIL <reason>"
+  ( cd "$tmp" && printf '%s\n' "$2" >"$tmp/lastframe"; rm -f "$tmp/sem_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits"
+    [ -n "${RS_DOWN:-}" ] && { printf 'не защищена сквозным:1\n' >"$tmp/sem_down_nth"; : >"$tmp/sem_down_hits"; }
+    export WL_SEMANTICS_CMD="$tmp/bin/sem" STAND_WL_RUN="$tmp/run_rs"; mkdir -p "$STAND_WL_RUN"
+    enc="$1"; WL_GATES=1; src=0
+    fail() { echo "FAIL $1: $2"; exit 0; }
+    shot() { :; }; sleep() { :; }; say() { :; }
+    wait_text() { sem_has "$3" && return 0; return 1; }
+    sed -n '/^sem_has() {/,/^}/p' "$scn" >"$tmp/rs_fn.sh"
+    # shellcheck source=/dev/null
+    . "$tmp/rs_fn.sh"; . "$tmp/rs_block.sh"; echo ok )
+}
+t room_state_encrypted_tree_without_notice_passes test "$(rs_run encrypted 'сообщение...')" = ok
+t room_state_encrypted_tree_with_notice_fails test "$(rs_run encrypted 'эта комната не защищена сквозным шифрованием')" = "FAIL room_state: server says encrypted but the accessibility tree has the notice that the room is not encrypted"
+t room_state_encrypted_tree_down_fails_with_phrase test -n "$(RS_DOWN=1 rs_run encrypted x | grep -F "FAIL room_state: accessibility tree unavailable (rc 2)")"
+rm -f "$tmp/sem_down_nth" "$tmp/sem_down_hits"
+# no frame reader ran in any of these runs
+t no_frame_helper_called_tree_group test ! -s "$tmp/frames_called"
+clean_run
+[ "${WL_TEST_STOP_AFTER:-}" = tree ] && fin
+
 # ---- 5: with a token secret file the server is restarted with it, secret only inside the shell ----
 good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 printf 'TokSecretValue77' >"$tmp/tokfile"
@@ -316,7 +426,7 @@ good_fixtures; f 03-invite-a "чаты поиск комнат приглаше�
 last7b="$(run_scn "$tmp/out7b")"
 t own_invite_among_foreign_passes test "${last7b%% table=*}" = "SCENARIO: OK steps=15"
 
-# ---- 8: OCR reads the Latin prefix as Cyrillic; the run's digits decide ----
+# ---- 8: a room name whose Latin prefix is spelled in Cyrillic letters: the run's digits decide ----
 cyr_row() { printf 'чаты поиск комнат приглашения требуют вашего внимания $сп-%s принять' "$1"; }
 good_fixtures; f 03-invite-a "$(cyr_row $RUN)"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last8="$(run_scn "$tmp/out8")"
@@ -336,7 +446,7 @@ t decline_count_in_note bash -c 'grep -q "^invite_a	OK.*leftover invites of A: d
 
 # ---- 10: the run's room is found through the app's search field, not the first viewport ----
 t search_types_run_room bash -c 'grep -q "scn-'"$RUN"'" "$0"' "$tmp/stdin"
-t search_clicks_field_before_invite_wait bash -c 'grep -c "^swaymsg .*cursor press" "$0" | grep -qv "^0$"' "$ev"
+t search_acts_on_field_before_invite_wait bash -c 'grep -q "^sem act --regex --pid [0-9]* (поиск комнат|search rooms)$" "$0"' "$ev"
 # ---- 11: decline-old against a stub homeserver: the reported count is real and a survivor is a failure ----
 cat >"$tmp/hs11.py" <<'S'
 import http.server, json, sys
@@ -372,14 +482,14 @@ t decline_ok_reports_none_remaining bash -c 'echo "$0" | grep -q "remaining 0"' 
 t decline_survivor_fails bash -c '[ "$0" != 0 ]' "$rc11_stuck"
 t decline_survivor_named bash -c 'echo "$0" | grep -q "still pending"' "$r11_stuck"
 
-# ---- 12: the composer hint is faint and OCR misses it; the unique message text is the proof ----
+# ---- 12: the composer hint is not in the tree text; the unique message text is the proof ----
 good_fixtures
 f 07-b-to-a "hello-from-b-@RUN@ 1 сообщ."
 f 10-restart-chat "hello-from-a-@RUN@ hello-from-b-@RUN@ 2 сообщ."
 f 14-recv-after "after-outage-b-@RUN@ 3 сообщ."
 : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last12="$(run_scn "$tmp/out12")"
-t no_hint_ocr_still_passes test "${last12%% table=*}" = "SCENARIO: OK steps=15"
+t no_hint_in_tree_still_passes test "${last12%% table=*}" = "SCENARIO: OK steps=15"
 # and a frame without the message is still not a pass, hint or no hint
 good_fixtures; f 07-b-to-a "сообщение"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
 last12b="$(run_scn "$tmp/out12b")"
@@ -522,5 +632,175 @@ good_fixtures
 last19e="$(run_scn "$tmp/out19e")"
 t edit_no_new_event_red test "${last19e%% table=*}" = "SCENARIO: FAIL step=edit"
 rm -f "$tmp/ids_same"
+
+# ---- WL_MEDIA polarity: unset = media steps entered, 0 = skipped (every run above), anything else stops early ----
+good_fixtures
+media_env=(); : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last20="$(run_scn "$tmp/out20")"
+t media_unset_enters_media_steps test "${last20%% table=*}" = "SCENARIO: FAIL step=media_recv_file"
+good_fixtures
+media_env=(WL_MEDIA=yes); : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last20b="$(run_scn "$tmp/out20b")"
+t media_yes_refused test "${last20b%% table=*}" = "SCENARIO: FAIL step=media_switch"
+t media_yes_reason_names_switch bash -c 'grep -q "^media_switch	FAIL.*WL_MEDIA" "$0"' "$(ls -d "$tmp"/out20b/scn-*/steps.tsv | head -1)"
+media_env=(WL_MEDIA=0)
+
+# ---- media steps as functions (the gates lane calls them too): extracted and run with stubs ----
+# purpose: run media_recv_steps / media_send_steps from the scenario under test with every collaborator
+#   stubbed. $1 function, $2 media_on. Prints the recorded `step` names, one per line, then wl_media calls as `CALL verb kind`.
+run_media_fn() {
+  local fn="$1" mon="$2" d; d="$(mktemp -d "$tmp/mf.XXXXXX")" || return 1
+  sed -n "/^$fn() {/,/^}/p" "$dir/wl_scenario.sh" >"$d/fn.sh"
+  [ -s "$d/fn.sh" ] || { echo "NOFUNC $fn"; return 1; }
+  (
+    here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on="$mon"; rec="$d/rec"; : >"$rec"
+    mkdir -p "$out"
+    printf '#!/bin/bash\nprintf "CALL %%s %%s\\n" "$1" "$2" >>"%s"\nprintf "OK file-$2"\n' "$rec" >"$d/wl_media.py"
+    python3() { bash "$here/wl_media.py" "${@:2}"; }
+    pw_of() { echo pw; }
+    wait_text() { return 0; }
+    shot() { :; }
+    sleep() { :; }
+    fail() { echo "FAILCALLED $*" >>"$rec"; return 1; }
+    step() { echo "STEP $1" >>"$rec"; }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    "$fn" >/dev/null 2>&1
+    cat "$rec"
+  )
+}
+exp_recv="STEP media_recv_file STEP media_recv_archive STEP media_recv_nonlatin STEP media_recv_image STEP media_recv_image_exif STEP media_recv_images_multi STEP media_recv_video STEP media_recv_voice STEP media_recv_video_note STEP media_recv_sticker"
+recv_on="$(run_media_fn media_recv_steps 1 | grep '^STEP' | tr '\n' ' ' | sed 's/ $//' | sed 's/STEP/STEP/g')"
+t media_recv_steps_on_one_step_per_kind_in_order test "$recv_on" = "$(printf '%s' "$exp_recv" | sed 's/ STEP/ STEP/g')"
+t media_recv_steps_on_calls_wl_media_send_per_kind test "$(run_media_fn media_recv_steps 1 | grep -c '^CALL send ')" = 10
+t media_recv_steps_off_no_step_no_call test -z "$(run_media_fn media_recv_steps 0)"
+send_on="$(run_media_fn media_send_steps 1 | grep '^STEP' | tr '\n' ' ' | sed 's/ $//')"
+t media_send_steps_on_four_steps test "$send_on" = "STEP media_send_file STEP media_send_nonlatin STEP media_send_image STEP media_send_video"
+t media_send_steps_on_calls_app_send test "$(run_media_fn media_send_steps 1 | grep -c '^CALL app-send ')" = 4
+t media_send_steps_off_no_step_no_call test -z "$(run_media_fn media_send_steps 0)"
+
+# ---- 20: wait_text reads the accessibility tree; a miss or an unavailable reader fails the step ----
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$tmp/sem.calls"
+# the start frame shows nothing the needle knows; the tree has the text
+f 01-start-a "unreadable-frame-no-needle"; echo hit >"$tmp/sem_mode"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last20="$(run_scn "$tmp/out20")"; log20="$(ls -dt "$tmp"/out20/scn-*/scenario.log | head -1)"; tbl20="$(ls -dt "$tmp"/out20/scn-*/steps.tsv | head -1)"
+t sem_hit_start_a_passes_without_ocr_match bash -c 'grep -q "^start_a	OK" "$0"' "$tbl20"
+t sem_hit_logged_as_semantics bash -c 'grep -q "^wait_text start_a: semantics$" "$0"' "$log20"
+t sem_hit_reader_was_asked_with_pid_and_regex bash -c 'grep -q "^sem has --regex --pid [0-9]* вход в barechat|имя пользователя$" "$0"' "$tmp/sem.calls"
+# the reader finds nothing: the step fails, and neither the OCR nor a pointer click is called
+echo miss >"$tmp/sem_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/ocr.calls"
+last20b="$(run_scn "$tmp/out20b")"
+t sem_miss_fails_start_a test "${last20b%% table=*}" = "SCENARIO: FAIL step=start_a"
+atspi20b="$(ls -dt "$tmp"/out20b/scn-*/01-start-a-atspi.txt | head -1)"
+t sem_miss_saves_full_tree_text_next_to_shot test -s "$atspi20b"
+t sem_miss_tree_text_has_every_node_with_states_and_bounds bash -c 'grep -q "^0.frame.showing,visible.0,0,1280,800.BareChat" "$0" && grep -q "^1.label.visible.-1,-1,-1,-1.1 комната" "$0"' "$atspi20b"
+t sem_miss_tree_text_masks_logins bash -c '! grep -q "be_alice_x1y2z3" "$0" && grep -q "<login>" "$0"' "$atspi20b"
+t sem_hit_saves_no_tree_text test -z "$(ls "$(dirname "$log20")"/*-atspi.txt 2>/dev/null)"
+t sem_miss_no_ocr_fallback_logged bash -c '! grep -q "^wait_text start_a: ocr$" "$0"' "$(ls -dt "$tmp"/out20b/scn-*/scenario.log | head -1)"
+t sem_miss_no_pointer_click bash -c '! grep -q "^swaymsg .*cursor" "$0"' "$ev"
+# the reader is unavailable (no bus): the step fails with that reason, a good frame does not save it
+echo absent >"$tmp/sem_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last20c="$(run_scn "$tmp/out20c")"; log20c="$(ls -dt "$tmp"/out20c/scn-*/scenario.log | head -1)"
+t sem_unavailable_fails_start_a test "${last20c%% table=*}" = "SCENARIO: FAIL step=start_a"
+t sem_unavailable_reason_in_steps bash -c 'grep -q "accessibility tree unavailable (rc 2)" "$0"' "$(ls -dt "$tmp"/out20c/scn-*/steps.tsv | head -1)"
+t sem_unavailable_no_ocr_fallback bash -c '! grep -q "^wait_text start_a: ocr$" "$0"' "$log20c"
+good_fixtures; rm -f "$tmp/sem_mode"
+
+# ---- wait_text on a miss writes the FULL last-poll text (masked) to <frame>-names.txt, before the tree is re-read ----
+# purpose: run wait_text from the scenario under test with shot/sem_has/sem_text/sem_tree_save stubbed.
+# input: $1 mode (hit|miss), $2 names text, $3 optional tree text the saved tree gets (for the defunct line). Prints the out dir.
+wt_run() {
+  local d; d="$(mktemp -d "$tmp/wt.XXXXXX")" || return 1
+  { sed -n '/^mask_logins() {/,/^}/p' "$dir/wl_scenario.sh"; sed -n '/^wait_text() {/,/^}/p' "$dir/wl_scenario.sh"; } >"$d/fn.sh"
+  [ -s "$d/fn.sh" ] || return 1
+  (
+    out="$d/o"; mkdir -p "$out"; sync_wait=1; wait_pct=0; sem_why=x
+    WT_MODE="$1"; WT_NAMES="$2"; WT_TREE="${3:-}"
+    shot() { :; }; sleep() { :; }; fail() { echo "FAILCALLED $*" >>"$d/log"; return 1; }
+    say() { printf '%s\n' "$*" >>"$d/log"; }
+    sem_has() { [ "$WT_MODE" = hit ]; }
+    sem_text() { printf '%s\n' "$WT_NAMES"; }
+    sem_tree_save() { printf '%s\n' "$WT_TREE" >"$1"; }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    wait_text frm step_x needle_y >/dev/null 2>&1
+  )
+  echo "$d"
+}
+wt_names40="$(for i in $(seq 1 40); do printf 'node_name_number_%02d\n' "$i"; done)"
+wt_d1="$(wt_run miss "$wt_names40")"
+t wait_text_miss_names_file_has_all_40_names test "$(grep -c '^node_name_number_' "$wt_d1/o/frm-names.txt")" = 40
+t wait_text_miss_log_line_names_the_file bash -c 'grep -q "full names in .*/frm-names.txt" "$0"' "$wt_d1/log"
+t wait_text_miss_log_preview_stays_short bash -c '! grep -q "node_name_number_40" "$0"' "$wt_d1/log"
+wt_d2="$(wt_run miss "$(printf 'plain\nbc_lin_abc123\n@bob:srv.example\n')")"
+t wait_text_miss_names_file_masks_logins bash -c '! grep -q "bc_lin_abc123" "$0" && ! grep -q "@bob:" "$0" && grep -q "plain" "$0" && grep -q "<login>" "$0"' "$wt_d2/o/frm-names.txt"
+wt_d3="$(wt_run miss "$wt_names40" "$(printf '0\tframe\tdefunct\t0,0,0,0\tBareChat\t')")"
+t wait_text_defunct_reread_adds_say_line bash -c 'grep -q "^wait_text step_x: re-read tree has defunct nodes; last poll names are in .*/frm-names.txt$" "$0"' "$wt_d3/log"
+t wait_text_healthy_reread_no_defunct_line bash -c '! grep -q "defunct" "$0"' "$wt_d1/log"
+t wait_text_healthy_state_named_like_defunct_in_name_no_line bash -c '! grep -q "defunct nodes" "$0"' "$(wt_run miss "$wt_names40" "$(printf '0\tframe\tshowing\t0,0,0,0\tdefunct\t')")/log"
+wt_d4="$(wt_run hit "$wt_names40")"
+t wait_text_hit_writes_no_names_file test -z "$(ls "$wt_d4/o"/*-names.txt 2>/dev/null)"
+
+# chat opened is read from the tree: the frame stays without the chat text, the join step fails (the tree is the
+# only source; the stub mirrors the fixture frame), and nothing is clicked by position
+good_fixtures; f 05-chat-a "чаты поиск комнат"; f 04-list-a "чаты поиск комнат @ROOM@ принять"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids" "$tmp/sem_mode"
+last20d="$(run_scn "$tmp/out20d")"
+t chat_opened_tree_miss_fails_a_step bash -c 'case "$0" in "SCENARIO: FAIL step="*) exit 0;; *) exit 1;; esac' "${last20d%% table=*}"
+t chat_opened_tree_miss_no_pointer_click bash -c '! grep -q "^swaymsg .*cursor press" "$0"' "$ev"
+good_fixtures
+
+# ---- 21: clicks go through the app's accessibility tree first (sem_act), frame coordinates only as the fallback ----
+# the whole scenario with act = ok: nothing is clicked by position (no pointer press at all), the log names the path
+good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$tmp/sem.calls"
+rm -f "$tmp/act_mode"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last21="$(run_scn "$tmp/out21")"; log21="$(ls -dt "$tmp"/out21/scn-*/scenario.log | head -1)"
+t act_ok_run_passes test "${last21%% table=*}" = "SCENARIO: OK steps=15"
+t act_ok_click_at_not_called bash -c '! grep -q "^swaymsg .*cursor press" "$0"' "$ev"
+t act_ok_composer_logged_semantics bash -c 'grep -q "^composer: semantics$" "$0" && ! grep -q "^composer: frame$" "$0"' "$log21"
+t act_ok_search_accept_row_logged_semantics bash -c 'grep -q "^search field: semantics$" "$0" && grep -q "^accept: semantics$" "$0" && grep -q "^room row: semantics$" "$0"' "$log21"
+t act_ok_composer_asked_with_pid_role_and_label bash -c 'grep -q "^sem act --regex --pid [0-9]* --role text ^(сообщение|message|добавьте подпись|add a caption)$" "$0"' "$tmp/sem.calls"
+t act_ok_accept_asked_without_role bash -c 'grep -q "^sem act --regex --pid [0-9]* ^(принять|accept)\\\\b$" "$0"' "$tmp/sem.calls"
+t act_ok_search_asked_without_role_unanchored bash -c 'grep -q "^sem act --regex --pid [0-9]* (поиск комнат|search rooms)$" "$0"' "$tmp/sem.calls"
+# act answers rc 1 (no such node / no action): the FIRST act step (the room search field) fails the run with the
+# reason line, and nothing is clicked by position (no pointer move at all)
+echo fail >"$tmp/act_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last21b="$(run_scn "$tmp/out21b")"; log21b="$(ls -dt "$tmp"/out21b/scn-*/scenario.log | head -1)"
+t act_fail_run_fails_at_invite_a test "${last21b%% table=*}" = "SCENARIO: FAIL step=invite_a"
+t act_fail_no_pointer_move_at_all bash -c '! grep -q "^swaymsg .*cursor" "$0"' "$ev"
+t act_fail_reason_line_logged bash -c 'grep -q "^search field: semantics missed (rc 1): MISS stub: no node matches$" "$0"' "$log21b"
+t act_fail_no_frame_path_logged bash -c '! grep -q ": frame$" "$0"' "$log21b"
+t act_fail_step_note_has_reason bash -c 'grep -q "room search field: search field: semantics missed (rc 1)" "$0"' "$(ls -dt "$tmp"/out21b/scn-*/steps.tsv | head -1)"
+# act UNAVAILABLE (no bus): the same failure, rc 2 and the reason in the line
+echo unavailable >"$tmp/act_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last21c="$(run_scn "$tmp/out21c")"; log21c="$(ls -dt "$tmp"/out21c/scn-*/scenario.log | head -1)"
+t act_unavailable_run_fails_at_invite_a test "${last21c%% table=*}" = "SCENARIO: FAIL step=invite_a"
+t act_unavailable_reason_line bash -c 'grep -q "^search field: semantics missed (rc 2): UNAVAILABLE no accessibility bus: stub$" "$0"' "$log21c"
+rm -f "$tmp/act_mode"
+
+# composer_read: the tree's text (lower case, one line) into composer_txt; a miss or an unavailable tree fails the step with
+# the reason; no colour mask, no OCR (the stubs record a call and the test goes red)
+cr_read() { # cr_read <sem_field output; - = no composer node (rc 1); down = no tree (rc 2)>: prints composer_txt or "FAIL <step>: <reason>",
+  # through the scenario's own composer_read (the copy under test) over a stub WL_SEMANTICS_CMD
+  local d; d="$(mktemp -d "$tmp/cr.XXXXXX")" || return 1
+  { sed -n '/^composer_needle() /p;/^composer_read() {/,/^}/p' "$scn"; } >"$d/fn.sh"
+  printf '#!/bin/bash\n[ "$SEMF" = - ] && exit 1\n[ "$SEMF" = down ] && { echo "cannot reach the AT-SPI bus (stub)"; exit 2; }\nprintf "%%b" "$SEMF"\n' >"$d/semstub"; chmod +x "$d/semstub"
+  (
+    export SEMF="$1" STAND_WL_RUN="$d" WL_SEMANTICS_CMD="$d/semstub"
+    for g in ocr composer_text word_at frame_size bubble_text magick tesseract identify; do eval "$g() { echo $g >>\"$tmp/frames_called\"; return 97; }"; done
+    fail() { echo "FAIL $1: $2"; exit 0; }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    composer_read frame.png && printf '%s' "$composer_txt"
+  )
+}
+t composer_read_takes_semantics_text_lowercased test "$(cr_read 'Hello-From-A-1')" = "hello-from-a-1"
+t composer_read_semantics_multiline_is_one_line test "$(cr_read 'Line One\nLine  Two')" = "line one line two"
+t composer_read_tree_miss_fails_with_needle test "$(cr_read -)" = "FAIL frame.png: accessibility tree has no composer text field matching ^(сообщение|message|добавьте подпись|add a caption)"
+t composer_read_tree_down_fails_with_phrase test "$(cr_read down)" = "FAIL frame.png: accessibility tree unavailable (rc 2): cannot reach the AT-SPI bus (stub)"
+t composer_read_no_frame_helper_called test ! -s "$tmp/frames_called"
+# the whole run, every group above: no frame reader was called by any scenario run
+t no_frame_helper_called_in_any_run test ! -s "$tmp/frames_called"
+
+good_fixtures; rm -f "$tmp/act_mode" "$tmp/field_text"
 
 fin

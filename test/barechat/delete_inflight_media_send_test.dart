@@ -46,14 +46,16 @@ class _Backend implements MatrixBackend {
     int? height,
     int? durationMs,
     bool isVoice = false,
+    bool videoNote = false,
     List<int>? thumbnailBytes,
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
+    String? sendToken,
   }) => mediaGate.future;
 
   @override
-  Future<String?> sendMessage(String roomId, String contentJson) =>
+  Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) =>
       messageGate.future;
 
   @override
@@ -84,6 +86,7 @@ class _Voice extends VoiceUseCase {
     String roomId,
     Map<String, dynamic> media, {
     int? durationMs,
+    String? sendToken,
   }) => gate.future;
 }
 

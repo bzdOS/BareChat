@@ -52,7 +52,7 @@ import uuid
 from guest_decode import decode_guest_bytes
 
 CHUNK = 65536
-DEFAULT_TMP = "C:\\Windows\\Temp\\bc-guest"
+DEFAULT_TMP = "E:\\bc-guest\\tmp"
 
 TRANSIENT_MARKS = ("not available for now", "not responding")
 # Commands safe to repeat when the agent missed the call (it lags right after
@@ -556,6 +556,23 @@ def guest_ps(script, timeout=1800):
     # END_GUEST_PS_CLEANUP
     return rc, text
 # END_GUEST_PS
+
+
+# START_SESSION1_TEMP
+# purpose: Owner order 05.12: nothing of a build or scenario run goes to C:
+# (the interactive user's profile volume C:\\ProfileDisk is small). Add-Type
+# compiles into $env:TEMP, so every session-1 script sets TEMP and TMP to
+# SESSION1_TEMP as its very first line, and the agent side (SYSTEM, session 0)
+# creates the directory and lets BUILTIN\\Users (the same SID the scratch
+# directory grant uses, whatever the run-as account is) write it.
+SESSION1_TEMP = "E:\\bc-guest\\usertemp"
+SESSION1_TEMP_PS = ("$env:TEMP = '" + SESSION1_TEMP + "'; "
+                    "$env:TMP = '" + SESSION1_TEMP + "'")
+SESSION1_TEMP_PREP = (
+    "New-Item -ItemType Directory -Force -Path '" + SESSION1_TEMP +
+    "' | Out-Null\n"
+    "$null = icacls '" + SESSION1_TEMP + "' /grant '*S-1-5-32-545:(OI)(CI)M'")
+# END_SESSION1_TEMP
 
 
 # START_REP_PS

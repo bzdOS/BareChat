@@ -103,6 +103,16 @@ void main() {
       expect(saved.endsWith('holiday_clip.mp4'), isTrue);
     });
 
+    test('keeps a non-Latin suggested filename exactly', () async {
+      final saved = await saveLocalFileToDisk(
+        source.path,
+        extensionHint: '.pdf',
+        suggestedName: 'отчёт 2026.pdf',
+      );
+      expect(File(saved).existsSync(), isTrue);
+      expect(saved.split('/').last, 'отчёт 2026.pdf');
+    });
+
     test(
       'falls back to the extensionHint when no suggested name is known',
       () async {

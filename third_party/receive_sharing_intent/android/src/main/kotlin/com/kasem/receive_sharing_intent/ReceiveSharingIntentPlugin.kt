@@ -9,6 +9,7 @@ import android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
 import android.net.Uri
 import android.os.Parcelable
 import android.os.Build
+import android.util.Log
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -154,11 +155,28 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
     // Get video thumbnail and duration.
     private fun getThumbnailAndDuration(path: String, type: MediaType): Pair<String?, Long?> {
         if (type != MediaType.VIDEO) return Pair(null, null) // get thumbnail and duration for video only
+        // BareChat patch (REQ-MEDIA-041): a shared video the app cannot read
+        // (a file:// path outside its access, a broken file) made
+        // setDataSource throw IllegalArgumentException uncaught from
+        // onNewIntent, killing the app. Thumbnail and duration are optional:
+        // degrade to none; reading the file itself then fails in Dart with a
+        // message on the share page instead of a crash.
         val retriever = MediaMetadataRetriever()
-        retriever.setDataSource(path)
-        val duration = retriever.extractMetadata(METADATA_KEY_DURATION)?.toLongOrNull()
-        val bitmap = retriever.getScaledFrameAtTime(-1, OPTION_CLOSEST_SYNC, 360, 360)
-        retriever.release()
+        val (duration, bitmap) = try {
+            retriever.setDataSource(path)
+            Pair(
+                    retriever.extractMetadata(METADATA_KEY_DURATION)?.toLongOrNull(),
+                    retriever.getScaledFrameAtTime(-1, OPTION_CLOSEST_SYNC, 360, 360))
+        } catch (exception: RuntimeException) {
+            Log.w("ReceiveSharingIntent", "No thumbnail or duration for a shared video", exception)
+            return Pair(null, null)
+        } finally {
+            try {
+                retriever.release()
+            } catch (exception: Exception) {
+                Log.w("ReceiveSharingIntent", "MediaMetadataRetriever.release failed", exception)
+            }
+        }
         if (bitmap == null) return Pair(null, null)
         val targetFile = File(applicationContext.cacheDir, "${File(path).name}.png")
         FileOutputStream(targetFile).use { out ->

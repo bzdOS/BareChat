@@ -14,6 +14,9 @@
 #   previous one and the last green (file GREEN, written by spare_node_run.sh). Each removal prints
 #   `removed: <name>, <sha>, <reason>`. pull copies $SPARE_RUNS/<scn-id> to $SPARE_PULL_DIR
 #   (scenario log, app logs, input log, steps.tsv, frames) and keeps the last 5 pulled runs.
+#   When BC_CONSOLE_BIN (else PB_CONSOLE_BIN) names an executable file, push ships it as $SPARE_STORE/<sha8>/bc_console
+#   inside the same MANIFEST-checked placement (spare_node_run.sh exports it as WL_CONSOLE_BIN); neither set: no
+#   console is shipped; set but not an executable file: push fails naming the variable.
 # context: Env: SPARE_MODE (run only: lite|full, passed to spare_node_run.sh; unset = its default), SPARE_SSH (required, no default, e.g. "ssh <node>"; called as $SPARE_SSH "<remote shell>", stdin
 #   is passed through; tests put a stub that runs the command locally), SPARE_BUNDLE (bundle
 #   dir, default build/linux/x64/release/bundle), SPARE_STORE, SPARE_SRC_ROOT, SPARE_RUNS,
@@ -30,6 +33,8 @@ PULL_DIR="${SPARE_PULL_DIR:-***REMOVED***/spare-runs}"
 KEEP_RUNS="${SPARE_KEEP_RUNS:-5}"
 # placing a build waits for the node run lock: replacing STORE/<sha8> under a running app breaks the run
 LOCK_WAIT="${SPARE_PUSH_LOCK_WAIT:-2400}"
+# scenario on/off switches cmd_run forwards to the node when set in the caller's environment (each must be 0 or 1)
+RUN_SWITCHES="WL_MEDIA WL_MEDIA_LARGE"
 die() { echo "spare_node.sh: $*" >&2; exit 1; }
 rsh() { [ -n "$SSH" ] || die "SPARE_SSH is not set (the ssh command that reaches the spare node)"; $SSH "$@"; }
 
@@ -68,6 +73,17 @@ cmd_push() {
     || die "push: build.sh deliver-only failed"
   [ -f "$stage/latest/BASE.txt" ] && [ -f "$stage/latest/MANIFEST.sha256" ] || die "push: no BASE.txt/MANIFEST.sha256 after deliver-only"
   grep -q "^commit:[[:space:]]*$full" "$stage/latest/BASE.txt" || die "push: BASE.txt does not carry commit $full"
+  # the peer console of the media steps travels in the same checked placement: it is added to the build
+  # and to MANIFEST.sha256, so the node's manifest check covers it
+  local cvar="" cbin=""
+  if [ -n "${BC_CONSOLE_BIN:-}" ]; then cvar=BC_CONSOLE_BIN; cbin="$BC_CONSOLE_BIN"
+  elif [ -n "${PB_CONSOLE_BIN:-}" ]; then cvar=PB_CONSOLE_BIN; cbin="$PB_CONSOLE_BIN"; fi
+  if [ -n "$cvar" ]; then
+    [ -f "$cbin" ] && [ -x "$cbin" ] || die "push: $cvar ($cbin) is not an executable file"
+    cp -- "$cbin" "$stage/latest/bc_console" || die "push: copying $cvar failed"
+    chmod 755 "$stage/latest/bc_console"
+    (cd "$stage/latest" && sha256sum ./bc_console >> MANIFEST.sha256) || die "push: adding the console to MANIFEST.sha256 failed"
+  fi
   # each push stages under its own name: a second push of the same sha must not delete the
   # staging of the first one between its manifest check and its move
   local in=".in-$s8.$$.$(date +%s)"
@@ -77,8 +93,8 @@ cmd_push() {
     || { rsh "rm -rf '$STORE/$in'"; die "push: MANIFEST.sha256 does not match on the node; build not kept"; }
   rsh "set -e; mkdir -p '$RUNS'; exec 9>'$RUNS/.run.lock'; flock -w '$LOCK_WAIT' 9 || { echo 'a run holds the node lock' >&2; exit 4; }; rm -rf '$STORE/$s8'; mv '$STORE/$in' '$STORE/$s8'; touch '$STORE/$s8'" \
     || { rsh "rm -rf '$STORE/$in'"; die "push: placing the build failed (a run held the node lock for ${LOCK_WAIT}s, or the move failed)"; }
-  # tool/linux plus the two scripts wl_scenario.sh calls from <repo>/scripts
-  git -C "$repo" archive "$full" tool/linux tool/showcase scripts/stand_accounts.sh scripts/leftover_check.py | rsh "set -e; d='$SRC_ROOT/wl-scn-src-$s8'; rm -rf \"\$d\"; mkdir -p \"\$d\"; tar -C \"\$d\" -xf -" \
+  # tool/linux, the design tokens its pixel checks read (schema/design_tokens.xml), plus the two scripts wl_scenario.sh calls from <repo>/scripts
+  git -C "$repo" archive "$full" tool/linux tool/showcase schema/design_tokens.xml scripts/stand_accounts.sh scripts/leftover_check.py | rsh "set -e; d='$SRC_ROOT/wl-scn-src-$s8'; rm -rf \"\$d\"; mkdir -p \"\$d\"; tar -C \"\$d\" -xf -" \
     || die "push: copying the scenario sources failed"
   rsh "cat > '$STORE/.spare_node_run.sh.new' && mv '$STORE/.spare_node_run.sh.new' '$STORE/spare_node_run.sh'" \
     < "$here/spare_node_run.sh" || die "push: installing spare_node_run.sh failed"
@@ -112,10 +128,15 @@ cmd_run() {
   local sha="${1:-}" full s8 rc last
   [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]] || die "run: <sha> must be a hex commit id"
   case "${SPARE_MODE:-}" in ""|lite|full) ;; *) die "run: SPARE_MODE must be lite or full" ;; esac
+  local sw fwd=""
+  for sw in $RUN_SWITCHES; do
+    [ -n "${!sw:-}" ] || continue
+    case "${!sw}" in 0|1) fwd="$fwd $sw='${!sw}'" ;; *) die "run: $sw must be 0 or 1" ;; esac
+  done
   full="$(git -C "$here" rev-parse "$sha^{commit}")" || die "run: unknown commit $sha"
   s8="${full:0:8}"
   rsh "test -d '$STORE/$s8' || { echo 'spare_node.sh: run: $s8 is not pushed' >&2; exit 3; }" || die "run: $s8 is not on the node (push first)"
-  rsh "SPARE_STORE='$STORE' SPARE_SRC_ROOT='$SRC_ROOT' SPARE_RUNS='$RUNS' ${SPARE_MODE:+SPARE_MODE='$SPARE_MODE'} ${FR_ENV_FILE:+FR_ENV_FILE='$FR_ENV_FILE'} bash '$STORE/spare_node_run.sh' $s8" > "${TMPDIR:-/tmp}/spare-run.$$" 2>&1
+  rsh "SPARE_STORE='$STORE' SPARE_SRC_ROOT='$SRC_ROOT' SPARE_RUNS='$RUNS' ${SPARE_MODE:+SPARE_MODE='$SPARE_MODE'}$fwd ${FR_ENV_FILE:+FR_ENV_FILE='$FR_ENV_FILE'} bash '$STORE/spare_node_run.sh' $s8" > "${TMPDIR:-/tmp}/spare-run.$$" 2>&1
   rc=$?
   cat "${TMPDIR:-/tmp}/spare-run.$$" >&2
   last="$(grep '^GATE=' "${TMPDIR:-/tmp}/spare-run.$$" | tail -1)"

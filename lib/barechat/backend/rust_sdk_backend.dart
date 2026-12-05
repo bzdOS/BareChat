@@ -85,6 +85,12 @@ typedef _GetRoomStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<U
 typedef _SendMessageStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMessageStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
+typedef _SendMessageTokenStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendMessageTokenStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _SendEventStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendEventStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+
 typedef _SendCallEventC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendCallEventDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
@@ -198,6 +204,9 @@ typedef _GetPendingSendsDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf
 
 typedef _AbortPendingSendC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _AbortPendingSendDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+
+typedef _CancelSendC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _CancelSendDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SendMediaStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Uint8>, Int32, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendMediaStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Uint8>, int, Pointer<Utf8>, Pointer<Utf8>);
@@ -525,7 +534,7 @@ typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
 /// purpose: The real backend over the Rust SDK's C ABI: owns the native
 /// handle, drives sync jobs, and reports the session end to the router.
-class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource {
+class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender {
   DynamicLibrary? _lib;
   // Set only by withLookup: native symbols come from it before the library.
   Function? Function(String symbol)? _fakeLookup;
@@ -548,6 +557,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   late final _SyncDart _sync;
   late final _GetRoomStartDart _getRoomStart;
   late final _SendMessageStartDart _sendMessageStart;
+  late final _SendMessageTokenStartDart _sendMessageTokenStart;
+  late final _SendEventStartDart _sendEventStart;
   late final _SendCallEventDart _sendCallEvent;
   late final _SendReactionStartDart _sendReactionStart;
   late final _RefreshAccessTokenDart _refreshAccessToken;
@@ -661,6 +672,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
     _getRoomStart = PerfTrace.w3('get_room_start', _native<_GetRoomStartDart>('barechat_get_room_start', () => _lib!.lookupFunction<_GetRoomStartC, _GetRoomStartDart>('barechat_get_room_start')));
     _sendMessageStart = PerfTrace.w4('send_message_start', _native<_SendMessageStartDart>('barechat_send_message_start', () => _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start')));
+    _sendMessageTokenStart = PerfTrace.w5('send_message_token_start', _native<_SendMessageTokenStartDart>('barechat_send_message_token_start', () => _lib!.lookupFunction<_SendMessageTokenStartC, _SendMessageTokenStartDart>('barechat_send_message_token_start')));
+    _sendEventStart = PerfTrace.w6('send_event_start', _native<_SendEventStartDart>('barechat_send_event_start', () => _lib!.lookupFunction<_SendEventStartC, _SendEventStartDart>('barechat_send_event_start')));
     _sendCallEvent = PerfTrace.w4('send_call_event', _native<_SendCallEventDart>('barechat_send_call_event', () => _lib!.lookupFunction<_SendCallEventC, _SendCallEventDart>('barechat_send_call_event')));
     _sendReactionStart = PerfTrace.w5('send_reaction_start', _native<_SendReactionStartDart>('barechat_send_reaction_start', () => _lib!.lookupFunction<_SendReactionStartC, _SendReactionStartDart>('barechat_send_reaction_start')));
     // Resolved here only so a core missing this symbol fails at init; the
@@ -749,6 +762,9 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_AbortPendingSendC, _AbortPendingSendDart>('barechat_abort_pending_send');
+    // Resolved here only so a core missing this symbol fails at init; the
+    // call site looks it up again on the background isolate that uses it.
+    _lib!.lookupFunction<_CancelSendC, _CancelSendDart>('barechat_cancel_send');
     _sendMediaStart = PerfTrace.w13('send_media_start', _native<_SendMediaStartDart>('barechat_send_media_start', () => _lib!.lookupFunction<_SendMediaStartC, _SendMediaStartDart>('barechat_send_media_start')));
     _searchUserDirectory = PerfTrace.w4('search_user_directory', _native<_SearchUserDirectoryDart>('barechat_search_user_directory', () => _lib!.lookupFunction<_SearchUserDirectoryC, _SearchUserDirectoryDart>('barechat_search_user_directory')));
     _getMessagesStart = PerfTrace.w5('get_messages_start', _native<_GetMessagesStartDart>('barechat_get_messages_start', () => _lib!.lookupFunction<_GetMessagesStartC, _GetMessagesStartDart>('barechat_get_messages_start')));
@@ -1143,6 +1159,14 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // string keeps the two arguments symmetrical.
     final key = (storeKey ?? '').toNativeUtf8(allocator: malloc);
     try {
+      // A second init on a backend that still holds a live handle must not
+      // overwrite it: the old native client (Client, crypto flusher, tasks,
+      // open store) would stay alive forever. Release it first, which also
+      // closes its store before the new one opens.
+      _releaseLiveHandle();
+      // An init after dispose() brings the backend back to life, so a later
+      // dispose() destroys this handle instead of returning early.
+      _destroyed = false;
       _handle = _init(path, key);
     } finally {
       // The Rust side copies both out of these buffers before returning
@@ -1319,14 +1343,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     try {
       return await run();
     } finally {
-      if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
-        _disposeDeferred = false;
-        if (!_destroyed) {
-          _destroyed = true;
-          _destroy(_handle);
-          _handle = nullptr;
-        }
-      }
+      if (--_ownProfileReadsInFlight == 0) _readsDrained();
     }
   }
   /// A core call of the shape `String f(handle)` on a short-lived isolate, under
@@ -1387,6 +1404,47 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// `gen_ffi.py` run, which is exactly how the drift gate went red — and
   /// what the documented "fix" command would have done is revert the fix.
   bool _destroyed = false;
+  /// Handles replaced by a second [init]/[initOffUi] while background reads
+  /// were still inside the core on them; destroyed when the last read ends.
+  final List<Pointer<Void>> _retiredHandles = [];
+
+  /// Destroys the live handle and clears it, so a new one can take its place.
+  /// With background reads in flight the destroy waits for them (same rule as
+  /// [dispose]), never freeing a handle a call is still using.
+  void _releaseLiveHandle() {
+    final old = _handle;
+    if (old == nullptr) return;
+    _handle = nullptr;
+    // The deferred dispose (if any) was about this handle: it is handled here.
+    _disposeDeferred = false;
+    if (_ownProfileReadsInFlight > 0) {
+      _retiredHandles.add(old);
+    } else {
+      _destroy(old);
+    }
+  }
+
+  /// The last in-flight background read ended: run what was held back for it.
+  void _readsDrained() {
+    for (final h in _retiredHandles) {
+      _destroy(h);
+    }
+    _retiredHandles.clear();
+    if (_disposeDeferred) {
+      _disposeDeferred = false;
+      if (!_destroyed) {
+        _destroyed = true;
+        if (_handle != nullptr) _destroy(_handle);
+        _handle = nullptr;
+      }
+    }
+  }
+
+  @visibleForTesting
+  Future<T> guardedReadForTest<T>(Future<T> Function() run) =>
+      _guardedOffIsolate(run);
+  @visibleForTesting
+  int get retiredHandleCountForTest => _retiredHandles.length;
   /// The body of that read. It runs on a fresh isolate, so it re-resolves the
   /// library there rather than sending a [DynamicLibrary] across the
   /// boundary; the handle crosses as a plain address, which is all the core's
@@ -1433,6 +1491,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   /// Same arguments and same resulting state as [init].
   Future<void> initOffUi({String? dbPath, String? storeKey}) async {
     _check();
+    // Same rule as [init]: never overwrite a live handle.
+    _releaseLiveHandle();
     final address = await _initIsolate(dbPath, storeKey ?? '');
     if (_destroyed) {
       // Disposed while the core was opening: free what it just made.
@@ -1965,6 +2025,24 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       throw Exception('AbortPendingSend failed: unexpected answer');
     }
     return outcome;
+  }
+
+  /// Cancels an own attachment send that is still uploading or queued (see
+  /// [MatrixBackend.cancelSend]). The core takes the queue lock and edits the
+  /// stored requests inside the call, so it runs off the UI isolate. A core
+  /// error (`{"error": ...}`) throws.
+  @override
+  Future<bool> cancelSend(String roomId, String localId) async {
+    _check();
+    final address = _handle.address;
+    final json = await _guardedOffIsolate(() => _stringArgsIsolate(
+        'barechat_cancel_send', address, [roomId, localId]));
+    final data = decodeCoreJson(json);
+    final cancelled = data is Map<String, dynamic> ? data['cancelled'] : null;
+    if (cancelled is! bool) {
+      throw Exception('CancelSend failed: unexpected answer');
+    }
+    return cancelled;
   }
 
   /// A threaded read receipt: the user has read the thread rooted at
@@ -2683,6 +2761,42 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     return _fromUtf8(ptr);
   }
 
+  Future<void> send_message_token_start(String room_id, String json_content, String op, String send_token) async {
+    _check();
+    final _room_id = _toUtf8(room_id);
+    final _json_content = _toUtf8(json_content);
+    final _op = _toUtf8(op);
+    final _send_token = _toUtf8(send_token);
+    try {
+      final result = _sendMessageTokenStart(_handle, _room_id, _json_content, _op, _send_token);
+      if (result != 0) throw Exception(_lastFfiError('SendMessageTokenStart'));
+    } finally {
+      if (_room_id != nullptr) malloc.free(_room_id);
+      if (_json_content != nullptr) malloc.free(_json_content);
+      if (_op != nullptr) malloc.free(_op);
+      if (_send_token != nullptr) malloc.free(_send_token);
+    }
+  }
+
+  Future<void> send_event_start(String room_id, String event_type, String json_content, String op, String send_token) async {
+    _check();
+    final _room_id = _toUtf8(room_id);
+    final _event_type = _toUtf8(event_type);
+    final _json_content = _toUtf8(json_content);
+    final _op = _toUtf8(op);
+    final _send_token = _toUtf8(send_token);
+    try {
+      final result = _sendEventStart(_handle, _room_id, _event_type, _json_content, _op, _send_token);
+      if (result != 0) throw Exception(_lastFfiError('SendEventStart'));
+    } finally {
+      if (_room_id != nullptr) malloc.free(_room_id);
+      if (_event_type != nullptr) malloc.free(_event_type);
+      if (_json_content != nullptr) malloc.free(_json_content);
+      if (_op != nullptr) malloc.free(_op);
+      if (_send_token != nullptr) malloc.free(_send_token);
+    }
+  }
+
   @override
   Future<String?> sendCallEvent(String roomId, String eventType, String contentJson) async {
     _check();
@@ -2984,7 +3098,8 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
 
 
   @override
-  Future<String?> sendMessage(String roomId, String jsonContent) async {
+  Future<String?> sendMessage(String roomId, String jsonContent,
+      {String? sendToken}) async {
     _check();
     final r = _toUtf8(roomId);
     final j = _toUtf8(jsonContent);
@@ -2997,10 +3112,25 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     // unique per call because a job slot with the same name is replaced.
     final op = 'send_message:${_sendSeq++}';
     final o = _toUtf8(op);
+    // REQ-MEDIA-075: with a token the core registers the send under it, so
+    // cancelSend(roomId, token) can abort it before the event exists.
+    final tok = _toUtf8(sendToken ?? '');
     try {
-      final start = _sendMessageStart(_handle, r, j, o);
+      final start = (sendToken == null || sendToken.isEmpty)
+          ? _sendMessageStart(_handle, r, j, o)
+          : _sendMessageTokenStart(_handle, r, j, o, tok);
       if (start != 0) throw Exception(_lastFfiError('SendMessage'));
-    } finally { malloc.free(r); malloc.free(j); malloc.free(o); }
+    } finally { malloc.free(r); malloc.free(j); malloc.free(o); malloc.free(tok); }
+    return _awaitSendResult(op);
+  }
+
+  /// Polls the send job started under [op] (by one of the
+  /// `barechat_send_*_start` calls that answer with an event id) until it has
+  /// a result, with the isolate free in between. Returns the event id; a send
+  /// that is durably queued but not yet confirmed throws
+  /// [MessageQueuedException], one cancelled by its token throws
+  /// [MessageCancelledException].
+  Future<String?> _awaitSendResult(String op) async {
     // Same cap as _awaitJob (5 minutes); the Rust wait itself ends at 20 s.
     final po = _toUtf8(op);
     try {
@@ -3020,12 +3150,36 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
           if (data['queued'] == true) {
             throw MessageQueuedException(data['local_id']?.toString() ?? '');
           }
+          if (data['cancelled'] == true) throw const MessageCancelledException();
           return data['event_id']?.toString();
         }
         await Future.delayed(const Duration(milliseconds: 20));
       }
     } finally { malloc.free(po); }
     throw Exception('SendMessage timed out');
+  }
+
+  /// Sends an event of [eventType] (a spec `m.sticker` has its own event type,
+  /// content without msgtype) through the same persisted send queue as
+  /// [sendMessage]: the job returns at once, the wait is polled with the UI
+  /// isolate free, an offline send is queued (and replayed with this type
+  /// after a restart) and reported as [MessageQueuedException]. With a
+  /// [sendToken] the core registers the send so [cancelSend] can abort it.
+  @override
+  Future<String?> sendTypedEvent(String roomId, String eventType,
+      String contentJson, {String? sendToken}) async {
+    _check();
+    final r = _toUtf8(roomId);
+    final t = _toUtf8(eventType);
+    final j = _toUtf8(contentJson);
+    final op = 'send_event:${_sendSeq++}';
+    final o = _toUtf8(op);
+    final tok = _toUtf8(sendToken ?? '');
+    try {
+      final start = _sendEventStart(_handle, r, t, j, o, tok);
+      if (start != 0) throw Exception(_lastFfiError('SendEvent'));
+    } finally { malloc.free(r); malloc.free(t); malloc.free(j); malloc.free(o); malloc.free(tok); }
+    return _awaitSendResult(op);
   }
 
   int _sendSeq = 0;
@@ -3621,10 +3775,12 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     int? height,
     int? durationMs,
     bool isVoice = false,
+    bool videoNote = false,
     List<int>? thumbnailBytes,
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
+    String? sendToken,
   }) async {
     _check();
     final r = _toUtf8(roomId);
@@ -3637,6 +3793,11 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       'height': ?height,
       'duration_ms': ?durationMs,
       'is_voice': isVoice,
+      // A round video message: the core marks the m.video content with
+      // org.barechat.video_note (see media_send.rs).
+      if (videoNote) 'video_note': true,
+      // Name under which cancelSend can cancel this send while it runs.
+      if (sendToken != null && sendToken.isNotEmpty) 'send_token': sendToken,
       'thumb_width': ?thumbnailWidth,
       'thumb_height': ?thumbnailHeight,
     }));
@@ -3661,6 +3822,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
       if (hasThumb) malloc.free(thumbPtr);
     }
     final result = await _pollSendJob(op, 'SendMedia');
+    if (result['cancelled'] == true) throw const MessageCancelledException();
     if (result['queued'] == true) {
       throw MessageQueuedException(result['local_id']?.toString() ?? '');
     }
@@ -3720,14 +3882,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
         return call(Pointer<Void>.fromAddress(address));
       });
     } finally {
-      if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
-        _disposeDeferred = false;
-        if (!_destroyed) {
-          _destroyed = true;
-          _destroy(_handle);
-          _handle = nullptr;
-        }
-      }
+      if (--_ownProfileReadsInFlight == 0) _readsDrained();
     }
   }
 

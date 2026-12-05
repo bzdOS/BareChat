@@ -31,6 +31,7 @@ class BCThemeSettings extends StatefulWidget {
 class _BCThemeSettingsState extends State<BCThemeSettings> {
   static const double _defaultFontSize = 14.5;
 
+  // Fixed on purpose: these are the swatches the user picks from, not UI chrome.
   static const Color _defaultAccent = Color(0xFF5625BA);
   static const List<(Color, String)> _accentPresets = [
     (Color(0xFF5625BA), 'purple'),
@@ -412,6 +413,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 ),
               ),
               child: selected
+                  // Fixed on purpose: white check on the arbitrary swatch.
                   ? const Icon(Icons.check, size: 20, color: Colors.white)
                   : null,
             ),
@@ -606,6 +608,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 ),
               ),
               child: selected
+                  // Fixed on purpose: white check on the arbitrary swatch.
                   ? const Icon(Icons.check, size: 20, color: Colors.white)
                   : null,
             ),
@@ -815,6 +818,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                           child: Text(
                             l10n.sampleMessage,
                             style: TextStyle(
+                              // Fixed on purpose: white text on the arbitrary swatch being previewed.
                               color: Colors.white,
                               fontSize: _fontSize,
                             ),

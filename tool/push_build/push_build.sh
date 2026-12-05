@@ -5,17 +5,44 @@
 # purpose: Build and test the tip of the canon master without a session: source id,
 #   missing cores in parallel, Android x86_64 release, the android_scenario on the
 #   device, then one OK/FAIL verdict in the hub. task/* branches are not built.
-# intent: Run by a systemd timer every minute. A master sha that has a verdict in the
-#   journal is never run again; when master moved on during a build the next tick takes
-#   the newest tip and skips the ones in between. The master directory keeps the last
-#   verdict's run.log until the next verdict replaces it; task_* directories left from
-#   the time branches were built are removed; the whole state is capped.
+# intent: Run by a systemd timer every minute (Type=oneshot, so one instance at a time).
+#   The instance is a DISPATCHER (tick): it holds $STATE/lock and, every PB_POLL_SEC (15) s,
+#   reads the master tip; a tip with no verdict in the journal that is not already running
+#   starts at once as its own background run (process) in a free build slot, whatever else is
+#   running: there is no cap but the slot count (PB_SLOTS, default 3). Intermediate tips are
+#   still skipped (when a slot frees the newest tip is taken). The dispatcher exits when no run
+#   is left and the tip is done (verdict) or could not start (deferred; the timer retries).
+#   Slot 1 is $PB_BUILD_TREE (warm, incremental). A slot k>=2 is a fuse-overlayfs mount at
+#   ${PB_BUILD_TREE}-k over the frozen copy $STATE/build-base, with its own upper/work dirs
+#   $STATE/slot-k/ (disk cost = the delta of the run only); mounted when the run takes the slot,
+#   unmounted and its upper/work removed when the run ends (trap, also on failure) and on the
+#   dispatcher's start (stale mounts). build-base is refreshed (rsync from slot 1) only in
+#   housekeeping, when no k>=2 slot is mounted and a slot-1 run built successfully; until it
+#   exists, or when fuse-overlayfs is missing or a mount fails, only the working slots are used
+#   ("slot k unavailable: <reason>" in tick.log; never a full copy). The overlay slot has no
+#   .git: a minimal git dir per slot ($STATE/slot-k/git, objects via alternates from the canon) and a
+#   .git file in the mount point give it its own HEAD and index (seeded from build-base's
+#   commit), so slot 1's worktree is never touched. Each run writes into its own
+#   $STATE/run-<sha12>/ (marker $STATE/running/<sha> against a double start, removed on exit)
+#   and at its end publishes a hard-link copy as $STATE/master/ (what verdict-task.py and
+#   autobuild-verdict.sh read), under $STATE/publish.lock and only when no newer sha is
+#   published already; the journal row, hub notes, fail-keep copy and pins stay per sha.
+#   Device lanes are serialized across runs by blocking locks that do not count against a
+#   stage's timeout ("waited <n>s for <lane>"): the Android device ($PB_DEVICE_LOCK, up to
+#   PB_LOCK_WAIT, default 3600 s), $STATE/windows-guest.lock (whole Windows stage),
+#   $STATE/headless.lock (headless gate); the spare node keeps its own .run.lock wait and the
+#   flutter lock is per slot ($STATE/flutter-build-<k>.lock). Housekeeping (prune, publish,
+#   branches, keep-one, build-base refresh) runs once per dispatcher. A master sha that has a
+#   verdict in the journal is never run again; the master directory keeps the last published
+#   verdict's run.log; task_* directories left from the time branches were built are removed,
+#   old run-<sha12> directories beyond PB_RUN_KEEP (6) too, never one with a running marker;
+#   the whole state is capped (build-base is not counted).
 # context: Only CALLS scripts/build-core.sh, scripts/slot_run.sh,
 #   scripts/build-android-release.sh and tool/android_scenario/scenario.py from
 #   the checked-out tree; edits none. Does not touch the canon hooks.
 # END_PUSH_BUILD
 #
-# Usage: push_build.sh                 one tick (what a timer runs)
+# Usage: push_build.sh                 one dispatcher run (what a timer runs)
 #        push_build.sh --prune-dry-run   print the task_* directories a tick would remove (all of
 #                                        them; with du -sh), remove nothing, write nothing;
 #                                        needs only PB_CANON and PB_STATE
@@ -23,6 +50,7 @@
 #                                        every task/* branch; deletes nothing; needs PB_CANON PB_STATE
 #        push_build.sh --publish-dry-run print what the publish step would put out or queue
 #                                        (see PB_PUBLISH_ROOT); writes nothing; needs PB_CANON PB_STATE
+#                                        PB_SLOTS (3) parallel runs; PB_POLL_SEC (15) tip poll; PB_RETRY_SEC (60)
 #        push_build.sh --full-rerun   (one tick for the master tip even with a verdict, build reuse off, no publish/branches/keep-one)
 #        push_build.sh --phase-build <sha> <branch> <dir>   (internal, run inside the slot)
 # Environment. Nothing local is built in: a missing required variable is a refusal.
@@ -45,7 +73,7 @@
 #     PB_TASK_PREFIX (no default; a branch name ending in -p<digits> gives
 #     <prefix><digits> as the task id), PB_DEVICE_LOCK (lock file path passed to the
 #     scenario as SCENARIO_DEVICE_LOCK; the real run refuses without it), PB_LOCK_WAIT
-#     (seconds to wait for the lock, default 1800),
+#     (seconds to wait for the lock, default 3600),
 #     PB_TASK_REGEX (ERE for a task id, else only the default is used),
 #     PB_SHARED_STORE (read-only cache of built cores), PB_CORE_TARGET_BASE,
 #     PB_EXTRA_PATH, BARECHAT_BUNDLE_STORE (else a directory under the branch dir),
@@ -126,7 +154,7 @@ DEFAULT_TASK="${PB_DEFAULT_TASK:-}"
 TASK_REGEX="${PB_TASK_REGEX:-}"
 TASK_PREFIX="${PB_TASK_PREFIX:-}"
 DEVICE_LOCK="${PB_DEVICE_LOCK:-}"
-LOCK_WAIT="${PB_LOCK_WAIT:-1800}"
+LOCK_WAIT="${PB_LOCK_WAIT:-3600}"
 DEVICE="${PB_DEVICE:-}"; HOMESERVER="${PB_HOMESERVER:-}"; CONSOLE_BIN="${PB_CONSOLE_BIN:-}"
 SHARED_STORE="${PB_SHARED_STORE:-}"
 # PB_MODE: check (default, the autobuild tick) builds the two Android cores the tick ships — the
@@ -143,10 +171,19 @@ set_mode() { # check|tag ; sets the core targets, profile, store and ABIs of tha
 }
 set_mode "${PB_MODE:-check}"
 JOURNAL="$STATE/journal.tsv"
+WT1="${PB_BUILD_TREE:-}"                       # slot 1's tree; slot k>=2 is "$WT1-k" (an overlay mount)
+SLOTS="${PB_SLOTS:-3}"; case "$SLOTS" in ''|*[!0-9]*|0) SLOTS=3 ;; esac
+BASE="$STATE/build-base"                       # frozen copy of the warm tree: lowerdir of every overlay slot
+POLL_SEC="${PB_POLL_SEC:-15}"; case "$POLL_SEC" in ''|*[!0-9]*|0) POLL_SEC=15 ;; esac
+RETRY_SEC="${PB_RETRY_SEC:-60}"; case "$RETRY_SEC" in ''|*[!0-9]*) RETRY_SEC=60 ;; esac
+declare -A LANE_PID=() SLOTUSED=() SLOTDEAD=() SLOTWARN=()
+LANE_WAITED=0; FREE_SLOT=""
 SELF="$(readlink -f "$0")"
 SLOT_NAME="${PB_SLOT_NAME:-}"
 
 now() { date -u +%FT%TZ; }
+# One journal line from stdin, appended under $STATE/journal.lock (several runs write it).
+jappend() { ( flock 6; cat >> "$JOURNAL" ) 6>"$STATE/journal.lock"; }
 say() { printf '%s %s\n' "$(now)" "$*" >> "$STATE/tick.log"; }
 
 # Task id for the verdict: a branch name ending in -p<digits> gives
@@ -216,7 +253,7 @@ disk_ok() {
 # The journal line of the disk stop (the one deferral that writes one: a build that never
 # started leaves no run directory, so the line is the only trace between ticks).
 disk_stop_note() { # $1 = branch, $2 = reason
-  printf '%s\tdisk-stop\t%s\t%s\n' "$(now)" "$1" "$2" >> "$JOURNAL" 2>/dev/null || :
+  printf '%s\tdisk-stop\t%s\t%s\n' "$(now)" "$1" "$2" | jappend 2>/dev/null || :
 }
 
 # Over the ceiling the regenerable build/ of the build tree is removed before the build.
@@ -227,7 +264,7 @@ bt_clean() { # $1 = branch (named in the journal line)
   [ "$bt" -gt "$BT_CEILING_KB" ] || return 0
   rm -rf "$WT/build" || return 0
   printf '%s\tbt-clean\t%s\t%s\n' "$(now)" "$WT" \
-    "build/ removed: tree ${bt}kB > ceiling ${BT_CEILING_KB}kB" >> "$JOURNAL" 2>/dev/null || :
+    "build/ removed: tree ${bt}kB > ceiling ${BT_CEILING_KB}kB" | jappend 2>/dev/null || :
 }
 
 # Pruning: after a tick, remove every $STATE/task_<x> directory. Only the master tip is
@@ -258,6 +295,21 @@ prune_state() {
     sz="$(du -sh -- "$rp" 2>/dev/null | cut -f1)"
     if [ "$dry" = 1 ]; then printf 'would remove %s\t%s\n' "$rp" "${sz:-?}"
     else rm -rf -- "$rp"; say "PRUNE removed $name ($sz): task/* branches are not built"; fi
+  done
+  # run-<sha12> directories: the newest PB_RUN_KEEP stay; one with a running marker or the published
+  # one is never removed. Never touched here: build-base, slot-*/ (upper/work of a mounted slot) and the
+  # slot trees; they are not named run-*.
+  local keep="${PB_RUN_KEEP:-6}" kept=0 pub rd rn
+  case "$keep" in ''|*[!0-9]*) keep=6 ;; esac
+  pub="$(cat "$STATE/master/SHA" 2>/dev/null)"
+  for rd in $(ls -dt "$STATE"/run-* 2>/dev/null); do
+    [ -d "$rd" ] && [ ! -L "$rd" ] || continue
+    rn="${rd##*/}"; case "$rn" in run-????????????) ;; *) continue ;; esac
+    if compgen -G "$STATE/running/${rn#run-}*" > /dev/null || [ "${pub:0:12}" = "${rn#run-}" ] || [ "$kept" -lt "$keep" ]; then
+      kept=$((kept + 1)); continue
+    fi
+    if [ "$dry" = 1 ]; then printf 'would remove %s\t%s\n' "$rd" "$(du -sh -- "$rd" 2>/dev/null | cut -f1)"
+    else rm -rf -- "$rd"; say "PRUNE removed $rn: older than the newest $keep runs"; fi
   done
 }
 
@@ -400,7 +452,7 @@ save_pinned_scn() { # dir — move pinned run directories out of the dir before 
     mkdir -p "$STATE/pinned-runs"
     mv -T -- "$src/$label" "$STATE/pinned-runs/$plat-$label" \
       && { say "PIN scn $plat $label: saved as pinned-runs/$plat-$label"
-           printf '%s\tscn-pin-save\t%s\t%s\n' "$(now)" "$plat-$label" "$STATE/pinned-runs/$plat-$label" >> "$JOURNAL" 2>/dev/null || :; }
+           printf '%s\tscn-pin-save\t%s\t%s\n' "$(now)" "$plat-$label" "$STATE/pinned-runs/$plat-$label" | jappend 2>/dev/null || :; }
   done
 }
 
@@ -424,6 +476,7 @@ keep_one_step() {
   if [ -n "$DEVICE_LOCK" ] && [ -e "$DEVICE_LOCK" ]; then
     if ! ( exec 8< "$DEVICE_LOCK" && flock -n 8 ) 2>/dev/null; then say "keep-one: skip, build running"; return 0; fi
   fi
+  if slots_busy; then say "keep-one: skip, a build slot is busy"; return 0; fi
   echo 0 > "$STATE/keep_one_skips"
   tool="${PB_KEEP_ONE_TOOL:-${PB_SRC_DIR:-}/../workdir_cleanup/keep_one.py}"
   out="$(python3 "$tool" --root "$PB_KEEP_ONE_ROOT" --roles "$PB_KEEP_ONE_ROLES" --state "$STATE" --live-from "$CANON" --apply 2>&1)"; rc=$?
@@ -494,12 +547,212 @@ branches_step() { # decide on the snapshot first, delete afterwards, within the 
 after_ok() { # sha branch
   local sha="$1" br="$2" tool out
   tool="${PB_CLEANUP_TOOL:-${PB_SRC_DIR:-}/../workdir_cleanup/keep_one.py}"
-  if [ "${BRANCHES_DONE:-0}" != 1 ]; then BRANCHES_DONE=1; branches_step; fi
+  # branches_step is housekeeping: once per dispatcher (tick), not per run
   if [ -n "${PB_BUNDLES_ROOT:-}" ]; then
-    out="$(KEEP_ONE_PROTECT="${PB_BUNDLES_PROTECT:-}" python3 "$tool" --bundles-root "$PB_BUNDLES_ROOT" --journal "${PB_BUNDLES_JOURNAL:-$JOURNAL}" --master-repo "${PB_BUNDLES_REPO:-$CANON}" --apply 2>&1)"
+    out="$(KEEP_ONE_PROTECT="${PB_BUNDLES_PROTECT:-}" flock "$STATE/bundles.lock" python3 "$tool" --bundles-root "$PB_BUNDLES_ROOT" --journal "${PB_BUNDLES_JOURNAL:-$JOURNAL}" --master-repo "${PB_BUNDLES_REPO:-$CANON}" --apply 2>&1)"
     say "BUNDLES: output follows"; printf '%s\n' "$out" >> "$STATE/tick.log"
   fi
   return 0
+}
+
+# ---- lanes: one device = one run at a time -------------------------------------------------------
+# lane_acquire <lane> <lockfile> <maxwait> [what]: take an exclusive flock on <lockfile> for the calling
+# shell. maxwait: empty = wait for ever, 0 = do not wait, N = at most N seconds. The lock is held by a
+# helper process that ends when the calling shell ends (or on lane_release), so no child of a stage
+# can keep it. Sets LANE_WAITED (seconds spent waiting); rc 1 when the lock was not obtained.
+# The wait is spent BEFORE the stage's own `timeout` starts, so it never counts against it.
+lane_acquire() {
+  local lane="$1" lf="$2" mw="${3:-}" what="${4:-}" t0=$SECONDS ready fl=() owner=$BASHPID   # owner: before the fork, a background command expands $BASHPID in the child
+  case "$mw" in "") ;; 0) fl=(-n) ;; *) fl=(-w "$mw") ;; esac
+  ready="$STATE/.lane-ready.$BASHPID.$RANDOM"; rm -f "$ready" "$ready.f"; mkfifo "$ready.f"
+  # The holder is one bash that opens the lock file itself and flocks its own fd (flock(1) with a command
+  # forks, so killing "flock" would leave the command holding the lock). While it waits it uses only
+  # builtins (read -t on a fifo it opened): a `sleep` child would inherit the lock for its sleep time.
+  bash -c 'exec 8>> "$0"; flock $5 8 || exit 1; if [ -n "$3" ]; then printf "%s %s\n" "$2" "$3" > "$0"; fi; exec 7<> "$4"; : > "$1"; while kill -0 "$2" 2>/dev/null; do read -t 0.2 -u 7 _; done' \
+    "$lf" "$ready" "$owner" "$what" "$ready.f" "${fl[*]}" 9>&- > /dev/null 2>&1 &
+  LANE_PID[$lane]=$!
+  while [ ! -e "$ready" ]; do
+    if ! kill -0 "${LANE_PID[$lane]}" 2>/dev/null; then
+      [ -e "$ready" ] && break
+      wait "${LANE_PID[$lane]}" 2>/dev/null; unset 'LANE_PID[$lane]'; rm -f "$ready.f"; return 1
+    fi
+    sleep 0.2 9>&-
+  done
+  rm -f "$ready" "$ready.f"; LANE_WAITED=$((SECONDS - t0)); return 0
+}
+lane_release() { # lane
+  [ -z "${LANE_PID[$1]:-}" ] || { kill "${LANE_PID[$1]}" 2>/dev/null; wait "${LANE_PID[$1]}" 2>/dev/null; unset 'LANE_PID[$1]'; }
+  return 0
+}
+
+# ---- build slots ---------------------------------------------------------------------------------
+# Slot 1 = $WT1 (plain tree). Slot k>=2 = fuse-overlayfs mount at "$WT1-k": lowerdir $BASE, upperdir
+# $STATE/slot-k/upper, workdir $STATE/slot-k/work. $STATE/slot-k/mounted marks a mount of ours.
+overlay_ready() { # prints the reason and returns 1 when overlay slots cannot be used now
+  command -v fuse-overlayfs > /dev/null 2>&1 || { echo "fuse-overlayfs is not installed"; return 1; }
+  command -v fusermount3 > /dev/null 2>&1 || { echo "fusermount3 is not installed"; return 1; }
+  [ -f "$BASE/.base-ready" ] || { echo "build-base does not exist yet (refreshed after a slot-1 build)"; return 1; }
+  # a refresh holds base-refresh.lock exclusively; a mount holds it shared while it registers itself
+  ( flock -n -s 8 ) 8> "$STATE/base-refresh.lock" 2>/dev/null || { echo "build-base is being refreshed"; return 1; }
+  return 0
+}
+overlay_is_mounted() { [ -e "$STATE/slot-$1/mounted" ] || mountpoint -q "$WT1-$1" 2>/dev/null; }
+any_overlay_mounted() { # a slot k>=2 is (or may be) mounted: lowerdir must not change
+  local sd k
+  for sd in "$STATE"/slot-[0-9]*/; do
+    [ -d "$sd" ] || continue; k="${sd%/}"; k="${k##*slot-}"
+    [ "$k" -ge 2 ] 2>/dev/null || continue
+    overlay_is_mounted "$k" && return 0
+  done
+  return 1
+}
+slots_busy() { # a run holds a slot, or an overlay is mounted
+  local k
+  for k in $(seq 1 "$SLOTS"); do
+    [ -e "$STATE/slot-$k.lock" ] && { flock -n "$STATE/slot-$k.lock" true 2>/dev/null || return 0; }
+  done
+  any_overlay_mounted
+}
+# Git in an overlay slot: base has no .git. Chosen: a minimal git dir per slot ($STATE/slot-k/git: HEAD,
+# refs/, objects/info/alternates -> the canon's objects) plus a .git file in the mount (lands in the
+# upper layer), so the slot has its own HEAD and index; slot 1's worktree and the canon are never touched. The index is
+# seeded from build-base's commit (read-tree + update-index --refresh, reads only) so the later
+# `checkout -f <sha>` rewrites only the files that differ instead of every tracked file.
+overlay_mount() { # k ; rc 1 with OVL_WHY on failure
+  local k="$1" mnt="$WT1-$1" sd="$STATE/slot-$1" out gd bsha
+  OVL_WHY=""
+  mkdir -p "$sd/upper" "$sd/work" "$mnt" || { OVL_WHY="cannot create $sd or $mnt"; return 1; }
+  printf '%s\n' "$BASHPID" > "$sd/mounted"
+  out="$(fuse-overlayfs -o "lowerdir=$BASE,upperdir=$sd/upper,workdir=$sd/work" "$mnt" 8>&- 2>&1)" \
+    || { OVL_WHY="mount failed: $(printf '%s' "$out" | tr '\n\t' '  ' | cutc 160)"; return 1; }
+  bsha="$(cat "$BASE/.base-sha" 2>/dev/null)"
+  # the slot's own minimal git dir in its state dir: objects borrowed from the canon (alternates), so
+  # nothing is written into the canon's git dir and the whole of it goes with the slot's directory
+  gd="$sd/git"
+  mkdir -p "$gd/objects/info" "$gd/refs" && printf '%s/objects\n' "$CANON_GIT" > "$gd/objects/info/alternates" \
+    && printf '%s\n' "$bsha" > "$gd/HEAD" && printf 'gitdir: %s\n' "$gd" > "$mnt/.git" \
+    || { OVL_WHY="cannot create the slot's git dir $gd"; return 1; }
+  git -C "$mnt" read-tree "$bsha" 2>/dev/null && { git -C "$mnt" update-index -q --refresh 2>/dev/null || :; } \
+    || say "slot $k: index not seeded from ${bsha:0:12}; checkout will rewrite tracked files"
+  return 0
+}
+overlay_unmount() { # k ; idempotent: unmount, remove upper+work, the registration and the mount point
+  local k="$1" mnt="$WT1-$1" sd="$STATE/slot-$1"
+  if [ -e "$sd/mounted" ] || mountpoint -q "$mnt" 2>/dev/null; then
+    fusermount3 -u "$mnt" > /dev/null 2>&1 || fusermount3 -u -z "$mnt" > /dev/null 2>&1 || :
+    if mountpoint -q "$mnt" 2>/dev/null; then say "slot $k: unmount of $mnt failed, upper kept"; return 0; fi
+  fi
+  rm -rf -- "$sd/upper" "$sd/work" "$sd/mounted" "$sd/git"
+  rmdir "$sd" "$mnt" 2> /dev/null || :
+  return 0
+}
+# the run's own shell takes its slot: rc 3 = unavailable (reason in tick.log), nothing left mounted
+slot_enter() { # k
+  local k="$1" why
+  SLOT_NUM="$k"
+  if [ "$k" -ge 2 ]; then
+    why="$(overlay_ready)" || { say "slot $k unavailable: $why"; return 3; }
+  fi
+  lane_acquire "slot-$k" "$STATE/slot-$k.lock" 0 "push_build slot $k" || { say "slot $k unavailable: lock held by another process"; return 3; }
+  if [ "$k" -ge 2 ]; then
+    # shared base-refresh lock until the mount is registered ("mounted" file): a refresh takes it
+    # exclusively before it looks for mounts, so lowerdir cannot change under a mount that is starting
+    exec 8> "$STATE/base-refresh.lock"; flock -s 8
+    if ! why="$(overlay_ready)"; then
+      exec 8>&-; say "slot $k unavailable: $why"; lane_release "slot-$k"; return 3
+    fi
+    if ! overlay_mount "$k"; then
+      exec 8>&-; say "slot $k unavailable: $OVL_WHY"; overlay_unmount "$k"; lane_release "slot-$k"; return 3
+    fi
+    exec 8>&-
+    WT="$WT1-$k"
+  else
+    WT="$WT1"
+  fi
+  export PB_BUILD_TREE="$WT" PB_SLOT_NUM="$k"
+  return 0
+}
+slot_leave() { # k
+  [ "$1" -lt 2 ] || overlay_unmount "$1"
+  lane_release "slot-$1"
+}
+# one run in its own background shell: marker, slot, process, release (trap, also on failure or kill)
+run_child() { # sha branch slot [mode]
+  CH_SHA="$1"; CH_SLOT="$3"
+  trap 'exit 143' TERM INT HUP
+  trap 'slot_leave "$CH_SLOT"; rm -f "$STATE/running/$CH_SHA"' EXIT
+  printf '%s\n' "$BASHPID" > "$STATE/running/$1"
+  [ -z "${4:-}" ] || set_mode "$4"
+  slot_enter "$3" || exit 3
+  process "$1" "$2"
+  if [ "$3" = 1 ] && [ "$(cat "$STATE/built.android" 2>/dev/null)" = "$1" ]; then
+    : > "$STATE/base-refresh-wanted"
+    # slot 1's tree is quiescent now (this run is its only user) and the slot is still ours: refresh here,
+    # not only when the dispatcher goes idle (it never does while tips keep arriving)
+    base_refresh_step " in slot-1 run"
+  fi
+  return 0
+}
+pick_slot() { # sets FREE_SLOT (lowest usable free slot) or ""
+  local k why
+  FREE_SLOT=""
+  for k in $(seq 1 "$SLOTS"); do
+    [ -z "${SLOTUSED[$k]:-}" ] && [ -z "${SLOTDEAD[$k]:-}" ] || continue
+    if [ "$k" -ge 2 ] && ! why="$(overlay_ready)"; then
+      [ -n "${SLOTWARN[$k]:-}" ] || { SLOTWARN[$k]=1; say "slot $k unavailable: $why"; }
+      continue
+    fi
+    flock -n "$STATE/slot-$k.lock" true 2>/dev/null || continue
+    FREE_SLOT="$k"; return 0
+  done
+  return 1
+}
+slots_cleanup() { # dispatcher start: stale markers, stale overlay mounts and their upper/work
+  local f pid sd k
+  for f in "$STATE/running"/*; do
+    [ -f "$f" ] || continue
+    pid="$(cat "$f" 2>/dev/null)"; kill -0 "$pid" 2>/dev/null || rm -f "$f"
+  done
+  for sd in "$STATE"/slot-[0-9]*/; do
+    [ -d "$sd" ] || continue; k="${sd%/}"; k="${k##*slot-}"
+    [ "$k" -ge 2 ] 2>/dev/null || continue
+    say "slot $k: stale mount/upper from an earlier dispatcher cleaned"
+    if [ -e "$sd/mounted" ] || mountpoint -q "$WT1-$k" 2>/dev/null; then
+      fusermount3 -u -z "$WT1-$k" > /dev/null 2>&1 || :
+    fi
+    overlay_unmount "$k"
+  done
+}
+# refresh build-base from slot 1's tree. Never while an overlay is mounted (lowerdir must not change
+# under a mount): checked under base-refresh.lock, which a mount also takes (shared) while it registers.
+# $1 = context suffix for the log lines (" in slot-1 run"), empty at idle time.
+base_refresh_do() {
+  local ctx="${1:-}"
+  command -v rsync > /dev/null 2>&1 || { say "build-base: refresh skipped${ctx}, rsync is not installed"; return 0; }
+  [ -d "$WT1" ] || return 0
+  mkdir -p "$STATE"
+  (
+    flock -n 8 || { say "build-base: refresh skipped${ctx}, build-base is being refreshed or an overlay is mounting"; exit 0; }
+    if any_overlay_mounted; then say "build-base: refresh skipped${ctx}, an overlay slot is mounted"; exit 0; fi
+    ok=0
+    rm -f "$BASE/.base-ready"; mkdir -p "$BASE"
+    if rsync -a --delete --exclude=/.git "$WT1/" "$BASE/" > "$STATE/base-refresh.log" 2>&1; then
+      git -C "$WT1" rev-parse HEAD > "$BASE/.base-sha" 2>/dev/null && : > "$BASE/.base-ready" && ok=1
+    fi
+    if [ "$ok" = 1 ]; then rm -f "$STATE/base-refresh-wanted"; say "build-base: refreshed from $WT1 at $(cat "$BASE/.base-sha")${ctx:+ (${ctx# })}"
+    else say "build-base: refresh FAILED (see base-refresh.log); overlay slots stay unavailable"; fi
+  ) 8> "$STATE/base-refresh.lock"
+  return 0
+}
+# housekeeping at dispatcher idle (second chance): only while no run is active.
+# $1 = " in slot-1 run": called from slot 1's own run, other slots being busy is normal there
+base_refresh_step() {
+  [ -f "$STATE/base-refresh-wanted" ] && [ "$SLOTS" -ge 2 ] || return 0
+  if [ -z "${1:-}" ] && slots_busy; then
+    if any_overlay_mounted; then say "build-base: refresh skipped, an overlay slot is mounted"; else say "build-base: refresh skipped, a build slot is busy"; fi
+    return 0
+  fi
+  base_refresh_do "${1:-}"
 }
 
 bdir_of() { printf '%s/%s' "$STATE" "$(printf '%s' "$1" | tr '/' '_')"; }
@@ -518,7 +771,7 @@ hub_say() {
 # Older lines have only the first seven columns; every reader takes columns by number
 # and ignores the rest, so both shapes read the same.
 record() { # sha branch verdict secs task note [step delays]
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\tstep=%s\tdelays=%s\tplatforms=%s\n' "$(now)" "$1" "$2" "$3" "$4" "$5" "$6" "${7:--}" "${8:--}" "$(enabled_set)" >> "$JOURNAL"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\tstep=%s\tdelays=%s\tplatforms=%s\n' "$(now)" "$1" "$2" "$3" "$4" "$5" "$6" "${7:--}" "${8:--}" "$(enabled_set)" | jappend
 }
 
 # ── СОХРАНЕНИЕ КРАСНОГО ПРОГОНА ─────────────────────────
@@ -531,17 +784,18 @@ pb_keep_failed_run() {  # $1=вердикт $2=sha $3=каталог прого�
   [ "$1" = FAIL ] || return 0
   [ -n "$3" ] && [ -d "$3" ] || return 0
   _nk="${PB_FAIL_KEEP:-5}"
-  _dst="${3}.fail-$(printf '%s' "$2" | cut -c1-8)-$(date -u +%Y%m%dT%H%M%SZ)"
+  _base="${4:-$3}"   # the copies are named after the published directory (master), not the per-sha run dir
+  _dst="${_base}.fail-$(printf '%s' "$2" | cut -c1-8)-$(date -u +%Y%m%dT%H%M%SZ)"
   cp -a "$3" "$_dst" 2>/dev/null || return 0
   printf '%s\tfail-keep\t%s\t%s\n' "$(now)" "$_dst" \
-    "$(du -sh "$_dst" 2>/dev/null | cut -f1)" >> "$JOURNAL" 2>/dev/null || :
+    "$(du -sh "$_dst" 2>/dev/null | cut -f1)" | jappend 2>/dev/null || :
   # Держим последние по ВРЕМЕНИ, не по имени: имя начинается с sha8, и
   # лексикографический порядок имён — это порядок sha, а не прогона
   # (26.11: свежие сохраны 087ecf99 и 6bfd48bf удалялись сразу после записи,
   # потому что их sha8 ('0','6') стоят в сортировке раньше букв a-f).
   # Ключ — последний дефис-поля имени (UTC-метка date -u +%Y%m%dT%H%M%SZ):
   # сортировать весь путь нельзя, дефисы есть и в самом пути.
-  set -- $(for d in "${3}".fail-*; do
+  set -- $(for d in "${_base}".fail-*; do
     [ -d "$d" ] && printf '%s\t%s\n' "${d##*-}" "$d"
   done | LC_ALL=C sort | cut -f2-)
   while [ "$#" -gt "$_nk" ]; do rm -rf -- "$1"; shift; done
@@ -592,10 +846,12 @@ schema_checks() {
   return 0
 }
 
-# The Android and the Linux flutter builds share one build tree ($WT: .dart_tool, pubspec state), so
-# they take turns on this lock; scenarios, the Windows stage and the rest still run in parallel.
+# The Android and the Linux flutter builds of one run share its build tree ($WT: .dart_tool, pubspec
+# state), so they take turns on this lock; it is per slot because the tree is. Scenarios, the
+# Windows stage and the rest still run in parallel.
 # Smallest safe fix: the whole flutter invocation is serialized, so its own implicit pub get is too.
-flutter_lock() { flock "$STATE/flutter-build.lock" "$@"; }
+SLOT_NUM="${PB_SLOT_NUM:-1}"   # the build slot of this run (1 = $PB_BUILD_TREE); exported to --phase-build
+flutter_lock() { flock "$STATE/flutter-build-$SLOT_NUM.lock" "$@"; }
 
 # Cap of the shared build tree: $WT is on another disk and not counted by the state ceiling. Above
 # PB_DART_TOOL_MAX_KB (default 8 GB) only $WT/.dart_tool/flutter_build is removed; package config stays.
@@ -606,7 +862,7 @@ cap_dart_tool() {
   kb="$(du -sk "$wt/.dart_tool" 2>/dev/null | cut -f1)"; kb="${kb:-0}"
   if [ "$kb" -gt "$max" ]; then
     say "DART_TOOL cap: ${kb}kB > ${max}kB, removing .dart_tool/flutter_build"
-    ( flock 9; rm -rf "$wt/.dart_tool/flutter_build" ) 9>"$STATE/flutter-build.lock"
+    ( flock 9; rm -rf "$wt/.dart_tool/flutter_build" ) 9>"$STATE/flutter-build-${SLOT_NUM:-1}.lock"
   fi
 }
 
@@ -697,7 +953,27 @@ phase_build() {
 # sideEffects: [reads the accounts file, writes the run dir, runs the scenario on the device]
 # tags: [io]
 # END_ANDROID_SCENARIO_STEP
+# The device is one: the lock $PB_DEVICE_LOCK is taken HERE, blocking up to LOCK_WAIT (default 3600 s, a
+# lock wait, not a scenario timeout), before the scenario's own `timeout 2400` starts, so waiting for
+# another run's whole scenario never eats this run's time. The scenario gets a private lock file
+# instead (it would otherwise block on the lock this shell holds). Busy for longer: rc 75 as the
+# scenario itself returned for a busy device.
 phase_scenario() {
+  local dir="$1" rc
+  SCN_DEVICE_LOCK="$DEVICE_LOCK"
+  if [ -n "$DEVICE_LOCK" ]; then
+    if lane_acquire android-device "$DEVICE_LOCK" "$LOCK_WAIT" "push_build scenario ${dir##*/}"; then
+      echo "STAGE scenario waited ${LANE_WAITED}s for android-device"; say "LANE android-device: waited ${LANE_WAITED}s ${dir##*/}"
+      SCN_DEVICE_LOCK="$dir/scenario-device.lock"
+    else
+      echo "STAGE scenario FAIL: device busy: lock $DEVICE_LOCK still held after ${LOCK_WAIT}s"; return 75
+    fi
+  fi
+  phase_scenario_body "$dir"; rc=$?
+  lane_release android-device
+  return "$rc"
+}
+phase_scenario_body() {
   # PB_STAND_ACCOUNTS_FILE wins; STAND_ACCOUNTS_FILE is the configured stand fallback.
   # Neither set: a fresh empty per-run file, which the scenario refuses on (no names).
   local dir="$1" acc="${PB_STAND_ACCOUNTS_FILE:-${STAND_ACCOUNTS_FILE:-$1/accounts}}" sum port
@@ -712,7 +988,7 @@ phase_scenario() {
   esac
   ( cd "$WT" && ANDROID_SERIAL="$DEVICE" STAND_HOMESERVER="$HOMESERVER" STAND_ACCOUNTS_FILE="$acc" \
       BC_CONSOLE_BIN="$CONSOLE_BIN" SCENARIO_OUT_DIR="$dir/scn" SCENARIO_MODE=release \
-      SCENARIO_DEVICE_LOCK="$DEVICE_LOCK" SCENARIO_LOCK_WAIT="$LOCK_WAIT" \
+      SCENARIO_DEVICE_LOCK="$SCN_DEVICE_LOCK" SCENARIO_LOCK_WAIT="$LOCK_WAIT" \
       APK_PATH="$dir/app-x86_64-release.apk" \
       APK_SHA256="$(sha256sum "$dir/app-x86_64-release.apk" | cut -d' ' -f1)" \
       timeout 2400 python3 tool/android_scenario/scenario.py ) > "$dir/scenario.log" 2>&1
@@ -748,7 +1024,7 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
     #   context: APK naming is the ANDROID_ABIS block's contract; the scenario still consumes the
     #   x86_64 APK.
     local prev apkf
-    prev="$(bdir_of "$br")"
+    prev="$(reuse_dir "$REUSE_android")"
     for apkf in "$prev"/app-*-release.apk; do
       [ -f "$apkf" ] || continue
       cp "$apkf" "$dir/${apkf##*/}" || { echo "STAGE android FAIL: cannot reuse ${apkf##*/}"; return 94; }
@@ -786,7 +1062,17 @@ pipeline() { # sha branch dir ; rc 0 = OK, 75 = deferred (nothing recorded)
 # ($STATE/built.<platform>, written after a real build) and $2 touches only tool/ and the platform's
 # artefact is still there (android: the APK in the last verdict directory $3); rc 1 otherwise (build as usual). No previous build, an unknown or
 # non-ancestor sha, or no changed path at all is a rebuild. PB_REUSE_BUILD=0 turns it off.
-reuse_sha() { # platform sha lastdir
+# The directory holding the APKs of the build of sha $1: its own run directory, else the published one
+# when that is this sha (or has no SHA file: written by an older script). Prints nothing when none has them.
+reuse_dir() {
+  local d
+  for d in "$STATE/run-${1:0:12}" "$STATE/master"; do
+    [ "$d" != "$STATE/master" ] || { [ -z "$(cat "$d/SHA" 2>/dev/null)" ] || [ "$(cat "$d/SHA")" = "$1" ] || continue; }
+    if [ -f "$d/app-x86_64-release.apk" ] && [ -f "$d/app-arm64-v8a-release.apk" ]; then printf '%s' "$d"; return 0; fi
+  done
+  return 1
+}
+reuse_sha() { # platform sha lastdir (lastdir is no longer used: the build's own run directory is looked up)
   local p="$1" sha="$2" b files
   [ "${PB_REUSE_BUILD:-1}" = 1 ] || return 1
   b="$(cat "$STATE/built.$p" 2>/dev/null)"; [ -n "$b" ] || return 1
@@ -795,8 +1081,10 @@ reuse_sha() { # platform sha lastdir
   [ -n "$files" ] || return 1
   ! printf '%s\n' "$files" | grep -qv '^tool/' || return 1
   case "$p" in
-    android) [ -f "$3/app-x86_64-release.apk" ] && [ -f "$3/app-arm64-v8a-release.apk" ] || return 1 ;;
-    linux) [ -d "${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" ] || return 1 ;;
+    android) [ -n "$(reuse_dir "$b")" ] || return 1 ;;
+    # the bundle lives in the tree of the slot that built it: another slot's tree has another one
+    linux) [ "$(cat "$STATE/built.linux.slot" 2>/dev/null || echo 1)" = "$SLOT_NUM" ] || return 1
+           [ -d "${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" ] || return 1 ;;
   esac
   printf '%s' "$b"
 }
@@ -868,7 +1156,7 @@ linux_step() { # sha branch dir task
   else
     ( cd "$WT" && export BARECHAT_CORE_STORE="$CORE_STORE_DIR" && flutter_lock ${PB_LINUX_GUARD_CMD:-bash tool/linux/guarded_build.sh $PB_LINUX_GUARD_ARGS --} ${PB_LINUX_BUILD_CMD:-bash tool/linux/build.sh build} ) > "$ld/build.log" 2>&1
     grc=$?
-    [ "$grc" != 0 ] || printf '%s\n' "$sha" > "$STATE/built.linux"
+    [ "$grc" != 0 ] || { printf '%s\n' "$sha" > "$STATE/built.linux"; printf '%s\n' "$SLOT_NUM" > "$STATE/built.linux.slot"; }
   fi
 # ── ПИН ПРОВАЛИВШЕГОСЯ ПРОГОНА (24.11) ───────────────────────────────
 # Вердикт ссылался на table=/var/tmp/wl-runs/scn-…/steps.tsv, а ротация
@@ -885,10 +1173,17 @@ pb_pin_run() {  # $1 = имя прогона scn-…
   # и защита прогона не включалась ни разу: отказ виден в журнале.
   if ! printf '%s\n' "$1" >> "$_pf" 2>/dev/null; then
     printf '%s\tpin-fail\t%s\t%s\n' "$(now)" "$_pf" "append denied" \
-      >> "$JOURNAL" 2>/dev/null || :
+      | jappend 2>/dev/null || :
   fi
 }
 
+  # the spare node runs one scenario at a time: our own parallel runs queue here (a blocking lane) so the
+  # node's .run.lock BUSY wait below is only for runs that are not ours
+  local lanerr=""
+  if [ "$grc" = 0 ]; then
+    lane_acquire linux-node "$STATE/linux-node.lock" "" && say "LANE linux-node: waited ${LANE_WAITED}s ${sha:0:12}"
+    echo "STAGE linux waited ${LANE_WAITED}s for linux-node" > "$ld/lane.log"
+  fi
   if [ "$grc" = 2 ] || [ "$grc" = 4 ]; then step=guard
   elif [ "$grc" != 0 ]; then step=build
   elif ! ( cd "$WT" && SPARE_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" $fed push "$sha" ) > "$ld/push.log" 2>&1; then step=push
@@ -921,6 +1216,7 @@ pb_pin_run() {  # $1 = имя прогона scn-…
       esac
     fi
   fi
+  lane_release linux-node
   if [ "$step" = busy ]; then v=BUSY; elif [ -n "$step" ]; then v=FAIL; fi
   # START_STAND_PROBE_LINUX
   local probe="" ; local -a pc=()
@@ -982,6 +1278,11 @@ windows_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok last="" v=OK rc=0 reused=""
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   mkdir -p "$wd"
+  # the single guest: one Windows stage at a time over all runs. Waiting is not part of any timeout below.
+  lane_acquire windows-guest "$STATE/windows-guest.lock" ""
+  echo "STAGE windows waited ${LANE_WAITED}s for windows-guest" > "$wd/lane.log"; say "LANE windows-guest: waited ${LANE_WAITED}s ${sha:0:12}"
+  # the guest build of an earlier run may have replaced the one this run planned to reuse: decide again now
+  REUSE_windows="$(reuse_sha windows "$sha" "$dir")"
   if [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
     step=accounts; reason="stand accounts file not configured (STAND_ACCOUNTS_FILE is empty)"
   elif [ ! -r "$STAND_ACCOUNTS_FILE" ]; then
@@ -1041,6 +1342,7 @@ windows_step() { # sha branch dir task
   fi
   # END_STAND_PROBE_WINDOWS
   printf 'WINDOWS %s step=%s prune=%s scenario=%s %s%s\n' "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$reused" > "$dir/windows.line"
+  lane_release windows-guest
   say "WINDOWS $v ${sha:0:12} step=${step:--} prune=$prune"
   printf 'NOTE: #%s push_build windows %s: %s (step: %s, prune: %s, scenario: %s) %s. Log: %s\n' "$task" "${sha:0:12}" "$v" "${step:--}" "$prune" "$scn" "${reason:-$last}" "$shown" | hub_say
   return 0
@@ -1063,7 +1365,11 @@ headless_step() { # dir
     printf 'HEADLESS off step=- gate script missing\n' > "$dir/headless.line"; return 0
   fi
   if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ]; then args=(--core console); fi
+  # the gate uses the fixed stand accounts: one gate at a time over all runs (wait is outside its timeout)
+  lane_acquire headless "$STATE/headless.lock" ""
+  echo "STAGE headless waited ${LANE_WAITED}s for headless" > "$hd/lane.log"
   ( cd "$WT" && HG_OUT="$hd" flutter_lock timeout "${PB_HEADLESS_TIMEOUT:-1800}" $gate "${args[@]}" ) > "$hd/gate.out" 2> "$hd/gate.err" < /dev/null; rc=$?
+  lane_release headless
   last="$(grep -v '^[[:space:]]*$' "$hd/gate.out" 2>/dev/null | tail -n 1 | tr -d '\t' | cutc 300)"
   case $rc in
     0) v=OK; [ -n "$last" ] || last="gate exit 0, no output" ;;
@@ -1107,21 +1413,54 @@ verdict3() { # sha dir task android_verdict rc failed_step
   # broke); a FAIL elsewhere keeps the run FAIL. A YELLOW row does not count in already_done: retried.
   if [ "$RUN_V" = OK ] && [ -n "$busy" ]; then RUN_V=YELLOW; RUN_ST="$busy"; fi
   say "VERDICT3 ${sha:0:12} $(printf '%s | %s | %s' "${a%% step*}" "${l%% step*}" "${w%% step*}")${h:+ | ${h%% step*}}"
-  printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s\n' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3" | hub_say
+  VERDICT_NOTE="$(printf 'NOTE: #%s push_build verdict %s: %s | %s | %s | %s. Log: %s' "$task" "${sha:0:12}" "$a" "$l" "$w" "$h" "$dir/verdict3")"
+}
+
+# Publish a finished run as the "last verdict" ($STATE/master): a hard-link copy of the run directory with
+# its own paths rewritten to the master path, swapped in under publish.lock, and only when no newer sha
+# is published already (the published sha is in master/SHA). rc 0 = published, 1 = not (an older run that
+# finished after a newer one). A run that is not published keeps its evidence in its own run-<sha12>/.
+publish_run() { # sha rundir
+  local sha="$1" w="$2" m="$STATE/master" tmp old rc
+  tmp="$STATE/.publish.$$.${sha:0:12}"; old="$STATE/.master-old.$$"
+  printf '%s\n' "$sha" > "$w/SHA"
+  rm -rf "$tmp"; cp -al "$w" "$tmp" 2>/dev/null || { rm -rf "$tmp"; cp -a "$w" "$tmp"; } || return 1
+  # every text file of the run that names its own directory now names the published one (sed -i writes a
+  # new file, so the hard link to the run directory's copy is broken and that one stays as it was)
+  grep -rIlF -- "$w/" "$tmp" 2>/dev/null | while IFS= read -r f; do sed -i "s#$w/#$m/#g" "$f"; done
+  (
+    flock 5
+    cur="$(cat "$m/SHA" 2>/dev/null)"
+    if [ -n "$cur" ] && [ "$cur" != "$sha" ] && git --git-dir="$CANON_GIT" merge-base --is-ancestor "$sha" "$cur" 2>/dev/null; then
+      exit 1
+    fi
+    save_pinned_scn "$m"
+    rm -rf "$old"; [ ! -e "$m" ] || mv -T "$m" "$old"
+    mv -T "$tmp" "$m" || { mkdir -p "$m"; exit 2; }
+    exit 0
+  ) 5> "$STATE/publish.lock"
+  rc=$?
+  rm -rf "$old"
+  if [ "$rc" != 0 ]; then
+    rm -rf "$tmp"
+    [ "$rc" != 1 ] || { say "PUBLISH skipped ${sha:0:12}: a newer sha is published (${w##*/} keeps this run)"; save_pinned_scn "$w"; }
+    return 1
+  fi
+  return 0
 }
 
 process() { # sha branch
   local sha="$1" br="$2" dir run t0 rc why used task msg
-  dir="$(bdir_of "$br")"; run="$dir.run"
+  dir="$STATE/run-${sha:0:12}"; run="$dir"   # this run's own directory; $STATE/master is only the published copy
   msg="$(git --git-dir="$CANON_GIT" log -1 --format=%B "$sha" 2>/dev/null)"
   task="$(task_of "$msg" "$br")"
   why="$(mem_ok)" || { say "DEFER $br ${sha:0:12}: $why"; return 0; }
   why="$(disk_ok)" || { disk_stop_note "$br" "$why (no build started, retried when there is room)"; say "DEFER $br ${sha:0:12}: $why"; return 0; }
   bt_clean "$br"
-  # The new run is built in its own directory; the directory of the last verdict (its
-  # run.log) is replaced only when the new verdict is recorded, never at the start.
+  # The new run is built in its own directory; the published directory (master, the last verdict's
+  # run.log) is replaced only when the new verdict is published, never at the start.
   rm -rf "$run"
-  used="$(du -sk "$STATE" | cut -f1)"
+  used="$(du -sk --exclude=build-base "$STATE" | cut -f1)"
   if [ "$used" -gt "$CEILING_KB" ]; then
     # Like a memory deferral: no journal line, so the sha is tried again once there is room,
     # and the directory of the last verdict (its run.log) is not touched. The hub is told once per sha.
@@ -1134,10 +1473,10 @@ process() { # sha branch
   fi
   mkdir -p "$run"
   t0=$SECONDS
-  say "START $br ${sha:0:12} task=$task"; RAN_BRANCH=1
+  say "START $br ${sha:0:12} task=$task slot=$SLOT_NUM"; RAN_BRANCH=1
   # Android (build + scenario), Linux and Windows run side by side: the Android pipeline starts at
   # once, the two desktop stages as soon as it has the cores in the store ($run/cores.done), or
-  # when it ends without them. Each stage keeps its own log and verdict line; the tick waits for
+  # when it ends without them. Each stage keeps its own log and verdict line; the run waits for
   # all three and one failing stage never stops the others.
   local ppid lpid wpid rp
   for rp in android linux windows; do   # tool/-only change since a platform's last build: reuse it
@@ -1147,7 +1486,7 @@ process() { # sha branch
   [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
-  trap 'kill "$ppid" $lpid $wpid 2>/dev/null; exit 143' TERM INT HUP   # a killed tick takes its stages with it
+  trap 'kill "$ppid" $lpid $wpid 2>/dev/null; exit 143' TERM INT HUP   # a killed run takes its stages with it
   while [ ! -e "$run/cores.done" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
   linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
   windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
@@ -1158,22 +1497,23 @@ process() { # sha branch
   local v=OK; [ "$rc" = 0 ] || v=FAIL
   local st=-; [ "$v" = OK ] || st="$(failed_step "$run")"
   local dl; dl="$(step_delays "$run")"
-  # the new verdict replaces the old directory; paths in the run log name the final place
-  save_pinned_scn "$dir"
-  rm -rf "$dir"; mv -T "$run" "$dir" || mkdir -p "$dir"
-  sed -i "s#$run/#$dir/#g" "$dir/run.log" "$dir"/*.line 2>/dev/null || true
   # The platform stages have finished (they ran in parallel with Android above); the journal row and the hub line carry the status of all three.
   headless_step "$dir"
   verdict3 "$sha" "$dir" "$task" "$v" "$rc" "$st"
-  scn_pin_step "$dir" "$br" "$sha" "$v"
-  local fv="$RUN_V" fst="$RUN_ST" fnote=""
+  local fv="$RUN_V" fst="$RUN_ST" fnote="" pubd=""
   case "$fv" in OK) ;; YELLOW) fnote=" Not checked (busy): $fst." ;; *) fnote=" Failed: $fst." ;; esac
+  # the verdict replaces the published directory unless a newer sha was published already
+  publish_run "$sha" "$dir" && pubd=1
+  # pins name evidence directories by path: pin in the published copy when this run is it, else in its own dir
+  if [ -n "$pubd" ]; then scn_pin_step "$STATE/master" "$br" "$sha" "$v"; else scn_pin_step "$dir" "$br" "$sha" "$v"; fi
+  printf '%s\n' "$VERDICT_NOTE" | hub_say
+  local logd="$dir"; [ -z "$pubd" ] || logd="$STATE/master"
   # an Android-only failure keeps the plain step name in the journal (as before); others are platform:step
   local jst="$fst"; [ "$fst" != "android:${st:--}" ] || jst="$st"
   record "$sha" "$br" "$fv" "$((SECONDS - t0))" "$task" "rc=$rc" "${jst:--}" "$dl"
-  pb_keep_failed_run "$fv" "$sha" "$dir"
+  pb_keep_failed_run "$fv" "$sha" "$dir" "$(bdir_of "$br")"
   say "$fv $br ${sha:0:12} rc=$rc"
-  printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$dir/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say
+  printf 'NOTE: #%s push_build %s %s: %s (rc=%s, %ss).%s Log: %s (stages: %s)\n' "$task" "$br" "${sha:0:12}" "$fv" "$rc" "$((SECONDS - t0))" "$fnote" "$logd/run.log" "$(grep -E '^STAGE' "$dir/run.log" | tr '\n' ';' | cutc 400)" | hub_say
   if [ "$fv" = OK ]; then after_ok "$sha" "$br"; fi
   return 0
 }
@@ -1183,20 +1523,26 @@ pub_say() { if [ "${PUB_DRY:-0}" = 1 ]; then echo "publish: $*"; else say "publi
 
 # prints the APK of a branch directory whose LAST journal run is sha $1 with OK
 pub_find_apk() {
-  local b m
+  local b m d
   [ -f "$JOURNAL" ] || return 1
   for b in $(awk -F'\t' -v s="$1" '$4!="BASELINE" {sh[$3]=$2; v[$3]=$4} END {for (b in sh) if (sh[b]==s && v[b]=="OK") print b}' "$JOURNAL"); do
-    if [ -f "$(bdir_of "$b")/app-x86_64-release.apk" ]; then
-      m="$(cat "$(bdir_of "$b")/app-x86_64-release.apk.mode" 2>/dev/null)"
-      if [ "$m" = tag ]; then printf '%s' "$(bdir_of "$b")/app-x86_64-release.apk"; return 0; fi
-      pub_say "refused the APK of ${1:0:12} in $(bdir_of "$b"): build mode is ${m:-unknown (no marker)}, only tag builds are published" >&2
-    fi
+    # the published directory first when it is this sha's (stable path, hard link of the run dir's file)
+    # or an older one without SHA file; the run directory otherwise
+    local pd="$(bdir_of "$b")" ps; ps="$(cat "$pd/SHA" 2>/dev/null)"; set -- "$1" "$ps"
+    for d in $( { [ -z "$2" ] || [ "$2" = "$1" ]; } && echo "$pd"; echo "$STATE/run-${1:0:12}"); do
+      if [ -f "$d/app-x86_64-release.apk" ]; then
+        m="$(cat "$d/app-x86_64-release.apk.mode" 2>/dev/null)"
+        if [ "$m" = tag ]; then printf '%s' "$d/app-x86_64-release.apk"; return 0; fi
+        pub_say "refused the APK of ${1:0:12} in $d: build mode is ${m:-unknown (no marker)}, only tag builds are published" >&2
+        break   # the published copy is a hard link of the run directory's: one refusal is enough
+      fi
+    done
   done
   return 1
 }
 
 publish_step() { # DRY(0|1)
-  local m dest apk tmp apk64 extra pm="$PB_MODE"
+  local m dest apk tmp apk64 extra=""
   PUB_DRY="$1"
   [ -n "${PB_PUBLISH_ROOT:-}" ] || { pub_say "off"; return 0; }
   [ -d "$PB_PUBLISH_ROOT" ] || { pub_say "root $PB_PUBLISH_ROOT is not a directory, nothing published"; return 0; }
@@ -1209,7 +1555,7 @@ publish_step() { # DRY(0|1)
     if already_done "$m" master; then pub_say "master ${m:0:12} has a run of its own without an APK, not queued again"; return 0; fi
     if [ "$PUB_DRY" = 1 ]; then pub_say "would queue ${m:0:12} for a build as branch master, then put it out as android-${m:0:8}-release"; return 0; fi
     pub_say "no APK of ${m:0:12} left, building it as branch master"
-    set_mode tag; process "$m" master; set_mode "$pm"   # a published build is always a tag (release profile) build
+    run_foreground "$m" master tag   # a published build is always a tag (release profile) build; runs in a slot of its own shell
     apk="$(pub_find_apk "$m")" || { pub_say "master ${m:0:12} has no APK after its build, nothing published"; return 0; }
   fi
   if [ "$PUB_DRY" = 1 ]; then pub_say "would put out android-${m:0:8}-release from $apk"; return 0; fi
@@ -1226,15 +1572,71 @@ publish_step() { # DRY(0|1)
   return 0
 }
 
+# One run in the foreground (publish step, --full-rerun): a free slot, the run in its own shell.
+run_foreground() { # sha branch [mode]
+  local k rc i
+  RAN_BRANCH=1
+  while :; do
+    for i in $(seq 1 120); do pick_slot && break; sleep 1 9>&-; done
+    [ -n "$FREE_SLOT" ] || { say "no free build slot for ${1:0:12}, not run"; return 0; }
+    k="$FREE_SLOT"; SLOTUSED[$k]=1
+    ( run_child "$1" "$2" "$k" "${3:-}" ); rc=$?
+    unset 'SLOTUSED[$k]'
+    [ "$rc" = 3 ] && [ "$k" -ge 2 ] && { SLOTDEAD[$k]=1; continue; }
+    return 0
+  done
+}
+
+# The dispatcher: every POLL_SEC read the master tip; a tip without a verdict that is not running starts at
+# once in a free slot as a background run; finished runs are reaped. Exits when no run is left and the tip
+# is done or could not start (deferred: the timer starts the next dispatcher a minute later).
+dispatch() {
+  local -A CHSHA=() CHSLOT=() DEFERAT=()
+  local last=-100000 reaped pid sha k rc tip cand d warned=""
+  trap 'for pid in "${!CHSHA[@]}"; do kill "$pid" 2>/dev/null; done; wait; exit 143' TERM INT HUP
+  while :; do
+    reaped=0
+    for pid in "${!CHSHA[@]}"; do
+      kill -0 "$pid" 2>/dev/null && continue
+      wait "$pid"; rc=$?
+      sha="${CHSHA[$pid]}"; k="${CHSLOT[$pid]}"
+      unset 'CHSHA[$pid]' 'CHSLOT[$pid]' 'SLOTUSED[$k]'
+      rm -f "$STATE/running/$sha"
+      if [ "$rc" = 3 ] && [ "$k" -ge 2 ]; then SLOTDEAD[$k]=1      # slot unavailable: use the others
+      elif ! already_done "$sha" master; then DEFERAT[$sha]=$SECONDS; fi
+      reaped=1
+    done
+    if [ "$reaped" = 1 ] || [ $((SECONDS - last)) -ge "$POLL_SEC" ]; then
+      last=$SECONDS
+      # not ls-remote: upload-pack refuses a linked worktree whose admin directory has another owner
+      tip="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || tip=""
+      cand=""
+      if [ -n "$tip" ] && ! already_done "$tip" master && [ ! -e "$STATE/running/$tip" ]; then
+        d="${DEFERAT[$tip]:-}"
+        # a deferred tip is retried while other runs are going; with none the dispatcher ends and the timer retries
+        if [ -z "$d" ] || { [ "${#CHSHA[@]}" -gt 0 ] && [ $((SECONDS - d)) -ge "$RETRY_SEC" ]; }; then cand="$tip"; fi
+      fi
+      if [ -n "$cand" ]; then
+        if pick_slot; then
+          k="$FREE_SLOT"; warned=""
+          printf '%s\n' "$$" > "$STATE/running/$cand"
+          ( run_child "$cand" master "$k" ) &
+          pid=$!; CHSHA[$pid]="$cand"; CHSLOT[$pid]="$k"; SLOTUSED[$k]="$pid"; RAN_BRANCH=1
+          unset 'DEFERAT[$cand]'
+        elif [ "$warned" != "$cand" ]; then warned="$cand"; say "tip ${cand:0:12} waits: no free build slot"; fi
+      fi
+      [ "${#CHSHA[@]}" -gt 0 ] || break
+    fi
+    sleep 0.2 9>&-
+  done
+  trap - TERM INT HUP
+}
+
 tick() {
   mkdir -p "$STATE"
   exec 9> "$STATE/lock"
   flock -n 9 || exit 0
-  local sha
-  # Only the tip of the canon master is built; task/* branches never are. The tip is read
-  # once per tick, so when master moved during a build the next tick takes the newest tip
-  # and the ones in between are skipped.
-  # not ls-remote: upload-pack refuses a linked worktree whose admin directory has another owner
+  local sha n0 nok
   sha="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || sha=""
   # First tick ever: the tip that exists now is baseline, nothing is built.
   if [ ! -f "$JOURNAL" ]; then
@@ -1242,17 +1644,23 @@ tick() {
     touch "$JOURNAL"; say "BASELINE: master tip ${sha:0:12} recorded, nothing built"
     return 0
   fi
+  mkdir -p "$STATE/running"
+  slots_cleanup
   # the leftover task_* directories go first, so they cannot hold the state above the ceiling
   prune_state 0 > /dev/null 2>&1 || true
   if [ "${FULL_RERUN:-0}" = 1 ]; then
     # one-shot measurement: the tip is run again whatever the journal says, nothing else of a tick
-    if [ -n "$sha" ]; then say "full rerun of master ${sha:0:12}: reuse off, already_done ignored"; process "$sha" master; fi
+    if [ -n "$sha" ]; then say "full rerun of master ${sha:0:12}: reuse off, already_done ignored"; run_foreground "$sha" master; fi
     return 0
   fi
-  if [ -n "$sha" ] && ! already_done "$sha" master; then process "$sha" master; fi
+  n0="$(wc -l < "$JOURNAL")"
+  dispatch
+  nok="$(tail -n +$((n0 + 1)) "$JOURNAL" | awk -F'\t' '$4=="OK"' | wc -l)"
+  # housekeeping, once per dispatcher (prune_state ran at its start)
   publish_step 0
-  # with the flag on, what the limit left over is taken on the next tick, not only after a verdict
-  if [ "${BRANCHES_DONE:-0}" != 1 ] && [ "${PB_DELETE_MERGED:-0}" = 1 ]; then BRANCHES_DONE=1; branches_step; fi
+  # after an OK verdict (or with the flag on, which also takes what the limit left over) the merged branches
+  if [ "${BRANCHES_DONE:-0}" != 1 ] && { [ "$nok" -gt 0 ] || [ "${PB_DELETE_MERGED:-0}" = 1 ]; }; then BRANCHES_DONE=1; branches_step; fi
+  base_refresh_step
   keep_one_step
 }
 

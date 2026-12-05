@@ -23,6 +23,11 @@
 #   only one inside the protected E:\bc-gb is exactly
 #   E:\bc-gb\.dart_tool\flutter_build\<name> (one segment under that root);
 #   C:\bc-gb\... paths are never deletable.
+#   Profile volume (C:\ProfileDisk\Users\<user>): every run measures it
+#   (`PROFILE` lines); --apply deletes entries directly inside
+#   AppData\Local\Temp and AppData\Local\CrashDumps\*.dmp older than
+#   PROFILE_MAX_AGE_HOURS. The Temp/CrashDumps dirs themselves are never
+#   deleted, reparse points are skipped, locked entries are counted only.
 # input:
 #   [--candidate NAME ...]  directory names under C:\ kept as the current candidate
 #   [--keep NAME ...]       directory names kept because latest refers to them
@@ -33,7 +38,12 @@
 # output:
 #   dry run: one line per candidate `<bytes> <path>`, then
 #     `DRY guest_retention: n=<N> bytes=<B>`
-#   apply: `OK guest_retention: removed=<N> freed=<B>` or
+#   every run: `PROFILE guest_retention: <user> free=<B> total=<B> temp=<B>
+#     top=[<name>=<B>,...]` per profile dir; `WARN guest_retention: <user>
+#     profile volume free=<B> < 1GiB` after cleanup (exit code unchanged)
+#   apply: `OK guest_retention: removed=<N> freed=<B> temp_removed=<N>
+#     temp_freed=<B> temp_locked=<N> temp_skipped=<N>` (the removed/freed
+#     totals include the profile entries) or
 #     `FAIL guest_retention: <path> left`; exit 0/1; or, when every leftover is
 #     a sharing violation locked for at most MAX_LOCK_TICKS consecutive runs,
 #     `SKIPPED guest_retention: <path> locked (<reason>) tick=<n>; ...`, exit 2
@@ -45,8 +55,10 @@
 """Guest retention: only latest, the candidate and the permanent dirs stay."""
 import argparse
 import base64
+import datetime
 import json
 import os
+import re
 import sys
 import time
 
@@ -57,7 +69,7 @@ NAME = "guest_retention"
 
 # Never deleted, whatever the arguments. Kept apart from the candidate list.
 PROTECTED = ("C:\\bc-gb", "E:\\bc-gb", "C:\\bc-store", "C:\\bc-04", "C:\\tree",
-             "C:\\store")
+             "C:\\store", "E:\\bc-store", "E:\\bc-guest")
 # A sharing violation (e.g. a Defender scan holding a handle) is SKIPPED, not
 # FAIL, until the same path has been locked for more than this many
 # consecutive runs.
@@ -74,8 +86,13 @@ MAX_ENCODED = 30000
 BUILD_ROOT = "C:\\"
 BUILD_PREFIX = "bc-"
 TEMP_ROOT = "C:\\Windows\\Temp\\bc-guest"
+# Build material moved off C: (owner order 05.12): agent scratch and cores now
+# live on E:. The old C: locations stay cleaned so C: gets freed.
+TEMP_ROOT_E = "E:\\bc-guest\\tmp"
+USERTEMP_E = "E:\\bc-guest\\usertemp"
 TEMP_PREFIX = "input"
 STORE_ROOT = "C:\\bc-store\\core"
+STORE_ROOT_E = "E:\\bc-store\\core"
 # Old per-source-id cores are the only thing ever deleted inside C:\bc-store:
 # every run pushes its own core fresh, so the newest STORE_KEEP per target is
 # generous headroom and the store stops growing without bound.
@@ -85,6 +102,98 @@ STORE_KEEP = 3
 # by LastWriteTime stay. Only direct children of this root are ever deleted.
 FLUTTER_BUILD_ROOT = "E:\\bc-gb\\.dart_tool\\flutter_build"
 FLUTTER_BUILD_KEEP = 3
+
+PROFILE_USERS = "C:\\ProfileDisk\\Users"
+PROFILE_MAX_AGE_HOURS = 6
+PROFILE_TOP_MIN = 100 * 1024 * 1024
+PROFILE_MIN_FREE = 1024 ** 3
+# C:\ProfileDisk\Users\<user>\AppData\Local\(Temp|CrashDumps)\<one name>
+_PROFILE_ENTRY = re.compile(
+    r"^c:\\profiledisk\\users\\([^\\]+)\\appdata\\local\\"
+    r"(temp|crashdumps)\\([^\\]+)$")
+_USERTEMP_ENTRY = re.compile(r"^e:\\bc-guest\\usertemp\\([^\\]+)$")
+
+# Measures every profile dir (free/total of the volume holding it, Temp size,
+# big top-level AppData dirs) and lists the direct children of Temp and the
+# *.dmp files of CrashDumps with mtime and a reparse flag. @QUICK@ = $true
+# only measures free/total (used again after the cleanup).
+PROFILE_SCRIPT = r"""
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'Continue'
+$quick = @QUICK@
+function Sz($p) {
+  $s = (Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue |
+        Measure-Object -Property Length -Sum).Sum
+  if ($null -eq $s) { 0 } else { [int64]$s }
+}
+function IsLink($i) { [bool]($i.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+'NOW|' + (Get-Date).ToString('s')
+if (-not $quick) {
+  foreach ($i in @(Get-ChildItem -LiteralPath 'E:\bc-guest\usertemp' -Force -ErrorAction SilentlyContinue)) {
+    $lnk = IsLink $i
+    if ($lnk) { $n = 0 } elseif ($i.PSIsContainer) { $n = Sz $i.FullName } else { $n = [int64]$i.Length }
+    'TEMPITEM|' + $i.FullName + '|' + $n + '|' + $i.LastWriteTime.ToString('s') + '|' + $(if ($lnk) { 'R' } else { '-' })
+  }
+}
+$vols = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | Where-Object { $_.Name })
+foreach ($u in @(Get-ChildItem -LiteralPath 'C:\ProfileDisk\Users' -Directory -Force -ErrorAction SilentlyContinue)) {
+  if (IsLink $u) { continue }
+  $up = $u.FullName
+  $vol = $vols | Where-Object { $up.StartsWith($_.Name, [StringComparison]::OrdinalIgnoreCase) } |
+         Sort-Object { $_.Name.Length } -Descending | Select-Object -First 1
+  if ($vol) { $free = [int64]$vol.FreeSpace; $total = [int64]$vol.Capacity }
+  else { $d = Get-PSDrive C; $free = [int64]$d.Free; $total = [int64]($d.Used + $d.Free) }
+  $temp = $up + '\AppData\Local\Temp'
+  $dumps = $up + '\AppData\Local\CrashDumps'
+  if ($quick) { 'PROFILE|' + $u.Name + '|' + $free + '|' + $total + '|0|'; continue }
+  $tsz = 0
+  if (Test-Path -LiteralPath $temp) { $tsz = Sz $temp }
+  $top = @()
+  # Walking all of AppData is slow; only worth it when the volume is short.
+  if ($free -lt 1GB) { foreach ($sub in 'Local', 'Roaming') {
+    foreach ($c in @(Get-ChildItem -LiteralPath ($up + '\AppData\' + $sub) -Directory -Force -ErrorAction SilentlyContinue)) {
+      if (IsLink $c) { continue }
+      $n = Sz $c.FullName
+      if ($n -ge @MINTOP@ -or $c.FullName -eq $dumps) { $top += ($sub + '\' + $c.Name + '=' + $n) }
+    }
+  } }
+  'PROFILE|' + $u.Name + '|' + $free + '|' + $total + '|' + $tsz + '|' + ($top -join ';')
+  foreach ($i in @(Get-ChildItem -LiteralPath $temp -Force -ErrorAction SilentlyContinue)) {
+    $lnk = IsLink $i
+    if ($lnk) { $n = 0 } elseif ($i.PSIsContainer) { $n = Sz $i.FullName } else { $n = [int64]$i.Length }
+    'TEMPITEM|' + $i.FullName + '|' + $n + '|' + $i.LastWriteTime.ToString('s') + '|' + $(if ($lnk) { 'R' } else { '-' })
+  }
+  foreach ($i in @(Get-ChildItem -LiteralPath $dumps -Filter '*.dmp' -File -Force -ErrorAction SilentlyContinue)) {
+    $lnk = IsLink $i
+    'TEMPITEM|' + $i.FullName + '|' + [int64]$i.Length + '|' + $i.LastWriteTime.ToString('s') + '|' + $(if ($lnk) { 'R' } else { '-' })
+  }
+}
+"""
+
+# Deletes exact paths inside a profile Temp/CrashDumps dir. Re-checked in the
+# guest right before each removal: the parent must be exactly such a dir, the
+# item must not be a reparse point and must not hold one (SKIP|path).
+PROFILE_DELETE_SCRIPT = r"""
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'Continue'
+foreach ($p in @(@PATHS@)) {
+  $it = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+  if (-not $it) { 'GONE|' + $p; continue }
+  $par = Split-Path -Parent $p
+  if ($par -notmatch '^C:\\ProfileDisk\\Users\\[^\\]+\\AppData\\Local\\(Temp|CrashDumps)$' -and $par -ne 'E:\bc-guest\usertemp') { 'SKIP|' + $p; continue }
+  if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { 'SKIP|' + $p; continue }
+  if ($it.PSIsContainer -and @(Get-ChildItem -LiteralPath $p -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue).Count -gt 0) { 'SKIP|' + $p; continue }
+  $why = ""
+  for ($try = 1; $try -le 2; $try++) {
+    $e = $null
+    Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable e
+    if (-not (Test-Path -LiteralPath $p)) { break }
+    if ($e -and $e.Count -gt 0) { $why = ([string]$e[0]) -replace "[\r\n|]+", " " }
+    if ($try -lt 2) { Start-Sleep -Seconds 2 }
+  }
+  if (Test-Path -LiteralPath $p) { 'LEFT|' + $p + '|' + $why } else { 'GONE|' + $p }
+}
+"""
 
 LIST_SCRIPT = r"""
 $ErrorActionPreference = 'Continue'
@@ -103,7 +212,12 @@ Get-ChildItem -Path 'C:\Windows\Temp\bc-guest\input*' -Force -ErrorAction Silent
     if ($_.PSIsContainer) { $n = Sz $_.FullName } else { $n = [int64]$_.Length }
     'ITEM|' + $_.FullName + '|' + $n
   }
-Get-ChildItem -Path 'C:\bc-store\core\*\*' -Directory -Force -ErrorAction SilentlyContinue |
+Get-ChildItem -Path 'E:\bc-guest\tmp\input*' -Force -ErrorAction SilentlyContinue |
+  ForEach-Object {
+    if ($_.PSIsContainer) { $n = Sz $_.FullName } else { $n = [int64]$_.Length }
+    'ITEM|' + $_.FullName + '|' + $n
+  }
+Get-ChildItem -Path 'C:\bc-store\core\*\*', 'E:\bc-store\core\*\*' -Directory -Force -ErrorAction SilentlyContinue |
   ForEach-Object { 'STOREITEM|' + $_.FullName + '|' + (Sz $_.FullName) + '|' + $_.LastWriteTime.ToString('s') }
 Get-ChildItem -LiteralPath 'E:\bc-gb\.dart_tool\flutter_build' -Directory -Force -ErrorAction SilentlyContinue |
   ForEach-Object { 'FBITEM|' + $_.FullName + '|' + (Sz $_.FullName) + '|' + $_.LastWriteTime.ToString('s') }
@@ -150,12 +264,13 @@ def run_ps(script, timeout=600):
     return G.run_encoded_ps(script, POWERSHELL, timeout)
 
 
-def chunk_paths(paths):
+def chunk_paths(paths, template=None):
     """Split paths into groups whose delete script fits one command line."""
+    template = template or DELETE_SCRIPT
     groups, cur = [], []
     for p in paths:
         trial = cur + [p]
-        script = DELETE_SCRIPT.replace(
+        script = template.replace(
             "@PATHS@", ", ".join(G.ps_quote(x) for x in trial))
         if cur and len(encode_script(script)) > MAX_ENCODED:
             groups.append(cur)
@@ -170,6 +285,10 @@ def chunk_paths(paths):
 def is_protected(path):
     """True for a protected path or anything inside one."""
     p = _norm(path)
+    r = _norm(TEMP_ROOT_E) + "\\"
+    if p.startswith(r) and p[len(r):].startswith(TEMP_PREFIX) and \
+            "\\" not in p[len(r):] and ".." not in p:
+        return False   # the one carve-out inside the protected E:\\bc-guest
     return any(p == _norm(q) or p.startswith(_norm(q) + "\\")
                for q in PROTECTED)
 
@@ -184,7 +303,8 @@ def keep_set(candidates, keeps):
 def allowed(path):
     """True for a direct child of an allowed root with the allowed prefix."""
     p = _norm(path)
-    for root, prefix in ((BUILD_ROOT, BUILD_PREFIX), (TEMP_ROOT, TEMP_PREFIX)):
+    for root, prefix in ((BUILD_ROOT, BUILD_PREFIX), (TEMP_ROOT, TEMP_PREFIX),
+                         (TEMP_ROOT_E, TEMP_PREFIX)):
         r = _norm(root) + "\\"
         if p.startswith(r):
             rest = p[len(r):]
@@ -235,7 +355,8 @@ def is_store_core(path):
     """True for exactly C:\\bc-store\\core\\<target>\\<id>: two segments under
     the store root, nothing deeper. Anything else inside C:\\bc-store stays."""
     parts = _norm(path).split("\\")
-    return len(parts) == 5 and "\\".join(parts[:3]) == _norm(STORE_ROOT)
+    return len(parts) == 5 and "\\".join(parts[:3]) in (
+        _norm(STORE_ROOT), _norm(STORE_ROOT_E)) and ".." not in parts
 
 
 def is_flutter_build_dir(path):
@@ -261,17 +382,97 @@ def select_flutter_build(fb, keep=FLUTTER_BUILD_KEEP):
 
 def select_store(store, keep=STORE_KEEP):
     """store: [(path, size, mtime)] -> [(path, size)] old per-target source-id
-    dirs, oldest first; the newest `keep` per target stay."""
-    by_target = {}
+    dirs, oldest first. E:\\bc-store\\core: the newest `keep` per target
+    stay. C:\\bc-store\\core (old location): once E: holds any core for the
+    target every C: id of it is old; else the same newest-`keep` rule."""
+    by_target = {}   # (drive, target) -> [(mtime, id, path, size)]
     for path, size, mtime in store:
         parts = path.rstrip("\\").split("\\")
-        by_target.setdefault(parts[-2].lower(), []).append(
+        by_target.setdefault((parts[0].lower(), parts[-2].lower()), []).append(
             (mtime, parts[-1].lower(), path, size))
     todo = []
-    for lst in by_target.values():
+    for (drive, target), lst in by_target.items():
         lst.sort(reverse=True)
-        todo.extend((path, size) for _, _, path, size in lst[keep:])
+        n = 0 if drive == "c:" and by_target.get(("e:", target)) else keep
+        todo.extend((path, size) for _, _, path, size in lst[n:])
     return todo
+
+
+def parse_profile(text):
+    """-> (now, [(user, free, total, temp, top[(name, size)])],
+    [(path, size, mtime, reparse)])."""
+    now, profiles, items = None, [], []
+    for line in text.splitlines():
+        line = line.rstrip("\r\n")
+        if line.startswith("NOW|"):
+            now = _parse_time(line[4:])
+        elif line.startswith("PROFILE|"):
+            _, user, free, total, temp, top = line.split("|", 5)
+            tops = []
+            for t in top.split(";"):
+                if "=" in t:
+                    n, _, b = t.rpartition("=")
+                    tops.append((n, int(b)))
+            profiles.append((user, int(free), int(total), int(temp), tops))
+        elif line.startswith("TEMPITEM|"):
+            _, path, size, mtime, flag = line.split("|", 4)
+            items.append((path, int(size), mtime, flag.strip() == "R"))
+    return now, profiles, items
+
+
+def _parse_time(text):
+    try:
+        return datetime.datetime.fromisoformat(text.strip())
+    except ValueError:
+        return None
+
+
+def profile_line(p):
+    user, free, total, temp, tops = p
+    top = ",".join(f"{n}={b}" for n, b in tops)
+    return (f"PROFILE {NAME}: {user} free={free} total={total} temp={temp} "
+            f"top=[{top}]")
+
+
+def is_profile_entry(path):
+    """True for exactly a direct child of <profile>\\AppData\\Local\\Temp
+    (any name) or a *.dmp directly inside ...\\CrashDumps. Never the dir
+    itself, never anything deeper, no '..'."""
+    p = _norm(path)
+    if ".." in p or any(c in p for c in "*?[]"):
+        return False
+    if _USERTEMP_ENTRY.match(p):
+        return True
+    m = _PROFILE_ENTRY.match(p)
+    if not m:
+        return False
+    user, kind, name = m.groups()
+    return kind == "temp" or name.endswith(".dmp")
+
+
+def check_profile_deletable(path):
+    """Raise unless path is a deletable profile Temp/CrashDumps entry."""
+    if not is_profile_entry(path):
+        raise G.GuestError(f"refusing {path}: not inside a profile "
+                           f"Temp/CrashDumps dir")
+
+
+def select_profile(now, items, hours=PROFILE_MAX_AGE_HOURS):
+    """-> [(path, size)] older than `hours` by LastWriteTime, not reparse."""
+    if now is None:
+        return []
+    out = []
+    for path, size, mtime, reparse in items:
+        t = _parse_time(mtime)
+        if reparse or t is None or not is_profile_entry(path):
+            continue
+        if now - t > datetime.timedelta(hours=hours):
+            out.append((path, size))
+    return out
+
+
+def user_of(path):
+    return _PROFILE_ENTRY.match(_norm(path)).group(1)
 
 
 def is_sharing_violation(why):
@@ -328,9 +529,34 @@ def parse_args(argv):
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
+    def profile_script(quick):
+        return PROFILE_SCRIPT.replace(
+            "@QUICK@", "$true" if quick else "$false").replace(
+            "@MINTOP@", str(PROFILE_TOP_MIN))
+
+    def profile_cleanup(now, ptodo):
+        """-> (removed, freed, locked, skipped) for the profile entries."""
+        gone, locked, skipped = set(), 0, 0
+        for group in chunk_paths([p for p, _ in ptodo], PROFILE_DELETE_SCRIPT):
+            for p in group:   # right before this group goes to the guest
+                check_profile_deletable(p)
+            paths = ", ".join(G.ps_quote(p) for p in group)
+            rc, text = run_ps(
+                PROFILE_DELETE_SCRIPT.replace("@PATHS@", paths), timeout=1800)
+            for l in text.splitlines():
+                if l.startswith("GONE|"):
+                    gone.add(l[5:].strip())
+                elif l.startswith("SKIP|"):
+                    skipped += 1
+        sizes = dict(ptodo)
+        locked = sum(1 for p, _ in ptodo if p not in gone) - skipped
+        removed = [p for p, _ in ptodo if p in gone]
+        return len(removed), sum(sizes[p] for p in removed), \
+            max(locked, 0), skipped
+
     def go():
         keep = keep_set(args.candidate, args.keep)
-        rc, text = run_ps(LIST_SCRIPT, timeout=600)
+        rc, text = run_ps(LIST_SCRIPT + profile_script(False), timeout=900)
         if rc != 0:
             raise G.GuestError(f"listing failed rc={rc}: {text[-200:]}")
         items, store_items, fb_items = parse_listing(text)
@@ -338,15 +564,18 @@ def main(argv=None):
         keep = keep | fb_kept
         todo = select(items, keep) + select_store(store_items) + fb_todo
         total = sum(s for _, s in todo)
+        now, profiles, pitems = parse_profile(text)
+        for pr in profiles:
+            print(profile_line(pr))
+        ptodo = select_profile(now, pitems)
+        ptotal = sum(s for _, s in ptodo)
         if not args.apply:
-            for p, s in todo:
+            for p, s in todo + ptodo:
                 print(f"{s} {p}")
-            return True, f"n={len(todo)} bytes={total}", True
-        if not todo:
-            save_ticks(args.state, {})
-            return True, "removed=0 freed=0", False
+            return True, f"n={len(todo) + len(ptodo)} bytes={total + ptotal}", \
+                True
         gone, left = set(), {}
-        for group in chunk_paths([p for p, _ in todo]):
+        for group in chunk_paths([p for p, _ in todo]) if todo else []:
             for p in group:   # right before this group goes to the guest
                 check_deletable(p, keep)
             paths = ", ".join(G.ps_quote(p) for p in group)
@@ -361,13 +590,26 @@ def main(argv=None):
         lefts = [(p, left.get(p, "")) for p, _ in todo if p not in gone]
         hard, skipped, ticks = classify_left(lefts, load_ticks(args.state))
         save_ticks(args.state, ticks)
+        t_rem, t_freed, t_locked, t_skip = (
+            profile_cleanup(now, ptodo) if ptodo else (0, 0, 0, 0))
+        if profiles and ptodo:   # free space after the cleanup, measured
+            rc, qtext = run_ps(profile_script(True), timeout=600)
+            if rc == 0:
+                profiles = parse_profile(qtext)[1]
+        for user, free, _total, _t, _top in profiles:
+            if free < PROFILE_MIN_FREE:
+                print(f"WARN {NAME}: {user} profile volume free={free} "
+                      f"< 1GiB")
         if hard:
             return False, "; ".join(
                 f"{p} left: {w}" if w else f"{p} left" for p, w in hard), False
         if skipped:
             return None, "; ".join(
                 f"{p} locked ({w}) tick={n}" for p, w, n in skipped), False
-        return True, f"removed={len(todo)} freed={total}", False
+        freed = total + t_freed
+        return True, (f"removed={len(todo) + t_rem} freed={freed} "
+                      f"temp_removed={t_rem} temp_freed={t_freed} "
+                      f"temp_locked={t_locked} temp_skipped={t_skip}"), False
 
     try:
         ok, text, dry = go()

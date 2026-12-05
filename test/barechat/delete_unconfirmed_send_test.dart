@@ -41,7 +41,7 @@ class _Backend implements MatrixBackend {
   Future<String?> sendTextMessage(String roomId, String text) => gate.future;
 
   @override
-  Future<String?> sendMessage(String roomId, String contentJson) => gate.future;
+  Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) => gate.future;
 
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) async {

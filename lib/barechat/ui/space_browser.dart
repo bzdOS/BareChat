@@ -7,6 +7,7 @@
 /// state events, via barechat_get_space_children etc — REQ-ROOM-002/004/007/
 /// 008/009/013).
 // END_SPACE_BROWSER
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -737,10 +738,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                       const SizedBox(width: 6),
                                       Tooltip(
                                         message: l10n.suggestedByAdminTooltip,
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.star,
                                           size: 14,
-                                          color: Colors.amber,
+                                          color: BCPalette.of(context).amberHi,
                                         ),
                                       ),
                                     ],
@@ -875,10 +876,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                     const SizedBox(width: 6),
                                     Tooltip(
                                       message: l10n.suggestedByAdminTooltip,
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.star,
                                         size: 14,
-                                        color: Colors.amber,
+                                        color: BCPalette.of(context).amberHi,
                                       ),
                                     ),
                                   ],

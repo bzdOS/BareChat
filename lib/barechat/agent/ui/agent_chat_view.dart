@@ -5,11 +5,14 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
+import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
+import 'package:barechat/barechat/agent/ui/agent_step_row.dart';
 import 'package:barechat/barechat/agent/ui/model_picker.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -61,6 +64,26 @@ class _AgentChatViewState extends State<AgentChatView> {
   // most [AgentChatView.extraToolsTimeout] (the timer starts only at the send).
   Future<List<AgentTool>>? _extraLoad;
   ToolRegistry? _registry;
+  // hubd tools once loaded; empty means no hubd (hub UI is hidden).
+  List<AgentTool> _hubTools = const [];
+
+  AgentTool? get _hubTool => findHubTool(_hubTools, HubToolNames.taskAdd);
+
+  Future<void> _hubTaskFrom(AgentMessage m) async {
+    final tool = _hubTool;
+    if (tool == null) return;
+    final l10n = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    String msg;
+    try {
+      msg = l10n.agentHubTaskCreated(await addHubTask(tool, m.text));
+    } on ToolError catch (e) {
+      msg = l10n.agentHubTaskFailed(e.message);
+    } catch (e) {
+      msg = l10n.agentHubTaskFailed('$e');
+    }
+    messenger.showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   Future<List<AgentTool>> _startExtra() async {
     final load =
@@ -144,7 +167,12 @@ class _AgentChatViewState extends State<AgentChatView> {
   void initState() {
     super.initState();
     // Start the hub tools now so the first send does not wait for hubd.
-    if (widget.tools == null) _extraLoad = _startExtra();
+    if (widget.tools == null) {
+      _extraLoad = _startExtra();
+      _extraLoad!.then((t) {
+        if (mounted) setState(() => _hubTools = t);
+      });
+    }
     _store.loadHistory().then((h) {
       if (mounted) setState(() => _messages = h);
     });
@@ -298,8 +326,17 @@ class _AgentChatViewState extends State<AgentChatView> {
           ],
         ),
         actions: [
+          if (_hubTool != null)
+            withSemanticsIdAndTooltip(AgentChatIds.agentHubOverview, l10n.agentHubOverviewTitle, IconButton(
+              key: AgentChatKeys.agentHubOverview,
+              tooltip: l10n.agentHubOverviewTitle,
+              icon: const Icon(Icons.hub_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => HubOverviewPage(tools: _hubTools)),
+              ),
+            )),
           if (PlatformInfos.isDesktop)
-            withSemanticsId(AgentChatIds.agentMcp, IconButton(
+            withSemanticsIdAndTooltip(AgentChatIds.agentMcp, l10n.agentMcpTitle, IconButton(
               key: AgentChatKeys.agentMcp,
               tooltip: l10n.agentMcpTitle,
               icon: const Icon(Icons.extension_outlined),
@@ -307,7 +344,7 @@ class _AgentChatViewState extends State<AgentChatView> {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const McpPage())),
             )),
-          withSemanticsId(AgentChatIds.agentClear, IconButton(
+          withSemanticsIdAndTooltip(AgentChatIds.agentClear, l10n.agentClearChat, IconButton(
             key: AgentChatKeys.agentClear,
             tooltip: l10n.agentClearChat,
             icon: const Icon(Icons.delete_outline),
@@ -327,29 +364,11 @@ class _AgentChatViewState extends State<AgentChatView> {
                     itemBuilder: (_, i) {
                       final m = _messages[_messages.length - 1 - i];
                       final mine = m.role == 'user';
-                      final scheme = theme.colorScheme;
+                      final p = BCPalette.of(context);
                       if (m.role == 'tool') {
-                        return Padding(
-                          key: AgentChatKeys.agentToolRow,
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.build_outlined,
-                                size: 14,
-                                color: scheme.outline,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  '${m.toolName}: ${m.text}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ),
-                            ],
-                          ),
+                        return AgentStepRow(
+                          toolName: m.toolName ?? '',
+                          text: m.text,
                         );
                       }
                       return Align(
@@ -365,13 +384,44 @@ class _AgentChatViewState extends State<AgentChatView> {
                           constraints: const BoxConstraints(maxWidth: 520),
                           decoration: BoxDecoration(
                             color: m.isError
-                                ? scheme.errorContainer
+                                ? p.redSoft
                                 : mine
-                                ? scheme.primaryContainer
-                                : scheme.surfaceContainerHighest,
+                                ? p.accSoft
+                                : p.sur,
+                            border: mine || m.isError
+                                ? null
+                                : Border.all(color: p.bd),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: SelectableText(m.text),
+                          child: m.role == 'assistant' && !m.isError && _hubTool != null
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SelectableText(
+                                      m.text,
+                                      style: TextStyle(color: p.ink),
+                                    ),
+                                    withSemanticsId(AgentChatIds.agentHubTask, FilledButton.icon(
+                                      key: AgentChatKeys.agentHubTask,
+                                      style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        backgroundColor: p.acc,
+                                        foregroundColor: p.accInk,
+                                        textStyle: theme.textTheme.bodySmall,
+                                      ),
+                                      icon: const Icon(Icons.add_task, size: 16),
+                                      label: Text(l10n.agentHubTask),
+                                      onPressed: () => _hubTaskFrom(m),
+                                    )),
+                                  ],
+                                )
+                              : SelectableText(
+                                  m.text,
+                                  style: TextStyle(
+                                    color: m.isError ? p.red : p.ink,
+                                  ),
+                                ),
                         ),
                       );
                     },
@@ -413,7 +463,7 @@ class _AgentChatViewState extends State<AgentChatView> {
                 ),
               ),
             )),
-          if (_busy) const LinearProgressIndicator(minHeight: 2),
+          if (_busy) const AgentTypingPill(),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
@@ -432,7 +482,7 @@ class _AgentChatViewState extends State<AgentChatView> {
                       ),
                     )),
                   ),
-                  withSemanticsId(AgentChatIds.agentSend, IconButton(
+                  withSemanticsIdAndTooltip(AgentChatIds.agentSend, l10n.send, IconButton(
                     key: AgentChatKeys.agentSend,
                     tooltip: l10n.send,
                     icon: const Icon(Icons.send),

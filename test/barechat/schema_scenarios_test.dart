@@ -16,10 +16,14 @@
 // All values in the tables are fake; no stand login is used.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
+import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
@@ -27,16 +31,20 @@ import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
 import 'support/finders.g.dart';
+import 'support/media_scenario_fixtures.dart';
+import 'support/sticker_scenario_fixtures.dart';
 
 const _stepsDir = 'tool/scenario/generated';
 const _enArb = 'lib/l10n/intl_en.arb';
@@ -85,7 +93,8 @@ Map<String, String> loadEnglish() {
 /// What a scenario needs around the widgets: its first screen and how long a
 /// tap is waited for. Registered by scenario id; an unknown id fails the test.
 class Fixture {
-  Fixture(this.pump, this.afterTap, {this.finish, this.emit, this.calls, this.sync});
+  Fixture(this.pump, this.afterTap,
+      {this.finish, this.emit, this.calls, this.sync, this.arm});
   final Future<void> Function(WidgetTester) pump;
   final Future<void> Function(WidgetTester) afterTap;
 
@@ -106,7 +115,15 @@ class Fixture {
   /// Makes the scripted backend deliver one message from the other side with
   /// its next sync answer (the backend-emit step); null when the scenario's
   /// backend cannot, which fails such a step.
+  /// A value of the form `<msgtype>|<body>|<mimetype>|<size>[|key=value...]`
+  /// with msgtype m.image, m.file, m.video, m.audio or m.sticker is a media
+  /// event (see [_ChatBackend.emit]).
   final void Function(String body)? emit;
+
+  /// Sets what the fake pickers hand over next (the arm-picker step):
+  /// `files:<name>[,<name>]` for the document picker, `media:<name>[,<name>]`
+  /// for the photo and video picker; null when the scenario has no picker.
+  final void Function(String spec)? arm;
 }
 
 class _ChatBackend implements MatrixBackend {
@@ -116,11 +133,77 @@ class _ChatBackend implements MatrixBackend {
   /// in every sync answer, as the app finds it after a restart.
   final bool signedIn;
 
-  /// Bodies the other side sent; the next [syncPoll] hands them over once.
+  /// What the other side sent (a text body, or a media spec, see [_mediaSpec]);
+  /// the next [syncPoll] hands them over once.
   final List<String> _incoming = [];
   int _incomingSeq = 0;
 
   void emit(String body) => _incoming.add(body);
+
+  static final _mediaSpec = RegExp(r'^m\.(image|file|video|audio|sticker)\|');
+
+  /// Directory of the files [decryptMedia] hands out; created on first use.
+  Directory? _decrypted;
+
+  /// Removes what [decryptMedia] wrote.
+  void dispose() {
+    final d = _decrypted;
+    if (d != null && d.existsSync()) d.deleteSync(recursive: true);
+  }
+
+  /// The event of a media spec `<msgtype>|<body>|<mimetype>|<size>` plus
+  /// optional `w=`, `h=`, `duration=` (ms), `voice=1` and `poster=1` (a video
+  /// thumbnail) pairs. The attachment is an encrypted one (`content.file`), as
+  /// in the encrypted room of this fixture; its url names the kind, which is
+  /// how [decryptMedia] picks the file it hands back.
+  BCEvent _mediaEvent(String spec, int seq) {
+    final f = spec.split('|');
+    if (f.length < 4) throw StateError('media spec needs 4 fields: $spec');
+    final type = f[0];
+    final kind = type.substring(2);
+    final info = <String, dynamic>{'mimetype': f[2], 'size': int.parse(f[3])};
+    final content = <String, dynamic>{'msgtype': type, 'body': f[1]};
+    Map<String, dynamic> encrypted(String name) => {
+      'url': 'mxc://localhost/$name-$seq',
+      'key': {'kty': 'oct', 'alg': 'A256CTR', 'k': 'AAAA', 'ext': true,
+              'key_ops': ['encrypt', 'decrypt']},
+      'iv': 'AAAAAAAAAAA',
+      'hashes': {'sha256': 'AAAA'},
+      'v': 'v2',
+    };
+    for (final kv in f.skip(4)) {
+      final i = kv.indexOf('=');
+      final k = kv.substring(0, i);
+      final v = kv.substring(i + 1);
+      switch (k) {
+        case 'w' || 'h':
+          info[k] = int.parse(v);
+        case 'duration':
+          info['duration'] = int.parse(v);
+        case 'voice':
+          content['org.matrix.msc3245.voice'] = <String, dynamic>{};
+          content['org.matrix.msc1767.audio'] = {'duration': info['duration']};
+        case 'poster':
+          info['thumbnail_file'] = encrypted('poster');
+          info['thumbnail_info'] = {'mimetype': 'image/jpeg', 'w': 16, 'h': 12};
+        default:
+          throw StateError('unknown media spec key $k in $spec');
+      }
+    }
+    content['info'] = info;
+    content['file'] = encrypted(kind);
+    return BCEvent(
+      '\$in$seq',
+      senderId: '@yuki:localhost',
+      senderName: 'Yuki',
+      body: f[1],
+      messageType: type,
+      eventType: 'm.room.message',
+      originServerTs: 1700000200000 + seq,
+      status: BCEventStatus.sent,
+      content: content,
+    );
+  }
 
   /// True once every answer the backend had queued (incoming messages, send
   /// confirmations, reflected reactions) was handed to the app's sync poll.
@@ -176,11 +259,92 @@ class _ChatBackend implements MatrixBackend {
     );
   }
 
+  int _mediaSent = 0;
+
+  /// Records `sendMedia:<name>|<bytes length>|<sha256 of the bytes>` and
+  /// `sendMedia-mime:<name>|<mimetype>` (the kind of the attachment follows
+  /// from the mimetype: the app passes no msgtype down), and confirms the send.
   @override
-  Future<String?> sendMessage(String roomId, String contentJson) async {
-    final body = (jsonDecode(contentJson) as Map<String, dynamic>)['body'] as String;
+  Future<Map<String, dynamic>?> sendMedia(
+    String roomId,
+    List<int> data,
+    String mimeType,
+    String filename, {
+    String? caption,
+    String? replyEventId,
+    int? width,
+    int? height,
+    int? durationMs,
+    bool isVoice = false,
+    bool videoNote = false,
+    List<int>? thumbnailBytes,
+    String? thumbnailMimeType,
+    int? thumbnailWidth,
+    int? thumbnailHeight,
+    String? sendToken,
+  }) async {
+    calls.add('sendMedia:$filename|${data.length}|${sha256Hex(data)}');
+    calls.add('sendMedia-mime:$filename|$mimeType');
+    calls.add('sendMedia-flags:$filename|voice=$isVoice|videoNote=$videoNote');
+    final n = ++_mediaSent;
+    return {
+      'event_id': '\$media$n',
+      'content': {
+        'msgtype': mimeType.startsWith('image/') ? 'm.image' : 'm.file',
+        'body': filename,
+        'url': 'mxc://localhost/sent-$n',
+        'info': {'mimetype': mimeType, 'size': data.length},
+      },
+    };
+  }
+
+  /// The plain uploads (sticker-pack import): `uploadMedia:<name>|<len>|<sha256>|<mime>`;
+  /// the answer is `mxc://localhost/upload-<n>`.
+  final Set<String> _uploaded = {};
+  @override
+  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename}) async {
+    calls.add('uploadMedia:$filename|${data.length}|${sha256Hex(data)}|$mimeType');
+    final url = 'mxc://localhost/upload-${_uploaded.length + 1}';
+    _uploaded.add(url);
+    return url;
+  }
+
+  /// The content a sticker send takes from the core: the url as it is (the
+  /// real core re-uploads a plain sticker as an encrypted attachment in an
+  /// encrypted room; this stub does not model that).
+  @override
+  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl) async {
+    calls.add('prepareStickerMedia:$mxcUrl');
+    return {'url': mxcUrl, 'info': {'mimetype': 'image/png'}};
+  }
+
+  @override
+  Future<void> archiveSentMedia(List<int> bytes) async {}
+  @override
+  Future<int> mediaUploadLimit() async => 0;
+
+  @override
+  Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) async {
+    final content = jsonDecode(contentJson) as Map<String, dynamic>;
+    final body = content['body'] as String;
     sent.add(body);
     calls.add('send:$body');
+    _confirmations.add(_ownEvent(sent.length - 1));
+    return '\$sent${sent.length}';
+  }
+
+  /// A sticker goes out as the spec event `m.sticker` (own event type, no
+  /// msgtype in the content); anything else on this path is a test failure.
+  @override
+  Future<String?> sendCallEvent(String roomId, String eventType, String contentJson) async {
+    final content = jsonDecode(contentJson) as Map<String, dynamic>;
+    if (eventType != 'm.sticker') throw StateError('unexpected event type $eventType');
+    if (content.containsKey('msgtype')) throw StateError('m.sticker content carries a msgtype');
+    final body = content['body'] as String;
+    sent.add(body);
+    calls.add('send:$body');
+    final url = content['url'];
+    calls.add('sendSticker:$url|uploaded=${_uploaded.contains(url)}');
     _confirmations.add(_ownEvent(sent.length - 1));
     return '\$sent${sent.length}';
   }
@@ -214,16 +378,19 @@ class _ChatBackend implements MatrixBackend {
           newEvents: [
             ...reflected,
             for (final b in bodies)
-              BCEvent(
-                '\$in${++_incomingSeq}',
-                senderId: '@yuki:localhost',
-                senderName: 'Yuki',
-                body: b,
-                messageType: 'm.text',
-                eventType: 'm.room.message',
-                originServerTs: 1700000200000 + _incomingSeq,
-                status: BCEventStatus.sent,
-              ),
+              if (_mediaSpec.hasMatch(b))
+                _mediaEvent(b, ++_incomingSeq)
+              else
+                BCEvent(
+                  '\$in${++_incomingSeq}',
+                  senderId: '@yuki:localhost',
+                  senderName: 'Yuki',
+                  body: b,
+                  messageType: 'm.text',
+                  eventType: 'm.room.message',
+                  originServerTs: 1700000200000 + _incomingSeq,
+                  status: BCEventStatus.sent,
+                ),
           ],
         ),
       ],
@@ -281,8 +448,22 @@ class _ChatBackend implements MatrixBackend {
   Future<List<BCUser>> getMembers(String roomId) async => const [];
   @override
   String? getAccessTokenSync() => null;
+  /// A file with known bytes for the attachment the url names: a picture for
+  /// an image and a video poster, the sticker picture, a plain blob else.
   @override
-  Future<String?> decryptMedia(String jobId, String fileJson) async => null;
+  Future<String?> decryptMedia(String jobId, String fileJson) async {
+    final url = (jsonDecode(fileJson) as Map<String, dynamic>)['url'] as String;
+    final kind = url.split('/').last.split('-').first;
+    final bytes = switch (kind) {
+      'image' => photo1Bytes,
+      'poster' => photo2Bytes,
+      'sticker' => stickerBytes,
+      _ => Uint8List.fromList([1, 2, 3]),
+    };
+    final dir = _decrypted ??= Directory.systemTemp.createTempSync('bc_scn_media');
+    final f = File('${dir.path}/$kind.bin')..writeAsBytesSync(bytes);
+    return f.path;
+  }
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -311,9 +492,27 @@ Future<void> _pumpRouter(WidgetTester tester, GoRouter router) async {
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
-Fixture _chatListToRoomFixture({bool canEmit = false}) {
+Fixture _chatListToRoomFixture({bool canEmit = false, bool pickers = false, bool honorWithData = false}) {
   final backend = _ChatBackend();
+  final armed = PickerArm();
+  FilePicker? savedPicker;
+  ImagePickerPlatform? savedImagePicker;
   return Fixture((tester) async {
+    if (pickers) {
+      // the document picker seam of the app (Linux goes through
+      // LinuxFilePickerWithParent, the other platforms through FilePicker.platform)
+      registerStickerFixtures();
+      final fake = honorWithData ? WithDataHonoringFilePicker(armed) : ArmedFilePicker(armed);
+      try {
+        savedPicker = FilePicker.platform;
+      } on Error {
+        savedPicker = null; // never set in this process: nothing to restore
+      }
+      FilePicker.platform = fake;
+      LinuxFilePickerWithParent.debugPickerOverride = fake;
+      savedImagePicker = ImagePickerPlatform.instance;
+      ImagePickerPlatform.instance = ArmedImagePicker(armed);
+    }
     _bigView(tester, const Size(800, 1600));
     BareChatBackend.injectTestBackend(backend);
     await BareChatBackend().startSync();
@@ -342,8 +541,30 @@ Fixture _chatListToRoomFixture({bool canEmit = false}) {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
-  }, finish: () => BareChatBackend().stopSync(),
+  }, finish: () {
+    BareChatBackend().stopSync();
+    backend.dispose();
+    if (pickers) {
+      LinuxFilePickerWithParent.debugPickerOverride = null;
+      if (savedPicker != null) FilePicker.platform = savedPicker!;
+      if (savedImagePicker != null) ImagePickerPlatform.instance = savedImagePicker!;
+    }
+  },
       emit: canEmit ? backend.emit : null,
+      arm: pickers
+          ? (spec) {
+              final i = spec.indexOf(':');
+              final names = spec.substring(i + 1).split(',');
+              switch (spec.substring(0, i)) {
+                case 'files':
+                  armed.files = names;
+                case 'media':
+                  armed.media = names;
+                default:
+                  throw StateError('arm-picker: unknown picker in "$spec"');
+              }
+            }
+          : null,
       calls: () => backend.calls,
       sync: (tester) => _driveUntil(tester, () => backend.synced));
 }
@@ -439,6 +660,19 @@ final Map<String, Fixture> fixtures = {
   'reaction': _chatListToRoomFixture(),
   // a sent message is deleted through its menu and the confirmation; the backend redacts it
   'delete-own': _chatListToRoomFixture(),
+  // media: a file and two images picked through the fake pickers and sent; the
+  // backend records bytes and name. Received media: emitted with a sync answer.
+  'send-file': _chatListToRoomFixture(pickers: true),
+  'send-image': _chatListToRoomFixture(pickers: true),
+  // the sticker manager imports a pack from a .zip made of the user's own photo; the picked
+  // sticker is sent: the stub sees the upload bytes and the m.sticker event
+  'send-sticker-own-photo': _chatListToRoomFixture(pickers: true, honorWithData: true),
+  'send-sticker-from-jpeg-photo': _chatListToRoomFixture(pickers: true, honorWithData: true),
+  'receive-file': _chatListToRoomFixture(canEmit: true),
+  'receive-image': _chatListToRoomFixture(canEmit: true),
+  'receive-video': _chatListToRoomFixture(canEmit: true),
+  'receive-voice': _chatListToRoomFixture(canEmit: true),
+  'receive-sticker': _chatListToRoomFixture(canEmit: true),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),
 };
@@ -457,6 +691,16 @@ Finder _find(Step s, String sid) {
 Finder _target(Step s, String sid) {
   final v = s.value;
   if (v == null) return _find(s, sid);
+  // `nth:<i>`: the i-th (0-based, in tree order) of several widgets sharing the id
+  // (the tiles of the sticker manager have no text of their own)
+  if (v.startsWith('nth:')) {
+    final all = _find(s, sid);
+    final i = int.parse(v.substring(4));
+    if (all.evaluate().length <= i) {
+      throw TestFailure('step ${s.id}: no widget number $i with id $sid');
+    }
+    return all.at(i);
+  }
   final hit = find.descendant(of: _find(s, sid), matching: find.text(v));
   if (hit.evaluate().isEmpty) {
     throw TestFailure('no "$v" text inside the widget with id $sid');
@@ -495,6 +739,52 @@ String _text(Step s, Map<String, String> english) {
   return v;
 }
 
+String _sha256OfFile(String path) => sha256Hex(File(path).readAsBytesSync());
+
+/// expect-media: the bubbles named by the step's semantics id show the media
+/// kind in the value `<kind>[|<sha256 of the file shown>]`: image, sticker and
+/// video (its poster) draw a picture read from the file the core handed back,
+/// whose bytes must hash to the given sha256; file shows the file row; audio
+/// shows the voice player. The text of a row (name, size) is checked by
+/// expect-text steps.
+void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
+  final parts = _text(s, english).split('|');
+  final kind = parts[0];
+  final sha = parts.length > 1 ? parts[1] : null;
+  final bubbles = _find(s, s.sid!);
+  Finder inBubble(Finder f) => find.descendant(of: bubbles, matching: f);
+  void pictureIs() {
+    final imgs = inBubble(find.byType(Image));
+    expect(imgs, findsOneWidget, reason: '$kind: one picture in the bubble');
+    final provider = tester.widget<Image>(imgs).image;
+    if (provider is! FileImage) {
+      throw TestFailure('$kind: the picture is not read from a file: $provider');
+    }
+    expect(_sha256OfFile(provider.file.path), sha, reason: '$kind: bytes of the picture shown');
+  }
+
+  switch (kind) {
+    case 'image':
+      pictureIs();
+      expect(inBubble(find.byTooltip(english['chatViewStickerTapToViewTooltip']!)), findsNothing);
+    case 'sticker':
+      pictureIs();
+      expect(inBubble(find.byTooltip(english['chatViewStickerTapToViewTooltip']!)), findsOneWidget);
+    case 'video':
+      pictureIs();
+      expect(inBubble(find.byIcon(Icons.play_circle_fill)), findsOneWidget);
+    case 'file':
+      expect(inBubble(find.byIcon(Icons.insert_drive_file)), findsOneWidget);
+      expect(inBubble(find.byTooltip(english['openFile']!)), findsWidgets);
+    case 'audio':
+      expect(inBubble(find.byIcon(Icons.mic)), findsOneWidget);
+      expect(inBubble(find.byTooltip(english['voiceMessage']!)), findsWidgets);
+      expect(inBubble(find.byTooltip(RegExp(r'^Play/pause voice message'))), findsOneWidget);
+    default:
+      throw TestFailure('expect-media: unknown kind $kind');
+  }
+}
+
 /// Runs one step; any failure is reported with the step id.
 Future<void> runStep(
   WidgetTester tester,
@@ -504,6 +794,7 @@ Future<void> runStep(
   void Function(String body)? emit,
   List<String> Function()? calls,
   Future<void> Function(WidgetTester)? sync,
+  void Function(String spec)? arm,
 }) async {
   try {
     if (!s.wired) throw TestFailure('no widget carries the semantics id (wired=no)');
@@ -528,7 +819,7 @@ Future<void> runStep(
         if (s.value == null && s.l10nKey == null) {
           expect(_find(s, sid!), findsNothing);
         } else {
-          final text = find.text(_text(s, english));
+          final text = find.text(_text(s, english), findRichText: true);
           expect(
             sid == null ? text : find.descendant(of: _find(s, sid), matching: text),
             findsNothing,
@@ -541,6 +832,14 @@ Future<void> runStep(
         }
         final body = _text(s, english);
         send(body);
+        if (RegExp(r'^m\.(image|file|video|audio|sticker)\|').hasMatch(body)) {
+          // a media event shows no text of its own to wait for: let the sync answer arrive
+          final drive = sync;
+          if (drive == null) throw TestFailure('this scenario\'s backend has no sync to wait for');
+          await drive(tester);
+          await afterTap(tester);
+          return;
+        }
         // The backend answer is consumed by the app's sync poll (a fake-clock
         // Timer plus awaits that may need the real event loop), so a fixed
         // number of pumps races on a loaded host. Drive both the fake clock and
@@ -559,6 +858,20 @@ Future<void> runStep(
           );
         }
         await afterTap(tester);
+      case 'tap-text':
+        // a widget without a semantics id (a sheet tile, a text button): tapped by its text
+        final target = find.text(_text(s, english));
+        expect(target, findsOneWidget);
+        await tester.ensureVisible(target);
+        await tester.pump();
+        await tester.tap(target);
+        await afterTap(tester);
+      case 'arm-picker':
+        final set = arm;
+        if (set == null) throw TestFailure('this scenario has no fake picker');
+        set(_text(s, english));
+      case 'expect-media':
+        _expectMedia(tester, s, english);
       case 'wait-sync':
         final drive = sync;
         if (drive == null) throw TestFailure('this scenario\'s backend has no sync to wait for');
@@ -567,7 +880,19 @@ Future<void> runStep(
       case 'expect-backend-call':
         final recorded = calls?.call();
         if (recorded == null) throw TestFailure('this scenario\'s backend records no calls');
-        expect(recorded, contains(_text(s, english)));
+        final want = _text(s, english);
+        if (want.startsWith('count:')) {
+          // count:<prefix>=<n>: exactly n recorded calls start with the prefix
+          final i = want.lastIndexOf('=');
+          final prefix = want.substring(6, i);
+          expect(
+            recorded.where((c) => c.startsWith(prefix)).length,
+            int.parse(want.substring(i + 1)),
+            reason: 'calls starting with "$prefix" in $recorded',
+          );
+        } else {
+          expect(recorded, contains(want));
+        }
       case 'expect-count':
         expect(_find(s, sid!), findsNWidgets(int.parse(_text(s, english))));
       case 'expect-text':
@@ -613,8 +938,41 @@ Future<void> runStep(
   }
 }
 
+// A voice bubble creates an audio player while it builds; there is no audio
+// plugin in a headless test, and its MissingPluginException lands
+// asynchronously, sometimes after the scenario ended, failing it by timing
+// alone. These silent platforms answer every player call with nothing.
+class _QuietGlobalAudio extends GlobalAudioplayersPlatformInterface {
+  @override
+  Future<void> init() async {}
+  @override
+  Future<void> setGlobalAudioContext(AudioContext ctx) async {}
+  @override
+  Future<void> emitGlobalLog(String message) async {}
+  @override
+  Future<void> emitGlobalError(String code, String message) async {}
+  @override
+  Stream<GlobalAudioEvent> getGlobalEventStream() =>
+      const Stream<GlobalAudioEvent>.empty();
+}
+
+class _QuietAudio extends AudioplayersPlatformInterface {
+  @override
+  Future<int?> getDuration(String playerId) async => null;
+  @override
+  Future<int?> getCurrentPosition(String playerId) async => null;
+  @override
+  Stream<AudioEvent> getEventStream(String playerId) =>
+      const Stream<AudioEvent>.empty();
+  // every other call is a Future<void> that does nothing
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  GlobalAudioplayersPlatformInterface.instance = _QuietGlobalAudio();
+  AudioplayersPlatformInterface.instance = _QuietAudio();
   final english = loadEnglish();
 
   setUpAll(() async {
@@ -624,6 +982,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.init(loadWebConfigFile: false);
+    // packs imported by an earlier scenario live on in the AppState singleton
+    await AppState().clearImportedPacks();
   });
 
   tearDown(BareChatBackend.resetBackend);
@@ -647,13 +1007,16 @@ void main() {
         throw TestFailure('scenario $scenario has no fixture in this test');
       }
       final handle = tester.ensureSemantics();
+      final onError = FlutterError.onError;
       try {
         await fixture.pump(tester);
         for (final s in loadSteps(f.readAsStringSync())) {
           await runStep(tester, s, english, fixture.afterTap,
-              emit: fixture.emit, calls: fixture.calls, sync: fixture.sync);
+              emit: fixture.emit, calls: fixture.calls, sync: fixture.sync,
+              arm: fixture.arm);
         }
       } finally {
+        FlutterError.onError = onError;
         fixture.finish?.call();
         handle.dispose();
       }

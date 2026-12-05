@@ -10,7 +10,7 @@
   Regenerate area ids/counts: python3 scripts/promote_requirements.py
 -->
 <barechat_requirements_index>
-  <annotation>511 requirements across 16 areas, derived from 1453 upstream issues. 207 requirements still have at least one open issue.</annotation>
+  <annotation>517 requirements across 16 areas, derived from 1453 upstream issues. 207 requirements still have at least one open issue.</annotation>
   <auth_login_ref FILE="requirements/map/auth_login.xml" PREFIX="REQ-AUTH" REQUIREMENTS="34" WITH_OPEN_ISSUES="14" NOISE="16"/>
   <build_ci_ref FILE="requirements/map/build_ci.xml" PREFIX="REQ-BUILD" REQUIREMENTS="4" WITH_OPEN_ISSUES="1" NOISE="3"/>
   <calls_voip_ref FILE="requirements/map/calls_voip.xml" PREFIX="REQ-CALL" REQUIREMENTS="5" WITH_OPEN_ISSUES="2" NOISE="0"/>
@@ -18,7 +18,7 @@
   <e2ee_crypto_ref FILE="requirements/map/e2ee_crypto.xml" PREFIX="REQ-E2EE" REQUIREMENTS="30" WITH_OPEN_ISSUES="8" NOISE="2"/>
   <emoji_stickers_ref FILE="requirements/map/emoji_stickers.xml" PREFIX="REQ-EMOJI" REQUIREMENTS="26" WITH_OPEN_ISSUES="13" NOISE="14"/>
   <localization_ref FILE="requirements/map/localization.xml" PREFIX="REQ-L10N" REQUIREMENTS="6" WITH_OPEN_ISSUES="4" NOISE="0"/>
-  <media_files_ref FILE="requirements/map/media_files.xml" PREFIX="REQ-MEDIA" REQUIREMENTS="70" WITH_OPEN_ISSUES="24" NOISE="23"/>
+  <media_files_ref FILE="requirements/map/media_files.xml" PREFIX="REQ-MEDIA" REQUIREMENTS="75" WITH_OPEN_ISSUES="24" NOISE="23"/>
   <misc_small_ref FILE="requirements/map/misc_small.xml" PREFIX="REQ-SMALL" REQUIREMENTS="6" WITH_OPEN_ISSUES="2" NOISE="3"/>
   <moderation_ref FILE="requirements/map/moderation.xml" PREFIX="REQ-MOD" REQUIREMENTS="4" WITH_OPEN_ISSUES="3" NOISE="0"/>
   <other_ref FILE="requirements/map/other.xml" PREFIX="REQ-MISC" REQUIREMENTS="37" WITH_OPEN_ISSUES="13" NOISE="34"/>
@@ -26,5 +26,5 @@
   <push_notifications_ref FILE="requirements/map/push_notifications.xml" PREFIX="REQ-PUSH" REQUIREMENTS="31" WITH_OPEN_ISSUES="20" NOISE="70"/>
   <search_filter_ref FILE="requirements/map/search_filter.xml" PREFIX="REQ-FIND" REQUIREMENTS="17" WITH_OPEN_ISSUES="5" NOISE="5"/>
   <spaces_rooms_ref FILE="requirements/map/spaces_rooms.xml" PREFIX="REQ-ROOM" REQUIREMENTS="47" WITH_OPEN_ISSUES="18" NOISE="4"/>
-  <ui_theme_ref FILE="requirements/map/ui_theme.xml" PREFIX="REQ-THEME" REQUIREMENTS="40" WITH_OPEN_ISSUES="18" NOISE="40"/>
+  <ui_theme_ref FILE="requirements/map/ui_theme.xml" PREFIX="REQ-THEME" REQUIREMENTS="41" WITH_OPEN_ISSUES="18" NOISE="40"/>
 </barechat_requirements_index>

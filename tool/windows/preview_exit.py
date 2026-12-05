@@ -41,7 +41,7 @@ import reaction_wire as RW  # noqa: E402
 import guest_agent as G  # noqa: E402
 import guest_retention as GR  # noqa: E402
 
-GUEST_DIR = "C:\\bc-prevexit"
+GUEST_DIR = "E:\\bc-prevexit"
 
 PINVOKE = r"""
 $ErrorActionPreference = 'Stop'

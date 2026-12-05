@@ -5,7 +5,7 @@
 # purpose: Check that the host tools the Linux stand needs are present; the list is the file
 #   stand-deps.txt (override: STAND_DEPS_FILE) and no copy of it lives in code.
 # intent: stand_deps_missing prints one line per missing item ("<name> (apt: <package>)") and
-#   returns 1 if any; stand_deps_have_ocr is the one test for "tesseract with rus is usable".
+#   returns 1 if any.
 # context: Sourced by the stand scripts and tests; also runnable: stand_deps.sh [group ...]
 #   (default group: core). Looks only at PATH and `tesseract --list-langs`.
 # END_STAND_DEPS
@@ -29,12 +29,6 @@ stand_deps_missing() {
     esac
   done <"$f"
   return "$miss"
-}
-
-# purpose: True when OCR tests can run here (the cmd and ocrlang items of the file, plus magick).
-stand_deps_have_ocr() {
-  command -v magick >/dev/null 2>&1 || return 1
-  [[ "$(stand_deps_missing core 2>/dev/null)" != *[Tt]esseract* ]]
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

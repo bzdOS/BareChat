@@ -165,6 +165,23 @@ pub(crate) struct MediaSendArgs {
     pub(crate) mime: Mime,
     pub(crate) data: Vec<u8>,
     pub(crate) config: AttachmentConfig,
+    /// Set for a video note (`info.video_note` on an `m.video`): the SDK's
+    /// typed content cannot carry the `org.barechat.video_note` key, so this
+    /// send uploads first and queues the raw event content instead.
+    pub(crate) note: Option<VideoNoteSpec>,
+    /// Caller-chosen name (`info_json.send_token`) under which this send can be
+    /// cancelled by `barechat_cancel_send` before the caller has been told its
+    /// queue transaction id (see [`InflightSends`]). None: not cancellable that way.
+    pub(crate) send_token: Option<String>,
+}
+
+/// What a video-note send needs besides the file itself.
+pub(crate) struct VideoNoteSpec {
+    pub(crate) dims: Option<(u32, u32)>,
+    pub(crate) duration_ms: Option<u64>,
+    pub(crate) caption: String,
+    pub(crate) reply_event_id: String,
+    pub(crate) thumb: Option<(Vec<u8>, String)>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -190,6 +207,8 @@ pub(crate) fn prepare_media_send(
         height: Option<u32>,
         duration_ms: Option<u64>,
         is_voice: bool,
+        video_note: bool,
+        send_token: Option<String>,
         thumb_width: Option<u32>,
         thumb_height: Option<u32>,
     }
@@ -223,6 +242,15 @@ pub(crate) fn prepare_media_send(
         _ => Some(AttachmentInfo::File(BaseFileInfo { size })),
     };
 
+    let note = if info.video_note && mime.type_() == mime::VIDEO {
+        Some(VideoNoteSpec {
+            dims: info.width.zip(info.height),
+            duration_ms: info.duration_ms,
+            caption: caption_str.clone(),
+            reply_event_id: reply_id_str.clone(),
+            thumb: thumb_vec.clone().map(|b| (b, thumb_mime_str.clone())),
+        })
+    } else { None };
     let thumbnail = thumb_vec.map(|bytes| {
         let tm: Mime = thumb_mime_str.parse().unwrap_or(mime::IMAGE_JPEG);
         Thumbnail {
@@ -256,7 +284,8 @@ pub(crate) fn prepare_media_send(
     let mut config = AttachmentConfig::new().caption(caption_content).reply(reply);
     if let Some(info) = attachment_info { config = config.info(info); }
     if thumbnail.is_some() { config = config.thumbnail(thumbnail); }
-    Ok(MediaSendArgs { fname, mime, data: data_vec, config })
+    let send_token = info.send_token.filter(|t| !t.is_empty());
+    Ok(MediaSendArgs { fname, mime, data: data_vec, config, note, send_token })
 }
 
 /// Bound of the wait for a media send to be confirmed.
@@ -293,7 +322,9 @@ pub(crate) async fn media_wait_begin(wait: Duration, setup_pause: Duration) -> M
 /// The durable send-queue upload plus bounded (20 s) wait, as an async fn so
 /// the blocking call can `block_on` it and the `_start` twin can spawn it.
 pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: MediaSendArgs, wait: Duration, setup_pause: Duration) -> Result<MediaSendOutcome, String> {
-    let MediaSendArgs { fname, mime, data: data_vec, config } = args;
+    let MediaSendArgs { fname, mime, data: data_vec, config, note, send_token } = args;
+    let room_id = room.room_id().to_string();
+    let _inflight = send_token.as_ref().map(|t| InflightGuard::register(t, &room_id));
     // The 20 s bound is for the whole call: measured from here, not from after
     // the setup below, so a slow setup (device refresh, queue subscribe, local
     // cache write) cannot push the result past the caller's own 20 s window.
@@ -305,10 +336,42 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
         ensure_recipient_devices_fresh(&state, &room).await;
         let queue = room.send_queue();
         let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
-        let _send_handle = queue
-            .send_attachment(fname, mime, data_vec, config)
-            .await
-            .map_err(|e| e.to_string())?;
+        let mut note_content: Option<serde_json::Value> = None;
+        let _send_handle = if let Some(spec) = note {
+            // Video note: upload (encrypted in an encrypted room), then queue the
+            // raw m.video content carrying `org.barechat.video_note`.
+            let client = room.client();
+            let size = data_vec.len() as u64;
+            let up = crate::media::upload_bytes_for_room(&client, &room, data_vec, mime.to_string(), fname.clone()).await?;
+            let up: serde_json::Value = serde_json::from_str(&up).map_err(|e| e.to_string())?;
+            let (_, mut content) = crate::console_media::raw_media_content(
+                crate::console_media::ConsoleMediaKind::VideoNote, &fname, &spec.caption, &up,
+                mime.as_ref(), size, spec.dims, spec.duration_ms)?;
+            if let Some((tb, tm)) = spec.thumb {
+                let tm = if tm.is_empty() { "image/jpeg".to_string() } else { tm };
+                let tsize = tb.len() as u64;
+                let t = crate::media::upload_bytes_for_room(&client, &room, tb, tm.clone(), String::new()).await?;
+                let t: serde_json::Value = serde_json::from_str(&t).map_err(|e| e.to_string())?;
+                if let Some(u) = t.get("url") { content["info"]["thumbnail_url"] = u.clone(); }
+                if let Some(f) = t.get("file") { content["info"]["thumbnail_file"] = f.clone(); }
+                content["info"]["thumbnail_info"] = serde_json::json!({"mimetype": tm, "size": tsize});
+            }
+            if !spec.reply_event_id.is_empty() {
+                content["m.relates_to"] = serde_json::json!({"m.in_reply_to": {"event_id": spec.reply_event_id}});
+            }
+            let raw = ruma::serde::Raw::from_json(
+                serde_json::value::to_raw_value(&content).map_err(|e| e.to_string())?);
+            // Cancelled during the uploads: nothing was queued, so nothing is sent.
+            if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
+            note_content = Some(content);
+            queue.send_raw(raw, "m.room.message".to_string()).await.map_err(|e| e.to_string())?
+        } else {
+            if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
+            queue
+                .send_attachment(fname, mime, data_vec, config)
+                .await
+                .map_err(|e| e.to_string())?
+        };
 
         // `SendHandle` doesn't expose its own transaction id publicly (same
         // as barechat_send_message's send_raw); `updates` was subscribed
@@ -322,6 +385,21 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
             }
         };
 
+        // Now the queue transaction is known: a cancel that arrived before this
+        // point only set a flag, so apply it here; later cancels find the txn.
+        if let Some(t) = send_token.as_deref() {
+            if inflight_set_txn(t, txn_id.as_str()) {
+                let client = room.client();
+                if let Ok(rid) = RoomId::parse(&room_id) {
+                    if let Ok(crate::outbox::AbortOutcome::Aborted) =
+                        crate::outbox::abort_pending_send(&client, &rid, txn_id.as_str()).await
+                    {
+                        return Ok(MediaSendOutcome::Cancelled);
+                    }
+                }
+            }
+        }
+
         // Unlike barechat_send_message, the caller (chat_controller.dart's
         // sendMedia) needs the FINAL event content (the real mxc `url`/`file`
         // and `info`, not the local-file placeholder queued above) to render
@@ -334,7 +412,7 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
         // matrix-sdk 0.18.0 crate's src/send_queue/upload.rs) and announces
         // it via `ReplacedLocalEvent` BEFORE the final `SentEvent` — captured
         // here so it can be handed back alongside the event id.
-        let mut latest_content: Option<serde_json::Value> = None;
+        let mut latest_content: Option<serde_json::Value> = note_content;
         loop {
             let remaining = budget.remaining(tokio::time::Instant::now());
             if remaining.is_zero() {
@@ -349,6 +427,11 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
                         latest_content = Some(v);
                     }
                     continue;
+                }
+                Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id }))
+                    if transaction_id == txn_id =>
+                {
+                    return Ok(MediaSendOutcome::Cancelled);
                 }
                 Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
                     if transaction_id == txn_id =>
@@ -379,6 +462,7 @@ pub(crate) fn media_outcome_json(o: MediaSendOutcome) -> String {
             }
             obj.to_string()
         }
+        MediaSendOutcome::Cancelled => serde_json::json!({"cancelled": true}).to_string(),
         MediaSendOutcome::Queued(txn_id) => serde_json::json!({
             "queued": true,
             "local_id": txn_id,
@@ -400,4 +484,117 @@ pub(crate) enum MediaSendOutcome {
     /// Durably persisted to matrix-sdk's send-queue store, but not (yet)
     /// confirmed sent — same meaning as `SendOutcome::Queued`.
     Queued(String),
+    /// The caller cancelled the send (`barechat_cancel_send`) before it went
+    /// out: the queue request is gone and nothing reached the room.
+    Cancelled,
+}
+
+/// Sends the caller can still cancel by their own token, i.e. whose
+/// `run_media_send` has not returned yet. The caller (Dart) does not learn the
+/// queue transaction id until that call returns (up to 20 s, or until the
+/// upload ends), so without this a cancel during the upload had nothing to
+/// name. Entry: room id, the queue txn once known, and a cancel flag a cancel
+/// leaves when the txn is not known yet (the send applies it itself as soon as
+/// it has the txn, or before it queues anything).
+static INFLIGHT_SENDS: std::sync::Mutex<Vec<InflightSend>> = std::sync::Mutex::new(Vec::new());
+
+struct InflightSend { token: String, room_id: String, txn: Option<String>, cancelled: bool }
+
+/// Registration of one running send; removes it when the send ends, however it ends.
+pub(crate) struct InflightGuard(String);
+
+impl InflightGuard {
+    pub(crate) fn register(token: &str, room_id: &str) -> Self {
+        let mut v = INFLIGHT_SENDS.lock().unwrap();
+        v.retain(|e| e.token != token);
+        v.push(InflightSend { token: token.to_owned(), room_id: room_id.to_owned(), txn: None, cancelled: false });
+        InflightGuard(token.to_owned())
+    }
+}
+
+impl Drop for InflightGuard {
+    fn drop(&mut self) {
+        INFLIGHT_SENDS.lock().unwrap().retain(|e| e.token != self.0);
+    }
+}
+
+/// True when a cancel already arrived for this still-unqueued send.
+pub(crate) fn inflight_cancelled(token: Option<&str>) -> bool {
+    let Some(t) = token else { return false };
+    INFLIGHT_SENDS.lock().unwrap().iter().any(|e| e.token == t && e.cancelled)
+}
+
+/// Records the queue txn of a running send; true when a cancel is pending for it.
+pub(crate) fn inflight_set_txn(token: &str, txn: &str) -> bool {
+    let mut v = INFLIGHT_SENDS.lock().unwrap();
+    match v.iter_mut().find(|e| e.token == token) {
+        Some(e) => { e.txn = Some(txn.to_owned()); e.cancelled }
+        None => false,
+    }
+}
+
+/// What `cancel_send` found out, as the wire JSON `barechat_cancel_send` returns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CancelOutcome { pub(crate) cancelled: bool, pub(crate) reason: &'static str }
+
+impl CancelOutcome {
+    pub(crate) fn to_json(&self) -> String {
+        serde_json::json!({"ok": true, "cancelled": self.cancelled, "reason": self.reason}).to_string()
+    }
+}
+
+/// Cancels the own send named by `local_id`: either the token a running
+/// `run_media_send` was started with, or a queue transaction id (the
+/// `local_id` a queued send reported). Nothing that was cancelled reaches the
+/// room, now or after a restart (the queue request is removed from the
+/// persisted queue). `cancelled: false` means it could not be taken back:
+/// `already_sent` (the request had gone out) or `not_found` (the queue holds
+/// no such request, typically because it was confirmed and dropped).
+pub(crate) async fn cancel_send(
+    client: &Client,
+    db_path: Option<&str>,
+    room_id: &RoomId,
+    local_id: &str,
+) -> Result<CancelOutcome, String> {
+    let txn: String = {
+        let mut v = INFLIGHT_SENDS.lock().unwrap();
+        match v.iter_mut().find(|e| e.token == local_id && e.room_id == room_id.as_str()) {
+            Some(e) => match &e.txn {
+                Some(t) => t.clone(),
+                None => {
+                    e.cancelled = true;
+                    return Ok(CancelOutcome { cancelled: true, reason: "before_queue" });
+                }
+            },
+            None => local_id.to_owned(),
+        }
+    };
+    use crate::outbox::AbortOutcome;
+    Ok(match crate::outbox::abort_pending_send_and_forget(client, db_path, room_id, &txn).await? {
+        AbortOutcome::Aborted => CancelOutcome { cancelled: true, reason: "aborted" },
+        AbortOutcome::AlreadySent => CancelOutcome { cancelled: false, reason: "already_sent" },
+        AbortOutcome::NotFound => CancelOutcome { cancelled: false, reason: "not_found" },
+    })
+}
+
+/// Cancels an own send that is still uploading or queued, by `local_id` (see
+/// [`cancel_send`]). Answer `{"ok":true,"cancelled":true|false,"reason":...}`
+/// or `{"error":...}`. Waits on the send queue's lock inside the call, so the
+/// Dart side runs it off the UI isolate.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_cancel_send(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    local_id: *const c_char,
+) -> *mut c_char {
+    let bc = handle_mut!(handle, err_json("null client handle"));
+    let room_str = ffi_core::cstr_arg!(bc, room_id);
+    let local = ffi_core::cstr_arg!(bc, local_id);
+    let Ok(rid) = RoomId::parse(room_str) else { return err_json("invalid room_id") };
+    let Some(client) = bc.client.clone() else { return err_json("not logged in") };
+    let db = bc.db_path.clone();
+    match bc.rt.block_on(cancel_send(&client, db.as_deref(), &rid, local)) {
+        Ok(o) => to_c_string(&o.to_json()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
 }

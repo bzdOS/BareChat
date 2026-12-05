@@ -359,8 +359,8 @@ def test_publish_replaces_a_symlink_without_touching_its_target(tmp_path):
 
 
 def test_store_and_webrtc_defaults_do_not_depend_on_a_build_directory():
-    assert B.DEFAULT_GUEST_STORE == "C:/bc-store"
-    assert B.DEFAULT_WEBRTC_ZIP == "C:/bc-store/libwebrtc-win-x64-release.zip"
+    assert B.DEFAULT_GUEST_STORE == "E:/bc-store"
+    assert B.DEFAULT_WEBRTC_ZIP == "E:/bc-store/libwebrtc-win-x64-release.zip"
     assert "bc-gb" not in B.DEFAULT_WEBRTC_ZIP
     a = B.make_parser().parse_args(["--rev", "x"])
     assert a.webrtc_zip == B.DEFAULT_WEBRTC_ZIP and a.guest_store == B.DEFAULT_GUEST_STORE

@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package im.barechat
 
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.Log
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -94,15 +98,149 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
 
-    override fun provideFlutterEngine(context: Context): FlutterEngine? {
-        return provideEngine(this)
-    }
+    // ONE engine per process, kept alive when this Activity finishes. The host
+    // fragment used to destroy the engine with the Activity (FlutterFragment's
+    // new-engine arguments set destroy_engine_with_fragment=true, and that is
+    // also what an engine returned from provideFlutterEngine gets), so every
+    // reopen was a cold Dart start (a second main(), a second native client
+    // that the dead isolate never disposed). With a CACHED engine id and
+    // shouldDestroyEngineWithHost() == false the fragment only detaches the
+    // engine from the Activity (plugins get onDetachedFromActivity, Dart sees
+    // AppLifecycleState.detached) and the next Activity reattaches it. The
+    // engine is created by provideEngine and put into FlutterEngineCache under
+    // ENGINE_ID before super.onCreate, which is before the fragment looks it up.
+    override fun getCachedEngineId(): String? = ENGINE_ID
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    // True when this Activity instance was created while the engine's isolate
+    // was already running (warm reattach): the delegate then runs no
+    // entrypoint, and plugins that read the launch intent only when they
+    // attach (receive_sharing_intent, app_links) have already been given it.
+    private var reattachedToRunningIsolate = false
+    private var launchSavedState = false
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         // Before super, so the line sits above Flutter's own setup in logcat.
         Log.i("FlutterJNI-Trace", "t=${android.os.SystemClock.uptimeMillis()}ms MainActivity.onCreate enter")
+        val eng = provideEngine(applicationContext)
+        reattachedToRunningIsolate = isolateRunning(eng)
+        launchSavedState = savedInstanceState != null
         super.onCreate(savedInstanceState)
+        // FLAG_SECURE belongs to the window, and Dart applies it only once per
+        // process (ScreenSecurity.apply skips a value it already applied), so
+        // a reattached engine would leave this new window unprotected. The
+        // build alone decides the flag (see the security channel), so apply
+        // that decision here, natively, for every new window.
+        applyBuildSecureFlag()
         Log.i("FlutterJNI-Trace", "t=${android.os.SystemClock.uptimeMillis()}ms MainActivity.onCreate exit")
+    }
+
+    // With a cached engine the delegate's doInitialFlutterViewRun returns
+    // before running the entrypoint, so the Dart side is started here, once per
+    // engine, at the same point the delegate used to do it: after
+    // FragmentActivity.onStart has attached the fragment (plugins attached to
+    // this Activity, configureFlutterEngine done) and before any Dart code
+    // runs. Same inputs as the delegate: initial route from getInitialRoute(),
+    // else the deep-link URI when deep linking is on, else "/"; the app bundle
+    // path, entrypoint function/library and entrypoint args from the host.
+    override fun onStart() {
+        super.onStart()
+        val eng = engine ?: return
+        if (eng.dartExecutor.isExecutingDart) {
+            redeliverNotificationIntentToReattachedEngine(eng)
+            return
+        }
+        var route = getInitialRoute()
+        if (route == null) {
+            val data = intent?.data
+            if (shouldHandleDeeplinking() && data != null) route = data.toString()
+        }
+        if (route == null) route = "/"
+        // Not getAppBundlePath(): FlutterFragmentActivity declares it @NonNull
+        // yet returns null unless a debuggable build was started by tooling
+        // with ACTION_RUN, and Kotlin's null check on that call killed every
+        // normal launch of a release build in onStart. Same rule, read here.
+        val toolingBundle = if (
+            (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
+            Intent.ACTION_RUN == intent?.action
+        ) intent?.dataString else null
+        val bundle: String = if (toolingBundle.isNullOrEmpty()) {
+            FlutterInjector.instance().flutterLoader().findAppBundlePath()
+        } else {
+            toolingBundle
+        }
+        val libraryUri = getDartEntrypointLibraryUri()
+        val entrypoint = if (libraryUri == null) {
+            DartExecutor.DartEntrypoint(bundle, getDartEntrypointFunctionName())
+        } else {
+            DartExecutor.DartEntrypoint(bundle, libraryUri, getDartEntrypointFunctionName())
+        }
+        trace("dartEntrypoint STARTING route=$route", eng, applicationContext)
+        eng.navigationChannel.setInitialRoute(route)
+        eng.dartExecutor.executeDartEntrypoint(entrypoint, getDartEntrypointArgs())
+    }
+
+    // A notification tap that launches a NEW Activity onto a running engine:
+    // flutter_local_notifications reads the launching intent only through
+    // getNotificationAppLaunchDetails (which Dart calls once, at its start) and
+    // its NewIntentListener, so on a reattach the tap would be lost. Deliver it
+    // the way FlutterFragment.onNewIntent does, to the plugins' listeners, but
+    // only for the plugin's own two notification actions: the share/deep-link
+    // plugins already took this intent when they attached, and a second
+    // delivery would show a share or link twice. Skipped for a system
+    // recreation (saved state) and for a launch from history.
+    private fun redeliverNotificationIntentToReattachedEngine(eng: FlutterEngine) {
+        if (!reattachedToRunningIsolate || launchSavedState) return
+        reattachedToRunningIsolate = false
+        val launch = intent ?: return
+        if ((launch.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        val action = launch.action
+        if (action != "SELECT_NOTIFICATION" && action != "SELECT_FOREGROUND_NOTIFICATION") return
+        trace("notification intent redelivered to reattached engine action=$action", eng, applicationContext)
+        eng.activityControlSurface.onNewIntent(launch)
+    }
+
+    // Detached from every Activity (the host fragment called cleanUpFlutterEngine
+    // on its way out): the handlers registered in configureFlutterEngine capture
+    // this Activity, which would keep a destroyed window tree alive for as long
+    // as the engine lives. Replace the Activity-bound ones with handlers that
+    // need no Activity; the next Activity's configureFlutterEngine replaces them
+    // again. Conversation shortcuts and the long-press timeout never touch the
+    // Activity (they run from background sync too) and stay as registered.
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        if (liveActivity === this) liveActivity = null
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, securityChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // The window flag is applied natively by each new Activity.
+                    "setSecureFlag" -> result.success(null)
+                    "getBuildFlags" -> result.success(buildFlagsMap())
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, proximityChannelName)
+            .setMethodCallHandler { call, result ->
+                // No screen to blank without an Activity: both are no-ops.
+                if (call.method == "acquireProximityWakeLock" || call.method == "releaseProximityWakeLock") {
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "im.barechat/test_login")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getLoginJsonPath") result.success(null) else result.notImplemented()
+            }
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    private fun applyBuildSecureFlag() {
+        if (!BuildConfig.SCREEN_CAPTURE_ALLOWED) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -115,18 +253,11 @@ class MainActivity : FlutterFragmentActivity() {
         // engine the first-frame marker is absent by design — that is why the
         // reuse path logs `isolateRunning` instead, and why the two ends of the
         // window have to be read from the CREATED run, not from a warm start.
-        flutterEngine.renderer.addIsDisplayingFlutterUiListener(
-            object : FlutterUiDisplayListener {
-                override fun onFlutterUiDisplayed() {
-                    Log.i("FlutterJNI-Trace", "t=${android.os.SystemClock.uptimeMillis()}ms flutterUiDisplayed")
-                }
-
-                override fun onFlutterUiNoLongerDisplayed() {
-                    // No-op: the display listener is only here to timestamp the
-                    // first frame, and losing the UI needs no marker.
-                }
-            },
-        )
+        liveActivity = this
+        if (uiListenerEngine !== flutterEngine) {
+            uiListenerEngine = flutterEngine
+            addUiDisplayLogger(flutterEngine)
+        }
         // Plugin registration happens in provideEngine (see above), not
         // here. These channels are set up per-Activity instead: the
         // security one needs `window`, which is tied to this Activity
@@ -158,11 +289,7 @@ class MainActivity : FlutterFragmentActivity() {
                         // release or anywhere else, is a separate decision and
                         // not part of this fix. The invariants are asserted by
                         // test/barechat/flag_secure_release_guard_test.dart.
-                        if (!BuildConfig.SCREEN_CAPTURE_ALLOWED) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        } else {
-                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        }
+                        applyBuildSecureFlag()
                         result.success(null)
                     }
                     // The build-time switch for the accessibility overlay. Read
@@ -170,11 +297,7 @@ class MainActivity : FlutterFragmentActivity() {
                     // compile-time constant, false in release by a literal in
                     // build.gradle.kts, so Dart cannot turn it on and there is
                     // no runtime surface to flip it.
-                    "getBuildFlags" -> result.success(
-                        mapOf(
-                            "devOverlayAllowed" to BuildConfig.DEV_OVERLAY_ALLOWED,
-                        )
-                    )
+                    "getBuildFlags" -> result.success(buildFlagsMap())
                     else -> result.notImplemented()
                 }
             }
@@ -209,17 +332,22 @@ class MainActivity : FlutterFragmentActivity() {
         // publish should degrade to the pre-existing "no bubble offered"
         // behavior, not crash the app or the notification path that
         // depends on this completing.
+        // The handler captures only the application context, never this Activity:
+        // it must keep working while no Activity exists (background sync posts
+        // notifications and publishes shortcuts) and must not pin a destroyed
+        // Activity in the surviving engine.
+        val appContext = applicationContext
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shortcutsChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "publishConversationShortcut" -> {
-                        result.success(publishConversationShortcut(call.arguments as? Map<*, *>))
+                        result.success(publishConversationShortcut(appContext, call.arguments as? Map<*, *>))
                     }
                     "removeConversationShortcut" -> {
                         val roomId = call.arguments as? String
                         if (roomId != null) {
                             try {
-                                ShortcutManagerCompat.removeLongLivedShortcuts(this, listOf(roomId))
+                                ShortcutManagerCompat.removeLongLivedShortcuts(appContext, listOf(roomId))
                             } catch (e: Exception) {
                                 // Best-effort — see doc comment above.
                             }
@@ -242,6 +370,33 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "getLongPressTimeout") {
                     result.success(ViewConfiguration.getLongPressTimeout())
+                } else {
+                    result.notImplemented()
+                }
+            }
+
+        // "Save file": copy a local file into the PUBLIC Downloads
+        // collection, Download/BareChat/<name> (see saveLocalFileToDisk in
+        // lib/barechat/features/image_download.dart). Answers the real path.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "im.barechat/public_downloads")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "saveFile") {
+                    val src = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                    if (src == null || name == null) {
+                        result.error("bad_args", "path and name are required", null)
+                    } else {
+                        Thread {
+                            try {
+                                val shown = savePublicDownload(src, name, mime)
+                                runOnUiThread { result.success(shown) }
+                            } catch (e: Exception) {
+                                Log.w("BareChat", "public download save failed", e)
+                                runOnUiThread { result.error("save_failed", e.toString(), null) }
+                            }
+                        }.start()
+                    }
                 } else {
                     result.notImplemented()
                 }
@@ -271,25 +426,35 @@ class MainActivity : FlutterFragmentActivity() {
         // standard EventChannel pattern, and it means a listener is only
         // ever live while lib/barechat/features/fold_state.dart actually has
         // one, rather than for this Activity's entire lifetime regardless.
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, foldStateChannelName)
-            .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    val consumer = Consumer<WindowLayoutInfo> { info ->
-                        events.success(foldStateMap(info))
-                    }
-                    foldInfoConsumer = consumer
-                    windowInfoTrackerAdapter.addWindowLayoutInfoListener(
-                        this@MainActivity,
-                        Executor { command -> command.run() },
-                        consumer,
-                    )
-                }
+        //
+        // Registered ONCE per engine, with a process-level sink: a Dart
+        // subscription outlives the Activity now (the engine does), so a new
+        // StreamHandler per Activity would orphan it. The Activity that is
+        // currently attached feeds the sink; a new Activity re-registers its own
+        // WindowInfoTracker listener on the still-open sink below.
+        if (foldChannelEngine !== flutterEngine) {
+            foldChannelEngine = flutterEngine
+            installFoldChannel(flutterEngine)
+        }
+        foldEvents?.let { startFoldListening(it) }
+    }
 
-                override fun onCancel(arguments: Any?) {
-                    foldInfoConsumer?.let { windowInfoTrackerAdapter.removeWindowLayoutInfoListener(it) }
-                    foldInfoConsumer = null
-                }
-            })
+    private fun startFoldListening(events: EventChannel.EventSink) {
+        stopFoldListening()
+        val consumer = Consumer<WindowLayoutInfo> { info ->
+            events.success(foldStateMap(info))
+        }
+        foldInfoConsumer = consumer
+        windowInfoTrackerAdapter.addWindowLayoutInfoListener(
+            this,
+            Executor { command -> command.run() },
+            consumer,
+        )
+    }
+
+    private fun stopFoldListening() {
+        foldInfoConsumer?.let { windowInfoTrackerAdapter.removeWindowLayoutInfoListener(it) }
+        foldInfoConsumer = null
     }
 
     // REQ-PLAT-039: the one FoldingFeature (if any) among this
@@ -362,8 +527,8 @@ class MainActivity : FlutterFragmentActivity() {
         // killed outright) — defensively unregister rather than leak a
         // listener tied to a WindowInfoTracker query for a now-destroyed
         // Activity.
-        foldInfoConsumer?.let { windowInfoTrackerAdapter.removeWindowLayoutInfoListener(it) }
-        foldInfoConsumer = null
+        stopFoldListening()
+        if (liveActivity === this) liveActivity = null
         super.onDestroy()
     }
 
@@ -426,63 +591,116 @@ class MainActivity : FlutterFragmentActivity() {
         )
     }
 
-    // REQ-PLAT-031: builds and publishes the dynamic shortcut a room's
-    // notification `shortcutId` needs to exist in order for Android to
-    // offer bubbling/Priority Conversation treatment. [args] is the raw
-    // Dart-side argument map (see ConversationShortcuts.publish): "roomId"/
-    // "shortLabel" are required, "longLabel"/"personName"/"personIcon" are
-    // optional (personIcon is the room-avatar bytes already resolved on
-    // the Dart side — reused as-is rather than re-fetched here). Returns
-    // whether the shortcut was actually published, so the Dart side can
-    // (in principle) tell the two apart even though it currently treats
-    // both as best-effort.
-    private fun publishConversationShortcut(args: Map<*, *>?): Boolean {
-        if (args == null) return false
-        // `?: return false` (rather than `isNullOrEmpty()`, which wouldn't
-        // let Kotlin smart-cast these to non-null String afterward) so
-        // roomId/shortLabel are usable below without further null checks.
-        val roomId = (args["roomId"] as? String)?.takeIf { it.isNotEmpty() } ?: return false
-        val shortLabel = (args["shortLabel"] as? String)?.takeIf { it.isNotEmpty() } ?: return false
-        return try {
-            val longLabel = args["longLabel"] as? String ?: shortLabel
-            val personName = args["personName"] as? String ?: shortLabel
-            val iconBytes = args["personIcon"] as? ByteArray
-
-            val personBuilder = Person.Builder().setName(personName)
-            if (iconBytes != null) {
-                val bitmap = BitmapFactory.decodeByteArray(iconBytes, 0, iconBytes.size)
-                if (bitmap != null) {
-                    personBuilder.setIcon(IconCompat.createWithBitmap(bitmap))
-                }
-            }
-
-            // Targets the same im.barechat://chat/<roomId> deep link
-            // already registered as an intent-filter on this Activity (see
-            // AndroidManifest.xml, and lib/barechat/features/deep_links.dart's
-            // `targetFromUri` for the matching Dart-side parser) so tapping
-            // this shortcut/bubble opens directly to this room.
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("im.barechat://chat/" + Uri.encode(roomId)))
-                .setClass(this, MainActivity::class.java)
-
-            val shortcut = ShortcutInfoCompat.Builder(this, roomId)
-                .setShortLabel(shortLabel)
-                .setLongLabel(longLabel)
-                .setPerson(personBuilder.build())
-                .setLocusId(LocusIdCompat(roomId))
-                .setCategories(setOf(SHORTCUT_CATEGORY_CONVERSATION))
-                .setLongLived(true)
-                .setIntent(intent)
-                .build()
-            ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
-            true
-        } catch (e: Exception) {
-            // Best-effort — see shortcutsChannelName's doc comment: a
-            // failed publish degrades to "no bubble offered", not a crash.
-            false
-        }
-    }
-
     companion object {
+        // Id under which the process's one engine sits in FlutterEngineCache.
+        private const val ENGINE_ID = "im.barechat.main_engine"
+
+        // The Activity currently attached to the engine (null while none is),
+        // and the fold-state plumbing that must outlive any one Activity.
+        private var liveActivity: MainActivity? = null
+        private var uiListenerEngine: FlutterEngine? = null
+        private var foldChannelEngine: FlutterEngine? = null
+        private var foldEvents: EventChannel.EventSink? = null
+
+        private fun buildFlagsMap(): Map<String, Any?> =
+            mapOf("devOverlayAllowed" to BuildConfig.DEV_OVERLAY_ALLOWED)
+
+        // The two helpers below live here, not in the Activity, so the objects
+        // they register in the surviving engine cannot hold the Activity that
+        // happened to be the first one attached.
+        private fun addUiDisplayLogger(flutterEngine: FlutterEngine) {
+            // The first drawn frame is the other end of the window the crash
+            // happens in: `FlutterView.onSizeChanged` sends viewport metrics to
+            // this engine, so "metrics sent" and "first frame drawn" are the two
+            // ends we need to see in one logcat to know which side is late.
+            // NOTE on the REUSE path: `onFlutterUiDisplayed` will NOT arrive for
+            // a listener attached while the UI is already displaying, so on a
+            // reused engine the first-frame marker is absent by design. One
+            // listener per engine, not per Activity.
+            flutterEngine.renderer.addIsDisplayingFlutterUiListener(
+                object : FlutterUiDisplayListener {
+                    override fun onFlutterUiDisplayed() {
+                        Log.i(TRACE_TAG, "t=${android.os.SystemClock.uptimeMillis()}ms flutterUiDisplayed")
+                    }
+
+                    override fun onFlutterUiNoLongerDisplayed() {
+                        // No-op: only the first frame needs a marker.
+                    }
+                },
+            )
+        }
+
+        private fun installFoldChannel(flutterEngine: FlutterEngine) {
+            EventChannel(flutterEngine.dartExecutor.binaryMessenger, "im.barechat/fold_state")
+                .setStreamHandler(object : EventChannel.StreamHandler {
+                    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                        foldEvents = events
+                        liveActivity?.startFoldListening(events)
+                    }
+
+                    override fun onCancel(arguments: Any?) {
+                        foldEvents = null
+                        liveActivity?.stopFoldListening()
+                    }
+                })
+        }
+
+        // REQ-PLAT-031: builds and publishes the dynamic shortcut a room's
+        // notification `shortcutId` needs to exist in order for Android to
+        // offer bubbling/Priority Conversation treatment. [args] is the raw
+        // Dart-side argument map (see ConversationShortcuts.publish): "roomId"/
+        // "shortLabel" are required, "longLabel"/"personName"/"personIcon" are
+        // optional (personIcon is the room-avatar bytes already resolved on
+        // the Dart side — reused as-is rather than re-fetched here). Returns
+        // whether the shortcut was actually published, so the Dart side can
+        // (in principle) tell the two apart even though it currently treats
+        // both as best-effort.
+        fun publishConversationShortcut(ctx: Context, args: Map<*, *>?): Boolean {
+            if (args == null) return false
+            // `?: return false` (rather than `isNullOrEmpty()`, which wouldn't
+            // let Kotlin smart-cast these to non-null String afterward) so
+            // roomId/shortLabel are usable below without further null checks.
+            val roomId = (args["roomId"] as? String)?.takeIf { it.isNotEmpty() } ?: return false
+            val shortLabel = (args["shortLabel"] as? String)?.takeIf { it.isNotEmpty() } ?: return false
+            return try {
+                val longLabel = args["longLabel"] as? String ?: shortLabel
+                val personName = args["personName"] as? String ?: shortLabel
+                val iconBytes = args["personIcon"] as? ByteArray
+
+                val personBuilder = Person.Builder().setName(personName)
+                if (iconBytes != null) {
+                    val bitmap = BitmapFactory.decodeByteArray(iconBytes, 0, iconBytes.size)
+                    if (bitmap != null) {
+                        personBuilder.setIcon(IconCompat.createWithBitmap(bitmap))
+                    }
+                }
+
+                // Targets the same im.barechat://chat/<roomId> deep link
+                // already registered as an intent-filter on this Activity (see
+                // AndroidManifest.xml, and lib/barechat/features/deep_links.dart's
+                // `targetFromUri` for the matching Dart-side parser) so tapping
+                // this shortcut/bubble opens directly to this room.
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("im.barechat://chat/" + Uri.encode(roomId)))
+                    .setClass(ctx, MainActivity::class.java)
+
+                val shortcut = ShortcutInfoCompat.Builder(ctx, roomId)
+                    .setShortLabel(shortLabel)
+                    .setLongLabel(longLabel)
+                    .setPerson(personBuilder.build())
+                    .setLocusId(LocusIdCompat(roomId))
+                    .setCategories(setOf(SHORTCUT_CATEGORY_CONVERSATION))
+                    .setLongLived(true)
+                    .setIntent(intent)
+                    .build()
+                ShortcutManagerCompat.pushDynamicShortcut(ctx, shortcut)
+                true
+            } catch (e: Exception) {
+                // Best-effort — see shortcutsChannelName's doc comment: a
+                // failed publish degrades to "no bubble offered", not a crash.
+                false
+            }
+        }
+
         // Tag for the keyboard probe (see onWindowFocusChanged). Read it with
         // `adb logcat -s BareChatImeProbe`.
         private const val IME_PROBE_TAG = "BareChatImeProbe"
@@ -541,19 +759,20 @@ class MainActivity : FlutterFragmentActivity() {
                 )
                 return existing
             }
-            val eng = FlutterEngine(context, emptyArray(), true, false)
+            // (context, dartVmArgs = none, automaticallyRegisterPlugins = true,
+            // waitForRestorationData = false). The application context, so the
+            // engine never pins an Activity. The Dart entrypoint is NOT run
+            // here: MainActivity.onStart runs it once the engine is attached.
+            val eng = FlutterEngine(context.applicationContext, emptyArray(), true, false)
             engine = eng
-            // The host fragment destroys an engine that the Activity provides
-            // when it detaches (FlutterFragment's new-engine arguments set
-            // destroy_engine_with_fragment=true, and an engine from
-            // provideFlutterEngine counts as "from host" only for the
-            // explicit-destruction check). A destroyed engine has its
-            // FlutterJNI detached from native; handing it to the next
-            // Activity makes FlutterView.onSizeChanged throw "FlutterJNI is
-            // not attached to native". So forget the engine the moment it is
-            // about to be destroyed, and the next launch builds a fresh one.
-            // Reuse across Activity recreation while the engine lives is
-            // unchanged.
+            FlutterEngineCache.getInstance().put(ENGINE_ID, eng)
+            // The engine now outlives Activities (see getCachedEngineId), so
+            // nothing in this app destroys it. Should something still do so
+            // (the embedding on a fatal error, a plugin), a destroyed engine
+            // has its FlutterJNI detached from native and handing it to the
+            // next Activity throws "FlutterJNI is not attached to native": so
+            // forget it, in both places, the moment it is about to be
+            // destroyed, and the next launch builds a fresh one.
             eng.addEngineLifecycleListener(
                 object : FlutterEngine.EngineLifecycleListener {
                     override fun onPreEngineRestart() {
@@ -561,6 +780,9 @@ class MainActivity : FlutterFragmentActivity() {
                     }
 
                     override fun onEngineWillDestroy() {
+                        if (FlutterEngineCache.getInstance().get(ENGINE_ID) === eng) {
+                            FlutterEngineCache.getInstance().remove(ENGINE_ID)
+                        }
                         if (engine === eng) {
                             engine = null
                             trace("provideEngine DISCARDED destroyed engine", eng, null)
@@ -575,5 +797,55 @@ class MainActivity : FlutterFragmentActivity() {
             )
             return eng
         }
+    }
+
+    // Copies [srcPath] to Download/BareChat/ of the shared storage. API 29+: MediaStore.Downloads
+    // (pending flag while the bytes are written; MediaStore picks a unique name on collision).
+    // API < 29: Environment public Downloads dir (needs WRITE_EXTERNAL_STORAGE, declared in the
+    // manifest); a unique name is chosen by hand. Returns the real display path.
+    private fun savePublicDownload(srcPath: String, name: String, mime: String): String {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/BareChat")
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+            ) ?: throw java.io.IOException("MediaStore insert returned null")
+            try {
+                resolver.openOutputStream(uri)!!.use { out ->
+                    java.io.File(srcPath).inputStream().use { it.copyTo(out) }
+                }
+                val done = android.content.ContentValues()
+                done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, done, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            var shown = name
+            resolver.query(
+                uri, arrayOf(android.provider.MediaStore.MediaColumns.DISPLAY_NAME), null, null, null
+            )?.use { if (it.moveToFirst()) shown = it.getString(0) }
+            return "/storage/emulated/0/Download/BareChat/" + shown
+        }
+        val dir = java.io.File(
+            android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS
+            ), "BareChat"
+        )
+        if (!dir.isDirectory && !dir.mkdirs()) throw java.io.IOException("cannot create " + dir)
+        val dot = name.lastIndexOf('.')
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        var dest = java.io.File(dir, name)
+        var i = 1
+        while (dest.exists()) dest = java.io.File(dir, stem + " (" + (i++) + ")" + ext)
+        java.io.File(srcPath).copyTo(dest)
+        android.media.MediaScannerConnection.scanFile(this, arrayOf(dest.path), null, null)
+        return dest.path
     }
 }

@@ -29,7 +29,7 @@ class _Backend implements MatrixBackend {
   @override
   Future<void> markRead(String roomId, String eventId) async {}
   @override
-  Future<String?> sendMessage(String roomId, String body) async =>
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) async =>
       sendGate != null
           ? sendGate!.future
           : throw const MessageQueuedException('txn-dup');

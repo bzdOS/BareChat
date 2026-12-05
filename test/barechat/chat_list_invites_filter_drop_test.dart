@@ -14,8 +14,10 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -119,17 +121,40 @@ void main() {
     expect(sel.single, startsWith('All'));
   }
 
-  void expectInvitesSelected(WidgetTester tester) {
-    final sel = selectedChips(tester);
-    expect(sel, hasLength(1));
-    expect(sel.single, startsWith('Invites'));
+  /// Invites is not a chip any more (UX242: only All and Unread are chips,
+  /// the rest live in the "More filters" menu), so a selected Invites shows
+  /// as: no chip selected, and exactly one checked menu entry, "Invites...".
+  Future<void> expectInvitesSelected(WidgetTester tester) async {
+    expect(selectedChips(tester), isEmpty);
+    await tester.tap(find.byKey(ChatlistKeys.moreFilters));
+    await tester.pumpAndSettle();
+    final checked = [
+      for (final w in tester.widgetList<CheckedPopupMenuItem<Object>>(
+        find.byType(CheckedPopupMenuItem<Object>),
+      ))
+        if (w.checked) w,
+    ];
+    expect(checked, hasLength(1));
+    final label = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byWidget(checked.single),
+            matching: find.byType(Text),
+          ),
+        )
+        .first
+        .data!;
+    expect(label, startsWith('Invites'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckedPopupMenuItem<Object>), findsNothing);
   }
 
   testWidgets('1: last invite accepted -> All selected, both rooms visible, '
       'pref saved', (tester) async {
     await AppState().setRoomListFilter(BCChatFilter.invites.name);
     await pumpList(tester, [invite('Inv'), joined('Mine')]);
-    expectInvitesSelected(tester);
+    await expectInvitesSelected(tester);
     expect(find.text('Inv'), findsOneWidget);
     expect(find.text('Mine'), findsNothing);
 
@@ -145,7 +170,7 @@ void main() {
   ) async {
     await AppState().setRoomListFilter(BCChatFilter.invites.name);
     await pumpList(tester, [invite('Inv'), joined('Mine')]);
-    expectInvitesSelected(tester);
+    await expectInvitesSelected(tester);
 
     await setRooms(tester, [joined('Mine')]);
     expectAllSelected(tester);
@@ -157,7 +182,7 @@ void main() {
     await AppState().setRoomListFilter(BCChatFilter.invites.name);
     await pumpList(tester, [invite('A'), invite('B'), joined('Mine')]);
     await setRooms(tester, [joined('A'), invite('B'), joined('Mine')]);
-    expectInvitesSelected(tester);
+    await expectInvitesSelected(tester);
     expect(find.text('B'), findsOneWidget);
     expect(find.text('Mine'), findsNothing);
     expect(AppState().roomListFilter, 'invites');
@@ -204,11 +229,15 @@ void main() {
     tester,
   ) async {
     await pumpList(tester, [joined('Mine')]);
-    await tester.tap(find.widgetWithText(FilterChip, 'Invites'));
+    await tester.tap(find.byKey(ChatlistKeys.moreFilters));
     await tester.pumpAndSettle();
-    expectInvitesSelected(tester);
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<Object>, 'Invites'),
+    );
+    await tester.pumpAndSettle();
+    await expectInvitesSelected(tester);
     await setRooms(tester, [joined('Mine'), joined('Other')]);
-    expectInvitesSelected(tester);
+    await expectInvitesSelected(tester);
     expect(AppState().roomListFilter, 'invites');
   });
 }

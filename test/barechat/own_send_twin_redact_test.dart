@@ -30,7 +30,7 @@ class _GatedSendBackend implements MatrixBackend {
   Future<String?> sendTextMessage(String roomId, String text) => gate.future;
 
   @override
-  Future<String?> sendMessage(String roomId, String contentJson) => gate.future;
+  Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) => gate.future;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

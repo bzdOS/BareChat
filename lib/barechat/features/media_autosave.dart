@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
@@ -112,9 +113,10 @@ class MediaAutoSave {
   /// name built from the event id and the mimetype.
   static String fileName(BCEvent ev, AutoSaveKind kind) {
     final body = (ev.content?['filename'] ?? ev.body ?? '').toString();
-    final clean = body
-        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
-        .replaceAll(RegExp(r'^\.+|\.+$'), '');
+    final clean = safeFileName(
+      body,
+      fallback: '',
+    ).replaceAll(RegExp(r'^\.+'), '');
     if (RegExp(r'\.[A-Za-z0-9]{2,5}$').hasMatch(clean)) return clean;
     final info = ev.content?['info'];
     final mime = info is Map ? info['mimetype']?.toString() : null;
@@ -291,8 +293,11 @@ AutoSaveFetcher buildAutoSaveFetcher({
     final dest = '${dir.path}/${ev.id.hashCode.toUnsigned(32)}_$name';
     final file = ev.content?['file'];
     if (file is Map) {
+      // Not the bare event id: the open chat's bubble decrypts this attachment
+      // under that id, and the core keeps one job slot per id (a second start
+      // replaces the first, the first poll to read drops it: "no such job").
       final out = await decrypt(
-        ev.id,
+        '${ev.id}:autosave',
         jsonEncode({...file.cast<String, dynamic>(), 'room_id': roomId}),
       );
       if (out == null) return null;

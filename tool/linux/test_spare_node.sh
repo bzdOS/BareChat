@@ -27,12 +27,14 @@ cp "$here"/build.sh "$here"/spare_node.sh "$here"/spare_node_run.sh "$R/tool/lin
 mkdir -p "$R/scripts"; cp "$here/../../scripts/build_guard.sh" "$R/scripts/"
 printf 'scenario\n' > "$R/tool/linux/wl_scenario.sh"
 mkdir -p "$R/tool/showcase"; printf 'seed\n' > "$R/tool/showcase/seed.py"
+mkdir -p "$R/schema"; printf 'tokens\n' > "$R/schema/design_tokens.xml"
 printf 'accounts\n' > "$R/scripts/stand_accounts.sh"; printf 'leftover\n' > "$R/scripts/leftover_check.py"
 case "${FED_MUTATE:-}" in
   manifest) sed -i '/sha256sum -c --quiet/,/not kept/d' "$R/tool/linux/spare_node.sh" ;;
   retention) sed -i 's|  rm -rf -- "\$store/\$d" "\$srcroot/wl-scn-src-\$d"||' "$R/tool/linux/spare_node.sh" ;;
   run) sed -i '/no GATE= line from the node/d' "$R/tool/linux/spare_node.sh" ;;
   pin) sed -i '/kept (pinned)/d' "$R/tool/linux/spare_node.sh" ;;
+  consolerun) sed -i '/WL_CONSOLE_BIN="\$STORE/d' "$R/tool/linux/spare_node_run.sh" ;;
   prune) sed -i 's|rm -rf -- "\${PULL_DIR:?}/\$d"; ||' "$R/tool/linux/spare_node.sh" ;;
 esac
 printf 'x' > "$T/bundle/lib/libx.so"
@@ -45,9 +47,10 @@ if [ -f "$T/tamper" ] && case "\$cmd" in *"sha256sum -c"*) true;; *) false;; esa
 fi
 # a test may have a run take the node lock right when retention starts
 if [ -f "$T/lock_on_retain" ] && case "\$cmd" in *"bash -s"*) true;; *) false;; esac; then
-  rm -f "$T/lock_on_retain"; mkdir -p "$T/node/runs"; flock "$T/node/runs/.run.lock" sleep 4 & sleep 1
+  rm -f "$T/lock_on_retain"; mkdir -p "$T/node/runs"; flock "$T/node/runs/.run.lock" sleep 2 & for _ in \$(seq 60); do flock -n "$T/node/runs/.run.lock" true || break; sleep 0.05; done
 fi
-exec sh -c "\$cmd"
+# a real ssh does not carry the caller's environment over: only what the remote command line sets arrives
+exec env -u WL_MEDIA -u WL_MEDIA_LARGE sh -c "\$cmd"
 EOS
 export SPARE_SSH="bash $T/fakessh" SPARE_BUNDLE="$T/bundle" SPARE_STORE="$T/node/store" SPARE_SRC_ROOT="$T/node/src" \
   SPARE_RUNS="$T/node/runs" SPARE_PULL_DIR="$T/pull"
@@ -61,10 +64,11 @@ chk "push A rc" "$rc" 0
 chk "build on node" "$([ -f "$T/node/store/$A8/BASE.txt" ] && [ -f "$T/node/store/$A8/MANIFEST.sha256" ] && echo y)" y
 chk "BASE.txt has the full sha" "$(grep -c "^commit:  $A" "$T/node/store/$A8/BASE.txt")" 1
 chk "scenario sources on node" "$(cat "$T/node/src/wl-scn-src-$A8/tool/linux/wl_scenario.sh" 2>/dev/null)" scenario
+chk "design tokens (read by the pixel checks via token_hex.py) are on node" "$(cat "$T/node/src/wl-scn-src-$A8/schema/design_tokens.xml" 2>/dev/null)" tokens
 chk "scripts the scenario calls are on node" "$(cat "$T/node/src/wl-scn-src-$A8/scripts/stand_accounts.sh" "$T/node/src/wl-scn-src-$A8/scripts/leftover_check.py" 2>/dev/null | tr '\n' ' ')" "accounts leftover "
 # a push does not replace a build while a run holds the node lock
 mkdir -p "$T/node/runs"; : > "$T/node/store/$A8/in-use"
-flock "$T/node/runs/.run.lock" sleep 4 & holder=$!; sleep 1
+flock "$T/node/runs/.run.lock" sleep 2 & holder=$!; for _ in $(seq 60); do flock -n "$T/node/runs/.run.lock" true || break; sleep 0.05; done
 SPARE_PUSH_LOCK_WAIT=1 push "$A" >/dev/null 2>&1; chk "push under a held run lock fails" "$([ $? != 0 ] && echo y)" y
 chk "the running build stays in place" "$([ -f "$T/node/store/$A8/in-use" ] && echo y)" y
 wait $holder; push "$A" >/dev/null 2>&1; chk "push after the run rc" "$?" 0
@@ -72,9 +76,9 @@ chk "push after the run replaces the build" "$([ -f "$T/node/store/$A8/in-use" ]
 chk "showcase sources on node (the lite run seeds from them)" "$(cat "$T/node/src/wl-scn-src-$A8/tool/showcase/seed.py" 2>/dev/null)" seed
 chk "launcher installed" "$(cmp -s "$here/spare_node_run.sh" "$T/node/store/spare_node_run.sh" && echo y)" y
 printf '%s\n' "$A8" > "$T/node/store/GREEN"
-sleep 1; B="$(commit b)"; push "$B" >/dev/null
-sleep 1; C="$(commit c)"; push "$C" >/dev/null
-sleep 1; D="$(commit d)"; out="$(push "$D")"; B8="${B:0:8}"
+sleep 0.1; B="$(commit b)"; push "$B" >/dev/null
+sleep 0.1; C="$(commit c)"; push "$C" >/dev/null
+sleep 0.1; D="$(commit d)"; out="$(push "$D")"; B8="${B:0:8}"
 chk "removed line names build, sha, reason" "$(printf '%s\n' "$out" | grep -c "^removed: $B8, $B, ")" 1
 have="$(cd "$T/node/store" && ls -d */ | tr -d / | sort | tr '\n' ' ')"
 want="$(printf '%s\n' "$A8" "${C:0:8}" "${D:0:8}" | sort | tr '\n' ' ')"
@@ -82,7 +86,7 @@ chk "node keeps new, previous, last green only" "$have" "$want"
 chk "removed build's sources gone" "$([ -d "$T/node/src/wl-scn-src-$B8" ] && echo y || echo n)" n
 
 # a MANIFEST that does not match on the node: refused, nothing kept
-: > "$T/tamper"; sleep 1; E="$(commit e)"; push "$E" >/dev/null; rc=$?
+: > "$T/tamper"; sleep 0.1; E="$(commit e)"; push "$E" >/dev/null; rc=$?
 chk "mismatching MANIFEST: push fails" "$([ "$rc" != 0 ] && echo y)" y
 chk "mismatching MANIFEST: build not kept" "$([ -d "$T/node/store/${E:0:8}" ] && echo y || echo n)" n
 rm -f "$T/tamper"
@@ -160,7 +164,7 @@ bash "$F" run "$E" >/dev/null 2>&1; chk "run verb: unpushed build refused" "$([ 
 # lite mode: console check, the plain GUI scenario once, showcase check; WL_GATES=1 and WL_R_N=3 are still
 # exported from above, lite must neither pass the gates on nor repeat
 L="$T/node/src/wl-scn-src-$S8/tool/linux"
-printf 'echo "gates=${WL_GATES-unset}"\n[ ! -f "%s/gui_fail" ] || { echo "SCENARIO: FAIL step=login_a table=$WL_OUT/scn-x/steps.tsv"; exit 1; }\necho "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' "$T" > "$L/wl_scenario.sh"
+printf 'echo "gates=${WL_GATES-unset}"\necho "media=${WL_MEDIA-unset}"\n[ ! -f "%s/gui_fail" ] || { echo "SCENARIO: FAIL step=login_a table=$WL_OUT/scn-x/steps.tsv"; exit 1; }\necho "SCENARIO: OK steps=3 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' "$T" > "$L/wl_scenario.sh"
 printf '[ ! -f "%s/fail_$1" ] || { echo "LITE $1: FAIL stub"; exit 1; }\necho "LITE $1: OK stub"\n' "$T" > "$L/wl_lite_checks.sh"
 lite() { FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" SPARE_MODE=lite bash "$here/spare_node_run.sh" $S8 2>&1; }
 printf 'old\n' > "$T/node/store/GREEN"
@@ -191,6 +195,15 @@ chk "run verb: SPARE_MODE=lite reaches the launcher" "$(printf '%s\n' "$out" | g
 out="$(FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>/dev/null)"
 chk "run verb: no SPARE_MODE keeps the full scenario" "$(printf '%s\n' "$out" | grep -c 'console=')" 0
 SPARE_MODE=bogus bash "$F" run "$D" >/dev/null 2>&1; chk "run verb: bad SPARE_MODE refused" "$([ $? != 0 ] && echo y)" y
+# WL_MEDIA / WL_MEDIA_LARGE set on this host reach the scenario on the node; unset stays unset
+out="$(WL_MEDIA=1 FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>&1)"
+chk "run verb: WL_MEDIA=1 reaches the scenario" "$(printf '%s\n' "$out" | grep -c '^media=1$')" 1
+out="$(env -u WL_MEDIA FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$F" run "$D" 2>&1)"
+chk "run verb: no WL_MEDIA stays unset on the node" "$(printf '%s\n' "$out" | grep -c '^media=unset$')" 1
+out="$(WL_MEDIA=yes bash "$F" run "$D" 2>&1)"; rc=$?
+chk "run verb: WL_MEDIA=yes refused naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'WL_MEDIA must be 0 or 1')" "y 1"
+out="$(WL_MEDIA_LARGE=2 bash "$F" run "$D" 2>&1)"; rc=$?
+chk "run verb: WL_MEDIA_LARGE=2 refused naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'WL_MEDIA_LARGE must be 0 or 1')" "y 1"
 
 # retention waits for a run that took the node lock after the placement: the build it may use stays
 O8=0ldb0ld0; mkdir -p "$T/node/store/$O8"; printf 'commit:  %s\n' "${O8}x" > "$T/node/store/$O8/BASE.txt"; touch -d '2020-01-01' "$T/node/store/$O8"
@@ -203,5 +216,36 @@ P="$(commit p)"; mkdir -p "$T/node/store/.in-${P:0:8}"; : > "$T/node/store/.in-$
 push "$P" >/dev/null 2>&1; chk "push with a parallel staging of the same sha rc" "$?" 0
 chk "the other push's staging stays" "$([ -f "$T/node/store/.in-${P:0:8}/other-push" ] && echo y || echo n)" y
 chk "no staging of this push is left behind" "$(ls -a "$T/node/store" | grep -c "^\.in-${P:0:8}\.")" 0
+
+# the peer console of the media steps: shipped by push into the same MANIFEST-checked placement, handed to the scenario by run
+printf '#!/bin/sh\necho fake-console\n' > "$T/fakecon"; chmod 755 "$T/fakecon"
+Q="$(commit q)"; Q8="${Q:0:8}"
+env -u BC_CONSOLE_BIN -u PB_CONSOLE_BIN bash "$F" push "$Q" >/dev/null 2>&1; chk "push without a console rc" "$?" 0
+printf 'echo "console=${WL_CONSOLE_BIN-unset}"\necho "SCENARIO: OK steps=1 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' > "$T/node/src/wl-scn-src-$Q8/tool/linux/wl_scenario.sh"
+chk "run: no shipped console leaves WL_CONSOLE_BIN unset" "$(env -u WL_CONSOLE_BIN FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$R/tool/linux/spare_node_run.sh" "$Q8" 2>&1 | grep -c '^console=unset$')" 1
+chk "push without a console ships none" "$([ -e "$T/node/store/$Q8/bc_console" ] && echo y || echo n)" n
+R2="$(commit r)"; R8="${R2:0:8}"
+BC_CONSOLE_BIN="$T/fakecon" push "$R2" >/dev/null; chk "push with BC_CONSOLE_BIN rc" "$?" 0
+chk "console is in the node store for the sha" "$(cmp -s "$T/fakecon" "$T/node/store/$R8/bc_console" && [ -x "$T/node/store/$R8/bc_console" ] && echo y)" y
+chk "console is covered by the node's manifest" "$(grep -c ' \./bc_console$' "$T/node/store/$R8/MANIFEST.sha256")" 1
+chk "manifest check passes with the console" "$(cd "$T/node/store/$R8" && sha256sum -c --quiet MANIFEST.sha256 >/dev/null 2>&1 && echo y)" y
+S2="$(commit s)"; S28="${S2:0:8}"
+(unset BC_CONSOLE_BIN; export PB_CONSOLE_BIN="$T/fakecon"; push "$S2" >/dev/null); chk "push with PB_CONSOLE_BIN only rc" "$?" 0
+chk "PB_CONSOLE_BIN console is in the store" "$([ -x "$T/node/store/$S28/bc_console" ] && echo y)" y
+U="$(commit u)"; U8="${U:0:8}"
+out="$(BC_CONSOLE_BIN=/nonexistent/bc push "$U" 2>&1)"; rc=$?
+chk "BC_CONSOLE_BIN=/nonexistent: push fails naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'BC_CONSOLE_BIN')" "y 1"
+chk "failed console push keeps no build" "$([ -d "$T/node/store/$U8" ] && echo y || echo n)" n
+printf 'x' > "$T/notexec"; chmod 644 "$T/notexec"
+out="$(BC_CONSOLE_BIN="$T/notexec" push "$U" 2>&1)"; rc=$?
+chk "non-executable console: push fails naming it" "$([ $rc != 0 ] && echo y) $(printf '%s\n' "$out" | grep -c 'BC_CONSOLE_BIN')" "y 1"
+# run: the scenario sees WL_CONSOLE_BIN
+mkdir -p "$T/node/src/wl-scn-src-$R8/tool/linux"
+printf 'echo "console=${WL_CONSOLE_BIN-unset}"\necho "SCENARIO: OK steps=1 table=$WL_OUT/scn-x/steps.tsv"\nmkdir -p "$WL_OUT/scn-x"; : > "$WL_OUT/scn-x/steps.tsv"\n' > "$T/node/src/wl-scn-src-$R8/tool/linux/wl_scenario.sh"
+rcon() { env -u WL_CONSOLE_BIN "$@" FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$R/tool/linux/spare_node_run.sh" "$R8" 2>&1; }
+chk "run: scenario sees WL_CONSOLE_BIN at the shipped file" "$(rcon | grep -c "^console=$T/node/store/$R8/bc_console\$")" 1
+printf 'WL_CONSOLE_BIN=/node/own/console\n' > "$T/con.env"
+chk "run: WL_CONSOLE_BIN of the env file wins" "$(rcon FR_ENV_FILE="$T/con.env" | grep -c '^console=/node/own/console$')" 1
+chk "run: caller-set WL_CONSOLE_BIN stays" "$(env WL_CONSOLE_BIN=/caller/con FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$R/tool/linux/spare_node_run.sh" "$R8" 2>&1 | grep -c '^console=/caller/con$')" 1
 if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1

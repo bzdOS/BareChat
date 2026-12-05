@@ -21,7 +21,7 @@ import 'package:barechat/barechat/domain/hidden_messages.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
-    show MessageQueuedException, roomMessagesCached;
+    show MessageCancelledException, MessageQueuedException, roomMessagesCached;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
@@ -147,6 +147,11 @@ Map<String, dynamic> selfDestructReplyContent({
   };
 }
 
+/// True for the message types an attachment send produces (file, image,
+/// video, voice); only those get the cancel-upload control.
+bool isAttachmentMsgtype(String? type) =>
+    type == 'm.image' || type == 'm.file' || type == 'm.video' || type == 'm.audio';
+
 class ChatController extends ChangeNotifier {
   final String roomId;
   final BareChatBackend _backend;
@@ -228,9 +233,7 @@ class ChatController extends ChangeNotifier {
       if (eventsChanged) {
         _sweepSelfDestructed(notify: false);
         if (events.isNotEmpty) {
-          if (AppState().boolOf(SettingKeys.sendReadReceipts)) {
-            _backend.markRead(roomId, events.first.id);
-          }
+          _sendReadReceiptForNewest();
           _backend.cancelRoomNotification(roomId);
         }
         prefetchOGs();
@@ -1301,6 +1304,63 @@ class ChatController extends ChangeNotifier {
   ///   calls the backend for messages; sends a read receipt and cancels the
   ///   room notification after the network page only; may restore failed
   ///   sends and reconcile pending sends.
+  /// The event this controller last sent a read receipt for, null when none
+  /// went out yet or the last one failed.
+  String? _lastReceiptEventId;
+  @visibleForTesting
+  static Duration receiptMinInterval = const Duration(seconds: 1);
+  Timer? _receiptGate;
+  bool _receiptPending = false;
+
+  /// purpose: Tell the server this room is read up to its newest event, once
+  ///   per event.
+  /// intent: A sync tick that changes an event in place (an edit, a decrypted
+  ///   copy replacing an undecrypted one) or a page of older history leaves the
+  ///   newest event as it was; a receipt for it again is a server round trip
+  ///   that wakes every other member's sync for nothing.
+  /// input: none (reads [events], the "Send read receipts" setting).
+  /// output: none.
+  /// sideEffects: calls the backend's markRead at most once for each newest
+  ///   event id; an id that only exists locally (`~...`, a message or reaction
+  ///   not yet confirmed) is never sent.
+  void _sendReadReceiptForNewest() {
+    if (!AppState().boolOf(SettingKeys.sendReadReceipts)) return;
+    final target = events
+        .where((e) => !e.id.startsWith('~'))
+        .map((e) => e.id)
+        .firstOrNull;
+    if (target == null || target == _lastReceiptEventId) return;
+    // A room that receives dozens of events a second would send a receipt
+    // for each; at most one a second goes out. While the gate timer runs,
+    // the newest event is only remembered (pending) and the gate's callback
+    // sends it. Purely timer based: no wall-clock reads.
+    if (_receiptGate != null) {
+      _receiptPending = true;
+      return;
+    }
+    _receiptGate = Timer(receiptMinInterval, _receiptGateFired);
+    _postReceipt(target);
+  }
+
+  void _receiptGateFired() {
+    _receiptGate = null;
+    if (_disposed || !_receiptPending) return;
+    _receiptPending = false;
+    _sendReadReceiptForNewest();
+  }
+
+  void _postReceipt(String target) {
+    _lastReceiptEventId = target;
+    unawaited(
+      Future<void>.sync(() => _backend.markRead(roomId, target)).catchError((
+        Object e,
+      ) {
+        // A receipt that did not go out: the next change may try again.
+        if (_lastReceiptEventId == target) _lastReceiptEventId = null;
+      }),
+    );
+  }
+
   Future<void> loadMessages() async {
     // Set once the network call has answered or failed: a cache read that
     // resolves later must not touch events.
@@ -1387,9 +1447,7 @@ class ChatController extends ChangeNotifier {
       }
       notifyListeners();
       if (events.isNotEmpty) {
-        if (AppState().boolOf(SettingKeys.sendReadReceipts)) {
-          _backend.markRead(roomId, events.first.id);
-        }
+        _sendReadReceiptForNewest();
         _backend.cancelRoomNotification(roomId);
       }
       prefetchOGs();
@@ -1580,10 +1638,81 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  /// Own sends the user cancelled while their send call was still running
+  /// (their bubble is already gone): the call's outcome decides what is left
+  /// to undo, see [sendMedia] and [_uploadAndSendVoice].
+  final Set<String> _cancelledSends = {};
+
+  /// Voice bubbles whose upload has finished and whose message send is
+  /// running under the bubble id as send token (REQ-MEDIA-075).
+  final Set<String> _voiceSending = {};
+
+  /// Cancel (X) on an own attachment bubble that is still uploading or queued:
+  /// no event reaches the room, now or after a restart, and the bubble goes.
+  /// Other sends in the room are untouched. A send still running is named to
+  /// the core by its bubble id (the token [sendMedia] started it with), a
+  /// queued one by its transaction id. When the backend says it was already
+  /// sent (`false`), this falls back to [deleteMessage] (redaction), which
+  /// waits for the real event id. A voice message is sent with its bubble id
+  /// as send token (REQ-MEDIA-075), so once its upload has finished the core
+  /// aborts the send before any event is created, exactly like an attachment:
+  /// the room never sees it. While the voice is still uploading nothing has
+  /// been sent yet: the cancel is noted and [_uploadAndSendVoice] sends nothing.
+  Future<bool> cancelUpload(BCEvent event) async {
+    final txn = _queuedTxnOf(event);
+    final inFlight = _inFlightSends.containsKey(event.id);
+    final voiceUploading = event.messageType == 'm.audio' &&
+        inFlight &&
+        txn == null &&
+        !_voiceSending.contains(event.id);
+    final deferred = inFlight && txn == null;
+    var cancelled = false;
+    // Marked first: the running send call may end while the backend answers.
+    if (deferred) _cancelledSends.add(event.id);
+    if (txn != null || (inFlight && !voiceUploading)) {
+      try {
+        cancelled = await _backend.cancelSend(roomId, txn ?? event.id);
+      } catch (e) {
+        debugPrint('Cancel of send ${txn ?? event.id} failed: $e');
+      }
+    } else if (inFlight) {
+      cancelled = true;
+    }
+    if (!cancelled) {
+      _cancelledSends.remove(event.id);
+      return _disposed ? false : deleteMessage(event);
+    }
+    if (_disposed) return true;
+    _queuedTxns.remove(event.id);
+    events = events.where((e) => e.id != event.id).toList();
+    notifyListeners();
+    return true;
+  }
+
+  /// A cancel was granted, yet the send call ended with the event on the
+  /// server: redact it so the room does not keep a message the user cancelled.
+  Future<void> _redactCancelled(String eventId) async {
+    try {
+      await _backend.redact(roomId, eventId);
+    } catch (e) {
+      debugPrint('Redact of cancelled send $eventId failed: $e');
+    }
+  }
+
+  /// A cancel was granted before the send call reported its queue
+  /// transaction: take that request out of the queue now.
+  Future<void> _cancelQueuedLate(String txn) async {
+    try {
+      if (txn.isNotEmpty) await _backend.cancelSend(roomId, txn);
+    } catch (e) {
+      debugPrint('Late cancel of queued send $txn failed: $e');
+    }
+  }
+
   /// How long a delete waits for the confirmed copy of a send the queue no
   /// longer held (see [_abortQueuedSend]). Tests shorten it.
   @visibleForTesting
-  static Duration abortRaceWait = const Duration(seconds: 10);
+  static Duration abortRaceWait = const Duration(seconds: 90);
 
   /// The confirmed copy of the queued send [txn] behind [echo] in [events],
   /// or null while none has arrived.
@@ -1630,9 +1759,9 @@ class ChatController extends ChangeNotifier {
   /// so the bubble is not just dropped. The confirmed copy with the same
   /// transaction id is awaited (up to [abortRaceWait]) and redacted like any
   /// confirmed send; if it never shows up the bubble stays and the delete is
-  /// reported as failed. `already_sent` keeps the bubble (the request went
-  /// out and the confirmed copy takes over through the twin path), as does a
-  /// backend error.
+  /// reported as failed. `already_sent` (the request went out and could not be
+  /// taken back) takes the same path as `not_found`; a backend error keeps
+  /// the bubble.
   Future<bool> _abortQueuedSend(
     BCEvent event,
     String txn, {
@@ -1646,7 +1775,9 @@ class ChatController extends ChangeNotifier {
       return false;
     }
     if (_disposed) return false;
-    if (outcome == 'not_found') {
+    // already_sent: the request is on its way and its confirmed copy follows
+    // exactly like after not_found; giving up here left the message undeleted.
+    if (outcome == 'not_found' || outcome == 'already_sent') {
       final twin = await _awaitConfirmedTwin(event, txn);
       if (twin == null) {
         debugPrint('Queued send $txn left the queue but never confirmed');
@@ -2172,28 +2303,55 @@ class ChatController extends ChangeNotifier {
     return _resolveMentions(text, await _membersForMentions(text), 'unmatched');
   }
 
-  /// Sends a sticker (msgtype m.sticker). [mxcUrl] is the sticker's own
+  /// Sends a sticker as the Matrix spec event `m.sticker` (its own event type,
+  /// content `body`/`info`/`url`, no `msgtype`). [mxcUrl] is the sticker's own
   /// (plain, pack-uploaded) media — see [BareChatBackend.prepareStickerMedia]
   /// for why an encrypted room needs it re-uploaded rather than referenced
   /// as-is (Matrix spec "Sending encrypted attachments" — this is one of the
   /// two confirmed unencrypted-media-in-an-encrypted-room sites, alongside
-  /// sendMedia below).
+  /// sendMedia below). Sent through [BareChatBackend.sendEvent]: the persisted
+  /// send queue, so an offline sticker is queued like a message and goes out
+  /// as `m.sticker` later.
   Future<void> sendSticker(String mxcUrl) async {
     final media = await _backend.prepareStickerMedia(roomId, mxcUrl);
     if (media == null) return;
     final json = jsonEncode({
       'body': 'Sticker',
-      'msgtype': 'm.sticker',
+      // The spec requires `info`; the core's media answer may lack it.
+      'info': <String, dynamic>{},
       ...media,
       ...replyContent(),
     });
-    final eventId = await _backend.sendMessage(roomId, json);
+    String? eventId;
+    try {
+      eventId = await _backend.sendEvent(roomId, 'm.sticker', json);
+    } on MessageQueuedException catch (q) {
+      // Offline or a recoverable error: the core keeps the send durably queued
+      // (and sends it again, as m.sticker, after a restart). Show it as a
+      // queued bubble, as a text message is.
+      final bubble = BCEvent(
+        'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
+        senderId: _backend.userId,
+        eventType: 'm.sticker',
+        body: 'Sticker',
+        messageType: 'm.sticker',
+        content: media,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+        status: BCEventStatus.queued,
+      );
+      _rememberQueued(bubble, q);
+      events.insert(0, bubble);
+      replyTo = null;
+      notifyListeners();
+      return;
+    }
     if (eventId != null) {
       events.insert(
         0,
         BCEvent(
           eventId,
           senderId: _backend.userId,
+          eventType: 'm.sticker',
           body: 'Sticker',
           messageType: 'm.sticker',
           content: media,
@@ -2265,6 +2423,7 @@ class ChatController extends ChangeNotifier {
     int? height,
     int? durationMs,
     String? caption,
+    bool videoNote = false,
   }) async {
     // REQ-CHAT-049 (#2533/#2835/#3114): the wallpaper picker already gets a
     // specific validation error for a bad pick (theme_settings.dart's
@@ -2338,17 +2497,28 @@ class ChatController extends ChangeNotifier {
         // go through sendVoiceMessage/VoiceUseCase, a separate path below —
         // so this is never MSC3245-marked here.
         isVoice: false,
+        videoNote: videoNote,
         thumbnailBytes: thumbnailBytes,
         thumbnailMimeType: thumbnailMimeType,
         thumbnailWidth: thumbnailWidth,
         thumbnailHeight: thumbnailHeight,
+        // Names this send for cancelUpload while it runs (the queue
+        // transaction id is not known to us before this call returns).
+        sendToken: outgoing.id,
       );
       final eventId = result?['event_id']?.toString();
       if (eventId == null) {
-        markFailed();
+        if (!_cancelledSends.contains(outgoing.id)) markFailed();
         return null;
       }
       sentId = eventId;
+      if (_cancelledSends.remove(outgoing.id)) {
+        // Cancelled, but the send had already gone out: the bubble is gone
+        // from the timeline and the room has the message, so take it back
+        // the only way left.
+        unawaited(_redactCancelled(eventId));
+        return eventId;
+      }
       // `content` (the real url/file/info) comes from the send queue's own
       // ReplacedLocalEvent update, captured server-side — see
       // MatrixBackend.sendMedia's own doc comment for why this can't just
@@ -2373,6 +2543,15 @@ class ChatController extends ChangeNotifier {
       }
       return eventId;
     } catch (e) {
+      if (e is MessageCancelledException) {
+        // cancelUpload already took the bubble out; nothing was sent.
+        _cancelledSends.remove(outgoing.id);
+        return null;
+      }
+      if (e is MessageQueuedException && _cancelledSends.remove(outgoing.id)) {
+        unawaited(_cancelQueuedLate(e.localId));
+        return null;
+      }
       // Same "durably queued is not the same fact as given up" distinction
       // sendText's catch block already makes — see its own comment.
       final status = e is MessageQueuedException
@@ -2505,14 +2684,24 @@ class ChatController extends ChangeNotifier {
         _markVoiceFailed(voice, outgoing, durationMs);
         return;
       }
+      if (_cancelledSends.remove(outgoing.id)) return; // cancelled while uploading
       final content = voice.buildVoiceContent(media, durationMs: durationMs);
+      _voiceSending.add(outgoing.id);
       final eventId = await voice.sendVoice(
         roomId,
         media,
         durationMs: durationMs,
+        sendToken: outgoing.id,
       );
       if (eventId == null) {
-        _markVoiceFailed(voice, outgoing, durationMs);
+        if (!_cancelledSends.contains(outgoing.id)) {
+          _markVoiceFailed(voice, outgoing, durationMs);
+        }
+        return;
+      }
+      if (_cancelledSends.remove(outgoing.id)) {
+        unawaited(_redactCancelled(eventId));
+        sentId = eventId;
         return;
       }
       final replaced = replaceOutgoing(
@@ -2530,10 +2719,17 @@ class ChatController extends ChangeNotifier {
       sentId = eventId;
       if (replaced) notifyListeners();
     } catch (e) {
+      if (_cancelledSends.remove(outgoing.id) || e is MessageCancelledException) {
+        // Cancelled: the core aborted the send (nothing reached the room) or
+        // it ended queued, in which case that request is taken out now.
+        if (e is MessageQueuedException) unawaited(_cancelQueuedLate(e.localId));
+        return;
+      }
       _rememberQueued(outgoing, e);
       _markVoiceFailed(voice, outgoing, durationMs);
       debugPrint('Send voice failed: $e');
     } finally {
+      _voiceSending.remove(outgoing.id);
       _inFlightSends.remove(outgoing.id);
       if (!sendDone.isCompleted) sendDone.complete(sentId);
     }
@@ -3343,6 +3539,21 @@ class ChatController extends ChangeNotifier {
     _disposed = true;
     _syncSub?.cancel();
     _selfDestructTicker?.cancel();
+    _receiptGate?.cancel();
+    _receiptGate = null;
+    if (_receiptPending) {
+      // Leaving the room must not lose the newest event's read state.
+      _receiptPending = false;
+      if (AppState().boolOf(SettingKeys.sendReadReceipts)) {
+        final target = events
+            .where((e) => !e.id.startsWith('~'))
+            .map((e) => e.id)
+            .firstOrNull;
+        if (target != null && target != _lastReceiptEventId) {
+          _postReceipt(target);
+        }
+      }
+    }
     _historySearchDebounce?.cancel();
     super.dispose();
   }
@@ -3849,6 +4060,11 @@ bool replaceOutgoing(
 ) {
   final idx = events.indexOf(outgoing);
   if (idx == -1) return false;
+  // BCEvent equality is id + sender, so a deleted-message stub that
+  // deleteMessage put in this bubble's place matches too. The send outcome
+  // must not turn it back into the plain message: the delete owns the bubble
+  // from here (it renames the stub or removes it once the send resolves).
+  if (events[idx].redacted && !outgoing.redacted) return true;
   final next = update();
   // The confirmed event can already be in the list (it reached sync before
   // the send returned): renaming this bubble to its id would show the

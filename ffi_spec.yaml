@@ -122,6 +122,34 @@ functions:
       - {name: json_content, type: string}
       - {name: op, type: string}
     ret: i32
+  # REQ-MEDIA-075: barechat_send_message_start with a caller-chosen send token.
+  # While the job runs, barechat_cancel_send(room, send_token) aborts the send
+  # before the event is created on the server; the job then resolves to
+  # {"cancelled":true}. Used by sendMessage when a sendToken is given (voice).
+  - name: barechat_send_message_token_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: json_content, type: string}
+      - {name: op, type: string}
+      - {name: send_token, type: string}
+    ret: i32
+  # barechat_send_message_token_start for an event of a given type (a spec
+  # m.sticker is its own event type, content without msgtype): same persisted
+  # send queue, outbox row (which records the type, so a replay after a restart
+  # sends it again), send token and job result as the message twin. event_type
+  # "" = m.room.message. Used by sendTypedEvent (TypedEventSender); a separate
+  # entry, not a new argument of the message ones, so their callers and test
+  # doubles stay as they are.
+  - name: barechat_send_event_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_type, type: string}
+      - {name: json_content, type: string}
+      - {name: op, type: string}
+      - {name: send_token, type: string}
+    ret: i32
   # REQ-CALL-001/002/003, REQ-E2EE-006: real Matrix call-signaling events
   # (m.call.invite/answer/candidates/hangup) via Room::send_raw — encrypted
   # like any other message-like event when the room is encrypted. See the
@@ -430,6 +458,20 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: txn_id, type: string}
+    ret: string
+  # Cancels an own send (file, image, video, voice, video circle) that is still
+  # uploading or queued: nothing reaches the room, now or after a restart.
+  # `local_id` is the token the send was started with (info_json.send_token of
+  # barechat_send_media_start, valid while that call runs) or the queue
+  # transaction id a queued send reported. Answer `{"ok":true,"cancelled":
+  # true|false,"reason":...}`; cancelled:false means it was already sent (or
+  # the queue no longer holds it) and cannot be taken back. Hand-written
+  # override in scripts/ffi_overrides.tpl.dart (cancelSend, off the UI isolate).
+  - name: barechat_cancel_send
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: local_id, type: string}
     ret: string
   # REQ-CHAT-064/065's own recorded gap: media/voice sends routed through
   # matrix-sdk's persisted RoomSendQueue::send_attachment instead of the old

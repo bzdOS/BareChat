@@ -220,13 +220,18 @@ class SwipeToDelete(unittest.TestCase):
         r.settle = lambda: 0.0
         r.open_menu_for = lambda text: dev.nodes()
         r.peer = peer or (lambda *a: (False, ""))
-        saved = (sc.time.sleep, os.environ.get("SCENARIO_PHONE"))
-        sc.time.sleep = lambda s: None
+        saved = (sc.time.sleep, os.environ.get("SCENARIO_PHONE"), sc.time.monotonic, sc.time.time)
+        # Fake clock: a sleep advances it, so polling loops reach their deadline at once
+        # instead of spinning for the real timeout.
+        skew = [0.0]
+        sc.time.sleep = lambda s: skew.__setitem__(0, skew[0] + s)
+        sc.time.monotonic = lambda: saved[2]() + skew[0]
+        sc.time.time = lambda: saved[3]() + skew[0]
         os.environ["SCENARIO_PHONE"] = "x"
         try:
             res = r.s_delete_message()
         finally:
-            sc.time.sleep = saved[0]
+            sc.time.sleep, sc.time.monotonic, sc.time.time = saved[0], saved[2], saved[3]
             if saved[1] is None:
                 os.environ.pop("SCENARIO_PHONE", None)
             else:
@@ -393,3 +398,103 @@ class ComposerWait(unittest.TestCase):
                 r.composer(dev.nodes())
         self.assertIn("uiautomator dump failed", str(cm.exception))
         self.assertIn("could not get idle state", str(cm.exception))
+
+
+class BlindDeleteStep(unittest.TestCase):
+    """The delete step on a loaded host: polls that could not be read (uiautomator dump failed)
+    are no answer from the app. Scripted polls (cost_s, kind) with a fake clock."""
+
+    ERR = "rc=0 ERROR: could not get idle state."
+
+    class Dev(FakeDev):
+        def __init__(self, scripts, clock):
+            FakeDev.__init__(self, [[["Удалить"]], [["Удалить"]], [[GONE_RU]]])
+            self.scripts, self.clock, self.cur, self.dump_failures = list(scripts), clock, [], []
+            self.composed = []
+
+        def tap_node(self, node):
+            FakeDev.tap_node(self, node)
+            if self.stage == 2:
+                self.cur = list(self.scripts.pop(0))
+
+        def nodes(self):
+            if self.stage < 2:
+                return FakeDev.nodes(self)
+            cost, kind = self.cur.pop(0) if len(self.cur) > 1 else self.cur[0]
+            self.clock[0] += cost
+            if kind == "blind":
+                self.dump_failures = [BlindDeleteStep.ERR]
+                self.last_xml = ""
+                return []
+            self.dump_failures = []
+            self.last_xml = "<xml>%s</xml>" % kind
+            return dump(GONE_RU if kind == "label" else PEER)
+
+    def run_step(self, scripts):
+        import scenario as sc
+        clock = [0.0]
+        dev = self.Dev(scripts, clock)
+        r = sc.Runner.__new__(sc.Runner)
+        r.dev, r.stamp, r.latency = dev, "120000", []
+        r.compose = lambda text, replace_existing=False: (dev.composed.append(text), setattr(dev, "stage", 0),
+                                                          setattr(dev, "frame", 0))
+        r.hide_keyboard = lambda: None
+        r.settle = lambda: 0.0
+        r.open_menu_for = lambda text: FakeDev.nodes(dev)
+        counter = iter(range(1, 999))
+        r.peer = lambda *a: (True, "peer redacted ok room=enc redacted_from_sender=%d" % next(counter))
+
+        class T:
+            monotonic = staticmethod(lambda: clock[0])
+            time = staticmethod(lambda: clock[0])
+
+            @staticmethod
+            def sleep(s):
+                clock[0] += s
+        old = os.environ.get("SCENARIO_PHONE")
+        os.environ["SCENARIO_PHONE"] = "x"
+        try:
+            with unittest.mock.patch.object(sc, "time", T):
+                res = r.s_delete_message()
+        finally:
+            if old is None:
+                os.environ.pop("SCENARIO_PHONE", None)
+            else:
+                os.environ["SCENARIO_PHONE"] = old
+        return dev, res
+
+    BLIND_RUN = [(0.5, "none")] + [(5.0, "blind")] * 12 + [(0.5, "label")]
+
+    def test_blind_run_then_label_retries_once_with_fresh_message(self):
+        dev, res = self.run_step([self.BLIND_RUN, [(0.8, "label")]])
+        self.assertEqual(len(dev.composed), 2)
+        self.assertNotEqual(dev.composed[0], dev.composed[1])
+        self.assertTrue(res[0], res)
+
+    def test_two_inconclusive_samples_fail_naming_blind_polls_not_late(self):
+        dev, res = self.run_step([self.BLIND_RUN, self.BLIND_RUN])
+        self.assertEqual(len(dev.composed), 2)
+        self.assertFalse(res[0])
+        self.assertIn("blind poll(s)", res[2])
+        self.assertIn("host load", res[2])
+        self.assertIn("could not get idle state", res[2])
+        self.assertNotIn("shown late", res[2])
+
+    def test_read_poll_without_label_after_limit_is_late_fail_no_retry(self):
+        dev, res = self.run_step([[(0.5, "none"), (11.0, "none"), (3.0, "label")]])
+        self.assertEqual(len(dev.composed), 1)
+        self.assertFalse(res[0])
+        self.assertIn("shown late after", res[2])
+
+    def test_label_at_first_read_poll_is_ok(self):
+        dev, res = self.run_step([[(0.8, "label")]])
+        self.assertTrue(res[0], res)
+        self.assertEqual(len(dev.composed), 1)
+        self.assertIn("after 800 ms", res[2])
+
+    def test_all_blind_says_screen_unreadable_with_last_error(self):
+        dev, res = self.run_step([[(5.0, "blind")], [(5.0, "blind")]])
+        self.assertFalse(res[0])
+        self.assertIn("screen unreadable", res[2])
+        self.assertIn("could not get idle state", res[2])
+        self.assertNotIn("loss: not seen", res[2])

@@ -15,6 +15,15 @@ pub(crate) fn outbox_open(db_path: &str) -> Result<rusqlite::Connection, String>
     let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
     conn.execute_batch("PRAGMA secure_delete=ON;").map_err(|e| e.to_string())?;
     conn.execute_batch(OUTBOX_SCHEMA).map_err(|e| e.to_string())?;
+    // A table made by an older build has no event_type column: add it (rows
+    // already there keep NULL, which reads as an ordinary message).
+    let has_type: bool = conn
+        .prepare("SELECT 1 FROM pragma_table_info('outbox') WHERE name = 'event_type'")
+        .and_then(|mut st| st.exists([]))
+        .map_err(|e| e.to_string())?;
+    if !has_type {
+        conn.execute_batch("ALTER TABLE outbox ADD COLUMN event_type TEXT;").map_err(|e| e.to_string())?;
+    }
     Ok(conn)
 }
 
@@ -111,6 +120,23 @@ pub fn outbox_insert_with_key(
     txn_id: Option<&str>,
     key: Option<&[u8; 32]>,
 ) -> Result<String, String> {
+    outbox_insert_typed(db_path, room, content, txn_id, key, DEFAULT_OUTBOX_EVENT_TYPE)
+}
+
+/// The event type of a row that records none (rows of an older build, and
+/// every ordinary chat message).
+pub(crate) const DEFAULT_OUTBOX_EVENT_TYPE: &str = "m.room.message";
+
+/// [outbox_insert_with_key] for an event of `event_type`, which the replay
+/// ([flush_outbox]) sends again. An ordinary message stores no type (NULL).
+pub fn outbox_insert_typed(
+    db_path: &str,
+    room: &str,
+    content: &str,
+    txn_id: Option<&str>,
+    key: Option<&[u8; 32]>,
+    event_type: &str,
+) -> Result<String, String> {
     let conn = outbox_open(db_path)?;
     let txn_id = match txn_id {
         Some(t) => t.to_string(),
@@ -126,13 +152,14 @@ pub fn outbox_insert_with_key(
         Some(key) => encrypt_outbox_content(content, &txn_id, room, key)?,
         None => content.to_owned(),
     };
+    let stored_type: Option<&str> = if event_type.is_empty() || event_type == DEFAULT_OUTBOX_EVENT_TYPE { None } else { Some(event_type) };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
     conn.execute(
-        "INSERT INTO outbox (room, txn_id, content, created_at) VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![room, txn_id, stored, now],
+        "INSERT INTO outbox (room, txn_id, content, created_at, event_type) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![room, txn_id, stored, now, stored_type],
     )
     .map_err(|e| e.to_string())?;
     Ok(txn_id)
@@ -150,25 +177,34 @@ pub fn outbox_list(db_path: &str) -> Result<Vec<(String, String, String)>, Strin
 /// ciphertext onward would send garbage to a room, and dropping the row
 /// would silently lose the message.
 pub fn outbox_list_with_key(db_path: &str, key: Option<&[u8; 32]>) -> Result<Vec<(String, String, String)>, String> {
+    Ok(outbox_list_typed_with_key(db_path, key)?
+        .into_iter()
+        .map(|(room, txn_id, content, _)| (room, txn_id, content))
+        .collect())
+}
+
+/// [outbox_list_with_key] with each row's event type as the fourth field
+/// (`m.room.message` for a row that recorded none).
+pub fn outbox_list_typed_with_key(db_path: &str, key: Option<&[u8; 32]>) -> Result<Vec<(String, String, String, String)>, String> {
     let conn = outbox_open(db_path)?;
-    let mut all: Vec<(String, String, String)> = Vec::new();
+    let mut all: Vec<(String, String, String, String)> = Vec::new();
     {
         let mut stmt = conn
-            .prepare("SELECT room, txn_id, content FROM outbox ORDER BY created_at")
+            .prepare("SELECT room, txn_id, content, COALESCE(event_type, ?1) FROM outbox ORDER BY created_at")
             .map_err(|e| e.to_string())?;
         let rows = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_map([DEFAULT_OUTBOX_EVENT_TYPE], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .map_err(|e| e.to_string())?;
         for r in rows {
             all.push(r.map_err(|e| e.to_string())?);
         }
     }
     let mut out = Vec::new();
-    for (room, txn_id, content) in all {
+    for (room, txn_id, content, event_type) in all {
         match key {
             Some(key) => {
                 if let Some(plain) = decrypt_outbox_content(&content, &txn_id, &room, key) {
-                    out.push((room, txn_id, plain));
+                    out.push((room, txn_id, plain, event_type));
                 } else if serde_json::from_str::<OutboxAtRestFile>(&content)
                     .map(|f| f.format == OUTBOX_AT_REST_FORMAT)
                     .unwrap_or(false)
@@ -183,10 +219,10 @@ pub fn outbox_list_with_key(db_path: &str, key: Option<&[u8; 32]>) -> Result<Vec
                         rusqlite::params![enc, txn_id],
                     )
                     .map_err(|e| e.to_string())?;
-                    out.push((room, txn_id, content));
+                    out.push((room, txn_id, content, event_type));
                 }
             }
-            None => out.push((room, txn_id, content)),
+            None => out.push((room, txn_id, content, event_type)),
         }
     }
     Ok(out)
@@ -213,11 +249,11 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
         Some(d) => d.clone(),
         None => return,
     };
-    let rows = match outbox_list_with_key(&db, bc.store_key.as_ref()) {
+    let rows = match outbox_list_typed_with_key(&db, bc.store_key.as_ref()) {
         Ok(r) => r,
         Err(_) => return,
     };
-    for (room_id, txn_id, content) in rows {
+    for (room_id, txn_id, content, event_type) in rows {
         if let Ok(rid) = RoomId::parse(&room_id) {
             if let Some(room) = client.get_room(&rid) {
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
@@ -230,7 +266,11 @@ pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
                         }
                     }
                     let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
-                    let res = send_text_message_checked(&bc.account, &room, val, Some(owned)).await;
+                    let res = match send_event_cancellable(&bc.account, &room, &event_type, val, Some(owned), None).await {
+                        Ok(Some(o)) => Ok(o),
+                        Ok(None) => Err("send cancelled".to_string()),
+                        Err(e) => Err(e),
+                    };
                     if matches!(res, Ok(SendOutcome::Sent(_))) {
                         let _ = outbox_delete(&db, &txn_id);
                     }

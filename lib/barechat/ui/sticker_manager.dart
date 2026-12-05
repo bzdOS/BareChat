@@ -8,6 +8,7 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -15,6 +16,8 @@ import 'package:barechat/barechat/domain/stickers.dart';
 import 'package:barechat/barechat/features/onnx_runtime_fetch.dart';
 import 'package:barechat/barechat/features/sticker_background_removal.dart';
 import 'package:barechat/barechat/generated/import_pack.g.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show StickerManagerIds;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -235,6 +238,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     VoidCallback? onLongPress,
   }) {
     return Semantics(
+      identifier: StickerManagerIds.stickerTile,
       button: true,
       label: label,
       child: Material(
@@ -351,6 +355,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     return choice ?? false;
   }
 
+  /// The zip route: a .zip whose png/gif/webp/jpg/jpeg entries become the pack.
   Future<void> _importPack() async {
     setState(() => _imported = false);
     _sm.dispatch(ImportPackEvent.start);
@@ -360,6 +365,10 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       context,
       type: FileType.custom,
       allowedExtensions: ['zip'],
+      // file_picker's non-web backends load the bytes only on request; without
+      // this file.bytes is null and the import stops at bytesMissing (same
+      // as chat_view.dart's pickers, REQ-MEDIA-030).
+      withData: true,
     );
     if (!mounted) return;
     if (result == null || result.files.isEmpty) {
@@ -371,7 +380,63 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       setState(() => _sm.dispatch(ImportPackEvent.bytesMissing));
       return;
     }
+    await _importImages(
+      defaultName: file.name.replaceAll(
+        RegExp(r'\.zip$', caseSensitive: false),
+        '',
+      ),
+      // Decoded after the name / duplicate / background questions, inside the
+      // import's own try: a corrupt zip is an "import failed" snackbar.
+      entries: () => [
+        for (final entry in ZipDecoder().decodeBytes(file.bytes!))
+          if (entry.isFile) (entry.name, entry.content as List<int>),
+      ],
+    );
+  }
 
+  /// The photo route: the user's own JPEG/PNG photos become stickers, one
+  /// sticker per photo, in a pack the user names.
+  Future<void> _importPhotos() async {
+    setState(() => _imported = false);
+    _sm.dispatch(ImportPackEvent.start);
+    final result = await pickFilesOrShowError(
+      context,
+      type: FileType.image,
+      allowMultiple: true,
+      // Without withData file.bytes is null on the non-web backends.
+      withData: true,
+    );
+    if (!mounted) return;
+    if (result == null || result.files.isEmpty) {
+      setState(() => _sm.dispatch(ImportPackEvent.cancel));
+      return;
+    }
+    if (result.files.any((f) => f.bytes == null)) {
+      setState(() => _sm.dispatch(ImportPackEvent.bytesMissing));
+      return;
+    }
+    await _importImages(
+      defaultName: L10n.of(context).myStickersPackName,
+      entries: () => [for (final f in result.files) (f.name, f.bytes!)],
+    );
+  }
+
+  static String? _stickerMime(String name) {
+    final n = name.toLowerCase();
+    if (n.endsWith('.png')) return 'image/png';
+    if (n.endsWith('.gif')) return 'image/gif';
+    if (n.endsWith('.webp')) return 'image/webp';
+    if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+    return null;
+  }
+
+  /// The part both routes share: name the pack, duplicate check, background
+  /// removal question, upload every png/gif/webp/jpg/jpeg entry (extensions
+  /// in any case), save the pack, report. [entries] yields (filename, bytes).
+  Future<void> _importImages({
+    required String defaultName,
+    required List<(String, List<int>)> Function() entries,
+  }) async {
     // REQ-EMOJI-004: name the pack up front (defaults to the .zip's own
     // filename, but fully editable — including to a non-Latin name, this
     // is a plain TextField with no charset filtering) so duplicate-name
@@ -379,10 +444,6 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     // [_showManagePacks]) have a real, persisted identity to operate on —
     // previously imported stickers were never even grouped into named
     // packs at all.
-    final defaultName = file.name.replaceAll(
-      RegExp(r'\.zip$', caseSensitive: false),
-      '',
-    );
     final l10n = L10n.of(context);
     final name = await showDialog<String>(
       context: context,
@@ -413,48 +474,38 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     _sm.dispatch(ImportPackEvent.picked);
     setState(() {});
     try {
-      final archive = ZipDecoder().decodeBytes(file.bytes!);
       final backend = BareChatBackend();
       final newStickers = <Map<String, String>>[];
-      for (final entry in archive) {
-        if (entry.isFile &&
-            (entry.name.endsWith('.png') ||
-                entry.name.endsWith('.gif') ||
-                entry.name.endsWith('.webp'))) {
-          var data = entry.content as List<int>;
-          var mime = entry.name.endsWith('.png')
-              ? 'image/png'
-              : entry.name.endsWith('.gif')
-              ? 'image/gif'
-              : 'image/webp';
-          var filename = entry.name;
-          // REQ-EMOJI-004/REQ-EMOJI-021: gif is animated — a per-frame
-          // flood fill (or ML pass) would risk breaking the animation, so
-          // background removal only ever applies to the static png/webp
-          // entries, same as the app's own per-import opt-in describes
-          // ("stickers", not "animations").
-          if (removeBackgrounds && !entry.name.endsWith('.gif')) {
-            try {
-              data = await removeBackgroundAutomatically(
-                Uint8List.fromList(data),
-                busyBackgroundRemover: widget.busyBackgroundRemover,
-              );
-              mime = 'image/png';
-              filename =
-                  '${entry.name.replaceAll(RegExp(r'\.(png|webp)$', caseSensitive: false), '')}.png';
-            } catch (_) {
-              // A single image's decode/processing hiccup must never fail
-              // the whole pack import — fall back to its original bytes.
-            }
+      for (final (entryName, entryData) in entries()) {
+        var mime = _stickerMime(entryName) ?? '';
+        if (mime.isEmpty) continue;
+        var data = entryData;
+        var filename = entryName;
+        // REQ-EMOJI-004/REQ-EMOJI-021: gif is animated — a per-frame
+        // flood fill (or ML pass) would risk breaking the animation, so
+        // background removal only ever applies to the static png/webp/jpeg
+        // entries, same as the app's own per-import opt-in describes
+        // ("stickers", not "animations").
+        if (removeBackgrounds && mime != 'image/gif') {
+          try {
+            data = await removeBackgroundAutomatically(
+              Uint8List.fromList(data),
+              busyBackgroundRemover: widget.busyBackgroundRemover,
+            );
+            mime = 'image/png';
+            filename =
+                '${entryName.replaceAll(RegExp(r'\.(png|webp|jpe?g)$', caseSensitive: false), '')}.png';
+          } catch (_) {
+            // A single image's decode/processing hiccup must never fail
+            // the whole pack import — fall back to its original bytes.
           }
-          final mxcUrl = await backend.uploadMedia(
-            data,
-            mime,
-            filename: filename,
-          );
-          if (mxcUrl != null)
-            newStickers.add({'name': filename, 'url': mxcUrl});
         }
+        final mxcUrl = await backend.uploadMedia(
+          data,
+          mime,
+          filename: filename,
+        );
+        if (mxcUrl != null) newStickers.add({'name': filename, 'url': mxcUrl});
       }
       final imported = newStickers.length;
       if (imported > 0) {
@@ -561,10 +612,22 @@ class _BCStickerManagerState extends State<BCStickerManager> {
               ),
             )
           else
-            IconButton(
-              icon: const Icon(Icons.add),
-              tooltip: l10n.importStickerPackTooltip,
-              onPressed: _importPack,
+            Semantics(
+              identifier: StickerManagerIds.importPack,
+              child: IconButton(
+                icon: const Icon(Icons.add),
+                tooltip: l10n.importStickerPackTooltip,
+                onPressed: _importPack,
+              ),
+            ),
+          if (!_importing)
+            Semantics(
+              identifier: StickerManagerIds.importPhotos,
+              child: IconButton(
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                tooltip: l10n.importPhotosTooltip,
+                onPressed: _importPhotos,
+              ),
             ),
         ],
       ),
@@ -612,15 +675,15 @@ class _BCStickerManagerState extends State<BCStickerManager> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.check_circle_outline,
                     size: 16,
-                    color: Colors.green,
+                    color: BCPalette.of(context).acc,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     l10n.packImportedSuccessfully,
-                    style: const TextStyle(fontSize: 12, color: Colors.green),
+                    style: TextStyle(fontSize: 12, color: BCPalette.of(context).acc),
                   ),
                 ],
               ),
@@ -823,24 +886,36 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                             ),
                           ),
                         ),
-                        ...[
-                          const SizedBox(height: 8),
-                          Tooltip(
-                            message: l10n.addAStickerPackTooltip,
-                            child: FilledButton.tonal(
-                              onPressed: _importing ? null : _importPack,
-                              child: _importing
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Text(l10n.importFromZip),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Tooltip(
+                              message: l10n.addAStickerPackTooltip,
+                              child: FilledButton.tonal(
+                                onPressed: _importing ? null : _importPack,
+                                child: _importing
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Text(l10n.importFromZip),
+                              ),
                             ),
-                          ),
-                        ],
+                            Tooltip(
+                              message: l10n.importPhotosTooltip,
+                              child: FilledButton.tonal(
+                                onPressed: _importing ? null : _importPhotos,
+                                child: Text(l10n.importFromPhotos),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   )
@@ -1460,7 +1535,6 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
     );
   }
 }
-
 
 /// purpose: REQ-EMOJI-021 — while the ONNX Runtime library is downloaded for
 /// the first ML background removal, shows a progress bar with the size

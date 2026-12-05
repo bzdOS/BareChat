@@ -9,6 +9,7 @@
 // at WCAG AA (>= 4.5:1).
 import 'dart:math' show pow;
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart' show BCInputBar;
@@ -168,7 +169,8 @@ void main() {
         matching: find.text('Hello'),
       );
       expect(body, findsOneWidget);
-      final primary = Theme.of(tester.element(body)).colorScheme.primary;
+      // Design system 0.9: outgoing fill is the soft accent token.
+      final primary = BCPalette.of(tester.element(body)).accSoft;
       final bubbleBox = find.byWidgetPredicate(
         (w) =>
             w is Container &&
@@ -233,9 +235,7 @@ void main() {
       final caption = find.byIcon(Icons.check);
       expect(caption, findsOneWidget);
       final captionColor = tester.widget<Icon>(caption).color!;
-      final bubblePrimary = Theme.of(
-        tester.element(caption),
-      ).colorScheme.primary;
+      final bubblePrimary = BCPalette.of(tester.element(caption)).accSoft;
       // The status icon paints straight onto the primary bubble, so the
       // painted colour is what has to clear 4.5:1.
       final painted = _alphaBlend(captionColor, bubblePrimary);

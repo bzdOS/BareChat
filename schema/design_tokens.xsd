@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Schema of schema/design_tokens.xml. Every colour has an id, a role and both a
+light and a dark value; ids are unique through xs:unique; a type style names a
+font declared in the same file through xs:keyref.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:simpleType name="TokenIdType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z][A-Za-z0-9]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- #RRGGBB or rgba(r,g,b,a) with a between 0 and 1 -->
+  <xs:simpleType name="ColorValueType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="#[0-9A-Fa-f]{6}|rgba\([0-9]{1,3},[0-9]{1,3},[0-9]{1,3},(0|1|0?\.[0-9]+|1\.0+)\)"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="WeightType">
+    <xs:restriction base="xs:integer">
+      <xs:enumeration value="100"/>
+      <xs:enumeration value="200"/>
+      <xs:enumeration value="300"/>
+      <xs:enumeration value="400"/>
+      <xs:enumeration value="500"/>
+      <xs:enumeration value="600"/>
+      <xs:enumeration value="700"/>
+      <xs:enumeration value="800"/>
+      <xs:enumeration value="900"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PositiveDecimalType">
+    <xs:restriction base="xs:decimal">
+      <xs:minExclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="design_tokens">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="colors">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="color" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="id" type="TokenIdType" use="required"/>
+                  <xs:attribute name="role" type="xs:string" use="required"/>
+                  <xs:attribute name="light" type="ColorValueType" use="required"/>
+                  <xs:attribute name="dark" type="ColorValueType" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="fonts">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="font" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="face" maxOccurs="unbounded">
+                      <xs:complexType>
+                        <xs:attribute name="weight" type="WeightType" use="required"/>
+                        <xs:attribute name="asset" type="xs:string" use="required"/>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                  <xs:attribute name="id" type="TokenIdType" use="required"/>
+                  <xs:attribute name="family" type="xs:string" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="typography">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="style" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="id" type="TokenIdType" use="required"/>
+                  <xs:attribute name="font" type="TokenIdType" use="required"/>
+                  <xs:attribute name="size" type="PositiveDecimalType" use="required"/>
+                  <xs:attribute name="weight" type="WeightType" use="required"/>
+                  <xs:attribute name="letterSpacing" type="xs:decimal"/>
+                  <xs:attribute name="uppercase" type="xs:boolean"/>
+                  <xs:attribute name="tabularFigures" type="xs:boolean"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="radii">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="radius" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="id" type="TokenIdType" use="required"/>
+                  <xs:attribute name="value" type="PositiveDecimalType" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required"/>
+    </xs:complexType>
+    <xs:unique name="ColorId"><xs:selector xpath="colors/color"/><xs:field xpath="@id"/></xs:unique>
+    <xs:key name="FontKey"><xs:selector xpath="fonts/font"/><xs:field xpath="@id"/></xs:key>
+    <xs:unique name="StyleId"><xs:selector xpath="typography/style"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="RadiusId"><xs:selector xpath="radii/radius"/><xs:field xpath="@id"/></xs:unique>
+    <xs:keyref name="StyleFont" refer="FontKey">
+      <xs:selector xpath="typography/style"/><xs:field xpath="@font"/>
+    </xs:keyref>
+  </xs:element>
+</xs:schema>

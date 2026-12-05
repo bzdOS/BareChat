@@ -1,0 +1,17 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+arm-photos	arm-picker	-	-	-	-	files:beach.jpg,Cat.JPG	-	yes
+open-emoji-stickers-menu	tap	chat.chat-composer-emoji-stickers	-	-	-	-	-	yes
+pick-stickers	tap	chat.chat-composer-sticker-entry	-	-	-	-	-	yes
+expect-no-sticker-yet	expect-absent	sticker-manager.sticker-tile	-	-	-	-	-	yes
+tap-import-photos	tap	sticker-manager.import-photos	-	-	-	-	-	yes
+confirm-pack-name	tap-text	-	-	-	-	Ok	-	yes
+answer-no-background-removal	tap-text	-	-	skip	-	-	-	yes
+expect-backend-got-first-photo	expect-backend-call	-	-	-	-	uploadMedia:beach.jpg|1167|a4bfa883e9e377ece44c5f78c91e226c243b6e54aa4a43de82095e9042e11ace|image/jpeg	-	yes
+expect-backend-got-second-photo	expect-backend-call	-	-	-	-	uploadMedia:Cat.JPG|1115|52e8dbbaeb9f86a53bbf3f86f1f534169ea328a35078bfa349a7683f604e9745|image/jpeg	-	yes
+expect-two-uploads	expect-backend-call	-	-	-	-	count:uploadMedia:=2	-	yes
+expect-two-stickers-in-picker	expect-count	sticker-manager.sticker-tile	-	-	-	2	-	yes
+tap-new-sticker	tap	sticker-manager.sticker-tile	-	-	-	nth:0	-	yes
+expect-backend-got-m-sticker	expect-backend-call	-	-	-	-	sendSticker:mxc://localhost/upload-1|uploaded=true	-	yes
+expect-one-sticker-event	expect-backend-call	-	-	-	-	count:sendSticker:=1	-	yes

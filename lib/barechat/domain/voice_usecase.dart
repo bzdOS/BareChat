@@ -340,9 +340,13 @@ class VoiceUseCase {
     String roomId,
     Map<String, dynamic> media, {
     int? durationMs,
+    String? sendToken,
   }) async {
     final content = buildVoiceContent(media, durationMs: durationMs);
-    return _backend.sendMessage(roomId, jsonEncode(content));
+    // REQ-MEDIA-075: [sendToken] lets cancelSend abort the send before the
+    // event exists on the server.
+    return _backend.sendMessage(roomId, jsonEncode(content),
+        sendToken: sendToken);
   }
 
   /// REQ-CHAT-024 (closing this ID's remaining voice gap): the exact

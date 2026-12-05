@@ -3,14 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 param(
-    # The tree to build. C:\barechat is the long-standing location and stays the
-    # default, so an existing invocation of this script behaves exactly as before.
-    # It is a parameter because this script was hardcoded to that one path, which
-    # made it impossible to build a freshly cloned tree from the canon: pointed at
-    # a clone, it would have silently built the old C:\barechat instead. Pass
+    # The tree to build. E:\bc-gb is the build tree of the autobuild (owner
+    # order 05.12: nothing is built on C:), so it is the default. It is a
+    # parameter because this script was once hardcoded to one path, which made
+    # it impossible to build a freshly cloned tree from the canon. Pass
     # -WorkDir to choose; BC_WORKDIR is the environment route for callers that
     # cannot pass arguments.
-    [string]$WorkDir = $(if ($env:BC_WORKDIR) { $env:BC_WORKDIR } else { "C:\barechat" }),
+    [string]$WorkDir = $(if ($env:BC_WORKDIR) { $env:BC_WORKDIR } else { "E:\bc-gb" }),
     # The build configuration. Debug is the default so every existing invocation
     # of this script builds exactly what it built before; that matters because
     # the owner-facing goal is a release artifact, and the script could not produce
@@ -75,7 +74,11 @@ $buildMode = $Configuration.ToLowerInvariant()
 $buildDirName = $Configuration
 
 $flutterPath = Join-Path $FlutterRoot "bin\flutter.bat"
-$logFile = "C:\headbuild\pubbuild_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
+# Owner order 05.12: nothing of a build is written to C:. Logs, scratch and the
+# pub cache live on E:.
+$logDir = "E:\bc-guest\logs"
+$null = New-Item -ItemType Directory -Force -Path $logDir
+$logFile = Join-Path $logDir "pubbuild_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
 
 function Write-Log {
     param([string]$Message)
@@ -254,7 +257,7 @@ Write-Log ("Run started at: {0}" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss.ff
 #   3. Even with the stamp corrected, flutter still rejects a snapshot whose
 #      timestamp is older than the stamp, and rebuilds it -- which needs the
 #      network again.
-#   4. C:\pubcache is readable only by SYSTEM, so the build user cannot
+#   4. E:\bc-pubcache (formerly C:\pubcache) is readable only by SYSTEM, so the build user cannot
 #      enumerate it; `pub get --offline` then satisfies nothing, falls through
 #      to pub.dev, and hangs.
 #   5. The cargo registry cache lives in the SYSTEM profile (the sanctioned
@@ -305,7 +308,22 @@ if (Test-Path $snapshot) {
 
 # --- 4. make the pub cache readable by the build user ----------------------
 Start-Step "pub_cache_acl"
-$pubCache = "C:\pubcache"
+$pubCache = "E:\bc-pubcache"
+$oldPubCache = "C:\pubcache"
+# One-time migration off C: (owner order 05.12): the cache moves, it is not
+# copied, so C: gets its space back. robocopy exit codes below 8 are success.
+if (-not (Test-Path $pubCache) -and (Test-Path $oldPubCache)) {
+    Write-Log ("Migrating the pub cache {0} -> {1} (one time)" -f $oldPubCache, $pubCache)
+    $null = & robocopy $oldPubCache $pubCache /MOVE /E /NFL /NDL /NJH /NJS /R:1 /W:1
+    $robocopyExit = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
+    if ($robocopyExit -ge 8) {
+        Write-Log ("FAIL: robocopy of the pub cache exited {0}" -f $robocopyExit)
+        exit 1
+    }
+    Write-Log ("Pub cache migrated, robocopy exit {0}" -f $robocopyExit)
+}
+$null = New-Item -ItemType Directory -Force -Path $pubCache
 Write-Log ("Setting PUB_CACHE to: {0}" -f $pubCache)
 $env:PUB_CACHE = $pubCache
 # The cache is filled once by a privileged fetch, which leaves it owned by
@@ -497,7 +515,9 @@ if (Test-Path (Join-Path $cmakeState "CMakeCache.txt")) {
         Write-Log ("CMake cache is from a different tree: {0}" -f $cachedSource.Trim())
         Write-Log ("Current tree is: {0}" -f $currentSource)
         if (Test-Path $cargokitDill) {
-            $stashedDill = Join-Path $env:TEMP "build_tool_runner.dill"
+            $stashDir = "E:\bc-guest\tmp"
+            $null = New-Item -ItemType Directory -Force -Path $stashDir
+            $stashedDill = Join-Path $stashDir "build_tool_runner.dill"
             Copy-Item $cargokitDill $stashedDill -Force
             Write-Log ("Stashed the warm cargokit runner ({0} bytes) before wiping." -f (Get-Item $cargokitDill).Length)
         }
@@ -651,7 +671,7 @@ if (-not (Write-FlutterToolsStamp -FlutterRoot (Split-Path -Parent (Split-Path -
 Start-Step "pub_get"
 Write-Log "Running flutter pub get --offline..."
 # --offline, not decoration: the guest has no NAT, so a plain `pub get` resolves
-# pub.dev and dies on DNS. C:\pubcache is already complete from a green build,
+# pub.dev and dies on DNS. E:\bc-pubcache is already complete from a green build,
 # and --offline is the flag that says so instead of assuming it.
 #
 # ErrorActionPreference is dropped to Continue around every native call. Under
@@ -847,16 +867,73 @@ function Invoke-FlutterBuildTraced {
     }
 }
 
+# Full path with every junction / symbolic link component resolved, so a process
+# started through a link (C:\bc-gb -> E:\bc-gb) compares equal to the real build
+# root. Walks the components from the root; a link's Target may be relative (a
+# symlink): it is resolved against the link's parent. Bounded at 32 hops. Windows
+# PowerShell 5.1 compatible, no external tools.
+function Resolve-RealPath {
+    param([string]$Path)
+    if ($Path -notmatch '^[A-Za-z]:' -and $Path -notmatch '^\\\\') {
+        $Path = [System.IO.Path]::GetFullPath($Path)
+    }
+    $pending = New-Object System.Collections.Generic.List[string]
+    foreach ($c in ($Path -split '[\\/]')) { if ($c) { $pending.Add($c) } }
+    if ($pending.Count -eq 0) { return $Path }
+    $resolved = New-Object System.Collections.Generic.List[string]
+    $resolved.Add($pending[0])
+    $pending.RemoveAt(0)
+    $hops = 0
+    while ($pending.Count -gt 0) {
+        $c = $pending[0]
+        $pending.RemoveAt(0)
+        if ($c -eq '.') { continue }
+        if ($c -eq '..') {
+            if ($resolved.Count -gt 1) { $resolved.RemoveAt($resolved.Count - 1) }
+            continue
+        }
+        $candidate = (($resolved + $c) -join '\')
+        $item = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+        $target = $null
+        if ($item -and $hops -lt 32 -and ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink')) {
+            $target = @($item.Target)[0]
+        }
+        if (-not $target) { $resolved.Add($c); continue }
+        $hops++
+        $target = $target -replace '^\\\?\?\\', ''
+        $parts = @($target -split '[\\/]' | Where-Object { $_ })
+        if ($target -match '^[A-Za-z]:') {
+            $resolved.Clear(); $resolved.Add($parts[0])
+            $parts = @($parts | Select-Object -Skip 1)
+        } elseif ($target -match '^\\\\' -and $parts.Count -ge 2) {
+            $resolved.Clear(); $resolved.Add('\\' + $parts[0] + '\' + $parts[1])
+            $parts = @($parts | Select-Object -Skip 2)
+        }
+        $pending.InsertRange(0, [string[]]$parts)
+    }
+    if ($resolved.Count -eq 1) { return ($resolved[0] + '\') }
+    return ($resolved -join '\')
+}
+
 # Stop any process running from THIS tree's build\windows output dir. A barechat.exe
 # left running from build\windows\x64\runner\<cfg> keeps barechat_core.dll mapped,
-# and CMake install then fails with "Permission denied". Matched by full executable
-# path prefix (case-insensitive), never by name: copies elsewhere must survive.
+# and CMake install then fails with "Permission denied". Matched by the RESOLVED
+# executable path (links resolved on both sides: the scenario starts the app as
+# C:\bc-gb\..., a link to the E:\bc-gb build root) starting with the resolved build
+# root (case-insensitive), never by name: copies elsewhere must survive. A barechat
+# process that was not stopped is logged (PID, SessionId, Path), never stopped.
 function Stop-StaleBuildProcesses {
     param([string]$BuildRoot)
-    $prefix = ([System.IO.Path]::GetFullPath($BuildRoot)).TrimEnd('\') + '\'
-    $stale = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        $_.Path -and $_.Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+    $prefix = (Resolve-RealPath $BuildRoot).TrimEnd('\') + '\'
+    $all = @(Get-Process -ErrorAction SilentlyContinue)
+    $stale = @($all | Where-Object {
+        $_.Path -and (Resolve-RealPath $_.Path).StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
     })
+    foreach ($p in $all) {
+        if ($p.Name -like 'barechat*' -and (@($stale | Where-Object { $_.Id -eq $p.Id }).Count -eq 0)) {
+            Write-Log ("Process named barechat NOT stopped (not under the build dir): PID {0} SessionId {1} Path {2}" -f $p.Id, $p.SessionId, $(if ($p.Path) { $p.Path } else { 'path unknown' }))
+        }
+    }
     foreach ($p in $stale) {
         Write-Log ("Stopping stale process from the build dir: PID {0} {1}" -f $p.Id, $p.Path)
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

@@ -8,7 +8,7 @@
 # intent: Side A is the app in a nested sway (stand_wl.sh); side B is a console client
 #   (wl_peer.py) in a separate process: it needs no second window and no key exchange, so
 #   a failure points at A's app, not at B's driving. The room is therefore created UNENCRYPTED
-#   by B and the table says so; encrypted two-party exchange is covered by stand_scenario.sh.
+#   by B and the table says so.
 #   Input goes in only after the app logged its first frame; passwords go through stdin.
 #   Everything this run started is stopped by recorded pid on any outcome, and the server is
 #   started again if the run stopped it.
@@ -35,6 +35,8 @@ repo="$(cd "$here/../.." && pwd)"
 . "$here/stand_wl.sh"
 # shellcheck source=stand_lib.sh
 . "$here/stand_lib.sh"
+# shellcheck source=wl_gates_lib.sh
+. "$here/wl_gates_lib.sh"   # the gates' verdict functions; wl_gates.sh sources it again, harmlessly
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
 export STAND_IO=wayland
 # --list-stale: dry mode. Signs both accounts of the pair in over the API and prints the scen-/scn- rooms
@@ -136,145 +138,41 @@ step() {
   steps=$((steps + 1)); say "OK $1: $note"
   steps_row "$table" "$1" OK "$last_frame" "$note"; prev_frame="$last_frame"
 }
+# WL_MEDIA: unset = media steps run, 0 = skipped, anything else stops the run here
+media_on="$(wl_media_mode 2>>"$log")" || fail media_switch "$(tail -1 "$log")"
 # purpose: One frame into $out/<name>.png; fails the step if grim gave none.
 shot() { last_frame=""; wl_frame "$out/$1.png" 2>>"$log" && [ -s "$out/$1.png" ] || fail "$2" "no frame could be taken"; last_frame="$out/$1.png"; }
-# purpose: Lower-cased text of a frame (Russian and English). input: $1 png.
-# Sparse-text OCR of the whole frame skips list rows under the filter chips, so the lower
-# 65% is read a second time with the sparse mode that reads list rows. The page mode (psm 3)
-# is read too, and the header strip (4-14% of the height) with the block mode: on some
-# tesseract builds full-frame segmentation returns next to nothing for a short header on an
-# almost empty frame (the first-sync chat list), the strip read is stable there.
-ocr() {
-  local h; h="$(identify -format '%h' "$1")"
-  { magick "$1" -colorspace Gray -resize 200% "$out/.ocr.png" && tesseract "$out/.ocr.png" - -l rus+eng --psm 11 2>/dev/null
-    magick "$1" -colorspace Gray -resize 200% "$out/.ocr.png" && tesseract "$out/.ocr.png" - -l rus+eng --psm 3 2>/dev/null
-    magick "$1" -crop "x$((h * 10 / 100))+0+$((h * 4 / 100))" +repage -colorspace Gray -resize 300% "$out/.ocr.png" &&
-      tesseract "$out/.ocr.png" - -l rus+eng --psm 6 2>/dev/null
-    magick "$1" -crop "x$((h * 65 / 100))+0+$((h * 35 / 100))" +repage -colorspace Gray -resize 200% "$out/.ocr.png" &&
-      tesseract "$out/.ocr.png" - -l rus+eng --psm 12 2>/dev/null
-    # unscaled grey pass: the 200% passes lose the search placeholder on some frames
-    magick "$1" -colorspace Gray "$out/.ocr.png" && tesseract "$out/.ocr.png" - -l rus+eng --psm 11 2>/dev/null; } |
-    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
-}
-# purpose: Lower-cased text of the grey notice box under the chat header (the «Эта комната не защищена
-#   сквозным шифрованием» banner). input: $1 png. Whole-frame OCR misses this small box and tesseract
-#   reads a band only when it is tight around it, so the box is located first: pixels of the box grey
-#   (#E2E2E2) are masked, squeezed to one column, and the first run of >= 30 rows in the upper 60% of
-#   the frame is cropped (full width, no margin) and read with the block mode. No box: prints nothing.
-plain_banner_text() {
-  local h y0 y1 t="${out:-.}/.banner.png"; h="$(identify -format '%h' "$1")"
-  read -r y0 y1 <<<"$(magick "$1" -fuzz 1% -fill white -opaque '#E2E2E2' -fill black +opaque white -colorspace Gray \
-      -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' -v lim="$((h * 60 / 100))" 'NR>1 && $2 < lim { v = substr($0, index($0, "gray(") + 5) + 0
-      if (v > 60) { if (s == "") s = $2; e = $2; next }
-      if (s != "" && e - s >= 29) { print s, e; exit } s = "" }')"
-  [ -n "$y1" ] || return 0
-  # exactly the box rows, read bare and with a box-grey border: tesseract is sensitive to a few rows of the
-  # lighter page colour around the box (84 rows read nothing, 72 read the line), so no margin is added
-  { magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage -colorspace Gray -resize 300% "$t" &&
-      tesseract "$t" - -l rus+eng --psm 6 2>/dev/null
-    magick "$t" -bordercolor '#E2E2E2' -border 30 "$t" && tesseract "$t" - -l rus+eng --psm 6 2>/dev/null; } |
-    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
-}
-# purpose: Lower-cased text of the incoming chat bubbles (grey #E2E2E2 boxes) of a frame. input: $1 png.
-#   Whole-frame OCR does not read a bubble on the wide (952 px) lite frame, and tesseract reads a box only
-#   when the crop is tight around it. So the grey is masked, squeezed to one column, and every run of >= 20
-#   rows between 20% of the height (below the notice banner, which has the same grey) and 95% (the composer
-#   field, same grey, is the lowest run) is a bubble row band; its columns are found the same way, the box
-#   is cropped bare (no margin) and read with the block mode. No bubble: prints nothing.
-bubble_text() {
-  local h w y0 y1 x0 x1 t="${out:-.}/.bubble.png" m="-alpha off -fuzz 1% -fill white -opaque #E2E2E2 -fill black +opaque white -colorspace Gray"
-  h="$(identify -format '%h' "$1")"; w="$(identify -format '%w' "$1")"
-  local bands; bands="$(magick "$1" $m -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' -v lo="$((h * 20 / 100))" -v hi="$((h * 95 / 100))" 'NR>1 && $2 >= lo && $2 < hi { v = substr($0, index($0, "gray(") + 5) + 0
-      if (v > 12) { if (s == "") s = $2; e = $2; next }
-      if (s != "" && e - s >= 19) print s, e; s = "" }
-      END { if (s != "" && e - s >= 19) print s, e }')"
-  while read -r y0 y1; do
-    [ -n "$y1" ] || continue
-    read -r x0 x1 <<<"$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage $m -scale "${w}x1!" -depth 8 txt:/dev/stdout 2>/dev/null |
-      awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0
-        if (v > 120) { if (a == "") a = $1; b = $1 } } END { print a, b }')"
-    [ -n "$x1" ] && [ $((x1 - x0)) -ge 30 ] || continue
-    magick "$1" -crop "$((x1 - x0 + 1))x$((y1 - y0 + 1))+$x0+$y0" +repage -colorspace Gray -resize 300% "$t" &&
-      tesseract "$t" - -l rus+eng --psm 6 2>/dev/null
-  done <<<"$bands" |
-    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
-}
-# purpose: Lower-cased text typed into the composer field of a frame. input: $1 png. Whole-frame OCR does
-#   not read the composer text on the wide (952 px) lite frame. The composer is the LOWEST grey run (same
-#   row scan as bubble_text), but its grey is #E2E2E2 when idle and a darker #D9D9D9 when focused, so the
-#   mask takes both (each at fuzz 1%; the page #F9F9F9 and the footer line #EEEEEE stay out). The
-#   run's rows and the field's columns are cropped bare, scaled 300% and read with the block mode.
-#   No grey run in the lower 70%: prints nothing (callers fall back to whole-frame OCR).
-composer_text() {
-  local h w y0 y1 x0 x1 t="${out:-.}/.composer.png" m="-alpha off -fuzz 1% -fill white -opaque #E2E2E2 -opaque #D9D9D9 -fill black +opaque white -colorspace Gray"
-  h="$(identify -format '%h' "$1")"; w="$(identify -format '%w' "$1")"
-  read -r y0 y1 <<<"$(magick "$1" $m -scale "1x${h}!" -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' -v lo="$((h * 70 / 100))" 'NR>1 && $2 >= lo { v = substr($0, index($0, "gray(") + 5) + 0
-      if (v > 12) { if (s == "") s = $2; e = $2; next }
-      if (s != "" && e - s >= 19) { rs = s; re = e } s = "" }
-      END { if (s != "" && e - s >= 19) { rs = s; re = e } if (rs != "") print rs, re }')"
-  [ -n "$y1" ] || return 0
-  read -r x0 x1 <<<"$(magick "$1" -crop "x$((y1 - y0 + 1))+0+$y0" +repage $m -scale "${w}x1!" -depth 8 txt:/dev/stdout 2>/dev/null |
-    awk -F'[,: ]+' 'NR>1 { v = substr($0, index($0, "gray(") + 5) + 0
-      if (v > 120) { if (a == "") a = $1; b = $1 } } END { print a, b }')"
-  [ -n "$x1" ] && [ $((x1 - x0)) -ge 30 ] || return 0
-  magick "$1" -crop "$((x1 - x0 + 1))x$((y1 - y0 + 1))+$x0+$y0" +repage -colorspace Gray -resize 300% "$t" &&
-    tesseract "$t" - -l rus+eng --psm 6 2>/dev/null |
-    python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())'
-}
-# purpose: Text of the composer field, whole-frame OCR only when no composer region is found. input: $1 png.
-# the composer read holds the typed text: OCR of the crop may split a run of digits with a space
-# ("141 755"), so spaces are dropped on both sides before the substring check
+# purpose: Does the composer text hold the typed line? OCR is gone: the text comes from the accessibility tree
+#   (composer_read). A run of digits may be split by a space in some embedders, so spaces are dropped on both sides.
 composer_has() { local t="${1// /}" n="${2// /}"; case "$t" in *"$n"*) return 0 ;; esac; return 1; }
-composer_read() { local c; c="$(composer_text "$1")"; if [ -n "$c" ]; then printf '%s\n' "$c"; else ocr "$1"; fi; }
-# purpose: The one needle that says "the chat list is on screen": the stable prefix of the search field placeholder
-#   «Поиск комнат…» (OCR merges the last letter with the ellipsis, so it reads "поиск комна"). Lower case, an ERE.
-list_needle() { printf '%s' 'поиск комна'; }
+# purpose: The text typed into the composer, lower case, from the accessibility tree ONLY (the Atspi Text of the node
+#   composer_needle names; l10n chatInputMessageHint, chat_input.dart). No frame, no OCR, no fallback. input: $1 the
+#   step to fail on a miss. output: the global composer_txt (empty for an empty field); call it in the MAIN shell, never
+#   inside $(...), or the fail would only end the subshell. A tree that cannot be read, or no composer
+#   node in it, FAILS the step with the reason (wl_semantics.py field: rc 2 UNAVAILABLE line, rc 1 no such node).
+composer_read() {
+  local pid all rc c; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} field --regex ${pid:+--pid "$pid"} --role text "$(composer_needle)" 2>&1; echo "rc=$?")"
+  rc="${all##*rc=}"; c="${all%rc=*}"
+  case "$rc" in
+    0) composer_txt="$(printf '%s' "$c" | tr '\n' ' ' | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())')" ;;
+    1) fail "${1:-composer}" "accessibility tree has no composer text field matching $(composer_needle)" ;;
+    124) fail "${1:-composer}" "accessibility tree unavailable (rc 124): the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s" ;;
+    *) fail "${1:-composer}" "accessibility tree unavailable (rc $rc): $(printf '%s\n' "$c" | grep -v '^$' | tail -n1)" ;;
+  esac
+}
+# purpose: The one needle that says "the chat list is on screen": the name of the room search field in the accessibility
+#   tree, l10n chatListSearchRoomsHint «Поиск комнат…» / "Search rooms…" (chat_list.dart:1477-1509, the same text as
+#   search_needle). Lower case match on the tree text, an ERE.
+list_needle() { printf '%s' '(поиск комнат|search rooms)'; }
 # purpose: The first-sync state of the chat list: the header «Чаты (N)» / "Chats (N)" is on screen and
-#   no list is (no search field), i.e. signed in and syncing, not a failure. input: $1 OCR text
-#   (lower case, as ocr prints it). output: none; rc 0 if syncing, 1 if not. The "(N)" is required,
+#   no list is (no search field), i.e. signed in and syncing, not a failure. input: $1 the tree text
+#   (lower case, as sem_text prints it). output: none; rc 0 if syncing, 1 if not. The "(N)" is required,
 #   a bare "чаты" is not enough.
 chats_syncing() {
   printf '%s' "$1" | grep -Eq '(чаты|chats) ?[(\[{]? ?[0-9]+' || return 1
   printf '%s' "$1" | grep -Eq "$(list_needle)|вход в barechat|имя пользователя" && return 1
   return 0
-}
-# purpose: Position of a word in a frame. input: $1 png, $2 word. output: "x y" of its centre, rc 1 if absent.
-# Several OCR modes and scales are tried in turn (a single one misses a word now and then);
-# for a word with a dash the part after the dash is tried too (the prefix is the unreliable part).
-word_at() {
-  local t="$out/.w" h r y0 mode scale needle tail
-  # from 18%: below the search field (y~161 of 1051) and above the chips row (y~217); the first
-  # chat-list row title (y~268, text 260-276) was cut by 25% (=262), at 35% it was cut even earlier
-  h="$(identify -format '%h' "$1")"; y0=$((h * ${WORD_AT_TOP:-18} / 100))
-  for mode in "12 200" "11 200" "12 300" "6 300" "11 100"; do
-    set -- "$1" "$2" $mode
-    magick "$1" -crop "x$((h - y0))+0+$y0" +repage -colorspace Gray -resize "$4%" "$t.png" &&
-      tesseract "$t.png" "$t" -l rus+eng --psm "$3" tsv >/dev/null 2>&1
-    for needle in "$2" "${2#*-}"; do
-      if [ "${WORD_AT_PICK:-first}" = last ]; then
-        # the LOWEST match: under a narrowed room list the digits also stand in the search field
-        # and in the '1 комната соответствует' line above the row
-        r="$(awk -F'\t' -v n="$(printf '%s' "$needle" | tr 'A-Z' 'a-z')" -v s="$(( $4 / 100 ))" '
-          $1 == 5 && index(tolower($12), n) { x = int(($7 + $9 / 2) / s); y = int(($8 + $10 / 2) / s) }
-          END { if (x != "") print x, y }' "$t.tsv")"
-      else
-        r="$(_tsv_hit "$t.tsv" "$needle" "$(( $4 / 100 ))" 0)"
-      fi
-      [ -n "$r" ] && { rm -f "$t.tsv" "$t.png"; printf '%s %s\n' "${r% *}" "$(( ${r#* } + y0 ))"; return 0; }
-    done
-  done
-  rm -f "$t.tsv" "$t.png"; return 1
-}
-# purpose: Which screen a frame shows. input: $1 OCR text. output: login|list|chat|other.
-screen_of() {
-  case "$1" in
-    *"вход в barechat"*|*"имя пользователя"*) echo login ;;
-    *"$(list_needle)"*) echo list ;;
-    *) echo other ;;
-  esac
 }
 # purpose: Re-shoot every 3 s until the frame's text matches. input: name, step, extended regex, [seconds].
 # output: none; rc 1 at the limit. sideEffects: sets last_frame, text.
@@ -290,50 +188,167 @@ has_all() {
     rest="${rest#* && }"
   done
 }
-wait_text() {
-  local t=$SECONDS lim=$(( ${4:-$sync_wait} * wait_pct / 100 ))
+# purpose: Is every pattern of a ' && ' list in the app's accessibility tree (AT-SPI semantics)? The only way the
+#   scenario reads what the app shows: no frame, no OCR.
+# input: $1 the list (extended regexes, as wait_text takes it); env SEM_APP_NAME (optional regex): read every
+#   accessibility application whose name matches instead of the app itself (wl_semantics.py --app-name; the app's
+#   pid then only picks the session bus). output: none; rc 0 yes, 1 no (every needle was looked for in a tree that was read), 2 the
+#   tree could not be read (no a11y bus, no app, timeout): the reason is in the global sem_why. sem_why is empty on rc 0 and 1.
+sem_has() {
+  local pid args=() rest="$1" one all rc why
+  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
   while :; do
-    shot "$1" "$2"; text="$(ocr "$last_frame")"
-    # the erased stub is light italic on the own blue bubble: plain OCR is blind to it (green runs
-    # burned the whole window waiting), so a stub wait also reads the own-bubble line
-    case "$3" in *удалено*|*deleted*) text="$text $(g_ocr_own_text "$last_frame")" ;; esac
-    # a received bubble is not read by the whole-frame OCR on the wide lite frame: read the bubble boxes too
-    [ "${5:-}" = bubbles ] && text="$text $(bubble_text "$last_frame")"
-    has_all "$text" "$3" && return 0
-    [ $((SECONDS - t)) -ge "$lim" ] && return 1
+    one="${rest%% && *}"; args+=("$one")
+    [ "$one" = "$rest" ] && break
+    rest="${rest#* && }"
+  done
+  # bounded: a slow or stuck tree read must not eat the step's wait budget
+  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} has --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${SEM_ROLE:+--role "$SEM_ROLE"} "${args[@]}" 2>&1; echo "rc=$?")"
+  rc="${all##*rc=}"; sem_why=""
+  case "$rc" in
+    0) return 0 ;;
+    1) return 1 ;;
+  esac
+  why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
+  [ "$rc" = 124 ] && why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
+  sem_why="accessibility tree unavailable (rc $rc): ${why:-no output}"
+  return 2
+}
+# purpose: The names and descriptions of the app's accessibility nodes, one per line, LOWER CASE (the callers grep
+#   it case-sensitively for lower-case needles, as they did on the old OCR text). output: text.
+sem_text() {
+  local pid; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} text ${pid:+--pid "$pid"} 2>/dev/null |
+    python3 -c 'import sys; sys.stdout.write(sys.stdin.read().lower())'
+}
+# purpose: Run the first action (Tap, else Focus) of the app's accessibility node whose name matches. input:
+#   $1 regex (case-insensitive, on the node's name/description), $2 optional AT-SPI role name ("text",
+#   "push button"). output: none; rc 0 the app took the action, 1 no such node / no action / refused, 2 no
+#   a11y bus or no app (the caller then clicks at frame coordinates). Measured on the login screen: Tap and
+#   Focus both focus a text field, Tap presses a button; screen rectangles of Flutter nodes are unusable,
+#   so nothing here clicks at a node's position.
+sem_act() {
+  local pid; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${2:+--role "$2"} "$1" >/dev/null 2>&1
+}
+# purpose: The only way the scenario acts on an element of the app: a semantics action, never a click at frame
+#   coordinates. On a miss ONE line with the reason goes to the log, `<verb>: semantics missed (rc N): <why>`
+#   (the last output line of wl_semantics.py, or "no output"), the same text is in the global sem_why, and the
+#   caller fails its step with it. input: $1 verb (for the log), $2 regex (name/description, case-insensitive),
+#   $3 optional AT-SPI role name (only where the role is proven right). output: none; rc 0 acted, else the rc
+#   of wl_semantics.py (1 no actionable match, 2 no bus/app), sets sem_why. env SEM_ACTION (optional): run the action
+#   of that name (LongPress, ...) and nothing else (wl_semantics.py act --action), a node without it is a miss.
+media_sem_act() {
+  local pid all rc why; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} "$2" 2>&1; echo "rc=$?")"
+  rc="${all##*rc=}"
+  if [ "$rc" = 0 ]; then say "$1: semantics"; sem_why=""; return 0; fi
+  why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
+  sem_why="$1: semantics missed (rc $rc): ${why:-no output}"
+  say "$sem_why"
+  return "$rc"
+}
+# purpose: Text content of the first accessibility text field whose name matches. input: $1 regex, $2 optional
+#   role. output: the text; rc 0 found, 1 none, 2 unavailable (output empty then).
+sem_field() {
+  local pid; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} field --regex ${pid:+--pid "$pid"} ${2:+--role "$2"} "$1" 2>/dev/null
+}
+# purpose: The semantics name of the chat composer: the label chat_input.dart gives it (l10n chatInputMessageHint
+#   "Message..." / «Сообщение...», or chatInputAddCaptionHint "Add a caption..." / «Добавьте подпись...» while
+#   an image is staged), at the start of the name. Lower case is not needed: the match ignores case. An ERE.
+composer_needle() { printf '%s' '^(сообщение|message|добавьте подпись|add a caption)'; }
+# purpose: The semantics name of the composer's attach button: l10n chatInputAttachFileTooltip, "Attach a file" /
+#   «Прикрепить файл» (chat_input.dart ~899-909: Semantics(button: true, label = tooltip = the l10n text,
+#   excludeSemantics)). An ERE, no `$` (the match runs on "name\ndescription"). media_ui asks for it WITHOUT a
+#   role: the accept button, also asked with 'push button', missed in the same 05.12 run, so that role name is
+#   not trustworthy for a Flutter node (the miss line of media_ui_sem_act shows the real one).
+attach_needle() { printf '%s' '^(прикрепить файл|attach a file)'; }
+# purpose: The semantics name of the attach sheet's Files entry: l10n files, "Files" / «Файлы» (media_sheet.dart
+#   ~103-108: Semantics(identifier) > ListTile(title)). An ERE ending in \b, not `$`: the match runs on
+#   "name\ndescription", and `$` fails as soon as the node has a description.
+files_needle() { printf '%s' '^(файлы|files)\b'; }
+# purpose: The semantics name of the Accept button of an invite row (chat_list_item.dart:715-729,
+#   FilledButton.tonal(child: Text(l10n.accept)); a Material button is its own semantics node, its name is the
+#   text) and of the invite dialog (chat_list.dart:857-860, FilledButton(child: Text(accept))): l10n accept,
+#   "Accept" / «Принять». An ERE ending in \b, not `$` (the match runs on "name\ndescription"). No role is
+#   asked: 'push button' was asked here and the step logged `accept: frame` in the 05.12 run.
+accept_needle() { printf '%s' '^(принять|accept)\b'; }
+# purpose: The semantics name of the chat list's room search field. chat_list.dart:1477-1509: MergeSemantics >
+#   Semantics(label: chatListSearchChatsSemantics "Search chats" / «Поиск чатов») > TextField(labelText:
+#   chatListSearchRoomsHint "Search rooms…" / «Поиск комнат…»): the merged node's name is the semantic label
+#   FIRST, then the visible label, so a needle anchored at "search rooms" never matched. Not anchored, no role.
+search_needle() { printf '%s' '(поиск комнат|search rooms)'; }
+# purpose: Which accessibility applications are the portal file chooser: every one but the app itself (the
+#   nested session's registry holds only the app and what it started). Override: WL_CHOOSER_APP (a Python regex
+#   on the application name, case-insensitive search).
+chooser_app_re() { printf '%s' "${WL_CHOOSER_APP:-^(?!barechat$)}"; }
+# purpose: The chooser's buttons (GTK file chooser: Cancel / Open, mnemonics stripped from the accessible name;
+#   the Russian GTK strings «Отмена» / «Открыть», «Выбрать» for a folder chooser). ERE, no `$`.
+chooser_cancel_needle() { printf '%s' '^(отмена|cancel)\b'; }
+chooser_open_needle() { printf '%s' '^(открыть|open|выбрать|select)\b'; }
+# purpose: Focus the chat composer through the accessibility tree only (role text, composer_needle).
+#   output: none; rc 0 done, else media_sem_act's rc with the reason line logged and in sem_why.
+composer_focus() { media_sem_act composer "$(composer_needle)" text; }
+# purpose: Save the FULL accessibility tree as text (wl_semantics.py tree: every node, showing or not, unpruned, with
+#   role, states, bounds, name, description) next to the step's screenshot, so a miss is decidable without the image.
+#   Only logins are masked (mask_logins, as in every other log line). input: $1 the file. output: the file always
+#   exists after the call (the reader's own words when the tree could not be read); rc 0.
+sem_tree_save() {
+  local pid raw; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  raw="$(timeout "${WL_SEMANTICS_TREE_TIMEOUT:-20}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} tree ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} 2>&1; echo "rc=$?")"
+  { printf '# depth\trole\tstates\tx,y,w,h\tname\tdescription\n'; mask_logins "${raw%rc=*}"; printf '# reader rc=%s\n' "${raw##*rc=}"; } >"$1" 2>/dev/null
+  say "wait_text: full accessibility tree saved to $1"
+  return 0
+}
+# purpose: Wait until every pattern of a ' && ' list is in the app's accessibility tree. The tree is the ONLY source
+#   of what the app shows (it does not change with the theme or the layout); a frame is still taken at every poll, as
+#   the step's evidence picture, and read by nothing here.
+# input: $1 frame name, $2 step, $3 patterns, $4 optional wait seconds, $5 ignored (was "bubbles": bubble OCR is gone).
+# output: global text = the tree's names/descriptions of the last poll (callers grep it); rc 0 found, 1 not within
+#   the wait with the tree readable; when the tree could not be read at the last poll the STEP FAILS here with
+#   "accessibility tree unavailable ...": there is no frame fallback.
+wait_text() {
+  local t=$SECONDS lim=$(( ${4:-$sync_wait} * wait_pct / 100 )) rc
+  while :; do
+    shot "$1" "$2"
+    sem_has "$3"; rc=$?
+    text=""; [ "$rc" = 2 ] || text="$(sem_text)"
+    [ "$rc" = 0 ] && { say "wait_text $2: semantics"; return 0; }
+    [ $((SECONDS - t)) -ge "$lim" ] && break
     sleep 3
   done
-}
-# purpose: Left click at frame coordinates through the nested sway's own IPC (wtype has no pointer).
-# input: x y. output: none; rc 1 if the IPC refused. sideEffects: cursor move, press, release.
-click_at() {
-  local sock; sock="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)"
-  [ -n "$sock" ] || return 1
-  local ox oy   # frames are cropped to the client area; pointer coordinates are of the whole output
-  read -r ox oy <<<"$(wl_frame_origin)"
-  swaymsg -s "$sock" seat seat0 cursor set "$(( $1 + ox ))" "$(( $2 + oy ))" >/dev/null || return 1
-  sleep 0.6   # the app must see the pointer enter before the button goes down
-  swaymsg -s "$sock" seat seat0 cursor press button1 >/dev/null || return 1
-  sleep 0.15
-  swaymsg -s "$sock" seat seat0 cursor release button1 >/dev/null
+  # the full text of the last poll goes to a file BEFORE the tree is re-read (the re-read can come back stale/defunct)
+  local names_f="$out/$1-names.txt"
+  [ "$rc" = 2 ] || mask_logins "$text" >"$names_f" 2>/dev/null
+  sem_tree_save "$out/$1-atspi.txt"
+  if [ "$rc" != 2 ] && awk -F'\t' '$3 ~ /(^|,)defunct(,|$)/ {f=1} END {exit !f}' "$out/$1-atspi.txt" 2>/dev/null; then
+    say "wait_text $2: re-read tree has defunct nodes; last poll names are in $names_f"
+  fi
+  [ "$rc" = 2 ] && fail "$2" "$sem_why"
+  # the tree was read but the needles were not in it: log what WAS there, so the miss names its reason
+  say "$(mask_logins "wait_text $2: semantics missed '$3' within ${lim}s; tree had $(printf '%s\n' "$text" | grep -c .) names: $(printf '%s' "$text" | tr '\n' '|' | cut -c1-300); full names in $names_f")"
+  return 1
 }
 # the open chat: the composer's hint or the header's member count («2 участника»); the chat list has
 # neither word. The hint is faint and OCR often misses it (04.12 b_to_a went red on a frame that showed
 # B's message in the open chat), the header count is dark text every OCR pass reads.
 chat_re='сообщение|участник'
-frame_size() { identify -format '%w %h' "$1"; }
 
 # purpose: Start the app in the profile with an unlocked, empty-password keyring on its own session
 #   bus (the saved session lives in the keyring), and record every pid of it.
 # input: $1 profile dir, $2 log file. output: none; appends pids to the global list.
 # sideEffects: dbus-run-session, keyring daemon, app; app.pid = the app itself.
+#   The app is started with the AT-SPI bridge on (GTK_MODULES, NO_AT_BRIDGE unset): the Flutter Linux
+#   embedder then exposes its semantics tree, which wait_text reads (wl_semantics.py). The a11y bus and
+#   registry are D-Bus-activated inside this session bus and die with it; nothing extra to stop.
 app_start() {
   local home="$1" lg="$2" drs i d
   mkdir -p "$home"; chmod 700 "$home"
   rm -f "$STAND_WL_RUN/app.pid" "$home/.keyring.pid"
   XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 HOME="$home" \
-    XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland NO_AT_BRIDGE=1 BARECHAT_INPUT_TRACE=1 \
-    setsid env -u DISPLAY dbus-run-session -- bash -c '
+    XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland GTK_MODULES=gail:atk-bridge BARECHAT_INPUT_TRACE=1 \
+    setsid env -u DISPLAY -u NO_AT_BRIDGE dbus-run-session -- bash -c '
       printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
       for d in /proc/[0-9]*; do
         [ "$(cat "$d/comm" 2>/dev/null)" = gnome-keyring-d ] &&
@@ -516,13 +531,12 @@ enc="$(peer enc "$tokB" "$rid")"
 say "room encryption: $enc"
 # A's account keeps the rooms of every earlier run, so this run's row is not reliably in the first
 # viewport: the room search field is narrowed to the run's own room name first (the field sits in
-# the app bar, above the rows word_at reads by default). The app may still hold an earlier
+# the app bar). The app may still hold an earlier
 # run's invites until its next sync; the filter hides them.
 shot 03-search-a invite_a
-xy="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || fail invite_a "room search field found in the frame"
-# shellcheck disable=SC2086
-set -- $xy
-click_at "$1" "$2"; sleep 1
+# the field is found by its semantics name only (search_needle); a miss fails the step with the reason
+media_sem_act "search field" "$(search_needle)" || fail invite_a "room search field: $sem_why"
+sleep 1
 wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
 # Only this run's own room name proves the invite: the generic banner also matches an invite
 # left over from an earlier run.
@@ -535,46 +549,138 @@ wait_text 03-invite-a invite_a "$room_re" || {
 step invite_a "invite row of $room; room state: $enc; leftover invites of A: $dec"
 
 # ---- 4 A accepts the invite and opens the room ----
-# The Accept button sits under the room's name in the row; its own small text is not
-# reliably read, so the click is anchored on the name found in the frame. The proof that
-# it worked is on the server: A is among the room's joined members.
-xy="$(WORD_AT_TOP=20 word_at "$last_frame" "принять")" || fail join_a "Accept button found in the frame"
-# shellcheck disable=SC2086
-set -- $xy
-click_at "$1" "$2" || fail join_a "click through the nested sway IPC"
+# The Accept button sits under the room's name in the row and is pressed through the accessibility tree.
+# The proof that it worked is on the server: A is among the room's joined members.
+media_sem_act accept "$(accept_needle)" || fail join_a "Accept button of the invite row: $sem_why"
 jr="$(peer joined "$tokB" "$rid" "$mxid_a" 30)" || fail join_a "A among the joined members of the room: $jr"
 # Opening the room is the oracle that the join reached the app: a chat screen has the composer.
 # Observed on this build in most runs: the list keeps the invite row after the app's own Accept
 # (the server has A joined and sends the join in sync); tapping the stale row opens the invite
 # dialog, not the chat. Then Accept is pressed in that dialog and the room is tapped again.
 # How many dialog Accepts were needed goes into the evidence, so the defect stays in the table.
+# What is on screen is read from the accessibility tree only (sem_has): "chat opened" = chat_re (the composer's
+# name or the header's member count, in the tree), "invite dialog up" = its "Room ID: !..." line (chat_list.dart:822,
+# a hardcoded English Text, so its semantics label is that text). A tree that cannot be read fails the step.
 dlg=0; opened=0
 for i in 1 2 3 4; do
   shot 04-list-a join_a
   # the chat may have opened after an earlier tap, later than the wait: do not look for a list row then
-  if ocr "$last_frame" | grep -Eq -- "$chat_re"; then opened=1; break; fi
-  xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || { sleep 5; continue; }
-  # shellcheck disable=SC2086
-  set -- $xy; click_at "$1" "$2"; sleep 3
-  shot 05-chat-a open_a; text="$(ocr "$last_frame")"
-  if printf '%s' "$text" | grep -Eq -- "$chat_re"; then opened=1; break; fi
-  if printf '%s' "$text" | grep -q "room id"; then
-    # the dialog is centred; its white-on-blue Accept is not read by OCR, so it is placed by fraction
-    read -r w h <<<"$(frame_size "$last_frame")"
-    click_at "$(( w * 65 / 100 ))" "$(( h * 58 / 100 ))"; dlg=$((dlg + 1)); sleep 6
+  sem_has "$chat_re"; src=$?
+  [ "$src" = 2 ] && fail join_a "$sem_why"
+  if [ "$src" = 0 ]; then opened=1; break; fi
+  # the row's name is the room's name (chat_list_item.dart:211-215, Semantics(button, label: displayName, onTap)).
+  # A miss is retried (the row may not be listed yet); the reason of the last miss is in the failure of open_a.
+  media_sem_act "room row" "$room" || { sleep 5; continue; }
+  sleep 3
+  shot 05-chat-a open_a
+  sem_has "$chat_re"; src=$?
+  [ "$src" = 2 ] && fail open_a "$sem_why"
+  if [ "$src" = 0 ]; then opened=1; break; fi
+  sem_has 'room id: '; src=$?
+  [ "$src" = 2 ] && fail open_a "$sem_why"
+  if [ "$src" = 0 ]; then
+    # the dialog's Accept is pressed through the accessibility tree only (accept_needle)
+    media_sem_act "dialog accept" "$(accept_needle)" || fail join_a "Accept of the invite dialog: $sem_why"
+    dlg=$((dlg + 1)); sleep 6
   fi
 done
-[ "$opened" = 1 ] || fail open_a "chat screen (composer) shown after tapping the room (invite dialogs accepted: $dlg)"
+[ "$opened" = 1 ] || fail open_a "chat screen (composer) shown after tapping the room (invite dialogs accepted: $dlg)${sem_why:+; last semantics miss: $sem_why}"
 step join_a "A joined on the server ($jr); room opened into a chat; invite-dialog Accepts needed: $dlg"
-# the frame must say what the server says about encryption: this room is plain
-sleep 1; shot 06-chat-room-state room_state; text="$(ocr "$last_frame") $(plain_banner_text "$last_frame")"
+# the app must say what the server says about encryption: this room is plain
+# The tree is asked, not the frame: the notice «Эта комната не защищена сквозным шифрованием» / "This room is not
+# end-to-end encrypted" is a Text node of the chat (chat_view.dart:7193 and :7222, l10n chatViewUnencryptedBannerText,
+# intl_ru.arb:1155, intl_en.arb:1736), shown while the room is confirmed unencrypted. A plain room must show it
+# (waited for: it follows the join), an encrypted one must not. A tree that cannot be read fails the step with the
+# reason (wait_text / sem_has), a miss fails it with the needle.
+banner_re='не защищена сквозным шифрованием|is not end-to-end encrypted'
+sleep 1
 case "$enc" in
-  plain) printf '%s' "$text" | grep -q "не защищена сквозным шифрованием" || fail room_state "frame says the room is not end-to-end encrypted (server: plain)" ;;
+  plain) wait_text 06-chat-room-state room_state "$banner_re" 20 || fail room_state "the accessibility tree has no «room is not end-to-end encrypted» notice (/$banner_re/) although the server says the room is plain" ;;
   encrypted*) [ "${WL_GATES:-0}" = 1 ] || fail room_state "room expected plain, server says: $enc"
-    printf '%s' "$text" | grep -q "не защищена сквозным шифрованием" && fail room_state "server says $enc but the frame says the room is not encrypted" ;;
+    shot 06-chat-room-state room_state
+    sem_has "$banner_re"; src=$?
+    [ "$src" = 2 ] && fail room_state "$sem_why"
+    [ "$src" = 0 ] && fail room_state "server says $enc but the accessibility tree has the notice that the room is not encrypted" ;;
   *) fail room_state "room expected plain, server says: $enc" ;;
 esac
-step room_state "server ($enc) and the chat frame agree on the room's encryption"
+step room_state "server ($enc) and the app's accessibility tree agree on the room's encryption"
+# ---- media (on unless WL_MEDIA=0): B sends each kind through the peer console, A's chat shows it ----
+# Needle = file name (caption for kinds whose bubble shows no name). The send direction is the next block;
+# not covered here: the receiver-side sha256 in A's app.
+# purpose: B sends each media kind through the peer console, A's open chat shows it (steps media_recv_<kind>).
+# input: none (globals media_on, ub, rid, out, run, log, here). A no-op when media_on != 1.
+media_recv_steps() {
+  if [ "$media_on" = 1 ]; then
+    for mk in file archive nonlatin image image_exif images_multi video voice video_note sticker; do
+      mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" send "$mk" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
+        || fail "media_recv_$mk" "side B sent the $mk through the peer console: ${mres#FAIL }"
+      wait_text "15-media-$mk" "media_recv_$mk" "${mres#OK }" 60 bubbles || fail "media_recv_$mk" "A's chat shows the $mk (${mres#OK })"
+      step "media_recv_$mk" "B sent the $mk; A's chat shows ${mres#OK }"
+    done
+  fi
+}
+
+# ---- media, send direction (on unless WL_MEDIA=0): A's app attaches a fixture through the portal file chooser ----
+# purpose: UI driver for wl_media.py app-send (run as `bash -c 'media_ui "$@"'`, functions exported below).
+#   verbs: attach (composer attach button) | files (sheet entry "Файлы"/"Files", files_needle) | browse
+#   ("Browse files…", recent_files_picker.dart:110-113 TextButton.icon label, of the recent files sheet the
+#   Files entry opens; it opens the chooser): all three by semantics only, a miss logs the reason line and
+#   returns its rc | dialog (rc 0 when the chooser, the xdg-desktop-portal GTK file chooser, is in the
+#   accessibility tree with both its Cancel and its Open button; read with wl_semantics.py --app-name
+#   chooser_app_re: the chooser is another PROCESS, but it is D-Bus-activated on the app's own session bus
+#   (app_start runs the app under dbus-run-session, the portal is started on that bus on demand) and so
+#   registers on the same AT-SPI registry as an application of its own; wl_semantics.py attaches by the
+#   app's pid only without --app-name. No frame, no OCR. Unproven live: the chooser's accessible application
+#   name and button names; a miss makes wl_media.py say "file dialog never appeared" and the reason line is
+#   in the log) | submit PATH (Ctrl+L, the full
+#   path, Return; the file is then staged above the composer) | send (focus the composer, Return).
+media_ui() {
+  local rc
+  case "$1" in
+    attach) media_sem_act attach "$(attach_needle)" || return 1
+      sleep 1.5 ;;
+    files) media_sem_act "files entry" "$(files_needle)" || return 1 ;;
+    browse) media_sem_act browse '^browse files' || return 1
+      sleep 1.5 ;;
+    send) composer_focus || return 1
+      sleep 0.5; wl_input key Return; sleep 2 ;;
+    dialog) SEM_APP_NAME="$(chooser_app_re)" sem_has "$(chooser_cancel_needle) && $(chooser_open_needle)"
+      rc=$?
+      # the buttons' names depend on the portal version/locale (Open, Select, Choose): the chooser's own showing
+      # window (role "file chooser", every GTK file chooser has one) is the language-free second proof
+      [ "$rc" = 1 ] && { SEM_APP_NAME="$(chooser_app_re)" SEM_ROLE="file chooser" sem_has '^'; rc=$?; }
+      if [ "$rc" = 2 ]; then say "dialog: $sem_why"; printf '%s\n' "$sem_why"
+      elif [ "$rc" = 1 ]; then printf '%s\n' "the tree was read: no Cancel/Open buttons and no showing file chooser window in an application matching /$(chooser_app_re)/"; fi
+      return "$rc" ;;
+    dialog-diag) # once, after the wait gave up: the whole registry (every application) as a tree file in the evidence dir
+      SEM_APP_NAME='.' sem_tree_save "$out/16-dialog-atspi.txt"
+      printf 'tree dump: %s (%s lines)\n' "$out/16-dialog-atspi.txt" "$(grep -c . "$out/16-dialog-atspi.txt" 2>/dev/null)" ;;
+    submit) wl_input key ctrl+l; sleep 1; printf '%s' "$2" | wl_input type; sleep 1; wl_input key Return; sleep 3 ;;
+    *) return 2 ;;
+  esac
+}
+# purpose: A's app attaches each fixture through the portal file chooser; wl_media.py app-send checks B fetched it (steps media_send_<kind>).
+# input: none (globals media_on, ua, ub, rid, out, run, log, here). A no-op when media_on != 1.
+media_send_steps() {
+  export out STAND_WL_RUN STAND_IO here log WL_SEMANTICS_CMD WL_SEMANTICS_TIMEOUT
+  export -f wl_on wl_input media_ui say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle
+  if [ "$media_on" = 1 ]; then
+    export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
+    for mk in file nonlatin image video; do
+      mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" app-send "$mk" "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
+        || fail "media_send_$mk" "A sent the $mk through the file dialog: ${mres#FAIL }"
+      sleep 2; shot "16-media-send-$mk" "media_send_$mk"
+      # only the file kinds show the name in the bubble; an image/video bubble is a preview, its proof is the sha256
+      case "$mk" in
+        file) wait_text "16-media-send-$mk" "media_send_$mk" "wl-doc-$run" 30 || fail "media_send_$mk" "A's chat shows the file name wl-doc-$run" ;;
+        nonlatin) wait_text "16-media-send-$mk" "media_send_$mk" "отч[её]т" 30 || fail "media_send_$mk" "A's chat shows the file name отчёт-тест" ;;
+      esac
+      step "media_send_$mk" "A sent the $mk through the file dialog; B fetched it: ${mres#OK }"
+    done
+  fi
+}
+
+
 if [ "${WL_GATES:-0}" = 1 ]; then
   # shellcheck source=wl_gates.sh
   . "$here/wl_gates.sh"
@@ -585,13 +691,12 @@ fi
 # output: none. sideEffects: click, typing, Return; fails the step if the text never showed.
 send_a() {
   local ok=0 w h i
-  read -r w h <<<"$(frame_size "$last_frame")"
-  click_at "$(( w / 2 ))" "$(( h - 35 ))" || fail "$2" "click on the composer"
+  composer_focus || fail "$2" "focus the composer: $sem_why"
   sleep 0.5
   for i in 1 2 3; do
     wl_input key ctrl+a
     printf '%s' "$1" | wl_input type; sleep 1
-    shot "typed-$2" "$2"; text="$(composer_read "$last_frame")"
+    shot "typed-$2" "$2"; composer_read "$2"; text="$composer_txt"
     composer_has "$text" "$1" && { ok=1; break; }
   done
   [ "$ok" = 1 ] || fail "$2" "typed text visible in the composer before Return"
@@ -625,7 +730,7 @@ wl_input key Up; sleep 1
 ok=0
 for i in 1 2 3; do
   printf '%s' " v1" | wl_input type; sleep 1
-  shot 08c-edit-typed edit; text="$(composer_read "$last_frame")"
+  shot 08c-edit-typed edit; composer_read edit; text="$composer_txt"
   case "$text" in *"$me v1"*) ok=1; break ;; esac
 done
 [ "$ok" = 1 ] || fail edit "the edit box holds the old text with ' v1' appended before Return"
@@ -651,27 +756,22 @@ printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользовате
 # from the restored cache), so the delay goes into the step note and is never hidden.
 # A's fixed account keeps old rooms with unread messages, and the list puts unread rooms above this
 # (already read) room by design, so the room is looked up through the list's search field.
-xy="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || fail restart_a "room search field found in the frame after restart"
-# shellcheck disable=SC2086
-set -- $xy
 rt=$SECONDS; rlim=$(( sync_wait * wait_pct / 100 ))
-click_at "$1" "$2"; sleep 1
+media_sem_act "search field" "$(search_needle)" || fail restart_a "room search field after restart: $sem_why"
+sleep 1
 wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
 shot 09-restart-a restart_a
-until xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")"; do
-  [ $((SECONDS - rt)) -ge "$rlim" ] && fail restart_a "room $room in the list after restart, not shown within $((SECONDS - rt))s"
-  sleep 3; shot 09-restart-a restart_a
-done
+# the room is waited for through wait_text (the accessibility tree first, the frame only to READ whether it is listed)
+wait_text 09-restart-a restart_a "$room_re" || fail restart_a "room $room in the list after restart, not shown within $((SECONDS - rt))s"
 rdelay=$((SECONDS - rt))
 if [ "$rdelay" -gt 0 ]; then rnote="room shown after ${rdelay}s, found through search"; else rnote="room shown on the first frame, found through search"; fi
 step restart_a "list with $room shown after restart, no sign-in form; $rnote"
 # the row is tapped until the chat screen is up (a list row shows the last message too, so the
 # text alone would prove nothing); the first tap after a restart is sometimes not taken
 for i in 1 2 3; do
-  # shellcheck disable=SC2086
-  set -- $xy; click_at "$1" "$2"
+  media_sem_act "room row" "$room" || { sleep 3; continue; }
   wait_text 10-restart-chat restart_chat "$ma && $mb" 12 bubbles && break
-  shot 09b-restart-list restart_chat; xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || true
+  shot 09b-restart-list restart_chat
 done
 printf '%s' "$text" | grep -q "$ma" || fail restart_chat "A's own message shown in the chat after restart"
 printf '%s' "$text" | grep -q "$mb" || fail restart_chat "B's message shown in the chat after restart"
@@ -683,9 +783,12 @@ hs_stopped=1
 hs_up && fail net_down "server no longer answers after stop.sh"
 t=$SECONDS
 while :; do
-  shot 11-net-down net_down; text="$(ocr "$last_frame")"
+  # the tree is asked (the offline banner / snackbar is a Text node); the frame is evidence only. No tree = the step fails.
+  shot 11-net-down net_down; sem_has "$offline_re"; src=$?
+  [ "$src" = 2 ] && fail net_down "$sem_why"
+  text="$(sem_text)"
   say "offline poll: ${text:0:300}"
-  printf '%s' "$text" | grep -Eq -- "$offline_re" && break
+  [ "$src" = 0 ] && break
   [ $((SECONDS - t)) -ge "$net_wait" ] && fail net_down "app shows a no-network state (regex: $offline_re)"
   sleep 4
 done
@@ -698,11 +801,18 @@ t=$SECONDS
 until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail net_up "server answers after start.sh: start.sh rc=$src, $(hs_state)"; sleep 1; done
 t=$SECONDS
 while :; do
-  shot 12-net-up net_up; text="$(ocr "$last_frame")"
+  shot 12-net-up net_up
   # A stays in the chat here, where there is no "synchronized" label (that is the list footer):
   # the no-network marker net_down saw must be gone from a frame that is still the chat (composer)
   # or the list (synchronized); send_after/recv_after then prove sync through the server.
-  if ! printf '%s' "$text" | grep -Eq -- "$offline_re" && printf '%s' "$text" | grep -Eq "синхронизировано|сообщение"; then break; fi
+  # asked of the tree, no frame: the no-network text must be gone AND the sync / composer text must be there
+  sem_has "$offline_re"; off=$?
+  [ "$off" = 2 ] && fail net_up "$sem_why"
+  if [ "$off" = 1 ]; then
+    sem_has "синхронизировано|сообщение"; src=$?
+    [ "$src" = 2 ] && fail net_up "$sem_why"
+    [ "$src" = 0 ] && break
+  fi
   [ $((SECONDS - t)) -ge "$net_wait" ] && fail net_up "app back to the synchronized state after the server returned"
   sleep 4
 done
@@ -718,6 +828,10 @@ mn="after-outage-b-$run"
 peer send "$tokB" "$rid" "$mn" >>"$log" 2>&1 || fail recv_after "side B sent a message after the outage"
 wait_text 14-recv-after recv_after "$mn" 60 bubbles || fail recv_after "B's message after the outage shown in A's chat"
 step recv_after "A's chat shows B's message sent after the outage"
+
+# ---- media (on unless WL_MEDIA=0): receive direction, then send direction ----
+media_recv_steps
+media_send_steps
 
 # ---- finish: stop what this run started, then the shared leftover check ----
 left="$(teardown_pids "$pids")" || fail teardown "all processes of this run stopped (alive: $left)"

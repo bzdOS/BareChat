@@ -70,6 +70,9 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="wait-sync"/>
       <xs:enumeration value="expect-backend-call"/>
       <xs:enumeration value="expect-count"/>
+      <xs:enumeration value="tap-text"/>
+      <xs:enumeration value="arm-picker"/>
+      <xs:enumeration value="expect-media"/>
     </xs:restriction>
   </xs:simpleType>
 

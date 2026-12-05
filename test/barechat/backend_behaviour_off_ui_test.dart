@@ -84,6 +84,7 @@ void main() {
     'setRoomFavourite': () => backend.setRoomFavourite('!r:s', true),
     'setPowerLevel': () => backend.setPowerLevel('!r:s', '@a:s', 50),
     'verificationCancel': () => backend.verificationCancel(),
+    'sendTypedEvent': () => backend.sendTypedEvent('!r:s', 'm.sticker', '{"body":"s","url":"mxc://s/x"}'),
     'deactivateAccount': () => backend.deactivateAccount('pw'),
   };
 

@@ -19,6 +19,7 @@ import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/image_download.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart'
     show kMediaEditMsgTypes;
@@ -39,6 +40,8 @@ import 'package:go_router/go_router.dart';
 // throughout this file for RTL/LTR text rendering).
 import 'package:intl/intl.dart' as intl;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
+import 'package:barechat/barechat/features/video_note.dart' show isVideoNoteContent;
+import 'package:barechat/barechat/ui/widgets/video_note_bubble.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 
@@ -144,6 +147,10 @@ class BCMessageBubble extends StatelessWidget {
   final VoidCallback? onHoverSelect;
   final VoidCallback? onSelectableTap;
   final VoidCallback? onRetry;
+
+  /// Cancels this own attachment while it is still uploading or queued; the
+  /// X is drawn only when this is set (and the status is sending or queued).
+  final VoidCallback? onCancelUpload;
   final VoidCallback? onReport;
   final VoidCallback? onViewProfile;
   final String? searchHighlight;
@@ -162,6 +169,13 @@ class BCMessageBubble extends StatelessWidget {
   /// `jumpToEvent`) is re-armable and jumps every time it's called,
   /// regardless of whether it was already called with this same id before.
   final void Function(String eventId)? onJumpToEvent;
+
+  /// The widest the sticker picture may be (the user's sticker-size setting).
+  /// It bounds the picture only: the bubble also holds the "Sticker" chip, the
+  /// name, the time row and, for a foreign message, the avatar, and a cap on the
+  /// whole row left the picture 24-84 px wide inside a 100 px row and made the
+  /// bubble's own Columns overflow.
+  final double? stickerMaxExtent;
   final void Function()? onPin;
 
   /// REQ-CHAT-058: opens the thread view with this event as the thread
@@ -269,6 +283,7 @@ class BCMessageBubble extends StatelessWidget {
     this.onHoverSelect,
     this.onSelectableTap,
     this.onRetry,
+    this.onCancelUpload,
     this.onReport,
     this.onViewProfile,
     this.searchHighlight,
@@ -277,6 +292,7 @@ class BCMessageBubble extends StatelessWidget {
     this.lookupEvent,
     this.onReplyTap,
     this.onJumpToEvent,
+    this.stickerMaxExtent,
     this.onPin,
     this.onOpenThread,
     this.onStartSelection,
@@ -295,8 +311,39 @@ class BCMessageBubble extends StatelessWidget {
     this.customEmoji = const {},
   });
 
+  /// Opens an m.file attachment in the platform's default handler (FC #2009).
+  Future<void> _openFileAttachment() async {
+    final file = event.content?['file'];
+    if (file is Map) {
+      final path = await EncryptedMediaCache.resolve(
+        event.id,
+        file.cast<String, dynamic>(),
+      );
+      if (path != null) await launchUrl(Uri.file(path));
+      return;
+    }
+    final url = resolveMxc(event.content?['url']?.toString() ?? '');
+    if (await canLaunchUrl(Uri.parse(url))) await launchUrl(Uri.parse(url));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!outgoing) return _buildBubble(context);
+    // Design system 0.9: an outgoing bubble is filled with the soft accent,
+    // so everything inside that used to be drawn in `onPrimary` (white on the
+    // solid accent) is drawn in the design's ink instead.
+    final base = Theme.of(context);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: base.colorScheme.copyWith(
+          onPrimary: BCPalette.of(context).ink,
+        ),
+      ),
+      child: Builder(builder: _buildBubble),
+    );
+  }
+
+  Widget _buildBubble(BuildContext context) {
     final theme = Theme.of(context);
     final time = event.timestamp;
     // REQ-L10N-003/REQ-SMALL-003: the current locale, used below so
@@ -380,7 +427,7 @@ class BCMessageBubble extends StatelessWidget {
         : AppState().doubleOf(SettingKeys.bubbleRadius);
     final color = outgoing
         ? theme.colorScheme.onSurfaceVariant
-        : _senderColor(event.senderId);
+        : _senderColor(event.senderId, BCPalette.of(context));
     // REQ-CHAT-038 (issue #2116): a DM's own header already identifies who
     // you're talking to, so the "via <bridge>" tag on every single message
     // is just noise there — only shown outside direct chats.
@@ -391,14 +438,19 @@ class BCMessageBubble extends StatelessWidget {
     final sizeInfo = event.content?['info']?['size'];
     final fileSizeText = sizeInfo is num ? _formatSize(sizeInfo) : '';
     final fileIconColor =
-        _fileTypeColor(mimeType, event.body ?? '') ??
+        _fileTypeColor(mimeType, event.body ?? '', BCPalette.of(context)) ??
         (outgoing ? theme.colorScheme.onPrimary : theme.colorScheme.primary);
-    final isMediaFile = _fileTypeColor(mimeType, event.body ?? '') != null;
+    final isMediaFile = _fileTypeColor(mimeType, event.body ?? '', BCPalette.of(context)) != null;
     final imageCount = _imageCount(event);
     final imageContent = isImage && (imageUrl != null || imageFile != null)
-        ? _fileTooltip(
+        ? _stickerSemantics(
+            l10n,
+            _fileTooltip(
             event.messageType == 'm.sticker' ? _stickerName() : _imageAltText(),
             _ImageContent(
+              maxWidth: event.messageType == 'm.sticker'
+                  ? stickerMaxExtent
+                  : null,
               imageUrl: imageUrl,
               imageFile: imageFile,
               jobId: event.id,
@@ -442,9 +494,22 @@ class BCMessageBubble extends StatelessWidget {
                 },
               ),
             ),
+          ),
           )
         : null;
-    final videoContent = event.messageType == 'm.video'
+    final videoContent = event.messageType == 'm.video' &&
+            isVideoNoteContent(event.content)
+        ? VideoNoteBubble(
+            videoUrl: _videoFile() == null
+                ? resolveMxc(event.content?['url']?.toString() ?? '')
+                : null,
+            videoFile: _videoFile(),
+            jobId: event.id,
+            thumbnailUrl: _videoThumbnailUrl(),
+            thumbnailFile: _videoThumbnailFile(),
+            durationSeconds: _videoDurationSeconds(event),
+          )
+        : event.messageType == 'm.video'
         ? _VideoContent(
             thumbnailUrl: _videoThumbnailUrl(),
             thumbnailFile: _videoThumbnailFile(),
@@ -452,6 +517,7 @@ class BCMessageBubble extends StatelessWidget {
             aspectRatio: _videoAspectRatio(),
             durationSeconds: _videoDurationSeconds(event),
             onTap: () => _openVideoFullscreen(context),
+            name: _imageAltText(),
             autoLoad: autoLoadImage,
           )
         : null;
@@ -544,7 +610,7 @@ class BCMessageBubble extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _senderColor(event.senderId),
+                          color: _senderColor(event.senderId, BCPalette.of(context)),
                           width: 2,
                         ),
                       ),
@@ -573,7 +639,7 @@ class BCMessageBubble extends StatelessWidget {
                   // away/offline), bottom-right of the avatar so
                   // it doesn't collide with the top-right "new
                   // message" dot above.
-                  if (presenceColor(senderPresence) != null)
+                  if (presenceColor(senderPresence, BCPalette.of(context)) != null)
                     Positioned(
                       bottom: -1,
                       right: -1,
@@ -585,6 +651,7 @@ class BCMessageBubble extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: presenceColor(
                               senderPresence,
+                              BCPalette.of(context),
                             ),
                             shape: BoxShape.circle,
                             border: Border.all(
@@ -869,12 +936,12 @@ class BCMessageBubble extends StatelessWidget {
                           color: outgoing
                               ? (_isUnsupported
                                     ? theme.colorScheme.surfaceContainerHighest
-                                    : theme.colorScheme.primary)
+                                    : BCPalette.of(context).accSoft)
                               : highlighted
                               ? theme.colorScheme.primary.withValues(
                                   alpha: 0.18,
                                 )
-                              : theme.colorScheme.surfaceContainerHighest,
+                              : BCPalette.of(context).sur,
                           borderRadius: BorderRadius.circular(radius).copyWith(
                             bottomRight: outgoing
                                 ? const Radius.circular(2)
@@ -898,9 +965,17 @@ class BCMessageBubble extends StatelessWidget {
                                   ),
                                   width: 1,
                                 )
-                              : null,
+                              : outgoing
+                              ? null
+                              // Design system 0.9: incoming bubbles sit on
+                              // the surface with a 1px hairline border.
+                              : Border.all(
+                                  color: BCPalette.of(context).bd,
+                                  width: 1,
+                                ),
                           boxShadow: const [
                             BoxShadow(
+                              // Fixed on purpose: a neutral black drop shadow.
                               color: Color(0x0F000000),
                               blurRadius: 4,
                               offset: Offset(0, 1),
@@ -1006,30 +1081,20 @@ class BCMessageBubble extends StatelessWidget {
                                     message: l10n?.openFile ?? 'Open file',
                                     child: Semantics(
                                       button: true,
-                                      label: l10n?.openFile ?? 'Open file',
+                                      // The file NAME is part of the label: the
+                                      // SelectableText below only reports it as
+                                      // a semantics value, which AT-SPI does not
+                                      // expose as a name, so a screen reader
+                                      // could not tell which file arrived.
+                                      label:
+                                          '${l10n?.openFile ?? 'Open file'}: '
+                                          '${event.body ?? l10n?.chatViewTypeFile ?? 'File'}',
+                                      // Also on the labelled node itself: it is the
+                                      // one a screen reader focuses, the InkWell's
+                                      // own tap node is a separate sibling.
+                                      onTap: _openFileAttachment,
                                       child: InkWell(
-                                        onTap: () async {
-                                          // FC #2009: open file by default
-                                          final file = event.content?['file'];
-                                          if (file is Map) {
-                                            final path =
-                                                await EncryptedMediaCache.resolve(
-                                                  event.id,
-                                                  file.cast<String, dynamic>(),
-                                                );
-                                            if (path != null)
-                                              await launchUrl(Uri.file(path));
-                                            return;
-                                          }
-                                          final url = resolveMxc(
-                                            event.content?['url']?.toString() ??
-                                                '',
-                                          );
-                                          if (await canLaunchUrl(
-                                            Uri.parse(url),
-                                          ))
-                                            await launchUrl(Uri.parse(url));
-                                        },
+                                        onTap: _openFileAttachment,
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -1316,8 +1381,8 @@ class BCMessageBubble extends StatelessWidget {
                                           padding: const EdgeInsets.only(
                                             bottom: 4,
                                           ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
+                                          child: Wrap(
+                                            crossAxisAlignment: WrapCrossAlignment.center,
                                             children: [
                                               Tooltip(
                                                 message:
@@ -1442,6 +1507,26 @@ class BCMessageBubble extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       videoContent!,
+                                      // The file name, as the image bubble
+                                      // draws its alt line; not for notes.
+                                      if (!isVideoNoteContent(event.content) &&
+                                          _imageAltText() != null) ...[
+                                        const SizedBox(height: 2),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          child: Text(
+                                            _imageAltText()!,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                       if (fileMeta.isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
@@ -1565,6 +1650,9 @@ class BCMessageBubble extends StatelessWidget {
                                                             .onSurfaceVariant,
                                                 ),
                                                 imageSpan: _htmlImageSpan,
+                                                linkColor: BCPalette.of(
+                                                  context,
+                                                ).blue,
                                               ),
                                             ),
                                           )
@@ -1696,7 +1784,7 @@ class BCMessageBubble extends StatelessWidget {
                                               size: 8,
                                               color: outgoing
                                                   ? theme.colorScheme.onPrimary
-                                                  : Colors.redAccent,
+                                                  : BCPalette.of(context).red,
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
@@ -1840,6 +1928,8 @@ class BCMessageBubble extends StatelessWidget {
                                                     theme,
                                                     displayBody,
                                                   ),
+                                                  BCPalette.of(context),
+                                                  theme.brightness,
                                                 ),
                                               ),
                                             ),
@@ -2674,6 +2764,39 @@ class BCMessageBubble extends StatelessWidget {
                                             ),
                                           ),
                                         ],
+                                        // START_CANCEL_UPLOAD_CONTROL
+                                        // purpose: A small X on an own attachment bubble that is still uploading or queued.
+                                        // intent: Tapping it takes the send back before it reaches the room (the core
+                                        //   removes it from the send queue); see ChatController.cancelUpload.
+                                        if (onCancelUpload != null &&
+                                            (event.status == BCEventStatus.sending ||
+                                                event.status == BCEventStatus.queued)) ...[
+                                          const SizedBox(width: 3),
+                                          withSemanticsId(
+                                            ChatIds.cancelUpload,
+                                            Tooltip(
+                                              message: l10n?.chatViewCancelUpload ?? 'Cancel upload',
+                                              child: Material(
+                                                type: MaterialType.transparency,
+                                                child: InkResponse(
+                                                  key: ChatKeys.cancelUpload,
+                                                  onTap: onCancelUpload,
+                                                  radius: 14,
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.all(3),
+                                                    child: Icon(
+                                                      Icons.close,
+                                                      size: 14,
+                                                      semanticLabel: l10n?.chatViewCancelUpload ?? 'Cancel upload',
+                                                      color: theme.colorScheme.onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        // END_CANCEL_UPLOAD_CONTROL
                                       ],
                                     ],
                                   ),
@@ -2693,6 +2816,7 @@ class BCMessageBubble extends StatelessWidget {
                               shape: BoxShape.circle,
                               boxShadow: const [
                                 BoxShadow(
+                                  // Fixed on purpose: a neutral black drop shadow.
                                   color: Color(0x26000000),
                                   blurRadius: 3,
                                 ),
@@ -3387,22 +3511,25 @@ class BCMessageBubble extends StatelessWidget {
   }
 
   /// Small palette of distinguishable sender colors.
-  static const _senderPalette = <Color>[
-    Color(0xFFE91E63),
-    Color(0xFF9C27B0),
-    Color(0xFF3F51B5),
-    Color(0xFF009688),
-    Color(0xFF795548),
-    Color(0xFFF57C00),
-    Color(0xFF1976D2),
-    Color(0xFF43A047),
+  /// Design-system 0.9 accent hues, so light, dark and OLED each get the
+  /// variant tuned for their background.
+  static List<Color> _senderPalette(BCPalette p) => <Color>[
+    p.red,
+    p.violet,
+    p.blue,
+    p.acc,
+    p.amber,
+    p.slate,
+    p.amberHi,
+    p.acc2,
   ];
 
   /// Deterministic color for a sender: same id maps to the same palette
   /// entry for the whole app session.
-  static Color _senderColor(String? senderId) {
+  static Color _senderColor(String? senderId, BCPalette palette) {
     final id = senderId ?? '';
-    return _senderPalette[id.hashCode.abs() % _senderPalette.length];
+    final colors = _senderPalette(palette);
+    return colors[id.hashCode.abs() % colors.length];
   }
 
   /// Shared Tooltip message / Semantics label for the header avatar's
@@ -3689,7 +3816,7 @@ class BCMessageBubble extends StatelessWidget {
               child: Text(
                 token,
                 style: base.copyWith(
-                  color: Colors.blue,
+                  color: BCPalette.of(context).blue,
                   decoration: TextDecoration.underline,
                 ),
               ),
@@ -3767,6 +3894,8 @@ class BCMessageBubble extends StatelessWidget {
     String text,
     String query,
     TextStyle base,
+    BCPalette palette,
+    Brightness brightness,
   ) {
     final result = <TextSpan>[];
     final lower = text.toLowerCase();
@@ -3784,8 +3913,10 @@ class BCMessageBubble extends StatelessWidget {
         TextSpan(
           text: text.substring(idx, idx + q.length),
           style: base.copyWith(
-            backgroundColor: Colors.amber.withValues(alpha: 0.7),
-            color: Colors.black,
+            backgroundColor: palette.amberHi.withValues(alpha: 0.7),
+            // Dark ink on the amber highlight in light mode, the dark
+            // surface in dark mode, so the match keeps its contrast.
+            color: brightness == Brightness.dark ? palette.bg : palette.ink,
           ),
         ),
       );
@@ -4186,13 +4317,17 @@ class BCMessageBubble extends StatelessWidget {
   /// extension derives the color (pdf → red, zip → amber, doc → blue).
   /// Returns null for unknown types so callers can fall back to a readable
   /// theme color.
-  static Color? _fileTypeColor(String mimeType, String filename) {
+  static Color? _fileTypeColor(
+    String mimeType,
+    String filename,
+    BCPalette palette,
+  ) {
     final s = '$mimeType $filename'.toLowerCase();
-    const green = Color(0xFF4CAF50);
-    const blue = Color(0xFF2196F3);
-    const purple = Color(0xFF9C27B0);
-    const red = Color(0xFFE53935);
-    const amber = Color(0xFFFFB300);
+    final green = palette.acc;
+    final blue = palette.blue;
+    final purple = palette.violet;
+    final red = palette.red;
+    final amber = palette.amberHi;
     if (s.contains('image') ||
         s.endsWith('.jpg') ||
         s.endsWith('.jpeg') ||
@@ -4407,6 +4542,18 @@ class BCMessageBubble extends StatelessWidget {
     final info = content?['info'];
     if (info is Map && info['thumbnail_url'] != null) count++;
     return count;
+  }
+
+  /// Semantics label for a sticker's image node: the localized 'Sticker'
+  /// word plus the sticker's name, so a screen reader can tell which sticker
+  /// it is. Only semantics change; nothing drawn differs. Other message
+  /// types pass through untouched.
+  Widget _stickerSemantics(L10n? l10n, Widget child) {
+    if (event.messageType != 'm.sticker') return child;
+    return Semantics(
+      label: [l10n?.stickerLabel ?? 'Sticker', ?_stickerName()].join(' '),
+      child: child,
+    );
   }
 
   /// Wrap [child] in a filename [Tooltip] when [body] is non-empty.
@@ -6544,10 +6691,11 @@ class BCMessageBubble extends StatelessWidget {
         _fileTypeColor(
           original.content?['info']?['mimetype']?.toString() ?? '',
           original.body ?? '',
+          BCPalette.of(context),
         ) ??
         switch (original.messageType) {
-          'm.video' => const Color(0xFF2196F3),
-          'm.audio' => const Color(0xFF9C27B0),
+          'm.video' => BCPalette.of(context).blue,
+          'm.audio' => BCPalette.of(context).violet,
           _ => null,
         } ??
         textColor.withValues(alpha: 0.6);
@@ -6626,7 +6774,7 @@ class BCMessageBubble extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: _senderColor(original.senderId),
+                            color: _senderColor(original.senderId, BCPalette.of(context)),
                             width: 2,
                           ),
                         ),
@@ -6685,7 +6833,7 @@ class BCMessageBubble extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             color: outgoing
                                 ? textColor.withValues(alpha: 0.8)
-                                : _senderColor(original.senderId),
+                                : _senderColor(original.senderId, BCPalette.of(context)),
                           ),
                         ),
                       ),
@@ -7235,6 +7383,7 @@ class _SpoilerReveal extends StatefulWidget {
 
 class _SpoilerRevealState extends State<_SpoilerReveal> {
   bool _revealed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -7257,15 +7406,28 @@ class _SpoilerRevealState extends State<_SpoilerReveal> {
         type: MaterialType.transparency,
         child: InkWell(
           onTap: () => setState(() => _revealed = !_revealed),
-          child: ExcludeSemantics(
-            child: Text(
-              widget.text,
-              style: _revealed
-                  ? widget.style
-                  : widget.style.copyWith(
-                      backgroundColor: Colors.black,
-                      color: Colors.transparent,
-                    ),
+          onFocusChange: (f) => setState(() => _focused = f),
+          // The ink focus highlight paints under the opaque spoiler bar and
+          // is invisible there, so focus draws an accent outline on top.
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: _focused
+                  ? Border.all(color: BCPalette.of(context).acc, width: 2)
+                  : null,
+            ),
+            child: ExcludeSemantics(
+              child: Text(
+                widget.text,
+                style: _revealed
+                    ? widget.style
+                    : widget.style.copyWith(
+                        // Fixed on purpose: an opaque black bar hides the
+                        // spoiler text in every theme.
+                        backgroundColor: Colors.black,
+                        color: Colors.transparent,
+                      ),
+              ),
             ),
           ),
         ),
@@ -7349,6 +7511,7 @@ class _HoverSelectRegionState extends State<_HoverSelectRegion> {
                             ),
                             boxShadow: const [
                               BoxShadow(
+                                // Fixed on purpose: a neutral black drop shadow.
                                 color: Color(0x26000000),
                                 blurRadius: 3,
                               ),
@@ -7983,8 +8146,10 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       message: widget.durationSeconds != null
           ? 'Voice message (${widget.durationSeconds}s)'
           : 'Voice message',
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      // A Wrap, not a Row: the controls are many fixed-size buttons, so at a
+      // narrow bubble width they wrap onto a second line instead of overflowing.
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Tooltip(
             message: widget.durationSeconds != null
@@ -8392,7 +8557,7 @@ class _BeaconInfoContent extends StatelessWidget {
         Icon(
           Icons.location_on,
           size: 16,
-          color: outgoing ? color : Colors.redAccent,
+          color: outgoing ? color : BCPalette.of(context).red,
         ),
         const SizedBox(width: 6),
         Flexible(
@@ -8684,6 +8849,10 @@ class _ImageContent extends StatefulWidget {
   final int imageCount;
   final Map<dynamic, dynamic>? info;
 
+  /// Upper bound of the picture's width (a sticker's size setting); null for
+  /// the usual cap of what the bubble can offer.
+  final double? maxWidth;
+
   /// REQ-CHAT-040: the sender-declared `info.mimetype` (e.g. 'image/heic'),
   /// used only to give a HEIC/HEIF decode failure a specific, honest error
   /// message instead of the generic "tap to retry" — Flutter's `Image`
@@ -8701,6 +8870,7 @@ class _ImageContent extends StatefulWidget {
   /// alongside [onFullscreen]).
   final VoidCallback? onDoubleTapZoom;
   const _ImageContent({
+    this.maxWidth,
     this.imageUrl,
     this.imageFile,
     this.jobId,
@@ -8734,6 +8904,12 @@ class _ImageContentState extends State<_ImageContent> {
   /// failed 1×1 image — stretch to the full feed width; the bubble now
   /// hugs this width instead.
   double _mediaWidth(BuildContext context) {
+    final cap = widget.maxWidth;
+    final w = _uncappedMediaWidth(context);
+    return cap != null && w > cap ? cap : w;
+  }
+
+  double _uncappedMediaWidth(BuildContext context) {
     final avail = MediaQuery.sizeOf(context).width * 0.75 - 4;
     final infoW = widget.info?['w'];
     final intrinsic = infoW is num && infoW > 0 ? infoW.toDouble() : null;
@@ -9023,16 +9199,24 @@ class _ImageContentState extends State<_ImageContent> {
                                   ).colorScheme.surfaceContainerHigh,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
+                                child: LayoutBuilder(
+                                  builder: (context, box) {
+                                    final errIcon = Icon(
                                       isHeic
                                           ? Icons.image_not_supported_outlined
                                           : Icons.refresh,
                                       size: 24,
                                       color: muted,
-                                    ),
+                                    );
+                                    // A small box (a sticker): the two text
+                                    // lines would wrap and overflow, so only
+                                    // the icon is drawn; the tooltip and the
+                                    // tap still carry the message.
+                                    if (box.maxWidth < 140) return errIcon;
+                                    return Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    errIcon,
                                     const SizedBox(height: 4),
                                     Text(
                                       isHeic
@@ -9055,6 +9239,8 @@ class _ImageContentState extends State<_ImageContent> {
                                       ),
                                     ),
                                   ],
+                                    );
+                                  },
                                 ),
                               ),
                             ),
@@ -9101,6 +9287,9 @@ class _VideoContent extends StatefulWidget {
   final double aspectRatio;
   final int? durationSeconds;
   final VoidCallback onTap;
+  // The file name (event body, same source as the image bubble's label) so a
+  // screen reader can tell which video the play/open button belongs to.
+  final String? name;
   // REQ-MEDIA-034: 'autoImages' ("Auto-load images") previously only gated
   // _ImageContent — a video's poster-frame thumbnail always fetched
   // regardless of the toggle, so turning it off didn't stop video preview
@@ -9117,6 +9306,7 @@ class _VideoContent extends StatefulWidget {
     required this.aspectRatio,
     required this.durationSeconds,
     required this.onTap,
+    this.name,
     this.autoLoad = true,
   });
 
@@ -9168,10 +9358,18 @@ class _VideoContentState extends State<_VideoContent> {
         ),
       );
     }
+    final videoName = widget.name;
+    final playLabel = BCMessageBubble.inAppVideoSupported
+        ? (videoName == null
+              ? (l10n?.chatViewPlayVideoLabel ?? 'Play video')
+              : (l10n?.chatViewPlayVideoNamedLabel(videoName) ??
+                    'Play video $videoName'))
+        : (videoName == null
+              ? (l10n?.chatViewOpenVideoLabel ?? 'Open video')
+              : (l10n?.chatViewOpenVideoNamedLabel(videoName) ??
+                    'Open video $videoName'));
     return Tooltip(
-      message: BCMessageBubble.inAppVideoSupported
-          ? 'Tap to play video'
-          : 'Tap to open video',
+      message: playLabel,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
@@ -9183,9 +9381,7 @@ class _VideoContentState extends State<_VideoContent> {
         // node's label.
         child: Semantics(
           button: true,
-          label: BCMessageBubble.inAppVideoSupported
-              ? 'Play video'
-              : 'Open video',
+          label: playLabel,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -9225,6 +9421,8 @@ class _VideoContentState extends State<_VideoContent> {
                               alpha: 0.6,
                             ),
                           ),
+                        // Fixed on purpose: black scrim and white glyphs over a
+                        // video thumbnail, whatever the theme.
                         Container(color: Colors.black26),
                         const Center(
                           child: Icon(
@@ -9378,7 +9576,7 @@ class _StatusIcon extends StatelessWidget {
               : (l10n?.chatViewTickDeliveredLabel ??
                     'Delivered to the other side'),
           color: read
-              ? Colors.lightBlueAccent
+              ? BCPalette.of(context).blue
               : (color ?? theme.colorScheme.onSurfaceVariant),
         ));
       // REQ-CHAT-064/065: durably queued (matrix-sdk's own persisted send

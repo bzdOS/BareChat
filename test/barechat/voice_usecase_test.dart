@@ -108,7 +108,7 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<String?> sendMessage(String roomId, String body) async {
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) async {
     sentMessages.add(body);
     return '\$sent-event-id';
   }

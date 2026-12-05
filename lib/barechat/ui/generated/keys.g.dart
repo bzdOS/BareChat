@@ -178,8 +178,17 @@ abstract final class ChatIds {
   static const chatHeaderRoomName = 'chat.chat-header-room-name';
   static const chatHeaderSubtitle = 'chat.chat-header-subtitle';
   static const chatComposerAttachFile = 'chat.chat-composer-attach-file';
+  static const attachSheetCamera = 'chat.attach-sheet-camera';
+  static const attachSheetPhotos = 'chat.attach-sheet-photos';
+  static const attachSheetFiles = 'chat.attach-sheet-files';
+  static const attachSheetLocation = 'chat.attach-sheet-location';
+  static const attachSheetLiveLocation = 'chat.attach-sheet-live-location';
+  static const attachSheetGif = 'chat.attach-sheet-gif';
+  static const recentFilesBrowse = 'chat.recent-files-browse';
+  static const recentFilesItem = 'chat.recent-files-item';
   static const chatComposerEmojiEntry = 'chat.chat-composer-emoji-entry';
   static const chatComposerField = 'chat.chat-composer-field';
+  static const chatComposerEmojiStickers = 'chat.chat-composer-emoji-stickers';
   static const chatComposerStickerEntry = 'chat.chat-composer-sticker-entry';
   static const chatSendButton = 'chat.chat-send-button';
   static const removeMetadataToggle = 'chat.remove-metadata-toggle';
@@ -192,6 +201,10 @@ abstract final class ChatIds {
   static const xTickDelivered = 'chat.x-tick-delivered';
   static const xTickRead = 'chat.x-tick-read';
   static const xTickSent = 'chat.x-tick-sent';
+  static const cancelUpload = 'chat.cancel-upload';
+  static const videoNoteBubble = 'chat.video-note-bubble';
+  static const attachVideoNote = 'chat.attach-video-note';
+  static const menuRoomSettings = 'chat.menu-room-settings';
 }
 
 abstract final class ChatKeys {
@@ -204,6 +217,16 @@ abstract final class ChatKeys {
   static const chatHeaderSubtitle = ValueKey<String>('chatHeaderSubtitle');
   static const chatComposerAttachFile =
       ValueKey<String>('chat_composer_attach_file');
+  static const attachSheetCamera = ValueKey<String>('attach_sheet_camera');
+  static const attachSheetPhotos = ValueKey<String>('attach_sheet_photos');
+  static const attachSheetFiles = ValueKey<String>('attach_sheet_files');
+  static const attachSheetLocation = ValueKey<String>('attach_sheet_location');
+  static const attachSheetLiveLocation =
+      ValueKey<String>('attach_sheet_live_location');
+  static const attachSheetGif = ValueKey<String>('attach_sheet_gif');
+  static const recentFilesBrowse = ValueKey<String>('recent_files_browse');
+  static ValueKey<String> recentFilesItem(int index) =>
+      ValueKey<String>('recent_files_item_$index');
   static const chatComposerEmojiEntry =
       ValueKey<String>('chat_composer_emoji_entry');
   static const chatComposerField = ValueKey<String>('chat_composer_field');
@@ -221,6 +244,16 @@ abstract final class ChatKeys {
   static const xTickDelivered = ValueKey<String>('x_tick_delivered');
   static const xTickRead = ValueKey<String>('x_tick_read');
   static const xTickSent = ValueKey<String>('x_tick_sent');
+  static const cancelUpload = ValueKey<String>('cancel_upload');
+  static const videoNoteBubble = ValueKey<String>('video_note_bubble');
+  static const attachVideoNote = ValueKey<String>('attach_video_note');
+  static const menuRoomSettings = ValueKey<String>('chat_menu_room_settings');
+}
+
+abstract final class StickerManagerIds {
+  static const importPack = 'sticker-manager.import-pack';
+  static const importPhotos = 'sticker-manager.import-photos';
+  static const stickerTile = 'sticker-manager.sticker-tile';
 }
 
 abstract final class StartupErrorIds {
@@ -322,6 +355,9 @@ abstract final class AgentChatIds {
   static const agentModelManual = 'agent-chat.agent-model-manual';
   static const agentModelUse = 'agent-chat.agent-model-use';
   static const agentEffortSelect = 'agent-chat.agent-effort-select';
+  static const agentHubTask = 'agent-chat.agent-hub-task';
+  static const agentHubOverview = 'agent-chat.agent-hub-overview';
+  static const agentTyping = 'agent-chat.agent-typing';
 }
 
 abstract final class AgentChatKeys {
@@ -340,6 +376,9 @@ abstract final class AgentChatKeys {
   static const agentModelManual = ValueKey<String>('agent_model_manual');
   static const agentModelUse = ValueKey<String>('agent_model_use');
   static const agentEffortSelect = ValueKey<String>('agent_effort_select');
+  static const agentHubTask = ValueKey<String>('agent_hub_task');
+  static const agentHubOverview = ValueKey<String>('agent_hub_overview');
+  static const agentTyping = ValueKey<String>('agent_typing');
 }
 
 abstract final class AgentMcpIds {
@@ -444,4 +483,36 @@ abstract final class AdaptiveShellKeys {
   static const sidebarResizeHandle = ValueKey<String>('sidebar-resize-handle');
   static const sidebarCollapseButton =
       ValueKey<String>('sidebar-collapse-button');
+}
+
+abstract final class AppShellIds {
+  static const root = 'app-shell.root';
+  static const rail = 'app-shell.rail';
+  static const railNewChat = 'app-shell.rail-new-chat';
+  static const railAvatar = 'app-shell.rail-avatar';
+  static const railChats = 'app-shell.rail-chats';
+  static const railDirectory = 'app-shell.rail-directory';
+  static const railSettings = 'app-shell.rail-settings';
+  static const tabBar = 'app-shell.tab-bar';
+  static const tabChats = 'app-shell.tab-chats';
+  static const tabDirectory = 'app-shell.tab-directory';
+  static const tabSettings = 'app-shell.tab-settings';
+  static const chatPane = 'app-shell.chat-pane';
+  static const chatPaneEmpty = 'app-shell.chat-pane-empty';
+}
+
+abstract final class AppShellKeys {
+  static const root = ValueKey<String>('app_shell_root');
+  static const rail = ValueKey<String>('app_shell_rail');
+  static const railNewChat = ValueKey<String>('app_shell_rail_new_chat');
+  static const railAvatar = ValueKey<String>('app_shell_rail_avatar');
+  static const railChats = ValueKey<String>('app_shell_rail_chats');
+  static const railDirectory = ValueKey<String>('app_shell_rail_directory');
+  static const railSettings = ValueKey<String>('app_shell_rail_settings');
+  static const tabBar = ValueKey<String>('app_shell_tab_bar');
+  static const tabChats = ValueKey<String>('app_shell_tab_chats');
+  static const tabDirectory = ValueKey<String>('app_shell_tab_directory');
+  static const tabSettings = ValueKey<String>('app_shell_tab_settings');
+  static const chatPane = ValueKey<String>('app_shell_chat_pane');
+  static const chatPaneEmpty = ValueKey<String>('app_shell_chat_pane_empty');
 }

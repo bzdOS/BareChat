@@ -1336,10 +1336,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                         color: theme.colorScheme.primary,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.camera_alt,
                                         size: 18,
-                                        color: Colors.white,
+                                        color: theme.colorScheme.onPrimary,
                                       ),
                                     ),
                                   ),

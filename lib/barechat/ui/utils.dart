@@ -13,6 +13,7 @@ import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart' show CoreError;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
@@ -249,6 +250,8 @@ List<InlineSpan> parseHtmlToStyled(
   TextStyle baseStyle, {
   InlineSpan Function(String mxcUrl, String alt, double? width, double? height)?
   imageSpan,
+  // Link colour; callers with a BuildContext pass BCPalette.of(context).blue.
+  Color? linkColor,
 }) {
   final result = <InlineSpan>[];
   var bold = false, italic = false, link = false, strike = false, code = false;
@@ -354,7 +357,7 @@ List<InlineSpan> parseHtmlToStyled(
               if (strike) TextDecoration.lineThrough,
             ]),
             color: link && linkUri != null
-                ? Colors.blue
+                ? (linkColor ?? BCTokens.light.blue)
                 : (currentColor() ?? baseStyle.color),
             fontFamily: code ? 'monospace' : baseStyle.fontFamily,
           ),
@@ -617,14 +620,14 @@ String? bridgeNameFromUserId(String? userId) {
 /// Shared by message_bubble.dart's sender-avatar presence dot and
 /// chat_list_item.dart's direct-chat presence dot (REQ-MISC-003, FC #784)
 /// so both render the exact same color for the exact same states.
-Color? presenceColor(String? presence) {
+Color? presenceColor(String? presence, BCPalette palette) {
   switch (presence) {
     case 'online':
-      return const Color(0xFF43A047); // green
+      return palette.acc; // green
     case 'unavailable':
-      return const Color(0xFFF9A825); // amber ("away")
+      return palette.amberHi; // amber ("away")
     case 'offline':
-      return const Color(0xFF9E9E9E); // grey
+      return palette.slate; // grey
     default:
       return null;
   }
@@ -710,6 +713,8 @@ List<TextSpan> parseSpoilers(String text, TextStyle baseStyle) {
       TextSpan(
         text: match.group(1),
         style: baseStyle.copyWith(
+          // Fixed on purpose: an opaque black bar hides the spoiler text in
+          // every theme (also over the black full-screen story viewer).
           backgroundColor: Colors.black,
           color: Colors.transparent,
         ),
@@ -1708,3 +1713,28 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
 /// output: Widget — [child] wrapped in MergeSemantics(Semantics(identifier)).
 Widget withSemanticsId(String id, Widget child) =>
     MergeSemantics(child: Semantics(identifier: id, child: child));
+
+/// purpose: [withSemanticsId] for a tooltip-bearing control (a PopupMenuButton
+///   or IconButton given `tooltip:`) without orphaning semantics nodes. The
+///   control's own Tooltip is an OverlayPortal whose child node is flagged as a
+///   traversal parent; inside a MergeSemantics that node is merged away, yet the
+///   framework still sends it in the update, with no parent listing it. The
+///   engine's AXTree then rejects the update (an "id will not be in the tree and
+///   is not the new root") and, on Windows, keeps a stale tree for good. So the
+///   hover tooltip is hoisted OUTSIDE the merge and the inner one is switched
+///   off; the merged node keeps the id, the label and the tap action.
+/// input: id: String — a `<Screen>Ids` constant; tooltip: String — the same text
+///   the control's own `tooltip:` carries; child: Widget — the control.
+/// output: Widget — the control under Tooltip, MergeSemantics and Semantics(identifier).
+Widget withSemanticsIdAndTooltip(String id, String tooltip, Widget child) =>
+    Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: MergeSemantics(
+        child: Semantics(
+          identifier: id,
+          tooltip: tooltip,
+          child: TooltipVisibility(visible: false, child: child),
+        ),
+      ),
+    );

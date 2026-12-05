@@ -73,6 +73,7 @@ SECURE_SUFFIX = ".secure"
 CRED_TARGET = "key_" + SECURE_PREFIX
 
 SCRIPT = r"""
+@S1TEMP@
 $ErrorActionPreference = 'Continue'
 $out = @OUT@
 $rf = Join-Path $out 'report.txt'
@@ -148,7 +149,8 @@ Rep 'END'
 def build_script():
     def arr(items):
         return "@(" + ", ".join(G.ps_quote(i) for i in items) + ")"
-    return (SCRIPT.replace("@REP@", G.REP_PS)
+    return (SCRIPT.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
+            .replace("@REP@", G.REP_PS)
             .replace("@PROCESS@", PROCESS)
             .replace("@COMPANY@", G.ps_quote(SUPPORT_DIR[0]))
             .replace("@PRODUCT@", G.ps_quote(SUPPORT_DIR[1]))
@@ -195,7 +197,8 @@ def main():
         G.guest_mkdirs(G.guest_tmp())
         text = build_script().replace("@OUT@", G.ps_quote(out))
         report = I.session_report(
-            I.START.replace("@SESSION1RU@", G.SESSION1_RU)
+            I.START.replace("@S1TEMPPREP@", G.SESSION1_TEMP_PREP)
+            .replace("@SESSION1RU@", G.SESSION1_RU)
             .replace("@SCHHELPER@", G.SCHTASKS_HELPER)
             .replace("@TASK@", I.task_name())
             .replace("@SCRIPT@", script)

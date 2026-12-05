@@ -82,6 +82,9 @@ void main() {
       final all = uc.onSync.take(5).toList();
       uc.start(fromLogin: true);
       await all.timeout(const Duration(seconds: 15));
+      // REQ-PUSH-031: notifications run after the emit, on a chain that
+      // drops its work once the loop is stopped: wait before stopping.
+      await uc.notificationsIdleForTest;
       uc.stop();
       for (final r in ['!b:l', '!c:l', '!d:l', '!e:l', '!f:l']) {
         expect(

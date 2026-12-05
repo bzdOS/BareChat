@@ -9,6 +9,8 @@
 /// filename and the (already-attached-before) list filters live, instead
 /// of scrolling through it.
 import 'package:barechat/barechat/features/sent_file_history.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show ChatIds, ChatKeys;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -103,11 +105,15 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.folder_open_outlined),
-                    label: const Text('Browse files…'),
-                    onPressed: () =>
-                        Navigator.pop(context, kBrowseFilesRequested),
+                  Semantics(
+                    identifier: ChatIds.recentFilesBrowse,
+                    child: TextButton.icon(
+                      key: ChatKeys.recentFilesBrowse,
+                      icon: const Icon(Icons.folder_open_outlined),
+                      label: const Text('Browse files…'),
+                      onPressed: () =>
+                          Navigator.pop(context, kBrowseFilesRequested),
+                    ),
                   ),
                 ],
               ),
@@ -162,6 +168,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                       itemBuilder: (context, i) {
                         final entry = filtered[i];
                         return ListTile(
+                          key: ChatKeys.recentFilesItem(i),
                           leading: Icon(_iconFor(entry)),
                           title: Text(
                             entry.filename,

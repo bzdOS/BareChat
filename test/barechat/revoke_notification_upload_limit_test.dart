@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';
@@ -29,14 +30,21 @@ class _PollBackend implements MatrixBackend, EventNotifyActionsSource {
 
   final List<BCSyncResult?> results;
   int i = 0;
-  _PollBackend(this.results);
+
+  /// When set, the poll for result [gateAt] waits for [gate], so a test can
+  /// read what the previous result left before the next one arrives.
+  final int? gateAt;
+  final Completer<void> gate = Completer<void>();
+  _PollBackend(this.results, {this.gateAt});
 
   @override
   Future<void> syncStart({String? since}) async {}
 
   @override
-  Future<BCSyncResult?> syncPoll() async =>
-      i >= results.length ? null : results[i++];
+  Future<BCSyncResult?> syncPoll() async {
+    if (gateAt != null && i == gateAt) await gate.future;
+    return i >= results.length ? null : results[i++];
+  }
 
   @override
   String? get userId => '@me:localhost';
@@ -116,8 +124,8 @@ void main() {
       );
       await AppState().setBool(SettingKeys.notifyGroupRooms, true);
       await AppState().setBool(SettingKeys.notifyFirstUnreadOnly, false);
-      final uc = SyncUseCase(
-        _PollBackend([
+      final backend = _PollBackend(
+        [
           BCSyncResult(
             'b1',
             rooms: [
@@ -130,8 +138,10 @@ void main() {
               room([redaction]),
             ],
           ),
-        ]),
+        ],
+        gateAt: 1,
       );
+      final uc = SyncUseCase(backend);
       await uc.initNotifications();
       String lines() =>
           uc
@@ -145,10 +155,19 @@ void main() {
               ?.map((m) => m.text)
               .join('|') ??
           'none';
+      // REQ-PUSH-031: notifications run on a chain after the sync emit, so
+      // each read waits for that chain; b2 is held back until b1 is read.
       final seen = <String>[];
-      final two = uc.onSync.take(2).map((_) => seen.add(lines())).toList();
+      final first = uc.onSync.first;
       uc.start();
-      await two.timeout(const Duration(seconds: 8));
+      await first.timeout(const Duration(seconds: 8));
+      await uc.notificationsIdleForTest;
+      seen.add(lines());
+      final second = uc.onSync.first;
+      backend.gate.complete();
+      await second.timeout(const Duration(seconds: 8));
+      await uc.notificationsIdleForTest;
+      seen.add(lines());
       uc.stop();
       expect(seen, ['hello', 'none']);
     },

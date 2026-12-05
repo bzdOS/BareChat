@@ -289,4 +289,107 @@ mod abort_pending_send_tests {
         assert!(sent.is_empty(), "aborted message reached the server after the flush: {sent:?}");
         teardown(addr, store, server).await;
     }
+
+    /// The outbox row records the event type and a replay sends it again: a
+    /// sticker row (m.sticker) goes out as `PUT .../send/m.sticker/...`, a row
+    /// with no recorded type (an ordinary message, or a row an older build
+    /// wrote) as `m.room.message`.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn flush_replays_the_stored_event_type() {
+        init_logging();
+        let (addr, store, server, puts) = setup("t").await;
+        let st = store.clone();
+        tokio::task::spawn_blocking(move || {
+            let bc = unsafe { &mut *(addr as *mut BareChatClient) };
+            let c = bc.client.clone().unwrap();
+            outbox_insert_typed(&st, ROOM, r#"{"body":"Sticker","url":"mxc://s/x"}"#, Some("txn-type-sticker"), None, "m.sticker")
+                .expect("typed row");
+            outbox_insert(&st, ROOM, r#"{"body":"plain","msgtype":"m.text"}"#, Some("txn-type-plain"))
+                .expect("untyped row");
+            // An older build's row: the table has no event_type column.
+            let rows = outbox_list_typed_with_key(&st, None).unwrap();
+            assert!(rows.iter().any(|r| r.1 == "txn-type-sticker" && r.3 == "m.sticker"));
+            assert!(rows.iter().any(|r| r.1 == "txn-type-plain" && r.3 == "m.room.message"));
+            bc.rt.block_on(async {
+                flush_outbox(bc, &c).await;
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+            });
+        }).await.unwrap();
+        let sent = puts.lock().unwrap().clone();
+        assert_eq!(sent.iter().filter(|p| p.contains("/send/m.sticker/")).count(), 1, "sticker replay: {sent:?}");
+        assert_eq!(sent.iter().filter(|p| p.contains("/send/m.room.message/")).count(), 1, "plain replay: {sent:?}");
+        assert_eq!(outbox_count(&store).unwrap(), 0, "replayed rows are removed");
+        teardown(addr, store, server).await;
+    }
+
+    /// The FFI entry `barechat_send_event_start`: the event goes to the server
+    /// as its own type through the send queue, its content is not given a
+    /// msgtype, and the outbox row is gone once it is confirmed.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn send_event_start_sends_the_given_event_type() {
+        init_logging();
+        let (addr, store, server, puts) = setup("e").await;
+        let st = store.clone();
+        let answer = tokio::task::spawn_blocking(move || {
+            let h = addr as *mut BareChatClient;
+            let room = CString::new(ROOM).unwrap();
+            let et = CString::new("m.sticker").unwrap();
+            let j = CString::new(r#"{"body":"Sticker","url":"mxc://s/x","info":{"mimetype":"image/png"}}"#).unwrap();
+            let op = CString::new("send_event:test").unwrap();
+            let tok = CString::new("").unwrap();
+            assert_eq!(barechat_send_event_start(h, room.as_ptr(), et.as_ptr(), j.as_ptr(), op.as_ptr(), tok.as_ptr()), 0);
+            for _ in 0..200 {
+                let ptr = barechat_job_poll(h, op.as_ptr());
+                let a = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
+                if a != "{}" && !a.is_empty() { return a; }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            "timeout".to_string()
+        }).await.unwrap();
+        assert!(answer.contains("event_id"), "answer: {answer}");
+        let sent = puts.lock().unwrap().clone();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].contains("/send/m.sticker/"), "sent as {}", sent[0]);
+        assert_eq!(outbox_count(&st).unwrap(), 0);
+        teardown(addr, store, server).await;
+    }
+
+    /// Content rules of a typed send: an ordinary message gets its msgtype and
+    /// body defaults, any other event type is sent as given (a sticker must
+    /// carry no msgtype) and must be a JSON object.
+    #[test]
+    fn typed_content_is_not_given_a_msgtype() {
+        let sticker = normalize_event_content("m.sticker", r#"{"body":"Sticker","url":"mxc://s/x"}"#).unwrap();
+        assert!(sticker.get("msgtype").is_none(), "{sticker}");
+        let msg = normalize_event_content("m.room.message", r#"{"body":"x"}"#).unwrap();
+        assert_eq!(msg["msgtype"], "m.text");
+        assert!(normalize_event_content("m.sticker", "[1]").is_err());
+        assert!(normalize_event_content("m.sticker", "nope").is_err());
+    }
+
+    /// A table an older build made (no event_type column) is migrated in
+    /// place: its rows read as `m.room.message`, new typed rows work, and an
+    /// encrypted row keeps its type.
+    #[test]
+    fn old_outbox_table_defaults_to_message_and_is_migrated() {
+        let dir = std::env::temp_dir().join(format!("bc_outbox_old_{}", std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.to_str().unwrap();
+        {
+            let conn = rusqlite::Connection::open(dir.join("outbox.sqlite3")).unwrap();
+            conn.execute_batch("CREATE TABLE outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").unwrap();
+            conn.execute("INSERT INTO outbox (room, txn_id, content, created_at) VALUES ('!r:s','old-1','{\"body\":\"old\"}',1)", []).unwrap();
+        }
+        let rows = outbox_list_typed_with_key(db, None).unwrap();
+        assert_eq!(rows, vec![("!r:s".to_string(), "old-1".to_string(), "{\"body\":\"old\"}".to_string(), "m.room.message".to_string())]);
+        let key = [7u8; 32];
+        outbox_insert_typed(db, "!r:s", r#"{"body":"Sticker"}"#, Some("new-1"), Some(&key), "m.sticker").unwrap();
+        let rows = outbox_list_typed_with_key(db, Some(&key)).unwrap();
+        assert!(rows.iter().any(|r| r.1 == "new-1" && r.3 == "m.sticker" && r.2 == r#"{"body":"Sticker"}"#), "{rows:?}");
+        assert!(rows.iter().any(|r| r.1 == "old-1" && r.3 == "m.room.message"), "{rows:?}");
+        // The 3-field list (bc_console's) still works.
+        assert_eq!(outbox_list_with_key(db, Some(&key)).unwrap().len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

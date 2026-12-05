@@ -83,6 +83,45 @@ String? routeQueryValue(GoRouterState state, String key) {
   return Uri.splitQueryString(tail)[key];
 }
 
+/// purpose: true for a location that is a foreign-scheme uri (content:, file:,
+/// or any scheme the app does not take as a deep link). Flutter's Android
+/// embedding hands an intent's DATA uri to the router as a deep link, so a
+/// share/view from another app would otherwise replace the screen with the
+/// router's "Page Not Found". Schemes the app handles (none, http(s) such as
+/// matrix.to, matrix:, im.barechat:) and `/bc/...` paths are not foreign.
+bool isForeignUriLocation(Uri uri) {
+  const handled = {'', 'http', 'https', 'matrix', 'im.barechat'};
+  return !handled.contains(uri.scheme.toLowerCase());
+}
+
+/// purpose: keeps a foreign-uri push (content:/file:) from reaching the
+/// router on a WARM app. The share page is pushed imperatively with its files
+/// only in `extra`; a later pushRouteInformation for the intent's data uri
+/// would otherwise rebuild the stack from a string and lose them. Register it
+/// BEFORE the router exists so it is asked first (the first observer that
+/// returns true wins).
+class ForeignUriPushObserver with WidgetsBindingObserver {
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
+    if (!isForeignUriLocation(routeInformation.uri)) return Future.value(false);
+    debugPrint(
+      'router: consumed foreign uri push ${routeInformation.uri.scheme}:',
+    );
+    return Future.value(true);
+  }
+}
+
+/// purpose: top-level GoRouter.redirect. A foreign uri location is ignored:
+/// the router stays on [currentLocation] (the share handler shows its own
+/// page); with nothing on screen yet (cold start, null) it goes to '/'. Every
+/// other location (including unknown /bc/... paths) is left alone (null), so
+/// it matches or shows the error page exactly as before.
+String? ignoreForeignUriRedirect(Uri target, String? currentLocation) {
+  if (!isForeignUriLocation(target)) return null;
+  debugPrint('router: ignoring foreign uri location ${target.scheme}:');
+  return currentLocation ?? '/';
+}
+
 /// purpose: the route `/` leads to. Signed out is logged, so a relaunch that
 /// shows the sign-in form always leaves a restore line behind.
 String startupRoute(bool isLoggedIn) {
