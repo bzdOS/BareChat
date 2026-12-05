@@ -727,5 +727,63 @@ class RoleAliasTest(unittest.TestCase):
         self.assertEqual(done, [("Открыть", 0)])
 
 
+class SetTextTest(unittest.TestCase):
+    """settext: set the text of a node with EditableText, read it back (the portal chooser's location entry)."""
+
+    PATH = "/var/tmp/wl-runs/scn-1/media/app-send/wl-doc-1.pdf"
+    ENTRY = [{"role": "text", "name": "Location", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+              "actions": [], "text": "", "editable": True}]
+    ARGV = ["settext", "--regex", "--role", "text", "^", "--text", PATH]
+
+    def go(self, nodes=None, setter=None, reader=None):
+        out, err, calls = io.StringIO(), io.StringIO(), []
+
+        def default_setter(node, text):
+            calls.append(text)
+            return text
+        sys_err, sys.stderr = sys.stderr, err
+        try:
+            rc = s.main(self.ARGV, reader=reader or (lambda pid, **kw: self.ENTRY if nodes is None else nodes), out=out,
+                        setter=setter or default_setter)
+        finally:
+            sys.stderr = sys_err
+        return rc, out.getvalue().strip(), err.getvalue(), calls
+
+    def test_set_and_read_back_equal_is_rc0(self):
+        rc, out, _, calls = self.go()
+        self.assertEqual((rc, out, calls), (0, "SET " + self.PATH, [self.PATH]))
+
+    def test_node_without_editabletext_is_rc1_and_nothing_is_set(self):
+        rc, out, err, calls = self.go(nodes=[dict(self.ENTRY[0], editable=False)])
+        self.assertEqual((rc, out, calls), (1, "", []))
+        self.assertIn("EditableText", err)
+
+    def test_no_matching_node_is_rc1(self):
+        rc, _, err, calls = self.go(nodes=[dict(self.ENTRY[0], role="push button")])
+        self.assertEqual((rc, calls), (1, []))
+        self.assertTrue(err.strip())
+
+    def test_readback_that_differs_is_rc3_mismatch(self):
+        rc, out, _, _ = self.go(setter=lambda node, text: text[4:])
+        self.assertEqual((rc, out), (3, "MISMATCH " + self.PATH[4:]))
+
+    def test_reader_unavailable_is_rc2(self):
+        def boom(pid, **kw):
+            raise s.Unavailable("no accessibility bus")
+        rc, out, _, _ = self.go(reader=boom)
+        self.assertEqual((rc, out), (2, "UNAVAILABLE no accessibility bus"))
+
+    def test_setter_error_is_rc2(self):
+        def boom(node, text):
+            raise RuntimeError("refused")
+        rc, out, _, _ = self.go(setter=boom)
+        self.assertEqual(rc, 2)
+        self.assertTrue(out.startswith("UNAVAILABLE"))
+
+    def test_text_argument_is_required(self):
+        rc = s.main(["settext", "--regex", "^"], reader=lambda pid, **kw: self.ENTRY, out=io.StringIO())
+        self.assertEqual(rc, 64)
+
+
 if __name__ == "__main__":
     unittest.main()

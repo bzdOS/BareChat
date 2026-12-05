@@ -346,13 +346,19 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
         Ok(resp) => {
             for ev in resp.chunk.iter() {
                 use matrix_sdk_common::deserialized_responses::TimelineEventKind;
+                let mut utd: Option<String> = None;
                 let raw_str = match &ev.kind {
-                    TimelineEventKind::PlainText { event } |
-                    TimelineEventKind::UnableToDecrypt { event, .. } => event.json().get().to_owned(),
+                    TimelineEventKind::UnableToDecrypt { event, utd_info } => {
+                        utd = Some(utd_reason_text(&utd_info.reason));
+                        event.json().get().to_owned()
+                    }
+                    TimelineEventKind::PlainText { event } => event.json().get().to_owned(),
                     TimelineEventKind::Decrypted(d) => d.event.json().get().to_owned(),
                 };
                 let val: serde_json::Value = serde_json::from_str(&raw_str).unwrap_or(serde_json::Value::Null);
-                events.push(console_event_json(&val));
+                let mut cev = console_event_json(&val);
+                if let Some(reason) = utd { set_utd_reason(&mut cev, &reason); }
+                events.push(cev);
             }
             attach_reactions(&mut events);
             end_token = resp.end.clone().unwrap_or_default();
@@ -381,10 +387,35 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
             }
         }
     }
-    let mut obj = serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": end_token});
+    let mut obj = serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": end_token, "device_id": client.device_id().map(|d| d.to_string()).unwrap_or_default()});
     if from_cache { obj["fromCache"] = serde_json::json!(true); }
     out(&obj);
     Ok(())
+}
+
+/// Why an event could not be decrypted, as short diagnostic text (never key material).
+fn utd_reason_text(r: &matrix_sdk_common::deserialized_responses::UnableToDecryptReason) -> String {
+    use matrix_sdk_common::deserialized_responses::UnableToDecryptReason as R;
+    #[allow(unreachable_patterns)]
+    match r {
+        R::MissingMegolmSession { withheld_code: None } => "missing_session".to_string(),
+        R::MissingMegolmSession { withheld_code: Some(code) } => format!("missing_session withheld={}", code.as_str()),
+        R::UnknownMegolmMessageIndex => "unknown_index".to_string(),
+        R::MegolmDecryptionFailure => "decryption_failure".to_string(),
+        R::MalformedEncryptedEvent => "malformed".to_string(),
+        R::PayloadDeserializationFailure => "payload_deserialization".to_string(),
+        R::MismatchedIdentityKeys => "mismatched_identity_keys".to_string(),
+        R::SenderIdentityNotTrusted(level) => format!("sender_not_trusted {level}"),
+        R::Unknown => "unknown".to_string(),
+        // StateKeyVerificationFailed exists only with an SDK feature this build may not enable.
+        _ => format!("{r:?}"),
+    }
+}
+
+/// Sets `encrypted.utd_reason` on an event dict, creating `encrypted` when missing.
+fn set_utd_reason(ev: &mut serde_json::Value, reason: &str) {
+    if !ev.get("encrypted").map(|e| e.is_object()).unwrap_or(false) { ev["encrypted"] = serde_json::json!({}); }
+    ev["encrypted"]["utd_reason"] = serde_json::json!(reason);
 }
 
 /// One `timeline` event dict from a raw event JSON. `redacted` is true when the
@@ -997,6 +1028,32 @@ async fn probe_revoke(hs: &str, user: &str, pass: &str) -> Result<serde_json::Va
 #[cfg(test)]
 mod tests {
     use super::*;
+    use matrix_sdk_common::deserialized_responses::{UnableToDecryptReason as R, VerificationLevel, WithheldCode};
+    #[test]
+    fn utd_reason_text_maps_every_variant() {
+        assert_eq!(utd_reason_text(&R::MissingMegolmSession { withheld_code: None }), "missing_session");
+        assert_eq!(utd_reason_text(&R::MissingMegolmSession { withheld_code: Some(WithheldCode::Unverified) }), "missing_session withheld=m.unverified");
+        assert_eq!(utd_reason_text(&R::MissingMegolmSession { withheld_code: Some(WithheldCode::Blacklisted) }), "missing_session withheld=m.blacklisted");
+        assert_eq!(utd_reason_text(&R::MissingMegolmSession { withheld_code: Some(WithheldCode::NoOlm) }), "missing_session withheld=m.no_olm");
+        assert_eq!(utd_reason_text(&R::MissingMegolmSession { withheld_code: Some(WithheldCode::Unauthorised) }), "missing_session withheld=m.unauthorised");
+        assert_eq!(utd_reason_text(&R::UnknownMegolmMessageIndex), "unknown_index");
+        assert_eq!(utd_reason_text(&R::MegolmDecryptionFailure), "decryption_failure");
+        assert_eq!(utd_reason_text(&R::MalformedEncryptedEvent), "malformed");
+        assert_eq!(utd_reason_text(&R::PayloadDeserializationFailure), "payload_deserialization");
+        assert_eq!(utd_reason_text(&R::MismatchedIdentityKeys), "mismatched_identity_keys");
+        assert_eq!(utd_reason_text(&R::SenderIdentityNotTrusted(VerificationLevel::UnsignedDevice)), format!("sender_not_trusted {}", VerificationLevel::UnsignedDevice));
+        assert_eq!(utd_reason_text(&R::Unknown), "unknown");
+    }
+    #[test]
+    fn set_utd_reason_creates_or_extends_encrypted() {
+        let mut ev = serde_json::json!({"type": "m.room.encrypted"});
+        set_utd_reason(&mut ev, "unknown_index");
+        assert_eq!(ev["encrypted"]["utd_reason"], "unknown_index");
+        let mut ev2 = console_event_json(&serde_json::json!({"type": "m.room.encrypted", "content": {"session_id": "S"}}));
+        set_utd_reason(&mut ev2, "missing_session");
+        assert_eq!(ev2["encrypted"]["session_id"], "S");
+        assert_eq!(ev2["encrypted"]["utd_reason"], "missing_session");
+    }
     #[test]
     fn room_info_json_has_expected_keys() {
         let v = room_info_json("!r:s", Some(true), 2, 1, Some("N"), "join");

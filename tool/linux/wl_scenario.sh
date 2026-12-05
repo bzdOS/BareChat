@@ -602,6 +602,17 @@ step invite_a "invite row of $room; room state: $enc; leftover invites of A: $de
 # ---- 4 A accepts the invite and opens the room ----
 # The Accept button sits under the room's name in the row and is pressed through the accessibility tree.
 # The proof that it worked is on the server: A is among the room's joined members.
+# The row's name shows in the tree before its Accept node (the row is rebuilt after the search filter); the one-shot
+# act raced that (1 of 32 runs on 06.12). So wait, bounded in real seconds, for the node; a miss falls through to the act.
+acc_t=$SECONDS
+while :; do
+  sem_has "$(accept_needle)"; acc_rc=$?
+  [ "$acc_rc" = 1 ] || break
+  [ $((SECONDS - acc_t)) -ge 15 ] && break
+  sleep 1
+done
+[ "$acc_rc" = 2 ] && fail join_a "$sem_why"
+[ $((SECONDS - acc_t)) -ge 1 ] && say "join_a: the Accept node of the invite row: waited $((SECONDS - acc_t))s for it"
 media_sem_act accept "$(accept_needle)" || fail join_a "Accept button of the invite row: $sem_why"
 jr="$(peer joined "$tokB" "$rid" "$mxid_a" 30)" || fail join_a "A among the joined members of the room: $jr"
 # Opening the room is the oracle that the join reached the app: a chat screen has the composer.
@@ -676,19 +687,41 @@ media_recv_steps() {
 #   "Remove attachment" control (BCPendingAttachmentBar / BCPendingFilesBar, chat_input.dart: the IconButton tooltip, a
 #   node name) or the staged file's name; it is in the tree while a file waits above the composer, gone after send.
 media_staged_needle() { printf '%s' '(remove attachment|удалить вложение)'; }
-# purpose: After typing the path into the chooser's location entry and before Return: read the entry's text from the
-#   chooser's tree; when it is readable and is not exactly the typed path (a lost leading "/" still contains the base name), retype once (Ctrl+L, Ctrl+A, the path).
-#   An unreadable entry is not a verdict (the checks after Return decide). input: $1 path. rc 0 always.
-media_location_check() {
-  local pid got; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
-  # --role text: the entry itself. Without it the first node with a Text interface answered, the chooser window
-  #   (name "flutter picker"), and a correct path was typed over a second time (05.12, Linux media_send_file).
-  got="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} field --regex --role text ${pid:+--pid "$pid"} --app-name "$(chooser_app_re)" '^' 2>/dev/null)" || { say "submit: location entry unreadable"; return 0; }
-  got="${got#"${got%%[![:space:]]*}"}"; got="${got%"${got##*[![:space:]]}"}" # surrounding whitespace is not part of the path
-  [ "$got" = "$1" ] && { say "submit: location entry holds the path"; return 0; }
-  say "submit: location entry holds [${got:-nothing}] not the typed path $1; typing the path again"
-  wl_input key ctrl+l; sleep 1; wl_input key ctrl+a; printf '%s' "$1" | wl_input type; sleep 1
+# purpose: Put a path into the chooser's location entry (the caller has already pressed Ctrl+L, and Ctrl+A when the entry
+#   may hold text). First through the AT-SPI EditableText interface (wl_semantics.py settext: the text is set whole and read
+#   back, no key is typed; the GTK entry's autocompletion ate the leading "/var" of a typed path, 06.12 media_send_file);
+#   only when settext fails (rc != 0, reason said) the path is typed through the virtual keyboard as before.
+#   input: $1 path. output: none; rc 0.
+media_location_set() {
+  local pid r rc; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  r="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} settext --regex --role text ${pid:+--pid "$pid"} --app-name "$(chooser_app_re)" '^' --text "$1" 2>&1)"; rc=$?
+  [ "$rc" = 0 ] && return 0
+  r="${r//$'\n'/ }"
+  say "submit: settext failed (rc $rc: ${r:-no output}); typing the path"
+  printf '%s' "$1" | wl_input type; sleep 1
   return 0
+}
+# purpose: After the path went into the chooser's location entry and before Open: read the entry's text from the
+#   chooser's tree; when it is readable and is not exactly the path (a lost leading "/" still contains the base name), set it
+#   again (Ctrl+L, Ctrl+A, media_location_set) and read again: at most 3 sets, stopping as soon as the entry reads right.
+#   Still wrong after the third set: said, and the run goes on (the staged check after Open decides). An unreadable entry
+#   is not a verdict (the checks after Open decide). input: $1 path. rc 0 always.
+media_location_check() {
+  local pid got n=0; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  while :; do
+    # --role text: the entry itself. Without it the first node with a Text interface answered, the chooser window
+    #   (name "flutter picker"), and a correct path was typed over a second time (05.12, Linux media_send_file).
+    got="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} field --regex --role text ${pid:+--pid "$pid"} --app-name "$(chooser_app_re)" '^' 2>/dev/null)" || { say "submit: location entry unreadable"; return 0; }
+    got="${got#"${got%%[![:space:]]*}"}"; got="${got%"${got##*[![:space:]]}"}" # surrounding whitespace is not part of the path
+    [ "$got" = "$1" ] && { say "submit: location entry holds the path"; return 0; }
+    if [ "$n" -ge 3 ]; then
+      say "submit: location entry holds [${got:-nothing}] not the path $1 after $n attempts to set it; going on"
+      return 0
+    fi
+    n=$((n + 1))
+    say "submit: location entry holds [${got:-nothing}] not the path $1; setting the path again ($n of 3)"
+    wl_input key ctrl+l; sleep 1; wl_input key ctrl+a; media_location_set "$1"; sleep 1
+  done
 }
 # purpose: Confirm the path typed into the chooser's location entry by the chooser's own Open button (AT-SPI Action
 #   "click" on the push button, chooser_open_needle), not by a Return key. 05.12: a Return sent through the virtual
@@ -788,7 +821,7 @@ media_ui() {
         done; } >"$out/16-dialog-portal.txt" 2>&1
       printf 'tree dump: %s (%s lines)\n' "$out/16-dialog-atspi.txt" "$(grep -c . "$out/16-dialog-atspi.txt" 2>/dev/null)" ;;
     submit) # $2 path, $3 optional file name: with it the step is VERIFIED by the tree (chooser gone AND file staged)
-      wl_input key ctrl+l; sleep 1; printf '%s' "$2" | wl_input type; sleep 1
+      wl_input key ctrl+l; sleep 1; media_location_set "$2"; sleep 1
       [ -n "${3:-}" ] && media_location_check "$2"
       chooser_confirm submit; sleep 3
       [ -n "${3:-}" ] && { media_stage_wait "$3" || return 1; }
@@ -796,7 +829,7 @@ media_ui() {
     submit-multi) # $2 folder, $3 n: navigate the chooser into the folder, select every row of its Files table (AT-SPI
       # Table interface, wl_semantics.py selectall: the GTK list refuses Selection.select_all), check the count, press Open
       local want="$3" got=""
-      wl_input key ctrl+l; sleep 1; printf '%s' "$2" | wl_input type; sleep 1; chooser_confirm submit-multi; sleep 3
+      wl_input key ctrl+l; sleep 1; media_location_set "$2"; sleep 1; chooser_confirm submit-multi; sleep 3
       for t0 in 1 2 3 4 5 6; do
         got="$(SEM_APP_NAME="$(chooser_app_re)" sem_select_all '^files' table)"
         [ "$got" = "SELECTED $want" ] && break
@@ -869,7 +902,7 @@ notsent_needle() { printf '%s' '(не отправлено|not sent)'; }
 # input: none (globals media_on, ua, ub, rid, out, run, log, here). A no-op when media_on != 1.
 media_send_steps() {
   export out STAND_WL_RUN STAND_IO here log WL_SEMANTICS_CMD WL_SEMANTICS_TIMEOUT
-  export -f wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
+  export -f wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
   if [ "$media_on" = 1 ]; then
     export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
     for mk in file archive nonlatin image image_exif images_multi video sticker voice video_note; do

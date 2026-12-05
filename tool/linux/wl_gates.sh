@@ -52,11 +52,21 @@ gate_row() {
 #   input: $1 the step to fail. output: global tree_txt.
 #   ONE walk of the tree (the text verb), bounded by WL_SEMANTICS_TIMEOUT (not extended); it used to be two (has '.',
 #   then text). Every read logs "tree_read ms=<n> nodes=<n>" so growth of the read shows in the next scenario log.
+#   A read that TIMES OUT (rc 124 only; any other rc fails at once) is read ONE more time with the same timeout after
+#   WL_TREE_RETRY_PAUSE s (default 1), logging "tree_read ms=<n> nodes=0 rc=124 retry": one AT-SPI hiccup of the tool is
+#   not an app verdict (6 of 80 runs failed on a single 6 s timeout). Two timeouts in a row fail the step as before.
 tree_read() {
-  local pid all rc why t0 ms n
-  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"; t0="$(date +%s%3N)"
-  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} text ${pid:+--pid "$pid"} 2>&1; echo "rc=$?")"
-  rc="${all##*rc=}"; ms=$(( $(date +%s%3N) - t0 ))
+  local pid all rc why t0 ms n try=0
+  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  while :; do
+    t0="$(date +%s%3N)"
+    all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} text ${pid:+--pid "$pid"} 2>&1; echo "rc=$?")"
+    rc="${all##*rc=}"; ms=$(( $(date +%s%3N) - t0 ))
+    if [ "$rc" = 124 ] && [ "$try" = 0 ]; then
+      try=1; say "tree_read ms=$ms nodes=0 rc=124 retry"; sleep "${WL_TREE_RETRY_PAUSE:-1}"; continue
+    fi
+    break
+  done
   if [ "$rc" != 0 ]; then
     why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
     [ "$rc" = 124 ] && why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
@@ -89,11 +99,16 @@ header_count() { printf '%s' "$1" | grep -Eo '[0-9]+ ?(сообщ|msg)' | head -
 # purpose: Whether the composer text field of the current side holds keyboard focus, from the AT-SPI state FOCUSED of
 #   the node composer_needle names (wl_semantics.py focused; l10n chatInputMessageHint, chat_input.dart). Nothing is
 #   drawn or measured. output: rc 0 focused, 1 the node is there and not focused, 3 no such node in a readable tree,
-#   2 the tree cannot be read. The reason of rc 2 and 3 is in the global composer_why.
+#   2 the tree cannot be read (a single timeout is retried once). The reason of rc 2 and 3 is in the global composer_why.
 composer_focused() {
-  local pid all rc; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"; composer_why=""
-  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} focused --regex ${pid:+--pid "$pid"} --role text "$(composer_needle)" 2>&1; echo "rc=$?")"
-  rc="${all##*rc=}"
+  local pid all rc try=0; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"; composer_why=""
+  while :; do
+    all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} focused --regex ${pid:+--pid "$pid"} --role text "$(composer_needle)" 2>&1; echo "rc=$?")"
+    rc="${all##*rc=}"
+    # a timeout (rc 124 only) is read once more, same timeout, as in tree_read
+    if [ "$rc" = 124 ] && [ "$try" = 0 ]; then try=1; sleep "${WL_TREE_RETRY_PAUSE:-1}"; continue; fi
+    break
+  done
   case "$rc" in
     0) return 0 ;;
     1) return 1 ;;
@@ -177,7 +192,21 @@ type_send() {
     composer_has "$composer_txt" "$want" && { ok=1; break; }
   done
   [ "$ok" = 1 ] || fail "$2" "typed text visible in the composer before Return"
-  wl_input key Return; sleep 2
+  # A Return can be lost like any key: after it the composer must be empty of the line (the app clears it on send).
+  # Up to 5 reads 1 s apart; if the text is still there Return is pressed once more, then the same wait, then the step fails.
+  local sent=0 press
+  for press in 1 2; do
+    wl_input key Return
+    for i in 1 2 3 4 5; do
+      sleep 1
+      composer_read "$2"
+      composer_has "$composer_txt" "$want" || { sent=1; break; }
+    done
+    [ "$sent" = 1 ] && break
+    [ "$press" = 1 ] && say "type_send $2: composer still holds the text after Return; pressing Return again"
+  done
+  [ "$sent" = 1 ] || fail "$2" "message still in the composer after Return (pressed twice)"
+  sleep 1
 }
 # purpose: The semantics name of a quick-reaction emoji button: the row of the message menu (message_bubble.dart:4962-4970)
 #   and the desktop hover bar (HoverReactionBar, chat_view.dart:9487-9490) both use Semantics(button: true, label:
@@ -373,6 +402,8 @@ wl_open_room_by_search() {
 }
 if wl_set_a_erase; then
   me="delr-$run"
+  # the server's view of B's room before and after the send tells a send that never reached the server from one A did not show
+  srv_before="$(peer raw "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "raw before delr send: $srv_before"
   with_b type_send "$me" g3_delete_erase_receiver
   if wait_text 14e-delr-before-a g3_delete_erase_receiver "$chat_re && $me" 60; then
     shot 14e-delr-before-a g3_delete_erase_receiver; tree_read g3_delete_erase_receiver; ea0="$tree_txt"
@@ -386,7 +417,8 @@ if wl_set_a_erase; then
       gate_row g3_delete_erase_receiver "BLOCKED: the redaction was not accepted by the server ($rd)" "$last_frame"
     fi
   else
-    gate_row g3_delete_erase_receiver "BLOCKED: B's message $me never appeared in A's chat (nothing deleted)" "$last_frame"
+    srv_after="$(peer raw "$tokB" "$rid" "bc_lin_$ub" 2>&1)"; say "raw after delr send: $srv_after"
+    gate_row g3_delete_erase_receiver "BLOCKED: B's message $me never appeared in A's chat (nothing deleted); server before: $srv_before; after: $srv_after" "$last_frame"
   fi
 else
   gate_row g3_delete_erase_receiver "BLOCKED: A could not be restarted with Allow erase on and the room reopened" "$last_frame"

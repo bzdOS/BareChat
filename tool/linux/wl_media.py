@@ -359,10 +359,18 @@ def _send_staged(ui, count=1):
     return None
 
 
+class _Events(list):
+    """Timeline events (a plain list) that also carries the console's own device id, when the output had one."""
+    device_id = ""
+
+
 def _timeline_events(binpath, user, pw, room, d):
     rc, out, _ = console(binpath, ["timeline", user, "-", room, "30"], pw, d)
     js = _last_json(out)
-    return (js.get("events") or []) if js and rc == 0 else []
+    ev = _Events((js.get("events") or []) if js and rc == 0 else [])
+    if js and rc == 0:
+        ev.device_id = str(js.get("device_id") or "")
+    return ev
 
 
 def _fetch(binpath, user, pw, room, d, event_id, outdir, timeout=180):
@@ -380,14 +388,18 @@ def app_events_summary(events, app_part, names, window=30, limit=5):
             if app_part in str(e.get("sender", "")) and not e.get("redacted")]
     mine.sort(key=lambda t: (t[0], t[1]), reverse=True)
     undec = sum(1 for _, _, e in mine if e.get("type") == "m.room.encrypted")
+    dev = str(getattr(events, "device_id", "") or "")
+    tail = "; console device=%s" % dev if dev else ""
     if not mine:
-        return "app events in the last %d: none; undecrypted: 0" % window
+        return "app events in the last %d: none; undecrypted: 0%s" % (window, tail)
     parts = []
     for _, _, e in mine[:limit]:
         typ = str(e.get("type") or "?")
         if typ == "m.room.encrypted":
-            sid = str((e.get("encrypted") or {}).get("session_id") or "")[:8]
-            parts.append("%s undecrypted session=%s" % (typ, sid or "?"))
+            enc = e.get("encrypted") or {}
+            sid = str(enc.get("session_id") or "")[:8]
+            reason = str(enc.get("utd_reason") or "")
+            parts.append("%s undecrypted session=%s%s" % (typ, sid or "?", " reason=%s" % reason if reason else ""))
             continue
         label = "%s %s" % (typ, e.get("msgtype") or "msgtype=?")
         text = str(e.get("name") or e.get("body") or "")
@@ -396,7 +408,7 @@ def app_events_summary(events, app_part, names, window=30, limit=5):
         elif text:
             label += " body=<other, %d chars>" % len(text)
         parts.append(label)
-    return "app events in the last %d: %d (newest first: %s); undecrypted: %d" % (window, len(mine), "; ".join(parts), undec)
+    return "app events in the last %d: %d (newest first: %s); undecrypted: %d%s" % (window, len(mine), "; ".join(parts), undec, tail)
 
 
 def _send_file_route(kind, app_part, user, pw, room, d, run, binpath, ui, sleep, clock, dialog_wait, event_wait):

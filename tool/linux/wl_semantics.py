@@ -40,6 +40,13 @@ semantics tree through ATK) instead of recognising text on a screenshot.
   wl_semantics.py field [--pid N] [--regex] [--role R] NEEDLE   print the text content (Atspi Text)
                                                   of the first matching node that has a Text
                                                   interface; rc 1 when there is none
+  wl_semantics.py settext [--pid N] [--regex] [--role R] NEEDLE --text TEXT   set the text of the first matching node
+                                                  that has an AT-SPI EditableText interface (set_text_contents: no
+                                                  key is typed, so no leading character is lost to an
+                                                  autocompletion) and read it back through the Text interface.
+                                                  Prints "SET <read back>" rc 0 when it equals TEXT, rc 3 and
+                                                  "MISMATCH <read back>" when it differs, rc 1 (reason on stderr)
+                                                  when no node matches or none has EditableText, 2 UNAVAILABLE.
 
 Every command takes --app-name REGEX: instead of the one application of --pid (or named "barechat"),
 read EVERY application of the accessibility registry whose name matches the regular expression
@@ -344,6 +351,28 @@ def _live_fields(atspi, acc, node):
             node["text"] = atspi.Text.get_text(ti, 0, atspi.Text.get_character_count(ti))
     except Exception:
         pass
+    try:
+        node["editable"] = acc.get_editable_text_iface() is not None
+    except Exception:
+        node["editable"] = False
+
+
+def do_live_settext(node, text):
+    """Set the text of a node taken from collect(match=...) through the AT-SPI EditableText interface and
+    return what the Text interface reads back afterwards (None when the node has no EditableText)."""
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+    acc = node["_acc"]
+    ei = acc.get_editable_text_iface()
+    if ei is None:
+        return None
+    if not Atspi.EditableText.set_text_contents(ei, text):
+        raise RuntimeError("set_text_contents refused the text")
+    ti = acc.get_text_iface()
+    if ti is None:
+        raise RuntimeError("no Text interface to read the text back")
+    return Atspi.Text.get_text(ti, 0, Atspi.Text.get_character_count(ti))
 
 
 def do_live_action(node, index):
@@ -470,13 +499,15 @@ def _walk(atspi, acc, out, depth, st):
             _walk(atspi, child, out, depth + 1, st)
 
 
-def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None):
+def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, setter=None):
     args = list(argv)
-    if not args or args[0] not in ("dump", "tree", "text", "has", "find", "act", "field", "focused", "selectall"):
-        print("usage: wl_semantics.py dump|tree|has|find|act|field|focused|selectall [--pid N] [--regex] [--role R] [--action A] ...", file=sys.stderr)
+    if not args or args[0] not in ("dump", "tree", "text", "has", "find", "act", "field", "focused", "selectall", "settext"):
+        print("usage: wl_semantics.py dump|tree|has|find|act|field|focused|selectall|settext [--pid N] [--regex] [--role R] [--action A] ...", file=sys.stderr)
         return 64
     performer = performer or do_live_action
     selector = selector or do_live_selectall
+    setter = setter or do_live_settext
+    new_text = None
     cmd, rest = args[0], args[1:]
     pid, regex, rects, words, role, app_name, action = None, False, False, [], None, None, None
     i = 0
@@ -493,6 +524,9 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None):
         elif rest[i] == "--action" and i + 1 < len(rest):
             action = rest[i + 1]
             i += 2
+        elif rest[i] == "--text" and i + 1 < len(rest):
+            new_text = rest[i + 1]
+            i += 2
         elif rest[i] == "--rects":
             rects = True
             i += 1
@@ -502,12 +536,15 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None):
         else:
             words.append(rest[i])
             i += 1
-    if cmd in ("act", "field", "focused", "selectall") and not words:
+    if cmd in ("act", "field", "focused", "selectall", "settext") and not words:
         print("usage: wl_semantics.py %s [--role R] needle" % cmd, file=sys.stderr)
+        return 64
+    if cmd == "settext" and new_text is None:
+        print("usage: wl_semantics.py settext [--role R] needle --text TEXT", file=sys.stderr)
         return 64
     kw = {"app_name": app_name} if app_name else {}
     try:
-        if cmd in ("act", "field", "selectall"):
+        if cmd in ("act", "field", "selectall", "settext"):
             nodes = reader(pid, rects=rects, match=lambda n: _role_ok(n, role) and _hit(n, words[0], regex), **kw)
         elif cmd == "tree":
             nodes = reader(pid, rects=True, full=True, **kw)
@@ -545,6 +582,24 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None):
             print("no row of the node ended up selected", file=sys.stderr)
             return 1
         print("SELECTED %d" % n_sel, file=out)
+        return 0
+    if cmd == "settext":
+        cands = [n for n in nodes if _role_ok(n, role) and _hit(n, words[0], regex) and n.get("editable")]
+        if not cands:
+            print(miss_reason(nodes, words[0], regex, role) + " (no node with an EditableText interface)", file=sys.stderr)
+            return 1
+        try:
+            got = setter(cands[0], new_text)
+        except Exception as e:
+            print("UNAVAILABLE settext failed: %s" % e, file=out)
+            return 2
+        if got is None:
+            print("the node has no EditableText interface", file=sys.stderr)
+            return 1
+        if got != new_text:
+            print("MISMATCH %s" % got, file=out)
+            return 3
+        print("SET %s" % got, file=out)
         return 0
     if cmd == "focused":
         node = select_node(nodes, words[0], regex, role)
