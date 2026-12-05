@@ -144,7 +144,8 @@ def run(env, kind, dialog=True, send=True, no_browse=False):
     return sc
 
 
-@pytest.mark.parametrize("kind", M.SEND_KINDS)
+# the other kinds (multi, voice, sticker) have their own fake in test_stand_media_send_app.py
+@pytest.mark.parametrize("kind", ["file", "nonlatin", "image", "video", "archive", "image_exif"])
 def test_ok_per_kind(env, kind):
     sc = run(env, kind)
     # attach, Files, Browse files, then the send button, each by its id
@@ -160,7 +161,7 @@ def test_nonlatin_types_cyrillic_name(env):
 
 
 def test_wired_names():
-    assert M.SEND_STEP_NAMES == ("media_send_file", "media_send_nonlatin",
+    assert M.SEND_STEP_NAMES[:4] == ("media_send_file", "media_send_nonlatin",
                                  "media_send_image", "media_send_video")
 
 

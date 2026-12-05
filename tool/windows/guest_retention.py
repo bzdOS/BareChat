@@ -117,6 +117,9 @@ _USERTEMP_ENTRY = re.compile(r"^e:\\bc-guest\\usertemp\\([^\\]+)$")
 # big top-level AppData dirs) and lists the direct children of Temp and the
 # *.dmp files of CrashDumps with mtime and a reparse flag. @QUICK@ = $true
 # only measures free/total (used again after the cleanup).
+# The last statement prints END|: completeness of the output is decided by that
+# line, never by the exit code (powershell -EncodedCommand exits 1 when the
+# last statement before it hit an error, e.g. a missing CrashDumps dir).
 PROFILE_SCRIPT = r"""
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Continue'
@@ -168,6 +171,7 @@ foreach ($u in @(Get-ChildItem -LiteralPath 'C:\ProfileDisk\Users' -Directory -F
     'TEMPITEM|' + $i.FullName + '|' + [int64]$i.Length + '|' + $i.LastWriteTime.ToString('s') + '|' + $(if ($lnk) { 'R' } else { '-' })
   }
 }
+'END|'
 """
 
 # Deletes exact paths inside a profile Temp/CrashDumps dir. Re-checked in the
@@ -262,6 +266,15 @@ def run_ps(script, timeout=600):
     if len(enc) > MAX_ENCODED:
         raise G.GuestError(f"script too long for a command line: {len(enc)}")
     return G.run_encoded_ps(script, POWERSHELL, timeout)
+
+
+END_MARK = "END|"
+
+
+def has_end(text):
+    """True when the script reached its last statement (END| as last line)."""
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    return bool(lines) and lines[-1] == END_MARK
 
 
 def chunk_paths(paths, template=None):
@@ -557,8 +570,9 @@ def main(argv=None):
     def go():
         keep = keep_set(args.candidate, args.keep)
         rc, text = run_ps(LIST_SCRIPT + profile_script(False), timeout=900)
-        if rc != 0:
-            raise G.GuestError(f"listing failed rc={rc}: {text[-200:]}")
+        if not has_end(text):
+            raise G.GuestError(
+                f"listing failed rc={rc} (no END| marker): {text[-200:]}")
         items, store_items, fb_items = parse_listing(text)
         fb_todo, fb_kept = select_flutter_build(fb_items)
         keep = keep | fb_kept
@@ -594,7 +608,7 @@ def main(argv=None):
             profile_cleanup(now, ptodo) if ptodo else (0, 0, 0, 0))
         if profiles and ptodo:   # free space after the cleanup, measured
             rc, qtext = run_ps(profile_script(True), timeout=600)
-            if rc == 0:
+            if has_end(qtext):
                 profiles = parse_profile(qtext)[1]
         for user, free, _total, _t, _top in profiles:
             if free < PROFILE_MIN_FREE:
