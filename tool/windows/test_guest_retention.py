@@ -38,7 +38,7 @@ class Fake:
     def guest_ps(self, script, timeout=0):
         self.scripts.append(script)
         if "@PATHS@" not in script and "Remove-Item" not in script:
-            return 0, LISTING
+            return 0, LISTING + "END|\n"
         import re
         paths = re.findall(r"'([^']*)'", script.split("@(", 1)[1])
         return 0, "".join(f"GONE|{p}\n" for p in paths)
@@ -149,7 +149,7 @@ class FakeAgent:
             out = "".join(f"GONE|{p}\n" for p in re.findall(
                 r"'([^']*)'", self.last.split("@(", 1)[1]))
         else:
-            out = self.listing
+            out = self.listing + "END|\n"
         return {"exited": True, "exitcode": 0,
                 "out-data": base64.b64encode(out.encode()).decode()}
 
@@ -363,7 +363,7 @@ def test_store_delete_is_exact_path(monkeypatch, capsys):
 
     def with_store(script, timeout=0):
         if "@PATHS@" not in script and "Remove-Item" not in script:
-            return 0, LISTING + STORE  # list script: not recorded
+            return 0, LISTING + STORE + "END|\n"  # list script: not recorded
         return Fake.guest_ps(fake, script, timeout)  # records the delete itself
 
     monkeypatch.setattr(R, "run_ps", with_store)
@@ -395,7 +395,7 @@ def _fb_run(monkeypatch, capsys, listing, argv):
 
     def ps(script, timeout=0):
         if "@PATHS@" not in script and "Remove-Item" not in script:
-            return 0, listing
+            return 0, listing + "END|\n"
         return Fake.guest_ps(fake, script, timeout)
 
     monkeypatch.setattr(R, "run_ps", ps)
@@ -474,7 +474,7 @@ def test_flutter_build_lock_is_skipped_and_other_classes_unchanged(
 
     def ps(script, timeout=0):
         if "@PATHS@" not in script and "Remove-Item" not in script:
-            return 0, LISTING + _fb(5)
+            return 0, LISTING + _fb(5) + "END|\n"
         rc, t = Fake.guest_ps(fake, script, timeout)
         return rc, t.replace(f"GONE|{locked}", f"LEFT|{locked}|{SHARING}")
 
@@ -581,7 +581,7 @@ class ProfFake:
     def guest_ps(self, script, timeout=0):
         self.scripts.append(script)
         if "$quick = $true" in script:
-            return 0, _profile_listing(free=self.free_after)
+            return 0, _profile_listing(free=self.free_after) + "END|\n"
         if "Get-Item -LiteralPath $p" in script:
             body = script.split("foreach ($p in @(", 1)[1].split(")) {", 1)[0]
             paths = _re.findall(r"'([^']*)'", body)
@@ -598,7 +598,7 @@ class ProfFake:
         if "Remove-Item" in script:
             paths = _re.findall(r"'([^']*)'", script.split("@(", 1)[1])
             return 0, "".join(f"GONE|{p}\n" for p in paths)
-        return 0, LISTING + self.listing
+        return 0, LISTING + self.listing + "END|\n"
 
 
 def _prof(monkeypatch, capsys, argv, fake):
@@ -770,3 +770,52 @@ def test_c_store_all_old_once_e_has_core_for_target():
                 "E:\\bc-store", "E:\\bc-store\\core\\..\\x\\y"):
         with pytest.raises(R.G.GuestError):
             R.check_deletable(bad, R.keep_set([], []))
+
+
+# ---- completeness of a listing is the END| line, not the exit code ----
+
+REAL_TAIL = ("TEMPITEM|C:\\ProfileDisk\\Users\\vdiproftest7\\AppData\\Local"
+             "\\Temp\\wmsetup.log|10|" + OLD + "|-\n"
+             "PROFILE|vdiproftest7|6684741632|67591204864|0|\n")
+
+
+def _rc_run(monkeypatch, capsys, rc, text):
+    def ps(script, timeout=0):
+        return rc, text
+    monkeypatch.setattr(R, "run_ps", ps)
+    with pytest.raises(SystemExit) as e:
+        R.main(CAND)
+    return e.value.code, capsys.readouterr().out
+
+
+def test_rc1_with_full_listing_and_end_marker_is_not_a_failure(
+        monkeypatch, capsys):
+    text = LISTING + f"NOW|{NOW}\n" + REAL_TAIL + "END|\n"
+    code, out = _rc_run(monkeypatch, capsys, 1, text)
+    assert code == 0 and "listing failed" not in out
+    assert "1000 C:\\bc-old1" in out and "DRY guest_retention:" in out
+    assert "vdiproftest7" in out
+    now, profs, items = R.parse_profile(text)
+    assert profs[0][0] == "vdiproftest7" and len(items) == 1
+
+
+def test_rc0_without_end_marker_fails(monkeypatch, capsys):
+    code, out = _rc_run(monkeypatch, capsys, 0, LISTING + f"NOW|{NOW}\n"
+                        + REAL_TAIL)
+    assert code == 1 and "listing failed rc=0" in out
+
+
+def test_rc1_without_end_marker_fails_with_rc(monkeypatch, capsys):
+    code, out = _rc_run(monkeypatch, capsys, 1, LISTING + f"NOW|{NOW}\n"
+                        + REAL_TAIL)
+    assert code == 1 and "listing failed rc=1" in out
+    assert "vdiproftest7" in out   # the tail is kept
+
+
+def test_end_marker_must_be_last_line():
+    assert R.has_end("a\nEND|\r\n\n") and not R.has_end("END|\nPROFILE|x")
+    assert not R.has_end("")
+
+
+def test_scripts_end_with_marker_as_last_statement():
+    assert R.PROFILE_SCRIPT.rstrip().splitlines()[-1] == "'END|'"

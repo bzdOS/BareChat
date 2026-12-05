@@ -17,7 +17,26 @@
 #   path is typed into the dialog's file name box + Enter, the peer finds the
 #   app's event in the room timeline and fetch-media's it; sha256 must equal
 #   the fixture's (image: the EXIF Make too).
-# NOT DONE: send of archive/image_exif/images_multi/voice/video_note/sticker.
+#   archive, image_exif: the same path (one file). images_multi: the dialog is
+#   first pointed at the guest folder (path + Enter), then the three names are
+#   typed quoted, space separated (the Common Item Dialog multi-select
+#   syntax); the peer must get three events, each sha equal to its fixture.
+#   voice: the composer button chat.chat-send-button labelled "Record voice
+#   message" is clicked, the same id labelled "Stop recording" must appear
+#   (else FAIL: the guest has no audio input device / microphone access is
+#   denied; record_windows throws on start), ~2.5 s later it is clicked again;
+#   the peer must get an m.audio with the voice flag, non-empty, audio mime.
+#   sticker: composer chat.chat-composer-emoji-stickers -> chat.chat-composer-
+#   sticker-entry -> sticker-manager.import-photos -> file dialog (PNG path) ->
+#   name dialog "Ok" -> background dialog "Skip" -> tile sticker-manager.
+#   sticker-tile named like the file; the peer must get an m.sticker whose
+#   bytes decode as an image and whose sha256 equals the picked PNG's.
+# NOT DONE (by design): send of video_note. The attach tile (chat.attach-
+#   video-note) exists only if videoNoteSupported() (video_note.dart:29-30)
+#   is true, i.e. ImagePicker().supportsImageSource(camera); on Windows
+#   image_picker_windows is a CameraDelegatingImagePickerPlatform (camera
+#   only with a cameraDelegate, none is set anywhere in lib/), so the app hides
+#   the tile (video_note_recorder.dart:21). Receiving is media_recv_video_note.
 # END_MODULE_STAND_MEDIA
 import base64
 import hashlib
@@ -33,7 +52,8 @@ import zipfile
 KINDS = ("file", "archive", "nonlatin", "image", "image_exif", "images_multi",
          "video", "voice", "video_note", "sticker")
 STEP_NAMES = tuple("media_recv_" + k for k in KINDS)
-SEND_KINDS = ("file", "nonlatin", "image", "video")
+SEND_KINDS = ("file", "nonlatin", "image", "video", "archive", "image_exif",
+              "images_multi", "sticker", "voice")
 SEND_STEP_NAMES = tuple("media_send_" + k for k in SEND_KINDS)
 SEND_FIXTURE = {"image": "image_exif"}   # the sent photo carries EXIF Make
 DIALOG_WORDS = ("file name", "имя файла")
@@ -45,6 +65,15 @@ ATTACH_WAIT = 20      # seconds for the dialog to show after a click
 EVENT_WAIT = 60       # seconds for the app's event to reach the room
 OLD_BINARY = "peer console has no send-file (old binary)"
 EXIF_MAKE = "BareChatCam"
+RECORD_S = 2.5        # seconds the voice recording runs
+UI_WAIT = 20          # seconds for a dialog/sheet of the sticker flow
+STICKER_TILE_WAIT = 60   # the import uploads the picture before its tile shows
+# peer msgtype and accepted mime prefixes of what the app sends
+APP_MSGTYPE = {"voice": "m.audio", "sticker": "m.sticker"}
+APP_MIME_OK = {"voice": ("audio/", "application/ogg", "video/mp4",
+                         "video/3gpp"),   # m4a is ISO media: `file` may say video/mp4
+               "sticker": ("image/",)}
+ARB_FILES = ("intl_en.arb", "intl_ru.arb")
 # kinds whose bubble carries the file name as text; the others show a preview
 # and the bubble itself is the evidence
 NAME_KINDS = ("file", "archive")
@@ -419,13 +448,126 @@ def send_pending(sc, nodes, frame, poll):
     sc.click(pt)
 
 
-def send_step(sc, kind, nodes=None, poll=None, put=None, sleep=None,
-              guest_dir=None):
-    """media_send_<kind>: the app sends a fixture through the native file
-    dialog, B fetches it from the app's event and compares sha256."""
+def arb_strings(keys, root=None):
+    """The app's own label per key in the English and Russian arb files."""
+    root = root or os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
+    out = []
+    for f in ARB_FILES:
+        with open(os.path.join(root, "lib", "l10n", f), encoding="utf-8") as fh:
+            arb = json.load(fh)
+        out += [arb[k] for k in keys]
+    return out
+
+
+def _visible(n):
+    return (not n["offscreen"] and n["box"][2] > n["box"][0]
+            and n["box"][3] > n["box"][1])
+
+
+def named_node(nodes, labels, semid=None, exact=False):
+    """First on-screen node (of AutomationId semid when given) whose accessible
+    name is one of / contains one of labels, case-insensitive; None on a miss.
+    exact: the whole name must equal a label ("Skip" must not hit "Skip all")."""
+    low = [x.lower() for x in labels]
+    for n in nodes:
+        if not _visible(n) or (semid is not None and n["id"] != semid):
+            continue
+        nm = n["name"].strip().lower()
+        if any(nm == x if exact else x in nm for x in low):
+            return n
+    return None
+
+
+def _centre(n):
+    b = n["box"]
+    return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+
+
+def _screen_summary(nodes, limit=8):
+    """A few on-screen ids/names, to say in a failure what the app showed."""
+    seen = [(n["id"] or n["name"])[:40] for n in nodes
+            if _visible(n) and (n["id"] or n["name"])]
+    return ", ".join(seen[:limit]) or "nothing named"
+
+
+def wait_node(nodes, poll, labels, semid=None, exact=False, wait=UI_WAIT):
+    """Poll the UIA tree until a node matches (named_node); it or None."""
+    hit = {}
+
+    def seen():
+        hit["n"] = named_node(nodes(), labels, semid, exact)
+        return hit["n"] is not None
+    poll(seen, wait)
+    return hit.get("n")
+
+
+def check_app_media(kind, ans, fx=None):
+    """'' when the peer's fetch-media answer for the app's event is right for
+    voice/sticker, else the reason (type, voice flag, size, mime, decode, sha)."""
+    want = APP_MSGTYPE[kind]
+    if ans.get("msgtype") != want:
+        return "peer event is %s, expected %s" % (ans.get("msgtype"), want)
+    if kind == "voice" and ans.get("voice") is not True:
+        return "m.audio event has no voice flag"
+    if not isinstance(ans.get("size"), int) or ans["size"] <= 0:
+        return "downloaded content is empty (size %r)" % ans.get("size")
+    path = ans.get("path") or ""
+    mime = subprocess.run(["file", "--mime-type", "-b", path],
+                          capture_output=True, text=True,
+                          timeout=30).stdout.strip()
+    if not any(mime == m or (m.endswith("/") and mime.startswith(m))
+               for m in APP_MIME_OK[kind]):
+        return "mime of the downloaded %s is %r, expected one of %s" % (
+            kind, mime, "/".join(APP_MIME_OK[kind]))
+    if kind == "sticker":
+        r = subprocess.run(["identify", "-format", "%w %h", path + "[0]"],
+                           capture_output=True, text=True, timeout=30)
+        try:
+            w, h = (int(x) for x in r.stdout.split()[:2])
+        except ValueError:
+            w = h = 0
+        if w <= 0 or h <= 0:
+            return "downloaded sticker does not decode as an image"
+        if fx is not None and ans.get("sha256") != fx:
+            return "sticker sha256 mismatch: picked %s, peer fetched %s" % (
+                fx, ans.get("sha256"))
+    return ""
+
+
+def peer_app_media(sc, binary, env, room_id, sender, before, kind, poll,
+                   outdir, wait=EVENT_WAIT):
+    """Peer side: the first event of the app (sender) not in `before` that
+    fetch-media reads as the app's `kind` (m.audio+voice / m.sticker). Events
+    that are another kind are not fetched twice; a failed fetch (not decrypted
+    yet) is retried. The fetch-media answer, or None."""
+    os.makedirs(outdir, mode=0o700, exist_ok=True)
+    seen, found, last = set(), {}, {}
+
+    def got():
+        for e in app_events(sc, binary, env, room_id):
+            eid = e.get("event_id") or ""
+            if e.get("sender") != sender or eid in before or eid in seen \
+                    or not eid.startswith("$"):
+                continue
+            rc, ans = console_json(sc, binary, env,
+                                   ["fetch-media", room_id, eid, outdir])
+            if rc == 0 and ans.get("ok") and \
+                    ans.get("msgtype") == APP_MSGTYPE[kind]:
+                found["ans"] = ans
+                return True
+            last.update(ans if isinstance(ans, dict) else {})
+            if rc == 0 and ans.get("ok") or ans.get("error") == "not_media":
+                seen.add(eid)
+        return False
+    poll(got, wait)
+    if "ans" not in found and last.get("error"):
+        _say(sc, f"media_send_{kind}: last peer fetch error: {last['error']}")
+    return found.get("ans")
+
+
+def _setup(sc, kind):
     import stand_scenario as S
-    poll = poll or S.poll
-    sleep = sleep or time.sleep
     binary = console_binary()
     base = os.path.join(sc.out, "media")
     cdir = os.path.join(base, "console")
@@ -434,59 +576,236 @@ def send_step(sc, kind, nodes=None, poll=None, put=None, sleep=None,
     if not console_has_send_file(binary, env):
         raise S.StepFail(OLD_BINARY)
     fx = make_fixtures(os.path.join(base, "fixtures"), sc.run)
-    item = fx[SEND_FIXTURE.get(kind, kind)]
-    want = sha256_of(item["path"])
+    return binary, env, base, fx
+
+
+def _guest_put(guest_dir):
+    import guest_agent
+    gdir = guest_dir or guest_agent.guest_tmp().rstrip("\\") + "\\media-send"
+    guest_agent.guest_mkdirs(gdir)
+
+    def put(name, blob):
+        guest_agent.guest_write(gdir + "\\" + name, blob)
+        return gdir + "\\" + name
+    return put
+
+
+def _split_path(path):
+    """(folder, name) of a guest path with either separator."""
+    i = max(path.rfind("\\"), path.rfind("/"))
+    return path[:i], path[i + 1:]
+
+
+def send_step(sc, kind, nodes=None, poll=None, put=None, sleep=None,
+              guest_dir=None):
+    """media_send_<kind>: the app sends and B fetches it from the app's event.
+    File kinds go through the native file dialog (images_multi: three names at
+    once) and sha256 is compared with the fixture's; voice and sticker use the
+    app's own recorder / sticker flow."""
+    import stand_scenario as S
+    poll = poll or S.poll
+    sleep = sleep or time.sleep
+    binary, env, base, fx = _setup(sc, kind)
     room_id = sc._b_room_id()
     if nodes is None:
         import uia_reader
         nodes = lambda: uia_reader.read_tree(sc.ps1, getattr(sc, "say", None))
-    if put is None:
-        import guest_agent
-        gdir = guest_dir or guest_agent.guest_tmp().rstrip("\\") + "\\media-send"
-        guest_agent.guest_mkdirs(gdir)
-
-        def put(name, blob):
-            guest_agent.guest_write(gdir + "\\" + name, blob)
-            return gdir + "\\" + name
-    with open(item["path"], "rb") as fh:
-        gpath = put(item["name"], fh.read())
     sender = f"@{sc.user(sc.ua)}:{sc.server_domain()}"
     before = {e.get("event_id") for e in app_events(sc, binary, env, room_id)}
-    open_file_dialog(sc, nodes, sc.frame_a, poll, sleep)
-    sc.type_a(gpath)          # Unicode typing: the Cyrillic name goes as is
-    sc.gi("key", "Enter")
-    sleep(2)
-    send_pending(sc, nodes, sc.frame_a, poll)
-    found = {}
-
-    def arrived():
-        for e in app_events(sc, binary, env, room_id):
-            if e.get("sender") == sender and e.get("event_id") not in before \
-                    and item["name"] in (e.get("name"), e.get("body")):
-                found["id"] = e["event_id"]
-                return True
-        return False
-    if not poll(arrived, EVENT_WAIT):
-        raise S.StepFail(f"no event from the app named {item['name']} in the "
-                         "room (the file dialog took the path but nothing "
-                         "was sent)")
     outdir = os.path.join(base, "received-" + kind)
-    os.makedirs(outdir, mode=0o700, exist_ok=True)
-    rc, ans = console_json(sc, binary, env, ["fetch-media", room_id,
-                                             found["id"], outdir])
-    if rc != 0 or not ans.get("ok"):
-        raise S.StepFail(f"peer fetch-media of the app's event failed: rc={rc}")
-    if ans.get("sha256") != want:
-        raise S.StepFail(f"{item['name']}: received sha256 {ans.get('sha256')}"
-                         f" differs from the fixture's {want}")
-    if kind == "image":
-        with open(ans.get("path") or "", "rb") as fh:
-            got = exif_make(fh.read())
-        if got != EXIF_MAKE:
-            raise S.StepFail(f"EXIF Make of the received photo is {got!r}, "
-                             f"the fixture's is {EXIF_MAKE!r}")
+    if kind == "voice":
+        send_voice(sc, nodes, poll, sleep)
+        ans = peer_app_media(sc, binary, env, room_id, sender, before, kind,
+                             poll, outdir)
+        verdict_app(kind, ans, None)
+    elif kind == "sticker":
+        item = fx["sticker"]
+        gpath = put_fixture(item, put, guest_dir)
+        send_sticker(sc, nodes, poll, sleep, gpath, item["name"])
+        ans = peer_app_media(sc, binary, env, room_id, sender, before, kind,
+                             poll, outdir)
+        verdict_app(kind, ans, sha256_of(item["path"]))
+    else:
+        send_files(sc, kind, nodes, poll, sleep, put, guest_dir, fx, binary,
+                   env, room_id, sender, before, outdir)
     try:
         sc.frame_a(f"m-send-{kind}-bubble")   # the app's bubble, for the record
     except Exception:  # noqa: BLE001
         pass
 
+
+def put_fixture(item, put, guest_dir):
+    put = put or _guest_put(guest_dir)
+    with open(item["path"], "rb") as fh:
+        return put(item["name"], fh.read())
+
+
+def verdict_app(kind, ans, want_sha):
+    import stand_scenario as S
+    if ans is None:
+        raise S.StepFail(f"peer saw no {kind} from the app within {EVENT_WAIT}"
+                         " s (no event of the app that fetch-media reads as "
+                         f"{APP_MSGTYPE[kind]})")
+    why = check_app_media(kind, ans, want_sha)
+    if why:
+        raise S.StepFail(why)
+
+
+def send_voice(sc, nodes, poll, sleep):
+    """Record button -> stop button -> (the peer checks). Fails with the
+    audio-device reason when the recorder never starts."""
+    import stand_scenario as S
+    rec = arb_strings(["chatInputRecordVoiceTooltip"])
+    stop = arb_strings(["chatInputStopRecordingTooltip"])
+    sid = _ids_chat("chat-send-button", "chat.chat-send-button")
+    btn = wait_node(nodes, poll, rec, sid, wait=10)
+    if btn is None:
+        raise S.StepFail("record button not found: no %s labelled %s in the "
+                         "app's UI tree (%s)" % (sid, "/".join(rec),
+                                                 _screen_summary(nodes())))
+    sc.click(_centre(btn))
+    btn = wait_node(nodes, poll, stop, sid)
+    if btn is None:
+        ns = nodes()
+        hints = [n["name"][:80] for n in ns if _visible(n) and any(
+            w in n["name"].lower() for w in ("microph", "audio", "record",
+                                             "error", "микроф", "ошибк"))]
+        raise S.StepFail(
+            "recording did not start: no %s labelled %s after clicking record"
+            " - the guest has no audio input device (or microphone access is "
+            "denied); record_windows throws on start. App shows: %s" % (
+                sid, "/".join(stop), "; ".join(hints) or _screen_summary(ns)))
+    sleep(RECORD_S)
+    btn = named_node(nodes(), stop, sid) or btn
+    sc.click(_centre(btn))
+
+
+def send_sticker(sc, nodes, poll, sleep, gpath, name):
+    """Composer sticker entry -> import from photo -> the PNG -> name dialog ->
+    skip background removal -> the pack's tile is clicked (sends it)."""
+    import stand_scenario as S
+    steps = [("sticker control", "chat-composer-emoji-stickers",
+              "chat.chat-composer-emoji-stickers"),
+             ("Stickers menu entry", "chat-composer-sticker-entry",
+              "chat.chat-composer-sticker-entry")]
+    for what, key, default in steps:
+        semid = _ids_chat(key, default)
+        n = wait_node(nodes, poll, [""], semid, wait=10)
+        if n is None:
+            raise S.StepFail("%s not found: no %s in the app's UI tree (%s)"
+                             % (what, semid, _screen_summary(nodes())))
+        sc.click(_centre(n))
+        sleep(1)
+    imp_id = _sticker_id("import-photos")
+    imp = wait_node(nodes, poll, [""], imp_id)
+    if imp is None:
+        raise S.StepFail("sticker sheet did not open: no %s (%s)" % (
+            imp_id, _screen_summary(nodes())))
+    sc.click(_centre(imp))
+    if not poll(lambda: dialog_shown(nodes()), ATTACH_WAIT):
+        raise S.StepFail("file dialog never opened after import from photo")
+    sc.type_a(gpath)
+    sc.gi("key", "Enter")
+    ok = wait_node(nodes, poll, ["Ok"], exact=True)
+    if ok is None:
+        raise S.StepFail("pack name dialog has no Ok button (%s)" % (
+            _screen_summary(nodes())))
+    sc.click(_centre(ok))
+    skip = arb_strings(["skip"])
+    replace = arb_strings(["replace"])
+    ns = []
+
+    def dialog_up():
+        ns[:] = nodes()
+        return named_node(ns, skip, exact=True) or \
+            named_node(ns, replace, exact=True)
+    poll(dialog_up, UI_WAIT)
+    if named_node(ns, skip, exact=True) is None and \
+            named_node(ns, replace, exact=True) is not None:
+        # the pack name is taken by an earlier run: replace, the question follows
+        sc.click(_centre(named_node(ns, replace, exact=True)))
+    sk = wait_node(nodes, poll, skip, exact=True)
+    if sk is None:
+        raise S.StepFail("background-removal dialog has no Skip button (%s)"
+                         % _screen_summary(nodes()))
+    sc.click(_centre(sk))
+    tile = wait_node(nodes, poll, [name], _sticker_id("sticker-tile"),
+                     wait=STICKER_TILE_WAIT)
+    if tile is None:
+        raise S.StepFail("imported sticker tile not found: no %s named like "
+                         "%s (%s)" % (_sticker_id("sticker-tile"), name,
+                                      _screen_summary(nodes())))
+    sc.click(_centre(tile))
+
+
+def _sticker_id(name):
+    """Semantics id of a `sticker-manager` widget from ids_g.py, or the default."""
+    default = "sticker-manager." + name
+    try:
+        import uia_reader
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ids_g", uia_reader.IDS_PATH)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.SEMANTICS_IDS["sticker-manager"].get(name, default)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def send_files(sc, kind, nodes, poll, sleep, put, guest_dir, fx, binary, env,
+               room_id, sender, before, outdir):
+    """File kinds: pick through the native dialog, send, the peer fetches each
+    event and compares sha256 (image kinds: the EXIF Make too)."""
+    import stand_scenario as S
+    items = items_for(SEND_FIXTURE.get(kind, kind), fx)
+    put = put or _guest_put(guest_dir)
+    gpaths = []
+    for item in items:
+        with open(item["path"], "rb") as fh:
+            gpaths.append(put(item["name"], fh.read()))
+    open_file_dialog(sc, nodes, sc.frame_a, poll, sleep)
+    if len(gpaths) == 1:
+        sc.type_a(gpaths[0])      # Unicode typing: the Cyrillic name goes as is
+        sc.gi("key", "Enter")
+    else:
+        # multi-select: point the dialog at the folder, then quoted names
+        folder = _split_path(gpaths[0])[0]
+        sc.type_a(folder)
+        sc.gi("key", "Enter")
+        sleep(1)
+        sc.type_a(" ".join('"%s"' % _split_path(g)[1] for g in gpaths))
+        sc.gi("key", "Enter")
+    sleep(2)
+    send_pending(sc, nodes, sc.frame_a, poll)
+    os.makedirs(outdir, mode=0o700, exist_ok=True)
+    for item in items:
+        want = sha256_of(item["path"])
+        found = {}
+
+        def arrived(item=item, found=found):
+            for e in app_events(sc, binary, env, room_id):
+                if e.get("sender") == sender and \
+                        e.get("event_id") not in before and \
+                        item["name"] in (e.get("name"), e.get("body")):
+                    found["id"] = e["event_id"]
+                    return True
+            return False
+        if not poll(arrived, EVENT_WAIT):
+            raise S.StepFail(f"no event from the app named {item['name']} in "
+                             "the room (the file dialog took the path but "
+                             "nothing was sent)")
+        rc, ans = console_json(sc, binary, env, ["fetch-media", room_id,
+                                                 found["id"], outdir])
+        if rc != 0 or not ans.get("ok"):
+            raise S.StepFail("peer fetch-media of the app's event failed: "
+                             f"rc={rc}")
+        if ans.get("sha256") != want:
+            raise S.StepFail(f"{item['name']}: received sha256 "
+                             f"{ans.get('sha256')} differs from the "
+                             f"fixture's {want}")
+        if kind in ("image", "image_exif"):
+            with open(ans.get("path") or "", "rb") as fh:
+                got = exif_make(fh.read())
+            if got != EXIF_MAKE:
+                raise S.StepFail(f"EXIF Make of the received photo is "
+                                 f"{got!r}, the fixture's is {EXIF_MAKE!r}")
