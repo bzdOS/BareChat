@@ -73,6 +73,27 @@ class T(unittest.TestCase):
         self.assertEqual(run(["has", "--regex", "вход|войти"])[0], 0)
         self.assertEqual(run(["has", "--regex", "^zzz|qqq"])[0], 1)
 
+    def test_has_role_filters_nodes(self):
+        # the portal chooser's check box "Open files read-only" must not satisfy an Open BUTTON needle
+        nodes = [{"role": "check box", "name": "Open files read-only", "description": ""},
+                 {"role": "push button", "name": "Cancel", "description": ""},
+                 {"role": "file chooser", "name": "pick", "description": ""}]
+        self.assertEqual(run(["has", "--regex", "^open"], nodes)[0], 0)
+        self.assertEqual(run(["has", "--regex", "--role", "push button", "^open"], nodes)[0], 1)
+        self.assertEqual(run(["has", "--regex", "--role", "push button", "^cancel"], nodes)[0], 0)
+        self.assertEqual(run(["has", "--regex", "--role", "file chooser", "^"], nodes)[0], 0)
+        self.assertEqual(run(["has", "--regex", "--role", "file chooser", "^"], nodes[:2])[0], 1)
+
+    def test_has_on_captured_wayland_chooser_tree(self):
+        # captured 05.12 from xdg-desktop-portal-gtk under headless and nested sway 1.9 (file_picker's OpenFile, no accept_label)
+        n = lambda role, name: {"role": role, "name": name, "description": ""}
+        tree = [n("file chooser", "pick"), n("push button", "Select"), n("push button", "Cancel"),
+                n("file chooser", "File Chooser Widget"), n("check box", "Open files read-only")]
+        btn = ["has", "--regex", "--role", "push button", "^(отмена|cancel)\\b", "^(открыть|open|выбрать|select)\\b"]
+        self.assertEqual(run(btn, tree)[0], 0)
+        self.assertEqual(run(btn, [t for t in tree if t["name"] != "Select"])[0], 1)
+        self.assertEqual(run(["has", "--regex", "--role", "file chooser", "^"], tree)[0], 0)
+
     def test_find_coords(self):
         rc, out = run(["find", "Войти"])
         self.assertEqual((rc, out.strip()), (0, "50 300 100 40"))
