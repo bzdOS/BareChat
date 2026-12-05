@@ -207,7 +207,7 @@ def test_steps_appended_only_when_switch_on(monkeypatch):
     off = [n for n, _ in sc.steps()]
     monkeypatch.delenv("STAND_MEDIA", raising=False)
     on = [n for n, _ in sc.steps()]
-    assert off == list(S.STEPS) and on == off + list(M.STEP_NAMES) + list(M.SEND_STEP_NAMES)
+    assert off == list(S.STEPS) and on == off + list(M.STEP_NAMES) + list(M.SEND_STEP_NAMES) + list(M.OFFLINE_STEP_NAMES)
 
 
 # -- UIA reads run in session 1 (sc.ps1), never through the agent (sc.ps) ----

@@ -10,14 +10,16 @@ import 'package:flutter/material.dart';
 // START_STARTUP_ERROR_APP
 // purpose: full-screen start-up failure with Retry and, when [onReset] is given, a confirmed "sign out and reset local data" way out.
 // intent: say what actually failed; a store-key failure is not a network failure.
-// input: onRetry, onReset (wipes local data; null hides the button), storeKeyUnavailable (selects the localized key message), error (the failure's own message, shown under the generic title), locale (test override).
+// input: onRetry, onReset (wipes local data; null hides the button), storeKeyUnavailable (selects the localized key message), storeKeyCause (short platform cause shown under it), error (the failure's own message, shown under the generic title), locale (test override).
 // output: widget.
 // sideEffects: [onReset] runs only after the user confirms the dialog.
+// contract: the cause line is a plain Text (a label in accessibility, so a UIA Name) made selectable by a SelectionArea around the body; never the editable-text widget, which is exposed as a text field whose text is not the Name.
 class StartupErrorApp extends StatelessWidget {
   final VoidCallback onRetry;
   final Future<void> Function()? onReset;
   final bool storeKeyUnavailable;
   final String? error;
+  final String? storeKeyCause;
   final Locale? locale;
   const StartupErrorApp({
     super.key,
@@ -25,6 +27,7 @@ class StartupErrorApp extends StatelessWidget {
     this.onReset,
     this.storeKeyUnavailable = false,
     this.error,
+    this.storeKeyCause,
     this.locale,
   });
 
@@ -41,14 +44,15 @@ class StartupErrorApp extends StatelessWidget {
           final text = storeKeyUnavailable
               ? l10n.startupStoreKeyUnavailable
               : l10n.startupErrorTitle;
-          final detail = error == null || error!.isEmpty || storeKeyUnavailable
-              ? null
-              : l10n.startupErrorDetails(error!);
+          final detail = storeKeyUnavailable
+              ? (storeKeyCause == null || storeKeyCause!.isEmpty ? null : storeKeyCause)
+              : (error == null || error!.isEmpty ? null : l10n.startupErrorDetails(error!));
           return Scaffold(
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Column(
+                child: SelectionArea(
+                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
@@ -64,7 +68,7 @@ class StartupErrorApp extends StatelessWidget {
                       const SizedBox(height: 12),
                       withSemanticsId(
                         StartupErrorIds.details,
-                        SelectableText(detail, key: StartupErrorKeys.details, textAlign: TextAlign.center),
+                        Text(detail, key: StartupErrorKeys.details, textAlign: TextAlign.center),
                       ),
                     ],
                     const SizedBox(height: 32),
@@ -88,6 +92,7 @@ class StartupErrorApp extends StatelessWidget {
                       ),
                     ],
                   ],
+                 ),
                 ),
               ),
             ),

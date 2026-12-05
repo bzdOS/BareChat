@@ -666,6 +666,7 @@ for p in $(lo_pids "$lo_end"); do case " $base_pids " in *" $p "*) ;; *) new="$n
 [ -z "$new" ] || fail leftover_end "processes not in the start baseline:$new ($lo_end)"
 steps_row "$table" leftover_end OK "" "no new leftover; $lo_end"
 done_flag=1
-if [ -n "$gate_red" ]; then printf 'SCENARIO: FAIL step=%s table=%s\n' "$gate_red" "$table"; exit 1; fi
+if [ -n "$gate_red" ]; then verdict_printed=1; printf 'SCENARIO: FAIL step=%s table=%s\n' "$gate_red" "$table"; exit 1; fi
+verdict_printed=1
 printf 'SCENARIO: OK steps=%s table=%s\n' "$steps" "$table"
 exit 0

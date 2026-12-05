@@ -27,6 +27,12 @@ semantics tree through ATK) instead of recognising text on a screenshot.
                                                   --action NAME runs the action of that name
                                                   (case-insensitive, e.g. LongPress) and keeps only
                                                   nodes that have it: no Tap/Focus fallback
+  wl_semantics.py selectall [--pid N] [--regex] [--role R] NEEDLE   select every ROW of the first showing node that
+                                                  matches (name/description) and has an AT-SPI Table interface
+                                                  (a GTK file chooser's file table in multi-select mode: no key,
+                                                  no coordinate). Prints "SELECTED n" (selected rows afterwards).
+                                                  rc 0 done, 1 no such node / no Table / nothing selected,
+                                                  2 UNAVAILABLE.
   wl_semantics.py focused [--pid N] [--regex] [--role R] NEEDLE   rc 0 when the first matching node
                                                   has the AT-SPI state FOCUSED (prints "FOCUSED"), 1
                                                   when it has not (prints "NOT FOCUSED"), 4 when no
@@ -114,8 +120,18 @@ def pick_action(actions, want=None):
     return 0
 
 
+# AT-SPI role names that mean the same role: at-spi2-core 2.52 names ATSPI_ROLE_BUTTON "button", older ones
+# "push button" (05.12 Linux run: the GTK chooser's Open was role 'button' and an act asked for 'push button' missed).
+ROLE_ALIASES = {"push button": "button"}
+
+
+def _role_norm(role):
+    r = (role or "").lower()
+    return ROLE_ALIASES.get(r, r)
+
+
 def _role_ok(node, role):
-    return not role or (node.get("role") or "").lower() == role.lower()
+    return not role or _role_norm(node.get("role")) == _role_norm(role)
 
 
 def select_actionable(nodes, needle, regex=False, role=None, action=None):
@@ -313,6 +329,10 @@ def _live_fields(atspi, acc, node):
     node["text"] = None
     node["_acc"] = acc
     try:
+        node["selectable"] = acc.get_table_iface() is not None
+    except Exception:
+        node["selectable"] = False
+    try:
         ai = acc.get_action_iface()
         if ai is not None:
             node["actions"] = [atspi.Action.get_action_name(ai, i) for i in range(atspi.Action.get_n_actions(ai))]
@@ -332,6 +352,23 @@ def do_live_action(node, index):
     gi.require_version("Atspi", "2.0")
     from gi.repository import Atspi
     return bool(Atspi.Action.do_action(node["_acc"].get_action_iface(), index))
+
+
+def do_live_selectall(node):
+    """Select every row of a table node taken from collect(match=...) through the AT-SPI Table interface
+    (add_row_selection per row; Selection.select_all is refused by a GTK tree view, measured on the portal
+    file chooser). Returns the number of selected ROWS afterwards, or None when the node has no Table
+    interface or no row ended up selected."""
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+    ti = node["_acc"].get_table_iface()
+    if ti is None:
+        return None
+    for r in range(Atspi.Table.get_n_rows(ti)):
+        Atspi.Table.add_row_selection(ti, r)  # False for a row that is already selected
+    n = len(Atspi.Table.get_selected_rows(ti))
+    return n or None
 
 
 def _full_node(atspi, acc, out, depth, st):
@@ -433,12 +470,13 @@ def _walk(atspi, acc, out, depth, st):
             _walk(atspi, child, out, depth + 1, st)
 
 
-def main(argv, reader=collect, out=sys.stdout, performer=None):
+def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None):
     args = list(argv)
-    if not args or args[0] not in ("dump", "tree", "text", "has", "find", "act", "field", "focused"):
-        print("usage: wl_semantics.py dump|tree|has|find|act|field|focused [--pid N] [--regex] [--role R] [--action A] ...", file=sys.stderr)
+    if not args or args[0] not in ("dump", "tree", "text", "has", "find", "act", "field", "focused", "selectall"):
+        print("usage: wl_semantics.py dump|tree|has|find|act|field|focused|selectall [--pid N] [--regex] [--role R] [--action A] ...", file=sys.stderr)
         return 64
     performer = performer or do_live_action
+    selector = selector or do_live_selectall
     cmd, rest = args[0], args[1:]
     pid, regex, rects, words, role, app_name, action = None, False, False, [], None, None, None
     i = 0
@@ -464,12 +502,12 @@ def main(argv, reader=collect, out=sys.stdout, performer=None):
         else:
             words.append(rest[i])
             i += 1
-    if cmd in ("act", "field", "focused") and not words:
+    if cmd in ("act", "field", "focused", "selectall") and not words:
         print("usage: wl_semantics.py %s [--role R] needle" % cmd, file=sys.stderr)
         return 64
     kw = {"app_name": app_name} if app_name else {}
     try:
-        if cmd in ("act", "field"):
+        if cmd in ("act", "field", "selectall"):
             nodes = reader(pid, rects=rects, match=lambda n: _role_ok(n, role) and _hit(n, words[0], regex), **kw)
         elif cmd == "tree":
             nodes = reader(pid, rects=True, full=True, **kw)
@@ -492,6 +530,21 @@ def main(argv, reader=collect, out=sys.stdout, performer=None):
         if not done:
             return 1
         print("ACTED %s" % node["actions"][idx], file=out)
+        return 0
+    if cmd == "selectall":
+        cands = [n for n in nodes if _role_ok(n, role) and _hit(n, words[0], regex) and n.get("selectable")]
+        if not cands:
+            print(miss_reason(nodes, words[0], regex, role) + " (no node with a Table interface)", file=sys.stderr)
+            return 1
+        try:
+            n_sel = selector(cands[0])
+        except Exception as e:
+            print("UNAVAILABLE selection failed: %s" % e, file=out)
+            return 2
+        if n_sel is None:
+            print("no row of the node ended up selected", file=sys.stderr)
+            return 1
+        print("SELECTED %d" % n_sel, file=out)
         return 0
     if cmd == "focused":
         node = select_node(nodes, words[0], regex, role)

@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/startup_error_app.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 
 /// Named, injectable timeout for the startup await chain so unit tests can
@@ -44,6 +45,26 @@ Future<T> startupStep<T>(
 const Duration appInitStepTimeout = Duration(seconds: 90);
 // END_APP_INIT_STEP_TIMEOUT
 
+// START_STORE_KEY_CAUSE_TEXT
+// purpose: short, single-line, human-readable reason a store key was unavailable, for the start-up screen and bug reports.
+// intent: name the real platform error (timeout vs. PlatformException) without key material; the cause is a platform error, StoreKeyService never puts a key into an exception.
+// input: the exception. output: at most 300 chars, whitespace collapsed. sideEffects: none.
+String storeKeyCauseText(StoreKeyUnavailableException e) {
+  final cause = e.cause;
+  String text;
+  if (e.timedOut) {
+    final d = cause is TimeoutException ? cause.duration : null;
+    text = d == null ? 'timed out' : 'timed out after ${d.inSeconds}s';
+  } else if (cause is PlatformException) {
+    text = 'PlatformException: ${[cause.code, if (cause.message != null) cause.message].join(': ')}';
+  } else {
+    text = '${cause.runtimeType}: $cause';
+  }
+  text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return text.length > 300 ? text.substring(0, 300) : text;
+}
+// END_STORE_KEY_CAUSE_TEXT
+
 /// purpose: Error screen for any exception thrown during start-up. A store-key
 /// failure gets its specific message; a timeout and every other exception get
 /// the generic screen, so the splash never stays up forever.
@@ -53,7 +74,12 @@ Widget startupErrorFor(
   Future<void> Function()? onReset,
 }) {
   if (error is StoreKeyUnavailableException) {
-    return StartupErrorApp(onRetry: onRetry, onReset: onReset, storeKeyUnavailable: true);
+    return StartupErrorApp(
+      onRetry: onRetry,
+      onReset: onReset,
+      storeKeyUnavailable: true,
+      storeKeyCause: storeKeyCauseText(error),
+    );
   }
   return StartupErrorApp(onRetry: onRetry, onReset: onReset, error: error.toString());
 }

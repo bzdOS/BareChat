@@ -88,7 +88,7 @@ setup() { # name [base]
   S="$T/state-$1"; WTD="$T/wt-$1"; export PB_STATE="$S" PB_BUILD_TREE="$WTD"
   rm -rf "$S" "$WTD" "$WTD"-2 "$WTD"-3 "$C/worktrees"; : > "$T/ev"; rm -f "$T"/hold.* "$T"/fail.* "$T/mount_fail"
   mkdir -p "$S"
-  if [ "${2:-}" = base ]; then mkdir -p "$S/build-base"; echo warm > "$S/build-base/warm.txt"; : > "$S/build-base/.base-ready"; git -C "$C" rev-parse refs/heads/master > "$S/build-base/.base-sha"; fi
+  if [ "${2:-}" = base ]; then mkdir -p "$S/build-base"; echo warm > "$S/build-base/warm.txt"; : > "$S/build-base/.base-ready"; git -C "$C" rev-parse refs/heads/master > "$S/build-base/.base-sha"; echo 3 > "$S/build-base/.base-format"; fi
   PATH="$STUBPATH" bash "$SCRIPT" > /dev/null 2>&1   # baseline tick: records the current tip, builds nothing
 }
 STUBPATH="$T/stubs:$REALPATH"
@@ -171,16 +171,39 @@ chk "f: no build-base: B waits for slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] &&
 chk "f: no build-base: reason logged" "$(grep -c 'slot 2 unavailable: build-base does not exist' "$S/tick.log")" 1
 rm -f "$T/hold.$A"; wait "$DP"; chk "f: no build-base: nothing mounted" "$(grep -c '^mount ' "$T/ev")" 0
 
+# base of an older format (format 2 here: .dart_tool/hooks_runner of slot 1 inside; format 1 had gradle/cmake outputs): no mount on it, refreshed after slot 1
+setup oldfmt base
+echo 2 > "$S/build-base/.base-format"; mkdir -p "$S/build-base/build/linux"; echo stale > "$S/build-base/build/linux/CMakeCache.txt"
+mkdir -p "$S/build-base/.dart_tool/hooks_runner/shared/x/build"; echo stale > "$S/build-base/.dart_tool/hooks_runner/shared/x/build/CMakeCache.txt"
+A="$(newc)"; touch "$T/hold.$A"; dispatcher
+waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; sleep 3
+chk "f: old base format: B waits for slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
+chk "f: old base format: reason logged" "$(grep -c 'slot 2 unavailable: build-base predates format 3' "$S/tick.log")" 1
+rm -f "$T/hold.$A"; wait "$DP"
+chk "f: old base format: nothing mounted" "$(grep -c '^mount ' "$T/ev")" 0
+chk "f: old base format: refreshed to format 3" "$(cat "$S/build-base/.base-format" 2>/dev/null)" 3
+chk "f: old base format: stale cmake output gone" "$(ls "$S/build-base/build/linux" 2>/dev/null | wc -l)" 0
+chk "f: old base format: stale hooks_runner gone" "$(ls -d "$S/build-base/.dart_tool/hooks_runner" 2>/dev/null | wc -l)" 0
+
 # base refresh: only when nothing is mounted (after the dispatcher), never between a mount and its unmount
 setup refresh base
+# slot 1 tree with gradle/cmake output dirs, cargo output, and ordinary dirs; base starts with a stale gradle dir
+mkdir -p "$S/build-base/build/app"; echo old > "$S/build-base/build/app/old"
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
 waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"
 waitfor "[ -n \"\$(evpos 'mount wt-refresh-2 upper=slot-2')\" ]"
 : > "$S/base-refresh-wanted"; echo newer > "$WTD/warm2.txt"
+mkdir -p "$WTD/build/app/outputs" "$WTD/build/linux" "$WTD/build/rust_builder" "$WTD/.dart_tool" "$WTD/src" "$S/build-base/build/app"
+mkdir -p "$WTD/.dart_tool/hooks_runner/shared/x/build"; echo c > "$WTD/.dart_tool/hooks_runner/shared/x/build/CMakeCache.txt"; echo '{}' > "$WTD/.dart_tool/package_config.json"
+mkdir -p "$S/build-base/.dart_tool/hooks_runner/shared/old"; echo s > "$S/build-base/.dart_tool/hooks_runner/shared/old/s"
+echo x > "$WTD/build/app/outputs/x"; echo y > "$WTD/build/linux/y"; echo z > "$WTD/build/rust_builder/z"; echo a > "$WTD/.dart_tool/a"; echo b > "$WTD/src/b"
 rm -f "$T/hold.$A"; wait "$DP"
 chk "f: refresh did run once everything was released" "$([ -n "$(evpos rsync)" ] && echo y)" y
 chk "f: refresh only after the unmount" "$([ "$(evpos rsync)" -gt "$(evpos 'umount wt-refresh-2')" ] && echo y)" y
 chk "f: base got the slot-1 tree" "$(cat "$S/build-base/warm2.txt" 2>/dev/null)" newer
+chk "f: base keeps build/rust_builder, .dart_tool, src" "$(cat "$S/build-base/build/rust_builder/z" "$S/build-base/.dart_tool/a" "$S/build-base/src/b" 2>/dev/null | tr '\n' ' ')" "z a b "
+chk "f: base has no build/app, no build/linux (gradle/cmake outputs, incl. a stale one)" "$(ls -d "$S/build-base/build/app" "$S/build-base/build/linux" 2>/dev/null | wc -l)" 0
+chk "f: base has package_config.json but no .dart_tool/hooks_runner (incl. a stale one)" "$(ls "$S/build-base/.dart_tool/package_config.json" 2>/dev/null | wc -l)$(ls -d "$S/build-base/.dart_tool/hooks_runner" 2>/dev/null | wc -l)" 10
 chk "f: base .git is not copied" "$(ls -d "$S/build-base/.git" 2>/dev/null | wc -l)" 0
 chk "f: base sha is slot 1's HEAD" "$(cat "$S/build-base/.base-sha")" "$(git -C "$WTD" rev-parse HEAD)"
 chk "f: refresh flag cleared" "$(ls "$S/base-refresh-wanted" 2>/dev/null | wc -l)" 0
@@ -191,6 +214,31 @@ mkdir -p "$S/slot-2/upper" "$S/slot-2/work" "$WTD-2"; echo junk > "$S/slot-2/upp
 newc > /dev/null; dispatcher; wait "$DP"
 chk "f: stale: unmounted at dispatcher start" "$([ -n "$(evpos 'umount wt-stale-2')" ] && echo y)" y
 chk "f: stale: upper cleared" "$(ls -d "$S"/slot-2/upper 2>/dev/null | wc -l)" 0
+
+# slot whose lock is held (an in-flight run, e.g. after an exec handover): its overlay is not stale, not unmounted
+setup lockedslot base
+mkdir -p "$S/slot-2/upper" "$S/slot-2/work" "$WTD-2"; echo keep > "$S/slot-2/upper/keep"; echo "999999" > "$S/slot-2/mounted"
+( exec 8> "$S/slot-2.lock"; flock 8; : > "$T/slotlocked"; while [ -e "$T/slotlocked" ]; do sleep 0.1; done ) 9>&- & SLH=$!
+waitfor "[ -e $T/slotlocked ]"
+PATH="$STUBPATH" bash "$SCRIPT" > /dev/null 2>&1
+chk "f: locked slot: not unmounted" "$(grep -c '^umount wt-lockedslot-2' "$T/ev")" 0
+chk "f: locked slot: upper kept" "$(cat "$S/slot-2/upper/keep" 2>/dev/null)" keep
+chk "f: locked slot: not logged as stale" "$(grep -c 'slot 2: stale mount' "$S/tick.log" 2>/dev/null)" 0
+rm -f "$T/slotlocked"; wait "$SLH"
+PATH="$STUBPATH" bash "$SCRIPT" > /dev/null 2>&1
+chk "f: lock released: the stale slot is cleaned" "$(ls -d "$S"/slot-2/upper 2>/dev/null | wc -l)" 0
+chk "f: lock released: unmounted" "$([ -n "$(evpos 'umount wt-lockedslot-2')" ] && echo y)" y
+
+# build-base without .base-format and no run in flight: refreshed at tick start, before the first START
+setup tickref base
+rm -f "$S/build-base/.base-format"
+git -C "$C" worktree add -q --detach "$WTD" "$(git -C "$C" rev-parse refs/heads/master)"; echo fromslot1 > "$WTD/slot1.txt"
+A="$(newc)"; PATH="$STUBPATH" bash "$SCRIPT" > /dev/null 2>&1
+lr="$(grep -n 'build-base: refreshed' "$S/tick.log" | head -1 | cut -d: -f1)"; ls_="$(grep -n ' START ' "$S/tick.log" | head -1 | cut -d: -f1)"
+chk "g0: refreshed at tick start, logged" "$(grep -c 'build-base: refreshed from .* (at tick start)' "$S/tick.log")" 1
+chk "g0: refresh logged before the first START" "$([ -n "$lr" ] && [ -n "$ls_" ] && [ "$lr" -lt "$ls_" ] && echo y)" y
+chk "g0: base is format 3 now and carries slot 1's tree" "$(cat "$S/build-base/.base-format" 2>/dev/null)$(cat "$S/build-base/slot1.txt" 2>/dev/null)" 3fromslot1
+chk "g0: the tip was built" "$(awk -F'\t' -v s="$A" '$2==s && $4=="OK"' "$(J)" | wc -l)" 1
 
 # ================= d: PB_SLOTS=1 ================================================================
 setup one base

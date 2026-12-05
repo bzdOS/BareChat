@@ -35,7 +35,7 @@ use super::*;
 /// "thumb_height"}`, all optional) carries the type-specific metadata this
 /// app already extracts client-side. `is_voice` selects
 /// `AttachmentInfo::Voice` over `AttachmentInfo::Audio` so the
-/// `org.matrix.msc3245.voice_message` marker matches what
+/// `org.matrix.msc3245.voice` marker matches what
 /// voice_usecase.dart's own content used to set by hand. A JSON blob rather
 /// than one param per field, since the known fields differ by mime type.
 ///

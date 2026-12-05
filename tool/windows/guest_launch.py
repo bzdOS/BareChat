@@ -5,7 +5,7 @@
 #
 # START_GUEST_LAUNCH_MODULE
 # MODULE: guest_launch.py
-# purpose: Start the app in the guest's interactive session 1, photograph its
+# purpose: Start the app in the guest's user session (explorer.exe's session), photograph its
 #   window, optionally close it with WM_CLOSE, and report one line.
 # intent: Session 1 is reachable only through a scheduled task for the logged-on
 #   account (/IT); a process started by the agent lives in session 0 with no
@@ -16,20 +16,20 @@
 # input:
 #   --exe: guest path of the exe; --frame: host .png to write; --wait seconds;
 #   --close: close the window after the frame
-#   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in session 1 (no default)
+#   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in the user session (explorer.exe's session) (no default)
 #   BC_GUEST_DOMAIN: env, required
 # output:
 #   report lines on stdout; last line `OK guest_launch: pid .. hwnd .. frame ..
 #   [closed .. exit code ..]` or `FAIL guest_launch: <reason>`; exit 0/1; the
 #   frame png on the host (sha256 checked guest vs host)
 # sideEffects:
-#   - starts the app in session 1 (left running unless --close)
+#   - starts the app in the user session (left running unless --close)
 #   - creates and deletes the scheduled task bc-guest-launch
 #   - grants the Users group access to its own scratch script and report dir
-#   - moves the mouse in session 1 to wake a sleeping display
+#   - moves the mouse in the user session to wake a sleeping display
 # usedBy: [operators, build runners]
 # END_GUEST_LAUNCH_MODULE
-"""Start the app in the guest's interactive session 1, photograph its window,
+"""Start the app in the guest's user session (explorer.exe's session), photograph its window,
 optionally close it the polite way, and report one line.
 
   guest_launch.py --exe C:\\...\\barechat.exe --frame shot.png
@@ -43,7 +43,7 @@ What it does, in order:
      runs it. Session 1 is only reachable this way: a process started by the
      agent runs in session 0 and has no screen, and a local account that is not
      the logged-on domain user gets a different failure.
-  3. In session 1: moves the mouse (the display sleeps and gives a black
+  3. In the user session: moves the mouse (the display sleeps and gives a black
      frame), starts the exe, waits --wait seconds, reports PID, session id,
      whether it is alive and its window handle, and grabs the window rectangle
      with CopyFromScreen (retrying if the frame is all black).
@@ -250,10 +250,12 @@ public class W {
           'frame_sha256=' + (Get-FileHash $png -Algorithm SHA256).Hash.ToLower()
         } @CAPTURE_SEC@ @($wSrc, $r.L, $r.T, $w, $ht, $png)
         # lock state at the moment of capture, so a black frame can be told
-        # from an app fault: LogonUI in session 1 (credential screen) and
-        # LockApp in session 1 (the clock lock screen, which has no LogonUI)
-        Rep ('locked=' + @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq 1).Count)
-        Rep ('lockapp=' + @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object SessionId -eq 1).Count)
+        # from an app fault: LogonUI in the user session (credential screen)
+        # and LockApp there (the clock lock screen, which has no LogonUI);
+        # this runs inside the user's own session, so that is our own session
+        $mySess = (Get-Process -Id $PID).SessionId
+        Rep ('locked=' + @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq $mySess).Count)
+        Rep ('lockapp=' + @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object SessionId -eq $mySess).Count)
         if ($o -eq 'timeout') { Rep 'frame_error=timeout' }
         else { foreach ($l in ($o -split "`n")) { if ($l -match '^frame_(size|black|sha256)=') { Rep $l } } }
       }
@@ -295,7 +297,7 @@ START = r"""
 $tn = '@TASK@'
 @SCHHELPER@
 # The scratch directory is readable only by SYSTEM and Administrators, and the
-# session-1 account must read the script and write its report and frame.
+# user-session account must read the script and write its report and frame.
 @S1TEMPPREP@
 New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
 $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
@@ -475,7 +477,7 @@ def rust_log_lines(value):
     return f"  $env:RUST_LOG = {q}\n  Rep ('rust_log=' + {q})"
 
 
-# CONTRACT: argv -> precheck -> stage -> run in session 1 -> collect -> verdict
+# CONTRACT: argv -> precheck -> stage -> run in the user session -> collect -> verdict
 def main():
     # START_GUEST_LAUNCH_ARGS
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -487,7 +489,7 @@ def main():
                     help="names this launch's output files "
                          "barechat-app-<tag>-stdout.txt / -stderr.txt")
     ap.add_argument("--run-as", default=os.environ.get("BC_GUEST_RUN_AS", ""),
-                    help="DOMAIN\\user logged on in session 1 "
+                    help="DOMAIN\\user logged on in the user session (explorer.exe's session) "
                          "(or BC_GUEST_RUN_AS)")
     ap.add_argument("--rust-log",
                     default=os.environ.get("BC_GUEST_RUST_LOG",

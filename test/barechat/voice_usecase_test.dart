@@ -588,7 +588,7 @@ void main() {
         expect(content['msgtype'], 'm.audio');
         expect(content['url'], 'mxc://server/abc');
         expect(
-          content['org.matrix.msc3245.voice_message'],
+          content['org.matrix.msc3245.voice'],
           <String, dynamic>{},
         );
         final info = content['info'] as Map;
@@ -652,7 +652,7 @@ void main() {
       },
     );
 
-    test('attaches the org.matrix.msc3245.voice_message marker so spec-aware '
+    test('attaches the org.matrix.msc3245.voice marker so spec-aware '
         'clients (e.g. Element) render a real voice-message bubble', () async {
       final backend = _FakeBackend();
       final voice = VoiceUseCase(backend);
@@ -660,7 +660,7 @@ void main() {
 
       expect(
         backend.sentMessages.first,
-        contains('"org.matrix.msc3245.voice_message":{}'),
+        contains('"org.matrix.msc3245.voice":{}'),
       );
     });
 

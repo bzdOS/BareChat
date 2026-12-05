@@ -28,6 +28,12 @@
 #   AppData\Local\Temp and AppData\Local\CrashDumps\*.dmp older than
 #   PROFILE_MAX_AGE_HOURS. The Temp/CrashDumps dirs themselves are never
 #   deleted, reparse points are skipped, locked entries are counted only.
+#   Roaming volume (D:\Users\<user>, the Documents known-folder redirection
+#   the core store lives in): every run lists it (`DUSER` lines); --apply
+#   deletes a whole per-user dir only when its LastWriteTime is older than
+#   ROAM_MAX_AGE_HOURS AND the name is not a live profile of the same
+#   listing. A per-dir listing failure is counted (SKIPPROFILE), never
+#   fatal; the listing still ends with its END| line.
 # input:
 #   [--candidate NAME ...]  directory names under C:\ kept as the current candidate
 #   [--keep NAME ...]       directory names kept because latest refers to them
@@ -107,6 +113,17 @@ PROFILE_USERS = "C:\\ProfileDisk\\Users"
 PROFILE_MAX_AGE_HOURS = 6
 PROFILE_TOP_MIN = 100 * 1024 * 1024
 PROFILE_MIN_FREE = 1024 ** 3
+# The scenario profiles' Documents known folder is redirected to a dedicated
+# small volume (label "Roaming"): D:\Users\<user> holds the per-user Documents
+# and the core store (barechat.db) lives there. Stale profile dirs of that
+# volume are the only thing ever deleted under D:\Users: a dir whose
+# LastWriteTime is older than ROAM_MAX_AGE_HOURS and whose name is not a live
+# profile (seen under C:\ProfileDisk\Users in the same listing). The volume is
+# small (2 GB) and 05.12's run filled it: an October profile sat at 2.2 GB and
+# every sync round died on "crypto store database or disk is full".
+ROAM_USERS_ROOT = "D:\\Users"
+ROAM_MAX_AGE_HOURS = 336
+_ROAM_ENTRY = re.compile(r"^d:\\users\\([^\\]+)$")
 # C:\ProfileDisk\Users\<user>\AppData\Local\(Temp|CrashDumps)\<one name>
 _PROFILE_ENTRY = re.compile(
     r"^c:\\profiledisk\\users\\([^\\]+)\\appdata\\local\\"
@@ -141,6 +158,7 @@ if (-not $quick) {
 $vols = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | Where-Object { $_.Name })
 foreach ($u in @(Get-ChildItem -LiteralPath 'C:\ProfileDisk\Users' -Directory -Force -ErrorAction SilentlyContinue)) {
   if (IsLink $u) { continue }
+  try {
   $up = $u.FullName
   $vol = $vols | Where-Object { $up.StartsWith($_.Name, [StringComparison]::OrdinalIgnoreCase) } |
          Sort-Object { $_.Name.Length } -Descending | Select-Object -First 1
@@ -170,6 +188,22 @@ foreach ($u in @(Get-ChildItem -LiteralPath 'C:\ProfileDisk\Users' -Directory -F
     $lnk = IsLink $i
     'TEMPITEM|' + $i.FullName + '|' + [int64]$i.Length + '|' + $i.LastWriteTime.ToString('s') + '|' + $(if ($lnk) { 'R' } else { '-' })
   }
+  } catch { 'SKIPPROFILE|' + $u.Name }
+}
+# the roaming volume's per-user Documents dirs: candidates for whole-dir
+# deletion once stale (select_roam on the python side); a per-dir failure is
+# counted, not fatal. The emitted mtime is the newest of the dir itself and
+# its direct children: an active profile (Documents touched today) keeps its
+# parent's own mtime old, and only the children's activity tells the truth.
+foreach ($d in @(Get-ChildItem -LiteralPath 'D:\Users' -Directory -Force -ErrorAction SilentlyContinue)) {
+  if (IsLink $d) { continue }
+  try {
+    $m = $d.LastWriteTime
+    foreach ($c in @(Get-ChildItem -LiteralPath $d.FullName -Force -ErrorAction SilentlyContinue)) {
+      if ($c.LastWriteTime -gt $m) { $m = $c.LastWriteTime }
+    }
+    'DUSER|' + $d.FullName + '|' + (Sz $d.FullName) + '|' + $m.ToString('s')
+  } catch { 'SKIPPROFILE|' + $d.Name }
 }
 'END|'
 """
@@ -184,7 +218,7 @@ foreach ($p in @(@PATHS@)) {
   $it = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
   if (-not $it) { 'GONE|' + $p; continue }
   $par = Split-Path -Parent $p
-  if ($par -notmatch '^C:\\ProfileDisk\\Users\\[^\\]+\\AppData\\Local\\(Temp|CrashDumps)$' -and $par -ne 'E:\bc-guest\usertemp') { 'SKIP|' + $p; continue }
+  if ($par -notmatch '^C:\\ProfileDisk\\Users\\[^\\]+\\AppData\\Local\\(Temp|CrashDumps)$' -and $par -ne 'D:\Users' -and $par -ne 'E:\bc-guest\usertemp') { 'SKIP|' + $p; continue }
   if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { 'SKIP|' + $p; continue }
   if ($it.PSIsContainer -and @(Get-ChildItem -LiteralPath $p -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue).Count -gt 0) { 'SKIP|' + $p; continue }
   $why = ""
@@ -413,8 +447,9 @@ def select_store(store, keep=STORE_KEEP):
 
 def parse_profile(text):
     """-> (now, [(user, free, total, temp, top[(name, size)])],
-    [(path, size, mtime, reparse)])."""
-    now, profiles, items = None, [], []
+    [(path, size, mtime, reparse)], [(path, size, mtime)]) — the last list is
+    the roaming volume's per-user dirs (DUSER lines)."""
+    now, profiles, items, roams = None, [], [], []
     for line in text.splitlines():
         line = line.rstrip("\r\n")
         if line.startswith("NOW|"):
@@ -430,7 +465,10 @@ def parse_profile(text):
         elif line.startswith("TEMPITEM|"):
             _, path, size, mtime, flag = line.split("|", 4)
             items.append((path, int(size), mtime, flag.strip() == "R"))
-    return now, profiles, items
+        elif line.startswith("DUSER|"):
+            _, path, size, mtime = line.split("|", 3)
+            roams.append((path, int(size), mtime))
+    return now, profiles, items, roams
 
 
 def _parse_time(text):
@@ -463,8 +501,20 @@ def is_profile_entry(path):
     return kind == "temp" or name.endswith(".dmp")
 
 
+def is_roam_profile(path):
+    """True for exactly a direct child dir of the roaming volume's Users root
+    (D:\\Users\\<user>). Never deeper, no '..', no wildcards."""
+    p = _norm(path)
+    if ".." in p or any(c in p for c in "*?[]"):
+        return False
+    return bool(_ROAM_ENTRY.match(p))
+
+
 def check_profile_deletable(path):
-    """Raise unless path is a deletable profile Temp/CrashDumps entry."""
+    """Raise unless path is a deletable profile Temp/CrashDumps entry or a
+    deletable roaming-volume profile dir."""
+    if is_roam_profile(path):
+        return
     if not is_profile_entry(path):
         raise G.GuestError(f"refusing {path}: not inside a profile "
                            f"Temp/CrashDumps dir")
@@ -481,6 +531,27 @@ def select_profile(now, items, hours=PROFILE_MAX_AGE_HOURS):
             continue
         if now - t > datetime.timedelta(hours=hours):
             out.append((path, size))
+    return out
+
+
+def select_roam(now, roams, live, hours=ROAM_MAX_AGE_HOURS):
+    """-> [(path, size)] stale roaming-volume profile dirs: the emitted mtime
+    is the newest of the dir and its direct children, so `older than `hours``
+    means the dir AND every direct child are that old; the name must not be a
+    live profile of the same listing."""
+    if now is None:
+        return []
+    live = {u.lower() for u in live}
+    out = []
+    for path, size, mtime in roams:
+        if not is_roam_profile(path):
+            continue
+        t = _parse_time(mtime)
+        if t is None or now - t <= datetime.timedelta(hours=hours):
+            continue
+        if path.rsplit("\\", 1)[-1].lower() in live:
+            continue
+        out.append((path, size))
     return out
 
 
@@ -578,10 +649,11 @@ def main(argv=None):
         keep = keep | fb_kept
         todo = select(items, keep) + select_store(store_items) + fb_todo
         total = sum(s for _, s in todo)
-        now, profiles, pitems = parse_profile(text)
+        now, profiles, pitems, roams = parse_profile(text)
         for pr in profiles:
             print(profile_line(pr))
-        ptodo = select_profile(now, pitems)
+        ptodo = select_profile(now, pitems) + select_roam(
+            now, roams, [p[0] for p in profiles])
         ptotal = sum(s for _, s in ptodo)
         if not args.apply:
             for p, s in todo + ptodo:

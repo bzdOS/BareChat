@@ -280,7 +280,22 @@ SAVE_RECHECK_S = 3  # pause between the two diagnostic reads of a mismatching sa
 
 def _settle(d, pred, secs, interval_s=0.4):
     """Read the screen until `pred` holds, at most `secs` (lib.poll_until). Returns (nodes, held)."""
-    return lib.poll_until(d.nodes, pred, time.monotonic, lambda t: time.sleep(t), secs, interval_s)
+    def fetch():
+        try:
+            return d.nodes()
+        except lib.BlindScreenBudget:
+            return []  # d.dump_failures stays set; the poll then ends at once (blind budget spent)
+
+    def ended(n):
+        # a blind read with the budget spent ends the wait now: waiting on would re-dump nothing
+        return (not n and _budget_spent(d)) or bool(pred(n))
+    ns, _ = lib.poll_until(fetch, ended, time.monotonic, lambda t: time.sleep(t), secs, interval_s)
+    return ns, bool(ns) and bool(pred(ns))
+
+
+def _budget_spent(d):
+    b = getattr(d, "blind_budget_s", None)
+    return b is not None and getattr(d, "blind_spent", 0) >= b
 
 
 def _media_id_query(name):
@@ -337,6 +352,10 @@ DOWNLOADS_LABELS = ["Downloads", "Download", "Скачанные", "Загруз
 # Confirm button of the multi-select picker: the documents UI's own action id (any locale), else the
 # whole text, case-insensitive (English and Russian device locales).
 PICKER_CONFIRM_IDS = ("action_menu_select",)
+# Glimpse (gallery picker) selection mode: the real confirm is the `done` Button; the toolbar X
+# `action_mode_close_button` carries the same desc "Готово" but CANCELS the selection.
+GALLERY_CONFIRM_ID = "done"
+GALLERY_CLOSE_ID = "action_mode_close_button"
 PICKER_CONFIRM_LABELS = ("select", "open", "выбрать", "открыть")
 UI_WAIT_S = 25
 
@@ -349,8 +368,13 @@ def media_scan(dev):
             "--arg", "external_primary")
 
 
-def push_for_picker(dev, fixtures):
+def push_for_picker(dev, fixtures, album=None):
+    """Push into Download (documents UI); with `album`, also into /sdcard/Pictures/<album>/ so the
+    gallery picker lists them as a folder of exactly these files."""
     targets = [_push(dev, fx) for fx in fixtures]
+    if album:
+        for fx in fixtures:
+            dev.adb("push", fx["path"], "%s/%s/%s" % (GALLERY_ALBUM_ROOT, album, fx["name"]))
     media_scan(dev)
     return targets
 
@@ -370,11 +394,108 @@ def _in_documentsui(nodes):
     return any(n["pkg"] in DOCUMENTSUI_PKGS or n["rid"].split(":")[0] in DOCUMENTSUI_PKGS for n in nodes)
 
 
+# The app's sticker import fires ACTION_PICK image/*; on the LineageOS emulator that lands in the
+# gallery's picker (albums, then thumbnails WITHOUT file names), not in the documents UI.
+GALLERY_PICKER_PKGS = ("org.lineageos.glimpse",)
+GALLERY_ALBUM_ROOT = "/sdcard/Pictures"
+
+
+def gallery_album_name(stamp):
+    """Name of the one-file album the sticker is copied into for the gallery picker."""
+    return "bc_scn_%s" % stamp
+
+
+def _in_gallery_picker(nodes):
+    return any(n["pkg"] in GALLERY_PICKER_PKGS for n in nodes)
+
+
+def _picker_ready(nodes):
+    return _in_documentsui(nodes) or _in_gallery_picker(nodes)
+
+
+GALLERY_THUMB_RID = "thumbnailImageView"
+
+
+def _gallery_thumbnail(nodes):
+    """First visible thumbnail of the gallery picker: Glimpse's own resource id thumbnailImageView
+    (88 px wide on the 400 px emulator screen, so no size rule), else an ImageView at least 100 px
+    wide. The album it is looked up in holds exactly the one file the scenario put there."""
+    for n in nodes:
+        if n["pkg"] in GALLERY_PICKER_PKGS and visible_rid(n, GALLERY_THUMB_RID):
+            return n
+    for n in nodes:
+        x1, y1, x2, y2 = n["bounds"]
+        if n["pkg"] in GALLERY_PICKER_PKGS and n["cls"] == "ImageView" and lib.visible(n) and x2 - x1 >= 100:
+            return n
+    return None
+
+
+def _inside(inner, outer):
+    a, b = inner["bounds"], outer["bounds"]
+    return b[0] <= a[0] and b[1] <= a[1] and a[2] <= b[2] and a[3] <= b[3]
+
+
+def _album_tile_shown(nodes, album):
+    """The album list still shows the album's tile: a node named like the album that is not a
+    toolbar title (inside the album the toolbar carries the album name as its title)."""
+    bars = [n for n in nodes if n["pkg"] in GALLERY_PICKER_PKGS and visible_rid(n, "toolbar")]
+    return any(n["pkg"] in GALLERY_PICKER_PKGS and lib.visible(n) and n["text"].strip() == album
+               and not any(_inside(n, b) for b in bars) for n in nodes)
+
+
+def pick_in_gallery_picker(d, album, ns):
+    """Gallery picker by semantics: the album tile (text == album name) -> its only thumbnail ->
+    (a confirm button when the picker asks for one). Returns '' when the picker is left, else the
+    reason."""
+    tile = next((n for n in ns if lib.visible(n) and n["pkg"] in GALLERY_PICKER_PKGS and n["text"].strip() == album), None)
+    if tile is None:
+        return "gallery picker has no album %s (%s)" % (album, _screen_summary(ns))
+    d.tap_node(tile)
+    ns = _wait(d, lambda n: _gallery_thumbnail(n) is not None and not _album_tile_shown(n, album))
+    thumb = _gallery_thumbnail(ns)
+    if thumb is None:
+        return "gallery picker album %s shows no picture (%s)" % (album, _screen_summary(ns))
+    d.tap_node(thumb)
+    ns = _wait(d, lambda n: not _in_gallery_picker(n) or _confirm_button(n) is not None)
+    confirm = _confirm_button(ns) if _in_gallery_picker(ns) else None
+    if confirm is not None:
+        # Measured: the picker stays open with the selection active after a first done tap —
+        # the action-mode button appears in the dump before it dispatches touches (the picker
+        # launches straight out of the cached-app freezer). Settle, re-read fresh bounds, tap,
+        # and retry once before giving the picker up as stuck.
+        time.sleep(0.8)
+        ns = d.nodes()
+        confirm = _confirm_button(ns) if _in_gallery_picker(ns) else None
+    done_taps = 0
+    while confirm is not None and done_taps < 2:
+        d.tap_node(confirm)
+        done_taps += 1
+        ns = _wait(d, lambda n: not _in_gallery_picker(n), secs=8)
+        if not _in_gallery_picker(ns):
+            break
+        time.sleep(1.2)
+        ns = d.nodes()
+        confirm = _confirm_button(ns) if _in_gallery_picker(ns) else None
+    if _in_gallery_picker(ns):
+        return "gallery picker did not close after picking (done x%d; %s)" % (
+            done_taps, _screen_summary(ns))
+    return ""
+
+
 def _has_names(nodes, names):
     return all(any(lib.visible(x) and (n in x["text"] or n in x["desc"]) for x in nodes) for n in names)
 
 
+def _gallery_confirm(nodes):
+    done = [n for n in nodes if lib.visible(n) and n.get("pkg") in GALLERY_PICKER_PKGS
+            and n["rid"].rsplit("/", 1)[-1] == GALLERY_CONFIRM_ID]
+    return next((n for n in done if n.get("cls") == "Button"), done[0] if done else None)
+
+
 def _confirm_button(nodes):
+    g = _gallery_confirm(nodes)
+    if g is not None:
+        return g
     for n in nodes:
         if lib.visible(n) and n["rid"].rsplit("/", 1)[-1] in PICKER_CONFIRM_IDS:
             return n
@@ -554,7 +675,7 @@ def poll_app_media(timeline, fetch, kind, wait_s, peer_user, now=time.time, slee
     timeline() -> list of console events; fetch(event_id) -> fetch-media answer. Events that are not
     media (or other kinds) are remembered and not fetched twice; a failed fetch of the others
     (not decrypted yet) is retried. Returns the answer, or {"ok": False, "error": "not_found"}."""
-    deadline, seen, last = now() + wait_s, set(), {}
+    deadline, seen, last, mismatch = now() + wait_s, set(), {}, ""
     while True:
         for e in reversed(timeline() or []):
             eid = e.get("event_id", "")
@@ -565,11 +686,17 @@ def poll_app_media(timeline, fetch, kind, wait_s, peer_user, now=time.time, slee
             if app_event_matches(kind, j):
                 return j
             last = j
+            if j.get("ok"):
+                # a media event of the app that is not this kind: say so in the verdict
+                mismatch = "newest app media event is %s voice=%s video_note=%s, not a %s" % (
+                    j.get("msgtype"), j.get("voice"), j.get("video_note"), kind)
             if j.get("ok") or j.get("error") == "not_media":
                 seen.add(eid)
         if now() > deadline:
             out = {"ok": False, "error": "not_found"}
-            if last.get("error"):
+            if mismatch:
+                out["last_error"] = mismatch
+            elif last.get("error"):
                 out["last_error"] = last["error"]
             return out
         sleep(APP_FETCH_POLL_S)
@@ -623,6 +750,8 @@ def _in_chat(r, key):
     """Nodes of the open chat (composer send button visible), reopening the room once if needed."""
     d = r.dev
     ns = d.nodes()
+    if _blind(d, ns):
+        return ns  # open_room would only re-dump the same blind screen ~14 times (each dump up to 3 tries)
     if _by_id(ns, IDS["chat-send-button"]) is None:
         ns = r.open_room(r.rooms["names"][key])
     return ns
@@ -646,7 +775,20 @@ def _verdict(r, key, kind, name, fx=None, what=""):
     return True, name, "app sent %s: %s, %d bytes, mime %s" % (kind, APP_MSGTYPE[kind], j["size"], mime_of(got))
 
 
-def _fail(d, kind, label, why):
+def _blind(d, ns):
+    """True when the read gave no nodes and the device reports that every dump failed."""
+    return not ns and bool(getattr(d, "dump_failures", None))
+
+
+def _blind_why(d):
+    return "the screen could not be read: uiautomator dump failed (%s)" % "; ".join(d.dump_failures)[:300]
+
+
+def _fail(d, kind, label, why, ns=None):
+    """FAIL row with evidence. With `ns` given and unreadable (blind), the note says so instead of
+    claiming that a control is absent (the screen was not seen at all)."""
+    if ns is not None and _blind(d, ns):
+        why = "%s; step stopped at '%s' (no further waits on a screen that cannot be read)" % (_blind_why(d), label)
     name, _ = d.evidence("media-send-%s-%s" % (kind, label))
     return False, name, why
 
@@ -671,13 +813,23 @@ def step_send_voice(r, key="enc"):
     btn = _node_with_desc(ns, IDS["chat-send-button"], rec)
     if btn is None:
         return _fail(d, "voice", "no-record", "record button not found: no %s labelled %s on screen (%s)" % (
-            IDS["chat-send-button"], "/".join(rec), _screen_summary(ns)))
+            IDS["chat-send-button"], "/".join(rec), _screen_summary(ns)), ns)
+    rec_btn = btn
     d.tap_node(btn)
     ns, _ = _settle(d, lambda n: _node_with_desc(n, IDS["chat-send-button"], stop) is not None, UI_WAIT_S)
     btn = _node_with_desc(ns, IDS["chat-send-button"], stop)
     if btn is None:
-        return _fail(d, "voice", "no-stop", "recording did not start: no %s labelled %s after tapping record (%s)" % (
-            IDS["chat-send-button"], "/".join(stop), _screen_summary(ns)))
+        if not _blind(d, ns):
+            # A readable screen without the stop label: the recording did not start, and another
+            # tap on the record button would start one.
+            return _fail(d, "voice", "no-stop", "recording did not start: no %s labelled %s after tapping record (%s)" % (
+                IDS["chat-send-button"], "/".join(stop), _screen_summary(ns)))
+        # Unreadable screen: the app may well be recording (its ticking timer is what keeps
+        # uiautomator from an idle state). The record/stop button stays in place: tap it once more
+        # so no recording is left running into the next steps.
+        d.tap_node(rec_btn)
+        return _fail(d, "voice", "no-stop", "%s after tapping record; tapped the record/stop button again "
+                     "so no recording is left running" % _blind_why(d))
     time.sleep(RECORD_S)
     d.tap_node(btn)
     name, _ = d.evidence("media-send-voice")
@@ -691,6 +843,33 @@ def _camera_node(ns, ids):
     return None
 
 
+_CRASH_PROC = re.compile(r"AndroidRuntime: Process: ([\w.]+),")
+_CRASH_LINE = re.compile(r"AndroidRuntime: (\S*(?:Exception|Error)\S*:.*)")
+_CAMERA_LAUNCH = re.compile(r"ActivityTaskManager: START .*act=android\.media\.action\.VIDEO_CAPTURE .*\(" + re.escape(lib.APP_PKG) + r"\)")
+
+
+def camera_crash(d, since):
+    """(crashed process, its first exception line, whether the app launched ACTION_VIDEO_CAPTURE)
+    from the device log since `since` (device time); crashed process is '' when none but the
+    app's own. Read from the log, so a camera app that dies on launch is told from a camera that
+    never started."""
+    if not lib.stamp_ok(since):
+        return "", "", False
+    crash = d.adb("logcat", "-d", "-b", "crash", "-T", since) or ""
+    main = d.adb("logcat", "-d", "-T", since, "ActivityTaskManager:I", "*:S") or ""
+    launched = bool(_CAMERA_LAUNCH.search(main))
+    proc = ""
+    for line in crash.splitlines():
+        m = _CRASH_PROC.search(line)
+        if m:
+            proc = m.group(1) if m.group(1) != lib.APP_PKG else ""
+            continue
+        m = _CRASH_LINE.search(line)
+        if proc and m:
+            return proc, m.group(1).strip(), launched
+    return proc, "", launched
+
+
 def step_send_video_note(r, key="enc"):
     """Attach sheet -> 'Video message' tile (semantics id attach-video-note) -> the system camera
     opened by the app: its shutter_button (uiautomator resource-id) starts, ~2 s later stops, its
@@ -701,20 +880,29 @@ def step_send_video_note(r, key="enc"):
     attach = _by_id(ns, IDS["chat-composer-attach-file"])
     if attach is None:
         return _fail(d, "video_note", "no-attach", "attach button %s not on screen (%s)" % (
-            IDS["chat-composer-attach-file"], _screen_summary(ns)))
+            IDS["chat-composer-attach-file"], _screen_summary(ns)), ns)
     d.tap_node(attach)
     ns, _ = _settle(d, lambda n: _by_id(n, IDS["attach-video-note"]) is not None, UI_WAIT_S)
     tile = _by_id(ns, IDS["attach-video-note"])
     if tile is None:
         return _fail(d, "video_note", "no-tile", "video note control not found: no %s in the attach sheet "
                      "(the app hides it where the camera is unsupported) (%s)" % (
-                         IDS["attach-video-note"], _screen_summary(ns)))
+                         IDS["attach-video-note"], _screen_summary(ns)), ns)
+    since = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
     d.tap_node(tile)
     ns, _ = _settle(d, lambda n: _camera_node(n, CAMERA_SHUTTER_IDS) is not None, UI_WAIT_S)
     shutter = _camera_node(ns, CAMERA_SHUTTER_IDS)
     if shutter is None:
+        proc, why, launched = camera_crash(d, since)
+        if proc and launched:
+            # The app did its part (it fired ACTION_VIDEO_CAPTURE) and the camera app died on
+            # this emulator's cameras: nothing of the app's video-note path ran. Not a pass.
+            name, _ = d.evidence("media-send-video_note-camera-crash")
+            return True, name, lib.SKIP_MARK + (
+                "emulator camera unusable, video note NOT exercised: the app launched "
+                "ACTION_VIDEO_CAPTURE and %s crashed (%s)" % (proc, why or "see logcat"))
         return _fail(d, "video_note", "no-shutter", "camera did not open: no %s on screen (%s)" % (
-            "/".join(CAMERA_SHUTTER_IDS), _screen_summary(ns)))
+            "/".join(CAMERA_SHUTTER_IDS), _screen_summary(ns)), ns)
     d.tap_node(shutter)
     time.sleep(RECORD_S)
     ns = d.nodes()
@@ -724,16 +912,20 @@ def step_send_video_note(r, key="enc"):
     done = _camera_node(ns, CAMERA_DONE_IDS)
     if done is None:
         return _fail(d, "video_note", "no-done", "camera has no accept button after recording: no %s (%s)" % (
-            "/".join(CAMERA_DONE_IDS), _screen_summary(ns)))
+            "/".join(CAMERA_DONE_IDS), _screen_summary(ns)), ns)
     d.tap_node(done)
     name, _ = d.evidence("media-send-video_note")
     return _verdict(r, key, "video_note", name, what="video note")
 
 
 def _ok_button(nodes):
-    """The name dialog's confirm button: a visible node whose whole text is 'Ok'."""
+    """The name dialog's confirm button: a visible node whose whole text or label is 'Ok' (the
+    dialog exposes Ok as content-desc with an empty text)."""
     for n in nodes:
-        if lib.visible(n) and n["text"].strip().lower() == "ok":
+        if not lib.visible(n):
+            continue
+        label = (n["text"].strip() or n["desc"].strip()).lower()
+        if label == "ok":
             return n
     return None
 
@@ -756,43 +948,51 @@ def step_send_sticker(r, key="enc"):
     an m.sticker from the app whose downloaded bytes equal the picked file's sha256."""
     d = r.dev
     fx = make_fixture("sticker", os.path.join(d.outdir, "media-fixtures"), "send-%s-%s" % (r.stamp, SPEC["sticker"][1]))
-    push_for_picker(d, [fx])
+    album = gallery_album_name(r.stamp)
+    push_for_picker(d, [fx], album=album)
     ns = _in_chat(r, key)
     ent = _by_id(ns, IDS["chat-composer-emoji-stickers"])
     if ent is None:
         return _fail(d, "sticker", "no-entry", "sticker control not found: no %s on screen (%s)" % (
-            IDS["chat-composer-emoji-stickers"], _screen_summary(ns)))
+            IDS["chat-composer-emoji-stickers"], _screen_summary(ns)), ns)
     d.tap_node(ent)
     ns, _ = _settle(d, lambda n: _by_id(n, IDS["chat-composer-sticker-entry"]) is not None, UI_WAIT_S)
     st = _by_id(ns, IDS["chat-composer-sticker-entry"])
     if st is None:
         return _fail(d, "sticker", "no-menu", "no %s in the emoji/stickers menu (%s)" % (
-            IDS["chat-composer-sticker-entry"], _screen_summary(ns)))
+            IDS["chat-composer-sticker-entry"], _screen_summary(ns)), ns)
     d.tap_node(st)
     imp_id = lib.SEMANTICS_IDS["sticker-manager"]["import-photos"]
     ns, _ = _settle(d, lambda n: _by_id(n, imp_id) is not None, UI_WAIT_S)
     imp = _by_id(ns, imp_id)
     if imp is None:
-        return _fail(d, "sticker", "no-import", "sticker sheet did not open: no %s (%s)" % (imp_id, _screen_summary(ns)))
+        return _fail(d, "sticker", "no-import", "sticker sheet did not open: no %s (%s)" % (imp_id, _screen_summary(ns)), ns)
     d.tap_node(imp)
-    ns = _wait(d, _in_documentsui)
-    if not _in_documentsui(ns):
-        return _fail(d, "sticker", "no-picker", "photo picker did not open (no %s window)" % " or ".join(DOCUMENTSUI_PKGS))
-    if not _has_names(ns, [fx["name"]]):
-        dl = lib.find(ns, DOWNLOADS_LABELS)
-        if dl is not None:
-            d.tap_node(dl)
-    ns = _wait(d, lambda n: _has_names(n, [fx["name"]]))
-    pick = lib.find(ns, fx["name"])
-    if pick is None:
-        return _fail(d, "sticker", "picker-no-file", "picker did not show %s" % fx["name"])
-    d.long_press(pick)
-    ns = _wait(d, lambda n: _confirm_button(n) is not None)
-    confirm = _confirm_button(ns)
-    if confirm is None:
-        return _fail(d, "sticker", "no-confirm", "picker confirm button not found (looked for %s)" % "/".join(PICKER_CONFIRM_LABELS))
-    d.tap_node(confirm)
-    ns = _wait(d, lambda n: not _in_documentsui(n) and _ok_button(n) is not None)
+    ns = _wait(d, _picker_ready)
+    if _in_gallery_picker(ns) and not _in_documentsui(ns):
+        why = pick_in_gallery_picker(d, album, ns)
+        if why:
+            return _fail(d, "sticker", "gallery-picker", why)
+        ns = _wait(d, lambda n: _ok_button(n) is not None)
+    elif not _in_documentsui(ns):
+        return _fail(d, "sticker", "no-picker", "photo picker did not open (no %s window)" % " or ".join(
+            DOCUMENTSUI_PKGS + GALLERY_PICKER_PKGS))
+    else:
+        if not _has_names(ns, [fx["name"]]):
+            dl = lib.find(ns, DOWNLOADS_LABELS)
+            if dl is not None:
+                d.tap_node(dl)
+        ns = _wait(d, lambda n: _has_names(n, [fx["name"]]))
+        pick = lib.find(ns, fx["name"])
+        if pick is None:
+            return _fail(d, "sticker", "picker-no-file", "picker did not show %s" % fx["name"])
+        d.long_press(pick)
+        ns = _wait(d, lambda n: _confirm_button(n) is not None)
+        confirm = _confirm_button(ns)
+        if confirm is None:
+            return _fail(d, "sticker", "no-confirm", "picker confirm button not found (looked for %s)" % "/".join(PICKER_CONFIRM_LABELS))
+        d.tap_node(confirm)
+        ns = _wait(d, lambda n: not _in_documentsui(n) and _ok_button(n) is not None)
     ok_btn = _ok_button(ns)
     if ok_btn is not None:
         d.tap_node(ok_btn)

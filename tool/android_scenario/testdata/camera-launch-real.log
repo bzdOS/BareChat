@@ -1,0 +1,1 @@
+12-05 17:38:45.304 32301   579 I ActivityTaskManager: START u0 {act=android.media.action.VIDEO_CAPTURE flg=0x3 xflg=0x4 cmp=org.lineageos.aperture/.VideoCamera clip={text/uri-list hasLabel(0) {U(content)}} (has extras)} with LAUNCH_MULTIPLE from uid 10865 (im.barechat) (rr=260818880) (BAL_ALLOW_VISIBLE_WINDOW) result code=0

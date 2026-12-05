@@ -1,0 +1,68 @@
+# depth	role	states	x,y,w,h	name	description
+0	application	-	-1,-1,-1,-1	xdg-desktop-portal-gtk	
+1	file chooser	active,enabled,modal,resizable,sensitive,showing,visible	0,0,653,1062	flutter picker	
+2	panel	enabled,sensitive,showing,visible	20,20,613,47		
+3	toggle button	enabled,focusable,has-tooltip,sensitive,showing,visible	480,20,36,46		Поиск
+3	button	enabled,focusable,sensitive,showing,visible,is-default	522,20,105,46	Открыть	
+3	filler	enabled,sensitive,showing,vertical,visible	245,26,163,34		
+4	label	enabled,multi-line,sensitive,showing,visible	245,26,163,19	flutter picker	
+4	label	enabled,multi-line,sensitive,showing,visible	245,45,163,15	Введите расположение	
+3	button	enabled,focusable,sensitive,showing,visible	26,20,105,46	Отменить	
+2	filler	enabled,sensitive,showing,vertical,visible	20,67,613,975		
+3	file chooser	enabled,sensitive,showing,vertical,visible	20,67,613,975	Виджет Выбора Файлов	
+4	filler	enabled,sensitive,showing,vertical,visible	20,67,613,939		
+5	split pane	enabled,focusable,horizontal,sensitive,showing,visible	20,67,613,939		
+6	scroll pane	enabled,focusable,sensitive,showing,visible	20,67,177,939	Места	
+7	viewport	enabled,sensitive,showing,visible	20,67,177,939		
+8	list box	enabled,sensitive,showing,visible,manages-descendants	20,67,177,939		
+9	list item	enabled,focusable,has-tooltip,selectable,sensitive,showing,visible	20,71,177,36		Недавние файлы
+10	panel	enabled,sensitive,showing,visible	20,71,177,36		
+11	panel	enabled,sensitive,showing,visible	34,71,149,36		
+12	filler	enabled,horizontal,sensitive,showing,visible	34,71,149,36		
+13	icon	enabled,sensitive,showing,visible	34,71,24,36		
+13	label	enabled,multi-line,sensitive,showing,visible	58,71,125,36	Недавние	
+13	icon	enabled,sensitive	-2147483648,-2147483648,1,1		
+13	button	enabled,focusable,has-tooltip,sensitive	-2147483648,-2147483648,1,1		Размонтировать
+13	animation	enabled,sensitive	-2147483648,-2147483648,1,1	Волчок	Индикатор выполнения работы
+9	list item	enabled,focusable,has-tooltip,selectable,selected,sensitive,showing,visible	20,109,177,36		Открыть личную папку
+10	panel	enabled,sensitive,showing,visible	20,109,177,36		
+11	panel	enabled,sensitive,showing,visible	34,109,149,36		
+12	filler	enabled,horizontal,sensitive,showing,visible	34,109,149,36		
+13	icon	enabled,sensitive,showing,visible	34,109,24,36		
+13	label	enabled,multi-line,sensitive,showing,visible	58,109,125,36	Домашняя папка	
+13	icon	enabled,sensitive	-2147483648,-2147483648,1,1		
+13	button	enabled,focusable,has-tooltip,sensitive	-2147483648,-2147483648,1,1		Размонтировать
+13	animation	enabled,sensitive	-2147483648,-2147483648,1,1	Волчок	Индикатор выполнения работы
+9	list item	enabled,focusable,has-tooltip,selectable,sensitive,showing,visible	20,147,177,36		/home/agent
+10	panel	enabled,sensitive,showing,visible	20,147,177,36		
+11	panel	enabled,sensitive,showing,visible	34,147,149,36		
+12	filler	enabled,horizontal,sensitive,showing,visible	34,147,149,36		
+13	icon	enabled,sensitive,showing,visible	34,147,24,36		
+13	label	enabled,multi-line,sensitive,showing,visible	58,147,125,36	agent	
+13	icon	enabled,sensitive	-2147483648,-2147483648,1,1		
+13	button	enabled,focusable,has-tooltip,sensitive	-2147483648,-2147483648,1,1		Размонтировать
+13	animation	enabled,sensitive	-2147483648,-2147483648,1,1	Волчок	Индикатор выполнения работы
+9	list item	enabled,focusable,has-tooltip,selectable,sensitive	-2147483648,-2147483648,1,1		Добавить новую закладку
+0	application	-	-1,-1,-1,-1	barechat	
+1	frame	enabled,resizable,sensitive,showing,visible	0,0,354,1062	BareChat	
+2	panel	enabled,sensitive,showing,visible	20,20,314,47		
+3	filler	enabled,horizontal,sensitive,showing,visible	294,20,34,46		
+4	separator	enabled,sensitive,vertical	-2147483648,-2147483648,1,1		
+4	button	enabled,sensitive,showing,visible	294,28,34,30	Закрыть	
+3	filler	enabled,sensitive,showing,vertical,visible	131,33,92,19		
+4	label	enabled,multi-line,sensitive,showing,visible	131,33,92,19	BareChat	
+4	label	enabled,multi-line,sensitive	-2147483648,-2147483648,1,1		
+2	panel	enabled,focusable,horizontal,sensitive,showing,visible	20,67,314,975		
+3	filler	-	-1,-1,-1,-1		
+4		defunct	-1,-1,-1,-1		
+0	application	-	-1,-1,-1,-1	swaync	swaync
+1	frame	sensitive,showing,visible	-1,-1,-1,-1		
+2	scroll pane	focusable,sensitive,showing,visible	-1,-1,-1,-1		
+3	panel	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		

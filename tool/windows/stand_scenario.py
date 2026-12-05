@@ -33,7 +33,16 @@
 # output:
 #   one line per step, `OK <step>`, `SKIP <step> <reason>` or `FAIL <step>
 #   <reason>`, then the one summary line `SCENARIO: OK steps=N [skipped=K]` or
-#   `SCENARIO: FAIL step=<name> <reason> [skipped=K]`;
+#   `SCENARIO: FAIL step=<name> <reason> [skipped=K] [other_failed=M]`;
+#   step=<name> is always the FIRST failed step; M counts the failed steps
+#   after it. A failure no longer stops the run: PLAN (next to BLOCKS) gives
+#   every step the steps it needs, and a step whose needs did not pass is not
+#   run but a `SKIP <step> needs <first failed step>` row; independent steps
+#   still run. After a failed step that can leave the app in an unknown state
+#   the app is reset (relaunched, signed in by its saved session, the room
+#   open again); the reset is no row, and a reset that fails skips the rest
+#   (`reset failed after <step>: <reason>`). net_restore always runs once
+#   net_cut ran;
 #   exit 0/1; steps.tsv in the run directory (the line ends `table=<path>`): step, result, frame path (a frame is
 #   taken for every step, a step without its own gets one of side A), ms (the
 #   milliseconds a step measured, empty for the others: restart = relaunch ->
@@ -87,14 +96,119 @@ BLOCKS = (
     ("reaction", ("e2ee_reaction", "e2ee_reaction_withdraw")),
 )
 STEPS = tuple(s for _, names in BLOCKS for s in names)
-# Steps that still run after an earlier step failed: the reaction step has a
-# known defect, and what the withdrawal does to the app is a fact of its own.
-RUN_AFTER_FAILURE = ("e2ee_reaction_withdraw",)
+# What each step needs, the runner (run_steps) reads only this table.
+#   needs         steps that must have PASSED, else the step is a SKIP row
+#                 "needs <root>" (the root is the first failed step of the
+#                 chain) and is not called;
+#   after_attempt steps that must have been RUN (passed or failed, not
+#                 skipped); the step does not need them to pass;
+#   always        runs whatever else failed or was skipped, also after a
+#                 failed reset (it is a cleanup), but only after_attempt;
+#   dirty         a failure of the step leaves the app in a state nobody
+#                 knows (open dialog, menu, half typed text, wrong screen), so
+#                 the runner resets the app before the next step;
+#   room          the step expects the scenario room open on screen: if any
+#                 step since the last reset failed without a reset or was
+#                 skipped, the screen is not known and a reset comes first.
+# Reset policy (Scenario.reset_to_known): every step that drives the app UI
+# is dirty, because a failure there can leave anything on screen and a later
+# independent step would then fail on that, not on its own defect. Not dirty
+# are the steps that do not touch the app's screen (keep_awake, stand_reach,
+# reset_app, b_join: side B only, net_cut, b_send_offline: B sends, A is only
+# photographed, net_restore) and e2ee_reaction, whose screen the withdraw
+# step is meant to see as the failure left it.
+def _e(needs=(), dirty=True, **more):
+    return {"needs": tuple(needs), "dirty": dirty, **more}
+
+
+PLAN = {
+    "keep_awake": _e(dirty=False),
+    # the guest tools need an unlocked session 1
+    "reset_app": _e(("keep_awake",), dirty=False),
+    "stand_reach": _e(dirty=False),
+    # a stale firewall rule (reset_app) or an unreachable stand fails sign-in
+    "login": _e(("reset_app", "stand_reach")),
+    "chat_list": _e(("login",)),
+    "chat_open": _e(("chat_list",)),     # the room row made by chat_list
+    "encrypt": _e(("chat_open",)),
+    # side B joins the room chat_list made; B's UI only, A's screen untouched
+    "b_join": _e(("chat_list",), dirty=False),
+    # b_join: B's API view of the room is the evidence of every send/receive
+    # step; encrypt: the room is encrypted from here on
+    "recv_ba": _e(("chat_open", "encrypt", "b_join")),
+    # A learns that B joined only from B's first message, and only then
+    # shares its Megolm session with B: send_ab reads after recv_ba
+    "send_ab": _e(("chat_open", "encrypt", "b_join", "recv_ba")),
+    "edit": _e(("chat_open", "b_join")),
+    # replies to the bubble "hello from B" of recv_ba
+    "reply": _e(("chat_open", "encrypt", "b_join", "recv_ba")),
+    "settings": _e(("chat_open",)),      # clicks back out of the open room
+    "unread_before_restart": _e(("chat_open", "b_join")),
+    # relaunch, then the room row must be in the list (made by chat_list);
+    # independent of every message step
+    "restart": _e(("chat_list",)),
+    # the preview reads B's unread probe, the last message before the restart
+    "e2ee_preview_after_restart": _e(("restart", "unread_before_restart")),
+    # both texts of the history come from recv_ba and send_ab
+    "restart_history": _e(("restart", "recv_ba", "send_ab")),
+    # the reconnect block does not depend on the restart block: a failure
+    # there is reset to the open room, and room=True resets before the cut if
+    # a skipped step left the screen unknown
+    "net_cut": _e(("chat_open",), dirty=False, room=True),
+    "b_send_offline": _e(("net_cut", "chat_open", "b_join"), dirty=False),
+    # the cleanup of net_cut: removes the firewall rule, whatever happened
+    # (net_cut itself failing may have left a rule), also after a failed reset
+    "net_restore": _e(dirty=False, always=True, after_attempt=("net_cut",)),
+    "recv_after_restore": _e(("net_restore", "b_send_offline", "chat_open")),
+    "send_after_restore": _e(("net_restore", "chat_open", "encrypt",
+                              "b_join")),
+    # the peer bubble it right-clicks is "offline from B", shown by
+    # recv_after_restore; the reaction goes through the encrypted room
+    "e2ee_reaction": _e(("chat_open", "encrypt", "b_join",
+                         "recv_after_restore"), dirty=False, room=True),
+    # runs after a FAILED reaction step (its known defect; what the withdraw
+    # does to the app is a fact of its own) but not when it was skipped
+    "e2ee_reaction_withdraw": _e(("chat_open",),
+                                 after_attempt=("e2ee_reaction",)),
+}
+# The media steps (stand_media) in the order Scenario.steps appends them. They
+# work in the open room against B's API view; the offline pair cuts and
+# restores the network itself, so net_restore must have passed.
+MEDIA_STEPS = (stand_media.STEP_NAMES + stand_media.SEND_STEP_NAMES
+               + stand_media.OFFLINE_STEP_NAMES + stand_media.LARGE_STEP_NAMES)
+for _n in MEDIA_STEPS:
+    PLAN[_n] = _e(("chat_open", "b_join", "net_restore"), room=True)
 ROOM_CLEANUP_STEP = "room_cleanup"   # extra row, never part of the verdict
 # The guest must reach the stand before the app is launched; a slower first
 # connect than this is an environment fault, not a sign-in defect.
 REACH_CONNECT_MAX = 5.0
 REACH_FILE = "preflight.txt"
+
+
+# CONTRACT: -> PowerShell text of Get-UserSessionId (the explorer.exe rule)
+def _guest_user_session_fn():
+    import guest_agent
+    return guest_agent.USER_SESSION_FN
+
+
+# The console binding probe of stand_reach. The user session is the one the
+# explorer rule finds (lowest SessionId > 0 with an explorer.exe); its qwinsta
+# row is matched by that id. Prints S1=? when there is no user session,
+# S1=console when attached, S1=Disc tscon=ok|fail (+ sess=<id> on fail).
+def reach_console_ps():
+    return (
+        _guest_user_session_fn() +
+        "$us = Get-UserSessionId\n"
+        "if ($null -eq $us) { 'S1=?'; return }\n"
+        '$q = (qwinsta) -join "`n"\n'
+        "$row = '(?m)\\s' + $us + '\\s+(Диск|Disc)\\s*$'\n"
+        "if ($q -match $row) {\n"
+        "  tscon $us /dest:console 2>&1 | Out-Null\n"
+        "  Start-Sleep -Seconds 2\n"
+        '  $r = (qwinsta) -join "`n"\n'
+        "  if ($r -match $row)"
+        " { 'S1=Disc tscon=fail sess=' + $us } else { 'S1=Disc tscon=ok' }\n"
+        "} else { 'S1=console' }\n")
 FW_PREFIX = "bc-scn-"   # prefix of the one guest firewall rule of a run
 
 # No screen point of an app control is fixed: every control is found by UI
@@ -355,32 +469,107 @@ def reach_verdict(text):
 
 
 # CONTRACT: (name -> callable) in order -> (ok, steps done, failed name, reason)
-def run_steps(steps, after_failure=()):
-    """Run the steps in order; stop at the first failure, except that the
-    steps named in after_failure still run. The result names the first one."""
+class RunResult(tuple):
+    """(ok, done, first failed step, its reason); other_failed counts the
+    failed steps after the first one."""
+    other_failed = 0
+
+
+def _unmet(name, entry, status, scheduled):
+    """The root named by "needs <root>", or "" when the step may run. A need
+    that is not in the schedule at all is no failure."""
+    for n in entry.get("needs", ()):
+        st = status.get(n)
+        if st == "ok" or n not in scheduled:
+            continue
+        return st[1] if isinstance(st, tuple) else n
+    for n in entry.get("after_attempt", ()):
+        st = status.get(n)
+        if st in ("ok", "fail") or n not in scheduled:
+            continue
+        return st[1] if isinstance(st, tuple) else n
+    return ""
+
+
+def run_steps(steps, plan=None, reset=None, on_skip=None):
+    """Run the steps in order under the PLAN table (default PLAN): a step
+    whose needs did not pass is not called, on_skip(name, "needs <root>")
+    records it; after a failed dirty step reset(passed names) brings the app
+    back to the known state (the reset is no step row); when the reset fails
+    every later step, except the "always" ones, is skipped with "reset failed
+    after <step>: <reason>". The result names the FIRST failed step."""
+    plan = PLAN if plan is None else plan
+    skip = on_skip or (lambda name, reason: None)
+    scheduled = {n for n, _ in steps}
+    status = {}        # name -> "ok" | "fail" | ("skip", root)
     done = 0
-    first = None
+    fails = []
+    dead = ""          # why the reset failed, once it did
+    last_bad = ""      # last step that failed or was skipped since a reset
+    unsettled = False  # such a step exists: the screen is not known
+
+    def passed():
+        return {n for n, st in status.items() if st == "ok"}
+
+    def do_reset(after):
+        nonlocal dead, unsettled
+        if reset is None or "login" not in passed():
+            return
+        try:
+            reset(passed())
+        except Exception as exc:
+            dead = f"reset failed after {after}: " + " ".join(
+                (str(exc) or type(exc).__name__).split())[:120]
+            return
+        unsettled = False
+
     for name, fn in steps:
-        if first and name not in after_failure:
-            break
+        entry = plan.get(name, {})
+        always = entry.get("always", False)
+        if always:
+            root = _unmet(name, {"after_attempt": entry.get("after_attempt", ())},
+                          status, scheduled)
+            reason = f"needs {root}" if root else ""
+        else:
+            root = _unmet(name, entry, status, scheduled)
+            reason = dead or (f"needs {root}" if root else "")
+        if not reason and entry.get("room") and unsettled and not dead:
+            do_reset(last_bad)
+            reason = dead
+        if reason:
+            status[name] = ("skip", root or name)
+            skip(name, reason)
+            if not always:
+                last_bad, unsettled = name, True
+            continue
         try:
             fn()
-        except StepFail as exc:
-            first = first or (name, str(exc))
-            continue
-        except Exception as exc:   # any other error is a failed step, not a crash
-            first = first or (name, f"{type(exc).__name__}: {exc}")
-            continue
-        if not first:
+            status[name] = "ok"
             done += 1
-    if first:
-        return False, done, first[0], first[1]
-    return True, done, "", ""
+            continue
+        except StepFail as exc:
+            why = str(exc)
+        except Exception as exc:   # any other error is a failed step, not a crash
+            why = f"{type(exc).__name__}: {exc}"
+        status[name] = "fail"
+        fails.append((name, why))
+        last_bad, unsettled = name, True
+        if entry.get("dirty", False) and not dead:
+            do_reset(name)
+    if fails:
+        res = RunResult((False, done, fails[0][0], fails[0][1]))
+        res.other_failed = len(fails) - 1
+        return res
+    return RunResult((True, done, "", ""))
 
 
-# CONTRACT: run_steps result, number of skipped steps -> the one summary line
-def summary_line(ok, done, failed, reason, skipped=0):
+# CONTRACT: run_steps result, number of skipped steps, number of further failed
+# steps -> the one summary line
+def summary_line(ok, done, failed, reason, skipped=0, other_failed=0):
     tail = f" skipped={skipped}" if skipped else ""
+    if other_failed and not ok:
+        # not "failed=": push_build.sh reads that token as the step name
+        tail += f" other_failed={other_failed}"
     if ok:
         return f"SCENARIO: OK steps={done}" + tail
     line = f"SCENARIO: FAIL step={failed}"
@@ -707,6 +896,71 @@ foreach ($p in $mine) {
 """
 
 
+# The startup error screen (lib/barechat/startup_error_app.dart), seen by
+# semantics only. Names are the l10n strings: startupResetButton
+# (intl_ru.arb:3176 / intl_en.arb:4746), retry (intl_ru.arb:2185 /
+# intl_en.arb:3240), startupErrorTitle (intl_ru.arb:3174 / intl_en.arb:4743),
+# startupStoreKeyUnavailable (intl_ru.arb:2852 / intl_en.arb:4405, matched by
+# its opening words); ids are StartupErrorIds (keys.g.dart:259).
+STARTUP_ERROR_IDS = ("startup-error.title", "startup-error.details",
+                     "startup-error.retry", "startup-error.reset")
+STARTUP_ERROR_NAMES = (
+    "Выйти и сбросить локальные данные", "Sign out and reset local data",
+    "BareChat не удалось запустить", "BareChat could not start",
+    "BareChat не смог получить ключ шифрования",
+    "BareChat could not get its encryption key",
+)
+STARTUP_ERROR_RETRY = ("Повторить", "Retry")
+
+
+# CONTRACT: UIA nodes -> names/ids of the startup error screen found, [] none
+def startup_error_names(nodes):
+    """Retry alone is not proof (any screen may have one); the reset button,
+    the title, the key message or a startup-error id is."""
+    hits, retry = [], []
+    for n in nodes:
+        nid, name = n.get("id") or "", (n.get("name") or "").strip()
+        if nid in STARTUP_ERROR_IDS:
+            hits.append(nid)
+        elif any(name.startswith(x) for x in STARTUP_ERROR_NAMES):
+            hits.append(name[:40])
+        elif name in STARTUP_ERROR_RETRY:
+            retry.append(name)
+    return hits + retry if hits else []
+
+
+# CONTRACT: UIA nodes -> names of the startup error screen's nodes that are
+# not its known title/message/button names (the cause/detail line), each
+# stripped and cut to 200 chars, at most 3, [] none. A named node with id
+# startup-error.details wins alone; window/class names (the title
+# "BareChat", an all-caps token of 6+ chars with no space such as
+# "FLUTTERVIEW") are never a cause.
+def startup_error_cause(nodes):
+    """The StartupErrorApp cause line (lib/barechat/startup_error_app.dart)
+    has an arbitrary text: the details node when it is named, else whatever
+    named node is left over."""
+    for n in nodes:
+        if n.get("id") == "startup-error.details" \
+                and (n.get("name") or "").strip():
+            return [n["name"].strip()[:200]]
+    out = []
+    for n in nodes:
+        nid, name = n.get("id") or "", (n.get("name") or "").strip()
+        if not name or name == "BareChat" or name in STARTUP_ERROR_RETRY:
+            continue
+        if len(name) >= 6 and " " not in name \
+                and re.fullmatch(r"[A-Z0-9_]+", name):
+            continue
+        if nid in STARTUP_ERROR_IDS and nid != "startup-error.details":
+            continue
+        if any(name.startswith(x) for x in STARTUP_ERROR_NAMES):
+            continue
+        name = name[:200]
+        if name not in out:
+            out.append(name)
+    return out[:3]
+
+
 class Scenario:
     """The impure side: the guest, the Linux client, the frames."""
 
@@ -734,6 +988,7 @@ class Scenario:
         self.ua, self.ub = f"wa{tag}", f"wb{tag}"
         self.domain = None   # of the user ids, learned from a login answer
         self.skipped = []    # steps that had nothing to do
+        self.resets = 0      # resets to the known state between steps
         self.disp = None   # picked in b_join
         self.pid_x = None
         self.cleanup_left = ""
@@ -1120,51 +1375,48 @@ class Scenario:
                   "--wait", 15, "--log-tag", f"{self.run}_{self.launches}")
 
     def keep_awake(self):
-        """First step: set the guest so session 1 does not lock by itself and
+        """First step: set the guest so the user session does not lock by itself and
         read every setting back; a session that is locked already is an
         environment fault (the settings cannot unlock it), found before any
         launch time is spent."""
         self.tool("guest_keep_awake.py")
 
     def stand_reach(self):
-        """Before the app is launched: the interactive session 1 must not be
-        locked (LogonUI or LockApp running there), and one request from inside the guest to
+        """Before the app is launched: the guest's user session (the
+        explorer.exe session) must not be locked (LogonUI or LockApp running there), and one request from inside the guest to
         the homeserver the app will be given. The result line goes to the
         run's preflight.txt. An unanswered or slow first connection fails the
         run as an environment fault ("env: ..."); it is never retried."""
         url = self.cfg["STAND_HOMESERVER"].rstrip("/") + "/_matrix/client/versions"
-        # Session 1 must sit on the console: a detached session (qwinsta
+        # The user session must sit on the console: a detached session (qwinsta
         # state "Disc"/«Диск» — the column follows the guest locale, both
         # spellings are matched) launches the app without a desktop and
         # every frame comes back black. tscon from the guest agent (SYSTEM)
         # rebinds it; the preflight line records what was seen.
         try:
-            rc, s1_out = self.ps(
-                '$q = (qwinsta) -join "`n"\n'
-                "if ($q -notmatch '(?m)\\s1\\s+') { 'S1=?' }\n"
-                "elseif ($q -match '(?m)\\s1\\s+(Диск|Disc)\\s*$') {\n"
-                "  tscon 1 /dest:console 2>&1 | Out-Null\n"
-                "  Start-Sleep -Seconds 2\n"
-                '  $r = (qwinsta) -join "`n"\n'
-                "  if ($r -match '(?m)\\s1\\s+(Диск|Disc)\\s*$')"
-                " { 'S1=Disc tscon=fail' } else { 'S1=Disc tscon=ok' }\n"
-                "} else { 'S1=console' }\n")
+            rc, s1_out = self.ps(reach_console_ps())
         except Exception as exc:
             rc, s1_out = -1, f"{type(exc).__name__}: {exc}"
         s1 = " ".join((s1_out or "").split())
         if "tscon=fail" in s1:
-            raise StepFail("env: guest session 1 detached from console "
-                           "(qwinsta Disc) and tscon 1 /dest:console did "
-                           "not rebind it")
+            m = re.search(r"sess=(\d+)", s1)
+            sid = m.group(1) if m else "?"
+            raise StepFail(f"env: guest user session {sid} detached from "
+                           f"console (qwinsta Disc) and tscon {sid} "
+                           "/dest:console did not rebind it")
         if "S1=?" in s1:
-            raise StepFail("env: guest session 1 row not found in qwinsta "
-                           "output; console binding unknown")
+            raise StepFail("env: no interactive user session in the guest "
+                           "(no explorer.exe); console binding unknown")
         try:
             rc, out = self.ps(
+                _guest_user_session_fn() +
+                "$us = Get-UserSessionId\n"
                 "'LOCKED=' + @(Get-Process LogonUI -ErrorAction "
-                "SilentlyContinue | Where-Object SessionId -eq 1).Count\n"
+                "SilentlyContinue | Where-Object { $_.SessionId -eq $us })"
+                ".Count\n"
                 "'LOCKAPP=' + @(Get-Process LockApp -ErrorAction "
-                "SilentlyContinue | Where-Object SessionId -eq 1).Count\n"
+                "SilentlyContinue | Where-Object { $_.SessionId -eq $us })"
+                ".Count\n"
                 'curl.exe -s -o NUL -w "%{http_code} %{time_connect} '
                 f'%{{time_total}}" --max-time 40 {url}')
         except Exception as exc:
@@ -1289,6 +1541,16 @@ class Scenario:
                     or uia_reader.back_button(nodes)[0] is not None):
                 return "app"
             if waited >= limit:
+                seen = startup_error_names(nodes)
+                if seen:
+                    cause = startup_error_cause(nodes)
+                    cause = (" cause: " + " | ".join(cause)) if cause else ""
+                    raise StepFail(
+                        "login start state: the app shows its startup error "
+                        f"screen{cause} (secure store key unavailable: the key could "
+                        "not be written or read in the secure store; guest "
+                        "profile/DPAPI, not the sign-in flow) "
+                        f"[{', '.join(seen)}]")
                 raise StepFail("start state: UIA missed: neither the sign-in "
                                "form nor the app is in the tree after "
                                f"{waited}s [{uia_reader.LAST_STATS}]")
@@ -1567,7 +1829,22 @@ class Scenario:
             raise StepFail(f"{exc}: " + (
                 "the new room exists on the server but is not in the chat list"
                 if found else "the new room was not created on the server "
-                "(the create dialog did not create it)")) from exc
+                "(the create dialog did not create it)")
+                + self.chat_list_evidence()) from exc
+
+    def chat_list_evidence(self):
+        """After a chat_list miss: write chat_list-uia.txt (one line per
+        visible node of a fresh UIA read) and -> " (<summary line>)" for the
+        FAIL text; a read that fails gives the reason instead, never raises."""
+        import uia_reader
+        try:
+            nodes = self.uia_nodes("chat_list evidence")
+            with open(os.path.join(self.out, "chat_list-uia.txt"), "w",
+                      encoding="utf-8") as fh:
+                fh.write(uia_reader.list_evidence(nodes))
+            return " (" + uia_reader.list_summary(nodes, self.room) + ")"
+        except Exception as err:  # noqa: BLE001 - evidence must not hide the FAIL
+            return f" (no UIA evidence: {type(err).__name__}: {err})"
 
     def a_has_room(self):
         """Does a room named like the scenario room exist among A's joined."""
@@ -2189,6 +2466,39 @@ class Scenario:
         self.ms["restart"] = self.listed_ms
         self.say(f"relaunch -> room listed: {self.listed_ms} ms")
 
+    def reset_to_known(self, passed):
+        """Back to the known state between independent steps (run_steps calls
+        it after a dirty failure; no step row): relaunch the app, the saved
+        session must bring it to the chat list (a sign-in form fails the
+        reset), the room listed when chat_list had made it, and the room
+        opened again when chat_open had passed. `passed` is the set of
+        names of the steps that passed."""
+        self.resets += 1
+        self.say(f"reset {self.resets}: relaunch, back to the known state")
+        self.start_app()
+
+        def listed(path):
+            import uia_reader
+            nodes = self.uia_nodes("list after the reset")
+            if any(n["id"] == uia_reader.login_ids()["server"]
+                   for n in nodes):
+                raise StepFail("the sign-in form after the relaunch")
+            if "chat_list" not in passed:
+                return True
+            return uia_reader.room_row(nodes, self.room)[0] is not None
+        self.await_frame(lambda: self.frame_a(f"reset{self.resets:02d}"),
+                         listed, "the room is not in the list after the "
+                         "relaunch", "list after the reset",
+                         poll=RESTART_POLL)
+        if "chat_open" in passed:
+            self.chat_open()
+
+    def skip_row(self, name, reason):
+        """The row of a step the runner did not call."""
+        self.skipped.append(name)
+        reason = " ".join(reason.split())[:160]
+        self.record(name, "SKIP", None, f"SKIP {name} {reason}")
+
     def restart_history(self):
         self.open_room()
         needles = ("hello from b", "hello from a")
@@ -2807,6 +3117,17 @@ class Scenario:
                 out.append((n, self.wrapped(
                     len(out) + 1, n,
                     lambda kind=kind: stand_media.send_step(self, kind))))
+            out.append(("media_offline_send", self.wrapped(
+                len(out) + 1, "media_offline_send",
+                lambda: stand_media.offline_step(self))))
+            out.append(("media_cancel_upload", self.wrapped(
+                len(out) + 1, "media_cancel_upload",
+                lambda: stand_media.cancel_step(self))))
+            for n, fn in zip(stand_media.large_step_names(os.environ),
+                             (stand_media.large_recv_step,
+                              stand_media.large_send_step)):
+                out.append((n, self.wrapped(
+                    len(out) + 1, n, lambda fn=fn: fn(self))))
         return out
 
     def check_password_absent(self):
@@ -2863,7 +3184,9 @@ class Scenario:
                for n in (signal.SIGINT, signal.SIGTERM)}
         pw_reason, pw_warn = "", ""
         try:
-            ok, done, failed, reason = run_steps(self.steps(), RUN_AFTER_FAILURE)
+            res = run_steps(self.steps(), reset=self.reset_to_known,
+                            on_skip=self.skip_row)
+            ok, done, failed, reason = res
         finally:
             for n, h in old.items():
                 signal.signal(n, signal.SIG_IGN)   # no second signal mid-cleanup
@@ -2884,7 +3207,8 @@ class Scenario:
             line = f"SCENARIO: FAIL step={PASSWORD_STEP} {pw_reason}"
             ok = False
         else:
-            line = summary_line(ok, done, failed, reason, len(self.skipped))
+            line = summary_line(ok, done, failed, reason, len(self.skipped),
+                                res.other_failed)
             if pw_warn and ok:
                 line += f" (warning: {pw_warn})"
         line += f" table={table}"

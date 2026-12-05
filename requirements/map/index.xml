@@ -10,11 +10,11 @@
   Regenerate area ids/counts: python3 scripts/promote_requirements.py
 -->
 <barechat_requirements_index>
-  <annotation>517 requirements across 16 areas, derived from 1453 upstream issues. 207 requirements still have at least one open issue.</annotation>
+  <annotation>518 requirements across 16 areas, derived from 1453 upstream issues. 207 requirements still have at least one open issue.</annotation>
   <auth_login_ref FILE="requirements/map/auth_login.xml" PREFIX="REQ-AUTH" REQUIREMENTS="34" WITH_OPEN_ISSUES="14" NOISE="16"/>
   <build_ci_ref FILE="requirements/map/build_ci.xml" PREFIX="REQ-BUILD" REQUIREMENTS="4" WITH_OPEN_ISSUES="1" NOISE="3"/>
   <calls_voip_ref FILE="requirements/map/calls_voip.xml" PREFIX="REQ-CALL" REQUIREMENTS="5" WITH_OPEN_ISSUES="2" NOISE="0"/>
-  <chat_timeline_ref FILE="requirements/map/chat_timeline.xml" PREFIX="REQ-CHAT" REQUIREMENTS="88" WITH_OPEN_ISSUES="35" NOISE="40"/>
+  <chat_timeline_ref FILE="requirements/map/chat_timeline.xml" PREFIX="REQ-CHAT" REQUIREMENTS="89" WITH_OPEN_ISSUES="35" NOISE="40"/>
   <e2ee_crypto_ref FILE="requirements/map/e2ee_crypto.xml" PREFIX="REQ-E2EE" REQUIREMENTS="30" WITH_OPEN_ISSUES="8" NOISE="2"/>
   <emoji_stickers_ref FILE="requirements/map/emoji_stickers.xml" PREFIX="REQ-EMOJI" REQUIREMENTS="26" WITH_OPEN_ISSUES="13" NOISE="14"/>
   <localization_ref FILE="requirements/map/localization.xml" PREFIX="REQ-L10N" REQUIREMENTS="6" WITH_OPEN_ISSUES="4" NOISE="0"/>

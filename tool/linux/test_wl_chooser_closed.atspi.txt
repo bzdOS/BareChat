@@ -1,0 +1,44 @@
+# depth	role	states	x,y,w,h	name	description
+0	application	-	-1,-1,-1,-1	xdg-desktop-portal-gtk	
+0	application	-	-1,-1,-1,-1	barechat	
+1	frame	active,enabled,resizable,sensitive,showing,visible	0,0,672,1062	BareChat	
+2	push button	enabled,sensitive,showing,visible	20,900,30,30	Remove attachment	
+2	panel	enabled,sensitive,showing,visible	20,20,632,47		
+3	filler	enabled,horizontal,sensitive,showing,visible	612,20,34,46		
+4	separator	enabled,sensitive,vertical	-2147483648,-2147483648,1,1		
+4	button	enabled,sensitive,showing,visible	612,28,34,30	Закрыть	
+3	filler	enabled,sensitive,showing,vertical,visible	290,33,92,19		
+4	label	enabled,multi-line,sensitive,showing,visible	290,33,92,19	BareChat	
+4	label	enabled,multi-line,sensitive	-2147483648,-2147483648,1,1		
+2	panel	enabled,focusable,focused,horizontal,sensitive,showing,visible	20,67,632,975		
+3	filler	-	-1,-1,-1,-1		
+4		defunct	-1,-1,-1,-1		
+0	application	-	-1,-1,-1,-1	swaync	swaync
+1	frame	sensitive,showing,visible	-1,-1,-1,-1		
+2	scroll pane	focusable,sensitive,showing,visible	-1,-1,-1,-1		
+3	panel	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+4	list item	sensitive,showing,visible	-1,-1,-1,-1		
+5	panel	showing,visible	-1,-1,-1,-1		
+6	grouping	sensitive,showing,visible	-1,-1,-1,-1		
+# reader rc=0

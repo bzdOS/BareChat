@@ -421,7 +421,11 @@ abstract class BCChatViewState extends State<BCChatView>
   Timer? _highlightTimer;
   bool _isRecording = false;
   Timer? _recordingTimer;
-  int _recordElapsed = 0;
+  // Ticks every second while recording; only [RecordingStatusLine] listens,
+  // so the per-second tick does not rebuild the whole ChatView.
+  final ValueNotifier<int> _recordElapsedNotifier = ValueNotifier<int>(0);
+  int get _recordElapsed => _recordElapsedNotifier.value;
+  set _recordElapsed(int v) => _recordElapsedNotifier.value = v;
   // REQ-CHAT-008: the just-finished recording's real elapsed time, captured
   // right before `_recordElapsed` resets to 0 — so the immediate send in
   // `_toggleRecording` can still attach a real `info.duration`, instead of
@@ -2189,6 +2193,7 @@ class BCChatViewController extends BCChatViewState
     HardwareKeyboard.instance.removeHandler(_countTypedKey);
     _highlightTimer?.cancel();
     _recordingTimer?.cancel();
+    _recordElapsedNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _resumeGraceTimer?.cancel();
     _offlineTimer?.cancel();
@@ -4005,16 +4010,9 @@ class BCChatViewController extends BCChatViewState
         _recordElapsed = 0;
       });
       _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _recordElapsed++);
+        if (mounted) _recordElapsed++;
       });
     }
-  }
-
-  /// Muted elapsed-time label for an in-flight voice recording, e.g. '0:07'.
-  String get _recordingLabel {
-    final m = (_recordElapsed ~/ 60).toString();
-    final s = (_recordElapsed % 60).toString().padLeft(2, '0');
-    return '$m:$s';
   }
 
   void _showEmojiPicker() {
@@ -8812,39 +8810,8 @@ class BCChatViewController extends BCChatViewState
                           ),
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: Tooltip(
-                              message:
-                                  l10n.chatViewRecordingVoiceMessageTooltip,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.error,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    // REQ-CHAT-008: the mic control is now a genuine
-                                    // hold-and-release gesture (chat_input.dart's
-                                    // GestureDetector.onLongPressStart/onLongPressEnd),
-                                    // not tap-to-stop, so this status line's own wording
-                                    // has to match or it actively misleads the user
-                                    // mid-recording.
-                                    l10n.chatViewRecordingStatus(
-                                      _recordingLabel,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.colorScheme.error,
-                                      fontStyle: FontStyle.italic,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            child: RecordingStatusLine(
+                              elapsed: _recordElapsedNotifier,
                             ),
                           ),
                         ),
@@ -9666,6 +9633,61 @@ class _LabeledSnackBarCloseButton extends StatelessWidget {
         icon: const Icon(Icons.close),
         tooltip: label,
         onPressed: close,
+      ),
+    );
+  }
+}
+
+/// Voice-recording status line. The ticking time is visual only: the
+/// semantics label is the static recording tooltip, so accessibility clients
+/// get no content-changed event every second. Only the Text rebuilds per tick.
+class RecordingStatusLine extends StatelessWidget {
+  const RecordingStatusLine({super.key, required this.elapsed});
+
+  final ValueListenable<int> elapsed;
+
+  static String _label(int seconds) {
+    final m = (seconds ~/ 60).toString();
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    return Semantics(
+      label: l10n.chatViewRecordingVoiceMessageTooltip,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: l10n.chatViewRecordingVoiceMessageTooltip,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.error,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            ValueListenableBuilder<int>(
+              valueListenable: elapsed,
+              builder: (context, seconds, _) => Text(
+                // REQ-CHAT-008: the mic control is a genuine hold-and-release
+                // gesture, so this wording must match it.
+                l10n.chatViewRecordingStatus(_label(seconds)),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.colorScheme.error,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

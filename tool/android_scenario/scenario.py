@@ -96,6 +96,9 @@ class Device:
         self.serial, self.outdir, self.seq, self.mode = serial, outdir, 0, mode
         self.made, self.flat = [], []
         self.dump_failures = []
+        # Budget for consecutive unreadable dumps (None: off). While on, nodes() raises
+        # lib.BlindScreenBudget once the failed dumps of this step have used the budget.
+        self.blind_budget_s, self.blind_spent, self.clock = None, 0.0, time.monotonic
 
     def adb(self, *args, binary=False):
         r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
@@ -152,6 +155,17 @@ class Device:
         return "mInputShown=true" in self.adb("shell", "dumpsys", "input_method")
 
     def nodes(self):
+        """A screen read. With a blind budget set, raises BlindScreenBudget instead of dumping
+        again once consecutive failed dumps have spent the budget (a step on a screen that cannot
+        be read must end, not re-dump it for minutes)."""
+        if self.blind_budget_s is not None and self.blind_spent >= self.blind_budget_s:
+            raise lib.BlindScreenBudget(self.blind_spent, self.blind_budget_s, self.dump_failures)
+        t0 = self.clock()
+        ns = self._take()
+        self.blind_spent = 0.0 if ns else self.blind_spent + (self.clock() - t0)
+        return ns
+
+    def _take(self):
         # A dump that did not run must never look like a taken dump: the old
         # file is removed before every attempt, so an empty read means "no
         # fresh dump" and the step retries instead of reading the previous
@@ -203,7 +217,11 @@ class Device:
         """Save the current dump; in capture mode also the screen picture, which must not be one colour."""
         self.seq += 1
         base = "%02d-%s" % (self.seq, label)
-        ns = self.nodes()
+        budget, self.blind_budget_s = self.blind_budget_s, None  # evidence is taken even when the budget is spent
+        try:
+            ns = self.nodes()
+        finally:
+            self.blind_budget_s = budget
         with open(os.path.join(self.outdir, base + ".xml"), "w", encoding="utf-8") as f:
             f.write(self.last_xml)
         self.made.append(base + ".xml")
@@ -247,7 +265,10 @@ class Device:
         end = time.time() + secs
         ns = []
         while time.time() < end:
-            ns = self.nodes()
+            try:
+                ns = self.nodes()
+            except lib.BlindScreenBudget:
+                return []  # dump_failures stays set: the caller reads it as a blind screen
             if pred(ns):
                 return ns
             time.sleep(step)
@@ -269,6 +290,8 @@ WIRE_POLL_STEP_S = 1
 # allows one more full cycle after the first failure. The reaction is already on the phone's
 # screen (reaction_input_phone saw it), so this only waits out a dump that could not be taken.
 BOTH_SIDES_POLL_BUDGET_S = 20
+# Bounded recovery after a failed media step: BACK presses before the room is reopened.
+MEDIA_RECOVER_BACKS = 3
 ENV_DELETE_LIMIT = "SCENARIO_DELETE_SHOW_LIMIT_MS"
 ENV_SHOW_LIMIT = "SCENARIO_REACTION_SHOW_LIMIT_MS"
 ENV_REDACT_LIMIT = "SCENARIO_REACTION_REDACT_LIMIT_MS"
@@ -871,17 +894,38 @@ class Runner:
         return lib.is_chat_list(ns) and not lib.is_login_screen(ns), name, ""
 
 
+    def s_home(self, failed=None, sleep=time.sleep):
+        """Known start state for the next step: relaunch, then no chat-list filter left on.
+        Never counts as a step row. Returns s_relaunch's (ok, name, note) shape."""
+        ok, name, note = self.s_relaunch()
+        cleared = ""
+        d = self.dev
+        if lib.is_chat_list(d.nodes()):
+            fail = lib.clear_invites_filter(d, sleep)
+            cleared = "invites filter cleared" if not fail else "invites filter NOT cleared: " + fail
+        note = "; ".join(x for x in (note, cleared) if x) or "relaunched, chat list without filter"
+        print("reset after %s: %s" % (failed or "step", note))
+        return ok, name, note
+
     def s_preview_after_restart(self):
         d = self.dev
         text = self.expect_preview
         ok, why, name = False, "", "-"
-        for _ in range(12):
+        # after the sync lands, the fresh room sits under the invite rows of the reused accounts:
+        # scroll the whole list, not just the first screenful
+        top = None  # the first room row's desc: the same twice in a row means the list ended
+        for _ in range(30):
             ns = d.nodes()
             if lib.is_chat_list(ns):
                 ok, why = lib.room_preview(ns, self.rooms["names"]["enc"], text)
                 if ok:
                     break
                 if "not in the list" in why or "clipped" in why:
+                    first = next((n["desc"] for n in ns if n["cls"] == "Button"
+                                  and n["rid"].endswith("room-row") and lib.visible(n)), None)
+                    if first is not None and first == top:
+                        break  # the list cannot scroll further; the row is genuinely absent
+                    top = first
                     d.adb("shell", "input", "swipe", "200", "700", "200", "250", "300")
             time.sleep(3)
         name, _ = d.evidence("preview-after-restart")
@@ -1369,17 +1413,23 @@ class Runner:
             self.record("peer_setup", False, [], line)
             return
         self.rooms = json.load(open(os.path.join(self.peer_env["SCENARIO_DIR"], "rooms.json")))
-        lib.run_plan(self.plan(), self.step, self.skip, reset=self.s_relaunch)
+        self.execute(self.plan())
+
+    def execute(self, plan):
+        """Run the plan: a failed dirty step relaunches the app, a failed media step runs the
+        bounded chat recovery and, when that fails, the later media steps are skipped at once."""
+        return lib.run_plan(plan, self.step, self.skip, reset=self.s_home,
+                            recover=self.recover_media_chat)
 
     # The step table: data, not code. needs = steps that must have passed; dirty = a failure
     # leaves the app in an unknown state (crash, stuck start), so the app is force-stopped and
-    # relaunched (s_relaunch) before the next step; cleanup_for = runs whenever that step ran.
+    # reset (s_home: relaunch, list filter cleared) before the next step; cleanup_for = runs whenever that step ran.
     # (The same table could live in schema/barechat.xml <scenario>; not migrated here.)
     def plan(self):
         def e(name, fn, needs=(), **kw):
             return dict(name=name, fn=fn, needs=list(needs), **kw)
         p = [e("login", self.s_login),
-             e("accept_invite", self.s_accept_enc_invite, ["login"])]
+             e("accept_invite", self.s_accept_enc_invite, ["login"], dirty=True)]
         if lib.optional_on(self.peer_env, "SCENARIO_FRAME_LIST_MENU"):
             p.append(e("frame_list_menu", self.s_frame_list_menu, ["login"]))
         if lib.optional_on(self.peer_env, "SCENARIO_FRAME_LIST_SEARCH"):
@@ -1387,9 +1437,9 @@ class Runner:
         p += [e("open_encrypted_chat", self.s_open_enc, ["accept_invite"]),
               e("encrypted_phone_to_peer", self.s_phone_to_peer, ["open_encrypted_chat"]),
               e("encrypted_peer_to_phone", self.s_peer_to_phone, ["open_encrypted_chat"]),
-              e("new_room_phone_accepts", self.s_new_room_setup, ["login"]),
-              e("new_room_creator_first_phone_decrypts", self.s_new_room_phone, ["new_room_phone_accepts"]),
-              e("new_room_creator_first_third_decrypts", self.s_new_room_third, ["new_room_phone_accepts"]),
+              e("new_room_phone_accepts", self.s_new_room_setup, ["login"], dirty=True),
+              e("new_room_creator_first_phone_decrypts", self.s_new_room_phone, ["new_room_phone_accepts"], dirty=True),
+              e("new_room_creator_first_third_decrypts", self.s_new_room_third, ["new_room_phone_accepts"], dirty=True),
               e("relaunch_session_kept", self.s_relaunch, ["login"]),
               e("preview_after_restart", self.s_preview_after_restart,
                 ["relaunch_session_kept", "encrypted_phone_to_peer"])]
@@ -1417,6 +1467,97 @@ class Runner:
                 ["net_restore", "encrypted_phone_to_peer"])]
         return p
 
+    # --- media step isolation ----------------------------------------------------
+    def media_guard(self, fn):
+        """Run a media step with the blind budget on: consecutive failed dumps beyond the budget
+        end the step as FAIL "(no readable screen)" instead of re-dumping the blind screen."""
+        def run():
+            d = self.dev
+            d.blind_budget_s, d.blind_spent = lib.MEDIA_BLIND_BUDGET_S, 0.0
+            try:
+                return fn()
+            except lib.BlindScreenBudget as e:
+                return False, "-", "%s (no readable screen)" % e
+            finally:
+                d.blind_budget_s = None
+        return run
+
+    def recover_media_chat(self, after):
+        """After a failed media step: bring the app to an open chat with a readable composer.
+        Stop a running recording (semantics: the chat-send-button labelled Stop recording), BACK a
+        bounded number of times, reopen the room and prove the composer by its semantics id. Still
+        unreadable: force-stop and relaunch the app (the login stays) and reopen the room. Prints
+        one RECOVER line (found / done / outcome). Returns True when the composer is readable."""
+        import media_fixtures as mf
+        d, found, did = self.dev, [], []
+        room = self.rooms["names"]["enc"]
+        stop = lib.arb_strings(["chatInputStopRecordingTooltip"])
+        attach_id, send_id = mf.IDS["chat-composer-attach-file"], mf.IDS["chat-send-button"]
+
+        def fresh():
+            d.blind_budget_s, d.blind_spent = lib.MEDIA_BLIND_BUDGET_S, 0.0
+
+        def read():
+            try:
+                return d.nodes()
+            except lib.BlindScreenBudget:
+                return []
+
+        def composer(ns):
+            return mf._by_id(ns, attach_id) is not None and mf._node_with_desc(ns, send_id, stop) is None
+
+        def reopen():
+            try:
+                self.open_room(room)
+            except lib.BlindScreenBudget:
+                return []
+            return d.wait_for(lambda n: mf._by_id(n, attach_id) is not None, 20)
+
+        ok = False
+        try:
+            fresh()
+            ns = read()
+            if not ns:
+                found.append("screen unreadable (dump failed)")
+            elif mf._node_with_desc(ns, send_id, stop) is not None:
+                found.append("recording running (Stop recording shown)")
+                d.tap_node(mf._node_with_desc(ns, send_id, stop))
+                did.append("tapped Stop recording")
+                time.sleep(1)
+            elif composer(ns):
+                found.append("composer readable")
+            else:
+                found.append("composer not on screen (%s)" % mf._screen_summary(ns))
+            if not composer(ns) or "tapped Stop recording" in did:
+                for _ in range(MEDIA_RECOVER_BACKS):
+                    d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+                    time.sleep(1)
+                did.append("BACK x%d" % MEDIA_RECOVER_BACKS)
+                fresh()
+                ns = reopen()
+                did.append("reopened room")
+                ok = composer(ns)
+                if not ok:
+                    found.append("composer still not readable after BACK")
+                    d.adb("shell", "am", "force-stop", PKG)
+                    time.sleep(1)
+                    d.adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+                    time.sleep(3)
+                    did.append("force-stop and relaunch")
+                    fresh()
+                    ns = reopen()
+                    ok = composer(ns)
+            else:
+                ok = True
+        except Exception as e:
+            found.append("recovery error %s" % str(e)[:60])
+        finally:
+            d.blind_budget_s = None
+        print("RECOVER after %s: found %s; did %s; outcome %s" % (
+            after, "; ".join(found) or "-", ", ".join(did) or "nothing",
+            "composer readable" if ok else "chat not recoverable"), flush=True)
+        return ok
+
     def media_plan(self):
         """Media steps per kind, after delete_message_both_sides. On unless SCENARIO_MEDIA=0;
         any value other than unset/0/1 is refused."""
@@ -1427,21 +1568,21 @@ class Runner:
             return []
         import media_fixtures as mf
         need = ["reopen_encrypted_chat"]
-        p = [dict(name="media_recv_" + k, fn=lambda k=k: mf.step_recv(self, k), needs=list(need))
+        p = [dict(name="media_recv_" + k, fn=self.media_guard(lambda k=k: mf.step_recv(self, k)), needs=list(need), recover=True)
              for k in mf.KINDS]
-        p += [dict(name="media_send_" + k, fn=lambda k=k: mf.step_send(self, k), needs=list(need))
+        p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.step_send(self, k)), needs=list(need), recover=True)
               for k in mf.SEND_KINDS]
-        p += [dict(name="media_send_" + k, fn=lambda k=k: mf.APP_SEND_STEPS[k](self), needs=list(need))
+        p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.APP_SEND_STEPS[k](self)), needs=list(need), recover=True)
               for k in mf.APP_SEND_KINDS]
         if lib.optional_on(self.peer_env, "SCENARIO_MEDIA_LARGE"):
-            p += [dict(name="media_recv_" + k, fn=lambda k=k: mf.step_recv(self, k), needs=list(need))
+            p += [dict(name="media_recv_" + k, fn=self.media_guard(lambda k=k: mf.step_recv(self, k)), needs=list(need), recover=True)
                   for k in mf.LARGE_KINDS]
-            p += [dict(name="media_send_" + k, fn=lambda k=k: mf.step_send(self, k), needs=list(need))
+            p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.step_send(self, k)), needs=list(need), recover=True)
                   for k in mf.LARGE_KINDS]
-        p.append(dict(name="media_autosave_gallery", fn=lambda: mf.step_autosave_gallery(self), needs=list(need)))
-        p += [dict(name="media_offline_send", fn=lambda: mf.step_send_offline(self), needs=list(need)),
-              dict(name="media_cancel_upload", fn=lambda: mf.step_cancel_upload(self), needs=list(need)),
-              dict(name="media_saved_file_sha", fn=lambda: mf.step_recv_saved_sha(self), needs=list(need))]
+        p.append(dict(name="media_autosave_gallery", fn=self.media_guard(lambda: mf.step_autosave_gallery(self)), needs=list(need), recover=True))
+        p += [dict(name="media_offline_send", fn=self.media_guard(lambda: mf.step_send_offline(self)), needs=list(need), recover=True),
+              dict(name="media_cancel_upload", fn=self.media_guard(lambda: mf.step_cancel_upload(self)), needs=list(need), recover=True),
+              dict(name="media_saved_file_sha", fn=self.media_guard(lambda: mf.step_recv_saved_sha(self)), needs=list(need), recover=True)]
         return p
 
 

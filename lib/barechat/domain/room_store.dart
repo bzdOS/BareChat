@@ -202,6 +202,76 @@ class RoomStore {
   /// Rooms explicitly marked unread by the user are still exempted from
   /// removal entirely, same as before this fix.
   List<BCRoom> merge(List<BCRoom> batch) {
+    final before = {
+      for (final room in batch) room.id: _visibleSignature(_rooms[room.id]),
+    };
+    final result = _mergeBatch(batch);
+    lastMergeChanged =
+        _removedByLastMerge ||
+        batch.any(
+          (room) => before[room.id] != _visibleSignature(_rooms[room.id]),
+        );
+    return result;
+  }
+
+  /// Whether the last [merge] changed anything a list row or an open chat
+  /// shows: a room added, dropped, a field a row reads, or a timeline delta
+  /// (new events, a truncated tail). A round that only repeats what the store
+  /// already holds (a receipt another member already had) leaves it false.
+  bool lastMergeChanged = false;
+  bool _removedByLastMerge = false;
+
+  /// What a row or the open chat reads from [room], as one comparable value;
+  /// null for a room the store does not hold.
+  static Object? _visibleSignature(BCRoom? room) {
+    if (room == null) return null;
+    final ev = room.latestEvent;
+    return Object.hashAll([
+      room.name,
+      room.topic,
+      room.avatarUrl,
+      room.canonicalAlias,
+      room.isEncrypted,
+      room.encryptionReported,
+      room.isDirectChat,
+      room.isSpace,
+      room.unreadMerged,
+      room.membership,
+      room.notificationCount,
+      room.highlightCount,
+      room.unreadCount,
+      room.hasNewMessages,
+      room.isMarkedUnread,
+      room.isFavourite,
+      room.isLowPriority,
+      room.isArchived,
+      room.fullyRead,
+      room.latestEventTime,
+      room.activityTime,
+      room.joinedAtTime,
+      room.memberCount,
+      room.invitedMemberCount,
+      room.joinRule,
+      room.ownPermissions?.canRedactOther,
+      room.ownPermissions?.canRedactOwn,
+      room.ownPermissions?.canManageSpaceChildren,
+      room.limited,
+      room.prevBatch,
+      Object.hashAll(room.typingUserIds),
+      Object.hashAll(room.spaceChildren),
+      Object.hashAll(room.restrictedAllowRoomIds),
+      Object.hashAll(room.pinnedEventIds),
+      Object.hashAll(room.tags.entries.map((e) => '${e.key}=${e.value}')),
+      Object.hashAll(room.newEvents.map((e) => e.id)),
+      ev?.id,
+      ev?.body,
+      ev?.redacted,
+      ev?.utdReason,
+    ]);
+  }
+
+  List<BCRoom> _mergeBatch(List<BCRoom> batch) {
+    _removedByLastMerge = false;
     final idsInBatch = <String>{};
     for (final room in batch) {
       idsInBatch.add(room.id);
@@ -309,6 +379,7 @@ class RoomStore {
       _rooms.remove(id);
       _pendingLeave.remove(id);
       _removedIds.add(id);
+      _removedByLastMerge = true;
     }
     return rooms;
   }

@@ -337,6 +337,17 @@ def cmd_decline_old(tokfile, keep):
     return 0
 
 
+def cmd_uploadlimit(tokfile):
+    """m.upload.size of /_matrix/media/v3/config as a number of bytes, or the word none when the server states none."""
+    st, js = call("GET", "/_matrix/media/v3/config", token_of(tokfile))
+    if st != 200:
+        print("unknown http=%s" % st)
+        return 1
+    size = js.get("m.upload.size")
+    print(size if isinstance(size, int) and not isinstance(size, bool) and size > 0 else "none")
+    return 0
+
+
 def main(argv):
     if len(argv) == 3 and argv[1] == "select-stale":
         return cmd_select_stale(argv[2])
@@ -347,7 +358,8 @@ def main(argv):
     table = {"login": (cmd_login, 2), "create": (cmd_create, 2), "send": (cmd_send, 3),
              "wait": (cmd_wait, 4), "enc": (cmd_enc, 2), "joined": (cmd_joined, 4),
              "raw": (cmd_raw, 3), "redact": (cmd_redact, 3), "decline-old": (cmd_decline_old, 2),
-             "ids": (cmd_ids, 3), "newmsg": (cmd_newmsg, 5), "logout": (cmd_logout, 1), "leave": (cmd_leave, 2), "list-stale": (cmd_list_stale, 1)}
+             "ids": (cmd_ids, 3), "newmsg": (cmd_newmsg, 5), "logout": (cmd_logout, 1), "leave": (cmd_leave, 2), "list-stale": (cmd_list_stale, 1),
+             "uploadlimit": (cmd_uploadlimit, 1)}
     if c not in table or len(a) < table[c][1]:
         print("bad command")
         return 2

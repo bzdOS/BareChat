@@ -174,6 +174,7 @@ JOURNAL="$STATE/journal.tsv"
 WT1="${PB_BUILD_TREE:-}"                       # slot 1's tree; slot k>=2 is "$WT1-k" (an overlay mount)
 SLOTS="${PB_SLOTS:-3}"; case "$SLOTS" in ''|*[!0-9]*|0) SLOTS=3 ;; esac
 BASE="$STATE/build-base"                       # frozen copy of the warm tree: lowerdir of every overlay slot
+BASE_FORMAT=3   # 3: also no .dart_tool/hooks_runner/ (2: build/ holds only build/rust_builder/; a base of format 1 carries gradle/cmake outputs)
 POLL_SEC="${PB_POLL_SEC:-15}"; case "$POLL_SEC" in ''|*[!0-9]*|0) POLL_SEC=15 ;; esac
 RETRY_SEC="${PB_RETRY_SEC:-60}"; case "$RETRY_SEC" in ''|*[!0-9]*) RETRY_SEC=60 ;; esac
 declare -A LANE_PID=() SLOTUSED=() SLOTDEAD=() SLOTWARN=()
@@ -592,6 +593,9 @@ overlay_ready() { # prints the reason and returns 1 when overlay slots cannot be
   command -v fuse-overlayfs > /dev/null 2>&1 || { echo "fuse-overlayfs is not installed"; return 1; }
   command -v fusermount3 > /dev/null 2>&1 || { echo "fusermount3 is not installed"; return 1; }
   [ -f "$BASE/.base-ready" ] || { echo "build-base does not exist yet (refreshed after a slot-1 build)"; return 1; }
+  # an older base carries gradle/cmake output dirs (CMakeCache of slot 1's path: "CMakeCache.txt directory ...
+  # is different"): no mount on it, ask for a refresh, which runs once no overlay is mounted
+  [ "$(cat "$BASE/.base-format" 2>/dev/null)" = "$BASE_FORMAT" ] || { : > "$STATE/base-refresh-wanted"; echo "build-base predates format $BASE_FORMAT (inherited build outputs), refreshed after the next slot-1 build"; return 1; }
   # a refresh holds base-refresh.lock exclusively; a mount holds it shared while it registers itself
   ( flock -n -s 8 ) 8> "$STATE/base-refresh.lock" 2>/dev/null || { echo "build-base is being refreshed"; return 1; }
   return 0
@@ -707,15 +711,37 @@ pick_slot() { # sets FREE_SLOT (lowest usable free slot) or ""
   done
   return 1
 }
+# A pid that is alive and not a zombie. kill -0 succeeds on a zombie, and after an exec handover the
+# runs of the old code are children this shell never forked: it cannot wait on them, so the state
+# letter in /proc is the only thing that tells a finished run from a live one.
+pid_live() {
+  local st
+  [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null || return 1
+  st="$(sed 's/.*) //; s/ .*//' "/proc/$1/stat" 2>/dev/null)"
+  [ -n "$st" ] && [ "$st" != Z ] && [ "$st" != X ]
+}
+# the shas whose running/<sha> marker names a live pid (the marker is the source of truth: a run removes it
+# in its EXIT trap), one per line
+inflight_shas() {
+  local f pid
+  for f in "$STATE/running"/*; do
+    [ -f "$f" ] || continue
+    pid="$(cat "$f" 2>/dev/null)"; pid_live "$pid" && printf '%s\n' "${f##*/}"
+  done
+  return 0
+}
 slots_cleanup() { # dispatcher start: stale markers, stale overlay mounts and their upper/work
   local f pid sd k
   for f in "$STATE/running"/*; do
     [ -f "$f" ] || continue
-    pid="$(cat "$f" 2>/dev/null)"; kill -0 "$pid" 2>/dev/null || rm -f "$f"
+    pid="$(cat "$f" 2>/dev/null)"; pid_live "$pid" || rm -f "$f"
   done
   for sd in "$STATE"/slot-[0-9]*/; do
     [ -d "$sd" ] || continue; k="${sd%/}"; k="${k##*slot-}"
     [ "$k" -ge 2 ] 2>/dev/null || continue
+    # a run of this very dispatcher (before an exec handover) or of one still alive holds slot-k.lock for its
+    # whole life: its overlay is in use, not stale
+    if [ -e "$STATE/slot-$k.lock" ] && ! flock -n "$STATE/slot-$k.lock" true 2>/dev/null; then continue; fi
     say "slot $k: stale mount/upper from an earlier dispatcher cleaned"
     if [ -e "$sd/mounted" ] || mountpoint -q "$WT1-$k" 2>/dev/null; then
       fusermount3 -u -z "$WT1-$k" > /dev/null 2>&1 || :
@@ -736,8 +762,13 @@ base_refresh_do() {
     if any_overlay_mounted; then say "build-base: refresh skipped${ctx}, an overlay slot is mounted"; exit 0; fi
     ok=0
     rm -f "$BASE/.base-ready"; mkdir -p "$BASE"
-    if rsync -a --delete --exclude=/.git "$WT1/" "$BASE/" > "$STATE/base-refresh.log" 2>&1; then
-      git -C "$WT1" rev-parse HEAD > "$BASE/.base-sha" 2>/dev/null && : > "$BASE/.base-ready" && ok=1
+    # build/ is not inherited except build/rust_builder/ (cargo output, overwritten file by file: copy-up handles that).
+    # fuse-overlayfs cannot delete-then-recreate a lowerdir directory, which gradle/cmake do to their output dirs
+    # (packageRelease: FileNotFoundException/EEXIST, cleanMergeReleaseAssets: Unable to delete directory).
+    # --delete-excluded makes an existing base lose those dirs on the next refresh.
+    # .dart_tool/hooks_runner/ is not inherited either: native-asset hook builds (webcrypto, CMake) cache absolute build-tree paths; the hooks rebuild in the slot.
+    if rsync -a --delete --delete-excluded --exclude=/.git --exclude=/.dart_tool/hooks_runner/ --include=/build/ --include='/build/rust_builder/***' --exclude='/build/*' "$WT1/" "$BASE/" > "$STATE/base-refresh.log" 2>&1; then
+      git -C "$WT1" rev-parse HEAD > "$BASE/.base-sha" 2>/dev/null && echo "$BASE_FORMAT" > "$BASE/.base-format" && : > "$BASE/.base-ready" && ok=1
     fi
     if [ "$ok" = 1 ]; then rm -f "$STATE/base-refresh-wanted"; say "build-base: refreshed from $WT1 at $(cat "$BASE/.base-sha")${ctx:+ (${ctx# })}"
     else say "build-base: refresh FAILED (see base-refresh.log); overlay slots stay unavailable"; fi
@@ -753,6 +784,19 @@ base_refresh_step() {
     return 0
   fi
   base_refresh_do "${1:-}"
+}
+
+# Tick start (B1): a base that is missing, of an older format or flagged for a refresh is refreshed at once when
+# no run is in flight and no overlay is mounted (slot 1's tree is quiescent then), not after the next whole
+# slot-1 run. After an exec handover runs are in flight: this skips, and never refreshes under a mounted overlay.
+base_refresh_start() {
+  [ "$SLOTS" -ge 2 ] || return 0
+  command -v fuse-overlayfs > /dev/null 2>&1 && command -v fusermount3 > /dev/null 2>&1 || return 0
+  [ -f "$STATE/base-refresh-wanted" ] || [ "$(cat "$BASE/.base-format" 2>/dev/null)" != "$BASE_FORMAT" ] || return 0
+  [ -e "$WT1/.git" ] || return 0   # no slot-1 tree yet: nothing to copy
+  [ -z "$(inflight_shas)" ] || return 0
+  slots_busy && return 0
+  base_refresh_do " at tick start"
 }
 
 bdir_of() { printf '%s/%s' "$STATE" "$(printf '%s' "$1" | tr '/' '_')"; }
@@ -1587,15 +1631,62 @@ run_foreground() { # sha branch [mode]
   done
 }
 
+# Hand over to master's push_build.sh in THIS process (exec): the pid stays, so systemd (Type=oneshot, main pid)
+# keeps the service active and the cgroup alive, and runs in flight (children of this pid, running the old
+# code from their own memory and from the old private copy) go on. The new code is taken with
+# `git cat-file blob` from the canon into a private copy under $STATE, NOT by updating PB_SRC_DIR: a run reads
+# ${PB_SRC_DIR}/../workdir_cleanup/keep_one.py at its end (after_ok), so that worktree must not move under it.
+# PB_SRC_DIR stays as it is (keep_one.py is read from there until the next service start). Returns only when
+# the handover is not possible (the caller then drains as before); never execs an unverified copy.
+handover_exec() { # old-blob new-blob
+  local old="$1" new="$2" n="${PB_HANDOVER_N:-0}" copy nf
+  copy="$STATE/run.${PB_DISPATCH_ID:-$$}.h$((n + 1)).sh"
+  if [ "$n" -ge 20 ] || ! git -C "$CANON" cat-file blob "$new" > "$copy" 2>/dev/null \
+     || [ "$(git hash-object "$copy" 2>/dev/null)" != "$new" ] || ! bash -n "$copy" 2>/dev/null; then
+    rm -f "$copy"
+    say "handover to the new code (${new:0:12}) failed: not readable, not the expected blob, not valid bash or handed over too often; draining, the timer restarts it on the new code"
+    return 1
+  fi
+  chmod +x "$copy"
+  nf="$(inflight_shas | wc -l)"
+  say "dispatcher code is behind master (${old:0:12} -> ${new:0:12}): handing over to the new code, $nf run(s) in flight keep running"
+  shopt -s execfail
+  PB_HANDOVER_FROM="$old" PB_HANDOVER_N=$((n + 1)) PB_HANDOVER_N0="${n0:-}" exec "$copy"
+  shopt -u execfail
+  rm -f "$copy"
+  say "handover to the new code (${new:0:12}) failed: exec refused; draining, the timer restarts it on the new code"
+  return 1
+}
+
 # The dispatcher: every POLL_SEC read the master tip; a tip without a verdict that is not running starts at
 # once in a free slot as a background run; finished runs are reaped. Exits when no run is left and the tip
 # is done or could not start (deferred: the timer starts the next dispatcher a minute later).
 dispatch() {
-  local -A CHSHA=() CHSLOT=() DEFERAT=()
-  local last=-100000 reaped pid sha k rc tip cand d warned=""
-  trap 'for pid in "${!CHSHA[@]}"; do kill "$pid" 2>/dev/null; done; wait; exit 143' TERM INT HUP
+  local -A CHSHA=() CHSLOT=() DEFERAT=() ADOPT=()
+  local last=-100000 reaped pid sha k rc tip cand d warned="" mycode newcode behind="" polled="" hotried="" f
+  # blob id of the code this process runs: hash of $SELF (the run copy, byte-identical to the started file),
+  # not HEAD of PB_SRC_DIR, which can be dirty, moved or not a git tree at all
+  mycode="$(git hash-object "$SELF" 2>/dev/null)" || mycode=""
+  # runs of an earlier incarnation of this dispatcher (exec handover): live markers in running/. They are
+  # children of this pid that it did not fork, so it cannot wait on them; it watches the markers and does not
+  # end while one is live
+  for f in "$STATE/running"/*; do
+    [ -f "$f" ] || continue
+    pid_live "$(cat "$f" 2>/dev/null)" && ADOPT[${f##*/}]=1
+  done
+  [ "${#ADOPT[@]}" -eq 0 ] || { RAN_BRANCH=1; say "dispatcher adopts ${#ADOPT[@]} run(s) in flight: ${!ADOPT[*]}"; }
+  trap 'for pid in "${!CHSHA[@]}"; do kill "$pid" 2>/dev/null; done
+        for sha in "${!ADOPT[@]}"; do pid="$(cat "$STATE/running/$sha" 2>/dev/null)"; [ -z "$pid" ] || [ "$pid" = "$$" ] || kill "$pid" 2>/dev/null; done
+        wait; exit 143' TERM INT HUP
   while :; do
     reaped=0
+    for sha in "${!ADOPT[@]}"; do
+      pid="$(cat "$STATE/running/$sha" 2>/dev/null)"
+      if [ -n "$pid" ] && pid_live "$pid"; then continue; fi
+      rm -f "$STATE/running/$sha"; unset 'ADOPT[$sha]'
+      already_done "$sha" master || DEFERAT[$sha]=$SECONDS
+      reaped=1
+    done
     for pid in "${!CHSHA[@]}"; do
       kill -0 "$pid" 2>/dev/null && continue
       wait "$pid"; rc=$?
@@ -1611,21 +1702,43 @@ dispatch() {
       # not ls-remote: upload-pack refuses a linked worktree whose admin directory has another owner
       tip="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || tip=""
       cand=""
+      # code behind master: no new run, drain the running ones, exit; the timer restarts on the new code
+      # not at the first poll: a tree that differs from master at start is today's behaviour (builds), only drift
+      # while the dispatcher lives means it is stale
+      if [ -n "$mycode" ] && [ -n "$polled" ]; then
+        newcode="$(git -C "$CANON" rev-parse -q --verify master:tool/push_build/push_build.sh 2>/dev/null)" || newcode=""
+        if [ -n "$newcode" ] && [ "$newcode" != "$mycode" ]; then
+          # A tip is waiting to start: hand over in this process (once per new blob) instead of making it wait for
+          # the runs in flight. Returns only when it did not work: then drain as before. With no tip waiting
+          # nothing is stalled: no exec, today's behaviour (the timer starts the new code once the runs are over).
+          # (waiting = it would start now: a deferred tip is retried only after RETRY_SEC while other runs go)
+          if [ -n "$tip" ] && ! already_done "$tip" master && [ ! -e "$STATE/running/$tip" ] && [ "$hotried" != "$newcode" ] \
+             && { [ -z "${DEFERAT[$tip]:-}" ] || { [ $((${#CHSHA[@]} + ${#ADOPT[@]})) -gt 0 ] && [ $((SECONDS - ${DEFERAT[$tip]})) -ge "$RETRY_SEC" ]; }; }; then
+            hotried="$newcode"; handover_exec "$mycode" "$newcode"
+          fi
+          if [ -z "$behind" ]; then
+            behind=1
+            say "dispatcher code is behind master (${mycode:0:12} -> ${newcode:0:12}): draining, the timer restarts it on the new code"
+          fi
+          tip=""
+        else behind=""; fi
+      fi
+      polled=1
       if [ -n "$tip" ] && ! already_done "$tip" master && [ ! -e "$STATE/running/$tip" ]; then
         d="${DEFERAT[$tip]:-}"
         # a deferred tip is retried while other runs are going; with none the dispatcher ends and the timer retries
-        if [ -z "$d" ] || { [ "${#CHSHA[@]}" -gt 0 ] && [ $((SECONDS - d)) -ge "$RETRY_SEC" ]; }; then cand="$tip"; fi
+        if [ -z "$d" ] || { [ $((${#CHSHA[@]} + ${#ADOPT[@]})) -gt 0 ] && [ $((SECONDS - d)) -ge "$RETRY_SEC" ]; }; then cand="$tip"; fi
       fi
       if [ -n "$cand" ]; then
         if pick_slot; then
           k="$FREE_SLOT"; warned=""
           printf '%s\n' "$$" > "$STATE/running/$cand"
-          ( run_child "$cand" master "$k" ) &
+          ( run_child "$cand" master "$k" ) 9>&- &   # fd 9 = the dispatcher lock: a run must not hold it (it outlives an exec handover)
           pid=$!; CHSHA[$pid]="$cand"; CHSLOT[$pid]="$k"; SLOTUSED[$k]="$pid"; RAN_BRANCH=1
           unset 'DEFERAT[$cand]'
         elif [ "$warned" != "$cand" ]; then warned="$cand"; say "tip ${cand:0:12} waits: no free build slot"; fi
       fi
-      [ "${#CHSHA[@]}" -gt 0 ] || break
+      [ "${#CHSHA[@]}" -gt 0 ] || [ "${#ADOPT[@]}" -gt 0 ] || break
     fi
     sleep 0.2 9>&-
   done
@@ -1634,8 +1747,14 @@ dispatch() {
 
 tick() {
   mkdir -p "$STATE"
-  exec 9> "$STATE/lock"
-  flock -n 9 || exit 0
+  # after an exec handover fd 9 is the very lock description this process already holds: keep it (reopening it
+  # would release the lock for a moment, and a re-take fails while anything else holds the old description)
+  if [ -n "${PB_HANDOVER_FROM:-}" ] && [ "$(stat -L -c %d:%i /proc/$$/fd/9 2>/dev/null)" = "$(stat -c %d:%i "$STATE/lock" 2>/dev/null)" ]; then
+    flock -n 9 || exit 0
+  else
+    exec 9> "$STATE/lock"
+    flock -n 9 || exit 0
+  fi
   local sha n0 nok
   sha="$(git -C "$CANON" rev-parse -q --verify refs/heads/master 2>/dev/null)" || sha=""
   # First tick ever: the tip that exists now is baseline, nothing is built.
@@ -1646,6 +1765,7 @@ tick() {
   fi
   mkdir -p "$STATE/running"
   slots_cleanup
+  [ "${FULL_RERUN:-0}" = 1 ] || base_refresh_start
   # the leftover task_* directories go first, so they cannot hold the state above the ceiling
   prune_state 0 > /dev/null 2>&1 || true
   if [ "${FULL_RERUN:-0}" = 1 ]; then
@@ -1653,7 +1773,7 @@ tick() {
     if [ -n "$sha" ]; then say "full rerun of master ${sha:0:12}: reuse off, already_done ignored"; run_foreground "$sha" master; fi
     return 0
   fi
-  n0="$(wc -l < "$JOURNAL")"
+  n0="${PB_HANDOVER_N0:-$(wc -l < "$JOURNAL")}"; unset PB_HANDOVER_N0   # kept across an exec handover: verdicts of the whole dispatcher
   dispatch
   nok="$(tail -n +$((n0 + 1)) "$JOURNAL" | awk -F'\t' '$4=="OK"' | wc -l)"
   # housekeeping, once per dispatcher (prune_state ran at its start)
@@ -1683,7 +1803,8 @@ if [ -z "${PB_SELF_COPY:-}" ]; then
   fi
   export PB_SRC_DIR="$(dirname "$SELF")"
   mkdir -p "$STATE"; cp "$SELF" "$STATE/run.$$.sh" && chmod +x "$STATE/run.$$.sh"
-  PB_SELF_COPY=1 "$STATE/run.$$.sh" "$@"; rc=$?; rm -f "$STATE/run.$$.sh"; exit "$rc"
+  # the dispatcher may exec into later copies (run.$$.h<n>.sh, handover); this shell stays as the parent
+  PB_DISPATCH_ID=$$ PB_SELF_COPY=1 "$STATE/run.$$.sh" "$@"; rc=$?; rm -f "$STATE/run.$$.sh" "$STATE"/run.$$.h[0-9]*.sh; exit "$rc"
 fi
 
 case "${1:-}" in

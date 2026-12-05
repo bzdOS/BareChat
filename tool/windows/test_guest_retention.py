@@ -13,6 +13,8 @@
 # usedBy: [pytest]
 # END_TEST_GUEST_RETENTION_MODULE
 import os
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -795,7 +797,7 @@ def test_rc1_with_full_listing_and_end_marker_is_not_a_failure(
     assert code == 0 and "listing failed" not in out
     assert "1000 C:\\bc-old1" in out and "DRY guest_retention:" in out
     assert "vdiproftest7" in out
-    now, profs, items = R.parse_profile(text)
+    now, profs, items, roams = R.parse_profile(text)
     assert profs[0][0] == "vdiproftest7" and len(items) == 1
 
 
@@ -819,3 +821,106 @@ def test_end_marker_must_be_last_line():
 
 def test_scripts_end_with_marker_as_last_statement():
     assert R.PROFILE_SCRIPT.rstrip().splitlines()[-1] == "'END|'"
+
+
+def test_roam_helpers():
+    assert R.is_roam_profile("D:\\Users\\advtest1")
+    assert not R.is_roam_profile("D:\\Users\\advtest1\\Documents")
+    assert not R.is_roam_profile("D:\\Users")
+    assert not R.is_roam_profile("C:\\Users\\advtest1")
+    R.check_profile_deletable("D:\\Users\\advtest1")
+    with pytest.raises(R.G.GuestError):
+        R.check_profile_deletable("D:\\Users\\advtest1\\Documents")
+    with pytest.raises(R.G.GuestError):
+        R.check_profile_deletable("D:\\Users")
+
+
+def test_select_roam_stale_only():
+    now = R._parse_time("2026-12-05T12:00:00")
+    roams = [
+        ("D:\\Users\\advtest1", 2394000000, "2026-10-07T23:59:04"),
+        ("D:\\Users\\vdiproftest4", 72000000, "2026-10-07T23:59:04"),
+        ("D:\\Users\\freshy", 1000, "2026-12-04T10:00:00"),
+        ("D:\\Users\\junk\\sub", 1000, "2026-01-01T00:00:00"),
+    ]
+    out = R.select_roam(now, roams, ["vdiproftest4"])
+    assert [p for p, _ in out] == ["D:\\Users\\advtest1"]
+
+
+ROAM_LISTING = "\n".join([
+    "ITEM|C:\\bc-old1|1000",
+    "NOW|2026-12-05T12:00:00",
+    "PROFILE|vdiproftest4|100|2000|0|",
+    "DUSER|D:\\Users\\advtest1|2394000000|2026-10-07T23:59:04",
+    "DUSER|D:\\Users\\vdiproftest4|72000000|2026-10-07T23:59:04",
+    "DUSER|D:\\Users\\freshy|1000|2026-12-04T10:00:00",
+    "END|",
+]) + "\n"
+
+
+class RoamFake(Fake):
+    def guest_ps(self, script, timeout=0):
+        self.scripts.append(script)
+        if "@PATHS@" not in script and "Remove-Item" not in script:
+            return 0, ROAM_LISTING
+        import re
+        paths = re.findall(r"'([^']*)'", script.split("@(", 1)[1])
+        return 0, "".join(f"GONE|{p}\n" for p in paths)
+
+
+def test_stale_roaming_profile_dry_and_apply(monkeypatch, capsys):
+    fake, code, out = _run(monkeypatch, capsys, CAND, fake=RoamFake())
+    assert code == 0
+    assert "D:\\Users\\advtest1" in out
+    assert "D:\\Users\\vdiproftest4" not in out
+    assert "D:\\Users\\freshy" not in out
+    assert not any("Remove-Item" in s for s in fake.scripts)
+
+    fake, code, out = _run(monkeypatch, capsys, CAND + ["--apply"],
+                           fake=RoamFake())
+    assert code == 0 and "removed=" in out
+    deletes = [s for s in fake.scripts if "Remove-Item" in s]
+    assert any("D:\\Users\\advtest1" in s for s in deletes)
+    assert not any("vdiproftest4" in s for s in deletes)
+    assert not any("freshy" in s for s in deletes)
+
+
+def test_roam_script_structure():
+    ps = R.PROFILE_SCRIPT
+    assert "D:\\Users" in ps and "DUSER|" in ps
+    assert "SKIPPROFILE|" in ps
+    assert ps.rstrip().splitlines()[-1] == "'END|'"
+
+
+def _delete_guard_skips(parents):
+    """Run the delete script's parent guard in local pwsh for each parent
+    path; -> {parent: True when the guard answers SKIP}."""
+    pwsh = shutil.which("pwsh") or ("/snap/bin/pwsh" if os.path.exists("/snap/bin/pwsh") else None)
+    if not pwsh:
+        pytest.skip("pwsh not installed")
+    line = next(l for l in R.PROFILE_DELETE_SCRIPT.splitlines() if l.strip().startswith("if ($par "))
+    cond = line.strip()[len("if ("):line.strip().index(") { 'SKIP|'")]
+    body = "".join("$par = '%s'; if (%s) { 'SKIP' } else { 'PASS' }\n" % (p, cond) for p in parents)
+    out = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-Command", body],
+                         capture_output=True, text=True, timeout=60).stdout.split()
+    assert len(out) == len(parents), out
+    return {p: o == "SKIP" for p, o in zip(parents, out)}
+
+
+def test_delete_guard_lets_roam_dirs_and_temp_entries_through():
+    skips = _delete_guard_skips([
+        "D:\\Users",                                   # parent of D:\Users\<user>
+        "C:\\ProfileDisk\\Users\\u1\\AppData\\Local\\Temp",
+        "E:\\bc-guest\\usertemp",
+        "D:\\Users\\advtest1",                       # would delete Documents itself
+        "D:\\",
+        "C:\\Users",
+        "C:\\ProfileDisk\\Users\\u1\\AppData\\Local",
+    ])
+    assert not skips["D:\\Users"]
+    assert not skips["C:\\ProfileDisk\\Users\\u1\\AppData\\Local\\Temp"]
+    assert not skips["E:\\bc-guest\\usertemp"]
+    assert skips["D:\\Users\\advtest1"]
+    assert skips["D:\\"]
+    assert skips["C:\\Users"]
+    assert skips["C:\\ProfileDisk\\Users\\u1\\AppData\\Local"]

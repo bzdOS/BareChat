@@ -5,7 +5,7 @@
 #
 # START_GUEST_CLOSE_LOOP_MODULE
 # MODULE: guest_close_loop.py
-# purpose: Start the app N times in the guest's session 1, close it each time
+# purpose: Start the app N times in the guest's user session (explorer.exe's session), close it each time
 #   with WM_CLOSE, then check the guest crash log for the whole run.
 # intent: A crash on close is intermittent, so one launch proves nothing. The
 #   launching and the crash query are guest_launch.py and guest_crashes.py,
@@ -23,7 +23,7 @@
 #   task bc-guest-launch, frame file in a host temp directory, removed at end)
 # usedBy: [operators, build runners]
 # END_GUEST_CLOSE_LOOP_MODULE
-"""Start the app N times in session 1, close it with WM_CLOSE each time, then
+"""Start the app N times in the user session, close it with WM_CLOSE each time, then
 check the crash log.
 
   guest_close_loop.py --exe C:\\...\\barechat.exe --count 10 [--settle 10]

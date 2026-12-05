@@ -329,7 +329,7 @@ class VoiceUseCase {
   /// constraint that keeps those on AAC/m4a), and `info.size` is filled in
   /// from [_lastUploadedSize] whenever this content came from a real
   /// [stopAndUpload]/[retryUpload] call. The new
-  /// `org.matrix.msc3245.voice_message` marker (an intentionally-empty
+  /// `org.matrix.msc3245.voice` marker (an intentionally-empty
   /// object per the MSC) is the actual signal spec-aware clients look for
   /// to render the voice-message UI at all.
   /// No `org.matrix.msc1767.audio` waveform is attached: computing one
@@ -373,7 +373,7 @@ class VoiceUseCase {
         'size': ?_lastUploadedSize,
         'duration': ?durationMs,
       },
-      'org.matrix.msc3245.voice_message': <String, dynamic>{},
+      'org.matrix.msc3245.voice': <String, dynamic>{},
     };
   }
 

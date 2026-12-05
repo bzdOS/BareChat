@@ -155,6 +155,11 @@ class SyncUseCase {
     },
   );
   Timer? _pollTimer;
+
+  /// When a poll last emitted, and the longest a round that changed nothing
+  /// goes unemitted.
+  int _lastEmitMs = 0;
+  static const quietEmitHeartbeat = Duration(seconds: 25);
   bool _started = false;
   // Bumped by [stop] (and so by [start]): a poll already in flight when it
   // changes belongs to a dead loop and must not reschedule itself.
@@ -717,6 +722,31 @@ class SyncUseCase {
     }
   }
 
+  /// A fetch that saw no visible events (room keys not landed yet) is retried
+  /// for a bounded window instead of being cached as final.
+  bool _previewRetryable(
+    ({int time, BCEvent? event, int fetchedAt, int attempts})? seen,
+  ) =>
+      seen != null &&
+      seen.event == null &&
+      seen.attempts < _previewRetryAttempts &&
+      DateTime.now().millisecondsSinceEpoch - seen.fetchedAt >=
+          previewRetryMillis;
+
+  /// Whether a hydration pass has anything to do for [room]: a joined room
+  /// without a preview that was never tried, has a newer latest event than
+  /// the one tried, or is due for its bounded retry. An invite never is (the
+  /// pass skips it), and a room already tried inside its retry window is not.
+  bool _previewPassWanted(BCRoom room) {
+    if (!RoomStore.lacksPreview(room) || room.membership != BCMembership.join) {
+      return false;
+    }
+    final seen = _previewFetched[room.id];
+    if (seen == null || seen.event != null)
+      return true; // restore a dropped one
+    return room.latestEventTime > seen.time || _previewRetryable(seen);
+  }
+
   /// purpose: Give every joined room that lacks a preview one from its
   /// newest visible event: local cache first, network page only as fallback
   /// (REQ-CHAT-079); bounded by [kRoomWorkConcurrency], retries as in
@@ -737,14 +767,7 @@ class SyncUseCase {
         continue;
       }
       final seen = _previewFetched[room.id];
-      // A fetch that saw no visible events (room keys not landed yet) is
-      // retried for a bounded window instead of being cached as final.
-      final retryable =
-          seen != null &&
-          seen.event == null &&
-          seen.attempts < _previewRetryAttempts &&
-          DateTime.now().millisecondsSinceEpoch - seen.fetchedAt >=
-              previewRetryMillis;
+      final retryable = _previewRetryable(seen);
       if (seen != null && room.latestEventTime <= seen.time && !retryable) {
         // Already fetched for this latest event: no second fetch, only put
         // the earlier result back if a merge dropped it.
@@ -794,6 +817,7 @@ class SyncUseCase {
       }
     }
 
+    if (pending.isEmpty) return;
     await Future.wait([
       for (var i = 0; i < kRoomWorkConcurrency; i++) worker(),
     ]);
@@ -837,6 +861,7 @@ class SyncUseCase {
     try {
       final result = await _backend.syncPoll();
       _readCoreSynced();
+      final recovering = _consecutiveErrors > 0;
       _consecutiveErrors = 0;
       // result is null when the Rust side has no new batch ready yet (a
       // non-blocking "nothing since your last poll" marker, not an error) —
@@ -913,7 +938,23 @@ class SyncUseCase {
         }
         // Emit on every successful poll (not just when rooms changed) so
         // "Sending disabled · offline" clears even on empty long-poll responses.
-        _syncController.add(BCSyncResult(result.nextBatch, rooms: store.rooms));
+        // A round that repeated what the store already holds (rooms present,
+        // none of them changed) is not emitted: the list and the open chat
+        // would rebuild for nothing, every second against a server that
+        // echoes. It still emits as a heartbeat, so the "Synced" stamp stays
+        // fresh, and after a failed poll, so the offline state clears.
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final quiet =
+            result.rooms.isNotEmpty &&
+            !store.lastMergeChanged &&
+            !recovering &&
+            nowMs - _lastEmitMs < quietEmitHeartbeat.inMilliseconds;
+        if (!quiet) {
+          _lastEmitMs = nowMs;
+          _syncController.add(
+            BCSyncResult(result.nextBatch, rooms: store.rooms),
+          );
+        }
         // The delta was delivered by the emission above; later emissions must
         // not carry it again.
         store.consumeDeltas();
@@ -940,14 +981,14 @@ class SyncUseCase {
           // record is on disk before this poll completes.
           await _persistKnownLatestEvents();
         }
-        if (result.rooms.isNotEmpty) {
+        if (result.rooms.isNotEmpty && !quiet) {
           unawaited(_resolveLatestSenderNames());
         }
         // Never during the login backlog; the batch that closes it (or any
         // later one) starts the single unawaited pass.
         if (!_loginBacklogOpen &&
             (result.rooms.isNotEmpty || backlogOpen) &&
-            store.rooms.any(RoomStore.lacksPreview)) {
+            store.rooms.any(_previewPassWanted)) {
           unawaited(_hydrateMissingPreviews());
         }
       }
