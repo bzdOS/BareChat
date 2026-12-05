@@ -87,6 +87,18 @@ if [ -f "$tmp/sem_down_nth" ]; then
     if [ "\$(wc -l <"$tmp/sem_down_hits")" -ge "\$sdn_n" ]; then echo "UNAVAILABLE no accessibility bus: stub"; exit 2; fi ;;
   esac
 fi
+# acc_has_miss = "<N>": the first N has calls that carry the Accept needle say "not in the tree" (rc 1); later ones answer as the frame does
+if [ -f "$tmp/acc_has_miss" ] && [ "\$1" = has ]; then
+  case "\$*" in *"принять"*)
+    # the hit log stops one past N (the first call that is let through), so later has calls of the run do not count
+    if [ "\$(wc -l <"$tmp/acc_has_hits" 2>/dev/null || echo 0)" -le "\$(cat "$tmp/acc_has_miss")" ]; then echo x >>"$tmp/acc_has_hits"; fi
+    if [ "\$(wc -l <"$tmp/acc_has_hits")" -le "\$(cat "$tmp/acc_has_miss")" ]; then exit 1; fi ;;
+  esac
+fi
+# act_miss_accept: an act that carries the Accept needle finds no node (rc 1), the other acts go on as act_mode says
+if [ -f "$tmp/act_miss_accept" ] && [ "\$1" = act ]; then
+  case "\$*" in *"принять"*) printf '%s\n' "sem \$*" >>"$ev"; echo "MISS stub: no node matches" >&2; exit 1 ;; esac
+fi
 [ "\$1" = act ] && printf '%s\n' "sem \$*" >>"$ev"
 # act: \$tmp/act_mode = unset or ok (the app took the action) | fail (no such node / no action: rc 1, reason on stderr) | unavailable.
 # field: prints $tmp/field_text when that file exists (rc 0), else the line(s) of the last frame the needle matches (rc 1 when none); independent of sem_mode
@@ -340,7 +352,7 @@ t fail4b_net_up_blank test "${last4b%% table=*}" = "SCENARIO: FAIL step=net_up"
 # steps table, an unavailable tree fails with "accessibility tree unavailable"; no frame helper is ever called ----
 tbl_of() { ls -dt "$tmp/$1"/scn-*/steps.tsv 2>/dev/null | head -1; }
 down_nth() { printf '%s\n' "$1" >"$tmp/sem_down_nth"; : >"$tmp/sem_down_hits"; }
-clean_run() { good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/sem_mode" "$tmp/act_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; }
+clean_run() { good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/sem_mode" "$tmp/act_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits" "$tmp/acc_has_miss" "$tmp/acc_has_hits" "$tmp/act_miss_accept"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; }
 # the good run above already asked for the banner, the offline text and the back-online text
 t room_state_asked_the_tree_for_the_banner grep -q '^sem has --regex --pid [0-9]* не защищена сквозным шифрованием|is not end-to-end encrypted$' "$tmp/sem.calls"
 t tree_hit_good_run_passes_room_state_net_down_net_up bash -c 'grep -q "^room_state	OK" "$0" && grep -q "^net_down	OK.*app shows: нет сети" "$0" && grep -q "^net_up	OK" "$0"' "$table1"
@@ -927,10 +939,12 @@ t no_frame_helper_called_in_any_run test ! -s "$tmp/frames_called"
 #   after its dialog is closed and does not fail a staged send; staged attachment gone after send) ----
 # purpose: run the scenario's own media_ui (copy under test) over a stub reader. MUI_UP: the chooser is in the registry
 #   (0 yes, 1 no); MUI_STG: the staged-file / Remove attachment node (0 present, 1 absent, 2 tree unavailable);
-#   MUI_LOC: text of the chooser's location entry ('-' = unreadable). Prints the verb's stdout, then "rc=N".
+#   MUI_LOC: text of the chooser's location entry ('-' = unreadable); MUI_SEQ: file of successive reads (one line per
+#   read, the last line repeats; wins over MUI_LOC); MUI_SET: settext verb (ok = prints SET, fail = rc 1 with a
+#   reason; every call is recorded with its --text in $d/settexts). Prints the verb's stdout, then "rc=N".
 mui_run() { # mui_run <verb> [args...]
   local d; d="$(mktemp -d "$tmp/mui.XXXXXX")" || return 1
-  { for fn in say mask_logins sem_tree_save sem_has media_sem_act composer_focus composer_needle chooser_app_re chooser_cancel_needle chooser_open_needle chooser_confirm media_staged_needle media_location_check media_stage_wait media_sent_check media_ui; do
+  { for fn in say mask_logins sem_tree_save sem_has media_sem_act composer_focus composer_needle chooser_app_re chooser_cancel_needle chooser_open_needle chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check media_ui; do
       sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "$scn"; done; } >"$d/fn.sh"
   cat >"$d/sem" <<'STUB'
 #!/bin/bash
@@ -938,7 +952,16 @@ echo "$*" >>"$MUI_DIR/calls"
 case "$1" in
   # the chooser's first Text node is its window ("flutter picker"); only --role text reaches the location entry
   field) case " $* " in *" --role text "*) ;; *) echo "flutter picker"; exit 0 ;; esac
+         if [ -n "${MUI_SEQ:-}" ]; then
+           n=$(( $(cat "$MUI_DIR/seqn" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$MUI_DIR/seqn"
+           l="$(sed -n "${n}p" "$MUI_SEQ")"; [ -n "$l" ] || l="$(tail -n1 "$MUI_SEQ")"
+           [ "$l" = - ] && exit 1; printf '%s\n' "$l"; exit 0
+         fi
          [ "$MUI_LOC" = - ] && exit 1; printf '%s\n' "$MUI_LOC"; exit 0 ;;
+  settext) txt=""; while [ $# -gt 0 ]; do [ "$1" = --text ] && txt="$2"; shift; done
+         printf '%s\n' "$txt" >>"$MUI_DIR/settexts"
+         if [ "${MUI_SET:-ok}" = fail ]; then echo "no node with an EditableText interface (stub)" >&2; exit 1; fi
+         echo "SET $txt"; exit 0 ;;
   tree) echo "0 application stub"; exit 0 ;;
   act) [ "${MUI_ACT:-0}" = 0 ] && { echo ACTED; exit 0; }; echo "MISS no Open (stub)" >&2; exit 1 ;;
   has) case "$*" in
@@ -960,14 +983,15 @@ STUB
   ) >"$d/stdout" 2>&1
   echo "$d"
 }
-mui_env() { MUI_UP=1 MUI_STG=0 MUI_LOC=/x/wl-doc-1.pdf; export MUI_UP MUI_STG MUI_LOC; }
+mui_env() { MUI_UP=1 MUI_STG=0 MUI_LOC=/x/wl-doc-1.pdf MUI_SET=ok MUI_SEQ=; export MUI_UP MUI_STG MUI_LOC MUI_SET MUI_SEQ; }
 mui_env
 d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"
 t submit_staged_and_chooser_gone_passes grep -q '^rc=0$' "$d/stdout"
-t submit_typed_path_then_open_action_no_return bash -c 'test "$(tr "\n" "|" <"$0")" = "input key ctrl+l|input type|"' "$d/inputs"
+t submit_sets_path_by_settext_and_types_nothing bash -c 'test "$(tr "\n" "|" <"$0/inputs")" = "input key ctrl+l|" && test "$(cat "$0/settexts")" = /x/wl-doc-1.pdf && ! test -e "$0/typed"' "$d"
+t submit_settext_uses_the_location_entry_selection bash -c 'grep -q "^settext --regex --role text --pid 4242 --app-name .* ^ --text /x/wl-doc-1.pdf$" "$0/calls"' "$d"
 t submit_confirms_with_the_open_push_button_of_the_chooser bash -c 'grep -q "^act --regex --pid 4242 --app-name .*--role push button .*(открыть|open|выбрать|select)" "$0/calls"' "$d"
 export MUI_ACT=1; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env; unset MUI_ACT
-t submit_no_open_button_falls_back_to_return_once bash -c 'test "$(tr "\n" "|" <"$0/inputs")" = "input key ctrl+l|input type|input key Return|" && grep -q "no Open button action" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
+t submit_no_open_button_falls_back_to_return_once bash -c 'test "$(tr "\n" "|" <"$0/inputs")" = "input key ctrl+l|input key Return|" && grep -q "no Open button action" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
 MUI_UP=0; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
 t submit_staged_accepts_lingering_chooser_node bash -c 'grep -q "^rc=0$" "$0" && ! grep -q "still open" "$0" && test ! -s "$0/o/17-submit-atspi.txt"' "$d/stdout"
 MUI_STG=1; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
@@ -977,17 +1001,33 @@ MUI_UP=0; MUI_STG=1; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
 t submit_both_missing_names_both bash -c 'grep -q "still open" "$0" && grep -q "not shown above the composer" "$0"' "$d/stdout"
 MUI_STG=2; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
 t submit_tree_unreadable_is_a_failure_with_reason bash -c 'grep -q "could not be read to find the staged file (accessibility tree unavailable (rc 2)" "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
-# the location entry: readable and wrong -> the path is typed once more; right or unreadable -> typed once
-MUI_LOC=nothing-useful; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
-t submit_wrong_location_text_retypes_once bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 2 && test "$(wc -l <"$0/typed")" -ge 0 && grep -q "^rc=0$" "$0/stdout"' "$d"
+# the location entry: set by settext; settext failing -> typed (reason said); a wrong read -> set again, at most 3 times
+MUI_SET=fail; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_settext_failure_falls_back_to_typing_and_says_why bash -c 'test "$(tr "\n" "|" <"$0/inputs")" = "input key ctrl+l|input type|" && test "$(cat "$0/typed")" = /x/wl-doc-1.pdf && grep -q "^submit: settext failed (rc 1: no node with an EditableText interface (stub)); typing the path$" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
+printf '%s\n' x/wl-doc-1.pdf /x/wl-doc-1.pdf >"$tmp/seq_a"
+MUI_SEQ="$tmp/seq_a"; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t location_wrong_once_sets_again_then_stops_when_right bash -c 'test "$(wc -l <"$0/settexts")" = 2 && test "$(grep -c "^field" "$0/calls")" = 2 && test "$(tr "\n" "|" <"$0/inputs")" = "input key ctrl+l|input key ctrl+l|input key ctrl+a|" && grep -q "holds \[x/wl-doc-1.pdf\] not the path" "$0/log" && grep -q "holds the path" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
+printf '%s\n' bad bad bad bad >"$tmp/seq_b"
+MUI_SEQ="$tmp/seq_b"; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t location_never_right_gives_up_after_3_sets_and_goes_on bash -c 'test "$(wc -l <"$0/settexts")" = 4 && test "$(grep -c "^field" "$0/calls")" = 4 && grep -q "after 3 attempts to set it; going on" "$0/log" && grep -q "^act " "$0/calls" && grep -q "^rc=0$" "$0/stdout"' "$d"
+printf '%s\n' bad bad /x/wl-doc-1.pdf >"$tmp/seq_c"
+MUI_SEQ="$tmp/seq_c"; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t location_right_on_third_read_took_two_resets bash -c 'test "$(wc -l <"$0/settexts")" = 3 && test "$(grep -c "^field" "$0/calls")" = 3' "$d"
+MUI_SET=fail; MUI_SEQ="$tmp/seq_a"; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t location_reset_falls_back_to_typing_when_settext_fails bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 2 && grep -q "holds the path" "$0/log"' "$d"
 MUI_LOC=x/wl-doc-1.pdf; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
-t submit_location_without_leading_slash_retypes bash -c 'test "$(tr "\n" "|" <"$0/inputs" | cut -c1-80)" = "input key ctrl+l|input type|input key ctrl+l|input key ctrl+a|input type|" && grep -q "holds \[x/wl-doc-1.pdf\]" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
+t location_wrong_forever_with_fixed_loc_stops_at_3 bash -c 'test "$(wc -l <"$0/settexts")" = 4 && grep -q "^rc=0$" "$0/stdout"' "$d"
 MUI_LOC="  /x/wl-doc-1.pdf "; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
-t submit_location_exact_path_with_blanks_not_retyped bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 1' "$d"
+t submit_location_exact_path_with_blanks_not_reset bash -c 'test "$(wc -l <"$0/settexts")" = 1' "$d"
 MUI_LOC=-; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
-t submit_unreadable_location_does_not_retype bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 1' "$d"
+t submit_unreadable_location_does_not_reset bash -c 'test "$(wc -l <"$0/settexts")" = 1 && ! test -e "$0/typed"' "$d"
 d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"
-t submit_right_location_text_types_once bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 1' "$d"
+t submit_right_location_text_sets_once_types_nothing bash -c 'test "$(wc -l <"$0/settexts")" = 1 && ! test -e "$0/typed"' "$d"
+# submit-multi types a folder the same way: settext first, typing only as the fallback
+d="$(mui_run submit-multi /x/dir 2)"
+t submit_multi_sets_folder_by_settext_and_types_nothing bash -c 'test "$(cat "$0/settexts")" = /x/dir && ! test -e "$0/typed"' "$d"
+MUI_SET=fail; d="$(mui_run submit-multi /x/dir 2)"; mui_env
+t submit_multi_settext_failure_types_the_folder bash -c 'test "$(cat "$0/typed")" = /x/dir && grep -q "settext failed (rc 1" "$0/log"' "$d"
 # without a file name (the sticker flow) nothing is verified and no location is read
 MUI_UP=0; MUI_STG=1; d="$(mui_run submit /x/s.png)"; mui_env
 t submit_without_name_is_not_verified bash -c 'grep -q "^rc=0$" "$0/stdout" && ! grep -q "^field\|^has" "$0/calls"' "$d"
@@ -1068,5 +1108,28 @@ d="$(msw_run "$here/test_wl_chooser_closed.atspi.txt")"
 t stage_wait_closed_dialog_with_swaync_showing_passes bash -c 'grep -q "^rc=0$" "$0" && ! grep -q "still open" "$0"' "$d/stdout"
 d="$(msw_run "$here/test_wl_chooser_open.atspi.txt")"
 t stage_wait_open_dialog_is_still_open bash -c 'grep -q "the file dialog is still open after the path and Return; " "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
+
+# ---- join_a waits (bounded, real seconds) for the invite row's Accept node before the one-shot act ----
+accrun() { # accrun <name> <acc_has_miss content> [flag file name in $tmp]: a full run; sets acc_last, acc_log, acc_tbl, acc_secs
+  clean_run; printf '%s\n' "$2" >"$tmp/acc_has_miss"; [ -z "${3:-}" ] || : >"$tmp/$3"
+  local t0=$SECONDS; acc_last="$(run_scn "$tmp/out_$1")"; acc_secs=$((SECONDS - t0))
+  acc_tbl="$(ls -dt "$tmp"/out_$1/scn-*/steps.tsv | head -1)"; acc_log="$(dirname "$acc_tbl")/scenario.log"
+}
+accrun accwait 2
+t accept_late_node_run_passes_join_a bash -c 'grep -q "^join_a	OK" "$0"' "$acc_tbl"
+t accept_late_node_polled_three_times test "$(wc -l <"$tmp/acc_has_hits")" = 3
+t accept_late_node_act_called_once_after test "$(grep -c '^sem act .*принять' "$ev")" = 1
+accrun accnever 99999 act_miss_accept
+t accept_never_fails_join_a test "${acc_last%% table=*}" = "SCENARIO: FAIL step=join_a"
+t accept_never_keeps_act_reason bash -c 'grep -q "^join_a	FAIL.*Accept button of the invite row" "$0"' "$acc_tbl"
+t accept_never_act_called_once test "$(grep -c '^sem act .*принять' "$ev")" = 1
+t accept_never_wait_ends_in_real_bound bash -c 'test "$1" -ge 14 && test "$1" -le 40' x "$acc_secs"
+t accept_never_wait_logged bash -c 'grep -q "waited 1[0-9]s for it" "$0"' "$acc_log"
+clean_run; printf 'принять:1\n' >"$tmp/sem_down_nth"; : >"$tmp/sem_down_hits"
+acc_last="$(run_scn "$tmp/out_accdown")"; acc_tbl="$(ls -dt "$tmp"/out_accdown/scn-*/steps.tsv | head -1)"
+t accept_tree_unreadable_fails_join_a test "${acc_last%% table=*}" = "SCENARIO: FAIL step=join_a"
+t accept_tree_unreadable_reason bash -c 'grep -q "^join_a	FAIL.*accessibility tree unavailable (rc 2)" "$0" && ! grep -q "Accept button of the invite row" "$0"' "$acc_tbl"
+t accept_tree_unreadable_no_act test "$(grep -c '^sem act .*принять' "$ev")" = 0
+clean_run
 
 fin

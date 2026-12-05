@@ -120,6 +120,8 @@ cat >"$tmp/sem.py" <<'PY'
 import os, re, sys
 a = sys.argv[1:]
 open(os.environ["SEMLOG"], "a").write(" ".join(a) + "\n")
+if os.environ.get("SEM_SLOW") and a[0] in ("text", "focused") and len(open(os.environ["SEMLOG"]).read().splitlines()) <= int(os.environ["SEM_SLOW"]):
+    import time; time.sleep(3)   # SEM_SLOW=n: the first n calls of this run hang past WL_SEMANTICS_TIMEOUT
 if os.environ.get("SEM_DOWN"):
     sys.stderr.write("cannot reach the AT-SPI bus (stub)\n"); sys.exit(2)
 pos = []; opt = {}; i = 1
@@ -445,6 +447,35 @@ t treeread_is_one_walk test "$(wc -l <"$SEMLOG")" = 1
 guard_reset; : >"$tmp/said"; ( export SEM_DOWN=1; say() { printf '%s\n' "$*" >>"$tmp/said"; }; tree_read st ) >/dev/null 2>&1
 t treeread_failure_logged_with_rc test -n "$(grep -E '^tree_read ms=[0-9]+ nodes=0 rc=2$' "$tmp/said")"
 t treeread_failure_fails_step failed_with "st: accessibility tree unavailable (rc 2)"
+# ---- a timeout (rc 124) of the tree read is read ONE more time; other failures are not retried
+tr_slow() { # $1 SEM_SLOW (first n calls hang), $2 SEM_DOWN or empty; says into $tmp/said, calls = lines of SEMLOG
+  guard_reset; : >"$tmp/said"
+  ( export WL_SEMANTICS_TIMEOUT=1 WL_TREE_RETRY_PAUSE=0 SEM_SLOW="$1" ${2:+SEM_DOWN=1}
+    say() { printf '%s\n' "$*" >>"$tmp/said"; }; tree_read st; echo "txt=$(printf '%s' "$tree_txt" | tr '\n' '|')" >>"$tmp/said" ) >/dev/null 2>&1
+  trs=$?
+}
+printf 'Чат One\nhello\n' >"$SEMTREE"; tr_slow 1
+t treeretry_timeout_then_ok_continues test "$trs" = 0
+t treeretry_timeout_then_ok_two_calls test "$(wc -l <"$SEMLOG")" = 2
+t treeretry_timeout_then_ok_tree_kept test -n "$(grep -F 'txt=чат one|hello' "$tmp/said")"
+t treeretry_timeout_then_ok_logs_retry test -n "$(grep -E '^tree_read ms=[0-9]+ nodes=0 rc=124 retry$' "$tmp/said")"
+t treeretry_timeout_then_ok_logs_nodes_after_retry test "$(grep -n -E 'rc=124 retry|^tree_read ms=[0-9]+ nodes=2$' "$tmp/said" | cut -d: -f1 | tr '\n' ' ')" = "1 2 "
+tr_slow 2
+t treeretry_two_timeouts_fail test "$trs" = 7
+t treeretry_two_timeouts_phrase failed_with "st: accessibility tree unavailable (rc 124): the tree read did not answer within 1s"
+t treeretry_two_timeouts_exactly_two_calls test "$(wc -l <"$SEMLOG")" = 2
+tr_slow 0 down
+t treeretry_rc2_fails_step test "$trs" = 7
+t treeretry_rc2_phrase failed_with "st: accessibility tree unavailable (rc 2)"
+t treeretry_rc2_one_call test "$(wc -l <"$SEMLOG")" = 1
+cf_slow() { guard_reset; SEM_FOCUS=yes WL_SEMANTICS_TIMEOUT=1 WL_TREE_RETRY_PAUSE=0 SEM_SLOW="$1" composer_focused; cfs=$?; }
+cf_slow 1
+t composer_retry_timeout_then_ok_rc0 test "$cfs" = 0
+t composer_retry_timeout_then_ok_two_calls test "$(wc -l <"$SEMLOG")" = 2
+cf_slow 2
+t composer_retry_two_timeouts_rc2 test "$cfs" = 2
+t composer_retry_two_timeouts_phrase test -n "$(printf '%s' "$composer_why" | grep -F 'accessibility tree unavailable (rc 124)')"
+t composer_retry_two_timeouts_two_calls test "$(wc -l <"$SEMLOG")" = 2
 # ---- B's chip arrives by sync: chip_wait reads the tree again until the wanted state shows (bounded), a state that
 # never shows is rc 1 after exactly WL_CHIP_TRIES reads. The tree is scripted: line N of $tmp/cq is read N.
 w=hello-from-b-180737
@@ -685,6 +716,42 @@ LIST_PREVIEW='поиск комнат все чаты scn-190658 hello-from-b-19
 t chat_marker_header_count_passes has_all "$CHAT_NOHINT" "$chat_re && hello-from-b-190658"
 t chat_marker_hint_alone_passes has_all "сообщение... hello-from-b-190658" "$chat_re && hello-from-b-190658"
 t chat_marker_list_preview_fails test -z "$(has_all "$LIST_PREVIEW" "$chat_re && hello-from-b-190658" && echo y)"
+# ---- type_send: Return is verified by the composer (a lost Return left the message unsent in 3 of 15 runs) ----
+# CLEAR_AFTER = number of Returns after which the stubbed composer reads empty (0 = never); the Return count and the
+# say lines are read back from files.
+sed -n '/^type_send() {/,/^}/p' "$gates_src" >"$tmp/ts.sh"
+sed -n '/^composer_has() /p' "$scen_src" >>"$tmp/ts.sh"
+# shellcheck source=/dev/null
+. "$tmp/ts.sh"
+run_ts() {
+  : >"$tmp/ts_ret"; : >"$tmp/ts_say"; rm -f "$tmp/failed"
+  (
+    composer_focus() { return 0; }
+    shot() { :; }
+    sleep() { :; }
+    say() { printf '%s\n' "$*" >>"$tmp/ts_say"; }
+    wl_input() { [ "$1" = key ] && [ "$2" = Return ] && printf 'R\n' >>"$tmp/ts_ret"; [ "$1" = type ] && cat >/dev/null; return 0; }
+    composer_read() {
+      local r; r="$(wc -l <"$tmp/ts_ret")"
+      if [ "$CLEAR_AFTER" -gt 0 ] && [ "$r" -ge "$CLEAR_AFTER" ]; then composer_txt="сообщение..."; else composer_txt="hello-xyz"; fi
+    }
+    type_send "hello-xyz" g_ts
+  ) </dev/null; echo $?
+}
+rc_a="$(CLEAR_AFTER=1 run_ts)"
+t type_send_cleared_first_rc0 test "$rc_a" = 0
+t type_send_cleared_first_one_return test "$(wc -l <"$tmp/ts_ret")" = 1
+t type_send_cleared_first_no_say test ! -s "$tmp/ts_say"
+rc_b="$(CLEAR_AFTER=2 run_ts)"
+t type_send_second_return_rc0 test "$rc_b" = 0
+t type_send_second_return_two_returns test "$(wc -l <"$tmp/ts_ret")" = 2
+t type_send_second_return_says test "$(cat "$tmp/ts_say")" = "type_send g_ts: composer still holds the text after Return; pressing Return again"
+rc_c="$(CLEAR_AFTER=0 run_ts)"
+t type_send_never_cleared_fails test "$rc_c" = 7
+t type_send_never_cleared_two_returns test "$(wc -l <"$tmp/ts_ret")" = 2
+t type_send_never_cleared_reason failed_with "message still in the composer after Return"
+# The receiver-pass BLOCKED row (server before/after) lives in the top-level script flow, not in a function, so no
+# case here reaches it; it is covered by the stand run only.
 kill "$srv" 2>/dev/null
 if [ -n "$bad" ]; then echo "TEST: FAIL $(echo $bad | wc -w) of $n:$bad"; exit 1; fi
 echo "TEST: OK $n/$n"; exit 0

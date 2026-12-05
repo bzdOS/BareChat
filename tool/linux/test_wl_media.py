@@ -982,3 +982,37 @@ def test_large_timeout_carries_the_same_summary(tmp_path, small_large):
     c = Clock()
     ok, text = wl_media.large_send(APP, "bc_lin_peer", PW, "!r:s", d, "5", binp, ui, sleep=c.sleep, clock=c, wait_s=10)
     assert not ok and "bytes); app events in the last 30: 1 (" in text and "body=<other, 9 chars>" in text
+
+
+# ---- UTD reason and the console's device id in the summary ----
+def _summary_via_console(monkeypatch, timeline):
+    out = "log line\n" + json.dumps(timeline) + "\n"
+    monkeypatch.setattr(wl_media, "console", lambda *a, **k: (0, out, ""))
+    evs = wl_media._timeline_events("bin", "u", "pw", "!r:s", "d")
+    return wl_media.app_events_summary(evs, APP, [])
+
+
+def _enc_reason(ts, reason):
+    e = _enc(ts)
+    e["encrypted"]["utd_reason"] = reason
+    return e
+
+
+def test_summary_shows_reason_and_console_device(monkeypatch):
+    t = _summary_via_console(monkeypatch, {"ok": True, "device_id": "ABCDEF", "events": [_enc_reason(5, "missing_session withheld=m.unverified")]})
+    assert t == ("app events in the last 30: 1 (newest first: m.room.encrypted undecrypted session=abcdefgh "
+                 "reason=missing_session withheld=m.unverified); undecrypted: 1; console device=ABCDEF")
+
+
+def test_summary_old_output_without_reason_or_device_keeps_old_text(monkeypatch):
+    t = _summary_via_console(monkeypatch, {"ok": True, "events": [_enc(5)]})
+    assert t == "app events in the last 30: 1 (newest first: m.room.encrypted undecrypted session=abcdefgh); undecrypted: 1"
+
+
+def test_summary_device_without_reason_and_empty_device(monkeypatch):
+    t = _summary_via_console(monkeypatch, {"ok": True, "device_id": "XY", "events": [_enc(5)]})
+    assert t.endswith("undecrypted: 1; console device=XY") and "reason=" not in t
+    t = _summary_via_console(monkeypatch, {"ok": True, "device_id": "", "events": []})
+    assert t == "app events in the last 30: none; undecrypted: 0"
+    t = _summary_via_console(monkeypatch, {"ok": True, "device_id": "XY", "events": []})
+    assert t == "app events in the last 30: none; undecrypted: 0; console device=XY"
