@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! REQ-CHAT-089: the sync loop does not spin on a server that repeats the
+//! REQ-CHAT-089 / REQ-CHAT-090: the sync loop does not spin on a server that repeats the
 //! same pending invite in every /sync answer.
 
 use super::*;
@@ -258,6 +258,129 @@ mod loop_tests {
         assert_eq!(payloads, 1, "the repeated invite must reach Dart once, not every round");
     }
 
+    /// Answers every /sync at once with the same joined room whose whole
+    /// update is one repeated read receipt (an echoing server).
+    async fn serve_receipt_echo(listener: TcpListener) {
+        let mut n = 0usize;
+        loop {
+            let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            let counter = Arc::new(AtomicUsize::new(n));
+            let c2 = counter.clone();
+            tokio::spawn(async move {
+                let mut pending: Vec<u8> = Vec::new();
+                let mut buf = vec![0u8; 8192];
+                loop {
+                    let header_end = loop {
+                        if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(k) => pending.extend_from_slice(&buf[..k]),
+                        }
+                    };
+                    let head = String::from_utf8_lossy(&pending[..header_end]).to_string();
+                    let clen: usize = head.lines()
+                        .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                        .and_then(|v| v.parse().ok()).unwrap_or(0);
+                    while pending.len() < header_end + clen {
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(k) => pending.extend_from_slice(&buf[..k]),
+                        }
+                    }
+                    pending.drain(..header_end + clen);
+                    let path = head.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+                    let out = if path.contains("/sync") {
+                        let k = c2.fetch_add(1, AO::SeqCst) + 1;
+                        serde_json::json!({
+                            "next_batch": format!("s{k}"),
+                            "rooms": {"join": {"!r:localhost": {"ephemeral": {"events": [{
+                                "type": "m.receipt",
+                                "content": {"$seen:localhost": {"m.read": {"@bob:localhost": {"ts": 1000 + k}}}},
+                            }]}}}},
+                        }).to_string()
+                    } else if path.contains("/keys/upload") {
+                        "{\"one_time_key_counts\":{}}".to_owned()
+                    } else {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_owned()
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+                        out.len(), out
+                    );
+                    if socket.write_all(resp.as_bytes()).await.is_err() { return; }
+                }
+            });
+            n = counter.load(AO::SeqCst);
+        }
+    }
+
+    /// An event the SDK redecrypted (its key landed late) waits in the core's
+    /// buffer for the next rebuild of its room. Against a server that keeps
+    /// repeating a receipt, every round after the second is an echo round that
+    /// does not rebuild the room: the event must still reach Dart.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn redecrypted_event_is_delivered_while_receipt_echo_rounds_run() {
+        init_logging();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hs_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(serve_receipt_echo(listener));
+
+        let store = std::env::temp_dir().join(format!(
+            "bc_sync_echo_redecrypt_{}",
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&store).unwrap();
+        let store_s = store.to_str().unwrap().to_owned();
+        let session = MatrixSession {
+            meta: matrix_sdk::SessionMeta {
+                user_id: UserId::parse("@alice:localhost").unwrap(),
+                device_id: "ECHODEV".into(),
+            },
+            tokens: matrix_sdk::SessionTokens { access_token: "tok_echo".to_owned(), refresh_token: None },
+        };
+        save_session(&store_s, &hs_url, &session, None);
+        let s2 = store_s.clone();
+        let handle = tokio::task::spawn_blocking(move || {
+            let db = CString::new(s2).unwrap();
+            barechat_init(db.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(handle != 0, "barechat_init must succeed");
+        let rc = tokio::task::spawn_blocking(move || {
+            barechat_sync_start(handle as *mut BareChatClient, std::ptr::null())
+        }).await.unwrap();
+        assert_eq!(rc, 0);
+
+        let poll = move || unsafe {
+            let ptr = barechat_sync_poll(handle as *mut BareChatClient);
+            let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+            barechat_free_string(ptr);
+            serde_json::from_str::<serde_json::Value>(&s).unwrap_or_default()
+        };
+        // Let the loop settle into echo rounds (round 1 rebuilds, round 2+ echo).
+        for _ in 0..6 {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let _ = poll();
+        }
+        unsafe { &*(handle as *const BareChatClient) }.redecrypted.lock().unwrap().push((
+            "!r:localhost".to_owned(),
+            serde_json::json!({"event_id": "$late:localhost", "event_type": "m.room.message",
+                "sender": "@bob:localhost", "body": "late"}),
+        ));
+        let mut delivered = false;
+        for _ in 0..40 {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            let v = poll();
+            delivered |= v.get("rooms").and_then(|r| r.as_array()).map_or(false, |rs| rs.iter().any(|r| {
+                r["new_events"].as_array().map_or(false, |ev| ev.iter().any(|e| e["event_id"] == "$late:localhost"))
+            }));
+            if delivered { break; }
+        }
+        let _ = tokio::task::spawn_blocking(move || barechat_destroy(handle as *mut BareChatClient)).await;
+        server.abort();
+        let _ = std::fs::remove_dir_all(&store);
+        assert!(delivered, "a redecrypted event queued during receipt echo rounds never reached Dart within 10 s");
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn early_empty_answers_are_paced_and_heartbeat_publishes() {
         init_logging();
@@ -353,4 +476,59 @@ fn error_log_suffix_names_the_kind_and_the_text() {
     );
     assert!(sync_error_log_suffix(SyncErrorKind::Network, "x").starts_with(" error_kind=network "));
     assert!(sync_error_log_suffix(SyncErrorKind::Auth, "x").starts_with(" error_kind=auth "));
+}
+
+fn receipt_update(ts: u64, user: &str, event: &str) -> JoinedRoomUpdate {
+    let mut upd = JoinedRoomUpdate::default();
+    let raw = serde_json::from_value(serde_json::json!({
+        "type": "m.receipt",
+        "content": {event: {"m.read": {user: {"ts": ts}}}},
+    }))
+    .unwrap();
+    upd.ephemeral.push(raw);
+    upd
+}
+
+fn invites_and_receipts(ts: u64, user: &str, event: &str) -> SyncResponse {
+    let mut r = invite_only("@bob:localhost");
+    r.rooms.joined.insert(matrix_sdk::ruma::room_id!("!j:localhost").to_owned(), receipt_update(ts, user, event));
+    r
+}
+
+#[test]
+fn repeated_invites_with_same_receipts_are_echoes_whatever_the_timestamp() {
+    let a = invite_echo_fingerprint(&invites_and_receipts(1, "@bob:localhost", "$e1"));
+    let b = invite_echo_fingerprint(&invites_and_receipts(2, "@bob:localhost", "$e1"));
+    assert!(a.is_some());
+    assert_eq!(a, b, "the receipt timestamp is not news");
+    let s = echo_step(EchoState::default(), a);
+    assert_eq!(s.count, 0);
+    assert_eq!(echo_step(s, b).count, 1);
+}
+
+#[test]
+fn receipt_for_another_event_or_user_is_news() {
+    let a = invite_echo_fingerprint(&invites_and_receipts(1, "@bob:localhost", "$e1"));
+    assert_ne!(a, invite_echo_fingerprint(&invites_and_receipts(1, "@bob:localhost", "$e2")));
+    assert_ne!(a, invite_echo_fingerprint(&invites_and_receipts(1, "@carol:localhost", "$e1")));
+}
+
+#[test]
+fn joined_update_with_anything_but_receipts_is_not_an_echo() {
+    let mut typing = invites_and_receipts(1, "@bob:localhost", "$e1");
+    let room = matrix_sdk::ruma::room_id!("!j:localhost").to_owned();
+    typing.rooms.joined.get_mut(&room).unwrap().ephemeral.push(
+        serde_json::from_str(r#"{"type":"m.typing","content":{"user_ids":["@bob:localhost"]}}"#).unwrap(),
+    );
+    assert_eq!(invite_echo_fingerprint(&typing), None);
+
+    let mut acct = invites_and_receipts(1, "@bob:localhost", "$e1");
+    acct.rooms.joined.get_mut(&room).unwrap().account_data.push(
+        serde_json::from_str(r#"{"type":"m.fully_read","content":{"event_id":"$e1"}}"#).unwrap(),
+    );
+    assert_eq!(invite_echo_fingerprint(&acct), None);
+
+    let mut limited = invites_and_receipts(1, "@bob:localhost", "$e1");
+    limited.rooms.joined.get_mut(&room).unwrap().timeline.limited = true;
+    assert_eq!(invite_echo_fingerprint(&limited), None);
 }

@@ -791,4 +791,12 @@
     <issues>BareChat</issues>
     <user_summary>A waiting invitation no longer makes the app hit the server and redraw every second.</user_summary>
   </sync_loop_paces_repeated_invites_req>
+  <quiet_sync_round_not_repainted_req ID="REQ-CHAT-090" ISSUES="0" OPEN="0">
+    <actor>A user with the app open against a server that answers every sync round with the same pending invites and the same read receipts</actor>
+    <action>leaves the chat list or a chat open while nothing new arrives</action>
+    <goal>a sync round that changes nothing the user can see does not rebuild the room list or the open chat and does not start a preview pass: the core counts a round made only of invites and joined rooms whose update is nothing but read receipts as a repeat when who read up to which event (the receipt time does not count), the invites and the unread counts are the same as in the previous round, so it is paced and not published like REQ-CHAT-089 repeats; the app does not emit a round whose rooms the store already holds unchanged (it still emits about every 25 s and after a failed poll, so Synced and the offline state stay right), and a preview pass runs only when a joined room without a preview was never tried, has a newer latest event or is due for its bounded retry, never for an invite or a room tried inside its retry window</goal>
+    <verify>Rust unit tests: identical invites with the same receipt at another time are a repeat, a receipt for another event or user is not, a joined update with typing, room account data or a limited timeline is not. Dart tests: four identical rounds after the backlog emit nothing and make one history fetch and one preview pass; RoomStore.merge reports unchanged for the same rooms and changed for a moved unread count; with the emission gate removed the first fails on the emissions and with the pass gate removed it fails on the pass count.</verify>
+    <issues>BareChat</issues>
+    <user_summary>An idle app no longer redraws every second because the server keeps repeating the same news.</user_summary>
+  </quiet_sync_round_not_repainted_req>
 </chat_timeline_area>

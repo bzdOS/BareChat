@@ -863,6 +863,51 @@ def room_row(nodes, room):
                   f"(not Text/Edit): {len(by_name)} hits")
 
 
+def _mask_name(name, width=80):
+    """One accessible name on one line, cut to width, logins/tokens/room ids
+    masked (<L> <T> <R>)."""
+    name = " / ".join(x for x in name.splitlines() if x.strip())
+    for rx, sub in _MASKS:
+        name = rx.sub(sub, name)
+    return name[:width]
+
+
+def list_evidence(nodes):
+    """-> text of one line per visible node of a read, `type | name (first 80
+    chars, masked) | automation id | x y w h`; "" for an empty read."""
+    lines = []
+    for n in nodes:
+        if not visible(n):
+            continue
+        x0, y0, x1, y1 = n["box"]
+        lines.append(f"{n['type'].replace('ControlType.', '')} | "
+                     f"{_mask_name(n['name'])} | {n['id']} | "
+                     f"{x0} {y0} {x1 - x0} {y1 - y0}")
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+def list_summary(nodes, room):
+    """-> one line over the tree only: the room rows (nodes with the row id;
+    with no AutomationId, the named Group nodes, the closest MSAA stand-in),
+    the first five names masked, whether an invites section is shown (a
+    visible name with the invites-filter or waiting-for-reply label), and the
+    expected name."""
+    rid = semantics_id("chatlist", "room-row")
+    vis = [n for n in nodes if visible(n)]
+    rows = [n for n in vis if n["id"] == rid]
+    kind = "room rows"
+    if not rows:
+        rows = [n for n in vis if "Group" in n["type"] and n["name"].strip()]
+        kind = "named Group nodes (no row ids)"
+    invite_labels = (arb_names("chatListFilterInvitesTotal")
+                     + arb_names("chatListInvitesWaitingTooltip"))
+    invite = any(lbl in n["name"].lower() for n in vis for lbl in invite_labels)
+    first = [_mask_name(n["name"], 40) for n in rows[:5]]
+    return (f"list shows {len(rows)} {kind}: {' | '.join(first) or '(none)'}; "
+            f"invite section present: {'yes' if invite else 'no'}; "
+            f"expected name: {_mask_name(room)}")
+
+
 def room_header(nodes, room, box):
     """-> (names in the header area, hit): hit when a visible node other than
     a chat-list row, inside box (the header area), is named with the room."""

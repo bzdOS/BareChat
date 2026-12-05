@@ -34,6 +34,8 @@ if [ "${WL_TEST_MUTATE:-0}" = ocr_room ]; then sed -i '/^banner_re=/a identify "
 if [ "${WL_TEST_MUTATE:-0}" = ocr_net_down ]; then sed -i 's/shot 11-net-down net_down;/shot 11-net-down net_down; tesseract "$out\/11-net-down.png" x >\/dev\/null 2>\&1;/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
 if [ "${WL_TEST_MUTATE:-0}" = ocr_net_up ]; then sed -i 's/^  shot 12-net-up net_up$/  shot 12-net-up net_up; magick "$out\/12-net-up.png" x.png >\/dev\/null 2>\&1/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
 if [ "${WL_TEST_MUTATE:-0}" = frame_net_down ]; then sed -i 's/shot 11-net-down net_down; sem_has "$offline_re"; src=$?/shot 11-net-down net_down; grep -Eiq "$offline_re" "$out\/11-net-down.png"; src=$?/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
+# falsification of the location-entry read: the chooser is read without --role text (the 05.12 bug: the window answered)
+if [ "${WL_TEST_MUTATE:-0}" = locrole ]; then sed -i 's/ field --regex --role text / field --regex /' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
 scn="$tmp/repo/tool/linux/wl_scenario.sh"
 mkdir -p "$tmp/bin" "$tmp/hs" "$tmp/fix" "$tmp/out"; ev="$tmp/events"; : >"$ev"
 # --- stubs ---
@@ -132,6 +134,17 @@ echo \$\$ >>"$tmp/app.pids"
 echo "first frame rendered"
 exec sleep 60
 S
+# app_start starts a PulseAudio daemon (voice source) when one is on PATH: the suite never starts the host's real
+# daemon (it outlived every fake run: 05.12 ~2300 of them, 15 GB), the stub ends by itself
+w pulseaudio <<S
+#!/bin/sh
+echo \$\$ >>"$tmp/pulse.pids"
+exec sleep 60
+S
+w pactl <<'S'
+#!/bin/sh
+exit 0
+S
 w sudo <<S
 #!/bin/sh
 echo "sudo \$*" >>"$ev"
@@ -218,11 +231,11 @@ good_fixtures() {
 }
 # media steps are on unless WL_MEDIA=0: the stubbed runs switch them off; media_env overrides that
 media_env=(WL_MEDIA=0)
-run_scn() { # run_scn <outdir>: the scenario with all stubs on PATH; prints its last line
+run_scn() { # run_scn <outdir> [scenario-path]: the scenario with all stubs on PATH; prints its last line
   env -u WL_MEDIA "${media_env[@]}" PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
     WL_ACCOUNTS="$tmp/acc" WL_OUT="$1" STAND_WL_PARENT=parent STAND_WL_CONF="$tmp/conf" \
     WL_RUN_ID=$RUN WL_USER_A=fixa WL_USER_B=fixb WL_PEER_CMD="$tmp/peer" WL_ACCOUNTS_CMD="$tmp/accounts" WL_LEFTOVER_CHECK="$tmp/leftover.py" \
-    WL_SEMANTICS_CMD="$tmp/bin/sem" WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "$scn" 2>>"$tmp/stderr" | tail -1
+    WL_SEMANTICS_CMD="$tmp/bin/sem" WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "${2:-$scn}" 2>>"$tmp/stderr" | tail -1
 }
 n=0; bad=""
 t() { local name="$1"; shift; n=$((n + 1)); "$@" >/dev/null 2>&1 || bad="$bad $name"; }
@@ -256,6 +269,7 @@ t secret_on_stdin grep -q "$SECRET" "$tmp/stdin"
 # the pair is fixed and pre-existing: no register verb may ever reach the accounts script, and the named pair is the one used
 t no_register_verb bash -c '! grep -q "^accounts register" "$0"' "$ev"
 t fixed_pair_used bash -c 'grep -q "^accounts get fixa" "$0" && grep -q "^accounts get fixb" "$0"' "$ev"
+
 t room_per_run grep -q "^peer create .* scn-$RUN " "$ev"
 t peer_password_stdin grep -q "$SECRET" "$tmp/peer.stdin"
 t no_secret_in_table bash -c '! grep -rq "$0" "$1"' "$SECRET" "$tmp/out1"
@@ -658,7 +672,7 @@ run_media_fn() {
     printf '#!/bin/bash\nprintf "CALL %%s %%s\\n" "$1" "$2" >>"%s"\nprintf "OK file-$2"\n' "$rec" >"$d/wl_media.py"
     python3() { bash "$here/wl_media.py" "${@:2}"; }
     pw_of() { echo pw; }
-    wait_text() { return 0; }
+    wait_text() { echo "WAIT $2 $3" >>"$rec"; return 0; }
     shot() { :; }
     sleep() { :; }
     fail() { echo "FAILCALLED $*" >>"$rec"; return 1; }
@@ -675,9 +689,116 @@ t media_recv_steps_on_one_step_per_kind_in_order test "$recv_on" = "$(printf '%s
 t media_recv_steps_on_calls_wl_media_send_per_kind test "$(run_media_fn media_recv_steps 1 | grep -c '^CALL send ')" = 10
 t media_recv_steps_off_no_step_no_call test -z "$(run_media_fn media_recv_steps 0)"
 send_on="$(run_media_fn media_send_steps 1 | grep '^STEP' | tr '\n' ' ' | sed 's/ $//')"
-t media_send_steps_on_four_steps test "$send_on" = "STEP media_send_file STEP media_send_nonlatin STEP media_send_image STEP media_send_video"
-t media_send_steps_on_calls_app_send test "$(run_media_fn media_send_steps 1 | grep -c '^CALL app-send ')" = 4
+exp_send="STEP media_send_file STEP media_send_archive STEP media_send_nonlatin STEP media_send_image STEP media_send_image_exif STEP media_send_images_multi STEP media_send_video STEP media_send_sticker STEP media_send_voice STEP media_send_video_note"
+t media_send_steps_on_one_step_per_kind_in_order test "$send_on" = "$exp_send"
+t media_send_steps_on_calls_app_send_per_kind test "$(run_media_fn media_send_steps 1 | grep '^CALL app-send ' | sed 's/^CALL app-send //' | tr '\n' ' ')" = "file archive nonlatin image image_exif images_multi video sticker voice video_note "
+t media_send_steps_wait_for_the_names_of_file_archive_nonlatin bash -c 'o="$(cat)"; echo "$o" | grep -q "^WAIT media_send_file wl-doc-R1$" && echo "$o" | grep -q "^WAIT media_send_archive wl-arch-R1$" && echo "$o" | grep -q "^WAIT media_send_nonlatin отч" ' <<<"$(run_media_fn media_send_steps 1)"
 t media_send_steps_off_no_step_no_call test -z "$(run_media_fn media_send_steps 0)"
+
+# ---- media_offline_steps (offline send, cancelled upload): extracted and run with stubs ----
+# purpose: run media_offline_steps from the scenario under test. $1 media_on, $2 the wl_media.py verb that answers FAIL
+#   (or none), $3 "nowait" = the text never shows as waiting to send. Prints the recorded calls in order.
+run_off_fn() {
+  local mon="$1" failverb="$2" nowait="$3" d; d="$(mktemp -d "$tmp/of.XXXXXX")" || return 1
+  sed -n "/^media_offline_steps() {/,/^}/p" "$dir/wl_scenario.sh" >"$d/fn.sh"
+  [ -s "$d/fn.sh" ] || { echo "NOFUNC"; return 1; }
+  (
+    here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on="$mon"; rec="$d/rec"; : >"$rec"
+    mkdir -p "$out"
+    printf '#!/bin/bash\nprintf "CALL %%s\\n" "$1" >>"%s"\n[ "$1" = "%s" ] && { echo "FAIL the %s went wrong"; exit 1; }\nprintf "OK done-$1"\n' "$rec" "$failverb" "$failverb" >"$d/wl_media.py"
+    python3() { bash "$here/wl_media.py" "${@:2}"; }
+    pw_of() { echo pw; }
+    media_net_cut() { echo "CUT $1" >>"$rec"; }
+    media_net_restore() { echo "RESTORE $1" >>"$rec"; }
+    send_a() { echo "TEXT $1 $2" >>"$rec"; }
+    sem_has() { [ "$nowait" != nowait ]; }
+    waiting_needle() { echo w; }
+    shot() { :; }
+    sleep() { SECONDS=$((SECONDS + 10)); }
+    fail() { echo "FAILCALLED $1" >>"$rec"; exit 1; }
+    step() { echo "STEP $1" >>"$rec"; }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    exec 3>&1   # the function runs with stdout silenced, and `exit` in fail runs the trap under that redirect
+    trap 'cat "$rec" >&3' EXIT
+    media_offline_steps >/dev/null 2>&1
+  )
+}
+off_ok="$(run_off_fn 1 none ok | tr '\n' ' ')"
+t offline_steps_pass_order test "$off_ok" = "CUT media_offline_send TEXT wl-offline-text-R1 media_offline_send CALL offline-stage RESTORE media_offline_send CALL offline-verify STEP media_offline_send CUT media_cancel_upload CALL cancel-stage RESTORE media_cancel_upload CALL cancel-verify STEP media_cancel_upload "
+t offline_steps_off_nothing test -z "$(run_off_fn 0 none ok)"
+t offline_steps_control_not_found_fails_offline_send bash -c '[ "$(cat)" = "FAILCALLED media_offline_send" ] || exit 1' <<<"$(run_off_fn 1 offline-stage ok | grep FAILCALLED)"
+t offline_steps_message_never_leaves_fails_offline_send bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_offline_send$" && ! echo "$o" | grep -q "^STEP"' <<<"$(run_off_fn 1 offline-verify ok)"
+t offline_steps_text_never_queued_fails_before_file bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_offline_send$" && ! echo "$o" | grep -q "CALL offline-stage"' <<<"$(run_off_fn 1 none nowait)"
+t offline_steps_cancel_control_not_found_fails_cancel bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_cancel_upload$" && echo "$o" | grep -q "^STEP media_offline_send$" && ! echo "$o" | grep -q "^STEP media_cancel_upload"' <<<"$(run_off_fn 1 cancel-stage ok)"
+t offline_steps_cancelled_file_arrives_fails_cancel bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_cancel_upload$" && ! echo "$o" | grep -q "^STEP media_cancel_upload"' <<<"$(run_off_fn 1 cancel-verify ok)"
+t offline_steps_cancel_restores_the_server_before_verify bash -c 'o="$(cat)"; r=$(echo "$o" | grep -n "^RESTORE media_cancel_upload" | cut -d: -f1); v=$(echo "$o" | grep -n "^CALL cancel-verify" | cut -d: -f1); [ -n "$r" ] && [ "$r" -lt "$v" ]' <<<"$(run_off_fn 1 none ok)"
+
+# ---- media_send_large_steps (one large file from the app): extracted and run with stubs ----
+# purpose: run media_send_large_steps from the scenario under test. $1 media_on, $2 what `peer uploadlimit` prints
+#   (empty and rc 1 for "fail"), $3 "failmedia" = wl_media.py large-send answers FAIL, "nobubble" = the file name never
+#   shows. Prints the recorded calls in order; the large-send call records its env WL_UPLOAD_LIMIT / WL_LARGE_WAIT_S.
+run_large_fn() {
+  local mon="$1" plim="$2" mode="$3" wml="${4-1}" d; d="$(mktemp -d "$tmp/lg.XXXXXX")" || return 1
+  sed -n "/^media_send_large_steps() {/,/^}/p" "$dir/wl_scenario.sh" >"$d/fn.sh"
+  [ -s "$d/fn.sh" ] || { echo "NOFUNC"; return 1; }
+  (
+    here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on="$mon"; rec="$d/rec"; tokB=/t/b; LARGE_WAIT_S=300; : >"$rec"
+    mkdir -p "$out"
+    if [ "$wml" = unset ]; then unset WL_MEDIA_LARGE; else WL_MEDIA_LARGE="$wml"; fi
+    printf '#!/bin/bash\nprintf "CALL %%s limit=[%%s] wait=[%%s]\\n" "$1" "$WL_UPLOAD_LIMIT" "$WL_LARGE_WAIT_S" >>"%s"\n[ "%s" = failmedia ] && { echo "FAIL the large file went wrong"; exit 1; }\nprintf "OK wl-large-R1.bin 1 bytes"\n' "$rec" "$mode" >"$d/wl_media.py"
+    python3() { bash "$here/wl_media.py" "${@:2}"; }
+    peer() { echo "PEER $*" >>"$rec"; if [ "$plim" = fail ]; then echo "unknown http=401"; return 1; fi; echo "$plim"; }
+    pw_of() { echo pw; }
+    wait_text() { echo "WAIT $2 $3 $4" >>"$rec"; [ "$mode" != nobubble ]; }
+    shot() { :; }
+    sleep() { :; }
+    say() { :; }
+    fail() { echo "FAILCALLED $1" >>"$rec"; exit 1; }
+    step() { echo "STEP $1" >>"$rec"; }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    exec 3>&1
+    trap 'cat "$rec" >&3' EXIT
+    media_send_large_steps >/dev/null 2>&1
+  )
+}
+lg_ok="$(run_large_fn 1 2048 ok | tr '\n' ' ')"
+t large_pass_order test "$lg_ok" = "PEER uploadlimit /t/b CALL large-send limit=[2048] wait=[300] WAIT media_send_large wl-large-R1 300 STEP media_send_large "
+t large_off_nothing test -z "$(run_large_fn 0 2048 ok)"
+t large_optin_unset_no_step_no_peer_call test -z "$(run_large_fn 1 2048 ok unset)"
+t large_optin_zero_no_step_no_peer_call test -z "$(run_large_fn 1 2048 ok 0)"
+t large_optin_on_but_media_off_nothing test -z "$(run_large_fn 0 2048 ok 1)"
+t large_limit_none_passes_no_limit test "$(run_large_fn 1 none ok | grep -c 'limit=\[\]')" = 1
+t large_limit_lookup_fails_passes_no_limit_and_still_runs bash -c 'o="$(cat)"; echo "$o" | grep -q "limit=\[\]" && echo "$o" | grep -q "^STEP media_send_large$"' <<<"$(run_large_fn 1 fail ok)"
+t large_media_fail_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_send_large$" && ! echo "$o" | grep -q "^STEP\|^WAIT"' <<<"$(run_large_fn 1 2048 failmedia)"
+t large_bubble_never_appears_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^WAIT media_send_large wl-large-R1 300$" && echo "$o" | grep -q "^FAILCALLED media_send_large$" && ! echo "$o" | grep -q "^STEP"' <<<"$(run_large_fn 1 2048 nobubble)"
+t large_wait_constant_is_300_and_not_a_raised_existing_timeout bash -c 'grep -q "^LARGE_WAIT_S=\"\${WL_LARGE_WAIT_S:-300}\"" "$0"' "$dir/wl_scenario.sh"
+t large_runs_after_send_steps_before_offline bash -c 'a=$(grep -n "^media_send_steps$" "$0" | cut -d: -f1); b=$(grep -n "^media_send_large_steps$" "$0" | cut -d: -f1); c=$(grep -n "^media_offline_steps$" "$0" | cut -d: -f1); [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]' "$dir/wl_scenario.sh"
+# wl_peer.py uploadlimit against a stub server: the number, the word none, and an error that is not hidden
+cat >"$tmp/hs_lim.py" <<'S'
+import http.server, json, sys
+mode = sys.argv[2]
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        ok = self.path == "/_matrix/media/v3/config" and self.headers.get("Authorization") == "Bearer tok"
+        body = {"m.upload.size": 52428800} if mode == "num" else {}
+        b = json.dumps(body if ok else {"errcode": "M_UNKNOWN_TOKEN"}).encode()
+        self.send_response(200 if ok else 401); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+S
+echo tok >"$tmp/toklim"; echo bad >"$tmp/toklim_bad"
+for m in num absent; do
+  pl=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+  python3 "$tmp/hs_lim.py" "$pl" $m & srvl=$!; sleep 1
+  eval "rl_$m=\"\$(WL_HS_URL=http://127.0.0.1:$pl python3 "$dir/wl_peer.py" uploadlimit "$tmp/toklim" 2>&1)\"; rcl_$m=\$?"
+  if [ $m = num ]; then rl_bad="$(WL_HS_URL=http://127.0.0.1:$pl python3 "$dir/wl_peer.py" uploadlimit "$tmp/toklim_bad" 2>&1)"; rcl_bad=$?; fi
+  kill $srvl; wait $srvl 2>/dev/null
+done
+t uploadlimit_prints_the_number test "$rl_num" = 52428800
+t uploadlimit_absent_prints_none_rc0 test "$rl_absent|$rcl_absent" = "none|0"
+t uploadlimit_http_error_is_rc1_and_named test "$rl_bad|$rcl_bad" = "unknown http=401|1"
 
 # ---- 20: wait_text reads the accessibility tree; a miss or an unavailable reader fails the step ----
 good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/ids_same" "$tmp/next_replaces"; : >"$tmp/sem.calls"
@@ -795,12 +916,157 @@ cr_read() { # cr_read <sem_field output; - = no composer node (rc 1); down = no 
 }
 t composer_read_takes_semantics_text_lowercased test "$(cr_read 'Hello-From-A-1')" = "hello-from-a-1"
 t composer_read_semantics_multiline_is_one_line test "$(cr_read 'Line One\nLine  Two')" = "line one line two"
+
 t composer_read_tree_miss_fails_with_needle test "$(cr_read -)" = "FAIL frame.png: accessibility tree has no composer text field matching ^(сообщение|message|добавьте подпись|add a caption)"
 t composer_read_tree_down_fails_with_phrase test "$(cr_read down)" = "FAIL frame.png: accessibility tree unavailable (rc 2): cannot reach the AT-SPI bus (stub)"
 t composer_read_no_frame_helper_called test ! -s "$tmp/frames_called"
 # the whole run, every group above: no frame reader was called by any scenario run
 t no_frame_helper_called_in_any_run test ! -s "$tmp/frames_called"
 
+# ---- media_ui submit / send: verified by the tree (the staged file decides; the chooser's registry node may linger
+#   after its dialog is closed and does not fail a staged send; staged attachment gone after send) ----
+# purpose: run the scenario's own media_ui (copy under test) over a stub reader. MUI_UP: the chooser is in the registry
+#   (0 yes, 1 no); MUI_STG: the staged-file / Remove attachment node (0 present, 1 absent, 2 tree unavailable);
+#   MUI_LOC: text of the chooser's location entry ('-' = unreadable). Prints the verb's stdout, then "rc=N".
+mui_run() { # mui_run <verb> [args...]
+  local d; d="$(mktemp -d "$tmp/mui.XXXXXX")" || return 1
+  { for fn in say mask_logins sem_tree_save sem_has media_sem_act composer_focus composer_needle chooser_app_re chooser_cancel_needle chooser_open_needle chooser_confirm media_staged_needle media_location_check media_stage_wait media_sent_check media_ui; do
+      sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "$scn"; done; } >"$d/fn.sh"
+  cat >"$d/sem" <<'STUB'
+#!/bin/bash
+echo "$*" >>"$MUI_DIR/calls"
+case "$1" in
+  # the chooser's first Text node is its window ("flutter picker"); only --role text reaches the location entry
+  field) case " $* " in *" --role text "*) ;; *) echo "flutter picker"; exit 0 ;; esac
+         [ "$MUI_LOC" = - ] && exit 1; printf '%s\n' "$MUI_LOC"; exit 0 ;;
+  tree) echo "0 application stub"; exit 0 ;;
+  act) [ "${MUI_ACT:-0}" = 0 ] && { echo ACTED; exit 0; }; echo "MISS no Open (stub)" >&2; exit 1 ;;
+  has) case "$*" in
+         *--app-name*) exit "$MUI_UP" ;;
+         *) [ "$MUI_STG" = 2 ] && { echo "cannot reach the bus (stub)"; exit 2; }; exit "$MUI_STG" ;;
+       esac ;;
+esac
+STUB
+  chmod +x "$d/sem"; mkdir -p "$d/o" "$d/run"; echo 4242 >"$d/run/app.pid"
+  (
+    export MUI_DIR="$d" WL_SEMANTICS_CMD="$d/sem" STAND_WL_RUN="$d/run" here="$dir"
+    out="$d/o"; log="$d/log"
+    sleep() { :; }
+    wl_input() { echo "input $*" >>"$d/inputs"; [ "$1" = type ] && cat >>"$d/typed"; return 0; }
+    for g in ocr wl_frame click_at; do eval "$g() { echo $g >>\"$tmp/frames_called\"; return 97; }"; done
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    media_ui "$@"; echo "rc=$?"
+  ) >"$d/stdout" 2>&1
+  echo "$d"
+}
+mui_env() { MUI_UP=1 MUI_STG=0 MUI_LOC=/x/wl-doc-1.pdf; export MUI_UP MUI_STG MUI_LOC; }
+mui_env
+d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"
+t submit_staged_and_chooser_gone_passes grep -q '^rc=0$' "$d/stdout"
+t submit_typed_path_then_open_action_no_return bash -c 'test "$(tr "\n" "|" <"$0")" = "input key ctrl+l|input type|"' "$d/inputs"
+t submit_confirms_with_the_open_push_button_of_the_chooser bash -c 'grep -q "^act --regex --pid 4242 --app-name .*--role push button .*(открыть|open|выбрать|select)" "$0/calls"' "$d"
+export MUI_ACT=1; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env; unset MUI_ACT
+t submit_no_open_button_falls_back_to_return_once bash -c 'test "$(tr "\n" "|" <"$0/inputs")" = "input key ctrl+l|input type|input key Return|" && grep -q "no Open button action" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
+MUI_UP=0; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_staged_accepts_lingering_chooser_node bash -c 'grep -q "^rc=0$" "$0" && ! grep -q "still open" "$0" && test ! -s "$0/o/17-submit-atspi.txt"' "$d/stdout"
+MUI_STG=1; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_not_staged_fails_and_names_the_file bash -c 'grep -q "the staged file wl-doc-1.pdf is not shown above the composer" "$0" && ! grep -q "still open" "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
+t submit_not_staged_saves_tree bash -c 'test -s "$0/o/17-submit-atspi.txt"' "$d"
+MUI_UP=0; MUI_STG=1; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_both_missing_names_both bash -c 'grep -q "still open" "$0" && grep -q "not shown above the composer" "$0"' "$d/stdout"
+MUI_STG=2; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_tree_unreadable_is_a_failure_with_reason bash -c 'grep -q "could not be read to find the staged file (accessibility tree unavailable (rc 2)" "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
+# the location entry: readable and wrong -> the path is typed once more; right or unreadable -> typed once
+MUI_LOC=nothing-useful; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_wrong_location_text_retypes_once bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 2 && test "$(wc -l <"$0/typed")" -ge 0 && grep -q "^rc=0$" "$0/stdout"' "$d"
+MUI_LOC=x/wl-doc-1.pdf; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_location_without_leading_slash_retypes bash -c 'test "$(tr "\n" "|" <"$0/inputs" | cut -c1-80)" = "input key ctrl+l|input type|input key ctrl+l|input key ctrl+a|input type|" && grep -q "holds \[x/wl-doc-1.pdf\]" "$0/log" && grep -q "^rc=0$" "$0/stdout"' "$d"
+MUI_LOC="  /x/wl-doc-1.pdf "; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_location_exact_path_with_blanks_not_retyped bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 1' "$d"
+MUI_LOC=-; d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"; mui_env
+t submit_unreadable_location_does_not_retype bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 1' "$d"
+d="$(mui_run submit /x/wl-doc-1.pdf wl-doc-1.pdf)"
+t submit_right_location_text_types_once bash -c 'test "$(grep -c "^input type" "$0/inputs")" = 1' "$d"
+# without a file name (the sticker flow) nothing is verified and no location is read
+MUI_UP=0; MUI_STG=1; d="$(mui_run submit /x/s.png)"; mui_env
+t submit_without_name_is_not_verified bash -c 'grep -q "^rc=0$" "$0/stdout" && ! grep -q "^field\|^has" "$0/calls"' "$d"
+# send: the staged attachment must be gone after Return
+MUI_STG=1; d="$(mui_run send)"; mui_env
+t send_attachment_gone_passes bash -c 'grep -q "^rc=0$" "$0/stdout" && grep -q "^input key Return" "$0/inputs"' "$d"
+MUI_STG=0; d="$(mui_run send)"; mui_env
+t send_attachment_still_staged_fails_and_says_so bash -c 'grep -q "^the staged attachment is still above the composer after Return" "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
+t send_still_staged_saves_tree bash -c 'test -s "$0/o/18-send-atspi.txt"' "$d"
+MUI_STG=2; d="$(mui_run send)"; mui_env
+t send_tree_unreadable_fails_with_reason bash -c 'grep -q "the app tree could not be read (accessibility tree unavailable (rc 2)" "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
+t mui_no_frame_helper_called test ! -s "$tmp/frames_called"
+
 good_fixtures; rm -f "$tmp/act_mode" "$tmp/field_text"
+
+# ---- last: a run that dies without its verdict names the death (signal) and still ends with one
+# verdict line, so the driver never reports a bare SCENARIO=none for a mid-step death. Runs last:
+# the two runs add peer events and pid files, and no counter reads them after this block.
+good_fixtures
+sed 's/^step a_to_b /kill -TERM "$$" ; step a_to_b /' "$scn" >"$(dirname "$scn")/scn-term-mut.sh"
+sed 's/^step a_to_b /exit 9 ; step a_to_b /' "$scn" >"$(dirname "$scn")/scn-exit9-mut.sh"
+lastT="$(run_scn "$tmp/outT" "$(dirname "$scn")/scn-term-mut.sh")"
+lastE="$(run_scn "$tmp/outE" "$(dirname "$scn")/scn-exit9-mut.sh")"
+tableT="$(ls -d "$tmp"/outT/scn-*/steps.tsv 2>/dev/null | head -1)"
+logT="$(dirname "${tableT:-x}")/scenario.log"
+[ -n "${WL_TEST_DEBUG:-}" ] && { echo "lastT=$lastT" >&2; echo "lastE=$lastE" >&2; }
+t sigterm_names_signal grep -q 'run ended on SIGTERM' "$logT"
+t sigterm_honest_line bash -c 'case "$0" in "SCENARIO: FAIL step="*"table="*"rc=143"*) ;; *) exit 1 ;; esac' "$lastT"
+t exit9_honest_line bash -c 'case "$0" in "SCENARIO: FAIL step="*"table="*"rc=9"*) ;; *) exit 1 ;; esac' "$lastE"
+t sigterm_room_left bash -c 'grep -q "^room_cleanup" "$0"' "$(dirname "${tableT:-x}")/cleanup.tsv"
+t sigterm_processes_gone none_alive "$tmp/sway.pids"
+
+# ---- media_stage_wait over REAL AT-SPI dumps (fixtures next to this test) ----
+# purpose: the "chooser is up" check must be a showing node of role `file chooser` in the chooser's app, not any showing node of any
+#   other application (run 06820d1f: swaync's notification panels kept the chooser "up" after the dialog had closed).
+#   closed fixture = real dump scn-20261205-230428 (portal app empty, swaync showing) + one hand-added barechat "Remove attachment" node;
+#   open fixture = real trimmed dump scn-20261205-223343 (portal has the file chooser). Both masked.
+#   WL_CHOOSER_SCN=<path> runs the same test against another copy of wl_scenario.sh (the old code, for the falsification run).
+# input: $1 fixture file. output: the dir holding "stdout" (the function's output, then "rc=N").
+msw_run() {
+  local fx="$1" d; d="$(mktemp -d "$tmp/msw.XXXXXX")" || return 1
+  { for fn in say chooser_app_re media_staged_needle media_stage_wait; do
+      sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "${WL_CHOOSER_SCN:-$scn}"; done; } >"$d/fn.sh"
+  (
+    out="$d"; sleep() { :; }; sem_tree_save() { : >"$1"; }
+    # sem_has stub answering from the dump: SEM_APP_NAME (python re, lookahead ok; empty = the app "barechat"), only showing nodes,
+    #   SEM_ROLE equality when set, rc 0 when a kept node's "name\ndescription" matches $1, else 1
+    sem_has() {
+      SEM_FX="$fx" python3 - "$1" <<'PY'
+import os, re, sys
+app_re = os.environ.get("SEM_APP_NAME") or "^barechat$"
+role = os.environ.get("SEM_ROLE")
+rx = re.compile(sys.argv[1], re.I)
+app = None
+for line in open(os.environ["SEM_FX"], encoding="utf-8"):
+    if line.startswith("#") or not line.strip():
+        continue
+    f = line.rstrip("\n").split("\t") + [""] * 6
+    if f[0] == "0":
+        app = f[4]
+        continue
+    if app is None or not re.search(app_re, app, re.I) or "showing" not in f[2].split(","):
+        continue
+    if role and f[1] != role:
+        continue
+    if rx.search(f[4] + "\n" + f[5]):
+        sys.exit(0)
+sys.exit(1)
+PY
+    }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    media_stage_wait wl-doc-1.pdf; echo "rc=$?"
+  ) >"$d/stdout" 2>&1
+  echo "$d"
+}
+d="$(msw_run "$here/test_wl_chooser_closed.atspi.txt")"
+t stage_wait_closed_dialog_with_swaync_showing_passes bash -c 'grep -q "^rc=0$" "$0" && ! grep -q "still open" "$0"' "$d/stdout"
+d="$(msw_run "$here/test_wl_chooser_open.atspi.txt")"
+t stage_wait_open_dialog_is_still_open bash -c 'grep -q "the file dialog is still open after the path and Return; " "$0" && grep -q "^rc=1$" "$0"' "$d/stdout"
 
 fin

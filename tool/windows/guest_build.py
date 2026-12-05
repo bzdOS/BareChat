@@ -464,6 +464,24 @@ def make_parser():
     return ap
 
 
+def build_failure(rc, text):
+    """Dump the last 60 non-empty build.ps1 lines to stdout (host build.log)
+    and return the GuestError message: up to 3 "FAIL:" lines plus the last
+    line, capped at 400 chars; without a FAIL: line the last 3 lines.
+    rc == 0: print nothing, return None."""
+    if rc == 0:
+        return None
+    lines = [l.rstrip() for l in (text or "").splitlines() if l.strip()]
+    for l in lines[-60:]:
+        print("build.ps1| " + l, flush=True)
+    fails = [l.strip() for l in lines if "FAIL:" in l][:3]
+    if fails:
+        tail = " | ".join(fails + [lines[-1].strip()])
+        return f"build.ps1 exit {rc}: {tail[:400]}"
+    tail = " | ".join((text or "").strip().splitlines()[-3:])
+    return f"build.ps1 exit {rc}: {tail[-300:]}"
+
+
 def run_build(a, info=None):
     # info, when given, receives commit, zip (guest path), zip_sha256
     info = {} if info is None else info
@@ -534,8 +552,7 @@ def run_build(a, info=None):
         for line in parse_step_lines(text):
             print(line, flush=True)
     if rc != 0:
-        tail = " | ".join(text.strip().splitlines()[-3:])
-        raise G.GuestError(f"build.ps1 exit {rc}: {tail[-300:]}")
+        raise G.GuestError(build_failure(rc, text))
     rc, text = timed("verify", lambda: ps(verify_script(gdir, sha12), 600))
     if rc != 0:
         raise G.GuestError(f"verify script failed ({rc}): "

@@ -6,25 +6,25 @@
 # START_GUEST_INPUT_MODULE
 # MODULE: guest_input.py
 # purpose: Send real mouse and keyboard input to the guest's interactive
-#   session 1 through user32 SendInput, and report one line.
-# intent: Like guest_launch, session 1 is reachable only through a scheduled
+#   the user session through user32 SendInput, and report one line.
+# intent: Like guest_launch, the user session is reachable only through a scheduled
 #   task for the logged-on account (/IT). Typed text never goes into the
 #   verdict (only its length); `text-file` types a guest file and deletes it,
 #   so a password does not travel on a command line or into a log.
 # input:
 #   click [--right] X Y | scroll [--up] X Y N | type TEXT|--stdin | key NAME | text-file GUEST_PATH |
 #   screenshot PNG_PATH | close PROCESS_NAME
-#   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in session 1
+#   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in the user session (explorer.exe's session)
 #   BC_GUEST_DOMAIN: env, required
 # output:
 #   one line `OK guest_input: ...` or `FAIL guest_input: <reason>`; exit 0/1
 # sideEffects:
-#   - moves the mouse, clicks and presses keys in session 1
+#   - moves the mouse, clicks and presses keys in the user session
 #   - creates and deletes the scheduled task bc-guest-input and its scratch
 #   - text-file deletes the given guest file
 # usedBy: [operators, build runners]
 # END_GUEST_INPUT_MODULE
-"""Real input into the guest's session 1.
+"""Real input into the guest's user session (explorer.exe's session).
 
   guest_input.py click [--right] X Y
                                   click at screen pixel X,Y (left, or right)
@@ -33,7 +33,7 @@
   guest_input.py type --stdin     the text comes from stdin, not argv
   guest_input.py screenshot PATH  host-side frame of the guest screen, PNG
   guest_input.py close NAME       close the running app by process name
-                                  (WM_CLOSE in session 1, no kill)
+                                  (WM_CLOSE in the user session, no kill)
   guest_input.py type TEXT        Unicode text (KEYEVENTF_UNICODE)
   guest_input.py key NAME         Enter, Tab, Escape, Backspace, Delete,
                                   arrows, Home/End/PageUp/PageDown, F1..F12,
@@ -152,7 +152,7 @@ public class Inp {
     return SendInput((uint)l.Count, l.ToArray(), Size());
   }
   // key-up for every key of a combo, whatever happened before: a modifier
-  // left down would stay down in session 1
+  // left down would stay down in the user session
   public static void Release(int[] vks, int[] ext) {
     var l = new System.Collections.Generic.List<INPUT>();
     for (int i = vks.Length - 1; i >= 0; i--) l.Add(Key((ushort)vks[i], 0, (ext[i] != 0 ? (uint)0x01 : 0) | 0x02));
@@ -228,7 +228,7 @@ Get-CimInstance Win32_Process |
 'DIAG-DONE'
 """
 
-# Read-only PowerShell text run in session 1 (UI Automation sees only the
+# Read-only PowerShell text run in the user session (UI Automation sees only the
 # interactive desktop). Its output lines go to the report in ONE Rep call, so
 # a dropped write is counted by REP-DROPPED and never silently thins the list.
 BODY_TEXT = r"""  $sb = [ScriptBlock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('@B64@')))
@@ -319,7 +319,7 @@ def _nonneg(v):
 def parse_args(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run-as", default=os.environ.get("BC_GUEST_RUN_AS", ""),
-                    help="DOMAIN\\user logged on in session 1 "
+                    help="DOMAIN\\user logged on in the user session (explorer.exe's session) "
                          "(or BC_GUEST_RUN_AS)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("click")
@@ -355,7 +355,7 @@ def parse_args(argv):
     return args
 
 
-# CONTRACT: kind + operands -> PowerShell for session 1 (text only as base64)
+# CONTRACT: kind + operands -> PowerShell for the user session (text only as base64)
 def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
                  name="", notches=0):
     fin = "  # nothing to clean up"
@@ -405,7 +405,7 @@ def check_png(blob):
 # START_SCREENSHOT
 # purpose: Save one frame of the guest's screen as PNG on the host.
 # input: path - host file to write
-# output: (ok, one-line text); no window and no session-1 task is involved
+# output: (ok, one-line text); no window and no user-session task is involved
 # sideEffects: [runs sudo virsh screenshot; writes the file; removes it when
 #   the content is not a PNG]
 # tags: [io]
@@ -494,7 +494,7 @@ def _diagnose():
 
 
 # START_SESSION_REPORT
-# purpose: Start the session-1 task, wait for its report, and always remove
+# purpose: Start the user-session task, wait for its report, and always remove
 #   the guest script (it carries the typed text) and the scratch directory,
 #   then check that both are gone.
 # input: start_ps - PowerShell that starts the task; out, script - guest paths
@@ -662,7 +662,7 @@ def scrub_guest(out, script, again=False, secret=True):
 # END_SCRUB_GUEST
 
 
-# CONTRACT: (out, script, grant) -> START PowerShell of the session-1 task
+# CONTRACT: (out, script, grant) -> START PowerShell of the user-session task
 def start_ps(out, script, grant=""):
     return (START.replace("@S1TEMPPREP@", G.SESSION1_TEMP_PREP)
             .replace("@SESSION1RU@", G.SESSION1_RU)
@@ -675,7 +675,7 @@ def start_ps(out, script, grant=""):
 
 
 # CONTRACT: report text -> None, or GuestError when a read-only text run
-#   did not complete in session 1
+#   did not complete in the user session
 def check_text_report(report):
     G.check_no_drops(report)
     lines = [ln.strip() for ln in report.splitlines()]

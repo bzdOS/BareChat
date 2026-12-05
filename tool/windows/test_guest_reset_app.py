@@ -35,8 +35,11 @@ def broad_patterns(script):
             bad.append("delete of something but a listed target: " + r.strip())
     if re.search(r"\b(rd|rmdir|del|erase|rm)\b\s", script):
         bad.append("shell delete")
+    # a Rep line only reports the resolved folders; it deletes nothing
+    nonrep = "\n".join(ln for ln in script.splitlines()
+                       if not ln.strip().startswith("Rep ("))
     if re.search(r"%APPDATA%|\$env:APPDATA|\$env:LOCALAPPDATA|\$env:USERPROFILE",
-                 script):
+                 nonrep):
         bad.append("whole profile folder")
     if re.search(r"Remove-Item[^\n]*\$(docs|roam|support)\b", script):
         bad.append("delete of a whole base folder")
@@ -174,3 +177,26 @@ def test_main_guest_error_is_a_fail_line(monkeypatch, capsys):
     code, out, _ = _run_main(monkeypatch, capsys,
                              R.G.GuestError(R.G.NO_SESSION1_USER))
     assert code == 1 and out.startswith("FAIL guest_reset_app: no interactive")
+
+
+REPORT_PATHS = ("paths=userprofile=C:\\ProfileDisk\\u docs=C:\\ProfileDisk\\u\\Documents "
+                "roam=C:\\ProfileDisk\\u\\AppData\\Roaming\\")
+
+
+def test_script_reports_the_resolved_paths():
+    s = R.build_script()
+    assert ("Rep ('paths=userprofile=' + $env:USERPROFILE + ' docs=' + $docs "
+            "+ ' roam=' + $roam)") in s
+    assert broad_patterns(s) == []
+
+
+def test_judge_clean_state_names_the_resolved_paths():
+    ok, text = R.judge("session=1\n" + REPORT_PATHS + "\nEND\n")
+    assert ok and "nothing to remove" in text
+    assert ("docs=C:\\ProfileDisk\\u\\Documents roam=C:\\ProfileDisk\\u\\AppData"
+            "\\Roaming\\ profile=C:\\ProfileDisk\\u") in text
+
+
+def test_judge_removed_items_also_name_the_paths():
+    ok, text = R.judge("session=1\n" + REPORT_PATHS + "\nremoved=a\nEND\n")
+    assert ok and "removed 1 item(s): a" in text and "profile=C:" in text

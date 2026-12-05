@@ -81,11 +81,16 @@ function Set-Reg($path, $name, $value, $type) {
     New-ItemProperty -LiteralPath $path -Name $name -Value $value -PropertyType $type -Force -ErrorAction Stop | Out-Null
   } catch { Write-Output ('error set ' + $name + ': ' + $_.Exception.Message) }
 }
-# the session-1 user: owner of explorer.exe in session 1
+# the user session: lowest SessionId > 0 with an explorer.exe; its user is
+# that explorer's owner
 $sid = ''
+$us = $null
 try {
-  $ex = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Where-Object { $_.SessionId -eq 1 })
-  if ($ex.Count -gt 0) { $sid = [string](Invoke-CimMethod -InputObject $ex[0] -MethodName GetOwnerSid).Sid }
+  $ex = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Where-Object { $_.SessionId -gt 0 } | Sort-Object SessionId)
+  if ($ex.Count -gt 0) {
+    $us = [int]$ex[0].SessionId
+    $sid = [string](Invoke-CimMethod -InputObject $ex[0] -MethodName GetOwnerSid).Sid
+  }
 } catch { }
 Out-Kv 'user_sid' ($(if ($sid) { 'found' } else { 'none' }))
 $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization'
@@ -115,14 +120,17 @@ if ($desk) {
   Out-Kv 'ScreenSaverIsSecure' (Get-Reg $desk 'ScreenSaverIsSecure')
   Out-Kv 'ScreenSaveTimeOut' (Get-Reg $desk 'ScreenSaveTimeOut')
 } else {
-  Out-Kv 'ScreenSaveActive' 'no session-1 user'
-  Out-Kv 'ScreenSaverIsSecure' 'no session-1 user'
+  Out-Kv 'ScreenSaveActive' 'no user session'
+  Out-Kv 'ScreenSaverIsSecure' 'no user session'
 }
 Out-Kv 'policy_System_InactivityTimeoutSecs' (Get-Reg $sys2 'InactivityTimeoutSecs')
 $aal = Get-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' 'AutoAdminLogon'
 Out-Kv 'autologon' ($(if ($aal -eq '1') { 'yes' } else { 'no' }))
-Out-Kv 'LogonUI_s1' @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq 1).Count
-Out-Kv 'LockApp_s1' @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object SessionId -eq 1).Count
+# key names keep the historic _s1 suffix; the count is in the user session
+# (any session above 0 when there is no user session)
+$inUs = { if ($null -ne $us) { $_.SessionId -eq $us } else { $_.SessionId -gt 0 } }
+Out-Kv 'LogonUI_s1' @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object $inUs).Count
+Out-Kv 'LockApp_s1' @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object $inUs).Count
 Write-Output 'END'
 """
 

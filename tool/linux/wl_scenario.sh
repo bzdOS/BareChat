@@ -114,9 +114,20 @@ cleanup() {
   rm -rf "$tokdir" "$out/.toka" "$out/.tokb"
   left="$(teardown_pids "$pids")" || say "teardown: still alive: $left"
 }
-trap 'exit 130' INT
-trap 'exit 143' TERM
-trap cleanup EXIT
+verdict_printed=""
+# purpose: The verdict line for a run that died without printing one (a signal or an environment death
+#   mid-step): without it the driver reports SCENARIO=none and a red carries no reason. input: $1 the
+#   exit rc. output: the SCENARIO line on stdout when rc is not 0 and no verdict was printed.
+honest_verdict() {
+  local rc="$1" last
+  if [ "$rc" -eq 0 ] || [ -n "$verdict_printed" ]; then return 0; fi
+  last="$(tail -n 1 "$table" 2>/dev/null | cut -f1)"
+  say "the run ended with rc=$rc before its verdict; the last booked step is ${last:-none}"
+  printf 'SCENARIO: FAIL step=%s table=%s (the run ended with rc=%s before its verdict line; last booked step: %s; a signal or an environment death mid-step, not a product verdict)\n' "${last:-run}" "$table" "$rc" "${last:-none}"
+}
+trap 'say "run ended on SIGINT"; exit 130' INT
+trap 'say "run ended on SIGTERM"; exit 143' TERM
+trap 'rc=$?; cleanup; honest_verdict "$rc"' EXIT
 
 # purpose: Mask logins in a step note: a Matrix user id (@name:server) or a bc_/be_ test login becomes one fixed token, so a published table or log carries none.
 #   input: $1 text. output: the text with <login> in place of each login.
@@ -127,6 +138,7 @@ mask_logins() {
 # purpose: End the run with the one failure line. input: $1 step, $2 reason. sideEffects: exits 1.
 fail() {
   local why; why="$(mask_logins "${2:-step did not complete}")"
+  verdict_printed=1
   steps_row "$table" "$1" FAIL "$last_frame" "$why"
   say "FAIL $1 ${2:+$why}"
   printf 'SCENARIO: FAIL step=%s table=%s\n' "$1" "$table"; exit 1
@@ -214,6 +226,14 @@ sem_has() {
   sem_why="accessibility tree unavailable (rc $rc): ${why:-no output}"
   return 2
 }
+# purpose: Select every row of the first table node whose name matches (wl_semantics.py selectall, the AT-SPI Table
+#   interface). input: $1 regex, $2 role; env SEM_APP_NAME as in sem_has. output: the one result line, "SELECTED <n>" or
+#   the reason (miss / unavailable). rc: that of wl_semantics.py.
+sem_select_all() {
+  local pid; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} selectall --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${2:+--role "$2"} "$1" 2>&1 | grep -v '^$' | tail -n1
+  return "${PIPESTATUS[0]}"
+}
 # purpose: The names and descriptions of the app's accessibility nodes, one per line, LOWER CASE (the callers grep
 #   it case-sensitively for lower-case needles, as they did on the old OCR text). output: text.
 sem_text() {
@@ -238,9 +258,10 @@ sem_act() {
 #   $3 optional AT-SPI role name (only where the role is proven right). output: none; rc 0 acted, else the rc
 #   of wl_semantics.py (1 no actionable match, 2 no bus/app), sets sem_why. env SEM_ACTION (optional): run the action
 #   of that name (LongPress, ...) and nothing else (wl_semantics.py act --action), a node without it is a miss.
+#   env SEM_APP_NAME (optional regex): act in the application(s) of that name (the portal's file chooser) instead of the app's pid.
 media_sem_act() {
   local pid all rc why; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
-  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} "$2" 2>&1; echo "rc=$?")"
+  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} "$2" 2>&1; echo "rc=$?")"
   rc="${all##*rc=}"
   if [ "$rc" = 0 ]; then say "$1: semantics"; sem_why=""; return 0; fi
   why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
@@ -285,6 +306,27 @@ search_needle() { printf '%s' '(поиск комнат|search rooms)'; }
 chooser_app_re() { printf '%s' "${WL_CHOOSER_APP:-^(?!barechat$)}"; }
 # purpose: The chooser's buttons (GTK file chooser: Cancel / Open, mnemonics stripped from the accessible name;
 #   the Russian GTK strings «Отмена» / «Открыть», «Выбрать» for a folder chooser). ERE, no `$`.
+# purpose: Semantics names of the send-direction controls (l10n en / ru, ERE, matched case-insensitively at the start
+#   of "name\ndescription"). emoji_needle: chat_input.dart:825 Semantics(button, label chatInputEmojiStickersTooltip);
+#   sticker_entry_needle: its popup entry (chat_input.dart:889, Text chatInputStickersTooltip); sticker_import_needle:
+#   sticker_manager.dart:628 tooltip importPhotosTooltip; ok_needle: BCInputDialog's hardcoded 'Ok' (dialogs.dart:37, ru
+#   catalogue "Ок" too); skip_needle / replace_needle: the exact buttons (NOT "Skip All"); record_needle / stop_needle:
+#   chat_input.dart:566-567 (one button, label by state); video_note_needle: l10n videoNoteAttach.
+emoji_needle() { printf '%s' '^(emoji and stickers|эмодзи и стикеры)'; }
+sticker_entry_needle() { printf '%s' '^(stickers|стикеры)(\n|$)'; }
+sticker_import_needle() { printf '%s' '^(make stickers from your photos|сделать стикеры из ваших фото)'; }
+ok_needle() { printf '%s' '^(ok|ок)(\n|$)'; }
+skip_needle() { printf '%s' '^(skip|пропустить)(\n|$)'; }
+replace_needle() { printf '%s' '^(replace|заменить)(\n|$)'; }
+record_needle() { printf '%s' '^(record voice message|записать голосовое сообщение)'; }
+stop_needle() { printf '%s' '^(stop recording|остановить запись)'; }
+video_note_needle() { printf '%s' '^(video message|видеокружок)'; }
+# purpose: The tile of an imported sticker: "Sticker: <name>" / «Стикер: <name>» (sticker_manager.dart:1368 stickerLabelNamed),
+#   the name without its extension, regex-escaped. input: $1 file name. output: the ERE.
+sticker_tile_needle() {
+  local stem="${1%.*}"
+  printf '%s' "^(sticker|стикер): .*$(printf '%s' "$stem" | sed 's/[][\.*^$+?(){}|\\\/]/\\&/g')"
+}
 chooser_cancel_needle() { printf '%s' '^(отмена|cancel)\b'; }
 chooser_open_needle() { printf '%s' '^(открыть|open|выбрать|select)\b'; }
 # purpose: Focus the chat composer through the accessibility tree only (role text, composer_needle).
@@ -345,21 +387,30 @@ chat_re='сообщение|участник'
 app_start() {
   local home="$1" lg="$2" drs i d
   mkdir -p "$home"; chmod 700 "$home"
-  rm -f "$STAND_WL_RUN/app.pid" "$home/.keyring.pid"
+  rm -f "$STAND_WL_RUN/app.pid" "$home/.keyring.pid" "$home/.pulse.pid"
   XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" WAYLAND_DISPLAY=wayland-1 HOME="$home" \
     XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" GDK_BACKEND=wayland GTK_MODULES=gail:atk-bridge BARECHAT_INPUT_TRACE=1 \
     setsid env -u DISPLAY -u NO_AT_BRIDGE dbus-run-session -- bash -c '
       printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-      for d in /proc/[0-9]*; do
-        [ "$(cat "$d/comm" 2>/dev/null)" = gnome-keyring-d ] &&
-          tr "\0" "\n" <"$d/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && echo "${d#/proc/}"
+      # one pgrep, not a cat per /proc entry: on a busy host (thousands of processes) that scan took seconds
+      for d in $(pgrep -x gnome-keyring-d); do
+        tr "\0" "\n" <"/proc/$d/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && echo "$d"
       done >"$3"
+      # voice messages: the Linux recorder is parecord | ffmpeg and needs a PulseAudio source. A null sink on a unix
+      # socket in the own XDG_RUNTIME_DIR of this session provides one (its .monitor); no TCP/native-tcp/zeroconf module,
+      # nothing listens on the network. The daemon dies with app_stop (its pid is in $4).
+      if command -v pulseaudio >/dev/null 2>&1; then
+        pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no -L module-native-protocol-unix \
+          -L "module-null-sink sink_name=wl_null" >"$3.pulse.log" 2>&1 </dev/null &
+        echo $! >"$4"
+        for d in 1 2 3 4 5 6 7 8 9 10; do pactl set-default-source wl_null.monitor >/dev/null 2>&1 && break; sleep 0.5; done
+      fi
       echo $$ >"$1"
       exec "$2/barechat"
-    ' _ "$STAND_WL_RUN/app.pid" "$WL_BUNDLE" "$home/.keyring.pid" >"$lg" 2>&1 </dev/null &
+    ' _ "$STAND_WL_RUN/app.pid" "$WL_BUNDLE" "$home/.keyring.pid" "$home/.pulse.pid" >"$lg" 2>&1 </dev/null &
   drs=$!
   for i in $(seq 1 40); do [ -s "$STAND_WL_RUN/app.pid" ] && break; sleep 0.5; done
-  app_pids="$drs $(cat "$STAND_WL_RUN/app.pid" 2>/dev/null) $(pgrep -P "$drs" -x dbus-daemon | head -1) $(grep -E '^[0-9]+$' "$home/.keyring.pid" 2>/dev/null | head -1)"
+  app_pids="$drs $(cat "$STAND_WL_RUN/app.pid" 2>/dev/null) $(pgrep -P "$drs" -x dbus-daemon | head -1) $(grep -E '^[0-9]+$' "$home/.keyring.pid" 2>/dev/null | head -1) $(grep -E '^[0-9]+$' "$home/.pulse.pid" 2>/dev/null | head -1)"
   pids="$pids $app_pids"
 }
 # purpose: Stop the app of app_pids and drop them from the list. output: none.
@@ -621,6 +672,75 @@ media_recv_steps() {
 }
 
 # ---- media, send direction (on unless WL_MEDIA=0): A's app attaches a fixture through the portal file chooser ----
+# purpose: Helpers of media_ui submit/send (semantics only, no frame). The staged-attachment proof is the app's own
+#   "Remove attachment" control (BCPendingAttachmentBar / BCPendingFilesBar, chat_input.dart: the IconButton tooltip, a
+#   node name) or the staged file's name; it is in the tree while a file waits above the composer, gone after send.
+media_staged_needle() { printf '%s' '(remove attachment|удалить вложение)'; }
+# purpose: After typing the path into the chooser's location entry and before Return: read the entry's text from the
+#   chooser's tree; when it is readable and is not exactly the typed path (a lost leading "/" still contains the base name), retype once (Ctrl+L, Ctrl+A, the path).
+#   An unreadable entry is not a verdict (the checks after Return decide). input: $1 path. rc 0 always.
+media_location_check() {
+  local pid got; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  # --role text: the entry itself. Without it the first node with a Text interface answered, the chooser window
+  #   (name "flutter picker"), and a correct path was typed over a second time (05.12, Linux media_send_file).
+  got="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} field --regex --role text ${pid:+--pid "$pid"} --app-name "$(chooser_app_re)" '^' 2>/dev/null)" || { say "submit: location entry unreadable"; return 0; }
+  got="${got#"${got%%[![:space:]]*}"}"; got="${got%"${got##*[![:space:]]}"}" # surrounding whitespace is not part of the path
+  [ "$got" = "$1" ] && { say "submit: location entry holds the path"; return 0; }
+  say "submit: location entry holds [${got:-nothing}] not the typed path $1; typing the path again"
+  wl_input key ctrl+l; sleep 1; wl_input key ctrl+a; printf '%s' "$1" | wl_input type; sleep 1
+  return 0
+}
+# purpose: Confirm the path typed into the chooser's location entry by the chooser's own Open button (AT-SPI Action
+#   "click" on the push button, chooser_open_needle), not by a Return key. 05.12: a Return sent through the virtual
+#   keyboard left the dialog open with an empty location entry and the Home folder selected, while the same entry
+#   confirmed through the Open action closed the dialog (and, for a folder, navigated into it) every time. Only when the
+#   tree has no such button (a locale whose Open label is not in chooser_open_needle) Return is the fallback.
+#   input: $1 the verb's name for the log line. output: none; rc 0.
+chooser_confirm() {
+  SEM_APP_NAME="$(chooser_app_re)" media_sem_act "dialog Open" "$(chooser_open_needle)" "push button" && return 0
+  say "$1: no Open button action ($sem_why); pressing Return"
+  wl_input key Return
+  return 0
+}
+# purpose: After the path was confirmed: wait (bounded, 10 polls 2 s apart) until the app shows the staged file. The
+#   staged file decides: the chooser's registry node may linger after its dialog is closed (the D-Bus-activated
+#   portal idles out on its own; the stale node carries no frame), and a staged file proves the dialog accepted the
+#   path. A chooser still in the registry is named only when the file is not staged. On a miss print which of the
+#   two is missing, save the whole registry tree to $out/17-submit-atspi.txt and return 1. input: $1 file name.
+media_stage_wait() {
+  local i up staged staged_why name_re re
+  name_re="$(printf '%s' "$1" | sed 's#[].[\\^$*+?(){}|/]#\\&#g')"
+  re="$(media_staged_needle)|$name_re"
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    SEM_APP_NAME= sem_has "$re"; staged=$?; staged_why="${sem_why:-}"   # the chooser read below overwrites sem_why
+    [ "$staged" = 0 ] && return 0
+    SEM_APP_NAME="$(chooser_app_re)" SEM_ROLE="file chooser" sem_has '^'; up=$?
+    sleep 2
+  done
+  SEM_APP_NAME='.' sem_tree_save "$out/17-submit-atspi.txt"
+  [ "$up" = 0 ] && printf 'the file dialog is still open after the path and Return; '
+  case "$staged" in
+    1) printf 'the staged file %s is not shown above the composer (no Remove attachment control, no node named like it); ' "$1" ;;
+    2) printf 'the app tree could not be read to find the staged file (%s); ' "$staged_why" ;;
+  esac
+  printf 'tree dump: %s\n' "$out/17-submit-atspi.txt"
+  return 1
+}
+# purpose: After send's Return: the staged attachment must have left the composer (no Remove attachment control within
+#   10 polls 2 s apart). On a miss print the reason, save the app tree to $out/18-send-atspi.txt, return 1.
+media_sent_check() {
+  local i rc
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    SEM_APP_NAME= sem_has "$(media_staged_needle)"; rc=$?
+    [ "$rc" = 1 ] && return 0
+    sleep 2
+  done
+  SEM_APP_NAME= sem_tree_save "$out/18-send-atspi.txt"
+  if [ "$rc" = 2 ]; then printf 'after Return in the composer the app tree could not be read (%s); ' "$sem_why"
+  else printf 'the staged attachment is still above the composer after Return (the send did not go through, or Return went to another window); '; fi
+  printf 'tree dump: %s\n' "$out/18-send-atspi.txt"
+  return 1
+}
 # purpose: UI driver for wl_media.py app-send (run as `bash -c 'media_ui "$@"'`, functions exported below).
 #   verbs: attach (composer attach button) | files (sheet entry "Файлы"/"Files", files_needle) | browse
 #   ("Browse files…", recent_files_picker.dart:110-113 TextButton.icon label, of the recent files sheet the
@@ -633,17 +753,19 @@ media_recv_steps() {
 #   app's pid only without --app-name. No frame, no OCR. Unproven live: the chooser's accessible application
 #   name and button names; a miss makes wl_media.py say "file dialog never appeared" and the reason line is
 #   in the log) | submit PATH (Ctrl+L, the full
-#   path, Return; the file is then staged above the composer) | send (focus the composer, Return).
+#   path, Return; with a file name as $3 it then waits until the chooser is gone AND the file is staged above the
+#   composer, else says which is missing) | send (focus the composer, Return, then the staged attachment must be gone).
 media_ui() {
-  local rc
+  local rc t0
   case "$1" in
     attach) media_sem_act attach "$(attach_needle)" || return 1
       sleep 1.5 ;;
     files) media_sem_act "files entry" "$(files_needle)" || return 1 ;;
     browse) media_sem_act browse '^browse files' || return 1
       sleep 1.5 ;;
-    send) composer_focus || return 1
-      sleep 0.5; wl_input key Return; sleep 2 ;;
+    send) composer_focus || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 0.5; wl_input key Return; sleep 2
+      media_sent_check || return 1 ;;
     dialog) SEM_APP_NAME="$(chooser_app_re)" sem_has "$(chooser_cancel_needle) && $(chooser_open_needle)"
       rc=$?
       # the buttons' names depend on the portal version/locale (Open, Select, Choose): the chooser's own showing
@@ -654,19 +776,103 @@ media_ui() {
       return "$rc" ;;
     dialog-diag) # once, after the wait gave up: the whole registry (every application) as a tree file in the evidence dir
       SEM_APP_NAME='.' sem_tree_save "$out/16-dialog-atspi.txt"
+      # the compositor's window tree (is the chooser a toplevel, is it focused) and the portal processes' accessibility env
+      # (an allowlist only, never the whole environ); written only here, never on a poll of the dialog verb
+      SWAYSOCK="$(ls "$STAND_WL_RUN"/xdg/sway-ipc.*.sock 2>/dev/null | head -1)" timeout 10 swaymsg -t get_tree >"$out/16-dialog-sway.txt" 2>&1
+      { local pp pc
+        for pp in "${WL_PROC_ROOT:-/proc}"/[0-9]*; do
+          pc="$(cat "$pp/comm" 2>/dev/null)"
+          case "$pc" in *desktop-portal*) printf '== %s %s\n' "${pp##*/}" "$pc"
+            tr '\0' '\n' <"$pp/environ" 2>/dev/null | grep -E '^(GTK_MODULES|WAYLAND_DISPLAY|GDK_BACKEND|DISPLAY|NO_AT_BRIDGE|DBUS_SESSION_BUS_ADDRESS)=' ;;
+          esac
+        done; } >"$out/16-dialog-portal.txt" 2>&1
       printf 'tree dump: %s (%s lines)\n' "$out/16-dialog-atspi.txt" "$(grep -c . "$out/16-dialog-atspi.txt" 2>/dev/null)" ;;
-    submit) wl_input key ctrl+l; sleep 1; printf '%s' "$2" | wl_input type; sleep 1; wl_input key Return; sleep 3 ;;
+    submit) # $2 path, $3 optional file name: with it the step is VERIFIED by the tree (chooser gone AND file staged)
+      wl_input key ctrl+l; sleep 1; printf '%s' "$2" | wl_input type; sleep 1
+      [ -n "${3:-}" ] && media_location_check "$2"
+      chooser_confirm submit; sleep 3
+      [ -n "${3:-}" ] && { media_stage_wait "$3" || return 1; }
+      return 0 ;;
+    submit-multi) # $2 folder, $3 n: navigate the chooser into the folder, select every row of its Files table (AT-SPI
+      # Table interface, wl_semantics.py selectall: the GTK list refuses Selection.select_all), check the count, press Open
+      local want="$3" got=""
+      wl_input key ctrl+l; sleep 1; printf '%s' "$2" | wl_input type; sleep 1; chooser_confirm submit-multi; sleep 3
+      for t0 in 1 2 3 4 5 6; do
+        got="$(SEM_APP_NAME="$(chooser_app_re)" sem_select_all '^files' table)"
+        [ "$got" = "SELECTED $want" ] && break
+        sleep 2
+      done
+      [ "$got" = "SELECTED $want" ] || { printf 'chooser table: %s (wanted SELECTED %s) in %s\n' "${got:-no output}" "$want" "$2"; return 1; }
+      SEM_APP_NAME="$(chooser_app_re)" media_sem_act open "$(chooser_open_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 3 ;;
+    sticker-menu) media_sem_act "emoji and stickers" "$(emoji_needle)" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 1.5
+      media_sem_act "stickers entry" "$(sticker_entry_needle)" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 2 ;;
+    sticker-import) media_sem_act "make stickers from photos" "$(sticker_import_needle)" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 1.5 ;;
+    sticker-name-ok) media_sem_act "pack name Ok" "$(ok_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 1.5 ;;
+    sticker-skip) media_sem_act "removal Skip" "$(skip_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 1.5 ;;
+    sticker-replace) media_sem_act "duplicate Replace" "$(replace_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 1.5 ;;
+    sticker-tile) sem_has "$(sticker_tile_needle "$2")"; rc=$?
+      [ "$rc" = 0 ] || printf 'no tile matching /%s/ in the app tree (rc %s)%s\n' "$(sticker_tile_needle "$2")" "$rc" "${sem_why:+: $sem_why}"
+      return "$rc" ;;
+    voice-source) # the Linux recorder (record_linux) is parecord piped into ffmpeg: both binaries and one source on the app's pulse
+      local m
+      for m in parecord ffmpeg pactl; do command -v "$m" >/dev/null 2>&1 || { printf 'no %s on PATH (the recorder needs parecord and ffmpeg)\n' "$m"; return 1; }; done
+      XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" pactl list short sources 2>&1 | grep -q . \
+        || { printf 'the app session has no PulseAudio source (pactl list short sources is empty or failed; app_start starts a null sink on a unix socket)\n'; return 1; } ;;
+    voice-start) media_sem_act "record" "$(record_needle)" || { printf '%s\n' "$sem_why"; return 1; }
+      for t0 in 1 2 3 4 5 6 7 8; do
+        sem_has "$(stop_needle)" && return 0
+        sleep 1
+      done
+      printf 'no Stop recording button after pressing record\n'; return 1 ;;
+    voice-stop) media_sem_act "stop recording" "$(stop_needle)" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 2 ;;
+    video-note-absent) # attach sheet open: its Files entry is there (the sheet is read) and no Video message tile
+      sem_has "$(files_needle)"; rc=$?
+      [ "$rc" = 0 ] || { printf 'attach sheet not readable: no Files entry (rc %s)%s\n' "$rc" "${sem_why:+: $sem_why}"; return 1; }
+      sem_has "$(video_note_needle)"; rc=$?
+      [ "$rc" = 1 ] || { printf 'a Video message tile exists (rc %s)\n' "$rc"; return 1; } ;;
+    close-sheet) wl_input key Escape; sleep 1 ;;
+    bubble) sem_has "$2"; rc=$?
+      [ "$rc" = 0 ] || printf 'no node matching /%s/ in the app tree (rc %s)%s\n' "$2" "$rc" "${sem_why:+: $sem_why}"
+      return "$rc" ;;
+    bubble-gone) sem_has "$2"; rc=$?   # rc 0 only when the tree was read and the name is not in it
+      [ "$rc" = 1 ] && return 0
+      [ "$rc" = 2 ] && printf '%s\n' "$sem_why" || printf 'node matching /%s/ is still in the tree\n' "$2"
+      return 1 ;;
+    has-cancel-control) sem_has "$(cancel_needle)"; rc=$?
+      [ "$rc" = 0 ] || printf 'no cancel-upload control in the tree (rc %s)%s\n' "$rc" "${sem_why:+: $sem_why}"
+      return "$rc" ;;
+    cancel-control) media_sem_act "cancel upload" "$(cancel_needle)" || { printf '%s\n' "$sem_why"; return 1; } ;;
+    not-failed) sem_has "$(notsent_needle)"; rc=$?
+      [ "$rc" = 1 ] && return 0
+      [ "$rc" = 2 ] && printf '%s\n' "$sem_why" || printf 'the tree shows the not-sent state\n'
+      return 1 ;;
     *) return 2 ;;
   esac
 }
+# purpose: Semantics names for the offline-send / cancel-upload steps (l10n en / ru, ERE, case-insensitive, at the start
+#   of "name\ndescription"). cancel_needle: message_bubble.dart START_CANCEL_UPLOAD_CONTROL, withSemanticsId(cancelUpload)
+#   over Icon(semanticLabel chatViewCancelUpload) "Cancel upload" / «Отменить отправку»; waiting_needle: the queued
+#   status Text chatViewWaitingToSend "Waiting to send…" / «Ожидает отправки…»; notsent_needle: the permanent failure
+#   status chatViewNotSentTapToRetry "Not sent — tap to retry" / «Не отправлено — нажмите…».
+cancel_needle() { printf '%s' '^(отменить отправку|cancel upload)'; }
+waiting_needle() { printf '%s' '(ожидает отправки|waiting to send)'; }
+notsent_needle() { printf '%s' '(не отправлено|not sent)'; }
 # purpose: A's app attaches each fixture through the portal file chooser; wl_media.py app-send checks B fetched it (steps media_send_<kind>).
 # input: none (globals media_on, ua, ub, rid, out, run, log, here). A no-op when media_on != 1.
 media_send_steps() {
   export out STAND_WL_RUN STAND_IO here log WL_SEMANTICS_CMD WL_SEMANTICS_TIMEOUT
-  export -f wl_on wl_input media_ui say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle
+  export -f wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
   if [ "$media_on" = 1 ]; then
     export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
-    for mk in file nonlatin image video; do
+    for mk in file archive nonlatin image image_exif images_multi video sticker voice video_note; do
       mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" app-send "$mk" "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
         || fail "media_send_$mk" "A sent the $mk through the file dialog: ${mres#FAIL }"
       sleep 2; shot "16-media-send-$mk" "media_send_$mk"
@@ -674,10 +880,94 @@ media_send_steps() {
       case "$mk" in
         file) wait_text "16-media-send-$mk" "media_send_$mk" "wl-doc-$run" 30 || fail "media_send_$mk" "A's chat shows the file name wl-doc-$run" ;;
         nonlatin) wait_text "16-media-send-$mk" "media_send_$mk" "отч[её]т" 30 || fail "media_send_$mk" "A's chat shows the file name отчёт-тест" ;;
+        archive) wait_text "16-media-send-$mk" "media_send_$mk" "wl-arch-$run" 30 || fail "media_send_$mk" "A's chat shows the archive name wl-arch-$run" ;;
       esac
       step "media_send_$mk" "A sent the $mk through the file dialog; B fetched it: ${mres#OK }"
     done
   fi
+}
+
+# ---- media, one large file from the app (media_on=1, after media_send_steps) ----
+# Seconds the peer and the bubble wait for the large file: 3 s per MiB of the biggest file (100 MiB + 1 byte), the bytes
+# cross the stand twice (app upload, peer download); same figure as wl_media.py LARGE_WAIT_S and Android's. Env override only.
+LARGE_WAIT_S="${WL_LARGE_WAIT_S:-300}"
+# purpose: step media_send_large: A sends wl-large-<run>.bin (pseudo-random, up to the server's m.upload.size) through the
+#   chooser; A's chat shows its name; B fetches it and the sha256 equals the fixture's (wl_media.py large-send; it deletes
+#   the fixture pass or fail). input: none (globals media_on, ua, ub, tokB, rid, out, run, log, here, LARGE_WAIT_S; the
+#   functions media_send_steps exports). Opt-in like Android's SCENARIO_MEDIA_LARGE (it moves 200 MiB through the stand):
+#   a no-op, with no peer call, unless media_on = 1 AND WL_MEDIA_LARGE = 1 (spare_node.sh RUN_SWITCHES carries it).
+media_send_large_steps() {
+  [ "$media_on" = 1 ] && [ "${WL_MEDIA_LARGE:-0}" = 1 ] || return 0
+  local lim lres
+  if lim="$(peer uploadlimit "$tokB" 2>>"$log")"; then :; else say "media_send_large: server upload limit unknown ($lim), using the default size"; fi
+  case "$lim" in ''|*[!0-9]*) lim="" ;; esac   # "none" / error text -> no limit stated
+  lres="$(pw_of "$ub" | tr -d '\n' | WL_UPLOAD_LIMIT="$lim" WL_LARGE_WAIT_S="$LARGE_WAIT_S" python3 "$here/wl_media.py" large-send "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
+    || fail media_send_large "A sent the large file through the file dialog: ${lres#FAIL }"
+  sleep 2; shot 16-media-send-large media_send_large
+  wait_text 16-media-send-large media_send_large "wl-large-$run" "$LARGE_WAIT_S" || fail media_send_large "A's chat shows the file name wl-large-$run"
+  step media_send_large "A sent the large file through the file dialog; B fetched it: ${lres#OK }"
+}
+
+# ---- media, offline send and cancelled upload (media_on=1, after media_send_steps) ----
+# purpose: take the server away from the app the way net_down does (stop.sh), wait until the app shows its no-network
+#   state. input: $1 step name. sideEffects: hs_stopped=1 until media_net_restore; the global teardown restarts it on a failure.
+media_net_cut() {
+  hs_stopped=1
+  "$WL_HS_DIR/stop.sh" >>"$log" 2>&1 || fail "$1" "server stopped by stop.sh"
+  hs_up && fail "$1" "server no longer answers after stop.sh"
+  local t=$SECONDS
+  while :; do
+    sem_has "$offline_re"; src=$?
+    [ "$src" = 2 ] && fail "$1" "$sem_why"
+    [ "$src" = 0 ] && break
+    [ $((SECONDS - t)) -ge "$net_wait" ] && fail "$1" "app shows a no-network state after the server was stopped (regex: $offline_re)"
+    sleep 4
+  done
+}
+# purpose: start the server again and wait until the app has dropped its no-network state (no user action in the app).
+media_net_restore() {
+  local t=$SECONDS
+  if hs_start >>"$log" 2>&1; then src=0; else src=$?; fi
+  hs_stopped=0
+  until hs_up; do [ $((SECONDS - t)) -ge 30 ] && fail "$1" "server answers after start.sh: start.sh rc=$src, $(hs_state)"; sleep 1; done
+  t=$SECONDS
+  while :; do
+    sem_has "$offline_re"; src=$?
+    [ "$src" = 2 ] && fail "$1" "$sem_why"
+    [ "$src" = 1 ] && break
+    [ $((SECONDS - t)) -ge "$net_wait" ] && fail "$1" "app still shows the no-network state after the server returned"
+    sleep 4
+  done
+}
+# purpose: steps media_offline_send and media_cancel_upload. input: none (globals media_on, ua, ub, rid, out, run, log, here). No-op when media_on != 1.
+media_offline_steps() {
+  [ "$media_on" = 1 ] || return 0
+  local mres sres ot t
+  # -- offline send: text by the composer, file through the chooser, both while the server is away --
+  media_net_cut media_offline_send
+  ot="wl-offline-text-$run"
+  send_a "$ot" media_offline_send
+  t=$SECONDS
+  until sem_has "$ot && $(waiting_needle)"; do
+    [ $((SECONDS - t)) -ge 20 ] && fail media_offline_send "the text shows as queued while offline (no '$ot' with the waiting-to-send state in the tree${sem_why:+: $sem_why})"
+    sleep 2
+  done
+  sres="$(python3 "$here/wl_media.py" offline-stage "$out/media" "$run" 2>>"$log")" \
+    || fail media_offline_send "A's app queued the file offline: ${sres#FAIL }"
+  shot 17-media-offline-send media_offline_send
+  media_net_restore media_offline_send
+  mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" offline-verify "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
+    || fail media_offline_send "queued text and file reach B after the reconnect: ${mres#FAIL }"
+  step media_offline_send "offline: text shown as waiting to send, ${sres#OK }; ${mres#OK }"
+  # -- cancel: the file is sent with the server away, cancelled from its bubble, never reaches B --
+  media_net_cut media_cancel_upload
+  sres="$(python3 "$here/wl_media.py" cancel-stage "$out/media" "$run" 2>>"$log")" \
+    || fail media_cancel_upload "A cancelled the pending upload: ${sres#FAIL }"
+  shot 18-media-cancel-upload media_cancel_upload
+  media_net_restore media_cancel_upload
+  mres="$(pw_of "$ub" | tr -d '\n' | python3 "$here/wl_media.py" cancel-verify "bc_lin_$ua" "bc_lin_$ub" "$rid" "$out/media" "$run" 2>>"$log")" \
+    || fail media_cancel_upload "B never gets the cancelled file: ${mres#FAIL }"
+  step media_cancel_upload "${mres#OK }; A: ${sres#OK }"
 }
 
 
@@ -832,6 +1122,8 @@ step recv_after "A's chat shows B's message sent after the outage"
 # ---- media (on unless WL_MEDIA=0): receive direction, then send direction ----
 media_recv_steps
 media_send_steps
+media_send_large_steps
+media_offline_steps
 
 # ---- finish: stop what this run started, then the shared leftover check ----
 left="$(teardown_pids "$pids")" || fail teardown "all processes of this run stopped (alive: $left)"
@@ -842,4 +1134,5 @@ for p in $(lo_pids "$lo_end"); do case " $base_pids " in *" $p "*) ;; *) new="$n
 [ -z "$new" ] || fail leftover_end "processes not in the start baseline:$new ($lo_end)"
 steps_row "$table" leftover_end OK "" "no new leftover; $lo_end"
 done_flag=1
+verdict_printed=1
 printf 'SCENARIO: OK steps=%s table=%s\n' "$steps" "$table"

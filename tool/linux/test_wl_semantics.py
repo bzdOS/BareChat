@@ -622,5 +622,110 @@ class TreeCommandTests(unittest.TestCase):
         self.assertEqual([json.loads(l)["name"] for l in buf.getvalue().splitlines()], ["barechat"])
 
 
+class SelectAllTests(unittest.TestCase):
+    """selectall: every row of the first matching node that has a Table interface (the portal chooser's file list)."""
+    TABLES = [
+        {"role": "table", "name": "Files", "description": "", "x": -1, "y": -1, "w": -1, "h": -1, "selectable": True},
+        {"role": "table", "name": "Files", "description": "", "x": -1, "y": -1, "w": -1, "h": -1, "selectable": False},
+        {"role": "push button", "name": "Open", "description": "", "x": -1, "y": -1, "w": -1, "h": -1, "selectable": False},
+    ]
+
+    class Sel:
+        def __init__(self, result=3, boom=None):
+            self.nodes, self.result, self.boom = [], result, boom
+
+        def __call__(self, node):
+            self.nodes.append(node["name"])
+            if self.boom:
+                raise self.boom
+            return self.result
+
+    def go(self, argv, nodes=None, sel=None):
+        out, err = io.StringIO(), io.StringIO()
+        sel = sel or self.Sel()
+        real, sys.stderr = sys.stderr, err
+        try:
+            rc = s.main(argv, reader=lambda pid, **kw: self.TABLES if nodes is None else nodes, out=out, selector=sel)
+        finally:
+            sys.stderr = real
+        return rc, out.getvalue().strip(), err.getvalue().strip(), sel
+
+    def test_selects_the_rows_of_the_first_node_with_a_table_and_prints_the_count(self):
+        rc, out, _, sel = self.go(["selectall", "--regex", "--role", "table", "^files"])
+        self.assertEqual((rc, out, sel.nodes), (0, "SELECTED 3", ["Files"]))
+
+    def test_the_count_is_what_the_selector_reports_not_a_constant(self):
+        self.assertEqual(self.go(["selectall", "--regex", "^files"], sel=self.Sel(result=7))[1], "SELECTED 7")
+
+    def test_a_node_without_a_table_interface_is_a_miss_with_the_reason(self):
+        nodes = [dict(self.TABLES[2], name="Open")]
+        rc, out, err, sel = self.go(["selectall", "--regex", "^open"], nodes=nodes)
+        self.assertEqual((rc, out, sel.nodes), (1, "", []))
+        self.assertIn("no node with a Table interface", err)
+
+    def test_no_matching_node_is_rc1_and_selects_nothing(self):
+        rc, _, err, sel = self.go(["selectall", "--regex", "^nothing"])
+        self.assertEqual((rc, sel.nodes), (1, []))
+        self.assertTrue(err)
+
+    def test_role_filter_applies(self):
+        rc, _, _, sel = self.go(["selectall", "--regex", "--role", "list", "^files"])
+        self.assertEqual((rc, sel.nodes), (1, []))
+
+    def test_no_row_ended_up_selected_is_rc1(self):
+        rc, out, err, _ = self.go(["selectall", "--regex", "^files"], sel=self.Sel(result=None))
+        self.assertEqual((rc, out), (1, ""))
+        self.assertIn("no row of the node ended up selected", err)
+
+    def test_selector_error_is_unavailable_rc2(self):
+        rc, out, _, _ = self.go(["selectall", "--regex", "^files"], sel=self.Sel(boom=RuntimeError("bus gone")))
+        self.assertEqual(rc, 2)
+        self.assertTrue(out.startswith("UNAVAILABLE") and "bus gone" in out)
+
+    def test_selectall_without_needle_is_usage(self):
+        self.assertEqual(self.go(["selectall"])[0], 64)
+
+
+    def test_field_role_text_reaches_the_chooser_location_entry(self):
+        # the GTK file chooser: its window node comes first in tree order and has a Text interface too;
+        # only --role text (the wl_scenario.sh location check) reaches the entry, empty text included
+        nodes = [
+            {"role": "file chooser", "name": "flutter picker", "text": "flutter picker"},
+            {"role": "push button", "name": "Открыть", "text": None},
+            {"role": "text", "name": "", "text": "/x/wl-doc-1.pdf"},
+        ]
+        self.assertEqual(s.select_field(nodes, ".", regex=True)["name"], "flutter picker")
+        self.assertEqual(s.select_field(nodes, "^", regex=True, role="text")["text"], "/x/wl-doc-1.pdf")
+        nodes[2]["text"] = ""
+        self.assertEqual(s.select_field(nodes, "^", regex=True, role="text")["text"], "")
+
+class RoleAliasTest(unittest.TestCase):
+    """05.12 Linux run: the chooser's Open button had role 'button' (at-spi2-core 2.52) while the step asked
+    for 'push button'; the act missed and the file dialog stayed open."""
+
+    BTN = [{"role": "button", "name": "Открыть", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+            "actions": ["click"], "text": None}]
+
+    def test_push_button_asked_finds_a_button_node(self):
+        got = s.select_actionable(self.BTN, "^(открыть|open)", regex=True, role="push button")
+        self.assertIsNotNone(got)
+        self.assertEqual(got[0]["name"], "Открыть")
+
+    def test_button_asked_finds_a_push_button_node(self):
+        nodes = [dict(self.BTN[0], role="push button")]
+        self.assertIsNotNone(s.select_actionable(nodes, "^(открыть|open)", regex=True, role="button"))
+
+    def test_other_roles_still_differ(self):
+        nodes = [dict(self.BTN[0], role="check box")]
+        self.assertIsNone(s.select_actionable(nodes, "^(открыть|open)", regex=True, role="push button"))
+
+    def test_act_through_main_runs_the_button_action(self):
+        done = []
+        rc, out = run(["act", "--regex", "--role", "push button", "^открыть"], nodes=self.BTN,
+                      performer=lambda node, idx: done.append((node["name"], idx)) or True)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(done, [("Открыть", 0)])
+
+
 if __name__ == "__main__":
     unittest.main()

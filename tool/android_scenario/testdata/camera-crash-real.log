@@ -1,0 +1,5 @@
+--------- beginning of crash
+12-05 17:38:45.942 30529 30529 E AndroidRuntime: FATAL EXCEPTION: main
+12-05 17:38:45.942 30529 30529 E AndroidRuntime: Process: org.lineageos.aperture, PID: 30529
+12-05 17:38:45.942 30529 30529 E AndroidRuntime: java.lang.IllegalStateException: The selected camera does not support the enabled use cases. Please disable use case and/or select a different camera. e.g. #setVideoCaptureEnabled(false)
+12-05 17:38:45.942 30529 30529 E AndroidRuntime: 	at androidx.camera.view.LifecycleCameraController.startCamera(go/retraceme fecb58d1e14394e2efb717c87fa4ef9c1300707ca3e320500b0ee2480df240c3:75)

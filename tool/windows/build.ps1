@@ -668,6 +668,131 @@ if (-not (Write-FlutterToolsStamp -FlutterRoot (Split-Path -Parent (Split-Path -
     exit 1
 }
 
+# purpose: say whether the last green pub resolution can be reused as it is
+# input: PackageConfig (.dart_tool\package_config.json), Stamp (bc_pub_get.stamp),
+#   Digest (pubspecs, lock and the pub cache path)
+# output: $true only when the stamp matches the digest and every file: package
+#   root named in package_config.json exists; $false otherwise
+# sideEffects: none
+# rationale: 05.12 the pub cache moved C:\pubcache -> E:\bc-pubcache. No pubspec
+#   changed, so the stamp still matched and pub get was skipped, while
+#   package_config.json and .plugin_symlinks pointed into the gone C:\pubcache;
+#   CMake then found no plugin windows/ directories and the build failed in 5 s.
+function Test-PubResolutionCurrent {
+    param([string]$PackageConfig, [string]$Stamp, [string]$Digest)
+    if (-not (Test-Path -LiteralPath $PackageConfig)) { return $false }
+    if (-not (Test-Path -LiteralPath $Stamp)) { return $false }
+    if ((Get-Content -LiteralPath $Stamp -Raw).Trim() -ne $Digest) { return $false }
+    try { $cfg = Get-Content -LiteralPath $PackageConfig -Raw | ConvertFrom-Json } catch { return $false }
+    $dir = (Split-Path -Parent ([IO.Path]::GetFullPath($PackageConfig))) + [IO.Path]::DirectorySeparatorChar
+    $base = [Uri]::new($dir)
+    foreach ($pkg in @($cfg.packages)) {
+        if (-not $pkg.rootUri) { continue }
+        $root = [Uri]::new($base, [string]$pkg.rootUri)
+        if (-not $root.IsFile) { continue }
+        if (-not (Test-Path -LiteralPath $root.LocalPath)) { return $false }
+    }
+    return $true
+}
+
+# START_BUILD_DIAGNOSIS
+# purpose: make the native-assets hook error reach the host. The host keeps only
+#   the last ~100 log lines, which in a failed `flutter build windows -v` are
+#   stack frames; the cause is one line among thousands.
+# input: Output (captured flutter output), WorkDir
+# output: log lines `diag: <line>` (at most 40, filtered, consecutive repeats
+#   collapsed) and `hookerr: <file>: <line>` (last 15 lines of up to 10 recent
+#   stderr / *.log / output*.json files under .dart_tool\hooks_runner)
+# sideEffects: writes to the log through Write-Log
+function Write-BuildDiagnosis {
+    param([object[]]$Output, [string]$WorkDir)
+    $keep = '(?i)hook|native.?assets?|webcrypto|objective_c|error|exception|failed|not found|cannot'
+    $picked = New-Object System.Collections.Generic.List[string]
+    $previous = $null
+    foreach ($line in @(($Output | Out-String) -split "`r?`n")) {
+        if ($line -notmatch $keep) { continue }
+        if ($line -match '^\s*#\d+\s') { continue }
+        if ($line -match '<asynchronous suspension>') { continue }
+        if ($line -ceq $previous) { continue }
+        $previous = $line
+        $picked.Add($line)
+    }
+    Write-Log "----- build diagnosis -----"
+    # The last 40 matches: the failure is at the end of the stream.
+    foreach ($line in @($picked | Select-Object -Last 40)) { Write-Log ("diag: " + $line) }
+    try {
+        $runner = Join-Path (Join-Path $WorkDir ".dart_tool") "hooks_runner"
+        if (Test-Path -LiteralPath $runner) {
+            $cutoff = (Get-Date).AddMinutes(-30)
+            $files = @(Get-ChildItem -LiteralPath $runner -Recurse -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -ge $cutoff -and ($_.Name -eq 'stderr' -or $_.Name -like '*.log' -or $_.Name -like 'output*.json') } |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 10)
+            foreach ($f in $files) {
+                foreach ($l in @(Get-Content -LiteralPath $f.FullName -Tail 15 -ErrorAction SilentlyContinue)) {
+                    Write-Log ("hookerr: " + $f.FullName.Substring($WorkDir.Length).TrimStart('\', '/') + ": " + $l)
+                }
+            }
+        }
+    } catch {
+        Write-Log ("hookerr: could not read hook logs: " + $_.Exception.Message)
+    }
+    Write-Log "----- end of build diagnosis -----"
+}
+# END_BUILD_DIAGNOSIS
+
+# START_CLEAR_STALE_HOOK_STATE
+# purpose: drop native-assets hook state that was built against another pub cache.
+# input: WorkDir, PubCache (current), PubGetRan ($true when the real pub get ran)
+# output: removes <WorkDir>\.dart_tool\hooks_runner and <WorkDir>\build\native_assets
+#   when PubGetRan, or when a text file under hooks_runner (first 200 files,
+#   < 1 MB each) names a pub cache root other than PubCache
+# sideEffects: deletes directories strictly inside WorkDir; one log line
+# rationale: 05.12 the pub cache moved C:\pubcache -> E:\bc-pubcache; hook state
+#   keeps absolute paths into the old cache and the hook run fails.
+function Clear-StaleHookState {
+    param([string]$WorkDir, [string]$PubCache, [bool]$PubGetRan = $false)
+    try {
+        $full = [IO.Path]::GetFullPath($WorkDir).TrimEnd('\', '/')
+        $sep = [string][IO.Path]::DirectorySeparatorChar
+        $targets = @((Join-Path (Join-Path $full ".dart_tool") "hooks_runner"), (Join-Path (Join-Path $full "build") "native_assets"))
+        $reason = $null
+        if ($PubGetRan) { $reason = "pub get ran this time" }
+        $runner = $targets[0]
+        if (-not $reason -and (Test-Path -LiteralPath $runner)) {
+            $cur = ($PubCache -replace '/', '\').TrimEnd('\').ToLowerInvariant()
+            $rx = '[a-z]:\\(?:[^"''\s\\<>|]+\\)*?(?:[^"''\s\\<>|]*(?:pubcache|pub-cache)|pub\\cache)'
+            $files = @(Get-ChildItem -LiteralPath $runner -Recurse -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Length -lt 1MB } | Select-Object -First 200)
+            foreach ($f in $files) {
+                try { $text = [IO.File]::ReadAllText($f.FullName) } catch { continue }
+                if ($text.IndexOf([char]0) -ge 0) { continue }
+                $norm = ($text -replace '\\\\', '\' -replace '/', '\').ToLowerInvariant()
+                foreach ($m in [regex]::Matches($norm, $rx)) {
+                    $root = $m.Value
+                    if ($root -ne $cur -and -not $root.StartsWith($cur + '\')) {
+                        $reason = "{0} names pub cache {1}, current is {2}" -f $f.Name, $root, $PubCache
+                        break
+                    }
+                }
+                if ($reason) { break }
+            }
+        }
+        if (-not $reason) { return }
+        $removed = @()
+        foreach ($t in $targets) {
+            if (-not $t.StartsWith($full + $sep, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if (Test-Path -LiteralPath $t) {
+                Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction Stop
+                $removed += $t
+            }
+        }
+        Write-Log ("Clear-StaleHookState: removed [{0}] because {1}" -f ($removed -join ', '), $reason)
+    } catch {
+        Write-Log ("Clear-StaleHookState: skipped after error: " + $_.Exception.Message)
+    }
+}
+# END_CLEAR_STALE_HOOK_STATE
+
 Start-Step "pub_get"
 Write-Log "Running flutter pub get --offline..."
 # --offline, not decoration: the guest has no NAT, so a plain `pub get` resolves
@@ -685,10 +810,11 @@ $previousPreference = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 #
 # Skipped when nothing it reads has changed: the digest of every pubspec.yaml
-# and of pubspec.lock (the app's and the path-dependency forks') is stored in
-# .dart_tool after a green run, and a matching digest with the resolved
-# package_config.json still in place means pub get would only rewrite what is
-# already there. Any difference, or a missing stamp, runs the real pub get.
+# and of pubspec.lock (the app's and the path-dependency forks') plus the pub
+# cache path is stored in .dart_tool after a green run, and a matching digest
+# with every package root of package_config.json still on disk means pub get
+# would only rewrite what is already there. Any difference, a missing stamp or
+# a missing package root runs the real pub get (Test-PubResolutionCurrent).
 $pubDigestInputs = @((Join-Path $workDir "pubspec.yaml"), (Join-Path $workDir "pubspec.lock"))
 $thirdParty = Join-Path $workDir "third_party"
 if (Test-Path $thirdParty) {
@@ -696,19 +822,19 @@ if (Test-Path $thirdParty) {
         Where-Object { $_.FullName -notmatch '\\(build|\.dart_tool|example)\\' } |
         Sort-Object FullName | ForEach-Object { $_.FullName })
 }
-$pubDigestText = ($pubDigestInputs | Where-Object { Test-Path $_ } | ForEach-Object {
-    "{0}={1}" -f $_, (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join "`n"
+$pubDigestText = (@("PUB_CACHE={0}" -f $pubCache) + @($pubDigestInputs | Where-Object { Test-Path $_ } | ForEach-Object {
+    "{0}={1}" -f $_, (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash })) -join "`n"
 $pubDigestBytes = [Text.Encoding]::UTF8.GetBytes($pubDigestText)
 $pubDigest = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($pubDigestBytes))) -replace '-', ''
 $pubStamp = Join-Path $workDir ".dart_tool\bc_pub_get.stamp"
 $pubConfig = Join-Path $workDir ".dart_tool\package_config.json"
-$pubStampText = ""
-if (Test-Path $pubStamp) { $pubStampText = (Get-Content -LiteralPath $pubStamp -Raw).Trim() }
-if ((Test-Path $pubConfig) -and $pubStampText -eq $pubDigest) {
-    Write-Log "pub get skipped: no pubspec or lock changed since the last green resolution."
+if (Test-PubResolutionCurrent -PackageConfig $pubConfig -Stamp $pubStamp -Digest $pubDigest) {
+    Write-Log "pub get skipped: no pubspec, lock or pub cache path changed since the last green resolution and every package root exists."
     $pubGetResult = @()
     $pubGetExitCode = 0
+    $pubGetRan = $false
 } else {
+    $pubGetRan = $true
     $pubGetResult = & $flutterPath pub get --offline 2>&1
     $pubGetExitCode = $LASTEXITCODE
     if ($pubGetExitCode -eq 0 -and (Test-Path (Split-Path $pubStamp))) {
@@ -724,6 +850,8 @@ if ($pubGetExitCode -ne 0) {
     Write-Log ("Log file: {0}" -f $logFile)
     exit $pubGetExitCode
 }
+
+Clear-StaleHookState -WorkDir $workDir -PubCache $pubCache -PubGetRan $pubGetRan
 
 # START_VENDOR_LIBWEBRTC_ZIP
 # purpose: put the Windows libwebrtc zip where the flutter_webrtc fork's CMake
@@ -1039,6 +1167,7 @@ if ($buildExitCode -ne 0) {
     }
     Write-Tail -Output $buildResult
     Write-Log ("Log file: {0}" -f $logFile)
+    Write-BuildDiagnosis -Output $buildResult -WorkDir $workDir
     exit $buildExitCode
 }
 

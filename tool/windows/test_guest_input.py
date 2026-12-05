@@ -324,11 +324,12 @@ def test_ru_comes_from_session1_explorer_owner():
         s = (start.replace("@SESSION1RU@", I.G.SESSION1_RU)
              .replace("@SCHHELPER@", I.G.SCHTASKS_HELPER))
         assert "-Name explorer -IncludeUserName" in s
-        assert "$_.SessionId -eq 1" in s
+        assert "$_.SessionId -gt 0" in s and "SessionId -eq 1" not in s
         assert "/RU $ru /IT" in s and "@RUNAS@" not in s
         assert "if (-not $ru)" in s and "exit 7" in s
         assert s.index("exit 7") < s.index("Invoke-Sch /Create")
-    assert I.G.NO_SESSION1_USER == "no interactive user in session 1"
+    assert I.G.NO_SESSION1_USER == (
+        "no interactive user (no explorer.exe in any user session)")
 
 
 def test_key_script_releases_modifiers_in_finally():

@@ -513,10 +513,41 @@ def final_line(rows, mode, apk_sha):
 #   attempted, pass or fail, regardless of needs). A step whose needs did not all pass is
 #   skipped with "needs <root failed step> failed". output: {name: True/False/None}
 #   (None = skipped). run(name, fn) -> bool, skip(name, why) and reset() are callbacks.
-def run_plan(plan, run, skip, reset=None):
+# purpose: A step's consecutive unreadable dumps (uiautomator "could not get idle state") used up
+#   the step's blind budget; raised by Device.nodes() instead of dumping the blind screen again.
+class BlindScreenBudget(Exception):
+    def __init__(self, spent_s, budget_s, failures=()):
+        self.spent_s, self.budget_s = spent_s, budget_s
+        super().__init__("no readable screen: dumps failed for %d s (budget %d s)%s" % (
+            int(spent_s), int(budget_s), ": " + str(failures[-1])[:80] if failures else ""))
+
+
+# Budget of one media step for consecutive failed dumps: the length of one UI wait of the media
+# steps (media_fixtures.UI_WAIT_S), never longer than an existing wait.
+MEDIA_BLIND_BUDGET_S = 25
+
+
+# purpose: Run the plan. An entry with `recover` (a callable taking the failed step's name and
+#   returning True when the screen is clean again) gets it called after each failure of that
+#   entry; when it returns False, every later entry with `recover` is skipped at once with
+#   "chat not recoverable after <step>" instead of waiting on its own.
+def _takes_name(fn):
+    import inspect
+    try:
+        return len(inspect.signature(fn).parameters) >= 1
+    except (TypeError, ValueError):
+        return False
+
+
+def run_plan(plan, run, skip, reset=None, recover=None):
     status, root = {}, {}
+    broken = None
     for e in plan:
         name, cleanup = e["name"], e.get("cleanup_for")
+        if e.get("recover") and broken:
+            status[name], root[name] = None, root.get(broken, broken)
+            skip(name, "chat not recoverable after %s" % broken)
+            continue
         if cleanup:
             if status.get(cleanup) is None:
                 status[name], root[name] = None, root.get(cleanup, cleanup)
@@ -532,9 +563,15 @@ def run_plan(plan, run, skip, reset=None):
         status[name] = ok
         if not ok:
             root[name] = name
+            if e.get("recover") and recover:
+                try:
+                    if not recover(name):
+                        broken = name
+                except Exception:
+                    broken = name
             if e.get("dirty") and reset:
                 try:
-                    reset()
+                    reset(name) if _takes_name(reset) else reset()
                 except Exception:
                     pass
     return status
@@ -566,6 +603,8 @@ N_CLEAR = ["Очистить", "Clear"]
 N_ACCEPT = ["Принять", "Accept"]
 # "All" filter chip (chatListFilterAll in intl_ru/intl_en); matched exactly, never as a substring.
 N_ALL_CHIP = ["Все", "All"]
+# App button that scrolls the chat list to its top (chatListScrollToTopTooltip in intl_ru/intl_en).
+N_SCROLL_TO_TOP = ["Прокрутить наверх", "Scroll to top"]
 N_FILTERED_HEADER = ["· Приглашения", "· Invites"]
 N_LIST_MENU = ["Фильтры", "Filters", "Ещё", "More options", "Больше", "More"]
 N_SEARCH = ["Поиск", "Search"]
@@ -692,6 +731,14 @@ def clear_invites_filter(dev, sleep=time.sleep):
         if off:
             return ""
         target = pick_target(ns)
+        if not target:
+            # a long list (160 invites) is scrolled far away: the app's own scroll-to-top button
+            up = find(ns, N_SCROLL_TO_TOP, cls="Button")
+            if up:
+                dev.tap_node(up)
+                sleep(1.2)
+                ns = dev.nodes()
+                target = pick_target(ns)
         swipes = 0
         while not target and swipes < 6:
             # a long list scrolled the filter row off the top: swipe back towards it

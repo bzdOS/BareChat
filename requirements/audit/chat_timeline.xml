@@ -191,7 +191,7 @@
       the actual upload's Content-Type — previously `info` was omitted entirely unless a caller
       happened to pass `durationMs`, which chat_view.dart's own caller never did) and `info.size`
       (from `_lastUploadedSize`, voice_usecase.dart:36/143, set from the real uploaded byte count),
-      plus the `org.matrix.msc3245.voice_message` marker (voice_usecase.dart:188) that spec-aware
+      plus the `org.matrix.msc3245.voice` marker (voice_usecase.dart:188) that spec-aware
       clients (e.g. Element) actually look for to render a dedicated voice-message bubble instead
       of a generic audio-file row. `durationMs` is now genuinely threaded through from a real
       recording, not always null: chat_view.dart:2685 captures `_recordElapsed * 1000` into
@@ -996,7 +996,7 @@
       `VoiceUseCase.stopAndUpload`/`retryUpload`/`retryUploadAt`'s two-step
       `uploadMediaForRoom`+(`ChatController._uploadAndSendVoice`'s own) `sendVoice`/`sendMessage`
       call with `MatrixBackend.sendMedia(..., isVoice: true, ...)` (already implemented and
-      capable of the `AttachmentInfo::Voice`/`org.matrix.msc3245.voice_message` shape — see this
+      capable of the `AttachmentInfo::Voice`/`org.matrix.msc3245.voice` shape — see this
       pass's own evidence), reading the recorded file's bytes directly instead of going through
       `uploadPathForTesting`. (2) once the send queue durably persists the bytes itself, decide
       deliberately whether `lastFailedPath`'s on-disk-file-preservation retry model is still

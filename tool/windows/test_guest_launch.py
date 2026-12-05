@@ -213,8 +213,8 @@ def _captured_start(monkeypatch, capsys, rc):
 def test_ru_comes_from_session1_explorer_owner(monkeypatch, capsys):
     s, _ = _captured_start(monkeypatch, capsys, 7)
     assert "-Name explorer -IncludeUserName" in s
-    assert "$_.SessionId -eq 1" in s
-    assert "/RU $ru /IT" in s and "$ru = Get-Session1User" in s
+    assert "$_.SessionId -gt 0" in s and "SessionId -eq 1" not in s
+    assert "/RU $ru /IT" in s and "$ru = Get-SessionUser" in s
     assert "fakebare" not in s and "@RUNAS@" not in s
 
 
@@ -223,7 +223,7 @@ def test_no_session1_user_fails_distinctly(monkeypatch, capsys):
     assert "if (-not $ru)" in s and "exit 7" in s
     # the guard comes before the task is registered
     assert s.index("exit 7") < s.index("Invoke-Sch /Create")
-    assert "no interactive user in session 1" in out
+    assert "no interactive user (no explorer.exe in any user session)" in out
 
 
 def test_retry_loop_never_disposes_bitmap_that_is_saved():
@@ -364,7 +364,7 @@ def test_lit_frame_with_locked_session_is_still_ok(monkeypatch, capsys):
 def test_launch_script_reports_lock_state_after_capture():
     s = L.LAUNCH
     assert "Rep ('locked=' + @(Get-Process LogonUI" in s
-    assert "SessionId -eq 1" in s
+    assert "SessionId -eq $mySess" in s and "SessionId -eq 1" not in s
     assert "Rep ('lockapp=' + @(Get-Process LockApp" in s
     assert s.index("frame_error=timeout") < s.index("Rep ('locked='")
 

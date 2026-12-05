@@ -1418,6 +1418,11 @@ class AppSend(unittest.TestCase):
         (ok, _, note), _, _ = self.run_sticker(self.sticker_dev(dup=True))
         self.assertTrue(ok, note)
 
+    def test_name_dialog_ok_matched_by_label(self):
+        # the real pack-name dialog exposes Ok as content-desc with an empty text
+        self.assertIsNotNone(mf._ok_button(dump("Назовите этот набор стикеров", "Отмена", "Ok")))
+        self.assertIsNone(mf._ok_button(dump("Назовите этот набор стикеров", "Отмена")))
+
     def test_sticker_control_not_found(self):
         dev = self.sticker_dev()
         dev.screens[0] = tree(("", "nothing", "", APP))
@@ -1459,6 +1464,102 @@ class AppSend(unittest.TestCase):
         ok, _, note = mf.step_send_sticker(r)
         self.assertIn("mime of the downloaded sticker is 'application/pdf'", note)
 
+    # --- video note: the camera app dies on this emulator (real logcat of run 262040815d28) ---
+    def crash_dev(self, crash=True, launch=True):
+        here = os.path.dirname(os.path.abspath(__file__))
+        rd = lambda n: open(os.path.join(here, "testdata", n), encoding="utf-8").read()
+        logs = {"crash": rd("camera-crash-real.log") if crash else "",
+                "main": rd("camera-launch-real.log") if launch else ""}
+        dev = self.note_dev(shutter=False)
+
+        def adb(*a):
+            dev.calls.append(a)
+            if a[:2] == ("shell", "date"):
+                return "12-05 17:38:44.000\n"
+            if a[:2] == ("logcat", "-d"):
+                return logs["crash"] if "crash" in a else logs["main"]
+            return ""
+        dev.adb = adb
+        return dev
+
+    def test_video_note_camera_crash_after_app_launch_is_a_named_skip(self):
+        r = self.runner(self.crash_dev(), self.GOOD_NOTE, "video/mp4")
+        ok, _, note = mf.step_send_video_note(r)
+        self.assertTrue(ok)
+        self.assertTrue(note.startswith(mf.lib.SKIP_MARK), note)
+        self.assertIn("org.lineageos.aperture crashed", note)
+        self.assertIn("The selected camera does not support the enabled use cases", note)
+        self.assertIn("NOT exercised", note)
+        self.assertFalse(r.peer_calls)
+
+    def test_video_note_no_camera_crash_stays_a_failure(self):
+        for kw in ({"crash": False}, {"launch": False}):
+            ok, _, note = mf.step_send_video_note(self.runner(self.crash_dev(**kw), self.GOOD_NOTE, "video/mp4"))
+            self.assertFalse(ok, kw)
+            self.assertIn("camera did not open", note)
+
+    # --- sticker through the gallery picker (ACTION_PICK resolved to Glimpse) ---
+    def gallery_dev(self, album_ok=True, closes=True):
+        gl = "org.lineageos.glimpse"
+        base = self.sticker_dev()
+        chat, menu, sheet, _, _, name, bg, tiles, _ = base.screens[:9]
+        albums = tree(("", "Download", "", gl), ("", "bc_scn_1" if album_ok else "other", "", gl))
+        grid = tree(("", "", "", gl))
+        grid[0]["cls"], grid[0]["bounds"] = "ImageView", (0, 100, 200, 300)
+        scr = [chat, menu, sheet, albums, grid, name, bg, tiles, chat]
+        on = {CHAT_IDS["chat-composer-emoji-stickers"]: 1, CHAT_IDS["chat-composer-sticker-entry"]: 2,
+              SM_IDS["import-photos"]: 3, "bc_scn_1": 4, "Ok": 6, "Skip": 7, SM_IDS["sticker-tile"]: 8}
+        if closes:
+            on[""] = 5  # tapping the thumbnail (no text, no id) leaves the picker for the name dialog
+        return ScreenDev(self.tmp.name, scr, on)
+
+    def test_sticker_gallery_picker_album_then_thumbnail(self):
+        (ok, _, note), dev, r = self.run_sticker(self.gallery_dev())
+        self.assertTrue(ok, note)
+        self.assertEqual([c for c in dev.calls if c[0] == "long"], [])
+        pushes = [c for c in dev.calls if c[0] == "push"]
+        self.assertTrue(any("/sdcard/Pictures/bc_scn_1/send-1-media-sticker.png" in c[2] for c in pushes), pushes)
+        self.assertEqual(r.peer_calls[0][:3], ("fetchapp", "enc", "sticker"))
+
+    def real_album_dev(self):
+        """The album screen as the emulator's Glimpse really shows it (05.12 run): 88 px thumbnail
+        with its own resource id, the album name as the toolbar title."""
+        dev = self.gallery_dev(closes=False)
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "testdata", "gallery-album-real.xml"), encoding="utf-8") as f:
+            dev.screens[4] = lib.parse_dump(f.read())
+        dev.on_tap["thumbnailImageView"] = 5
+        return dev
+
+    def test_sticker_real_glimpse_album_screen_picks_the_thumbnail(self):
+        (ok, _, note), dev, r = self.run_sticker(self.real_album_dev())
+        self.assertTrue(ok, note)
+        self.assertEqual(r.peer_calls[0][:3], ("fetchapp", "enc", "sticker"))
+
+    def test_real_album_screen_title_is_not_the_album_tile(self):
+        ns = self.real_album_dev().screens[4]
+        self.assertFalse(mf._album_tile_shown(ns, "bc_scn_1"))
+        self.assertEqual(mf._gallery_thumbnail(ns)["bounds"], (12, 237, 100, 325))
+        albums = self.gallery_dev().screens[3]
+        self.assertTrue(mf._album_tile_shown(albums, "bc_scn_1"))
+
+    def test_sticker_gallery_picker_failures_are_named(self):
+        (ok, _, note), _, r = self.run_sticker(self.gallery_dev(album_ok=False))
+        self.assertFalse(ok)
+        self.assertIn("gallery picker has no album bc_scn_1", note)
+        self.assertFalse(r.peer_calls)
+        (ok, _, note), _, r = self.run_sticker(self.gallery_dev(closes=False))
+        self.assertFalse(ok)
+        self.assertIn("gallery picker did not close after picking", note)
+
+    def test_sticker_no_picker_at_all_names_both(self):
+        dev = self.sticker_dev()
+        dev.screens[3] = tree(("", "nothing", "", APP))
+        (ok, _, note), _, _ = self.run_sticker(dev)
+        self.assertFalse(ok)
+        self.assertIn("photo picker did not open", note)
+        self.assertIn("org.lineageos.glimpse", note)
+
 
 class PollAppMedia(unittest.TestCase):
     """Peer side of fetchapp: which event is taken for the app's voice / video note / sticker."""
@@ -1485,6 +1586,14 @@ class PollAppMedia(unittest.TestCase):
         self.assertEqual(res, ans["$old"])
         self.assertNotIn("$mine", fetched)
         self.assertNotIn("local", fetched)
+
+    def test_voice_without_the_flag_is_named_in_the_verdict(self):
+        """Run 262040815d28: the app's m.audio carried org.matrix.msc3245.voice_message, the console
+        reads org.matrix.msc3245.voice, so fetch-media said voice=False and the step said only
+        not_found. The verdict now names what the newest app media event was."""
+        res, _ = self.run_poll("voice", self.EV, {"$new": {"ok": True, "msgtype": "m.audio", "voice": False}})
+        self.assertEqual(res["error"], "not_found")
+        self.assertIn("m.audio voice=False", res["last_error"])
 
     def test_each_kind_needs_its_flag(self):
         plain_video = {"ok": True, "msgtype": "m.video", "video_note": False}
@@ -1534,3 +1643,63 @@ class PickerConfirmTest(unittest.TestCase):
     def test_hidden_select_is_not_tapped(self):
         sel = self._n("Выбрать", "com.android.documentsui:id/action_menu_select", bounds=(0, 0, 0, 0))
         self.assertIsNone(mf._confirm_button([sel]))
+
+
+def _testdata(name):
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "testdata", name), encoding="utf-8") as f:
+        return lib.parse_dump(f.read())
+
+
+class GalleryConfirmRealTest(unittest.TestCase):
+    """Glimpse selection mode as really dumped on 05.12 (run-eab4ac552c40): the toolbar X and the
+    real confirm both carry desc "Готово"; only the `done` Button confirms."""
+
+    class StepDev:
+        """Dumps advance one per tap; the last one repeats. Taps are recorded as (rid tail, cls)."""
+
+        def __init__(self, screens):
+            self.screens, self.i, self.taps = screens, 0, []
+
+        def nodes(self):
+            return self.screens[self.i]
+
+        def wait_for(self, pred, secs=15, step=1.5):
+            return self.nodes()
+
+        def tap_node(self, node):
+            self.taps.append((node["rid"].rsplit("/", 1)[-1], node["cls"], node["text"]))
+            self.i = min(self.i + 1, len(self.screens) - 1)
+
+    def test_confirm_is_the_done_button_not_the_close_button(self):
+        ns = _testdata("gallery-selected-real.xml")
+        b = mf._confirm_button(ns)
+        self.assertIsNotNone(b)
+        self.assertEqual((b["rid"].rsplit("/", 1)[-1], b["cls"]), ("done", "Button"))
+
+    def test_close_button_alone_is_never_a_confirm(self):
+        ns = [n for n in _testdata("gallery-selected-real.xml") if not n["rid"].endswith("/done")]
+        self.assertTrue(any(n["rid"].endswith("action_mode_close_button") for n in ns))
+        self.assertIsNone(mf._confirm_button(ns))
+
+    def _screens(self, last):
+        albums = screen(("bc_scn_1", "", "org.lineageos.glimpse"))
+        return [albums, _testdata("gallery-album-real.xml"), _testdata("gallery-selected-real.xml"), last]
+
+    def test_pick_taps_album_thumbnail_then_done_and_returns_empty(self):
+        dev = self.StepDev(self._screens(screen(("Чат", "", "im.barechat"))))
+        self.assertEqual(mf.pick_in_gallery_picker(dev, "bc_scn_1", dev.nodes()), "")
+        self.assertEqual([t[0] for t in dev.taps], ["", "thumbnailImageView", "done"])
+        self.assertEqual(dev.taps[0][2], "bc_scn_1")
+        self.assertNotIn("action_mode_close_button", [t[0] for t in dev.taps])
+
+    def test_picker_that_stays_open_reports_did_not_close(self):
+        sel = _testdata("gallery-selected-real.xml")
+        dev = self.StepDev(self._screens(sel))
+        why = mf.pick_in_gallery_picker(dev, "bc_scn_1", dev.nodes())
+        self.assertIn("did not close", why)
+        self.assertNotIn("action_mode_close_button", [t[0] for t in dev.taps])
+
+
+if __name__ == "__main__":
+    unittest.main()

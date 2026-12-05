@@ -371,6 +371,19 @@ def guest_mkdirs(*dirs):
 # Retrying wrapper for schtasks inside guest scripts: a concurrent task
 # create/run can fail once although the next call succeeds; SUCCESS in the
 # output counts as success whatever the exit code says.
+# The user session is the SessionId of the explorer.exe process running in a
+# session above 0 (the lowest one if several); $null when there is none. The
+# console session id changes with every logoff/logon, so it is never a literal.
+USER_SESSION_FN = r"""
+function Get-UserSessionId {
+  $ids = @(Get-Process -Name explorer -ErrorAction SilentlyContinue |
+    Where-Object { $_.SessionId -gt 0 } | ForEach-Object { [int]$_.SessionId } |
+    Sort-Object)
+  if ($ids.Count -gt 0) { return $ids[0] }
+  return $null
+}
+"""
+
 SCHTASKS_HELPER = r"""
 function Invoke-Sch {
   $text = ''
@@ -382,21 +395,24 @@ function Invoke-Sch {
   $script:schOk = $false
   return $text
 }
-# The owner of session 1 is the account whose explorer.exe runs there, fully
-# qualified (DOMAIN\user). A bare name can resolve to a different, local
+""" + USER_SESSION_FN + r"""
+# The owner of the user session is the account whose explorer.exe runs there,
+# fully qualified (DOMAIN\user). A bare name can resolve to a different, local
 # account whose Interactive-only task never starts. Empty if nobody is there.
-function Get-Session1User {
+function Get-SessionUser {
+  $id = Get-UserSessionId
+  if ($null -eq $id) { return '' }
   $p = Get-Process -Name explorer -IncludeUserName -ErrorAction SilentlyContinue |
-    Where-Object { $_.SessionId -eq 1 } | Select-Object -First 1
+    Where-Object { $_.SessionId -eq $id } | Select-Object -First 1
   if ($p -and $p.UserName) { return [string]$p.UserName }
   return ''
 }
 """
 
-NO_SESSION1_USER = "no interactive user in session 1"
-# Fragment for START scripts: derive $ru, exit 7 when session 1 has no user.
+NO_SESSION1_USER = "no interactive user (no explorer.exe in any user session)"
+# Fragment for START scripts: derive $ru, exit 7 when the user session has no user.
 SESSION1_RU = r"""
-$ru = Get-Session1User
+$ru = Get-SessionUser
 if (-not $ru) { Write-Output 'NO_SESSION1_USER'; exit 7 }
 """
 
@@ -495,7 +511,7 @@ def _with_partial(exc, out_path):
 # START_GUEST_PS
 # purpose: Run a PowerShell script (text) in the guest and return its whole
 #   output, bypassing the agent's quote stripping and output truncation.
-# context: runs as the agent's account (session 0, not interactive); session-1
+# context: runs as the agent's account (session 0, not interactive); user-session
 #   work goes through a scheduled task, see guest_launch.py.
 # input:
 #   script: str - PowerShell source, any characters

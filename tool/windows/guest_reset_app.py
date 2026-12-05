@@ -6,26 +6,26 @@
 # START_GUEST_RESET_APP_MODULE
 # MODULE: guest_reset_app.py
 # purpose: Delete the persisted state of BareChat for the user logged on in
-#   the guest's session 1, so the next start shows the sign-in form.
+#   the guest's user session (explorer.exe's session), so the next start shows the sign-in form.
 # intent: The Windows app keeps its session in the profile of the user who
 #   runs it (Documents, Roaming AppData, Credential Manager). The guest agent
 #   runs as SYSTEM, whose profile is a different one, and Credential Manager
-#   is per user, so the deletion runs as a session-1 scheduled task, like
+#   is per user, so the deletion runs as a user-session scheduled task, like
 #   guest_input. Only the exact paths and the one credential the app writes
 #   are removed (evidence per path in the constants below); no wildcard
 #   delete, no whole AppData or Documents folder.
 # input:
-#   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in session 1
+#   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in the user session (explorer.exe's session)
 #   BC_GUEST_DOMAIN: env, required
 # output:
 #   one line `OK guest_reset_app: removed N item(s) ...` or
 #   `FAIL guest_reset_app: <reason>`; exit 0/1
 # sideEffects:
 #   - creates and deletes the scheduled task bc-guest-input and its scratch
-#   - deletes the app state named below in the session-1 user's profile
+#   - deletes the app state named below in the user-session user's profile
 # usedBy: [stand_scenario]
 # END_GUEST_RESET_APP_MODULE
-"""Reset the app's persisted state in the session-1 user's profile.
+"""Reset the app's persisted state in the user-session user's profile.
 
   guest_reset_app.py [--run-as DOMAIN\\user]
 
@@ -35,6 +35,7 @@ nothing is deleted. Last line: `OK guest_reset_app: ...` or
 """
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +45,7 @@ import guest_input as I  # noqa: E402
 NAME = "guest_reset_app"
 PROCESS = "barechat"
 
-# What the app writes, and where (paths relative to the session-1 profile).
+# What the app writes, and where (paths relative to the user-session profile).
 # Documents folder: path_provider getApplicationDocumentsDirectory is the
 # Documents known folder itself (path_provider_windows 2.3.0
 # getApplicationDocumentsPath -> WindowsKnownFolder.Documents); lib/main.dart
@@ -87,6 +88,7 @@ try {
     $docs = [Environment]::GetFolderPath('MyDocuments')
     $roam = [Environment]::GetFolderPath('ApplicationData')
     if (-not $docs -or -not $roam) { throw 'the profile folders are not known' }
+    Rep ('paths=userprofile=' + $env:USERPROFILE + ' docs=' + $docs + ' roam=' + $roam)
     $support = Join-Path (Join-Path $roam @COMPANY@) @PRODUCT@
     $targets = New-Object System.Collections.ArrayList
     foreach ($n in @DOCSITEMS@) { [void]$targets.Add((Join-Path $docs $n)) }
@@ -145,7 +147,7 @@ Rep 'END'
 """
 
 
-# CONTRACT: -> the session-1 script with the named items filled in
+# CONTRACT: -> the user-session script with the named items filled in
 def build_script():
     def arr(items):
         return "@(" + ", ".join(G.ps_quote(i) for i in items) + ")"
@@ -179,15 +181,22 @@ def judge(report):
     if failed:
         return False, "; ".join(failed)
     removed = [ln[8:] for ln in lines if ln.startswith("removed=")]
+    where = ""
+    for ln in lines:
+        m = re.match(r"paths=userprofile=(.*?) docs=(.*?) roam=(.*)$", ln)
+        if m:
+            where = (f" (docs={m.group(2)} roam={m.group(3)} "
+                     f"profile={m.group(1)})")
     if not removed:
-        return True, "nothing to remove, the state was already clean"
-    return True, f"removed {len(removed)} item(s): " + "; ".join(removed)
+        return True, ("nothing to remove, the state was already clean"
+                      + where)
+    return True, f"removed {len(removed)} item(s): " + "; ".join(removed) + where
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run-as", default=os.environ.get("BC_GUEST_RUN_AS", ""),
-                    help="DOMAIN\\user logged on in session 1 "
+                    help="DOMAIN\\user logged on in the user session (explorer.exe's session) "
                          "(or BC_GUEST_RUN_AS)")
     ap.parse_args()
 

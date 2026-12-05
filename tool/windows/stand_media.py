@@ -73,6 +73,21 @@ APP_MSGTYPE = {"voice": "m.audio", "sticker": "m.sticker"}
 APP_MIME_OK = {"voice": ("audio/", "application/ogg", "video/mp4",
                          "video/3gpp"),   # m4a is ISO media: `file` may say video/mp4
                "sticker": ("image/",)}
+OFFLINE_STEP_NAMES = ("media_offline_send", "media_cancel_upload")
+OFFLINE_PENDING_WAIT = 20   # seconds for the pending marks to show while cut
+OFFLINE_PROBE_S = 10        # peer must NOT see the sends during the cut
+CANCEL_BUBBLE_WAIT = 30     # seconds for the cancel control on the pending bubble
+CANCEL_GONE_WAIT = 10       # seconds for the cancelled bubble to go
+CANCEL_PEER_WAIT = 20       # bounded wait on B's timeline for a file that must not come
+CANCEL_SIZE = 512 * 1024    # the cut holds the upload; size only costs guest transfer time
+# large file (100 MiB + 1), planned only with SCENARIO_MEDIA_LARGE=1: it moves
+# 200 MiB through the stand. Same constants and content as the Android scenario
+# (tool/android_scenario/media_fixtures.py: LARGE_SIZE, LARGE_CHUNK, LARGE_WAIT_S).
+LARGE_ENV = "SCENARIO_MEDIA_LARGE"
+LARGE_STEP_NAMES = ("media_recv_file_large", "media_send_file_large")
+LARGE_SIZE = 100 * 1024 * 1024 + 1
+LARGE_CHUNK = 1024 * 1024
+LARGE_WAIT_S = 300
 ARB_FILES = ("intl_en.arb", "intl_ru.arb")
 # kinds whose bubble carries the file name as text; the others show a preview
 # and the bubble itself is the evidence
@@ -100,6 +115,29 @@ def console_binary():
                 raise S.StepFail("%s=%s is not an executable file" % (name, path))
             return path
     raise S.StepFail("STAND_MEDIA is on but none of %s is set" % ", ".join(CONSOLE_VARS))
+
+
+def large_enabled(environ):
+    return enabled(environ) and environ.get(LARGE_ENV, "") == "1"
+
+
+def large_step_names(environ):
+    return LARGE_STEP_NAMES if large_enabled(environ) else ()
+
+
+def write_large(path, size=LARGE_SIZE, chunk=LARGE_CHUNK):
+    """Deterministic content of exactly `size` bytes, chunk by chunk. Copy of
+    write_large in tool/android_scenario/media_fixtures.py: chunk i is
+    SHAKE-256(b"barechat-large-<i>"). Returns the sha256, computed while writing."""
+    h, left, i = hashlib.sha256(), size, 0
+    with open(path, "wb") as f:
+        while left > 0:
+            b = hashlib.shake_256(b"barechat-large-%d" % i).digest(min(chunk, left))
+            f.write(b)
+            h.update(b)
+            left -= len(b)
+            i += 1
+    return h.hexdigest()
 
 
 def step_names(environ):
@@ -237,14 +275,14 @@ def console_has_send_file(binary, env):
     return "send-file" in (res.stdout + res.stderr)
 
 
-def send_file(sc, binary, env, room_id, item, extra=()):
+def send_file(sc, binary, env, room_id, item, extra=(), timeout=240):
     """One send-file call as B -> the parsed JSON line. The password goes in
     through stdin, never argv, and is cut out of anything kept."""
     pw = sc.secret(sc.ub)
     cmd = [binary, "send-file", sc.user(sc.ub), "-", room_id, item["path"],
            *item["args"], *extra]
     res = subprocess.run(cmd, input=pw + "\n", capture_output=True, text=True,
-                         env=env, timeout=240)
+                         env=env, timeout=timeout)
     last = (res.stdout or "").strip().splitlines()
     try:
         ans = json.loads(last[-1]) if last else {}
@@ -809,3 +847,388 @@ def send_files(sc, kind, nodes, poll, sleep, put, guest_dir, fx, binary, env,
             if got != EXIF_MAKE:
                 raise S.StepFail(f"EXIF Make of the received photo is "
                                  f"{got!r}, the fixture's is {EXIF_MAKE!r}")
+
+
+# --- offline send and cancelled upload -------------------------------------
+def offline_fixture(base, run, kind):
+    """A file only this step sends: kind "offline" (a few KB, a PDF) or
+    "cancel" (CANCEL_SIZE bytes of a stable pseudo-random stream)."""
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    if kind == "offline":
+        name = f"offline{run}.pdf"
+        data = minimal_pdf() + b"%% offline " + run.encode() + b"\n"
+    else:
+        name = f"cancel{run}.bin"
+        data = b"".join(hashlib.shake_256(b"cancel-%d" % i).digest(65536)
+                        for i in range(CANCEL_SIZE // 65536))
+    path = os.path.join(base, name)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return {"path": path, "name": name, "args": ["--kind", "file"]}
+
+
+def _pending_labels():
+    return [x.rstrip("\u2026.").strip()
+            for x in arb_strings(["chatViewWaitingToSend"])]
+
+
+def _failed_labels():
+    return [x.rstrip("\u2026.").strip()
+            for x in arb_strings(["chatViewNotSentTapToRetry"])]
+
+
+def _count_named(nodes, labels):
+    low = [x.lower() for x in labels]
+    return sum(1 for n in nodes if _visible(n)
+               and any(x in n["name"].lower() for x in low))
+
+
+def _cut_around(sc, body):
+    """net_cut, body(), net_restore ALWAYS. A body failure wins over a
+    restore failure (that one is only said)."""
+    import stand_scenario as S
+    sc.net_cut()
+    try:
+        body()
+    except BaseException:
+        try:
+            sc.net_restore()
+        except Exception as exc:  # noqa: BLE001
+            _say(sc, f"net_restore after a failed step also failed: {exc}")
+        raise
+    sc.net_restore()
+
+
+def _pick_and_send(sc, nodes, poll, sleep, gpath):
+    open_file_dialog(sc, nodes, sc.frame_a, poll, sleep)
+    sc.type_a(gpath)
+    sc.gi("key", "Enter")
+    sleep(2)
+    send_pending(sc, nodes, sc.frame_a, poll)
+
+
+def _peer_has(sc, binary, env, room_id, sender, before, item=None, text=None):
+    """The event of A not in `before` with the file's name / the text, or None."""
+    for e in app_events(sc, binary, env, room_id):
+        if e.get("sender") != sender or e.get("event_id") in before:
+            continue
+        if item is not None and item["name"] in (e.get("name"), e.get("body")):
+            return e
+        if text is not None and e.get("body") == text:
+            return e
+    return None
+
+
+def _offline_setup(sc, kind):
+    import stand_scenario as S
+    binary = console_binary()
+    base = os.path.join(sc.out, "media")
+    cdir = os.path.join(base, "console")
+    os.makedirs(cdir, mode=0o700, exist_ok=True)
+    env = console_env(sc, cdir)
+    if not console_has_send_file(binary, env):
+        raise S.StepFail(OLD_BINARY)
+    fx = offline_fixture(os.path.join(base, "fixtures"), sc.run, kind)
+    return binary, env, base, fx
+
+
+def offline_step(sc, nodes=None, poll=None, put=None, sleep=None,
+                 guest_dir=None):
+    """media_offline_send: with A's network cut, A sends a text and a small
+    file; both show as waiting (not failed), the peer sees neither during the
+    cut; after net_restore both reach B by themselves, the file's sha256 equals
+    the fixture's."""
+    import stand_scenario as S
+    poll = poll or S.poll
+    sleep = sleep or time.sleep
+    binary, env, base, fx = _offline_setup(sc, "offline")
+    room_id = sc._b_room_id()
+    if nodes is None:
+        import uia_reader
+        nodes = lambda: uia_reader.read_tree(sc.ps1, getattr(sc, "say", None))
+    sender = f"@{sc.user(sc.ua)}:{sc.server_domain()}"
+    before = {e.get("event_id") for e in app_events(sc, binary, env, room_id)}
+    text = f"offline text {sc.run}"
+    gpath = put_fixture(fx, put, guest_dir)
+
+    def offline():
+        _pick_and_send(sc, nodes, poll, sleep, gpath)
+        sc.type_composer(text)
+        sc.gi("key", "Enter")
+        pend = _pending_labels()
+
+        def shown():
+            ns = nodes()
+            return (name_shown(ns, fx["name"]) and name_shown(ns, text)
+                    and _count_named(ns, pend) >= 2)
+        if not poll(shown, OFFLINE_PENDING_WAIT):
+            ns = nodes()
+            raise S.StepFail(
+                "while offline the text and the file did not both show as "
+                f"waiting to send (screen had: {_screen_summary(ns)})")
+        if _count_named(nodes(), _failed_labels()):
+            raise S.StepFail("a message shows as failed (Not sent) while "
+                             "offline: it must stay queued")
+        if poll(lambda: _peer_has(sc, binary, env, room_id, sender, before,
+                                  fx, text) is not None, OFFLINE_PROBE_S):
+            raise S.StepFail("a message reached the room while A's network "
+                             "was cut")
+    _cut_around(sc, offline)
+    found = {}
+
+    def arrived():
+        for key, kw in (("file", {"item": fx}), ("text", {"text": text})):
+            if key not in found:
+                e = _peer_has(sc, binary, env, room_id, sender, before, **kw)
+                if e:
+                    found[key] = e
+        return len(found) == 2
+    if not poll(arrived, EVENT_WAIT):
+        missing = [k for k in ("text", "file") if k not in found]
+        raise S.StepFail("queued send did not go out by itself after the "
+                         f"network came back within {EVENT_WAIT} s: "
+                         f"{' and '.join(missing)} never reached the room")
+    outdir = os.path.join(base, "received-offline")
+    os.makedirs(outdir, mode=0o700, exist_ok=True)
+    rc, ans = console_json(sc, binary, env, ["fetch-media", room_id,
+                                             found["file"]["event_id"], outdir])
+    if rc != 0 or not ans.get("ok"):
+        raise S.StepFail(f"peer fetch-media of the queued file failed: rc={rc}")
+    want = sha256_of(fx["path"])
+    if ans.get("sha256") != want:
+        raise S.StepFail(f"{fx['name']}: received sha256 {ans.get('sha256')} "
+                         f"differs from the fixture's {want}")
+
+
+def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
+                guest_dir=None):
+    """media_cancel_upload: A sends a CANCEL_SIZE file with the network cut
+    (the upload cannot finish: the bubble stays pending), cancels it with the
+    bubble's own control, the bubble goes, and after net_restore B gets no
+    event for that file within CANCEL_PEER_WAIT s."""
+    import stand_scenario as S
+    poll = poll or S.poll
+    sleep = sleep or time.sleep
+    binary, env, base, fx = _offline_setup(sc, "cancel")
+    room_id = sc._b_room_id()
+    if nodes is None:
+        import uia_reader
+        nodes = lambda: uia_reader.read_tree(sc.ps1, getattr(sc, "say", None))
+    sender = f"@{sc.user(sc.ua)}:{sc.server_domain()}"
+    before = {e.get("event_id") for e in app_events(sc, binary, env, room_id)}
+    gpath = put_fixture(fx, put, guest_dir)
+
+    def cancelling():
+        _pick_and_send(sc, nodes, poll, sleep, gpath)
+        cid = _ids_chat("cancel-upload", "chat.cancel-upload")
+        hit = {}
+
+        def ctl():
+            hit["pt"] = node_centre(nodes(), cid)
+            return hit["pt"] is not None
+        if not poll(ctl, CANCEL_BUBBLE_WAIT):
+            raise S.StepFail(f"cancel control ({cid}) not found on the "
+                             f"pending bubble of {fx['name']} (screen had: "
+                             f"{_screen_summary(nodes())})")
+        sc.click(hit["pt"])
+        if not poll(lambda: not name_shown(nodes(), fx["name"]),
+                    CANCEL_GONE_WAIT):
+            raise S.StepFail(f"the bubble of {fx['name']} is still shown "
+                             f"{CANCEL_GONE_WAIT} s after Cancel upload")
+    _cut_around(sc, cancelling)
+    if poll(lambda: _peer_has(sc, binary, env, room_id, sender, before,
+                              fx) is not None, CANCEL_PEER_WAIT):
+        raise S.StepFail(f"cancelled upload reached the room: the peer "
+                         f"sees {fx['name']}")
+
+
+# --- large file (SCENARIO_MEDIA_LARGE=1) -----------------------------------
+def large_fixture(base, run):
+    """The 100 MiB + 1 file on the host (peer side); item like make_fixtures'."""
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    name = f"large{run}.bin"
+    path = os.path.join(base, name)
+    sha = write_large(path, LARGE_SIZE, LARGE_CHUNK)
+    return {"path": path, "name": name, "sha256": sha,
+            "args": ["--kind", "file", "--mime", "application/octet-stream"]}
+
+
+def large_recv_step(sc, nodes=None, poll=None):
+    """media_recv_file_large: B sends the large file; the app's chat must show
+    a node named like it within LARGE_WAIT_S (UIA only; the same check as
+    recv_step "file", a longer wait only)."""
+    import stand_scenario as S
+    nodes = nodes or (lambda: sc.uia_nodes("media_recv_file_large"))
+    poll = poll or S.poll
+    binary = console_binary()
+    base = os.path.join(sc.out, "media")
+    cdir = os.path.join(base, "console")
+    os.makedirs(cdir, mode=0o700, exist_ok=True)
+    env = console_env(sc, cdir)
+    if not console_has_send_file(binary, env):
+        raise S.StepFail(OLD_BINARY)
+    item = large_fixture(os.path.join(base, "fixtures"), sc.run)
+    ans = send_file(sc, binary, env, sc._b_room_id(), item,
+                    timeout=LARGE_WAIT_S)
+    if ans.get("sha256") != item["sha256"]:
+        raise S.StepFail(f"{item['name']}: sha256 the peer reports differs "
+                         "from the fixture's")
+    if not poll(lambda: name_shown(nodes(), item["name"]), LARGE_WAIT_S):
+        raise S.StepFail(f"{item['name']} ({LARGE_SIZE} bytes) did not appear "
+                         f"in the app's chat within {LARGE_WAIT_S} s (UIA: no "
+                         "node named like it)")
+
+
+# SHAKE-256 (Keccak-f[1600]) in C# for the guest: it has no python, and the
+# file must be made there (100 MiB is not pushed through the agent).
+GUEST_GEN_CS = r"""
+using System; using System.IO; using System.Text; using System.Security.Cryptography;
+public static class BcLarge {
+  static readonly ulong[] RC = {0x0000000000000001UL,0x0000000000008082UL,0x800000000000808aUL,0x8000000080008000UL,0x000000000000808bUL,0x0000000080000001UL,0x8000000080008081UL,0x8000000000008009UL,0x000000000000008aUL,0x0000000000000088UL,0x0000000080008009UL,0x000000008000000aUL,0x000000008000808bUL,0x800000000000008bUL,0x8000000000008089UL,0x8000000000008003UL,0x8000000000008002UL,0x8000000000000080UL,0x000000000000800aUL,0x800000008000000aUL,0x8000000080008081UL,0x8000000000008080UL,0x0000000080000001UL,0x8000000080008008UL};
+  static readonly int[] ROT = {1,3,6,10,15,21,28,36,45,55,2,14,27,41,56,8,25,43,62,18,39,61,20,44};
+  static readonly int[] PI = {10,7,11,17,18,3,5,16,8,21,24,4,15,23,19,13,12,2,20,14,22,9,6,1};
+  static ulong Rol(ulong x, int n) { return (x << n) | (x >> (64 - n)); }
+  static void F(ulong[] st) {
+    ulong[] bc = new ulong[5];
+    for (int r = 0; r < 24; r++) {
+      for (int i = 0; i < 5; i++) bc[i] = st[i] ^ st[i+5] ^ st[i+10] ^ st[i+15] ^ st[i+20];
+      for (int i = 0; i < 5; i++) { ulong t = bc[(i+4)%5] ^ Rol(bc[(i+1)%5], 1); for (int j = 0; j < 25; j += 5) st[j+i] ^= t; }
+      ulong u = st[1];
+      for (int i = 0; i < 24; i++) { int j = PI[i]; ulong b0 = st[j]; st[j] = Rol(u, ROT[i]); u = b0; }
+      for (int j = 0; j < 25; j += 5) { for (int i = 0; i < 5; i++) bc[i] = st[j+i]; for (int i = 0; i < 5; i++) st[j+i] ^= (~bc[(i+1)%5]) & bc[(i+2)%5]; }
+      st[0] ^= RC[r];
+    }
+  }
+  static byte[] Shake(byte[] msg, int n) {
+    byte[] blk = new byte[136]; Array.Copy(msg, blk, msg.Length); blk[msg.Length] ^= 0x1f; blk[135] ^= 0x80;
+    ulong[] st = new ulong[25];
+    for (int i = 0; i < 17; i++) st[i] = BitConverter.ToUInt64(blk, i * 8);
+    byte[] outb = new byte[n]; int o = 0;
+    while (true) {
+      F(st);
+      for (int i = 0; i < 136 && o < n; i++) outb[o++] = (byte)(st[i / 8] >> (8 * (i % 8)));
+      if (o >= n) return outb;
+    }
+  }
+  public static string Run(string path, long size, int chunk) {
+    using (SHA256 h = SHA256.Create())
+    using (FileStream f = new FileStream(path, FileMode.Create, FileAccess.Write)) {
+      long left = size; long i = 0;
+      while (left > 0) {
+        int n = (int)Math.Min((long)chunk, left);
+        byte[] b = Shake(Encoding.ASCII.GetBytes("barechat-large-" + i), n);
+        f.Write(b, 0, n); h.TransformBlock(b, 0, n, null, 0);
+        left -= n; i++;
+      }
+      h.TransformFinalBlock(new byte[0], 0, 0);
+      return BitConverter.ToString(h.Hash).Replace("-", "").ToLower();
+    }
+  }
+}
+"""
+
+
+def guest_gen_script(gpath, size=LARGE_SIZE, chunk=LARGE_CHUNK):
+    """PowerShell for the guest: compile the generator into E: (TEMP), write
+    the file at gpath (an E:\\ path), print `SHA256=<hex>`."""
+    import guest_agent
+    return (guest_agent.SESSION1_TEMP_PS + "\n$ErrorActionPreference = 'Stop'\n"
+            "Add-Type -TypeDefinition @'\n" + GUEST_GEN_CS.strip() + "\n'@\n"
+            "$sha = [BcLarge]::Run(" + guest_agent.ps_quote(gpath) +
+            f", {size}, {chunk})\n"
+            "Write-Output \"SHA256=$sha\"\n")
+
+
+def _guest_generate(gdir, name, size=LARGE_SIZE, chunk=LARGE_CHUNK):
+    """Make the deterministic file in the guest folder gdir -> (path, sha256
+    the guest computed). Raises StepFail when the script fails."""
+    import stand_scenario as S
+    import guest_agent
+    guest_agent.guest_mkdirs(guest_agent.SESSION1_TEMP, gdir)
+    gpath = gdir + "\\" + name
+    rc, text = guest_agent.guest_ps(guest_gen_script(gpath, size, chunk),
+                                    timeout=600)
+    m = re.search(r"SHA256=([0-9a-f]{64})", text or "")
+    if rc != 0 or not m:
+        raise S.StepFail("generating the large file on the guest failed: "
+                         f"rc={rc} {' '.join((text or '').split())[-200:]}")
+    return gpath, m.group(1)
+
+
+def large_send_step(sc, nodes=None, poll=None, sleep=None, generate=None,
+                    guest_dir=None):
+    """media_send_file_large: the file is generated ON the guest (E:), the app
+    sends it through the file dialog, the peer fetches the event and its
+    sha256 must equal the deterministic one (also the guest's own sha)."""
+    import stand_scenario as S
+    import guest_agent
+    poll = poll or S.poll
+    sleep = sleep or time.sleep
+    binary = console_binary()
+    base = os.path.join(sc.out, "media")
+    cdir = os.path.join(base, "console")
+    os.makedirs(cdir, mode=0o700, exist_ok=True)
+    env = console_env(sc, cdir)
+    if not console_has_send_file(binary, env):
+        raise S.StepFail(OLD_BINARY)
+    room_id = sc._b_room_id()
+    if nodes is None:
+        import uia_reader
+        nodes = lambda: uia_reader.read_tree(sc.ps1, getattr(sc, "say", None))
+    name = f"large{sc.run}.bin"
+    want = expected_large_sha()
+    gdir = guest_dir or guest_agent.guest_tmp().rstrip("\\") + "\\media-send"
+    gpath, gsha = (generate or _guest_generate)(gdir, name)
+    if not gpath.upper().startswith("E:\\"):
+        raise S.StepFail(f"large file would be on {gpath}, not on E:")
+    if gsha != want:
+        raise S.StepFail(f"the guest's large file has sha256 {gsha}, "
+                         f"expected {want}: generator differs")
+    sender = f"@{sc.user(sc.ua)}:{sc.server_domain()}"
+    before = {e.get("event_id") for e in app_events(sc, binary, env, room_id)}
+    open_file_dialog(sc, nodes, sc.frame_a, poll, sleep)
+    sc.type_a(gpath)
+    sc.gi("key", "Enter")
+    sleep(2)
+    send_pending(sc, nodes, sc.frame_a, poll)
+    found = {}
+
+    def arrived():
+        for e in app_events(sc, binary, env, room_id):
+            if e.get("sender") == sender and e.get("event_id") not in before \
+                    and name in (e.get("name"), e.get("body")):
+                found["id"] = e["event_id"]
+                return True
+        return False
+    if not poll(arrived, LARGE_WAIT_S):
+        raise S.StepFail(f"no event from the app named {name} in the room "
+                         f"within {LARGE_WAIT_S} s")
+    outdir = os.path.join(base, "received-file_large")
+    os.makedirs(outdir, mode=0o700, exist_ok=True)
+    rc, ans = console_json(sc, binary, env,
+                           ["fetch-media", room_id, found["id"], outdir],
+                           timeout=LARGE_WAIT_S)
+    if rc != 0 or not ans.get("ok"):
+        raise S.StepFail("peer fetch-media of the app's large event failed: "
+                         f"rc={rc}")
+    if ans.get("sha256") != want:
+        raise S.StepFail(f"{name}: received sha256 {ans.get('sha256')} "
+                         f"differs from the sent file's {want}")
+
+
+_EXPECTED = {}
+
+
+def expected_large_sha():
+    """sha256 of the deterministic file, computed on the host (not written)."""
+    key = (LARGE_SIZE, LARGE_CHUNK)
+    if key not in _EXPECTED:
+        h, left, i = hashlib.sha256(), LARGE_SIZE, 0
+        while left > 0:
+            b = hashlib.shake_256(b"barechat-large-%d" % i).digest(
+                min(LARGE_CHUNK, left))
+            h.update(b)
+            left -= len(b)
+            i += 1
+        _EXPECTED[key] = h.hexdigest()
+    return _EXPECTED[key]

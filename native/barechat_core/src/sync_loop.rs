@@ -351,8 +351,10 @@ pub(crate) async fn failed_round_wait(
 
 // START_SYNC_ECHO_CLASSIFY
 /// purpose: Recognises an "echo round": a successful /sync response whose only
-///   non-empty section is `rooms.invite` (no join, leave, knock, presence,
-///   global account data, to-device or notifications). Some servers repeat the
+///   non-empty sections are `rooms.invite` and joined rooms whose update is
+///   nothing but `m.receipt` ephemeral events (no timeline, state, room
+///   account data or typing; no leave, knock, presence, global account data,
+///   to-device or notifications). Some servers repeat the
 ///   same pending invite in every incremental response, which makes the
 ///   long-poll return at once and the loop spin. The fingerprint covers the
 ///   invited room ids and each stripped-state event's (type, state_key, sender,
@@ -360,14 +362,13 @@ pub(crate) async fn failed_round_wait(
 ///   Device-list and one-time-key-count changes are consumed inside the SDK
 ///   and are not visible in the response; they never need a UI rebuild.
 /// input: resp: &SyncResponse - the round's response.
-/// output: Option<u64> - Some(fingerprint) for an invite-only response, None
-///   for anything else (including an empty long-poll timeout).
+/// output: Option<u64> - Some(fingerprint) for an invite and receipt only
+///   response, None for anything else (including an empty long-poll timeout).
 /// sideEffects: none
 // END_SYNC_ECHO_CLASSIFY
 pub(crate) fn invite_echo_fingerprint(resp: &matrix_sdk::sync::SyncResponse) -> Option<u64> {
     use std::hash::{Hash, Hasher};
-    if resp.rooms.invited.is_empty()
-        || !resp.rooms.joined.is_empty()
+    if (resp.rooms.invited.is_empty() && resp.rooms.joined.is_empty())
         || !resp.rooms.left.is_empty()
         || !resp.rooms.knocked.is_empty()
         || !resp.presence.is_empty()
@@ -394,6 +395,45 @@ pub(crate) fn invite_echo_fingerprint(resp: &matrix_sdk::sync::SyncResponse) -> 
             .collect();
         events.sort();
         events.hash(&mut h);
+    }
+    // A joined room counts only when its whole update is read receipts (no
+    // timeline, state, account data, typing or member change). What is
+    // hashed is who read up to which event, never the receipt's timestamp.
+    for (room_id, update) in &resp.rooms.joined {
+        let state_empty = match &update.state {
+            matrix_sdk::sync::State::Before(e) | matrix_sdk::sync::State::After(e) => e.is_empty(),
+        };
+        if update.ephemeral.is_empty()
+            || !update.timeline.events.is_empty()
+            || update.timeline.limited
+            || !state_empty
+            || !update.account_data.is_empty()
+            || !update.ambiguity_changes.is_empty()
+            || update.avatar_changes.is_some()
+        {
+            return None;
+        }
+        let mut receipts: Vec<String> = Vec::new();
+        for raw in &update.ephemeral {
+            let v = raw.deserialize_as::<serde_json::Value>().ok()?;
+            if v.get("type").and_then(|t| t.as_str()) != Some("m.receipt") {
+                return None;
+            }
+            for (eid, kinds) in v.get("content").and_then(|c| c.as_object()).into_iter().flatten() {
+                for (kind, users) in kinds.as_object().into_iter().flatten() {
+                    for (user, data) in users.as_object().into_iter().flatten() {
+                        let thread = data.get("thread_id").map(|t| t.to_string()).unwrap_or_default();
+                        receipts.push(format!("{eid}|{kind}|{user}|{thread}"));
+                    }
+                }
+            }
+        }
+        receipts.sort();
+        "joined".hash(&mut h);
+        room_id.as_str().hash(&mut h);
+        update.unread_notifications.notification_count.hash(&mut h);
+        update.unread_notifications.highlight_count.hash(&mut h);
+        receipts.hash(&mut h);
     }
     Some(h.finish())
 }
@@ -905,6 +945,16 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     round_shape = sync_response_shape(&resp);
                     echo = echo_step(echo, round_echo_fingerprint(&resp, round_started.elapsed()));
                     echo_round = echo.count >= 1;
+                    // An event the SDK redecrypted since the last rebuild waits in
+                    // `redecrypted` for its room to be rebuilt; an echo round
+                    // rebuilds nothing, so a room with such an event in this
+                    // response is rebuilt (one round, then the buffer is empty).
+                    if echo_round {
+                        let pending = redecrypted.lock().map(|b| b.iter().any(|(r, _)| {
+                            resp.rooms.joined.keys().any(|k| k.as_str() == r)
+                        })).unwrap_or(false);
+                        if pending { echo_round = false; }
+                    }
                     echo_wait = echo_pace_delay(echo.count);
                     delay = Duration::from_secs(5);
                     sync_status_update(&state, |s| s.round_ok(unix_ms_now()));
@@ -939,7 +989,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                     // safe.
                     client.send_queue().set_enabled(true).await;
                     let mut rooms: Vec<serde_json::Value> = Vec::new();
-                    for (room_id, update) in &resp.rooms.joined {
+                    // An echoed receipt-only update is not rebuilt either.
+                    for (room_id, update) in resp.rooms.joined.iter().filter(|_| !echo_round) {
                         if let Some(room) = client.get_room(room_id) {
                             // REQ-PUSH-008: matrix-sdk 0.18's `Room::latest_event()` (read
                             // inside `room_to_json_async` below, and the sole source of

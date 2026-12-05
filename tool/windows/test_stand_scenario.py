@@ -13,6 +13,7 @@
 # END_TEST_STAND_SCENARIO_MODULE
 import hashlib
 import os
+from pathlib import Path
 import shutil
 import time
 import sys
@@ -20,6 +21,7 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stand_media  # noqa: E402
 import stand_scenario as S  # noqa: E402
 import uia_reader as U  # noqa: E402
 from uia_fake import FakeUia  # noqa: E402
@@ -128,14 +130,15 @@ def test_steps_run_in_the_documented_order_and_all_count():
     assert S.summary_line(ok, done, failed, "") == f"SCENARIO: OK steps={done}"
 
 
-def test_first_failure_stops_the_run_and_names_the_step():
+def test_first_failure_names_the_step_and_dependents_do_not_run():
     seen = []
 
     def boom():
         raise S.StepFail("B did not show\nA's message")
     steps = [("one", lambda: seen.append(1)), ("two", boom),
              ("three", lambda: seen.append(3))]
-    ok, done, failed, reason = S.run_steps(steps)
+    plan = {"two": {"needs": ("one",)}, "three": {"needs": ("two",)}}
+    ok, done, failed, reason = S.run_steps(steps, plan)
     assert (ok, done, failed, seen) == (False, 1, "two", [1])
     line = S.summary_line(ok, done, failed, reason)
     assert line == "SCENARIO: FAIL step=two B did not show A's message"
@@ -381,12 +384,14 @@ def test_failed_step_row_has_its_frame_and_the_run_stops(tmp_path,
 
     def boom():
         raise S.StepFail("nope")
+    monkeypatch.setitem(S.PLAN, "three", {"needs": ("two",)})
     line, rc = _run(sc, [("one", lambda: None), ("two", boom),
                          ("three", lambda: None)])
-    assert rc == 1 and _bare(line) == "SCENARIO: FAIL step=two nope"
+    assert rc == 1 and _bare(line) == "SCENARIO: FAIL step=two nope skipped=1"
     rows = [r.split("\t") for r in
             open(os.path.join(sc.out, "steps.tsv")).read().splitlines()[1:]]
     assert [(r[0], r[1]) for r in rows] == [("one", "OK"), ("two", "FAIL"),
+                                          ("three", "SKIP"),
                                           (S.PASSWORD_STEP, "OK")]
     assert all(os.path.isfile(r[2]) for r in rows[:2])
 
@@ -1466,9 +1471,9 @@ def test_withdraw_step_runs_after_a_failed_reaction_step():
     steps = [("e2ee_reaction", boom),
              ("e2ee_reaction_withdraw", lambda: seen.append("w")),
              ("later", lambda: seen.append("later"))]
-    ok, done, failed, reason = S.run_steps(steps, S.RUN_AFTER_FAILURE)
+    ok, done, failed, reason = S.run_steps(steps)
     assert (ok, failed, reason, seen) == (False, "e2ee_reaction",
-                                          "reaction defect", ["w"])
+                                          "reaction defect", ["w", "later"])
 
 
 def test_withdraw_step_is_its_own_row_after_the_reaction_step():
@@ -3521,7 +3526,7 @@ def test_reach_slow_connect_fails_as_env_and_app_never_launched(
         tmp_path, monkeypatch, "200 12.000 12.050")
     assert rc == 1
     assert _bare(line) == ("SCENARIO: FAIL step=stand_reach "
-                           "env: stand unreachable from guest (connect 12.0s)")
+                           "env: stand unreachable from guest (connect 12.0s) skipped=1")
     assert launched == [] and len(scripts) == 1   # no retry, no launch
     assert "12.000" in open(os.path.join(sc.out, "preflight.txt"),
                             encoding="utf-8").read()
@@ -3542,9 +3547,9 @@ def test_reach_locked_session_fails_as_env_and_app_never_launched(
         tmp_path, monkeypatch, "LOCKED=1\n200 0.010 0.012")
     assert rc == 1
     assert _bare(line) == ("SCENARIO: FAIL step=stand_reach "
-                           "env: guest session locked (LogonUI running)")
+                           "env: guest session locked (LogonUI running) skipped=1")
     assert launched == [] and len(scripts) == 1
-    assert "LogonUI" in scripts[0] and "SessionId -eq 1" in scripts[0]
+    assert "LogonUI" in scripts[0] and "SessionId -eq 1" not in scripts[0]
     text = open(os.path.join(sc.out, "preflight.txt"), encoding="utf-8").read()
     assert "LOCKED=1" in text
 
@@ -3552,14 +3557,14 @@ def test_reach_locked_session_fails_as_env_and_app_never_launched(
 def test_reach_lockapp_only_session_fails_as_env_and_app_never_launched(
         tmp_path, monkeypatch):
     # the clock lock screen runs LockApp and no LogonUI: LOCKED=0 was a false
-    # "open"; the probe script must also count LockApp in session 1
+    # "open"; the probe script must also count LockApp in the user session
     sc, scripts, launched, line, rc = _reach_run(
         tmp_path, monkeypatch, "LOCKED=0\nLOCKAPP=1\n200 0.010 0.012")
     assert rc == 1
     assert _bare(line) == ("SCENARIO: FAIL step=stand_reach "
-                           "env: guest session locked (LockApp running)")
+                           "env: guest session locked (LockApp running) skipped=1")
     assert launched == [] and len(scripts) == 1
-    assert "LockApp" in scripts[0] and "SessionId -eq 1" in scripts[0]
+    assert "LockApp" in scripts[0] and "SessionId -eq 1" not in scripts[0]
 
 
 def test_reach_open_session_proceeds(tmp_path, monkeypatch):
@@ -3775,3 +3780,315 @@ def test_empty_own_bubbles_msaa_footers_count_and_judge(tmp_path, monkeypatch):
         ("", sent, (700, 130, 800, 178)),
         ("", sent, (700, 330, 800, 378))])      # a footer with no text
     assert sc.empty_own_bubbles("own bubbles") == 1
+
+
+def _list_tree(sc, rows):
+    """The list the app showed at the miss: rows are (type, name) and an
+    invites-filter chip; no node carries an AutomationId (MSAA)."""
+    fu, listed = sc.uia, sc.room_listed
+
+    def room_listed():   # the dialog's Create button is gone once it is read
+        fu.clear()
+        for i, (typ, name) in enumerate(rows):
+            fu.add("", name, (10, 100 + 60 * i, 400, 150 + 60 * i), typ)
+        return listed()
+    sc.room_listed = room_listed
+
+
+def test_chat_list_failure_writes_masked_uia_evidence_and_summary(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    _server_a(sc, {"!r:x": "scen-123456"}, [])
+    _list_tree(sc, [("ControlType.Group", "older room"),
+                    ("ControlType.Group", "bc_win_wa123456, chat"),
+                    ("ControlType.Button", "Invites (2)"),
+                    ("ControlType.Text", "x" * 200)])
+    with pytest.raises(S.StepFail) as exc:
+        sc.chat_list()
+    msg = str(exc.value)
+    assert "list shows 2 named Group nodes (no row ids): older room | " \
+        "<L>, chat" in msg
+    assert "invite section present: yes" in msg
+    assert "expected name: scen-123456" in msg
+    assert "wa123456" not in msg
+    lines = (Path(sc.out) / "chat_list-uia.txt").read_text().splitlines()
+    assert len(lines) == 4
+    assert lines[0] == "Group | older room |  | 10 100 390 50"
+    assert lines[1].startswith("Group | <L>, chat | ")
+    assert lines[3] == "Text | " + "x" * 80 + " |  | 10 280 390 50"
+    assert "wa123456" not in "\n".join(lines)
+
+
+def test_chat_list_failure_summary_says_no_invite_section(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    _server_a(sc, {"!r:x": "scen-123456"}, [])
+    _list_tree(sc, [("ControlType.Group", "older room")])
+    with pytest.raises(S.StepFail, match="invite section present: no"):
+        sc.chat_list()
+
+
+def test_chat_list_success_writes_no_uia_evidence(tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["scen-123456"])
+    sc.chat_list()
+    assert not (Path(sc.out) / "chat_list-uia.txt").exists()
+
+
+def test_chat_list_failure_keeps_fail_when_evidence_read_raises(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    _server_a(sc, {"!r:x": "scen-123456"}, [])
+    real = sc.uia_nodes
+    n = {"i": 0}
+
+    def nodes(step):
+        if step == "chat_list evidence":
+            raise S.StepFail("boom")
+        return real(step)
+    sc.uia_nodes = nodes
+    with pytest.raises(S.StepFail, match="exists on the server.*no UIA "
+                                         "evidence: StepFail: boom"):
+        sc.chat_list()
+
+
+def _start_state_sc(monkeypatch, nodes):
+    sc = S.Scenario({**ENV, "STAND_OUT": "/nonexistent-o", "sync_wait": 1,
+                     "STAND_HOMESERVER": HS})
+    sc.say = lambda m: None
+    fu = FakeUia()
+    for kw in nodes:
+        fu.add(**kw)
+    fu.attach(sc)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc
+
+
+@pytest.mark.parametrize("nodes,seen", [
+    ([dict(name="BareChat не удалось запустить"),
+      dict(name="Повторить", type="ControlType.Button"),
+      dict(name="Выйти и сбросить локальные данные",
+           type="ControlType.Button")],
+     ["Выйти и сбросить локальные данные", "Повторить"]),
+    ([dict(name="BareChat could not get its encryption key from the system "
+                "secure storage, so it did not create the local store."),
+      dict(name="Retry", type="ControlType.Button"),
+      dict(name="Sign out and reset local data", type="ControlType.Button")],
+     ["Sign out and reset local data", "Retry"]),
+    ([dict(id="startup-error.reset", name=""),
+      dict(id="startup-error.retry", name="")], ["startup-error.reset"]),
+])
+def test_start_state_names_the_startup_error_screen(monkeypatch, nodes, seen):
+    sc = _start_state_sc(monkeypatch, nodes)
+    with pytest.raises(S.StepFail) as e:
+        sc.a_start_state(2)
+    msg = str(e.value)
+    assert msg.startswith("login start state: the app shows its startup error "
+                          "screen (secure store key unavailable")
+    assert "guest profile/DPAPI, not the sign-in flow" in msg
+    for n in seen:
+        assert n in msg
+
+
+def test_start_state_startup_error_names_the_cause(monkeypatch):
+    nodes = [dict(name="BareChat could not get its encryption key from the "
+                       "system secure storage, so it did not create it."),
+             dict(id="startup-error.details", name="  PlatformException: x: "
+                  "CryptProtectData failed "),
+             dict(name="Retry", type="ControlType.Button"),
+             dict(name="Sign out and reset local data",
+                  type="ControlType.Button")]
+    sc = _start_state_sc(monkeypatch, nodes)
+    with pytest.raises(S.StepFail) as e:
+        sc.a_start_state(2)
+    msg = str(e.value)
+    assert "cause: PlatformException: x: CryptProtectData failed" in msg[:200]
+    assert "guest profile/DPAPI, not the sign-in flow" in msg
+    assert S.startup_error_cause([dict(name="z" * 500)] * 1)[0] == "z" * 200
+    assert len(S.startup_error_cause(
+        [dict(name=str(i)) for i in range(9)])) == 3
+
+
+def test_start_state_no_detail_node_means_no_cause_part(monkeypatch):
+    sc = _start_state_sc(monkeypatch, [
+        dict(name="BareChat could not get its encryption key"),
+        dict(name="Retry", type="ControlType.Button")])
+    with pytest.raises(S.StepFail) as e:
+        sc.a_start_state(2)
+    assert str(e.value).startswith("login start state: the app shows its "
+                                   "startup error screen (secure store key")
+    assert "cause:" not in str(e.value)
+
+
+def test_start_state_retry_alone_is_not_the_startup_error(monkeypatch):
+    sc = _start_state_sc(monkeypatch,
+                         [dict(name="Retry", type="ControlType.Button")])
+    with pytest.raises(S.StepFail) as e:
+        sc.a_start_state(2)
+    assert "neither the sign-in form nor the app" in str(e.value)
+    assert "startup error" not in str(e.value)
+
+
+def test_start_state_empty_tree_keeps_the_old_miss(monkeypatch):
+    sc = _start_state_sc(monkeypatch, [dict(name="BareChat")])
+    with pytest.raises(S.StepFail) as e:
+        sc.a_start_state(2)
+    assert "neither the sign-in form nor the app" in str(e.value)
+
+
+# ---- step isolation: the PLAN table and the runner ----------------------
+
+def _fn(seen, name, fail=None):
+    def run():
+        seen.append(name)
+        if fail:
+            raise S.StepFail(fail)
+    return run
+
+
+def _plan_run(names, failing=(), reset=None, plan=None):
+    """Run the real PLAN over fake steps; -> (result, called, skips)."""
+    seen, skips = [], []
+    steps = [(n, _fn(seen, n, "broke " + n if n in failing else None))
+             for n in names]
+    res = S.run_steps(steps, plan, reset=reset,
+                      on_skip=lambda n, r: skips.append((n, r)))
+    return res, seen, skips
+
+
+def test_failure_in_restart_block_still_runs_the_reconnect_block():
+    res, seen, skips = _plan_run(S.STEPS, failing=("restart",))
+    assert res[2] == "restart"
+    for n in ("net_cut", "b_send_offline", "net_restore",
+              "recv_after_restore", "send_after_restore", "e2ee_reaction"):
+        assert n in seen, n
+    assert ("e2ee_preview_after_restart", "needs restart") in skips
+    assert ("restart_history", "needs restart") in skips
+
+
+def test_dependent_is_a_skip_with_the_root_and_is_not_called():
+    res, seen, skips = _plan_run(S.STEPS, failing=("chat_list",))
+    assert "chat_open" not in seen and "encrypt" not in seen
+    assert ("chat_open", "needs chat_list") in skips
+    # a skip of a skip names the root failure, not the middle step
+    assert ("encrypt", "needs chat_list") in skips
+    assert ("recv_ba", "needs chat_list") in skips
+    assert seen[-1] == "net_restore" or "net_cut" not in seen
+
+
+def test_reset_after_a_dirty_failure_and_not_after_a_pass():
+    calls = []
+    _plan_run(S.STEPS, reset=lambda passed: calls.append(set(passed)))
+    assert calls == []
+    _plan_run(S.STEPS, failing=("edit",),
+              reset=lambda passed: calls.append(set(passed)))
+    assert len(calls) == 1
+    assert {"login", "chat_open", "send_ab"} <= calls[0]
+    assert "edit" not in calls[0]
+
+
+def test_no_reset_after_a_failure_that_is_not_dirty():
+    calls = []
+    _plan_run(S.STEPS, failing=("b_send_offline",),
+              reset=lambda passed: calls.append(1))
+    assert calls == []
+
+
+def test_failing_reset_skips_the_rest_with_the_reason():
+    def bad(passed):
+        raise S.StepFail("the sign-in form after the relaunch")
+    res, seen, skips = _plan_run(S.STEPS, failing=("reply",), reset=bad)
+    assert seen[-1] == "reply"
+    want = "reset failed after reply: the sign-in form after the relaunch"
+    assert ("settings", want) in skips and ("restart", want) in skips
+    assert res[2] == "reply"
+
+
+def test_net_restore_runs_when_net_cut_ran_even_if_b_send_offline_failed():
+    res, seen, skips = _plan_run(S.STEPS, failing=("b_send_offline",))
+    assert "net_restore" in seen
+    assert ("recv_after_restore", "needs b_send_offline") in skips
+
+
+def test_net_restore_runs_after_a_failed_net_cut():
+    res, seen, skips = _plan_run(S.STEPS, failing=("net_cut",))
+    assert "net_restore" in seen   # net_cut was run (and failed)
+    assert ("b_send_offline", "needs net_cut") in skips
+
+
+def test_net_restore_is_not_called_when_a_failed_reset_stopped_before_the_cut():
+    def bad(passed):
+        raise S.StepFail("no")
+    res, seen, skips = _plan_run(S.STEPS, failing=("edit",), reset=bad)
+    assert "net_cut" not in seen and "net_restore" not in seen   # nothing cut
+    assert res[2] == "edit"
+
+
+def test_net_restore_is_skipped_when_net_cut_never_ran():
+    res, seen, skips = _plan_run(S.STEPS, failing=("chat_open",))
+    assert "net_restore" not in seen
+    assert ("net_restore", "needs chat_open") in skips
+
+
+def test_first_failure_is_the_reported_one_and_others_are_counted():
+    res, seen, skips = _plan_run(S.STEPS, failing=("send_ab", "restart",
+                                                   "net_cut"))
+    ok, done, failed, reason = res
+    assert (ok, failed, reason) == (False, "send_ab", "broke send_ab")
+    assert res.other_failed == 2
+    line = S.summary_line(ok, done, failed, reason, len(skips),
+                          res.other_failed)
+    assert line.startswith("SCENARIO: FAIL step=send_ab broke send_ab")
+    assert line.endswith(f"skipped={len(skips)} other_failed=2")
+    assert " failed=" not in line   # push_build.sh reads that token
+    assert S.summary_line(False, 1, "x", "r") == "SCENARIO: FAIL step=x r"
+
+
+def test_withdraw_is_skipped_when_the_reaction_step_was_skipped():
+    res, seen, skips = _plan_run(S.STEPS, failing=("recv_after_restore",))
+    assert ("e2ee_reaction", "needs recv_after_restore") in skips
+    assert ("e2ee_reaction_withdraw", "needs recv_after_restore") in skips
+
+
+def test_room_step_resets_first_when_a_skip_left_the_screen_unknown():
+    calls = []
+    # restart_history is skipped (recv_ba failed -> reset), then the reset
+    # worked: the screen is known again, no second reset before net_cut
+    _plan_run(S.STEPS, failing=("recv_ba",),
+              reset=lambda passed: calls.append(1))
+    n_after_failure = len(calls)
+    # a failure that is not dirty (reaction) leaves the screen unknown: the
+    # first media step, which expects the open room, resets first
+    calls.clear()
+    names = S.STEPS + S.MEDIA_STEPS[:1]
+    _plan_run(names, failing=("e2ee_reaction",),
+              reset=lambda passed: calls.append(1))
+    assert n_after_failure >= 1 and len(calls) == 1
+
+
+def test_plan_covers_every_step_and_media_name_and_needs_are_earlier():
+    order = S.STEPS + S.MEDIA_STEPS
+    assert len(set(order)) == len(order)
+    assert set(S.PLAN) == set(order)
+    assert set(S.MEDIA_STEPS) == (
+        set(stand_media.STEP_NAMES) | set(stand_media.SEND_STEP_NAMES)
+        | set(stand_media.OFFLINE_STEP_NAMES)
+        | set(stand_media.LARGE_STEP_NAMES))
+    for i, n in enumerate(order):
+        entry = S.PLAN[n]
+        for need in entry["needs"] + entry.get("after_attempt", ()):
+            assert need in order[:i], f"{n} needs {need}, not an earlier step"
+
+
+def test_scenario_steps_names_are_all_in_the_plan(monkeypatch, tmp_path):
+    monkeypatch.setenv("STAND_MEDIA", "1")
+    monkeypatch.setenv(stand_media.LARGE_ENV, "1")
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    names = [n for n, _ in sc.steps()]
+    assert names and all(n in S.PLAN for n in names)
+
+
+def test_skip_row_is_recorded_as_a_skip_row(tmp_path, monkeypatch):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.skip_row("chat_open", "needs chat_list")
+    assert sc.rows == [("chat_open", "SKIP", "-")]
+    assert sc.skipped == ["chat_open"]

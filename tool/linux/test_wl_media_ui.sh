@@ -13,7 +13,7 @@ src="$tmp/scn.sh"; cp "$here/wl_scenario.sh" "$src"
 if [ -n "${MEDIA_UI_OLD:-}" ]; then sed -i 's|^    attach) media_sem_act attach "$(attach_needle)" \|\| return 1|    attach) media_sem_act attach "$(attach_needle)" \|\| click_at 38 987|' "$src"; fi
 # MEDIA_UI_DIALOG_OLD=1 puts a frame read (wl_frame + ocr) back into the dialog verb of the copy under test: must go red.
 if [ -n "${MEDIA_UI_DIALOG_OLD:-}" ]; then sed -i 's|^    dialog) SEM_APP_NAME=.*|    dialog) wl_frame "$out/.mui.png"; ocr "$out/.mui.png"; true|' "$src"; fi
-for fn in say mask_logins sem_tree_save sem_has sem_act media_sem_act media_ui attach_needle files_needle chooser_app_re chooser_cancel_needle chooser_open_needle; do eval "$(sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "$src" | awk '!seen[$0]++ || 1')"; done
+for fn in say mask_logins sem_tree_save sem_has sem_act media_sem_act chooser_confirm media_ui attach_needle files_needle chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle; do eval "$(sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "$src" | awk '!seen[$0]++ || 1')"; done
 type media_ui >/dev/null 2>&1 && type files_needle >/dev/null 2>&1 || { echo "TEST: FAIL functions missing"; exit 1; }
 out="$tmp/out"; mkdir -p "$out" "$tmp/run"; log="$tmp/log"; STAND_WL_RUN="$tmp/run"; echo 4242 >"$tmp/run/app.pid"
 wl_frame() { : >"$1"; }
@@ -96,9 +96,173 @@ reset; rm -f "$out/16-dialog-atspi.txt"; msg="$(media_ui dialog-diag)"
 chk "dialog-diag: file written" "$(grep -c 'xdg-desktop-portal-gtk' "$out/16-dialog-atspi.txt")" 1
 chk "dialog-diag: reader asked for every application" "$(grep -c -- 'tree --pid 4242 --app-name \.' "$tmp/sem.calls")" 1
 chk "dialog-diag: path on stdout" "$(printf '%s' "$msg" | grep -c "^tree dump: $out/16-dialog-atspi.txt")" 1
+# 8b. dialog-diag also writes the sway tree and the portal processes' accessibility env (allowlist only)
+mkdir -p "$tmp/bin" "$tmp/run/xdg" "$tmp/proc/101" "$tmp/proc/102" "$tmp/proc/103"
+: >"$tmp/run/xdg/sway-ipc.1.sock"
+printf '#!/bin/sh\necho "swaymsg $* SWAYSOCK=$SWAYSOCK" >>"%s/sway.calls"\necho "{\\"type\\": \\"root\\"}"\n' "$tmp" >"$tmp/bin/swaymsg"; chmod +x "$tmp/bin/swaymsg"
+echo xdg-desktop-portal-gtk >"$tmp/proc/101/comm"; printf 'GTK_MODULES=gail:atk-bridge\0SECRET=hunter2\0WAYLAND_DISPLAY=wayland-1\0NO_AT_BRIDGE=0\0DBUS_SESSION_BUS_ADDRESS=unix:path=/x\0GDK_BACKEND=wayland\0DISPLAY=:9\0' >"$tmp/proc/101/environ"
+echo bash >"$tmp/proc/102/comm"; printf 'GTK_MODULES=nope\0' >"$tmp/proc/102/environ"
+echo xdg-desktop-portal >"$tmp/proc/103/comm"; printf 'TOKEN=abc\0' >"$tmp/proc/103/environ"
+: >"$tmp/sway.calls"; rm -f "$out/16-dialog-sway.txt" "$out/16-dialog-portal.txt"
+( PATH="$tmp/bin:$PATH"; WL_PROC_ROOT="$tmp/proc"; reset; media_ui dialog-diag >/dev/null )
+chk "dialog-diag: sway tree written" "$(grep -c 'root' "$out/16-dialog-sway.txt")" 1
+chk "dialog-diag: swaymsg asked for the tree on the nested sway socket" "$(grep -c "^swaymsg -t get_tree SWAYSOCK=$tmp/run/xdg/sway-ipc.1.sock" "$tmp/sway.calls")" 1
+chk "dialog-diag: portal header lines for both portal processes only" "$(grep '^==' "$out/16-dialog-portal.txt" | tr '\n' '|')" "== 101 xdg-desktop-portal-gtk|== 103 xdg-desktop-portal|"
+chk "dialog-diag: the six allowlisted vars of the portal are there" "$(grep -c -E '^(GTK_MODULES|WAYLAND_DISPLAY|GDK_BACKEND|DISPLAY|NO_AT_BRIDGE|DBUS_SESSION_BUS_ADDRESS)=' "$out/16-dialog-portal.txt")" 6
+chk "dialog-diag: a var outside the allowlist is NOT in the file" "$(grep -c -E 'SECRET|hunter2|TOKEN|abc|nope' "$out/16-dialog-portal.txt")" 0
+: >"$tmp/sway.calls"; reset; ( PATH="$tmp/bin:$PATH"; WL_PROC_ROOT="$tmp/proc"; media_ui dialog >/dev/null )
+chk "dialog poll never runs swaymsg" "$(grep -c . "$tmp/sway.calls")" 0
 # the chooser's buttons: the GTK names (mnemonic stripped) in English and Russian, not a node that merely contains the word
 for t in Cancel Отмена; do printf '%s' "$t" | python3 -c "import re,sys; sys.exit(0 if re.search(sys.argv[1], sys.stdin.read(), re.I) else 1)" "$(chooser_cancel_needle)" && r=hit || r=miss; chk "cancel needle on $t" "$r" hit; done
 for t in Open Открыть Select; do printf '%s' "$t" | python3 -c "import re,sys; sys.exit(0 if re.search(sys.argv[1], sys.stdin.read(), re.I) else 1)" "$(chooser_open_needle)" && r=hit || r=miss; chk "open needle on $t" "$r" hit; done
 printf 'Opened files\n' | python3 -c "import re,sys; sys.exit(0 if re.search(sys.argv[1], sys.stdin.read(), re.I) else 1)" "$(chooser_open_needle)" && r=hit || r=miss
 chk "open needle does not take 'Opened files'" "$r" miss
+
+# ---- the verbs of the send-direction kinds beyond file/image/video: sticker, voice, images_multi, video_note ----
+# Every control is found through the stub semantics command only; a miss prints its reason on stdout and returns rc 1.
+wl_input() { echo "wl_input $*" >>"$tmp/inputs"; [ "$1" = type ] && cat >>"$tmp/typed"; return 0; }
+rx() { printf '%s' "$2" | python3 -c "import re,sys; sys.exit(0 if re.search(sys.argv[1], sys.stdin.read(), re.I) else 1)" "$1" && echo hit || echo miss; }
+mk_sem 'echo "MISS none"; exit 1'
+for v in sticker-menu sticker-import sticker-name-ok sticker-skip sticker-replace voice-start voice-stop; do
+  reset; msg="$(media_ui $v)"; rc=$?
+  chk "$v miss: rc 1" "$rc" 1
+  chk "$v miss: the reason is on stdout" "$(printf '%s' "$msg" | grep -c 'semantics missed (rc 1): MISS none')" 1
+  chk "$v miss: no click" "$(cat "$tmp/clicks")" ""
+done
+reset; media_ui sticker-menu >/dev/null
+chk "sticker-menu miss on the first control stops there (one act call)" "$(grep -c . "$tmp/sem.calls")" 1
+mk_sem 'echo "ACTED Tap"; exit 0'
+reset; media_ui sticker-menu; chk "sticker-menu hit: rc 0" "$?" 0
+chk "sticker-menu: emoji button then Stickers entry" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls" | tr '\n' '|')" "act --regex $(emoji_needle)|act --regex $(sticker_entry_needle)|"
+reset; media_ui sticker-import; chk "sticker-import: needle" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" "act --regex $(sticker_import_needle)"
+for pair in "sticker-name-ok:ok_needle" "sticker-skip:skip_needle" "sticker-replace:replace_needle"; do
+  v="${pair%%:*}"; f="${pair##*:}"; reset; media_ui "$v"
+  chk "$v: button needle with role push button" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" "act --regex --role push button $($f)"
+done
+reset; media_ui voice-stop; chk "voice-stop: needle" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" "act --regex $(stop_needle)"
+# voice-start: presses record, then needs the Stop button to show
+mk_sem 'case "$*" in act*) echo ACTED; exit 0;; *) exit 1;; esac'
+reset; msg="$(media_ui voice-start)"; rc=$?
+chk "voice-start: record pressed but no Stop button ever: rc 1" "$rc" 1
+chk "voice-start: says so" "$(printf '%s' "$msg" | grep -c 'no Stop recording button')" 1
+mk_sem 'echo ACTED; exit 0'
+reset; media_ui voice-start; chk "voice-start: record then Stop seen: rc 0" "$?" 0
+chk "voice-start: act record, then has stop" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls" | tr '\n' '|')" "act --regex $(record_needle)|has --regex $(stop_needle)|"
+# sticker-tile: the tile is READ (has), never acted on
+mk_sem 'exit 1'
+reset; msg="$(media_ui sticker-tile wl-sticker-5.png)"; rc=$?
+chk "sticker-tile miss: rc 1" "$rc" 1
+chk "sticker-tile miss: names the needle" "$(printf '%s' "$msg" | grep -c 'no tile matching /\^(sticker|стикер): \.\*wl-sticker-5')" 1
+mk_sem 'exit 0'
+reset; media_ui sticker-tile wl-sticker-5.png; chk "sticker-tile hit: rc 0" "$?" 0
+chk "sticker-tile: asked with has and the escaped stem (no extension)" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" 'has --regex ^(sticker|стикер): .*wl-sticker-5'
+# video-note-absent: Files entry present and no Video message tile
+mk_sem 'case "$*" in *"^(video message"*) exit 1;; *) exit 0;; esac'
+reset; media_ui video-note-absent; chk "video-note-absent: Files there, no Video message: rc 0" "$?" 0
+mk_sem 'exit 0'
+reset; msg="$(media_ui video-note-absent)"; rc=$?
+chk "video-note-absent: a Video message tile exists: rc 1" "$rc" 1
+chk "video-note-absent: says so" "$(printf '%s' "$msg" | grep -c 'Video message tile exists')" 1
+mk_sem 'exit 1'
+reset; msg="$(media_ui video-note-absent)"; rc=$?
+chk "video-note-absent: no Files entry (sheet not read): rc 1" "$rc" 1
+chk "video-note-absent: says the sheet is not readable" "$(printf '%s' "$msg" | grep -c 'attach sheet not readable')" 1
+reset; : >"$tmp/inputs"; media_ui close-sheet; chk "close-sheet: Escape" "$(cat "$tmp/inputs")" "wl_input key Escape"
+# submit-multi: folder typed into the chooser, every row selected through the Table interface, count checked, Open pressed
+: >"$tmp/inputs"; : >"$tmp/typed"
+mk_sem 'case "$*" in selectall*) echo "SELECTED 3"; exit 0;; act*) echo ACTED; exit 0;; esac'
+reset; : >"$tmp/inputs"; media_ui submit-multi /x/multi 3; chk "submit-multi hit: rc 0" "$?" 0
+chk "submit-multi: Ctrl+L, folder typed, NO Return key (the folder is confirmed by the Open action)" "$(cat "$tmp/inputs" | tr '\n' '|')" "wl_input key ctrl+l|wl_input type|"
+chk "submit-multi: the folder is what was typed" "$(tail -n1 "$tmp/typed")" "/x/multi"
+chk "submit-multi: Open (push button) confirms the folder, selectall on the chooser's Files table, then Open again" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls" | tr '\n' '|')" "act --regex --app-name ^(?!barechat\$) --role push button $(chooser_open_needle)|selectall --regex --app-name ^(?!barechat\$) --role table ^files|act --regex --app-name ^(?!barechat\$) --role push button $(chooser_open_needle)|"
+mk_sem 'case "$*" in selectall*) echo "SELECTED 2"; exit 0;; act*) echo ACTED; exit 0;; esac'
+reset; msg="$(media_ui submit-multi /x/multi 3)"; rc=$?
+chk "submit-multi: 2 of 3 rows: rc 1" "$rc" 1
+chk "submit-multi: says what it got and wanted" "$(printf '%s' "$msg" | grep -c 'SELECTED 2 (wanted SELECTED 3)')" 1
+chk "submit-multi: after a wrong count only the folder's own Open ran, the final Open is NOT pressed" "$(grep -c '^act' "$tmp/sem.calls")" 1
+mk_sem 'case "$*" in selectall*) echo "MISS no node with a Table interface"; exit 1;; esac'
+reset; msg="$(media_ui submit-multi /x/multi 3)"; rc=$?
+chk "submit-multi: no table found: rc 1 with its reason" "$rc$(printf '%s' "$msg" | grep -c 'MISS no node with a Table interface')" 11
+mk_sem 'case "$*" in selectall*) echo "SELECTED 3"; exit 0;; act*) echo "MISS no Open" >&2; exit 1;; esac'
+reset; msg="$(media_ui submit-multi /x/multi 3)"; rc=$?
+chk "submit-multi: Open not found: rc 1 with its reason" "$rc$(printf '%s' "$msg" | grep -c 'semantics missed (rc 1): MISS no Open')" 11
+# submit-multi, the chooser has no Open action for the folder (act misses): Return is the fallback, then the same table check
+mk_sem 'case "$*" in selectall*) echo "SELECTED 3"; exit 0;; act*) echo "MISS no Open" >&2; exit 1;; esac'
+reset; : >"$tmp/inputs"; msg="$(media_ui submit-multi /x/multi 3)"
+chk "submit-multi: no Open action for the folder: Return is pressed once after the typing" "$(cat "$tmp/inputs" | tr '\n' '|')" "wl_input key ctrl+l|wl_input type|wl_input key Return|"
+# voice-source: parecord + ffmpeg + pactl on PATH and one source on the app's pulse
+for b in parecord ffmpeg pactl; do eval "$b() { :; }"; done
+command() { if [ "$1" = -v ] && [ "$2" = "${NOCMD:-}" ]; then return 1; fi; builtin command "$@"; }
+pactl() { echo "pactl $*" >>"$tmp/pactl"; [ -n "${PACTL_OUT:-}" ] && echo "$PACTL_OUT"; return "${PACTL_RC:-0}"; }
+PACTL_OUT=$'0\twl_null.monitor\tmodule-null-sink.c\ts16le 2ch 44100Hz\tIDLE'
+reset; : >"$tmp/pactl"; media_ui voice-source; chk "voice-source: a source exists: rc 0" "$?" 0
+chk "voice-source: asked on the app's own runtime dir" "$(cat "$tmp/pactl")" "pactl list short sources"
+PACTL_OUT=""
+reset; msg="$(media_ui voice-source)"; rc=$?
+chk "voice-source: no source: rc 1" "$rc" 1
+chk "voice-source: reason names pactl and the null sink" "$(printf '%s' "$msg" | grep -c 'no PulseAudio source (pactl list short sources is empty or failed')" 1
+PACTL_OUT=x; PACTL_RC=1
+reset; msg="$(media_ui voice-source)"; rc=$?
+chk "voice-source: pactl failing (no server) with output still fails only if empty" "$rc" 0
+PACTL_RC=0; PACTL_OUT=""
+for b in parecord ffmpeg; do
+  NOCMD=$b; msg="$(media_ui voice-source)"; rc=$?
+  chk "voice-source: no $b: rc 1" "$rc" 1
+  chk "voice-source: no $b: names it" "$(printf '%s' "$msg" | grep -c "no $b on PATH")" 1
+done
+unset NOCMD
+# needles on the real labels (en / ru) and the near misses they must not take
+chk "emoji needle: Emoji and stickers" "$(rx "$(emoji_needle)" 'Emoji and stickers')" hit
+chk "emoji needle: Эмодзи и стикеры" "$(rx "$(emoji_needle)" 'Эмодзи и стикеры')" hit
+chk "sticker entry needle: Stickers" "$(rx "$(sticker_entry_needle)" 'Stickers')" hit
+chk "sticker entry needle: Стикеры" "$(rx "$(sticker_entry_needle)" 'Стикеры')" hit
+chk "sticker entry needle: not the Emoji and stickers button" "$(rx "$(sticker_entry_needle)" 'Emoji and stickers')" miss
+chk "sticker entry needle: not a sticker tile" "$(rx "$(sticker_entry_needle)" 'Sticker: x')" miss
+chk "sticker import needle: ru" "$(rx "$(sticker_import_needle)" 'Сделать стикеры из ваших фото (JPEG, PNG)')" hit
+chk "ok needle: Ok" "$(rx "$(ok_needle)" 'Ok')" hit
+chk "ok needle: Ок" "$(rx "$(ok_needle)" 'Ок')" hit
+chk "ok needle: not Okay" "$(rx "$(ok_needle)" 'Okay')" miss
+chk "skip needle: Skip" "$(rx "$(skip_needle)" 'Skip')" hit
+chk "skip needle: Пропустить" "$(rx "$(skip_needle)" 'Пропустить')" hit
+chk "skip needle: NOT Skip All" "$(rx "$(skip_needle)" 'Skip All')" miss
+chk "replace needle: Replace / Заменить" "$(rx "$(replace_needle)" 'Replace')$(rx "$(replace_needle)" 'Заменить')" hithit
+chk "record needle: en / ru" "$(rx "$(record_needle)" 'Record voice message')$(rx "$(record_needle)" 'Записать голосовое сообщение')" hithit
+chk "stop needle: en / ru" "$(rx "$(stop_needle)" 'Stop recording')$(rx "$(stop_needle)" 'Остановить запись')" hithit
+chk "record needle is not the stop button" "$(rx "$(record_needle)" 'Stop recording')" miss
+chk "video note needle: Video message / Видеокружок" "$(rx "$(video_note_needle)" 'Video message')$(rx "$(video_note_needle)" 'Видеокружок')" hithit
+chk "tile needle: Sticker: wl-sticker-5 (dots escaped)" "$(rx "$(sticker_tile_needle wl-sticker-5.png)" 'Sticker: wl-sticker-5')" hit
+chk "tile needle: Стикер: ru label" "$(rx "$(sticker_tile_needle wl-sticker-5.png)" 'Стикер: wl-sticker-5')" hit
+chk "tile needle: another pack's tile does not match" "$(rx "$(sticker_tile_needle wl-sticker-5.png)" 'Sticker: wl-sticker-6')" miss
+chk "tile needle: a '.' in the stem is literal" "$(rx "$(sticker_tile_needle 'a.b.png')" 'Sticker: aXb')" miss
+# ---- offline-send / cancel-upload verbs: found through the tree only, a miss says why, no click, no frame ----
+mk_sem 'echo "MISS none"; exit 1'
+reset; msg="$(media_ui cancel-control)"; rc=$?
+chk "cancel-control miss: rc 1" "$rc" 1
+chk "cancel-control miss: reason on stdout" "$(printf '%s' "$msg" | grep -c 'semantics missed (rc 1): MISS none')" 1
+chk "cancel-control miss: no click" "$(cat "$tmp/clicks")" ""
+reset; msg="$(media_ui has-cancel-control)"; rc=$?
+chk "has-cancel-control miss: rc 1 and a reason" "$rc$(printf '%s' "$msg" | grep -c 'no cancel-upload control')" 11
+reset; msg="$(media_ui bubble wl-off-1.pdf)"; rc=$?
+chk "bubble miss: rc 1 and a reason" "$rc$(printf '%s' "$msg" | grep -c 'no node matching /wl-off-1.pdf/')" 11
+reset; media_ui bubble-gone wl-off-1.pdf; chk "bubble-gone: name absent from a read tree is rc 0" "$?" 0
+reset; media_ui not-failed; chk "not-failed: no not-sent node in a read tree is rc 0" "$?" 0
+mk_sem 'echo "ACTED Tap"; exit 0'
+reset; media_ui cancel-control; chk "cancel-control hit: rc 0" "$?" 0
+chk "cancel-control hit: act with the cancel needle, no role" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" 'act --regex ^(отменить отправку|cancel upload)'
+chk "cancel-control hit: no click" "$(cat "$tmp/clicks")" ""
+reset; media_ui has-cancel-control; chk "has-cancel-control hit: rc 0" "$?" 0
+reset; media_ui bubble x; chk "bubble hit: rc 0" "$?" 0
+reset; msg="$(media_ui bubble-gone wl-off-1.pdf)"; rc=$?
+chk "bubble-gone: name still in the tree is rc 1 with a reason" "$rc$(printf '%s' "$msg" | grep -c 'is still in the tree')" 11
+reset; msg="$(media_ui not-failed)"; rc=$?
+chk "not-failed: not-sent node in the tree is rc 1 with a reason" "$rc$(printf '%s' "$msg" | grep -c 'shows the not-sent state')" 11
+mk_sem 'echo "UNAVAILABLE no accessibility bus: x"; exit 2'
+reset; msg="$(media_ui bubble-gone x)"; rc=$?
+chk "bubble-gone: unreadable tree is NOT 'gone'" "$rc$(printf '%s' "$msg" | grep -c 'accessibility tree unavailable')" 11
+reset; media_ui not-failed >/dev/null; chk "not-failed: unreadable tree is NOT 'not failed'" "$?" 1
+chk "cancel needle: en / ru" "$(rx "$(cancel_needle)" 'Cancel upload')$(rx "$(cancel_needle)" 'Отменить отправку')" hithit
+chk "cancel needle: not the chooser's Cancel" "$(rx "$(cancel_needle)" 'Cancel')" miss
+chk "waiting needle: en / ru" "$(rx "$(waiting_needle)" 'Waiting to send…')$(rx "$(waiting_needle)" 'Ожидает отправки…')" hithit
+chk "notsent needle: en / ru" "$(rx "$(notsent_needle)" 'Not sent — tap to retry')$(rx "$(notsent_needle)" 'Не отправлено — нажмите, чтобы повторить')" hithit
+chk "notsent needle: not the waiting state" "$(rx "$(notsent_needle)" 'Waiting to send')" miss
 [ "$fails" = 0 ] && echo "TEST: PASS" || { echo "TEST: FAILED $fails"; exit 1; }

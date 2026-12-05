@@ -255,6 +255,15 @@ class ClearInvitesFilterTests(unittest.TestCase):
         self.assertEqual(dev.taps, ["Все"])
         self.assertEqual(len(dev.swipes()), 2)
 
+    def test_scroll_to_top_button_brings_back_the_filter_row_without_swipes(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "testdata", "invites-filter-scrolled-real.xml"), encoding="utf-8") as f:
+            scrolled = f.read()
+        dev = FakeDev(scrolled, FILTERED, FILTERED, UNFILTERED)
+        self.assertEqual(lib.clear_invites_filter(dev, lambda s: None), "")
+        self.assertEqual(dev.taps, ["Прокрутить наверх", "Все"])
+        self.assertEqual(len(dev.swipes()), 0)
+
     def test_swipe_count_is_bounded_and_no_tap_without_target(self):
         away = dump(HEADER, UNREAD, ("Button", "bc_x&#10;Привет", "[0,703][400,816]"))
         dev = FakeDev(away)
