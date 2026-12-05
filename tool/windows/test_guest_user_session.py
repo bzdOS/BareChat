@@ -22,6 +22,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
 import stand_scenario as S  # noqa: E402
+import guest_input as I  # noqa: E402
+import guest_reset_app as R  # noqa: E402
 
 PWSH = shutil.which("pwsh") or ("/snap/bin/pwsh" if os.path.exists("/snap/bin/pwsh") else None)
 pytestmark = pytest.mark.skipif(PWSH is None, reason="pwsh is not installed")
@@ -137,3 +139,37 @@ def test_reach_ignores_other_detached_rows(tmp_path):
 def test_reach_without_explorer_prints_unknown_marker(tmp_path):
     out, called = _reach([proc("svchost", 0)], QW, True, tmp_path)
     assert out == "S1=?" and called == ""
+
+
+# The host-side judgment: the report's session must be the user session, whatever its number.
+@pytest.mark.parametrize("sess,user,ok", [
+    ("55", "55", True),      # the console session after several logoff/logon cycles
+    ("1", "1", True),
+    ("55", None, True),      # no usersession line (lost or no explorer): a session above 0 suffices
+    ("55", "", True),
+    ("0", None, False),      # the services session: empty desktop
+    ("0", "0", False),
+    ("3", "55", False),      # a different user session than explorer's
+    (None, "55", False),
+    ("x", "55", False),
+])
+def test_in_user_session(sess, user, ok):
+    assert G.in_user_session(sess, user) is ok
+
+
+def test_reset_judge_accepts_any_user_session_number():
+    ok, text = R.judge("session=55\nusersession=55\nEND\n")
+    assert ok, text
+    ok, text = R.judge("session=0\nusersession=55\nEND\n")
+    assert not ok and "session 0" in text and "55" in text
+
+
+def test_input_judge_follows_the_user_session():
+    ok, text = I.judge("text", {"session": "4", "usersession": "55"}, 0)
+    assert not ok and "not the user session 55" in text
+
+
+def test_check_text_report_follows_the_user_session():
+    I.check_text_report("session=55\r\nusersession=55\r\nEND\r\n")
+    with pytest.raises(G.GuestError):
+        I.check_text_report("session=0\r\nusersession=55\r\nEND\r\n")

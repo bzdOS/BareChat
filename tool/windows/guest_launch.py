@@ -210,6 +210,7 @@ public class W {
     $h = $p.MainWindowHandle
     if ($h -eq [IntPtr]::Zero) { 1..10 | ForEach-Object { if ($h -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 500; $p.Refresh(); $h = $p.MainWindowHandle } } }
     Rep ('session=' + $p.SessionId)
+@USERSESSIONREP@
     Rep ('responding=' + $p.Responding)
     Rep ('hwnd=' + $h.ToInt64())
     if ($h -ne [IntPtr]::Zero) {
@@ -523,6 +524,7 @@ def main():
         G.guest_mkdirs(G.guest_tmp())
         launch = (LAUNCH.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
                   .replace("@REP@", G.REP_PS)
+                  .replace("@USERSESSIONREP@", G.USER_SESSION_REP_PS)
                   .replace("@EXE@", G.ps_quote(args.exe))
                   .replace("@WAIT@", str(args.wait))
                   .replace("@CLOSE@", "$true" if args.close else "$false")
@@ -607,8 +609,9 @@ def main():
             # The report line can be lost (Rep gives up when the file is
             # locked); read the live pid's session from the guest instead.
             sess = read_pid_session(pid)
-        if sess != "1":
-            raise G.GuestError(f"pid {pid} runs in session {sess}, not 1")
+        if not G.in_user_session(sess, kv.get("usersession")):
+            raise G.GuestError(f"pid {pid} runs in session {sess}, not the user "
+                               f"session {kv.get('usersession') or '?'}")
         if kv.get("hwnd", "0") == "0":
             raise G.GuestError(f"pid {pid} alive but has no main window")
         if "frame_sha256" not in kv:

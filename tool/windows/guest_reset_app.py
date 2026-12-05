@@ -81,6 +81,7 @@ $rf = Join-Path $out 'report.txt'
 @REP@
 try {
   Rep ('session=' + (Get-Process -Id $PID).SessionId)
+@USERSESSIONREP@
   $running = @(Get-Process -Name @PROCESS@ -ErrorAction SilentlyContinue)
   if ($running.Count -gt 0) {
     Rep ('failed=@PROCESS@ is still running (' + $running.Count + ' process(es)), nothing deleted')
@@ -153,6 +154,7 @@ def build_script():
         return "@(" + ", ".join(G.ps_quote(i) for i in items) + ")"
     return (SCRIPT.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
             .replace("@REP@", G.REP_PS)
+            .replace("@USERSESSIONREP@", G.USER_SESSION_REP_PS)
             .replace("@PROCESS@", PROCESS)
             .replace("@COMPANY@", G.ps_quote(SUPPORT_DIR[0]))
             .replace("@PRODUCT@", G.ps_quote(SUPPORT_DIR[1]))
@@ -175,8 +177,11 @@ def judge(report):
     for ln in lines:
         if ln.startswith("EXCEPTION"):
             return False, "session-1 script raised: " + ln
-    if "session=1" not in lines:
-        return False, "reset script did not run in session 1"
+    sess = G.report_value(lines, "session")
+    user_sess = G.report_value(lines, "usersession")
+    if not G.in_user_session(sess, user_sess):
+        return False, (f"reset script ran in session {sess}, not the user session "
+                       f"{user_sess or '?'}")
     failed = [ln[7:] for ln in lines if ln.startswith("failed=")]
     if failed:
         return False, "; ".join(failed)
