@@ -79,8 +79,10 @@ WEBRTC_ZIP = ("third_party\\flutter_webrtc\\third_party\\downloads\\"
 REL = "build\\windows\\x64\\runner\\Release"
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CORE_STORE = "/opt/barechat-core/store"
-DEFAULT_GUEST_STORE = "C:/bc-store"
+DEFAULT_GUEST_STORE = "E:/bc-store"
 DEFAULT_WEBRTC_ZIP = DEFAULT_GUEST_STORE + "/libwebrtc-win-x64-release.zip"
+# where the zip lay before the store moved to E:; read as a fallback source only
+LEGACY_WEBRTC_ZIP = "C:\\bc-store\\libwebrtc-win-x64-release.zip"
 
 
 # CONTRACT: fn -> fn() ; a guest agent that says "not available for now" is
@@ -180,7 +182,10 @@ def webrtc_script(gdir, src):
         "$ErrorActionPreference='Stop'\n"
         f"$t = {G.ps_quote(target)}\n"
         f"$s = {G.ps_quote(src)}\n"
+        f"$old = {G.ps_quote(LEGACY_WEBRTC_ZIP)}\n"
         "if (Test-Path -LiteralPath $t) { Write-Output 'WEBRTC|present'; exit 0 }\n"
+        # the store moved off C: (only read there, never written)
+        "if ($s -and -not (Test-Path -LiteralPath $s) -and (Test-Path -LiteralPath $old)) { $s = $old }\n"
         "if (-not $s -or -not (Test-Path -LiteralPath $s)) "
         "{ Write-Output 'WEBRTC|missing'; exit 0 }\n"
         "$null = New-Item -ItemType Directory -Force -Path (Split-Path $t)\n"

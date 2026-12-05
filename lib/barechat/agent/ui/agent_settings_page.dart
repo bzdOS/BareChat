@@ -6,10 +6,12 @@ import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/ui/model_picker.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentSettingsIds, AgentSettingsKeys;
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show AgentSettingsIds, AgentSettingsKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 
 /// Per-provider API keys (one expandable row for every provider, saved keys
@@ -79,17 +81,16 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   Future<void> _loadModels() async {
     final key = await _store.readKey(_provider);
     if (key == null) {
-      if (mounted) setState(() => _loadError = L10n.of(context).agentModelNeedKey);
+      if (mounted)
+        setState(() => _loadError = L10n.of(context).agentModelNeedKey);
       return;
     }
     var models = <String>[];
     var failed = false;
     try {
-      models = await AgentClient(widget.httpClient ?? http.Client()).listModels(
-        _provider,
-        key,
-        customBase: _baseController.text,
-      );
+      models = await AgentClient(
+        widget.httpClient ?? http.Client(),
+      ).listModels(_provider, key, customBase: _baseController.text);
     } catch (_) {
       failed = true;
     }
@@ -158,77 +159,138 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   Widget _providerRow(L10n l10n, AgentProvider p) {
     final masked = _masked[p];
     final active = p == _provider;
-    return ExpansionTile(
-      key: AgentSettingsKeys.agentProviderRow(p.id),
-      title: Wrap(
-        spacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(p.title),
-          if (active)
-            withSemanticsId(AgentSettingsIds.agentProviderActive, Text(
-              l10n.agentProviderActive,
-              key: AgentSettingsKeys.agentProviderActive(p.id),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            )),
-        ],
+    final t = BCPalette.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: t.sur,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.bd),
       ),
-      subtitle: withSemanticsId(AgentSettingsIds.agentKeyMasked, Text(
-        masked ?? l10n.agentKeyNotSet,
-        key: AgentSettingsKeys.agentKeyMasked(p.id),
-      )),
-      leading: Icon(masked == null ? Icons.key_off : Icons.key),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (p.isCustom) ...[
-          withSemanticsId(AgentSettingsIds.agentCustomBase, TextField(
-            key: AgentSettingsKeys.agentCustomBase,
-            controller: _baseController,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _persist(),
-            onEditingComplete: _persist,
-            decoration: InputDecoration(
-              labelText: l10n.agentCustomBaseLabel,
-              errorText: _baseController.text.isEmpty || _base != null
-                  ? null
-                  : l10n.agentCustomBaseInvalid,
-            ),
-          )),
-          const SizedBox(height: 12),
-        ],
-        withSemanticsId(AgentSettingsIds.agentKeyInput, TextField(
-          key: AgentSettingsKeys.agentKeyInput(p.id),
-          controller: _controllers[p],
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: InputDecoration(labelText: l10n.agentKeyLabel),
-        )),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: t.ink3,
+        collapsedIconColor: t.ink3,
+        key: AgentSettingsKeys.agentProviderRow(p.id),
+        title: Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            withSemanticsId(AgentSettingsIds.agentKeySave, FilledButton(
-              key: AgentSettingsKeys.agentKeySave(p.id),
-              onPressed: () => _save(p),
-              child: Text(masked == null ? l10n.agentKeySave : l10n.agentKeyReplace),
-            )),
-            if (masked != null)
-              withSemanticsId(AgentSettingsIds.agentKeyRemove, OutlinedButton(
-                key: AgentSettingsKeys.agentKeyRemove(p.id),
-                onPressed: () => _remove(p),
-                child: Text(l10n.agentKeyRemove),
-              )),
+            Text(
+              p.title,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: t.ink,
+              ),
+            ),
+            if (active)
+              withSemanticsId(
+                AgentSettingsIds.agentProviderActive,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.accSoft,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    l10n.agentProviderActive,
+                    key: AgentSettingsKeys.agentProviderActive(p.id),
+                    style: TextStyle(
+                      color: t.acc,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
-      ],
+        subtitle: withSemanticsId(
+          AgentSettingsIds.agentKeyMasked,
+          Text(
+            masked ?? l10n.agentKeyNotSet,
+            key: AgentSettingsKeys.agentKeyMasked(p.id),
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 10.5,
+              color: t.ink3,
+            ),
+          ),
+        ),
+        leading: Icon(
+          masked == null ? Icons.key_off : Icons.key,
+          size: 18,
+          color: masked == null ? t.ink3 : t.amber,
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (p.isCustom) ...[
+            withSemanticsId(
+              AgentSettingsIds.agentCustomBase,
+              TextField(
+                key: AgentSettingsKeys.agentCustomBase,
+                controller: _baseController,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _persist(),
+                onEditingComplete: _persist,
+                decoration: InputDecoration(
+                  labelText: l10n.agentCustomBaseLabel,
+                  errorText: _baseController.text.isEmpty || _base != null
+                      ? null
+                      : l10n.agentCustomBaseInvalid,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          withSemanticsId(
+            AgentSettingsIds.agentKeyInput,
+            TextField(
+              key: AgentSettingsKeys.agentKeyInput(p.id),
+              controller: _controllers[p],
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: l10n.agentKeyLabel),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              withSemanticsId(
+                AgentSettingsIds.agentKeySave,
+                FilledButton(
+                  key: AgentSettingsKeys.agentKeySave(p.id),
+                  onPressed: () => _save(p),
+                  child: Text(
+                    masked == null ? l10n.agentKeySave : l10n.agentKeyReplace,
+                  ),
+                ),
+              ),
+              if (masked != null)
+                withSemanticsId(
+                  AgentSettingsIds.agentKeyRemove,
+                  OutlinedButton(
+                    key: AgentSettingsKeys.agentKeyRemove(p.id),
+                    onPressed: () => _remove(p),
+                    child: Text(l10n.agentKeyRemove),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -236,82 +298,108 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
+    final t = BCPalette.of(context);
+    final head = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: t.ink,
+    );
     return Scaffold(
+      backgroundColor: t.bg,
       appBar: AppBar(title: Text(l10n.agentSettingsTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(l10n.agentProvidersTitle, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
+          Text(l10n.agentProvidersTitle, style: head),
+          const SizedBox(height: 12),
           for (final p in AgentProvider.values) _providerRow(l10n, p),
           const SizedBox(height: 16),
-          Text(l10n.agentKeyNote),
-          const Divider(height: 32),
-          Text(l10n.agentWorkTitle, style: theme.textTheme.titleMedium),
+          Text(
+            l10n.agentKeyNote,
+            style: TextStyle(fontSize: 12, color: t.ink3),
+          ),
+          Divider(height: 32, color: t.bd),
+          Text(l10n.agentWorkTitle, style: head),
           const SizedBox(height: 12),
           InputDecorator(
             decoration: InputDecoration(labelText: l10n.agentProviderLabel),
-            child: withSemanticsId(AgentSettingsIds.agentProviderSelect, DropdownButton<AgentProvider>(
-              key: AgentSettingsKeys.agentProviderSelect,
-              value: _provider,
-              isExpanded: true,
-              isDense: true,
-              underline: const SizedBox.shrink(),
-              items: [
-                for (final p in AgentProvider.values)
-                  DropdownMenuItem(
-                    value: p,
-                    child: Text(
-                      _masked[p] == null && _masked.isNotEmpty
-                          ? '${p.title} (${l10n.agentProviderNoKey})'
-                          : p.title,
+            child: withSemanticsId(
+              AgentSettingsIds.agentProviderSelect,
+              DropdownButton<AgentProvider>(
+                key: AgentSettingsKeys.agentProviderSelect,
+                value: _provider,
+                isExpanded: true,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: [
+                  for (final p in AgentProvider.values)
+                    DropdownMenuItem(
+                      value: p,
+                      child: Text(
+                        _masked[p] == null && _masked.isNotEmpty
+                            ? '${p.title} (${l10n.agentProviderNoKey})'
+                            : p.title,
+                      ),
                     ),
-                  ),
-              ],
-              onChanged: _pickProvider,
-            )),
+                ],
+                onChanged: _pickProvider,
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: withSemanticsId(AgentSettingsIds.agentModelField, TextField(
-                  key: AgentSettingsKeys.agentModelField,
-                  controller: _modelController,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  onChanged: (_) => _persist(),
-                  decoration: InputDecoration(labelText: l10n.agentModelLabel),
-                )),
+                child: withSemanticsId(
+                  AgentSettingsIds.agentModelField,
+                  TextField(
+                    key: AgentSettingsKeys.agentModelField,
+                    controller: _modelController,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (_) => _persist(),
+                    decoration: InputDecoration(
+                      labelText: l10n.agentModelLabel,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
-              withSemanticsId(AgentSettingsIds.agentModelLoad, OutlinedButton(
-                key: AgentSettingsKeys.agentModelLoad,
-                onPressed: _loadModels,
-                child: Text(l10n.agentModelLoad),
-              )),
+              withSemanticsId(
+                AgentSettingsIds.agentModelLoad,
+                OutlinedButton(
+                  key: AgentSettingsKeys.agentModelLoad,
+                  onPressed: _loadModels,
+                  child: Text(l10n.agentModelLoad),
+                ),
+              ),
             ],
           ),
           if (_loadError != null) Text(_loadError!),
           const SizedBox(height: 12),
           InputDecorator(
             decoration: InputDecoration(labelText: l10n.agentEffortLabel),
-            child: withSemanticsId(AgentSettingsIds.agentEffortSelect, DropdownButton<AgentEffort>(
-              key: AgentSettingsKeys.agentEffortSelect,
-              value: _effort,
-              isExpanded: true,
-              isDense: true,
-              underline: const SizedBox.shrink(),
-              items: [
-                for (final e in AgentEffort.values)
-                  DropdownMenuItem(value: e, child: Text(agentEffortText(l10n, e))),
-              ],
-              onChanged: (e) async {
-                if (e == null) return;
-                setState(() => _effort = e);
-                await _store.saveEffort(e);
-              },
-            )),
+            child: withSemanticsId(
+              AgentSettingsIds.agentEffortSelect,
+              DropdownButton<AgentEffort>(
+                key: AgentSettingsKeys.agentEffortSelect,
+                value: _effort,
+                isExpanded: true,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: [
+                  for (final e in AgentEffort.values)
+                    DropdownMenuItem(
+                      value: e,
+                      child: Text(agentEffortText(l10n, e)),
+                    ),
+                ],
+                onChanged: (e) async {
+                  if (e == null) return;
+                  setState(() => _effort = e);
+                  await _store.saveEffort(e);
+                },
+              ),
+            ),
           ),
         ],
       ),

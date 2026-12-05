@@ -545,10 +545,90 @@ pub extern "C" fn barechat_send_message_start(
     json_content: *const c_char,
     op: *const c_char,
 ) -> i32 {
+    send_message_start_impl(handle, room_id, json_content, op, std::ptr::null())
+}
+
+/// [`barechat_send_message_start`] with a caller-chosen `send_token`
+/// (REQ-MEDIA-075): while the job runs, `barechat_cancel_send(handle, room_id,
+/// send_token)` aborts the send before the event is created on the server
+/// (`{"ok":true,"cancelled":true,"reason":"before_queue"|"aborted"}`; the job
+/// then resolves to `{"cancelled":true}`), or answers `cancelled:false,
+/// reason:"already_sent"` once it was confirmed. The token must be unique among
+/// the sends in flight. Result otherwise as the plain twin.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_message_token_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+    op: *const c_char,
+    send_token: *const c_char,
+) -> i32 {
+    send_message_start_impl(handle, room_id, json_content, op, send_token)
+}
+
+/// [`barechat_send_message_token_start`] for an event of `event_type` (a spec
+/// `m.sticker` is its own event type with no msgtype): the same persisted send
+/// queue, outbox, send token and result as the message twin, with the type
+/// carried to the queue and to the outbox row (a replay after a restart sends
+/// the same type). `event_type` "" means `m.room.message`. For any other type
+/// the content must be a JSON object and is sent as given (no msgtype or body
+/// is added). A separate entry point rather than a new argument of the
+/// message ones, so their callers and test doubles are unchanged.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_event_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_type: *const c_char,
+    json_content: *const c_char,
+    op: *const c_char,
+    send_token: *const c_char,
+) -> i32 {
+    let bc = handle_mut!(handle, -1);
+    let et = if event_type.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, event_type).to_owned() };
+    send_message_start_typed(handle, room_id, &et, json_content, op, send_token)
+}
+
+fn send_message_start_impl(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+    op: *const c_char,
+    send_token: *const c_char,
+) -> i32 {
+    send_message_start_typed(handle, room_id, DEFAULT_SEND_EVENT_TYPE, json_content, op, send_token)
+}
+
+/// Content of a send of `event_type`: an ordinary message gets its defaults
+/// ([normalize_send_content]); any other event must be a JSON object and is
+/// sent as it is.
+pub(crate) fn normalize_event_content(event_type: &str, json: &str) -> Result<serde_json::Value, &'static str> {
+    if event_type == DEFAULT_SEND_EVENT_TYPE { return normalize_send_content(json); }
+    match serde_json::from_str::<serde_json::Value>(json) {
+        Ok(v) if v.is_object() => Ok(v),
+        Ok(_) => Err("content must be a JSON object"),
+        Err(_) => Err("invalid JSON"),
+    }
+}
+
+fn send_message_start_typed(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_type: &str,
+    json_content: *const c_char,
+    op: *const c_char,
+    send_token: *const c_char,
+) -> i32 {
+    let event_type = if event_type.trim().is_empty() { DEFAULT_SEND_EVENT_TYPE } else { event_type }.to_owned();
     let bc = handle_mut!(handle, -1);
     let json = ffi_core::cstr_arg!(bc, json_content);
     let rid = ffi_core::cstr_arg!(bc, room_id).to_owned();
     let op_name = ffi_core::cstr_arg!(bc, op).to_owned();
+    // REQ-MEDIA-075: an optional caller-chosen token ("" = none) that
+    // barechat_cancel_send(room, token) can abort the send by. Registered
+    // here, before the job is spawned, so a cancel right after this returns
+    // already finds it.
+    let token = if send_token.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, send_token).to_owned() };
+    let inflight = if token.is_empty() { None } else { Some(crate::media_send::InflightGuard::register(&token, &rid)) };
     let room = match RoomId::parse(&rid) {
         Ok(r) => match bc.client.as_ref().and_then(|c| c.get_room(&r)) {
             Some(room) => room,
@@ -556,7 +636,7 @@ pub extern "C" fn barechat_send_message_start(
         },
         Err(_) => { set_err(bc, "invalid room id"); return -1; }
     };
-    let val = match normalize_send_content(json) {
+    let val = match normalize_event_content(&event_type, json) {
         Ok(v) => v,
         Err(e) => { set_err(bc, e); return -1; }
     };
@@ -564,9 +644,12 @@ pub extern "C" fn barechat_send_message_start(
     let store_key = bc.store_key;
     let account = bc.account.clone();
     spawn_async_job(bc, &op_name, async move {
-        match send_text_message_checked_with_outbox(&account, db_path.as_deref(), store_key.as_ref(), &room, val).await? {
-            SendOutcome::Sent(event_id) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
-            SendOutcome::Queued(txn_id) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
+        let _inflight = inflight;
+        let tok = if token.is_empty() { None } else { Some(token.as_str()) };
+        match send_event_with_outbox_cancellable(&account, db_path.as_deref(), store_key.as_ref(), &room, &event_type, val, tok).await? {
+            Some(SendOutcome::Sent(event_id)) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
+            Some(SendOutcome::Queued(txn_id)) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
+            None => Ok(serde_json::json!({"cancelled": true}).to_string()),
         }
     })
 }
@@ -590,6 +673,32 @@ pub extern "C" fn barechat_send_message_start(
 /// same as any other real send failure this function already reports this
 /// way (a `SendError` from the queue below), not a new failure shape.
 pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>) -> Result<SendOutcome, String> {
+    match send_text_message_cancellable(state, room, val, txn_id, None).await? {
+        Some(o) => Ok(o),
+        None => Err("send cancelled".to_string()),
+    }
+}
+
+/// [`send_text_message_checked`] for a send the caller can cancel by its own
+/// `send_token` (REQ-MEDIA-075, `barechat_cancel_send`). `Ok(None)` means it
+/// was cancelled and nothing reached the room. The token must already be
+/// registered by the caller ([`crate::media_send::InflightGuard`]) so a cancel
+/// that arrives before the request is queued finds it: it is then applied here,
+/// before the queue is touched, or right after the queueing (the transaction id
+/// is the caller's own, so it is known at that point).
+pub(crate) async fn send_text_message_cancellable(state: &AccountState, room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>) -> Result<Option<SendOutcome>, String> {
+    send_event_cancellable(state, room, DEFAULT_SEND_EVENT_TYPE, val, txn_id, send_token).await
+}
+
+/// The event type of every send that does not name one: an ordinary chat message.
+pub(crate) const DEFAULT_SEND_EVENT_TYPE: &str = "m.room.message";
+
+/// [`send_text_message_cancellable`] for an event of [`event_type`] (a spec
+/// `m.sticker` is its own event type, not an `m.room.message` with a msgtype).
+/// Same persisted send queue, same encryption, same bounded wait; only the
+/// type handed to the queue differs.
+pub(crate) async fn send_event_cancellable(state: &AccountState, room: &Room, event_type: &str, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>, send_token: Option<&str>) -> Result<Option<SendOutcome>, String> {
+    if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
     // REQ-E2EE-016: make sure every recipient's device list is known
     // BEFORE the request is queued. Tracking a user is persistent, so
     // the queue still has the devices when it actually encrypts and
@@ -605,6 +714,7 @@ pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: s
     if guard_recipient_devices(state, room).await == RecipientDeviceCheck::ZeroRecipients {
         return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
     }
+    if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
 
     // REQ-E2EE-025: snapshot known devices' `m.no_olm` withheld-code flags
     // BEFORE queuing the send, so the same read taken again after can be
@@ -621,8 +731,20 @@ pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: s
     let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
         ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
     let supplied_txn_id = txn_id.clone();
-    let _send_handle = queue.send_raw_with_txn(raw, "m.room.message".to_string(), txn_id).await
+    let _send_handle = queue.send_raw_with_txn(raw, event_type.to_string(), txn_id).await
         .map_err(|e| e.to_string())?;
+    // A cancel that arrived while the request was being queued only set a
+    // flag: apply it now that the queue transaction exists.
+    if let (Some(t), Some(tx)) = (send_token, supplied_txn_id.as_ref()) {
+        if crate::media_send::inflight_set_txn(t, tx.as_str()) {
+            let client = room.client();
+            if let Ok(crate::outbox::AbortOutcome::Aborted) =
+                crate::outbox::abort_pending_send(&client, room.room_id(), tx.as_str()).await
+            {
+                return Ok(None);
+            }
+        }
+    }
     // `SendHandle` doesn't expose its own transaction id publicly; the
     // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
     // it — `updates` was subscribed BEFORE calling `send_raw` above, so
@@ -650,7 +772,7 @@ pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: s
     loop {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         if remaining.is_zero() {
-            return Ok(SendOutcome::Queued(txn_id.to_string()));
+            return Ok(Some(SendOutcome::Queued(txn_id.to_string())));
         }
         match tokio::time::timeout(remaining, updates.recv()).await {
             Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
@@ -680,7 +802,12 @@ pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: s
                 if withheld_device_without_olm_session(&pre_send_withheld, &post_send_sessions) {
                     return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
                 }
-                return Ok(SendOutcome::Sent(event_id.to_string()));
+                return Ok(Some(SendOutcome::Sent(event_id.to_string())));
+            }
+            Ok(Ok(RoomSendQueueUpdate::CancelledLocalEvent { transaction_id }))
+                if transaction_id == txn_id =>
+            {
+                return Ok(None);
             }
             Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
                 if transaction_id == txn_id =>
@@ -688,7 +815,7 @@ pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: s
                 if is_recoverable {
                     // Not abandoned: still durably queued, will be
                     // retried once the queue is re-enabled (reconnect).
-                    return Ok(SendOutcome::Queued(txn_id.to_string()));
+                    return Ok(Some(SendOutcome::Queued(txn_id.to_string())));
                 }
                 return Err(error.to_string());
             }
@@ -698,8 +825,8 @@ pub async fn send_text_message_checked(state: &AccountState, room: &Room, val: s
             // Broadcast channel lagged/closed: the request is still
             // durably queued regardless: report it as queued rather
             // than guessing at a failure that may not have happened.
-            Ok(Err(_)) => return Ok(SendOutcome::Queued(txn_id.to_string())),
-            Err(_) => return Ok(SendOutcome::Queued(txn_id.to_string())),
+            Ok(Err(_)) => return Ok(Some(SendOutcome::Queued(txn_id.to_string()))),
+            Err(_) => return Ok(Some(SendOutcome::Queued(txn_id.to_string()))),
         }
     }
 }
@@ -714,13 +841,46 @@ pub async fn send_text_message_checked_with_outbox(
     room: &Room,
     val: serde_json::Value,
 ) -> Result<SendOutcome, String> {
+    match send_text_message_with_outbox_cancellable(state, db_path, key, room, val, None).await? {
+        Some(o) => Ok(o),
+        None => Err("send cancelled".to_string()),
+    }
+}
+
+/// [`send_text_message_checked_with_outbox`] for a send cancellable by its own
+/// `send_token` (REQ-MEDIA-075); `Ok(None)` = cancelled, nothing reached the
+/// room and the outbox row is gone.
+pub(crate) async fn send_text_message_with_outbox_cancellable(
+    state: &AccountState,
+    db_path: Option<&str>,
+    key: Option<&[u8; 32]>,
+    room: &Room,
+    val: serde_json::Value,
+    send_token: Option<&str>,
+) -> Result<Option<SendOutcome>, String> {
+    send_event_with_outbox_cancellable(state, db_path, key, room, DEFAULT_SEND_EVENT_TYPE, val, send_token).await
+}
+
+/// [`send_text_message_with_outbox_cancellable`] for an event of
+/// [`event_type`]: the outbox row records the type, so a replay after a
+/// restart sends the same type.
+pub(crate) async fn send_event_with_outbox_cancellable(
+    state: &AccountState,
+    db_path: Option<&str>,
+    key: Option<&[u8; 32]>,
+    room: &Room,
+    event_type: &str,
+    val: serde_json::Value,
+    send_token: Option<&str>,
+) -> Result<Option<SendOutcome>, String> {
     let txn_owned = ruma_common::TransactionId::new().to_owned();
     let txn_str = txn_owned.to_string();
+    if crate::media_send::inflight_cancelled(send_token) { return Ok(None); }
     if let Some(db) = db_path {
-        let _ = outbox_insert_with_key(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key);
+        let _ = outbox_insert_typed(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str), key, event_type);
     }
-    let res = send_text_message_checked(state, room, val, Some(txn_owned)).await;
-    if let Ok(SendOutcome::Sent(_)) = &res {
+    let res = send_event_cancellable(state, room, event_type, val, Some(txn_owned), send_token).await;
+    if let Ok(Some(SendOutcome::Sent(_))) = &res {
         if let Some(db) = db_path {
             let _ = outbox_delete(db, &txn_str);
         }
@@ -730,7 +890,12 @@ pub async fn send_text_message_checked_with_outbox(
     // outbox row exists only to cover the window before the queue accepted
     // the send; keeping it would let [flush_outbox] enqueue a second copy
     // after the queue has already delivered the first.
-    if let (Ok(SendOutcome::Queued(_)), Some(db)) = (&res, db_path) {
+    if let (Ok(Some(SendOutcome::Queued(_))), Some(db)) = (&res, db_path) {
+        let _ = outbox_delete(db, &txn_str);
+    }
+    // Cancelled before the queue took it, or aborted from it: no row may stay
+    // behind for flush_outbox to send later.
+    if let (Ok(None), Some(db)) = (&res, db_path) {
         let _ = outbox_delete(db, &txn_str);
     }
     res

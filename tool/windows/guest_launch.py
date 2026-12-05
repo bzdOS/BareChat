@@ -92,6 +92,7 @@ CAPTURE_TIMEOUT = 60  # seconds the guest screen capture may take before frame_e
 EVIDENCE_BUDGET = 45
 
 LAUNCH = r"""
+@S1TEMP@
 $ErrorActionPreference = 'Continue'
 $exe = @EXE@
 $wait = @WAIT@
@@ -295,6 +296,7 @@ $tn = '@TASK@'
 @SCHHELPER@
 # The scratch directory is readable only by SYSTEM and Administrators, and the
 # session-1 account must read the script and write its report and frame.
+@S1TEMPPREP@
 New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
 $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
@@ -517,7 +519,8 @@ def main():
         out = G.guest_tmp() + f"\\launch{os.getpid()}"
         script = out + ".ps1"
         G.guest_mkdirs(G.guest_tmp())
-        launch = (LAUNCH.replace("@REP@", G.REP_PS)
+        launch = (LAUNCH.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
+                  .replace("@REP@", G.REP_PS)
                   .replace("@EXE@", G.ps_quote(args.exe))
                   .replace("@WAIT@", str(args.wait))
                   .replace("@CLOSE@", "$true" if args.close else "$false")
@@ -528,7 +531,8 @@ def main():
                   .replace("@RUSTLOG@", rust_log_lines(args.rust_log)))
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
         try:
-            rc, text = G.guest_ps(START.replace("@SESSION1RU@", G.SESSION1_RU)
+            rc, text = G.guest_ps(START.replace("@S1TEMPPREP@", G.SESSION1_TEMP_PREP)
+                                  .replace("@SESSION1RU@", G.SESSION1_RU)
                                   .replace("@SCHHELPER@", G.SCHTASKS_HELPER)
                                   .replace("@TASK@", task_name())
                                   .replace("@SCRIPT@", script)

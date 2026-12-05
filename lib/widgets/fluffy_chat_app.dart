@@ -8,6 +8,7 @@ import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/ui/core_log_overlay.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/features/locale_resolution.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/oled_integration.dart';
@@ -33,41 +34,36 @@ class App extends StatelessWidget {
   static final GoRouter router = GoRouter(
     routes: AppRoutes.routes,
     debugLogDiagnostics: true,
+    redirect: (context, state) {
+      final cfg = router.routerDelegate.currentConfiguration;
+      return ignoreForeignUriRedirect(
+        state.uri,
+        cfg.isEmpty ? null : cfg.uri.toString(),
+      );
+    },
   );
 
   @override
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        final light =
-            lightDynamic ??
-            FluffyThemes.buildTheme(
-              context,
-              Brightness.light,
-              null,
-            ).colorScheme;
-        final dark =
-            darkDynamic ??
-            FluffyThemes.buildTheme(context, Brightness.dark, null).colorScheme;
         return ListenableBuilder(
-          // Rebuild on app-state changes AND sync ticks (the backend notifies
-          // on every sync result, which carries room unread counts).
-          listenable: Listenable.merge([AppState(), AppState().backend]),
+          // Rebuild on app-state changes only. The backend notifies on every
+          // sync result (once a second); rebuilding the MaterialApp for each
+          // one built a new ThemeData that is not equal to the old one, so
+          // every Theme dependent rebuilt and every Scrollable replaced its
+          // ScrollPosition: the list's semantics node lost its scroll data
+          // and got it back a frame later, twice a second on an idle screen,
+          // and Android's uiautomator never saw an idle window. The sync
+          // ticks only matter for the unread count in the window title,
+          // which [_UnreadTitle] below follows by itself.
+          listenable: AppState(),
           builder: (context, _) {
             final appState = AppState();
             final locale = appState.locale.isEmpty
                 ? null
                 : localeFromStoredCode(appState.locale, L10n.supportedLocales);
-            // Mirror the launcher badge logic: rooms with new messages,
-            // excluding muted ones.
-            final unread = appState.backend.rooms.fold<int>(0, (sum, r) {
-              if (r.hasNewMessages && !appState.isMuted(r.id))
-                return sum + r.unreadCount;
-              return sum;
-            });
-            final title = unread > 0
-                ? '${AppSettings.applicationName.value} ($unread)'
-                : AppSettings.applicationName.value;
+            final title = AppSettings.applicationName.value;
             return ThemeBuilder(
               builder: (context, themeMode, primaryColor) {
                 // REQ-PLAT-038: honor the system "reduce motion" preference
@@ -76,17 +72,12 @@ class App extends StatelessWidget {
                 // swapping in a PageTransitionsTheme that shows the new
                 // route instantly instead of sliding/fading it in.
                 final reduceMotion = reduceMotionOf(context);
-                var theme = FluffyThemes.buildTheme(
-                  context,
-                  Brightness.light,
-                  primaryColor ?? light.primary,
-                );
+                // Design system 0.9: colours, fonts and radii come from the
+                // generated tokens only; neither Material You nor a user
+                // primary colour is applied over them any more.
+                var theme = FluffyThemes.buildTheme(context, Brightness.light);
                 var darkTheme = maybeApplyOled(
-                  FluffyThemes.buildTheme(
-                    context,
-                    Brightness.dark,
-                    primaryColor ?? dark.primary,
-                  ),
+                  FluffyThemes.buildTheme(context, Brightness.dark),
                   Brightness.dark,
                 );
                 if (reduceMotion) {
@@ -129,31 +120,17 @@ class App extends StatelessWidget {
                         .toRadixString(16),
                     'reduceMotion': reduceMotion,
                     'locale': locale?.toLanguageTag(),
-                    // REQ-THEME-023: whether the PLATFORM actually handed us
-                    // a Material You scheme, as opposed to us falling back
-                    // to the seeded palette. Reported separately from the
-                    // resulting colors, because "dynamic colors applied" and
-                    // "some accent color is in use" are different claims and
-                    // only the first one answers the requirement.
+                    // REQ-THEME-023: whether the PLATFORM offers a Material
+                    // You scheme. Report only: the app does not apply it.
                     'dynamicColorAvailable': lightDynamic != null,
                     'dynamicLightPrimary': lightDynamic?.primary.hexValue
                         .toRadixString(16),
                     'dynamicDarkPrimary': darkDynamic?.primary.hexValue
                         .toRadixString(16),
-                    // The app's own configured seed, resolved WITHOUT any
-                    // platform input, so it can be compared against what is
-                    // actually applied. (`light`/`dark` above are already
-                    // "dynamic or fallback", so they are not this value.)
-                    'staticSeedLightPrimary': FluffyThemes.buildTheme(
-                      context,
-                      Brightness.light,
-                      null,
-                    ).colorScheme.primary.hexValue.toRadixString(16),
-                    'staticSeedDarkPrimary': FluffyThemes.buildTheme(
-                      context,
-                      Brightness.dark,
-                      null,
-                    ).colorScheme.primary.hexValue.toRadixString(16),
+                    'tokenLightPrimary': BCTokens.light.acc.hexValue
+                        .toRadixString(16),
+                    'tokenDarkPrimary': BCTokens.dark.acc.hexValue
+                        .toRadixString(16),
                     'appliedPrimary': effectiveTheme
                         .colorScheme
                         .primary
@@ -215,11 +192,13 @@ class App extends StatelessWidget {
                     builder: (context, child) => CoreLogOverlayHost(
                       child: QuitShortcuts(
                       child: AppLockGate(
-                        child: overlayAllowed
-                            ? AccessibilityTools(
-                                child: child ?? const SizedBox.shrink(),
-                              )
-                            : (child ?? const SizedBox.shrink()),
+                        child: _UnreadTitle(
+                          child: overlayAllowed
+                              ? AccessibilityTools(
+                                  child: child ?? const SizedBox.shrink(),
+                                )
+                              : (child ?? const SizedBox.shrink()),
+                        ),
                       ),
                       ),
                     ),
@@ -228,6 +207,38 @@ class App extends StatelessWidget {
               },
             );
           },
+        );
+      },
+    );
+  }
+}
+
+/// purpose: Window / task-switcher title with the unread count, refreshed on
+///   every sync tick without rebuilding anything but the [Title] itself.
+class _UnreadTitle extends StatelessWidget {
+  const _UnreadTitle({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppState();
+    return ListenableBuilder(
+      listenable: appState.backend,
+      builder: (context, _) {
+        // Mirror the launcher badge logic: rooms with new messages,
+        // excluding muted ones.
+        final unread = appState.backend.rooms.fold<int>(0, (sum, r) {
+          if (r.hasNewMessages && !appState.isMuted(r.id)) {
+            return sum + r.unreadCount;
+          }
+          return sum;
+        });
+        final name = AppSettings.applicationName.value;
+        return Title(
+          title: unread > 0 ? '$name ($unread)' : name,
+          color: Theme.of(context).primaryColor,
+          child: child,
         );
       },
     );

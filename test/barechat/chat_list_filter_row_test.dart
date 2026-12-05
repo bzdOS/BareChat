@@ -3,6 +3,7 @@
 //
 // Chat list filter chips: one non-wrapping row, list starts right below it,
 // every BCChatFilter stays reachable (UX242 item 1).
+import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -111,10 +112,20 @@ void main() {
       }
       expect(tester.getSize(more).shortestSide, greaterThanOrEqualTo(48));
       final searchBottom = tester.getBottomLeft(find.byType(TextField).first).dy;
+      // In the plain list (filter All, no search) the agent row is the first
+      // list row and counts as part of the list: it must start right below
+      // the controls and the first room must follow it with no gap.
+      final agent = find.byType(AgentListEntry);
+      expect(agent, findsOneWidget);
+      final agentTop = tester.getTopLeft(agent).dy;
+      final agentBottom = tester.getBottomLeft(agent).dy;
+      expect(agentTop - searchBottom, lessThanOrEqualTo(64),
+          reason: 'search bottom $searchBottom, agent row top $agentTop');
+      expect(agentTop, greaterThanOrEqualTo(searchBottom));
       final firstRow = tester.getTopLeft(find.byType(BCChatListItem).first).dy;
-      expect(firstRow - searchBottom, lessThanOrEqualTo(64),
-          reason: 'search bottom $searchBottom, first row top $firstRow');
-      expect(firstRow, greaterThanOrEqualTo(searchBottom));
+      expect(firstRow - agentBottom, lessThanOrEqualTo(8),
+          reason: 'agent bottom $agentBottom, first room top $firstRow');
+      expect(firstRow, greaterThanOrEqualTo(agentBottom));
     });
 
     testWidgets('$tag: every filter is reachable and selectable', (

@@ -515,6 +515,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final canShowItem =
         !_loadingAuthor && _itemIndex >= 0 && _itemIndex < _items.length;
     return Scaffold(
+      // Fixed on purpose: full-screen media viewer, black backdrop and white controls in every theme.
       backgroundColor: Colors.black,
       body: SafeArea(
         child: canShowItem
@@ -625,7 +626,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       ),
                     ),
                     if (_isAuthor(item))
-                      withSemanticsId(StoryViewerIds.storyDeleteButton, IconButton(
+                      withSemanticsIdAndTooltip(StoryViewerIds.storyDeleteButton, L10n.of(context).deleteStoryTooltip, IconButton(
                         key: StoryViewerKeys.storyDeleteButton,
                         tooltip: L10n.of(context).deleteStoryTooltip,
                         icon: const Icon(

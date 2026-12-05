@@ -20,7 +20,7 @@ class GenConfig:
     lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
     prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
     class_name: str = 'RustSdkBackend'
-    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource'
+    implements: str | None = 'MatrixBackend, LocalMembersSource, CachedMessagesSource, SessionEndedSource, StartupProgressSource, SyncStateSource, HistoryBackupCapable, EventNotifyActionsSource, TypedEventSender'
     import_paths: list = field(default_factory=lambda: [
         'package:barechat/barechat/domain/core_error_kind.dart',
         'package:barechat/barechat/domain/core_log_source.dart',
@@ -165,6 +165,7 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}get_thread_relations', f'{p}get_thread_receipts',  # hand-written overrides in the template (off the UI isolate)
         f'{p}enable_encryption',  # hand-written override in the template (off the UI isolate)
         f'{p}abort_pending_send',  # hand-written override in the template (off the UI isolate)
+        f'{p}cancel_send',  # hand-written override in the template (off the UI isolate)
         f'{p}get_space_hierarchy',
         f'{p}knock',  # only knockRoom (an override on the template) uses it; the generated wrapper had no caller
     }
@@ -408,6 +409,7 @@ def _lookup_only(fn, cfg):
                           f'{cfg.prefix}enable_encryption',
                           # abortPendingSend: waits on the send queue lock, off the UI isolate.
                           f'{cfg.prefix}abort_pending_send',
+                          f'{cfg.prefix}cancel_send',
                           # Account calls that wait on the server (devices, key
                           # backup): called through _stringArgsIsolate /
                           # _i32ArgsIsolate on a background isolate.

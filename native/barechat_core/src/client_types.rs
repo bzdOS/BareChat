@@ -40,6 +40,10 @@ pub struct BareChatClient {
     /// Background sync loop state (written by spawned tokio task).
     pub sync: Arc<Mutex<SyncState>>,
     pub sync_task: Option<tokio::task::JoinHandle<()>>,
+    /// Outgoing E2EE request sender of this handle's client. Owned here, not
+    /// by the sync task, so a sync restart (which aborts the task) leaves a
+    /// running keys upload alone; dropped on destroy.
+    pub crypto_flusher: Option<Arc<crate::sync_loop::CryptoFlusher>>,
     /// Events the SDK's redecryptor (R2D2) decrypted after they were first
     /// delivered undecrypted, as timeline JSON per room; drained into
     /// `new_events` by the next sync result.
@@ -105,6 +109,12 @@ pub struct BareChatClient {
 pub struct AccountState {
     /// REQ-AUTH-034: login/first-sync/probe/sync-state progress of this account.
     pub(crate) startup_progress: Mutex<StartupProgress>,
+    /// Last progress the UI-isolate read `barechat_startup_progress` saw. Only
+    /// that reader touches it (writers never do), so it is never contended; it
+    /// answers when `startup_progress` is busy, so the read never waits.
+    pub(crate) startup_progress_last: Mutex<Option<StartupProgress>>,
+    /// Same for `barechat_sync_state`: last status the reader saw.
+    pub(crate) sync_status_last: Mutex<Option<SyncStatus>>,
     /// REQ-AUTH-034: finished per-room probes of this account, by room key.
     pub(crate) room_probes: Mutex<HashMap<String, RoomProbe>>,
     /// REQ-AUTH-034: room keys with a probe in flight for this account.

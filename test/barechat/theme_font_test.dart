@@ -68,35 +68,38 @@ void main() {
   }
 
   // covers: REQ-THEME-021
-  testWidgets('REQ-THEME-021: light theme defaults to Roboto', (tester) async {
+  testWidgets('REQ-THEME-021: light theme defaults to Inter', (tester) async {
     final theme = await buildThemeIn(tester, Brightness.light);
-    expect(theme.textTheme.bodyMedium?.fontFamily, 'Roboto');
-    expect(theme.textTheme.titleLarge?.fontFamily, 'Roboto');
-    expect(theme.primaryTextTheme.bodyMedium?.fontFamily, 'Roboto');
+    // Design system 0.9 (REQ-THEME-041): the text face is Inter now.
+    expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
+    expect(theme.textTheme.titleLarge?.fontFamily, 'Inter');
+    expect(theme.primaryTextTheme.bodyMedium?.fontFamily, 'Inter');
   });
 
   // covers: REQ-THEME-021
   testWidgets(
-    'REQ-THEME-021: dark theme also defaults to Roboto (not just light)',
+    'REQ-THEME-021: dark theme also defaults to Inter (not just light)',
     (tester) async {
       final theme = await buildThemeIn(tester, Brightness.dark);
-      expect(theme.textTheme.bodyMedium?.fontFamily, 'Roboto');
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
     },
   );
 
   testWidgets(
     'REQ-THEME-021: a plain Text widget under the real theme inherits '
-    'Roboto by default (not a platform system font)',
+    'Inter by default (not a platform system font)',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: await buildThemeIn(tester, Brightness.light),
-          home: const Scaffold(body: Text('hello', key: ValueKey('probe'))),
+          // Material supplies the theme's bodyMedium as the default style.
+          home: const Material(child: Text('hello', key: ValueKey('probe'))),
         ),
       );
-      await tester.pump();
+      // MaterialApp animates the theme change; let the real theme settle.
+      await tester.pumpAndSettle();
       final context = tester.element(find.byKey(const ValueKey('probe')));
-      expect(DefaultTextStyle.of(context).style.fontFamily, 'Roboto');
+      expect(DefaultTextStyle.of(context).style.fontFamily, 'Inter');
     },
   );
 

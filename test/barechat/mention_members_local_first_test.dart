@@ -21,7 +21,7 @@ class _Backend implements MatrixBackend, LocalMembersSource {
   final sent = <String>[];
 
   @override
-  Future<String?> sendMessage(String roomId, String contentJson) async {
+  Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) async {
     sent.add(contentJson);
     return '\$sent${sent.length}';
   }

@@ -131,6 +131,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "attachSheetCamera": "Camera",
     "attachmentsReDownloadedExplanation": "Attachments are re-downloaded and re-decrypted automatically the next time you open them — nothing is lost.",
     "attribution": "Attribution",
     "autoHideTitleBar": "Auto-hide title bar",
@@ -1797,6 +1798,24 @@
             }
         }
     },
+    "chatViewPlayVideoLabel": "Play video",
+    "chatViewOpenVideoLabel": "Open video",
+    "chatViewPlayVideoNamedLabel": "Play video {name}",
+    "@chatViewPlayVideoNamedLabel": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewOpenVideoNamedLabel": "Open video {name}",
+    "@chatViewOpenVideoNamedLabel": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
     "chatViewViewFullImageLabel": "View full image",
     "chatViewViewMapTooltip": "View map",
     "chatViewViewPinnedMessagesTooltip": "View pinned messages (Ctrl+Shift+P)",
@@ -1821,6 +1840,7 @@
             }
         }
     },
+    "chatViewCancelUpload": "Cancel upload",
     "chatViewWaitingToSend": "Waiting to send…",
     "chatViewWaitingToSendTooltip": "Waiting for a connection — will send automatically",
     "chatWallpaperTitle": "Chat wallpaper",
@@ -2521,6 +2541,9 @@
         }
     },
     "importFromZip": "Import from zip",
+    "importFromPhotos": "From photos",
+    "importPhotosTooltip": "Make stickers from your photos (JPEG, PNG)",
+    "myStickersPackName": "My stickers",
     "importStickerPackTooltip": "Import sticker pack (.zip)",
     "importThemeFromFile": "Import theme from file",
     "importZipHint": "Import a .zip of PNG/WebP files as a sticker pack.",
@@ -4657,6 +4680,20 @@
     "agentMessageHint": "Message the agent",
     "agentEmptyChat": "Say hello to your agent.",
     "agentClearChat": "Clear conversation",
+    "agentWorking": "The agent is working…",
+    "agentHubTask": "Task to hub",
+    "agentHubTaskCreated": "Hub task created: {id}",
+    "@agentHubTaskCreated": {"placeholders": {"id": {"type": "String"}}},
+    "agentHubTaskFailed": "Hub task failed: {error}",
+    "@agentHubTaskFailed": {"placeholders": {"error": {"type": "String"}}},
+    "agentHubOverviewTitle": "Whole hub",
+    "agentHubTabTasks": "Tasks",
+    "agentHubTabJournal": "Journal",
+    "agentHubTabPresence": "Presence",
+    "agentHubEmpty": "Nothing here.",
+    "agentHubUnavailable": "This hub tool is not available.",
+    "agentHubLoadError": "Could not load: {error}",
+    "@agentHubLoadError": {"placeholders": {"error": {"type": "String"}}},
     "agentErrorBadKey": "The API key was rejected. Check or replace it in settings.",
     "agentErrorNetwork": "Network error. Check your connection and try again.",
     "agentErrorHttp": "The service returned an error (HTTP {status}). Try again later.",
@@ -4723,5 +4760,7 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "videoNoteAttach": "Video message",
+    "appShellSelectChat": "Select a chat to start"
 }

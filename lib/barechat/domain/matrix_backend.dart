@@ -28,6 +28,48 @@ Future<List<BCUser>> roomMembersLocal(MatrixBackend backend, String roomId) =>
         ? (backend as LocalMembersSource).getMembersLocal(roomId)
         : backend.getMembers(roomId);
 
+/// purpose: A backend that can send an event of any type (a spec `m.sticker` is
+///   its own event type, not an `m.room.message` with a msgtype) through the
+///   same persisted send queue as [MatrixBackend.sendMessage]: it does not wait
+///   for the server on the UI isolate, an offline send is queued (and replayed
+///   with its type after a restart), and a send token lets [MatrixBackend.cancelSend]
+///   abort it. Kept apart from [MatrixBackend] (like [LocalMembersSource]) so the
+///   many test doubles that lack it keep compiling; callers use [sendRoomEvent],
+///   which falls back to [MatrixBackend.sendCallEvent] for such a double.
+abstract interface class TypedEventSender {
+  /// purpose: Send one event of [eventType] with [contentJson] (a JSON object
+  ///   string, sent as given: no msgtype or body is added) into [roomId];
+  ///   encrypted when the room is. Returns the new event's id; throws
+  ///   [MessageQueuedException] when the send is only durably queued, or
+  ///   another error on failure.
+  Future<String?> sendTypedEvent(
+    String roomId,
+    String eventType,
+    String contentJson, {
+    String? sendToken,
+  });
+}
+
+/// purpose: Send a typed event through [backend]'s queued path when it has one,
+///   else through [MatrixBackend.sendCallEvent].
+/// input: backend: MatrixBackend; roomId, eventType: String; contentJson: a JSON
+///   object string; sendToken: an optional token to cancel the send by.
+/// output: the new event's id (or null), as a future.
+Future<String?> sendRoomEvent(
+  MatrixBackend backend,
+  String roomId,
+  String eventType,
+  String contentJson, {
+  String? sendToken,
+}) => backend is TypedEventSender
+    ? (backend as TypedEventSender).sendTypedEvent(
+        roomId,
+        eventType,
+        contentJson,
+        sendToken: sendToken,
+      )
+    : backend.sendCallEvent(roomId, eventType, contentJson);
+
 /// purpose: A backend that can return a room's newest messages from its local
 ///   event cache alone, with no request to the server. Kept apart from
 ///   [MatrixBackend] (like [LocalMembersSource]) so the many backends and test
@@ -104,6 +146,14 @@ class MessageQueuedException implements Exception {
   @override
   String toString() =>
       'Message queued, not yet confirmed sent (local id: $localId)';
+}
+
+/// Thrown by [MatrixBackend.sendMedia] when the send was cancelled with
+/// [MatrixBackend.cancelSend] while it was running: nothing was sent.
+class MessageCancelledException implements Exception {
+  const MessageCancelledException();
+  @override
+  String toString() => 'Message send cancelled before it was sent';
 }
 
 /// Thrown by [MatrixBackend.register]/[MatrixBackend.registerWithAuth] when
@@ -299,7 +349,12 @@ abstract class MatrixBackend {
   /// never as "failed". See [getPendingSends] for how a caller re-discovers
   /// a still-queued message later (e.g. after reopening the room or
   /// restarting the app).
-  Future<String?> sendMessage(String roomId, String body);
+  ///
+  /// REQ-MEDIA-075: with a [sendToken] the send is registered under it for as
+  /// long as it runs, so [cancelSend] (roomId, token) aborts it before any event
+  /// is created on the server; the send then ends with
+  /// [MessageCancelledException]. The token must be unique among sends in flight.
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken});
 
   /// REQ-CHAT-064/065: list this room's still-pending (durably queued, not
   /// yet confirmed sent) messages, so a caller can re-render them after
@@ -507,11 +562,24 @@ abstract class MatrixBackend {
     int? height,
     int? durationMs,
     bool isVoice = false,
+    bool videoNote = false,
     List<int>? thumbnailBytes,
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
+    String? sendToken,
   });
+
+  /// Cancels an own attachment send that is still uploading or queued, so no
+  /// event ever reaches the room (not now, not after a restart or reconnect).
+  /// [localId] is the [sendToken] the running [sendMedia] was started with, or
+  /// the transaction id of a send that ended as [MessageQueuedException].
+  /// Returns true when the send was taken back: a [sendMedia] still running
+  /// for that token then ends with [MessageCancelledException]. False means
+  /// it was already sent (or the queue no longer holds it) and cannot be
+  /// taken back; the caller then deletes the confirmed message instead. A core
+  /// error throws.
+  Future<bool> cancelSend(String roomId, String localId);
 
   /// Prepares an already-uploaded sticker ([mxcUrl], from a locally-imported
   /// or room-emote pack — always a *plain* upload, since packs are

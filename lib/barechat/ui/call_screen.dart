@@ -9,6 +9,7 @@
 // END_CALL_SCREEN
 import 'dart:async';
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -229,6 +230,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
         _cameraOn &&
         widget.callUseCase.localStream.value != null;
     return Scaffold(
+      // Fixed on purpose: call screen is a black full-screen surface with white text in every theme.
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(
@@ -347,7 +349,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                         message: l10n.callScreenAcceptCall,
                         child: FloatingActionButton.large(
                           heroTag: 'accept',
-                          backgroundColor: Colors.green,
+                          backgroundColor: BCPalette.of(context).acc,
                           onPressed: () async {
                             setState(() => _answered = true);
                             try {
@@ -361,18 +363,18 @@ class _BCCallScreenState extends State<BCCallScreen> {
                               Navigator.of(context).pop();
                             }
                           },
-                          child: const Icon(Icons.phone, color: Colors.white),
+                          child: Icon(Icons.phone, color: BCPalette.of(context).accInk),
                         ),
                       ),
                     Tooltip(
                       message: l10n.callScreenEndCall,
                       child: FloatingActionButton.large(
                         heroTag: 'end',
-                        backgroundColor: Colors.red,
+                        backgroundColor: BCPalette.of(context).red,
                         onPressed: _onEndPressed,
-                        child: const Icon(
+                        child: Icon(
                           Icons.phone_disabled,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onError,
                         ),
                       ),
                     ),

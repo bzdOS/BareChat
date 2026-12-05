@@ -170,12 +170,20 @@ class FakeDev:
     def __init__(self, *screens):
         self.screens = [lib.parse_dump(x) for x in screens]
         self.taps = []
+        self.adbs = []
 
     def nodes(self):
         return self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
 
     def tap_node(self, n):
         self.taps.append(n["desc"])
+
+    def adb(self, *args):
+        self.adbs.append(args)
+        return ""
+
+    def swipes(self):
+        return [a for a in self.adbs if "swipe" in a]
 
 
 class InvitesFilterTests(unittest.TestCase):
@@ -239,6 +247,80 @@ class ClearInvitesFilterTests(unittest.TestCase):
         other = dump(HEADER, ("Button", "Все чаты", "[18,129][100,201]"))
         dev = FakeDev(other)
         self.assertIn("neither", lib.clear_invites_filter(dev, lambda s: None))
+
+    def test_scrolled_off_filter_row_is_swiped_back_then_all_tapped(self):
+        away = dump(HEADER, UNREAD, ("Button", "bc_x&#10;Привет", "[0,703][400,816]"))
+        dev = FakeDev(away, away, FILTERED, FILTERED, UNFILTERED)
+        self.assertEqual(lib.clear_invites_filter(dev, lambda s: None), "")
+        self.assertEqual(dev.taps, ["Все"])
+        self.assertEqual(len(dev.swipes()), 2)
+
+    def test_swipe_count_is_bounded_and_no_tap_without_target(self):
+        away = dump(HEADER, UNREAD, ("Button", "bc_x&#10;Привет", "[0,703][400,816]"))
+        dev = FakeDev(away)
+        self.assertIn("neither", lib.clear_invites_filter(dev, lambda s: None))
+        self.assertEqual(len(dev.swipes()), 6)
+        self.assertEqual(dev.taps, [])
+
+
+class OwnRoomPlanTests(unittest.TestCase):
+    """The accept_invite plan entries accept this run's own encrypted room."""
+
+    def run_entry(self, entry_of):
+        import json
+        import tempfile
+        from unittest import mock
+        import scenario
+        import test_first_sync_named_accept as t
+        old_row = ("Button", "bc_old room&#10;ПРИГЛАШЕНИЕ", "[0,603][400,716]")
+        old_acc = ("Button", "Принять", "[114,659][223,701]")
+        mine_row = ("Button", "bc_mine room&#10;ПРИГЛАШЕНИЕ", "[0,703][400,816]")
+        mine_acc = ("Button", "Принять", "[114,759][223,801]")
+        hdr = ("View", "Чаты (3) · Приглашения", "[24,63][160,105]")
+        chip = ("Button", "Приглашения (2)", "[18,129][265,201]")
+        frames = {
+            "start": t.dump(hdr, chip, CLEAR, old_row, old_acc, mine_row, mine_acc),
+            "new_joined": t.dump(hdr, chip, CLEAR, old_row, old_acc,
+                                 ("Button", "bc_mine room&#10;Привет", "[0,703][400,816]")),
+            "unfiltered": t.dump(("View", "Чаты (3)", "[24,63][160,105]"), chip)}
+        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", t.fake_run), \
+                t.no_sleep():
+            d = t.FakeDevice(td, frames)
+            r = scenario.Runner(d, {})
+            r.peer_membership = lambda: []
+            r.peer_env = {"SCENARIO_DIR": td}
+            r.rooms = {"names": {"enc": "bc_mine room"}}  # set only when the plan runs
+            fn = entry_of(r)
+            ok, _n, why = fn()
+            return ok, why, d.taps
+
+    def check(self, entry_of):
+        ok, why, taps = self.run_entry(entry_of)
+        self.assertTrue(ok, why)
+        self.assertEqual([x for x in taps if x.startswith("Принять")], ["Принять@(114, 759, 223, 801)"])
+        self.assertIn("bc_mine room", why)
+
+    def test_plan_accept_invite_takes_own_room(self):
+        self.check(lambda r: [e for e in r.plan() if e["name"] == "accept_invite"][0]["fn"])
+
+    def test_repeat_plan_accept_invite_takes_own_room(self):
+        import scenario
+        from unittest import mock
+        captured = {}
+
+        def grab(plan, *a, **k):
+            captured["plan"] = plan
+
+        def entry(r):
+            r.stand_reach = lambda: True
+            r.peer = lambda *a: (True, "")
+            import json
+            import os
+            json.dump(r.rooms, open(os.path.join(r.peer_env["SCENARIO_DIR"], "rooms.json"), "w"))
+            with mock.patch.object(scenario.lib, "run_plan", grab):
+                r.run_repeat(1)
+            return [e for e in captured["plan"] if e["name"] == "accept_invite"][0]["fn"]
+        self.check(entry)
 
 
 if __name__ == "__main__":

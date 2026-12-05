@@ -495,7 +495,7 @@ chk "journal: DELAY with extra fields" "$(awk -F'\t' -v s="$K6" '$2==s {print $9
 rm -f "$T/scn4.log"
 # mixed journal: an old 7-column OK line (branch name master) is read like the new ones by already_done, the APK choice and the OK check of the tip
 g4 commit -q --allow-empty -m m7; M7="$(g4 rev-parse HEAD)"; g4 push -q "$C4" HEAD:refs/heads/master
-mkdir -p "$S4D/master"; echo apk-old7 > "$S4D/master/app-x86_64-release.apk"; echo tag > "$S4D/master/app-x86_64-release.apk.mode"
+mkdir -p "$S4D/master"; echo apk-old7 > "$S4D/master/app-x86_64-release.apk"; echo tag > "$S4D/master/app-x86_64-release.apk.mode"; echo "$M7" > "$S4D/master/SHA"   # the published copy names its sha (parallel dispatcher); an APK of another sha is never put out
 printf '2026-01-01T00:00:00Z\t%s\tmaster\tOK\t1\ttk\trc=0\n' "$M7" >> "$J4"
 n0="$(runs4)"; run4
 chk "journal mixed: old line counts as done" "$(( $(runs4) - n0 ))" 0

@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/history_backup_prompt.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
@@ -610,7 +611,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   color: _statusUnknown
                                       ? theme.colorScheme.onSurfaceVariant
                                       : (_status?['enabled'] == true
-                                            ? Colors.green
+                                            ? BCPalette.of(context).acc
                                             : theme.colorScheme.error),
                                 ),
                               ),
@@ -635,7 +636,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   color: _statusUnknown
                                       ? theme.colorScheme.onSurfaceVariant
                                       : (_status?['enabled'] == true
-                                            ? Colors.green
+                                            ? BCPalette.of(context).acc
                                             : theme
                                                   .colorScheme
                                                   .onSurfaceVariant),
@@ -661,7 +662,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                                     .colorScheme
                                                     .onSurfaceVariant
                                               : (_status?['enabled'] == true
-                                                    ? Colors.green
+                                                    ? BCPalette.of(context).acc
                                                     : theme.colorScheme.error),
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -684,15 +685,15 @@ class _BCBackupPageState extends State<BCBackupPage>
                                       style: const TextStyle(fontSize: 11),
                                     ),
                                     backgroundColor: _status?['enabled'] == true
-                                        ? Colors.green.withValues(alpha: 0.12)
+                                        ? BCPalette.of(context).acc.withValues(alpha: 0.12)
                                         : theme.colorScheme.onSurfaceVariant
                                               .withValues(alpha: 0.12),
                                     side: BorderSide.none,
                                     avatar: _status?['enabled'] == true
-                                        ? const Icon(
+                                        ? Icon(
                                             Icons.check_circle,
                                             size: 14,
-                                            color: Colors.green,
+                                            color: BCPalette.of(context).acc,
                                           )
                                         : Icon(
                                             Icons.pause_circle_outline,
@@ -1011,7 +1012,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                             style: TextStyle(
                               fontSize: 12,
                               color: _restoreSucceeded
-                                  ? Colors.green
+                                  ? BCPalette.of(context).acc
                                   : theme.colorScheme.error,
                             ),
                           ),
@@ -1172,7 +1173,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                               Icon(
                                 Icons.check_circle,
                                 size: 18,
-                                color: Colors.green,
+                                color: BCPalette.of(context).acc,
                               ),
                               const SizedBox(width: 8),
                               Expanded(child: Text(l10n.backupReadyLabel)),
@@ -1187,8 +1188,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                                     : Icons.error_outline,
                                 size: 18,
                                 color: _status?['enabled'] == true
-                                    ? Colors.green
-                                    : Colors.orange,
+                                    ? BCPalette.of(context).acc
+                                    : BCPalette.of(context).amberHi,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -1200,10 +1201,10 @@ class _BCBackupPageState extends State<BCBackupPage>
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.check_circle,
                                   size: 18,
-                                  color: Colors.green,
+                                  color: BCPalette.of(context).acc,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -1241,7 +1242,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 Icon(
                                   Icons.check_circle,
                                   size: 18,
-                                  color: Colors.green,
+                                  color: BCPalette.of(context).acc,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(child: Text(item)),
@@ -1474,7 +1475,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.12),
+                          color: BCPalette.of(context).acc.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Row(
@@ -1483,13 +1484,13 @@ class _BCBackupPageState extends State<BCBackupPage>
                             Icon(
                               Icons.check_circle,
                               size: 16,
-                              color: Colors.green,
+                              color: BCPalette.of(context).acc,
                             ),
                             const SizedBox(width: 6),
                             Text(
                               l10n.backupCopiedBadge,
-                              style: const TextStyle(
-                                color: Colors.green,
+                              style: TextStyle(
+                                color: BCPalette.of(context).acc,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

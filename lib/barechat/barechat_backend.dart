@@ -716,8 +716,9 @@ class BareChatBackend extends ChangeNotifier {
   Future<List<BCRoom>> getRooms() => _backend!.getRooms();
 
   // ───── Messages ─────
-  Future<String?> sendMessage(String roomId, String contentJson) =>
-      _backend!.sendMessage(roomId, contentJson);
+  Future<String?> sendMessage(String roomId, String contentJson,
+          {String? sendToken}) =>
+      _backend!.sendMessage(roomId, contentJson, sendToken: sendToken);
 
   /// REQ-CHAT-064/065: see [MatrixBackend.getPendingSends].
   Future<List<Map<String, dynamic>>> getPendingSends(String roomId) =>
@@ -732,6 +733,22 @@ class BareChatBackend extends ChangeNotifier {
     String eventType,
     String contentJson,
   ) => _backend!.sendCallEvent(roomId, eventType, contentJson);
+
+  /// Sends an event of [eventType] (a spec `m.sticker`, not an `m.room.message`
+  /// with a msgtype) through the persisted send queue when the backend can —
+  /// see [TypedEventSender] — else as [sendCallEvent].
+  Future<String?> sendEvent(
+    String roomId,
+    String eventType,
+    String contentJson, {
+    String? sendToken,
+  }) => sendRoomEvent(
+    _backend!,
+    roomId,
+    eventType,
+    contentJson,
+    sendToken: sendToken,
+  );
   Future<String?> sendEdit(
     String roomId,
     String editEventId,
@@ -811,10 +828,12 @@ class BareChatBackend extends ChangeNotifier {
     int? height,
     int? durationMs,
     bool isVoice = false,
+    bool videoNote = false,
     List<int>? thumbnailBytes,
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
+    String? sendToken,
   }) => _backend!.sendMedia(
     roomId,
     data,
@@ -826,11 +845,15 @@ class BareChatBackend extends ChangeNotifier {
     height: height,
     durationMs: durationMs,
     isVoice: isVoice,
+    videoNote: videoNote,
     thumbnailBytes: thumbnailBytes,
     thumbnailMimeType: thumbnailMimeType,
     thumbnailWidth: thumbnailWidth,
     thumbnailHeight: thumbnailHeight,
+    sendToken: sendToken,
   );
+  Future<bool> cancelSend(String roomId, String localId) =>
+      _backend!.cancelSend(roomId, localId);
   Future<Map<String, dynamic>?> prepareStickerMedia(
     String roomId,
     String mxcUrl,

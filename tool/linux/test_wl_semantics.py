@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Behaviour tests of wl_semantics.py on fake node lists (no bus needed)."""
+import io
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wl_semantics as s
+
+NODES = [
+    {"role": "text", "name": "Имя пользователя", "description": "", "x": 10, "y": 20, "w": 200, "h": 30},
+    {"role": "push button", "name": "Войти", "description": "Sign In button", "x": 50, "y": 300, "w": 100, "h": 40},
+    {"role": "label", "name": "Видео wl-vid-1.mp4", "description": "", "x": 5, "y": 5, "w": 9, "h": 9},
+]
+
+
+def run(argv, nodes=NODES, performer=None):
+    out = io.StringIO()
+    rc = s.main(argv, reader=lambda pid, **kw: nodes, out=out, performer=performer)
+    return rc, out.getvalue()
+
+
+# nodes as collect(match=...) returns them for act / field: action names and the Text content
+ANODES = [
+    {"role": "label", "name": "Прикрепить файл", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": [], "text": None},
+    {"role": "push button", "name": "Прикрепить файл", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": ["Focus", "Tap"], "text": None},
+    {"role": "text", "name": "Сообщение...", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": ["Tap", "DidGainAccessibilityFocus", "Focus"], "text": "Привет, мир"},
+    {"role": "text", "name": "Только фокус", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": ["LongPress", "Focus"], "text": ""},
+    {"role": "push button", "name": "Нечто", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": ["LongPress", "ScrollUp"], "text": None},
+    {"role": "push button", "name": "Выключено", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": [], "text": None},
+]
+
+
+class Recorder:
+    def __init__(self, result=True):
+        self.calls, self.result = [], result
+
+    def __call__(self, node, index):
+        self.calls.append((node["name"], index))
+        return self.result
+
+
+def boom(pid, **kw):
+    raise s.Unavailable("no accessibility bus: boom")
+
+
+class T(unittest.TestCase):
+    def test_has_hit(self):
+        rc, out = run(["has", "войти", "имя пользователя"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(out.strip().splitlines()), 2)
+
+    def test_has_miss_when_one_needle_missing(self):
+        self.assertEqual(run(["has", "войти", "нет такого"])[0], 1)
+
+    def test_has_case_insensitive(self):
+        self.assertEqual(run(["has", "ВИДЕО WL-VID-1"])[0], 0)
+
+    def test_has_matches_description(self):
+        self.assertEqual(run(["has", "sign in"])[0], 0)
+
+    def test_has_regex(self):
+        self.assertEqual(run(["has", "--regex", "вход|войти"])[0], 0)
+        self.assertEqual(run(["has", "--regex", "^zzz|qqq"])[0], 1)
+
+    def test_find_coords(self):
+        rc, out = run(["find", "Войти"])
+        self.assertEqual((rc, out.strip()), (0, "50 300 100 40"))
+        self.assertEqual(run(["find", "nothing"])[0], 1)
+
+    def test_find_without_rect_is_rc3(self):
+        nodes = [{"role": "text", "name": "x", "description": "", "x": -1, "y": -1, "w": -1, "h": -1}]
+        rc, out = run(["find", "x"], nodes)
+        self.assertEqual((rc, out.strip()), (3, "NORECT x"))
+
+    def test_text_lists_names_and_descriptions(self):
+        rc, out = run(["text"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Sign In button", out.splitlines())
+        self.assertIn("Войти", out.splitlines())
+
+    def test_dump_one_json_line_per_node(self):
+        rc, out = run(["dump"])
+        lines = out.strip().splitlines()
+        self.assertEqual((rc, len(lines)), (0, 3))
+        self.assertEqual(json.loads(lines[1])["name"], "Войти")
+
+    def test_unavailable_exit_2(self):
+        for cmd in (["dump"], ["has", "x"], ["find", "x"]):
+            out = io.StringIO()
+            rc = s.main(cmd, reader=boom, out=out)
+            self.assertEqual(rc, 2)
+            self.assertTrue(out.getvalue().startswith("UNAVAILABLE "))
+            self.assertEqual(len(out.getvalue().strip().splitlines()), 1)
+
+    def test_collect_raises_unavailable_when_bus_call_raises(self):
+        class Bad:
+            def init(self):
+                raise RuntimeError("no bus")
+        with self.assertRaises(s.Unavailable):
+            s.collect(atspi=Bad())
+
+    # ---- act ----
+    def test_act_runs_tap_skipping_a_matching_node_without_actions(self):
+        rec = Recorder()
+        rc, out = run(["act", "--regex", "^прикрепить"], ANODES, rec)
+        # the first match is a label with no action: skipped; the button's Tap (index 1, after Focus) is run
+        self.assertEqual((rc, rec.calls, out.strip()), (0, [("Прикрепить файл", 1)], "ACTED Tap"))
+
+    def test_act_role_filter(self):
+        rec = Recorder()
+        self.assertEqual(run(["act", "--role", "label", "прикрепить"], ANODES, rec)[0], 1)  # label has no action
+        self.assertEqual(rec.calls, [])
+        self.assertEqual(run(["act", "--role", "text", "--regex", "^сообщение"], ANODES, rec)[0], 0)
+        self.assertEqual(rec.calls, [("Сообщение...", 0)])
+
+    def test_act_falls_back_to_focus_then_first_action(self):
+        rec = Recorder()
+        rc, out = run(["act", "только фокус"], ANODES, rec)
+        self.assertEqual((rc, rec.calls, out.strip()), (0, [("Только фокус", 1)], "ACTED Focus"))
+        rec = Recorder()
+        rc, out = run(["act", "нечто"], ANODES, rec)
+        self.assertEqual((rc, rec.calls, out.strip()), (0, [("Нечто", 0)], "ACTED LongPress"))
+
+    def test_act_miss_is_rc1_and_runs_nothing(self):
+        rec = Recorder()
+        self.assertEqual(run(["act", "нет такого"], ANODES, rec)[0], 1)
+        self.assertEqual(rec.calls, [])
+
+    def test_act_node_without_action_is_rc1(self):
+        rec = Recorder()
+        self.assertEqual(run(["act", "выключено"], ANODES, rec)[0], 1)
+        self.assertEqual(rec.calls, [])
+
+    def test_act_refused_by_the_app_is_rc1(self):
+        rc, out = run(["act", "прикрепить"], ANODES, Recorder(result=False))
+        self.assertEqual((rc, out), (1, ""))
+
+    def test_act_unavailable_on_bus_error_is_rc2(self):
+        out = io.StringIO()
+        rc = s.main(["act", "x"], reader=boom, out=out, performer=Recorder())
+        self.assertEqual(rc, 2)
+        self.assertTrue(out.getvalue().startswith("UNAVAILABLE "))
+
+    def test_act_unavailable_when_the_action_call_raises(self):
+        def gone(node, index):
+            raise RuntimeError("app went away")
+        rc, out = run(["act", "прикрепить"], ANODES, gone)
+        self.assertEqual(rc, 2)
+        self.assertTrue(out.startswith("UNAVAILABLE "))
+
+    def test_act_without_needle_is_usage(self):
+        self.assertEqual(run(["act"], ANODES, Recorder())[0], 64)
+
+    def test_act_asks_the_reader_for_matching_nodes_only(self):
+        seen = {}
+
+        def reader(pid, **kw):
+            seen["match"] = kw.get("match")
+            return ANODES
+        s.main(["act", "--regex", "--role", "text", "^сообщение"], reader=reader, out=io.StringIO(), performer=Recorder())
+        m = seen["match"]
+        self.assertTrue(m({"role": "text", "name": "Сообщение...", "description": ""}))
+        self.assertFalse(m({"role": "push button", "name": "Сообщение...", "description": ""}))
+        self.assertFalse(m({"role": "text", "name": "Имя", "description": ""}))
+
+    def test_pick_action(self):
+        self.assertIsNone(s.pick_action([]))
+        self.assertIsNone(s.pick_action(None))
+        self.assertEqual(s.pick_action(["Focus", "Click"]), 1)
+        self.assertEqual(s.pick_action(["Focus", "Tap"]), 1)
+        self.assertEqual(s.pick_action(["Zoom", "Focus"]), 1)
+        self.assertEqual(s.pick_action(["Zoom", "Pan"]), 0)
+
+    # ---- field ----
+    def test_field_prints_the_text_of_the_matching_text_node(self):
+        rc, out = run(["field", "--regex", "^сообщение"], ANODES)
+        self.assertEqual((rc, out), (0, "Привет, мир\n"))
+
+    def test_field_skips_a_matching_node_without_text_interface(self):
+        # the button of the same name has no Text interface (text is None): not an answer
+        self.assertEqual(run(["field", "прикрепить"], ANODES)[0], 1)
+
+    def test_field_empty_text_is_rc0_and_empty_line(self):
+        self.assertEqual(run(["field", "только фокус"], ANODES), (0, "\n"))
+
+    def test_field_miss_and_role(self):
+        self.assertEqual(run(["field", "нет такого"], ANODES)[0], 1)
+        self.assertEqual(run(["field", "--role", "push button", "сообщение"], ANODES)[0], 1)
+
+    def test_field_unavailable_exit_2(self):
+        out = io.StringIO()
+        self.assertEqual(s.main(["field", "x"], reader=boom, out=out), 2)
+        self.assertTrue(out.getvalue().startswith("UNAVAILABLE "))
+
+    def test_act_miss_prints_one_reason_line_with_the_role_seen(self):
+        # the node exists with another role: the reason names that role, so a wrong --role is visible
+        err = io.StringIO()
+        old, sys.stderr = sys.stderr, err
+        try:
+            rc, _ = run(["act", "--regex", "--role", "radio button", "^прикрепить файл"], ANODES, performer=Recorder())
+        finally:
+            sys.stderr = old
+        self.assertEqual(rc, 1)
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("role='push button'", lines[0])
+        self.assertIn("'Tap'", lines[0])
+
+    def test_act_miss_without_any_match_says_so(self):
+        err = io.StringIO()
+        old, sys.stderr = sys.stderr, err
+        try:
+            rc, _ = run(["act", "--regex", "^нет такого"], ANODES, performer=Recorder())
+        finally:
+            sys.stderr = old
+        self.assertEqual(rc, 1)
+        self.assertIn("no node of 6 matches", err.getvalue())
+
+    def test_session_bus_of_missing_pid_is_none(self):
+        self.assertIsNone(s.session_bus_of_pid(999999999))
+
+
+class FakeAcc:
+    """An accessible of a fake registry: a name, a pid, children; every node is showing."""
+    def __init__(self, name, pid=0, role="frame", kids=(), focused=False):
+        self.name, self.pid, self.role, self.kids, self.focused = name, pid, role, list(kids), focused
+
+    def get_name(self): return self.name
+    def get_process_id(self): return self.pid
+    def get_role_name(self): return self.role
+    def get_description(self): return ""
+    def get_child_count(self): return len(self.kids)
+    def get_child_at_index(self, i): return self.kids[i]
+    def get_component_iface(self): return None
+
+    def get_state_set(self):
+        focused = self.focused
+
+        class SS:
+            def contains(self, st): return st == 1 or (st == 2 and focused)
+        return SS()
+
+
+class FakeAtspi:
+    class StateType:
+        SHOWING = 1
+        FOCUSED = 2
+
+    def __init__(self, apps): self.apps = apps
+    def init(self): pass
+    def set_timeout(self, a, b): pass
+    def get_desktop(self, i): return FakeAcc("desktop", kids=self.apps)
+
+
+def registry():
+    app = FakeAcc("barechat", 100, kids=[FakeAcc("Cancel upload", 100, "push button")])
+    portal = FakeAcc("xdg-desktop-portal-gtk", 200, kids=[
+        FakeAcc("Cancel", 200, "push button"), FakeAcc("Open", 200, "push button")])
+    return FakeAtspi([app, portal])
+
+
+class FlakyAtspi(FakeAtspi):
+    """A registry that lists the app only from the n-th get_desktop call on (n=0: never)."""
+    def __init__(self, apps, appear_at):
+        super().__init__(apps); self.appear_at, self.calls = appear_at, 0
+
+    def get_desktop(self, i):
+        self.calls += 1
+        listed = self.appear_at and self.calls >= self.appear_at
+        return FakeAcc("desktop", kids=self.apps if listed else [])
+
+
+class RegistryWaitTests(unittest.TestCase):
+    def setUp(self):
+        self.slept, self.now = [], [0.0]
+
+    def sleep(self, d):
+        self.slept.append(d); self.now[0] += d
+
+    def collect(self, atspi, **kw):
+        return s.collect(atspi=atspi, sleep=self.sleep, clock=lambda: self.now[0], **kw)
+
+    def test_registry_briefly_missing_the_app_is_retried_then_read(self):
+        reg = FlakyAtspi([FakeAcc("barechat", os.getpid(), kids=[FakeAcc("Hi", os.getpid())])], appear_at=3)
+        got = [n["name"] for n in self.collect(reg, pid=os.getpid(), wait=5)]
+        self.assertEqual(got, ["barechat", "Hi"])
+        self.assertEqual(len(self.slept), 2)
+
+    def test_permanently_missing_live_process_fails_after_the_bound_with_reason(self):
+        reg = FlakyAtspi([FakeAcc("barechat", os.getpid())], appear_at=0)
+        with self.assertRaises(s.Unavailable) as cm:
+            self.collect(reg, pid=os.getpid(), wait=2)
+        msg = str(cm.exception)
+        self.assertIn("no accessibility application pid %d" % os.getpid(), msg)
+        self.assertIn("process runs but the registry does not list it", msg)
+        self.assertGreaterEqual(sum(self.slept), 2)
+
+    def test_dead_process_fails_at_once_naming_the_dead_process(self):
+        reg = FlakyAtspi([FakeAcc("barechat", 2 ** 22 + 12345)], appear_at=0)
+        with self.assertRaises(s.Unavailable) as cm:
+            self.collect(reg, pid=2 ** 22 + 12345, wait=30)
+        self.assertIn("process is not running", str(cm.exception))
+        self.assertEqual(self.slept, [])
+
+    def test_pid_picks_the_current_instance_not_a_stale_one(self):
+        old = FakeAcc("barechat", 111, kids=[FakeAcc("old", 111)])
+        new = FakeAcc("barechat", os.getpid(), kids=[FakeAcc("new", os.getpid())])
+        got = [n["name"] for n in self.collect(FakeAtspi([old, new]), pid=os.getpid(), wait=0)]
+        self.assertEqual(got, ["barechat", "new"])
+
+
+class HiddenAcc(FakeAcc):
+    """A node that is neither SHOWING nor VISIBLE (an offscreen bubble); every child-count ask is counted."""
+    asked = 0
+
+    def get_child_count(self):
+        HiddenAcc.asked += 1
+        return len(self.kids)
+
+    def get_state_set(self):
+        class SS:
+            def contains(self, st): return False
+        return SS()
+
+
+class PruneTests(unittest.TestCase):
+    def read(self, n_hidden, prune=True):
+        HiddenAcc.asked = 0
+        deep = lambda: HiddenAcc("bubble", 100, kids=[HiddenAcc("inner", 100, kids=[HiddenAcc("leaf", 100)])])
+        app = FakeAcc("barechat", 100, kids=[FakeAcc("composer", 100, "text")] + [deep() for _ in range(n_hidden)])
+        old = os.environ.get("WL_SEMANTICS_PRUNE")
+        os.environ["WL_SEMANTICS_PRUNE"] = "1" if prune else "0"
+        try:
+            names = [n["name"] for n in s.collect(atspi=FakeAtspi([app]), wait=0)]
+        finally:
+            if old is None: os.environ.pop("WL_SEMANTICS_PRUNE", None)
+            else: os.environ["WL_SEMANTICS_PRUNE"] = old
+        return names, HiddenAcc.asked
+
+    def test_growing_hidden_tree_costs_one_ask_per_hidden_branch_not_per_node(self):
+        for n in (5, 50, 500):
+            names, asked = self.read(n)
+            self.assertEqual(names, ["barechat", "composer"])
+            self.assertEqual(asked, 0, "a hidden branch must not even be asked for its children (n=%d)" % n)
+
+    def test_unpruned_read_grows_with_every_hidden_node(self):
+        _, asked = self.read(50, prune=False)
+        self.assertEqual(asked, 50 * 3)
+
+    def test_application_root_without_showing_state_is_still_walked(self):
+        HiddenAcc.asked = 0
+        app = HiddenAcc("barechat", 100, kids=[FakeAcc("composer", 100, "text")])
+        names = [n["name"] for n in s.collect(atspi=FakeAtspi([app]), wait=0)]
+        self.assertIn("composer", names)
+
+    def test_showing_nodes_under_a_showing_parent_are_all_read(self):
+        app = FakeAcc("barechat", 100, kids=[FakeAcc("a", 100, kids=[FakeAcc("b", 100)])])
+        self.assertEqual([n["name"] for n in s.collect(atspi=FakeAtspi([app]), wait=0)], ["barechat", "a", "b"])
+
+
+class StateFailAcc(FakeAcc):
+    """A node whose state set cannot be read (a D-Bus call that never answers)."""
+    def get_state_set(self):
+        raise RuntimeError("dbind timeout")
+
+
+class PruneSafetyTests(unittest.TestCase):
+    def test_node_whose_state_ask_fails_is_walked_not_pruned(self):
+        app = FakeAcc("barechat", 100, kids=[StateFailAcc("socket", 100, kids=[FakeAcc("Sign in", 100)])])
+        names = [n["name"] for n in s.collect(atspi=FakeAtspi([app]), wait=0)]
+        self.assertIn("Sign in", names)
+
+    def test_hidden_container_above_all_content_is_read_again_unpruned(self):
+        # the GTK window reports neither SHOWING nor VISIBLE, the semantics tree under it does
+        app = FakeAcc("barechat", 100, kids=[HiddenAcc("", 100, kids=[FakeAcc("Homeserver", 100, "text")])])
+        names = [n["name"] for n in s.collect(atspi=FakeAtspi([app]), wait=0)]
+        self.assertIn("Homeserver", names)
+
+    def setUp(self):
+        self._old = os.environ.get("WL_SEMANTICS_PRUNE")
+        os.environ["WL_SEMANTICS_PRUNE"] = "1"
+
+    def tearDown(self):
+        if self._old is None: os.environ.pop("WL_SEMANTICS_PRUNE", None)
+        else: os.environ["WL_SEMANTICS_PRUNE"] = self._old
+
+    def test_pruning_still_drops_hidden_bubbles_when_content_is_found(self):
+        HiddenAcc.asked = 0
+        app = FakeAcc("barechat", 100, kids=[FakeAcc("composer", 100, "text"), HiddenAcc("bubble", 100, kids=[HiddenAcc("leaf", 100)])])
+        names = [n["name"] for n in s.collect(atspi=FakeAtspi([app]), wait=0)]
+        self.assertEqual(names, ["barechat", "composer"])
+        self.assertEqual(HiddenAcc.asked, 0)
+
+
+class PruneDefaultTests(unittest.TestCase):
+    """The default read never prunes: a named window above a hidden panel that holds the login form."""
+    def tree(self):
+        return FakeAcc("barechat", 100, kids=[FakeAcc("BareChat", 100, kids=[
+            HiddenAcc("", 100, kids=[FakeAcc("Вход в BareChat", 100), FakeAcc("Имя пользователя", 100, "text")])])])
+
+    def test_default_read_keeps_content_under_a_hidden_panel(self):
+        old = os.environ.pop("WL_SEMANTICS_PRUNE", None)
+        try:
+            names = [n["name"] for n in s.collect(atspi=FakeAtspi([self.tree()]), wait=0)]
+        finally:
+            if old is not None: os.environ["WL_SEMANTICS_PRUNE"] = old
+        self.assertIn("Вход в BareChat", names)
+        self.assertIn("Имя пользователя", names)
+
+    def test_opt_in_pruning_loses_it_which_is_why_it_is_off(self):
+        old = os.environ.get("WL_SEMANTICS_PRUNE")
+        os.environ["WL_SEMANTICS_PRUNE"] = "1"
+        try:
+            names = [n["name"] for n in s.collect(atspi=FakeAtspi([self.tree()]), wait=0)]
+        finally:
+            if old is None: os.environ.pop("WL_SEMANTICS_PRUNE", None)
+            else: os.environ["WL_SEMANTICS_PRUNE"] = old
+        self.assertNotIn("Вход в BareChat", names)
+
+
+class AppNameTests(unittest.TestCase):
+    def names(self, **kw):
+        return [n["name"] for n in s.collect(atspi=registry(), **kw)]
+
+    def test_default_reads_only_barechat(self):
+        self.assertEqual(self.names(), ["barechat", "Cancel upload"])
+
+    def test_pid_reads_only_that_process(self):
+        self.assertEqual(self.names(pid=200), ["xdg-desktop-portal-gtk", "Cancel", "Open"])
+
+    def test_app_name_reads_the_matching_application_not_the_pid_one(self):
+        # pid is only the bus: the app of pid 100 is NOT read when app_name picks the portal
+        self.assertEqual(self.names(pid=100, app_name="portal"), ["xdg-desktop-portal-gtk", "Cancel", "Open"])
+
+    def test_every_application_but_the_app_itself(self):
+        got = self.names(app_name="^(?!barechat$)")
+        self.assertNotIn("Cancel upload", got)
+        self.assertEqual(got, ["xdg-desktop-portal-gtk", "Cancel", "Open"])
+
+    def test_app_name_is_case_insensitive_and_merges_applications(self):
+        self.assertEqual(self.names(app_name="BARECHAT|PORTAL"), ["barechat", "Cancel upload", "xdg-desktop-portal-gtk", "Cancel", "Open"])
+
+    def test_no_application_matches_is_unavailable_with_the_name(self):
+        with self.assertRaises(s.Unavailable) as cm:
+            s.collect(atspi=registry(), app_name="^nothing$")
+        self.assertIn("named /^nothing$/", str(cm.exception))
+
+    def test_main_passes_app_name_to_the_reader_and_has_finds_the_portal_buttons(self):
+        seen = {}
+
+        def reader(pid, **kw):
+            seen.update(kw, pid=pid)
+            return s.collect(pid=None, atspi=registry(), app_name=kw.get("app_name"))
+        out = io.StringIO()
+        rc = s.main(["has", "--regex", "--pid", "100", "--app-name", "^(?!barechat$)", "^cancel\\b", "^open\\b"], reader=reader, out=out)
+        self.assertEqual(rc, 0)
+        self.assertEqual((seen["pid"], seen["app_name"]), ("100", "^(?!barechat$)"))
+
+    def test_main_without_app_name_passes_none_of_it(self):
+        seen = {}
+
+        def reader(pid, **kw):
+            seen.update(kw)
+            return NODES
+        s.main(["has", "Войти"], reader=reader, out=io.StringIO())
+        self.assertNotIn("app_name", seen)
+
+    def test_the_app_alone_has_no_chooser_buttons(self):
+        # falsifies the read above: the app's own tree must NOT satisfy the chooser needles
+        rc = s.main(["has", "--regex", "^cancel\\b", "^open\\b"], reader=lambda pid, **kw: s.collect(atspi=registry(), **kw), out=io.StringIO())
+        self.assertEqual(rc, 1)
+
+
+# ---- act --action NAME and the focused verb (the AT-SPI answers that replaced frame reads) ----
+BUBBLES = [
+    {"role": "label", "name": "hello-from-b-1", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": ["Tap"], "text": None},
+    {"role": "label", "name": "hello-from-b-1 12:00", "description": "", "x": -1, "y": -1, "w": -1, "h": -1,
+     "actions": ["LongPress", "Tap"], "text": None},
+]
+
+
+class ActionNameTests(unittest.TestCase):
+    def test_action_name_picks_that_action_not_tap_and_skips_nodes_without_it(self):
+        rec = Recorder()
+        rc, out = run(["act", "--regex", "--action", "longpress", "hello-from-b"], nodes=BUBBLES, performer=rec)
+        self.assertEqual(rc, 0)
+        self.assertEqual(rec.calls, [("hello-from-b-1 12:00", 0)])  # the second node, LongPress is its index 0
+        self.assertEqual(out.strip(), "ACTED LongPress")
+
+    def test_without_action_name_tap_still_wins(self):
+        rec = Recorder()
+        rc, out = run(["act", "--regex", "hello-from-b"], nodes=BUBBLES, performer=rec)
+        self.assertEqual((rc, rec.calls), (0, [("hello-from-b-1", 0)]))
+
+    def test_named_action_missing_is_a_miss_with_the_reason_and_nothing_is_run(self):
+        rec = Recorder()
+        old, err = sys.stderr, io.StringIO()
+        sys.stderr = err
+        try:
+            rc, _ = run(["act", "--action", "LongPress", "Прикрепить файл"], nodes=ANODES, performer=rec)
+        finally:
+            sys.stderr = old
+        self.assertEqual((rc, rec.calls), (1, []))  # no Tap/Focus fallback
+        self.assertIn("the action 'LongPress'", err.getvalue())
+
+    def test_pick_action_want(self):
+        self.assertEqual(s.pick_action(["Tap", "LongPress"], "LONGPRESS"), 1)
+        self.assertIsNone(s.pick_action(["Tap", "Focus"], "LongPress"))
+
+
+FOCUS_NODES = [
+    {"role": "text", "name": "Сообщение...", "description": "", "focused": True},
+    {"role": "text", "name": "Поиск комнат", "description": "", "focused": False},
+]
+
+
+class FocusedTests(unittest.TestCase):
+    def test_focused_node_rc0(self):
+        rc, out = run(["focused", "--regex", "^сообщение"], nodes=FOCUS_NODES)
+        self.assertEqual((rc, out.strip()), (0, "FOCUSED"))
+
+    def test_unfocused_node_rc1(self):
+        rc, out = run(["focused", "--regex", "поиск комнат"], nodes=FOCUS_NODES)
+        self.assertEqual((rc, out.strip()), (1, "NOT FOCUSED"))
+
+    def test_no_such_node_rc4_with_the_miss_reason(self):
+        old, err = sys.stderr, io.StringIO()
+        sys.stderr = err
+        try:
+            rc, out = run(["focused", "нет такого"], nodes=FOCUS_NODES)
+        finally:
+            sys.stderr = old
+        self.assertEqual((rc, out), (4, ""))
+        self.assertIn("MISS no node of 2 matches", err.getvalue())
+
+    def test_tree_unavailable_rc2(self):
+        out = io.StringIO()
+        rc = s.main(["focused", "x"], reader=boom, out=out)
+        self.assertEqual(rc, 2)
+        self.assertIn("UNAVAILABLE", out.getvalue())
+
+    def test_collect_reads_the_atspi_focused_state_of_each_node(self):
+        reg = FakeAtspi([FakeAcc("barechat", 100, kids=[
+            FakeAcc("Сообщение...", 100, "text", focused=True), FakeAcc("Поиск комнат", 100, "text")])])
+        got = {n["name"]: n["focused"] for n in s.collect(atspi=reg)}
+        self.assertEqual(got, {"barechat": False, "Сообщение...": True, "Поиск комнат": False})
+
+
+
+
+class HiddenStateAcc(FakeAcc):
+    """A node that is not showing, with a readable list of states."""
+    def get_state_set(self):
+        class St:
+            value_nick = "enabled"
+        class SS:
+            def contains(self, st): return False
+            def get_states(self): return [St()]
+        return SS()
+
+
+class TreeCommandTests(unittest.TestCase):
+    def reader(self):
+        app = FakeAcc("barechat", 100, kids=[HiddenStateAcc("hidden pane", 100, "panel", kids=[HiddenStateAcc("Chat\tpane", 100)])])
+
+        def read(pid, rects=False, **kw):
+            return s.collect(pid, atspi=FakeAtspi([app]), rects=rects, wait=0, **kw)
+        return read
+
+    def test_tree_lists_non_showing_nodes_with_depth_and_states(self):
+        old = os.environ.pop("WL_SEMANTICS_PRUNE", None)
+        os.environ["WL_SEMANTICS_PRUNE"] = "1"  # even an opted-in prune must not cut the evidence tree
+        try:
+            buf = io.StringIO()
+            rc = s.main(["tree"], reader=self.reader(), out=buf)
+        finally:
+            os.environ.pop("WL_SEMANTICS_PRUNE", None)
+            if old is not None: os.environ["WL_SEMANTICS_PRUNE"] = old
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[1].split("\t")[:3], ["1", "panel", "enabled"])
+        self.assertEqual(lines[2].split("\t")[0], "2")
+        self.assertEqual(lines[2].split("\t")[4], "Chat pane")
+
+    def test_dump_still_omits_non_showing_nodes(self):
+        buf = io.StringIO()
+        s.main(["dump"], reader=self.reader(), out=buf)
+        self.assertEqual([json.loads(l)["name"] for l in buf.getvalue().splitlines()], ["barechat"])
+
+
+if __name__ == "__main__":
+    unittest.main()

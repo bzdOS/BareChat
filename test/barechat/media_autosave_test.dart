@@ -126,7 +126,14 @@ void main() {
         _ev(r'$a', body: 'a b/c.jpeg'),
         AutoSaveKind.image,
       ),
-      'a_b_c.jpeg',
+      'a b_c.jpeg',
+    );
+    expect(
+      MediaAutoSave.fileName(
+        _ev(r'$a', body: 'отчёт 2026.jpg'),
+        AutoSaveKind.image,
+      ),
+      'отчёт 2026.jpg',
     );
     final noExt = BCEvent(
       r'$abcdefghijklmnop',

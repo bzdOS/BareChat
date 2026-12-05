@@ -12,7 +12,7 @@
 #   goes red.
 # intent: Prints one line, `TEST: OK n/n` or `TEST: FAIL k of n: <names>`, exit 0/1.
 # context: No stand, no display, no network: the stub answers canned JSON per
-#   endpoint, so both register calls (401 UIA, then 200) and the profile GET
+#   endpoint, so the register calls of stand_accounts.sh (401 UIA, then 200), the probe login and its profile GET
 #   succeed without dialing anything. Run from anywhere; the probe runs with
 #   the repo root as cwd (it reads the bound out of native/barechat_core).
 # END_TEST_STAND_CURL_NOPROXY
@@ -33,7 +33,7 @@ ROOM="scen-27134500"
 
 # The stub curl: a URL call without --noproxy appends STUB-RED to $CALLS and
 # exits 97; a flagged call is recorded and answered per endpoint so the real
-# flows complete. Accounts and the probe walk the 401-UIA path first.
+# flows complete. stand_accounts.sh register walks the 401-UIA path first; the probe logs in.
 mkdir "$tmp/bin"
 cat >"$tmp/bin/curl" <<EOF
 #!/bin/sh
@@ -81,8 +81,16 @@ acc_run() { env CALLS="$tmp/$2.calls" REGN="$tmp/$2.regn" PATH="$tmp/bin:$PATH" 
     STAND_HOMESERVER="$HS" STAND_ACCOUNTS_FILE="$tmp/$2.env" "$1" register "$3" \
     >"$tmp/$2.out" 2>&1; }
 # probe_run <script> <case>: the real probe under the stub, cwd = repo root
+# The probe signs in as an EXISTING account and registers nothing: WL_ACCOUNTS_CMD is a stub that
+# hands back a made-up name and password, so no credentials file is read.
+cat >"$tmp/accounts_cmd.sh" <<'EOF'
+#!/bin/sh
+case " $* " in *" --password "*) printf '%s\n' 'pwStub12345' ;; *) printf '%s\n' 'stubside_a1' ;; esac
+EOF
+chmod +x "$tmp/accounts_cmd.sh"
 probe_run() { ( cd "$repo" && env CALLS="$tmp/$2.calls" REGN="$tmp/$2.regn" \
-    PATH="$tmp/bin:$PATH" BARECHAT_HS="$HS" bash "$1" ) >"$tmp/$2.out" 2>&1; }
+    PATH="$tmp/bin:$PATH" BARECHAT_HS="$HS" WL_USER_A=stub WL_ACCOUNTS="$tmp/none.env" \
+    WL_ACCOUNTS_CMD="$tmp/accounts_cmd.sh" bash "$1" ) >"$tmp/$2.out" 2>&1; }
 # drive.sh <lib> <calls>: api_room_state of the given stand_lib.sh copy under the stub
 cat >"$tmp/drive.sh" <<'EOF'
 #!/bin/bash
@@ -115,7 +123,7 @@ t acc_no_red bash -c '! grep -q "^STUB-RED" "$0"' "$tmp/acc.calls"
 t probe_ok probe_run "$repo/tool/console/profile_fetch_probe.sh" probe
 t probe_verdict grep -q 'measured = 0.021s, http = 200' "$tmp/probe.out"
 t probe_pass grep -q '^PASS profile round trip' "$tmp/probe.out"
-t probe_three_flagged_calls test "$(wc -l <"$tmp/probe.calls")" = 3
+t probe_two_flagged_calls test "$(wc -l <"$tmp/probe.calls")" = 2   # login, then the profile GET
 t probe_no_red bash -c '! grep -q "^STUB-RED" "$0"' "$tmp/probe.calls"
 
 t lib_state_ok drive_run "$repo/tool/linux/stand_lib.sh" lib

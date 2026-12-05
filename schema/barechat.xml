@@ -115,8 +115,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="chat-header-room-name" kind="text" semantics-id="chat.chat-header-room-name" key="chatHeaderRoomName"/>
     <widget id="chat-header-subtitle" kind="text" semantics-id="chat.chat-header-subtitle" key="chatHeaderSubtitle"/>
     <widget id="chat-composer-attach-file" kind="button" semantics-id="chat.chat-composer-attach-file" key="chat_composer_attach_file"/>
+    <widget id="attach-sheet-camera" kind="button" semantics-id="chat.attach-sheet-camera" key="attach_sheet_camera"/>
+    <widget id="attach-sheet-photos" kind="button" semantics-id="chat.attach-sheet-photos" key="attach_sheet_photos"/>
+    <widget id="attach-sheet-files" kind="button" semantics-id="chat.attach-sheet-files" key="attach_sheet_files"/>
+    <widget id="attach-sheet-location" kind="button" semantics-id="chat.attach-sheet-location" key="attach_sheet_location"/>
+    <widget id="attach-sheet-live-location" kind="button" semantics-id="chat.attach-sheet-live-location" key="attach_sheet_live_location"/>
+    <widget id="attach-sheet-gif" kind="button" semantics-id="chat.attach-sheet-gif" key="attach_sheet_gif"/>
+    <widget id="recent-files-browse" kind="button" semantics-id="chat.recent-files-browse" key="recent_files_browse"/>
+    <widget id="recent-files-item" kind="list" semantics-id="chat.recent-files-item" key="recent_files_item_" param="index" param-type="int"/>
     <widget id="chat-composer-emoji-entry" kind="button" semantics-id="chat.chat-composer-emoji-entry" key="chat_composer_emoji_entry"/>
     <widget id="chat-composer-field" kind="text-field" semantics-id="chat.chat-composer-field" key="chat_composer_field"/>
+    <widget id="chat-composer-emoji-stickers" kind="button" semantics-id="chat.chat-composer-emoji-stickers" l10n-key="chatInputEmojiStickersTooltip"/>
     <widget id="chat-composer-sticker-entry" kind="button" semantics-id="chat.chat-composer-sticker-entry" key="chat_composer_sticker_entry"/>
     <widget id="chat-send-button" kind="button" semantics-id="chat.chat-send-button" key="chat_send_button"/>
     <widget id="remove-metadata-toggle" kind="toggle" semantics-id="chat.remove-metadata-toggle" key="remove-metadata-toggle"/>
@@ -129,6 +138,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="x-tick-delivered" kind="icon" semantics-id="chat.x-tick-delivered" key="x_tick_delivered"/>
     <widget id="x-tick-read" kind="icon" semantics-id="chat.x-tick-read" key="x_tick_read"/>
     <widget id="x-tick-sent" kind="icon" semantics-id="chat.x-tick-sent" key="x_tick_sent"/>
+    <widget id="cancel-upload" kind="button" semantics-id="chat.cancel-upload" key="cancel_upload" l10n-key="chatViewCancelUpload"/>
+    <widget id="video-note-bubble" kind="button" semantics-id="chat.video-note-bubble" key="video_note_bubble"/>
+    <widget id="attach-video-note" kind="button" semantics-id="chat.attach-video-note" key="attach_video_note"/>
+    <widget id="menu-room-settings" kind="button" semantics-id="chat.menu-room-settings" key="chat_menu_room_settings" l10n-key="roomSettingsTitle"/>
+  </screen>
+
+  <screen id="sticker-manager">
+    <widget id="import-pack" kind="button" semantics-id="sticker-manager.import-pack" l10n-key="importStickerPackTooltip"/>
+    <widget id="import-photos" kind="button" semantics-id="sticker-manager.import-photos" l10n-key="importPhotosTooltip"/>
+    <widget id="sticker-tile" kind="button" semantics-id="sticker-manager.sticker-tile"/>
   </screen>
 
   <!-- the shared confirmDialog helper's two buttons (lib/barechat/ui/utils.dart) -->
@@ -273,6 +292,134 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-room-name" action="expect-text" semantics-id="chatlist.room-row" value="Room" platforms="headless"/>
   </scenario>
 
+  <!-- Headless media scenarios (REQ-MEDIA-073). The bytes and names are fixed in
+       test/barechat/support/media_scenario_fixtures.dart; the expected sha256 values below were computed
+       from those bytes with python3 hashlib, not by the test. Run by the generic widget test.
+       send-file / send-image: arm-picker sets what the fake document picker (files:) or photo picker
+       (media:) returns next; the sheet tiles have no semantics id, so tap-text taps them by their text;
+       expect-backend-call "sendMedia:<name>|<bytes length>|<sha256>" is the upload call the scripted core
+       got ("count:<prefix>=<n>" counts the recorded calls that start with the prefix);
+       "sendMedia-mime:<name>|<mimetype>" is its mimetype. Images are sent as originals: the sha256 of
+       what went out is the sha256 of the picked JPEG, EXIF block included.
+       receive-*: backend-emit value "<msgtype>|<body>|<mimetype>|<size>[|w=..|h=..|duration=<ms>|voice=1|poster=1]"
+       is a media event (an encrypted attachment) from the other side; expect-media checks the kind shown in
+       the bubble, and for a picture that the file the core handed back (sha256) is the one drawn. -->
+  <scenario id="send-file">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="arm-document" action="arm-picker" value="files:отчёт 2026.pdf" platforms="headless"/>
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
+    <step id="tap-files-tile" action="tap-text" l10n-key="files" platforms="headless"/>
+    <step id="tap-browse-files" action="tap-text" value="Browse files…" platforms="headless"/>
+    <step id="expect-staged-name" action="expect-text" value="отчёт 2026.pdf" platforms="headless"/>
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="expect-backend-got-file" action="expect-backend-call" value="sendMedia:отчёт 2026.pdf|1069|1e133dfe1576993e2992b99bc81dd616bb77ae6efc8b354c6228c9fb67d5b5cc" platforms="headless"/>
+    <step id="expect-one-upload" action="expect-backend-call" value="count:sendMedia:=1" platforms="headless"/>
+    <step id="expect-sent-file-bubble" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless"/>
+  </scenario>
+  <scenario id="send-image">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="arm-two-photos" action="arm-picker" value="media:photo1.jpg,photo2.jpg" platforms="headless"/>
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless"/>
+    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless"/>
+    <step id="expect-first-staged" action="expect-text" value="photo1.jpg" platforms="headless"/>
+    <step id="expect-second-staged" action="expect-text" value="photo2.jpg" platforms="headless"/>
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless"/>
+    <step id="expect-two-uploads" action="expect-backend-call" value="count:sendMedia:=2" platforms="headless"/>
+    <step id="expect-backend-got-first" action="expect-backend-call" value="sendMedia:photo1.jpg|695|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless"/>
+    <step id="expect-backend-got-second" action="expect-backend-call" value="sendMedia:photo2.jpg|695|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless"/>
+    <step id="expect-first-mime" action="expect-backend-call" value="sendMedia-mime:photo1.jpg|image/jpeg" platforms="headless"/>
+    <step id="expect-second-mime" action="expect-backend-call" value="sendMedia-mime:photo2.jpg|image/jpeg" platforms="headless"/>
+  </scenario>
+  <scenario id="receive-file">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-file-yet" action="expect-absent" value="отчёт 2026.pdf" platforms="headless"/>
+    <step id="backend-emits-media" action="backend-emit" value="m.file|отчёт 2026.pdf|application/pdf|1048576" platforms="headless"/>
+    <step id="expect-file-row" action="expect-media" semantics-id="chat.message-bubble" value="file" platforms="headless"/>
+    <step id="expect-file-name" action="expect-text" semantics-id="chat.message-bubble" value="отчёт 2026.pdf" platforms="headless"/>
+    <step id="expect-file-type-and-size" action="expect-text" semantics-id="chat.message-bubble" value="PDF · 1.0 MB" platforms="headless"/>
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+  </scenario>
+  <scenario id="receive-image">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-picture-yet" action="expect-absent" semantics-id="chat.message-bubble" value="16 × 12 px" platforms="headless"/>
+    <step id="backend-emits-media" action="backend-emit" value="m.image|photo1.jpg|image/jpeg|695|w=16|h=12" platforms="headless"/>
+    <step id="expect-image-shown" action="expect-media" semantics-id="chat.message-bubble" value="image|c3899ca5fadf7b9d21d7f70064e7a196b65a3ae266caf3edb01d104cabf86059" platforms="headless"/>
+    <step id="expect-image-size" action="expect-text" semantics-id="chat.message-bubble" value="695 B" platforms="headless"/>
+    <step id="expect-image-dimensions" action="expect-text" semantics-id="chat.message-bubble" value="16 × 12 px" platforms="headless"/>
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+  </scenario>
+  <scenario id="receive-video">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-video-yet" action="expect-absent" semantics-id="chat.message-bubble" value="0:07" platforms="headless"/>
+    <step id="backend-emits-media" action="backend-emit" value="m.video|clip.mp4|video/mp4|2097152|w=1280|h=720|duration=7000|poster=1" platforms="headless"/>
+    <step id="expect-video-poster" action="expect-media" semantics-id="chat.message-bubble" value="video|1588c7017399f174c7242ec24796922ff52388f6198de0bfe57c8f01f21f7ade" platforms="headless"/>
+    <step id="expect-video-duration" action="expect-text" semantics-id="chat.message-bubble" value="0:07" platforms="headless"/>
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+  </scenario>
+  <scenario id="receive-voice">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-voice-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="voiceMessage" platforms="headless"/>
+    <step id="backend-emits-media" action="backend-emit" value="m.audio|voice-message.ogg|audio/ogg|20480|duration=4000|voice=1" platforms="headless"/>
+    <step id="expect-voice-player" action="expect-media" semantics-id="chat.message-bubble" value="audio" platforms="headless"/>
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+  </scenario>
+  <scenario id="receive-sticker">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="chat.message-bubble" value="smile.png" platforms="headless"/>
+    <step id="backend-emits-media" action="backend-emit" value="m.sticker|smile.png|image/png|79|w=8|h=8" platforms="headless"/>
+    <step id="expect-sticker-shown" action="expect-media" semantics-id="chat.message-bubble" value="sticker|868ab73e6169c96e4da1469c3e5aebfd373d174d6453baa3f1fdb5a8682cfb03" platforms="headless"/>
+    <step id="expect-one-new-bubble" action="expect-count" semantics-id="chat.message-bubble" value="4" platforms="headless"/>
+  </scenario>
+  <!-- send-sticker-own-photo: the user's own photo as a sticker. The sticker picker's "import pack"
+       button takes a .zip (REQ-EMOJI-004: there is no photo route, only the zip one); the fake document
+       picker hands a zip holding one PNG, my-photo.png (1680 bytes, sha256 below, computed with python3
+       hashlib from the PNG written by python3, not by the Dart fixture). The background-removal question is
+       answered Skip, so the PNG bytes are uploaded unchanged. Backend call records: "uploadMedia:<name>|<len>|<sha>|<mime>"
+       is the plain upload the import made, "sendSticker:<url>|uploaded=<bool>" the m.sticker event the stub got and whether its url is
+       one the stub handed out for an upload. -->
+  <scenario id="send-sticker-own-photo">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="arm-photo-pack" action="arm-picker" value="files:my-photo-pack.zip" platforms="headless"/>
+    <step id="open-emoji-stickers-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless"/>
+    <step id="pick-stickers" action="tap" semantics-id="chat.chat-composer-sticker-entry" platforms="headless"/>
+    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="sticker-manager.sticker-tile" platforms="headless"/>
+    <step id="tap-import-pack" action="tap" semantics-id="sticker-manager.import-pack" platforms="headless"/>
+    <step id="confirm-pack-name" action="tap-text" value="Ok" platforms="headless"/>
+    <step id="answer-no-background-removal" action="tap-text" l10n-key="skip" platforms="headless"/>
+    <step id="expect-backend-got-photo-bytes" action="expect-backend-call" value="uploadMedia:my-photo.png|1680|48b5463f6d1378d4758c54efd099a71ec3a8b0f43ec5da1cc9a0c2a500414b64|image/png" platforms="headless"/>
+    <step id="expect-one-upload" action="expect-backend-call" value="count:uploadMedia:=1" platforms="headless"/>
+    <step id="expect-sticker-in-picker" action="expect-count" semantics-id="sticker-manager.sticker-tile" value="1" platforms="headless"/>
+    <step id="tap-new-sticker" action="tap" semantics-id="sticker-manager.sticker-tile" platforms="headless"/>
+    <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless"/>
+    <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless"/>
+  </scenario>
+  <!-- send-sticker-from-jpeg-photo: stickers from the user's own JPEG photos through the sticker manager's
+       "from photos" action (the second import button, next to the zip one). The fake document picker hands two
+       JPEGs, beach.jpg (1167 bytes) and Cat.JPG (1115 bytes, upper-case extension), written by python3 PIL; the sha256 values
+       below are computed with python3 hashlib from those files, not by the Dart fixture. The background-removal
+       question is answered Skip, so the JPEG bytes are uploaded unchanged as image/jpeg. -->
+  <scenario id="send-sticker-from-jpeg-photo">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless"/>
+    <step id="arm-photos" action="arm-picker" value="files:beach.jpg,Cat.JPG" platforms="headless"/>
+    <step id="open-emoji-stickers-menu" action="tap" semantics-id="chat.chat-composer-emoji-stickers" platforms="headless"/>
+    <step id="pick-stickers" action="tap" semantics-id="chat.chat-composer-sticker-entry" platforms="headless"/>
+    <step id="expect-no-sticker-yet" action="expect-absent" semantics-id="sticker-manager.sticker-tile" platforms="headless"/>
+    <step id="tap-import-photos" action="tap" semantics-id="sticker-manager.import-photos" platforms="headless"/>
+    <step id="confirm-pack-name" action="tap-text" value="Ok" platforms="headless"/>
+    <step id="answer-no-background-removal" action="tap-text" l10n-key="skip" platforms="headless"/>
+    <step id="expect-backend-got-first-photo" action="expect-backend-call" value="uploadMedia:beach.jpg|1167|a4bfa883e9e377ece44c5f78c91e226c243b6e54aa4a43de82095e9042e11ace|image/jpeg" platforms="headless"/>
+    <step id="expect-backend-got-second-photo" action="expect-backend-call" value="uploadMedia:Cat.JPG|1115|52e8dbbaeb9f86a53bbf3f86f1f534169ea328a35078bfa349a7683f604e9745|image/jpeg" platforms="headless"/>
+    <step id="expect-two-uploads" action="expect-backend-call" value="count:uploadMedia:=2" platforms="headless"/>
+    <step id="expect-two-stickers-in-picker" action="expect-count" semantics-id="sticker-manager.sticker-tile" value="2" platforms="headless"/>
+    <step id="tap-new-sticker" action="tap" semantics-id="sticker-manager.sticker-tile" value="nth:0" platforms="headless"/>
+    <step id="expect-backend-got-m-sticker" action="expect-backend-call" value="sendSticker:mxc://localhost/upload-1|uploaded=true" platforms="headless"/>
+    <step id="expect-one-sticker-event" action="expect-backend-call" value="count:sendSticker:=1" platforms="headless"/>
+  </scenario>
+  <!-- receive-video-note goes here once the video note lands (an m.video with
+       "org.barechat.video_note": true, shown as a round player instead of the poster). It needs a
+       backend-emit key for the flag (like voice=1) and an expect-media kind for the round player; the
+       send side has no picker, the note is recorded. Not added yet: the widget is still being built. -->
+
   <persona id="anna" display-name="Анна Соколова"/>
   <persona id="ilya" display-name="Илья Воронов"/>
   <persona id="marina" display-name="Марина Белова"/>
@@ -323,6 +470,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-model-manual" kind="text-field" semantics-id="agent-chat.agent-model-manual" key="agent_model_manual"/>
     <widget id="agent-model-use" kind="button" semantics-id="agent-chat.agent-model-use" key="agent_model_use"/>
     <widget id="agent-effort-select" kind="button" semantics-id="agent-chat.agent-effort-select" key="agent_effort_select"/>
+    <widget id="agent-hub-task" kind="button" semantics-id="agent-chat.agent-hub-task" key="agent_hub_task"/>
+    <widget id="agent-hub-overview" kind="button" semantics-id="agent-chat.agent-hub-overview" key="agent_hub_overview"/>
+    <widget id="agent-typing" kind="text" semantics-id="agent-chat.agent-typing" key="agent_typing"/>
   </screen>
 
   <screen id="agent-mcp">
@@ -371,6 +521,23 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <screen id="adaptive-shell">
     <widget id="sidebar-resize-handle" kind="button" semantics-id="adaptive-shell.sidebar-resize-handle" key="sidebar-resize-handle"/>
     <widget id="sidebar-collapse-button" kind="button" semantics-id="adaptive-shell.sidebar-collapse-button" key="sidebar-collapse-button"/>
+  </screen>
+
+  <!-- Design system 0.9 app shell: desktop rail (three columns) and phone bottom tabs. -->
+  <screen id="app-shell">
+    <widget id="root" kind="list" semantics-id="app-shell.root" key="app_shell_root"/>
+    <widget id="rail" kind="list" semantics-id="app-shell.rail" key="app_shell_rail"/>
+    <widget id="rail-new-chat" kind="button" semantics-id="app-shell.rail-new-chat" key="app_shell_rail_new_chat"/>
+    <widget id="rail-avatar" kind="button" semantics-id="app-shell.rail-avatar" key="app_shell_rail_avatar"/>
+    <widget id="rail-chats" kind="button" semantics-id="app-shell.rail-chats" key="app_shell_rail_chats"/>
+    <widget id="rail-directory" kind="button" semantics-id="app-shell.rail-directory" key="app_shell_rail_directory"/>
+    <widget id="rail-settings" kind="button" semantics-id="app-shell.rail-settings" key="app_shell_rail_settings"/>
+    <widget id="tab-bar" kind="list" semantics-id="app-shell.tab-bar" key="app_shell_tab_bar"/>
+    <widget id="tab-chats" kind="button" semantics-id="app-shell.tab-chats" key="app_shell_tab_chats"/>
+    <widget id="tab-directory" kind="button" semantics-id="app-shell.tab-directory" key="app_shell_tab_directory"/>
+    <widget id="tab-settings" kind="button" semantics-id="app-shell.tab-settings" key="app_shell_tab_settings"/>
+    <widget id="chat-pane" kind="list" semantics-id="app-shell.chat-pane" key="app_shell_chat_pane"/>
+    <widget id="chat-pane-empty" kind="text" semantics-id="app-shell.chat-pane-empty" key="app_shell_chat_pane_empty"/>
   </screen>
 
 

@@ -30,7 +30,7 @@ class _FakeBackend implements MatrixBackend {
   @override
   Future<BCSyncResult?> syncPoll() async => null;
   @override
-  Future<String?> sendMessage(String roomId, String body) {
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) {
     sends++;
     return onSend();
   }

@@ -195,6 +195,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
     final showChrome = _controlsVisible || _initializing || _errored;
     final l10n = L10n.of(context);
     return Scaffold(
+      // Fixed on purpose: full-screen video, black backdrop, white controls on black scrims in every theme.
       backgroundColor: Colors.black,
       // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
       // touch only, invisible to keyboard focus traversal despite being

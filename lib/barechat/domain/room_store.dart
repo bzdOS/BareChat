@@ -15,6 +15,53 @@
 import 'package:barechat/barechat/domain/models.dart';
 
 class RoomStore {
+  /// [ownUserId] names the signed-in user, whose own messages always lift a
+  /// room in the chat list (null: no message counts as own).
+  RoomStore({String? Function()? ownUserId}) : _ownUserId = ownUserId;
+
+  final String? Function()? _ownUserId;
+
+  /// Whether [ev] lifts its room in the chat list (the "latest user-visible
+  /// message" order of other Matrix clients): a message of any type other
+  /// than m.notice, an encrypted event (decrypted or not), an own message of
+  /// any type, the own join. Notices from others, edits, reactions,
+  /// redactions and other state events do not. Only the order depends on
+  /// this; the preview keeps showing the latest event.
+  static bool bumpsOrder(BCEvent ev, String? ownUserId) {
+    if (ev.isInvisibleForPreview) return false;
+    final rel = ev.content?['m.relates_to'];
+    if (rel is Map && rel['rel_type'] == 'm.replace') return false;
+    final own = ownUserId != null && ev.senderId == ownUserId;
+    switch (ev.eventType) {
+      case 'm.room.message':
+        return own || ev.messageType != 'm.notice';
+      case 'm.room.encrypted':
+      case 'm.sticker':
+      case 'm.poll.start':
+      case 'org.matrix.msc3381.poll.start':
+        return true;
+      case 'm.room.member':
+        return own;
+    }
+    return false;
+  }
+
+  /// The room's sort time after [room] (this tick's reading) replaced
+  /// [existing]. A bumping latest event sets it; otherwise the known value
+  /// stays. A room with none yet takes its latest event's time once and keeps
+  /// it, so a notice-only room does not climb with every notice.
+  int _activityFor(BCRoom room, BCRoom? existing) {
+    if (room.membership != BCMembership.join) return 0;
+    final ev = room.latestEvent;
+    if (ev != null && bumpsOrder(ev, _ownUserId?.call())) {
+      return ev.originServerTs > 0 ? ev.originServerTs : room.latestEventTime;
+    }
+    if (existing != null && existing.activityTime > 0) {
+      return existing.activityTime;
+    }
+    return room.latestEventTime > 0 ? room.latestEventTime : room.joinedAtTime;
+  }
+
   final Map<String, BCRoom> _rooms = {};
   final Map<String, int> _unreadSpike = {};
 
@@ -87,6 +134,9 @@ class RoomStore {
       latestEventTime: r.latestEventTime > 0
           ? r.latestEventTime
           : ev.originServerTs,
+      activityTime: r.activityTime == 0 && bumpsOrder(ev, _ownUserId?.call())
+          ? ev.originServerTs
+          : null,
     );
     return true;
   }
@@ -157,7 +207,12 @@ class RoomStore {
       idsInBatch.add(room.id);
       final existing = _rooms[room.id];
       if (existing == null) {
-        _rooms[room.id] = room;
+        _rooms[room.id] = room.copyWith(
+          activityTime: _activityFor(room, null),
+          newEvents: room.newEvents,
+          limited: room.limited,
+          prevBatch: room.prevBatch,
+        );
       } else {
         // UNREAD-COUNT FIX: matrix-sdk may report 0 unread on a
         // tick that carries no new events (incremental sync). Keep the previous
@@ -168,13 +223,12 @@ class RoomStore {
         // what is stored (that is a real read reset). The rule below is the
         // fallback for rows without merged_* fields (fake backends, old core).
         final coreMerged = room.unreadMerged;
-        final readMarkerAdvanced =
-            existing.fullyRead != room.fullyRead;
+        final readMarkerAdvanced = existing.fullyRead != room.fullyRead;
         final mergedNotificationCount = (coreMerged || readMarkerAdvanced)
             ? room.notificationCount
             : (room.notificationCount > existing.notificationCount
-                ? room.notificationCount
-                : existing.notificationCount);
+                  ? room.notificationCount
+                  : existing.notificationCount);
         final mergedHasNewMessages = coreMerged
             ? room.hasNewMessages
             : readMarkerAdvanced
@@ -188,18 +242,17 @@ class RoomStore {
           // known), and a room once seen encrypted never reverts: Matrix has
           // no way to switch encryption off, so a later "false" is a stale
           // or incomplete reading.
-          isEncrypted:
-              room.encryptionReported
-                  ? (existing.isEncrypted || room.isEncrypted)
-                  : null,
+          isEncrypted: room.encryptionReported
+              ? (existing.isEncrypted || room.isEncrypted)
+              : null,
           membership: room.membership,
           notificationCount: mergedNotificationCount,
           highlightCount: room.highlightCount,
           unreadCount: (coreMerged || readMarkerAdvanced)
               ? room.unreadCount
               : (room.unreadCount > existing.unreadCount
-                  ? room.unreadCount
-                  : existing.unreadCount),
+                    ? room.unreadCount
+                    : existing.unreadCount),
           hasNewMessages: mergedHasNewMessages,
           isFavourite: room.isFavourite,
           isLowPriority: room.isLowPriority,
@@ -208,6 +261,10 @@ class RoomStore {
           // restart) says nothing: keep the preview hydrated from the local
           // timeline instead of erasing it and sinking the room.
           latestEvent: _mergedLatest(existing, room),
+          activityTime: _activityFor(
+            _keepsExistingLatest(room) ? existing : room,
+            existing,
+          ),
           latestEventTime: _keepsExistingLatest(room)
               ? existing.latestEventTime
               : room.latestEventTime,

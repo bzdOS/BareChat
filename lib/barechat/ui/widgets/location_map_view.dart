@@ -49,6 +49,7 @@ library;
 
 import 'dart:async';
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart' show BCSyncResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -409,7 +410,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
                     Icons.location_on,
                     size: 40,
                     color: widget.live
-                        ? Colors.redAccent
+                        ? BCPalette.of(context).red
                         : Theme.of(context).colorScheme.primary,
                   ),
                 ),
@@ -473,6 +474,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
       left: 0,
       right: 0,
       child: Material(
+        // Fixed on purpose: black scrim with white text over map tiles in every theme.
         color: Colors.black87,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

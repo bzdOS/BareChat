@@ -121,7 +121,9 @@ class BCHierarchyRoom {
     this.via = const [],
   });
 
-  factory BCHierarchyRoom.fromJson(Map<String, dynamic> json) => BCHierarchyRoom(
+  factory BCHierarchyRoom.fromJson(
+    Map<String, dynamic> json,
+  ) => BCHierarchyRoom(
     roomId: json['room_id']?.toString() ?? '',
     name: json['name']?.toString(),
     topic: json['topic']?.toString(),
@@ -145,14 +147,17 @@ class BCHierarchyPage {
   final String? nextBatch;
   const BCHierarchyPage({this.rooms = const [], this.nextBatch});
 
-  factory BCHierarchyPage.fromJson(Map<String, dynamic> json) => BCHierarchyPage(
-    rooms:
-        (json['rooms'] as List?)
-            ?.map((r) => BCHierarchyRoom.fromJson(r as Map<String, dynamic>))
-            .toList() ??
-        const [],
-    nextBatch: json['next_batch']?.toString(),
-  );
+  factory BCHierarchyPage.fromJson(Map<String, dynamic> json) =>
+      BCHierarchyPage(
+        rooms:
+            (json['rooms'] as List?)
+                ?.map(
+                  (r) => BCHierarchyRoom.fromJson(r as Map<String, dynamic>),
+                )
+                .toList() ??
+            const [],
+        nextBatch: json['next_batch']?.toString(),
+      );
 }
 
 /// One page of thread replies: events in the core's event JSON shape.
@@ -181,11 +186,12 @@ class BCThreadReceipt {
   final String? threadId;
   const BCThreadReceipt({required this.userId, this.ts = 0, this.threadId});
 
-  factory BCThreadReceipt.fromJson(Map<String, dynamic> json) => BCThreadReceipt(
-    userId: json['user_id']?.toString() ?? '',
-    ts: (json['ts'] as num?)?.toInt() ?? 0,
-    threadId: json['thread_id']?.toString(),
-  );
+  factory BCThreadReceipt.fromJson(Map<String, dynamic> json) =>
+      BCThreadReceipt(
+        userId: json['user_id']?.toString() ?? '',
+        ts: (json['ts'] as num?)?.toInt() ?? 0,
+        threadId: json['thread_id']?.toString(),
+      );
 }
 
 /// purpose: Device info for E2EE verification.
@@ -308,6 +314,11 @@ class BCRoom {
   final BCEvent? latestEvent;
   final int latestEventTime;
 
+  /// Time of the latest event that should lift the room in the chat list (see
+  /// [RoomStore.bumpsOrder]): 0 when not known, then [sortTime] falls back to
+  /// [latestEventTime]. Set only by [RoomStore].
+  final int activityTime;
+
   /// Server timestamp of the user's own membership event in this room (its
   /// creation or join), 0 when unknown. Only the ordering fallback for a room
   /// with no cached last event; see [sortTime].
@@ -315,7 +326,9 @@ class BCRoom {
 
   /// The chat-list ordering key: the last event's time, else the time the
   /// user became a member (a room just created or joined has no message yet).
-  int get sortTime => latestEventTime > 0 ? latestEventTime : joinedAtTime;
+  int get sortTime => activityTime > 0
+      ? activityTime
+      : (latestEventTime > 0 ? latestEventTime : joinedAtTime);
   final int memberCount;
 
   /// Members still in the `invite` state (asked in, not yet answered); 0
@@ -405,6 +418,7 @@ class BCRoom {
     this.fullyRead,
     this.latestEvent,
     this.latestEventTime = 0,
+    this.activityTime = 0,
     this.joinedAtTime = 0,
     this.memberCount = 0,
     this.invitedMemberCount = 0,
@@ -522,6 +536,7 @@ class BCRoom {
     bool? isArchived,
     BCEvent? latestEvent,
     int? latestEventTime,
+    int? activityTime,
     int? joinedAtTime,
     int? memberCount,
     int? invitedMemberCount,
@@ -563,6 +578,7 @@ class BCRoom {
       fullyRead: fullyRead,
       latestEvent: latestEvent ?? this.latestEvent,
       latestEventTime: latestEventTime ?? this.latestEventTime,
+      activityTime: activityTime ?? this.activityTime,
       joinedAtTime: joinedAtTime ?? this.joinedAtTime,
       memberCount: memberCount ?? this.memberCount,
       invitedMemberCount: invitedMemberCount ?? this.invitedMemberCount,
@@ -839,7 +855,14 @@ class BCEvent {
       senderName: json['sender_name']?.toString(),
       body: json['body']?.toString(),
       formattedBody: json['formatted_body']?.toString(),
-      messageType: json['message_type']?.toString(),
+      messageType: () {
+        final mt = json['message_type']?.toString();
+        if ((mt == null || mt.isEmpty) &&
+            json['event_type']?.toString() == 'm.sticker') {
+          return 'm.sticker';
+        }
+        return mt;
+      }(),
       eventType: json['event_type']?.toString(),
       originServerTs: (json['origin_server_ts'] as num?)?.toInt() ?? 0,
       redacted: json['redacted'] == true,

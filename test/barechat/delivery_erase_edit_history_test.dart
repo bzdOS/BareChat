@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
@@ -124,7 +125,11 @@ void main() {
       await tester.pump();
       final icon = tester.widget<Icon>(find.byKey(ChatKeys.xTickRead));
       expect(icon.icon, Icons.done_all);
-      expect(icon.color, Colors.lightBlueAccent);
+      // Read ticks take the design palette's blue (design system 0.9),
+      // which differs from the delivered tick's colour.
+      final palette = BCPalette.of(tester.element(find.byKey(ChatKeys.xTickRead)));
+      expect(icon.color, palette.blue);
+      expect(icon.color, isNot(Theme.of(tester.element(find.byKey(ChatKeys.xTickRead))).colorScheme.onSurfaceVariant));
     });
   });
 

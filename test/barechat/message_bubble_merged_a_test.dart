@@ -4,6 +4,7 @@
 //
 // Message bubble labels, colours and localization.
 // Each group is one former test file; the group name is the old file name.
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
@@ -184,7 +185,7 @@ void main() {
 
     for (final theme in [ThemeData.light(), ThemeData.dark()]) {
       final name = theme.brightness.name;
-      testWidgets('outgoing Encrypted lock uses onPrimary ($name)', (
+      testWidgets('outgoing Encrypted lock uses the design ink ($name)', (
         tester,
       ) async {
         await pump(tester, theme, true);
@@ -192,7 +193,9 @@ void main() {
         expect(find.text('Encrypted'), findsNothing);
         final icon = tester.widget<Icon>(find.byIcon(Icons.lock_outline));
         expect(icon.semanticLabel, 'Encrypted');
-        expect(icon.color, theme.colorScheme.onPrimary);
+        // Design system 0.9: outgoing bubbles are soft-accent filled, so
+        // content is drawn in the palette ink.
+        expect(icon.color, BCPalette.of(tester.element(find.byIcon(Icons.lock_outline))).ink);
       });
 
       testWidgets('incoming Encrypted lock is unchanged ($name)', (

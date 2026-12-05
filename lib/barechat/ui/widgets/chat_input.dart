@@ -5,6 +5,7 @@
 // START_CHAT_INPUT
 /// purpose: Input bar + reply preview bar for chat view.
 // END_CHAT_INPUT
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/devtools/input_trace.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
@@ -613,7 +614,7 @@ class _BCInputBarState extends State<BCInputBar> {
             key: ChatKeys.chatSendButton,
             icon: Icon(icon),
             color: action == _PrimaryAction.stopRecording
-                ? Colors.red
+                ? BCPalette.of(context).red
                 : Theme.of(context).colorScheme.primary,
             onPressed: onTap,
           ),
@@ -818,6 +819,7 @@ class _BCInputBarState extends State<BCInputBar> {
                           // the label AND restores a real, working tap action on the same
                           // merged node.
                           Semantics(
+                            identifier: ChatIds.chatComposerEmojiStickers,
                             button: true,
                             label:
                                 l10n?.chatInputEmojiStickersTooltip ??

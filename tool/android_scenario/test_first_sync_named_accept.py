@@ -51,6 +51,17 @@ class R:
         self.stdout, self.stderr, self.returncode = out, b"", rc
 
 
+def no_sleep():
+    """time.sleep off, including the sleep bound as a default argument in
+    scenario_lib (clear_invites_filter) that mock.patch("time.sleep") does not reach."""
+    import contextlib
+    st = contextlib.ExitStack()
+    st.enter_context(mock.patch("time.sleep"))
+    st.enter_context(mock.patch.object(lib.clear_invites_filter, "__defaults__", (lambda *_: None,)))
+    st.enter_context(mock.patch.object(lib.open_invites_filter, "__defaults__", (lambda *_: None,)))
+    return st
+
+
 def fake_run(args, **kw):
     """No real adb: the logcat helper of the device calls subprocess directly."""
     if "date" in args:
@@ -88,7 +99,7 @@ class FakeDevice(scenario.Device):
 
 class FirstSyncReason(unittest.TestCase):
     def run_step(self, frame, login_secs_ago=33):
-        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", fake_run), mock.patch("time.sleep"):
+        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", fake_run), no_sleep():
             d = FakeDevice(td, {"start": frame})
             r = scenario.Runner(d, {})
             r.list_reached_at = scenario.time.time() - login_secs_ago
@@ -124,7 +135,7 @@ class NamedAccept(unittest.TestCase):
         return {"start": both, "new_joined": joined, "unfiltered": unfiltered}
 
     def run_step(self, room):
-        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", fake_run), mock.patch("time.sleep"):
+        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", fake_run), no_sleep():
             d = FakeDevice(td, self.frames())
             r = scenario.Runner(d, {})
             r.peer_membership = lambda: []
@@ -151,7 +162,7 @@ class NamedAccept(unittest.TestCase):
         self.assertIn("bc_old room", why)
 
     def test_new_room_setup_passes_the_named_room(self):
-        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", fake_run), mock.patch("time.sleep"):
+        with tempfile.TemporaryDirectory() as td, mock.patch("subprocess.run", fake_run), no_sleep():
             d = FakeDevice(td, self.frames())
             r = scenario.Runner(d, {})
             r.peer = lambda *a: (True, "")

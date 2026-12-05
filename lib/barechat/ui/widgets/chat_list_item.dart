@@ -5,6 +5,7 @@
 // START_CHAT_LIST_ITEM
 /// purpose: One row of the chat list: avatar, name, status badges (one lock for encrypted rooms), last message and unread count.
 // END_CHAT_LIST_ITEM
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/hidden_messages.dart';
@@ -16,6 +17,7 @@ import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/config/themes.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:flutter/material.dart';
 
 class BCChatListItem extends StatelessWidget {
@@ -63,6 +65,10 @@ class BCChatListItem extends StatelessWidget {
   /// `roomDisambiguators`.
   final String? disambiguator;
 
+  /// The room is the one open in the wide layout's right pane: drawn on the
+  /// palette's selected background and exposed as `selected` in semantics.
+  final bool selected;
+
   const BCChatListItem({
     super.key,
     required this.room,
@@ -79,6 +85,7 @@ class BCChatListItem extends StatelessWidget {
     this.keyboardHighlighted = false,
     this.presence,
     this.disambiguator,
+    this.selected = false,
   });
 
   @override
@@ -185,6 +192,8 @@ class BCChatListItem extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       color: keyboardHighlighted
           ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
+          : selected
+          ? BCPalette.of(context).accSoft
           : null,
       // REQ-THEME-019: this outer GestureDetector is deliberately NOT
       // converted — it exists solely to catch `onSecondaryTapDown` (a
@@ -211,6 +220,7 @@ class BCChatListItem extends StatelessWidget {
       child: Semantics(
         identifier: ChatlistIds.roomRow,
         button: true,
+        selected: selected,
         label: disambiguator == null
             ? displayName
             : '$displayName, $disambiguator',
@@ -266,7 +276,7 @@ class BCChatListItem extends StatelessWidget {
                         // the timeline, one level up on the chat-list row.
                         if (room.isDirectChat &&
                             AppState().boolOf(SettingKeys.showOnlineStatusInChatList) &&
-                            presenceColor(presence) != null)
+                            presenceColor(presence, BCPalette.of(context)) != null)
                           Positioned(
                             bottom: -1,
                             right: -1,
@@ -276,7 +286,7 @@ class BCChatListItem extends StatelessWidget {
                                 width: 10,
                                 height: 10,
                                 decoration: BoxDecoration(
-                                  color: presenceColor(presence),
+                                  color: presenceColor(presence, BCPalette.of(context)),
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: theme.colorScheme.surface,

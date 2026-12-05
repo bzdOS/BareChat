@@ -9,6 +9,9 @@
 import 'dart:io';
 import 'package:barechat/barechat/features/download_history.dart';
 import 'package:barechat/barechat/features/gallery_integration.dart';
+import 'package:barechat/barechat/features/safe_file_name.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -63,9 +66,7 @@ File uniqueFileFor(String dirPath, String filename) {
 String _resolvedFilename(String url, String? contentType) {
   final segments = Uri.parse(url).pathSegments;
   var base = segments.isEmpty ? '' : segments.last;
-  base = base
-      .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
-      .replaceAll(RegExp(r'\.+$'), '');
+  base = safeFileName(base, fallback: '');
   if (base.isEmpty) {
     base = 'image_${DateTime.now().millisecondsSinceEpoch}';
   }
@@ -79,6 +80,38 @@ String _resolvedFilename(String url, String? contentType) {
   return nameExt != null ? base : '$base.png';
 }
 
+/// Test hook: overrides Platform.isAndroid for [saveLocalFileToDisk].
+@visibleForTesting
+bool? debugIsAndroidOverride;
+
+/// Android "Save file": MainActivity copies into the public Downloads
+/// collection (`Download/BareChat/<name>`); answers the real resulting path.
+const MethodChannel _publicDownloads = MethodChannel(
+  'im.barechat/public_downloads',
+);
+
+String _mimeForName(String name) {
+  switch (_extensionOf(name)?.toLowerCase()) {
+    case '.pdf':
+      return 'application/pdf';
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.png':
+      return 'image/png';
+    case '.gif':
+      return 'image/gif';
+    case '.webp':
+      return 'image/webp';
+    case '.mp4':
+      return 'video/mp4';
+    case '.txt':
+      return 'text/plain';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
 /// Saves an already-local file (e.g. a decrypted encrypted attachment —
 /// there is no network URL to re-download, unlike [saveImageToDisk]) to
 /// Downloads (fallback: Documents). [suggestedName] is the original
@@ -90,11 +123,31 @@ Future<String> saveLocalFileToDisk(
   String extensionHint = '.jpg',
   String? suggestedName,
 }) async {
-  final dir =
-      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
   final name = (suggestedName != null && suggestedName.isNotEmpty)
       ? _sanitizeFilename(suggestedName)
       : 'image_${DateTime.now().millisecondsSinceEpoch}$extensionHint';
+  if (debugIsAndroidOverride ?? Platform.isAndroid) {
+    try {
+      final shown = await _publicDownloads.invokeMethod<String>('saveFile', {
+        'path': path,
+        'name': name,
+        'mime': _mimeForName(name),
+      });
+      if (shown != null && shown.isNotEmpty) {
+        await DownloadHistory.record(
+          shown,
+          shown.substring(shown.lastIndexOf('/') + 1),
+          '',
+        );
+        return shown;
+      }
+      debugPrint('public downloads save answered no path; using app dir');
+    } catch (e) {
+      debugPrint('public downloads save failed ($e); using app dir');
+    }
+  }
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
   final dest = uniqueFileFor(dir.path, name);
   await File(path).copy(dest.path);
   // REQ-MEDIA-037: see saveImageToDisk's identical call for why. No
@@ -112,12 +165,10 @@ Future<String> saveLocalFileToDisk(
 }
 
 String _sanitizeFilename(String name) {
-  final cleaned = name
-      .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
-      .replaceAll(RegExp(r'\.+$'), '');
-  return cleaned.isEmpty
-      ? 'file_${DateTime.now().millisecondsSinceEpoch}'
-      : cleaned;
+  return safeFileName(
+    name,
+    fallback: 'file_${DateTime.now().millisecondsSinceEpoch}',
+  );
 }
 
 String? _extensionOf(String name) {

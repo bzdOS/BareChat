@@ -5,9 +5,9 @@
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/rtl_page_transitions.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/config/app_config.dart';
-import 'package:barechat/config/setting_keys.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,15 +49,66 @@ abstract class FluffyThemes {
     Brightness brightness, [
     Color? seed,
   ]) {
-    final colorScheme = ColorScheme.fromSeed(
+    // Design system 0.9: every colour comes from the generated tokens
+    // (schema/design_tokens.xml). [seed] is kept only so existing callers
+    // compile; it no longer decides any colour.
+    final isDark = brightness == Brightness.dark;
+    final palette = isDark ? BCTokens.dark : BCTokens.light;
+    final onSecondaryTone = isDark ? palette.bg : palette.sur;
+    final colorScheme = ColorScheme(
       brightness: brightness,
-      seedColor: seed ?? Color(AppSettings.colorSchemeSeedInt.value),
-      dynamicSchemeVariant: DynamicSchemeVariant.rainbow,
+      primary: palette.acc,
+      onPrimary: palette.accInk,
+      primaryContainer: palette.accSoft,
+      onPrimaryContainer: palette.acc2,
+      secondary: palette.blue,
+      onSecondary: onSecondaryTone,
+      secondaryContainer: palette.blueSoft,
+      onSecondaryContainer: palette.blue,
+      tertiary: palette.violet,
+      onTertiary: onSecondaryTone,
+      tertiaryContainer: palette.violetSoft,
+      onTertiaryContainer: palette.violet,
+      error: palette.red,
+      onError: onSecondaryTone,
+      errorContainer: palette.redSoft,
+      onErrorContainer: palette.red,
+      surface: palette.sur,
+      onSurface: palette.ink,
+      onSurfaceVariant: palette.ink2,
+      outline: palette.bd2,
+      outlineVariant: palette.bd,
+      shadow: Colors.black,
+      scrim: palette.scrim,
+      inverseSurface: palette.ink,
+      onInverseSurface: palette.bg,
+      inversePrimary: palette.acc2,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: palette.bg1,
+      surfaceContainerLow: palette.bg,
+      surfaceContainer: palette.sur2,
+      surfaceContainerHigh: palette.sur2,
+      surfaceContainerHighest: palette.sur2,
     );
+    final textTheme = const TextTheme(
+      displayLarge: BCTokens.display,
+      displayMedium: BCTokens.display,
+      displaySmall: BCTokens.display,
+      headlineLarge: BCTokens.headline,
+      headlineMedium: BCTokens.headline,
+      headlineSmall: BCTokens.headline,
+      titleLarge: BCTokens.title,
+      titleMedium: BCTokens.itemTitle,
+      titleSmall: BCTokens.label,
+      bodyLarge: BCTokens.body,
+      bodyMedium: BCTokens.body,
+      bodySmall: BCTokens.bodySmall,
+      labelLarge: BCTokens.label,
+      labelMedium: BCTokens.meta,
+      labelSmall: BCTokens.chip,
+    ).apply(bodyColor: palette.ink, displayColor: palette.ink);
     final isColumnMode = FluffyThemes.isColumnMode(context);
-    final dividerColor = brightness == Brightness.dark
-        ? colorScheme.surfaceContainerHighest
-        : colorScheme.surfaceContainer;
+    final dividerColor = palette.bd;
     // REQ-THEME-028 (#56): transparent Android navigation bar, offered as a
     // UI variant/setting rather than forced on for everyone. This is only
     // the color/contrast half; the edge-to-edge SystemUiMode half (so
@@ -95,13 +146,13 @@ abstract class FluffyThemes {
           TargetPlatform.linux: ZoomPageTransitionsBuilder(),
         },
       ),
-      // REQ-THEME-021 (FC #188 etc.): Android already renders with Roboto as
-      // its OS default even without this, but iOS/desktop/web previously
-      // fell back to each platform's own system font (San Francisco, Segoe
-      // UI, etc.) since Flutter doesn't bundle a text font itself. Roboto is
-      // now shipped as an app asset (pubspec.yaml's `fonts:` section,
-      // assets/fonts/Roboto/) so every platform renders the same typeface.
-      fontFamily: 'Roboto',
+      // REQ-THEME-021 / REQ-THEME-041: the text face is Inter, bundled as an
+      // app asset (pubspec.yaml's `fonts:` section, assets/fonts/Inter/) so
+      // every platform renders the same typeface and nothing is fetched.
+      fontFamily: BCTokens.fontText,
+      textTheme: textTheme,
+      scaffoldBackgroundColor: palette.bg,
+      extensions: <ThemeExtension<dynamic>>[palette],
       brightness: brightness,
       colorScheme: colorScheme,
       dividerColor: dividerColor,

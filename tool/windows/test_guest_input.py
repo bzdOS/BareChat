@@ -563,3 +563,150 @@ def test_session_report_non_secret_run_does_not_fail_on_a_locked_script(
     assert I.session_report("start", OUT, SCR, blob=b"x", secret=False)
     with pytest.raises(I.G.GuestError, match="cleanup " + re.escape(SCR)):
         I.session_report("start", OUT, SCR, blob=b"x", secret=True)
+
+
+# -- run_session1_text: a read-only script through the session-1 task --------
+class _S1Guest(_FakeGuest):
+    def __init__(self, report, **kw):
+        super().__init__(report=report, **kw)
+        self.scripts, self.blobs = [], []
+
+    def guest_ps(self, script, timeout=0):
+        self.scripts.append(script)
+        return super().guest_ps(script, timeout)
+
+    def guest_write(self, path, blob):
+        self.blobs.append(blob)
+        super().guest_write(path, blob)
+
+
+def _s1(monkeypatch, fake, script="Write-Output 'UIA1'"):
+    monkeypatch.setattr(I.G, "guest_ps", fake.guest_ps)
+    monkeypatch.setattr(I.G, "guest_read", fake.guest_read)
+    monkeypatch.setattr(I.G, "guest_write", fake.guest_write)
+    monkeypatch.setattr(I.G, "guest_tmp", lambda: "C:\\g")
+    monkeypatch.setattr(I.G, "guest_mkdirs", lambda *d: None)
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+    return I.run_session1_text(script)
+
+
+GOOD = ("lines=2\r\nUIA1\tlogin.username\tEdit\t1\t2\t3\t4\t0\tn\r\n"
+        "UIAW\t1\r\nsession=1\r\nsent=0\r\nexpected=0\r\nEND\r\n").encode()
+
+
+def test_session1_text_goes_through_the_scheduled_task_and_returns_lines(
+        monkeypatch):
+    fake = _S1Guest(GOOD)
+    rc, text = _s1(monkeypatch, fake, "Write-Output 'MARKER-SCRIPT'")
+    assert rc == 0 and "UIA1\tlogin.username" in text and "UIAW\t1" in text
+    start = [s for s in fake.scripts if "/Create" in s and "/IT" in s]
+    assert len(start) == 1 and "/Run" in start[0]
+    assert I.task_name() in start[0]
+    # the script travels as base64 inside the session-1 file, never run by
+    # the agent directly
+    assert not any("MARKER-SCRIPT" in s for s in fake.scripts)
+    body = fake.blobs[0].decode("utf-8-sig")
+    b64 = base64.b64encode("Write-Output 'MARKER-SCRIPT'".encode("utf-16-le")
+                           ).decode()
+    assert b64 in body and "[ScriptBlock]::Create" in body
+    assert fake.removals == 1 and not fake.present   # scrub ran
+
+
+@pytest.mark.parametrize("report,match", [
+    (b"session=1\r\nEXCEPTION: boom\r\nEND\r\n", "raised"),
+    (b"session=0\r\nEND\r\n", "outside session 1"),
+    (b"session=1\r\nREP-DROPPED n=2\r\nEND\r\n", "REP-DROPPED"),
+    (b"session=1\r\nUIA1\tx\tEND\r\n", "did not finish")])
+def test_session1_text_failures_raise_and_still_clean_up(monkeypatch, report,
+                                                         match):
+    fake = _S1Guest(report)
+    with pytest.raises(I.G.GuestError, match=match):
+        _s1(monkeypatch, fake)
+    assert fake.removals == 1 and not fake.present
+
+
+def test_session1_text_start_failure_cleans_up(monkeypatch):
+    fake = _S1Guest(None, start_rc=1)
+    with pytest.raises(I.G.GuestError, match="could not start"):
+        _s1(monkeypatch, fake)
+    assert fake.removals == 1 and not fake.present
+
+
+def test_a_node_named_end_does_not_fake_completion(monkeypatch):
+    fake = _S1Guest(b"session=1\r\nUIA1\ta\tEdit\t0\t0\t1\t1\t0\tEND")
+    with pytest.raises(I.G.GuestError):
+        _s1(monkeypatch, fake)
+
+
+def test_exception_without_equals_is_surfaced():
+    kv = I.parse("EXCEPTION: Cannot add type. Compilation errors occurred.\r\nEND\r\n")
+    ok, text = I.judge("type", kv, 3)
+    assert not ok
+    assert "session-1 script raised" in text and "Cannot add type" in text
+
+
+def test_exception_with_equals_still_surfaced():
+    ok, text = I.judge("type", I.parse("EXCEPTION: x=1\r\nEND\r\n"), 3)
+    assert not ok and "session-1 script raised" in text and "x=1" in text
+
+
+def test_no_session_no_exception_lists_keys_not_values():
+    secret = "hunter2-secret"
+    ok, text = I.judge("type", I.parse(f"length={secret}\r\nEND\r\n"), 3)
+    assert not ok and "not 1" in text
+    assert "length" in text and "END" in text and secret not in text
+
+
+def test_addtype_failure_message_reaches_failure_text():
+    report = ("ADDTYPE: Cannot add type. temp file locked\r\n"
+              "ADDTYPE: Cannot add type. temp file locked again\r\n"
+              "session=1\r\nEXCEPTION: Unable to find type [Inp].\r\nEND\r\n")
+    ok, text = I.judge("click", I.parse(report), 0)
+    assert not ok
+    assert "Unable to find type [Inp]" in text
+    assert "temp file locked again" in text
+    # same for the read-only text run
+    with pytest.raises(I.G.GuestError, match="temp file locked"):
+        I.check_text_report(report)
+
+
+def test_addtype_line_alone_is_not_a_failure():
+    kv = I.parse("ADDTYPE: first try failed\r\nsession=1\r\nsent=2\r\n"
+                 "expected=2\r\nEND\r\n")
+    ok, _ = I.judge("click", kv, 0)
+    assert ok
+
+
+def _run_pwsh_report(script, tmp_path):
+    import shutil
+    pwsh = shutil.which("pwsh")
+    if not pwsh:
+        pytest.skip("pwsh not on this host")
+    out = tmp_path / "out"
+    out.mkdir()
+    ps = tmp_path / "s.ps1"
+    ps.write_text(script.replace("@OUT@", I.G.ps_quote(str(out))),
+                  encoding="utf-8-sig")
+    subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-File", str(ps)],
+                   capture_output=True, timeout=120)
+    return (out / "report.txt").read_text(encoding="utf-8-sig")
+
+
+def test_broken_csharp_is_reported_by_addtype_not_lost(tmp_path):
+    # real PowerShell: the C# source cannot compile, so Add-Type fails; the
+    # report must carry ADDTYPE (twice: one retry), not only a bare
+    # type-not-found
+    s = I.build_script("click", x=1, y=2).replace("public class Inp",
+                                                  "public clas Inp")
+    rep = _run_pwsh_report(s, tmp_path)
+    assert rep.count("ADDTYPE: ") == 2, rep
+    assert "EXCEPTION" in rep and rep.rstrip().endswith("END")
+    ok, text = I.judge("click", I.parse(rep), 0)
+    assert not ok and "Add-Type failed" in text
+
+
+def test_good_csharp_compiles_without_addtype_line(tmp_path):
+    # the same script with the real source: Add-Type succeeds, no ADDTYPE
+    # line (the later user32 call fails on a non-Windows host: not the point)
+    rep = _run_pwsh_report(I.build_script("click", x=1, y=2), tmp_path)
+    assert "ADDTYPE" not in rep, rep

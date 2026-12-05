@@ -17,6 +17,8 @@
 /// too (documents aren't part of the photo/video library the OS picker
 /// surfaces), but both now also support selecting more than one item.
 // END_MEDIA_SHEET
+import 'package:barechat/barechat/ui/generated/keys.g.dart'
+    show ChatIds, ChatKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -74,55 +76,79 @@ class BCMediaSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showCamera)
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Camera'),
+            Semantics(
+              identifier: ChatIds.attachSheetCamera,
+              child: ListTile(
+                key: ChatKeys.attachSheetCamera,
+                leading: const Icon(Icons.camera_alt),
+                title: Text(l10n?.attachSheetCamera ?? 'Camera'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onCamera();
+                },
+              ),
+            ),
+          Semantics(
+            identifier: ChatIds.attachSheetPhotos,
+            child: ListTile(
+              key: ChatKeys.attachSheetPhotos,
+              leading: const Icon(Icons.perm_media),
+              title: Text(l10n?.photos ?? 'Photos & Videos'),
               onTap: () {
                 Navigator.pop(context);
-                onCamera();
+                onMedia();
               },
             ),
-          ListTile(
-            leading: const Icon(Icons.perm_media),
-            title: Text(l10n?.photos ?? 'Photos & Videos'),
-            onTap: () {
-              Navigator.pop(context);
-              onMedia();
-            },
           ),
-          ListTile(
-            leading: const Icon(Icons.attach_file),
-            title: Text(l10n?.files ?? 'Files'),
-            onTap: () {
-              Navigator.pop(context);
-              onFile();
-            },
+          Semantics(
+            identifier: ChatIds.attachSheetFiles,
+            child: ListTile(
+              key: ChatKeys.attachSheetFiles,
+              leading: const Icon(Icons.attach_file),
+              title: Text(l10n?.files ?? 'Files'),
+              onTap: () {
+                Navigator.pop(context);
+                onFile();
+              },
+            ),
           ),
           if (showLocation) ...[
-            ListTile(
-              leading: const Icon(Icons.location_on),
-              title: Text(l10n?.location ?? 'Location'),
-              onTap: () {
-                Navigator.pop(context);
-                onLocation();
-              },
+            Semantics(
+              identifier: ChatIds.attachSheetLocation,
+              child: ListTile(
+                key: ChatKeys.attachSheetLocation,
+                leading: const Icon(Icons.location_on),
+                title: Text(l10n?.location ?? 'Location'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onLocation();
+                },
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.location_history),
-              title: Text(l10n?.chatViewLabelLiveLocation ?? 'Live Location'),
-              onTap: () {
-                Navigator.pop(context);
-                onLiveLocation();
-              },
+            Semantics(
+              identifier: ChatIds.attachSheetLiveLocation,
+              child: ListTile(
+                key: ChatKeys.attachSheetLiveLocation,
+                leading: const Icon(Icons.location_history),
+                title: Text(l10n?.chatViewLabelLiveLocation ?? 'Live Location'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onLiveLocation();
+                },
+              ),
             ),
           ],
-          ListTile(
-            leading: const Icon(Icons.gif_box),
-            title: Text(l10n?.gif ?? 'GIF'),
-            onTap: () {
-              Navigator.pop(context);
-              onGif();
-            },
+          Semantics(
+            identifier: ChatIds.attachSheetGif,
+            child: ListTile(
+              key: ChatKeys.attachSheetGif,
+              leading: const Icon(Icons.gif_box),
+              title: Text(l10n?.gif ?? 'GIF'),
+              onTap: () {
+                Navigator.pop(context);
+                onGif();
+              },
+            ),
           ),
         ],
       ),

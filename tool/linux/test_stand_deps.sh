@@ -42,15 +42,12 @@ t real_has_rus_package grep -qE '^core ocrlang rus tesseract-ocr-rus$' "$real"
 t real_has_tesseract grep -qE '^core cmd tesseract ' "$real"
 # no second copy of the list: no stand script names the language package or loops over tool names
 t no_copy_in_code bash -c '! grep -lE "tesseract-ocr-rus" "$0"/*.sh "$0"/*.py 2>/dev/null | grep -v "test_stand_deps.sh"' "$here"
-# ---- a skipped OCR run must not look green: private PATH without tesseract
+# ---- the gates read the app through AT-SPI only: no tesseract on PATH is not a skip
 nb="$tmp/nobin"; mkdir "$nb"; for f in /usr/bin/*; do b="${f##*/}"; [ "$b" = tesseract ] || ln -s "$f" "$nb/$b"; done
-sk_out="$(PATH="$nb" bash "$here/test_word_at.sh" 2>/dev/null)"; sk_rc=$?
-t word_at_skip_rc77 test "$sk_rc" = 77
-t word_at_skip_no_ok_line bash -c '! printf "%s" "$0" | grep -q "TEST: OK"' "$sk_out"
 g_out="$(PATH="$nb" bash "$here/test_wl_gates.sh" 2>/dev/null)"; g_rc=$?
-t gates_skip_rc77 test "$g_rc" = 77
-t gates_skip_no_ok_line bash -c '! printf "%s" "$0" | grep -q "TEST: OK"' "$g_out"
-t gates_skip_line_counts bash -c 'printf "%s" "$0" | grep -qE "^TEST: SKIP [0-9]+ OCR cases \([0-9]+/[0-9]+ passed\) - install per stand-deps.txt$"' "$g_out"
+t gates_no_tesseract_rc0 test "$g_rc" = 0
+t gates_no_tesseract_ok_line bash -c 'printf "%s" "$0" | tail -1 | grep -q "^TEST: OK"' "$g_out"
+t gates_no_ocr_skip_line bash -c '! printf "%s" "$0" | grep -q "OCR cases"' "$g_out"
 # a real failure beats a skip (WL_TEST_MUTATE builds deliberately broken cases that must be red)
 m_out="$(PATH="$nb" WL_TEST_MUTATE=1 bash "$here/test_wl_gates.sh" 2>/dev/null)"; m_rc=$?
 t gates_fail_beats_skip_rc1 test "$m_rc" = 1

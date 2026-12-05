@@ -104,10 +104,12 @@ class B3ChatBackend implements MatrixBackend, LocalMembersSource {
     int? height,
     int? durationMs,
     bool isVoice = false,
+    bool videoNote = false,
     List<int>? thumbnailBytes,
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
+    String? sendToken,
   }) async {
     sentMedia.add((data: data, mime: mimeType, filename: filename));
     return null;

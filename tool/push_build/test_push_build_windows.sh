@@ -216,7 +216,7 @@ rreset; echo 3 > "$T/lsleep"; echo 3 > "$T/wsleep"; newc lib/c.dart >/dev/null
 t0=$SECONDS; bash "$SCRIPT"; el=$((SECONDS - t0))
 chk "parallel: both ran" "$(nb "$T/llog" run):$(nb "$T/winlog" scenario)" 1:1
 chk "parallel: wall time under the sum of the two" "$([ "$el" -lt 6 ] && echo yes || echo "no ${el}s")" yes
-chk "parallel: combined verdict has all three rows in the usual order" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS "
+chk "parallel: combined verdict has its rows in the usual order (headless last)" "$(v3 | cut -d' ' -f1 | tr '\n' ' ')" "ANDROID LINUX WINDOWS HEADLESS "
 # one fails: the other still reports and the combined line carries both
 rreset; echo 1 > "$T/lrc"; newc lib/d.dart >/dev/null; bash "$SCRIPT"
 chk "parallel: linux red, windows green: rows" "$(v3 | sed -n 2p | cut -d' ' -f1,2):$(v3 | sed -n 3p | cut -d' ' -f1,2)" "LINUX FAIL:WINDOWS OK"

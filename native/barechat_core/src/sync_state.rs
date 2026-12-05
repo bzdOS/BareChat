@@ -29,6 +29,17 @@ pub(crate) enum SyncErrorKind {
     Auth,
 }
 
+impl SyncErrorKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            SyncErrorKind::None => "none",
+            SyncErrorKind::Network => "network",
+            SyncErrorKind::Server => "server",
+            SyncErrorKind::Auth => "auth",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct SyncStatus {
     pub phase: SyncPhase,
@@ -82,12 +93,7 @@ impl SyncStatus {
     }
 
     pub(crate) fn error_kind_str(&self) -> &'static str {
-        match self.last_error_kind {
-            SyncErrorKind::None => "none",
-            SyncErrorKind::Network => "network",
-            SyncErrorKind::Server => "server",
-            SyncErrorKind::Auth => "auth",
-        }
+        self.last_error_kind.as_str()
     }
 
     /// `session_flag`: the per-handle hard-logout flag set by the session
@@ -128,6 +134,14 @@ pub(crate) fn sync_status_update(state: &Mutex<SyncState>, f: impl FnOnce(&mut S
 pub extern "C" fn barechat_sync_state(handle: *mut BareChatClient) -> *mut c_char {
     let bc = handle_ref!(handle, err_json("null client handle"));
     let flag = bc.session_ended.load(Ordering::SeqCst);
-    let st = bc.sync.lock().unwrap_or_else(|p| p.into_inner());
-    to_c_string(&st.status.to_json(flag))
+    // UI-isolate read: never wait for the sync task's lock. Busy (a worker
+    // holding it was descheduled) -> the last status this read saw.
+    let status = match bc.sync.try_lock() {
+        Ok(st) => Some(st.status.clone()),
+        Err(std::sync::TryLockError::Poisoned(p)) => Some(p.into_inner().status.clone()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    };
+    let mut last = bc.account.sync_status_last.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(s) = status { *last = Some(s); }
+    to_c_string(&last.clone().unwrap_or_default().to_json(flag))
 }

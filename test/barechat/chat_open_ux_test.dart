@@ -3,6 +3,8 @@
 //
 // The open-chat screen: header, message bubbles and composer carry only what
 // the reader needs. Each test pins one finding of the desktop screenshot pass.
+import 'dart:math' as math;
+
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -10,6 +12,7 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
+import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -334,9 +337,11 @@ void main() {
       bool grouped = false,
       BCEvent? Function(String)? lookup,
       Locale? locale,
+      ThemeData? theme,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: theme,
           locale: locale,
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
@@ -416,20 +421,73 @@ void main() {
       },
     );
 
-    testWidgets('9: the status icon is legible on the own bubble fill', (
-      tester,
+    // WCAG relative luminance / contrast ratio.
+    double lum(Color c) {
+      double ch(double v) =>
+          v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4) as double;
+      return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+    }
+
+    double contrast(Color a, Color b) {
+      final x = lum(a), y = lum(b);
+      return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+    }
+
+    // Both colours are read from the rendered widget tree: the icon's own
+    // colour and the fill of the nearest decorated ancestor of the icon.
+    // Non-text UI component: WCAG 1.4.11 asks for >= 3:1.
+    Future<void> expectIconLegible(
+      WidgetTester tester,
+      IconData icon,
+      Brightness brightness,
     ) async {
+      late ThemeData theme;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (c) {
+              theme = FluffyThemes.buildTheme(c, brightness);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
       await pumpBubble(
         tester,
         _msg(r'$o1', '@me:localhost', 'hello'),
         outgoing: true,
+        theme: theme,
       );
-      final theme = Theme.of(tester.element(find.byType(BCMessageBubble)));
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.check)).color,
-        theme.colorScheme.onPrimary,
-      );
-    });
+      final iconColor = tester.widget<Icon>(find.byIcon(icon)).color!;
+      Color? fill;
+      for (final w in tester.widgetList(
+        find.ancestor(of: find.byIcon(icon), matching: find.byType(Container)),
+      )) {
+        final d = (w as Container).decoration;
+        if (d is BoxDecoration && d.color != null) {
+          fill = d.color;
+          break;
+        }
+      }
+      expect(fill, isNotNull, reason: 'own bubble fill not found');
+      final ratio = contrast(iconColor, fill!);
+      // ignore: avoid_print
+      print('contrast $brightness $icon: $ratio (icon $iconColor, fill $fill)');
+      expect(ratio, greaterThanOrEqualTo(3.0));
+    }
+
+    for (final b in Brightness.values) {
+      testWidgets('9: the status icon is legible on the own bubble fill ($b)', (
+        tester,
+      ) async {
+        await expectIconLegible(tester, Icons.check, b);
+      });
+      testWidgets('9: the lock icon is legible on the own bubble fill ($b)', (
+        tester,
+      ) async {
+        await expectIconLegible(tester, Icons.lock_outline, b);
+      });
+    }
 
     testWidgets('10: the avatar stands beside the bubble, not above it', (
       tester,

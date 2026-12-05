@@ -492,7 +492,12 @@ class RedactRecoveryTest(unittest.TestCase):
 
     def run_step(self, pids, log):
         import scenario
-        scenario.time.sleep = lambda *_: None
+        real = (scenario.time.sleep, scenario.time.monotonic)
+        skew = [0.0]
+        scenario.time.sleep = lambda s=0, *_: skew.__setitem__(0, skew[0] + s)
+        scenario.time.monotonic = lambda: real[1]() + skew[0]
+        self.addCleanup(lambda: (setattr(scenario.time, "sleep", real[0]),
+                                 setattr(scenario.time, "monotonic", real[1])))
         calls = []
         pid_iter = iter(pids)
         chipnodes = lib.parse_dump(dump(self.CHIP))
@@ -735,8 +740,14 @@ class NetPhoneAfterStepTest(unittest.TestCase):
             def evidence(self, label):
                 return label, nodes
 
+            def nodes(self):
+                return nodes
+
         r = scenario.Runner(Dev(), {})
-        nodes.extend(lib.parse_dump(dump(("View", "", "back " + r.stamp if shown else "other", B))))
+        r.rooms = {"names": {"enc": "room title"}}
+        nodes.extend(lib.parse_dump(dump(
+            ("Button", "", "Назад к комнатам", B), ("TextView", "", "room title", B), ("EditText", "", "", B),
+            ("View", "", "back " + r.stamp if shown else "other", B))))
         r.compose = lambda text, replace_existing=False: None
         r.hide_keyboard = lambda: None
         r.peer = lambda *args: (peer_ok, peer_line)

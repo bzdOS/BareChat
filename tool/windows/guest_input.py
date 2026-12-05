@@ -67,12 +67,13 @@ KEYS = {"enter": (0x0D, False), "return": (0x0D, False),
         "pagedown": (0x22, True)}
 
 SCRIPT = r"""
+@S1TEMP@
 $ErrorActionPreference = 'Continue'
 $kind = @KIND@
 $out = @OUT@
 $rf = Join-Path $out 'report.txt'
 @REP@
-Add-Type @'
+$src = @'
 using System;
 using System.Runtime.InteropServices;
 public class Inp {
@@ -160,6 +161,21 @@ public class Inp {
 }
 '@
 try {
+  # Add-Type runs inside the try: a compile failure (locked temp file, scan)
+  # is reported by its own message, retried once, never lost
+  if (-not ('Inp' -as [type])) {
+    try { Add-Type -TypeDefinition $src -ErrorAction Stop }
+    catch {
+      Rep ('ADDTYPE: ' + ([string]$_.Exception.Message -replace '\s+', ' ').Substring(0, [Math]::Min(300, ([string]$_.Exception.Message -replace '\s+', ' ').Length)))
+      Start-Sleep -Seconds 1
+      if (-not ('Inp' -as [type])) {
+        try { Add-Type -TypeDefinition $src -ErrorAction Stop }
+        catch {
+          Rep ('ADDTYPE: ' + ([string]$_.Exception.Message -replace '\s+', ' ').Substring(0, [Math]::Min(300, ([string]$_.Exception.Message -replace '\s+', ' ').Length)))
+        }
+      }
+    }
+  }
   [void][Inp]::SetProcessDPIAware()
   Rep ('session=' + (Get-Process -Id $PID).SessionId)
   $sent = 0
@@ -212,6 +228,15 @@ Get-CimInstance Win32_Process |
 'DIAG-DONE'
 """
 
+# Read-only PowerShell text run in session 1 (UI Automation sees only the
+# interactive desktop). Its output lines go to the report in ONE Rep call, so
+# a dropped write is counted by REP-DROPPED and never silently thins the list.
+BODY_TEXT = r"""  $sb = [ScriptBlock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('@B64@')))
+  $lines = @(& $sb | ForEach-Object { [string]$_ })
+  Rep ('lines=' + $lines.Count)
+  if ($lines.Count -gt 0) { Rep ($lines -join "`r`n") }
+  [Inp]::Expected = 0"""
+
 BODY_TYPE = r"""  $s = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('@B64@'))
   Rep ('length=' + $s.Length)
   $sent = [Inp]::Type($s)"""
@@ -244,6 +269,7 @@ if (-not (Test-Path -LiteralPath @PATH@ -PathType Leaf)) { Write-Output 'NOFILE'
 START = r"""
 $tn = '@TASK@'
 @SCHHELPER@
+@S1TEMPPREP@
 New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
 $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
@@ -348,12 +374,16 @@ def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
     elif kind == "type":
         b64 = base64.b64encode(text.encode("utf-16-le")).decode()
         body = BODY_TYPE.replace("@B64@", b64)
+    elif kind == "text":
+        b64 = base64.b64encode(text.encode("utf-16-le")).decode()
+        body = BODY_TEXT.replace("@B64@", b64)
     elif kind == "text-file":
         body = BODY_FILE.replace("@PATH@", G.ps_quote(path))
         fin = FINALLY_FILE.replace("@PATH@", G.ps_quote(path))
     else:
         raise G.GuestError(f"unknown command {kind}")
-    return (SCRIPT.replace("@REP@", G.REP_PS)
+    return (SCRIPT.replace("@S1TEMP@", G.SESSION1_TEMP_PS)
+            .replace("@REP@", G.REP_PS)
             .replace("@KIND@", G.ps_quote(kind))
             .replace("@BODY@", body).replace("@FINALLY@", fin))
 
@@ -393,11 +423,20 @@ def screenshot(path):
 # END_SCREENSHOT
 
 
-# CONTRACT: report text -> {key: value}
+# CONTRACT: report text -> {key: value}; an EXCEPTION line is kept under
+# key EXCEPTION (value = message), the END line under key END
 def parse(report):
     kv = {}
     for line in report.splitlines():
-        if "=" in line:
+        if line.startswith("EXCEPTION"):
+            # the message may hold no "=": keep the line under its own key
+            kv["EXCEPTION"] = line[len("EXCEPTION"):].lstrip(": ").strip()
+        elif line.startswith("ADDTYPE"):
+            # Add-Type's own message; the last one (the retry) wins
+            kv["ADDTYPE"] = line[len("ADDTYPE"):].lstrip(": ").strip()
+        elif line.strip() == "END":
+            kv["END"] = ""
+        elif "=" in line:
             k, v = line.split("=", 1)
             kv[k.strip()] = v.strip()
     return kv
@@ -408,10 +447,15 @@ def judge(kind, kv, length):
     dropped = G.report_drops("\n".join(f"{k}={v}" for k, v in kv.items()))
     if dropped:
         return False, f"session-1 report lost {dropped} line(s) (REP-DROPPED)"
-    if "EXCEPTION" in kv or any(k.startswith("EXCEPTION") for k in kv):
-        return False, "session-1 script raised: " + str(kv)[:200]
+    if "EXCEPTION" in kv:
+        text = "session-1 script raised: " + kv["EXCEPTION"][:200]
+        if "ADDTYPE" in kv:
+            text += " (Add-Type failed: " + kv["ADDTYPE"][:300] + ")"
+        return False, text
     if kv.get("session") != "1":
-        return False, f"input script ran in session {kv.get('session')}, not 1"
+        # key names only: a value may be typed text or file content
+        return False, (f"input script ran in session {kv.get('session')}, "
+                       f"not 1 (report keys: {', '.join(kv)})")
     sent, exp = kv.get("sent"), kv.get("expected")
     if kind == "close":
         if exp == "0":
@@ -618,6 +662,59 @@ def scrub_guest(out, script, again=False, secret=True):
 # END_SCRUB_GUEST
 
 
+# CONTRACT: (out, script, grant) -> START PowerShell of the session-1 task
+def start_ps(out, script, grant=""):
+    return (START.replace("@S1TEMPPREP@", G.SESSION1_TEMP_PREP)
+            .replace("@SESSION1RU@", G.SESSION1_RU)
+            .replace("@SCHHELPER@", G.SCHTASKS_HELPER)
+            .replace("@TASK@", task_name())
+            .replace("@SCRIPT@", script)
+            .replace("@OUTQ@", G.ps_quote(out))
+            .replace("@SCRIPTQ@", G.ps_quote(script))
+            .replace("@GRANTFILE@", grant))
+
+
+# CONTRACT: report text -> None, or GuestError when a read-only text run
+#   did not complete in session 1
+def check_text_report(report):
+    G.check_no_drops(report)
+    lines = [ln.strip() for ln in report.splitlines()]
+    if "END" not in lines:
+        raise G.GuestError("session-1 script did not finish; report so "
+                           "far: " + report.replace("\n", " | ")[-300:])
+    addtype = "".join(" (Add-Type failed: " + ln[len("ADDTYPE"):].lstrip(": ")[:300] + ")"
+                      for ln in report.splitlines()
+                      if ln.startswith("ADDTYPE"))
+    for ln in report.splitlines():
+        if ln.startswith("EXCEPTION"):
+            raise G.GuestError("session-1 script raised: " + ln[:200] + addtype)
+    if "session=1" not in lines:
+        raise G.GuestError("script ran outside session 1: "
+                           + report.replace("\n", " | ")[:200])
+
+
+# START_RUN_SESSION1_TEXT
+# purpose: Run a read-only PowerShell text in the guest's interactive session
+#   1 (where the app and its UI Automation tree are; the agent's own session
+#   0 sees an empty desktop) and return what it printed. Same scheduled task,
+#   same START, same report/scrub path as the input verbs; nothing is sent.
+# input: script - PowerShell text with no secret in it
+# output: (0, report text: its output lines, then session/END lines)
+# sideEffects: [guest task and scratch files, all removed afterwards]
+# tags: [io]
+def run_session1_text(script):
+    out = G.guest_tmp() + f"\\input{os.getpid()}"
+    path = out + ".ps1"
+    G.guest_mkdirs(G.guest_tmp())
+    text = build_script("text", text=script).replace("@OUT@", G.ps_quote(out))
+    report = session_report(start_ps(out, path), out, path,
+                            blob=b"\xef\xbb\xbf" + text.encode("utf-8"),
+                            secret=False)
+    check_text_report(report)
+    return 0, report
+# END_RUN_SESSION1_TEXT
+
+
 def main():
     args = parse_args(sys.argv[1:])
     # a terminate signal must unwind through the guest cleanup too
@@ -656,13 +753,7 @@ def main():
         G.guest_mkdirs(G.guest_tmp())
         text = build_script(args.cmd, **kw).replace("@OUT@", G.ps_quote(out))
         report = session_report(
-            START.replace("@SESSION1RU@", G.SESSION1_RU)
-            .replace("@SCHHELPER@", G.SCHTASKS_HELPER)
-            .replace("@TASK@", task_name())
-            .replace("@SCRIPT@", script)
-            .replace("@OUTQ@", G.ps_quote(out))
-            .replace("@SCRIPTQ@", G.ps_quote(script))
-            .replace("@GRANTFILE@", grant), out, script,
+            start_ps(out, script, grant), out, script,
             blob=b"\xef\xbb\xbf" + text.encode("utf-8"),
             secret=args.cmd in ("type", "text-file"))
         if "END" not in report.split():

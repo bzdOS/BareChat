@@ -15,7 +15,7 @@
 #   already registered through the stand account script);
 #   argv: setup | newroom | member ROOM_KEY | wait ROOM_KEY SENDER_SHORT TEXT [SECONDS]
 #   | wait3 ROOM_KEY SENDER_SHORT TEXT [SECONDS] | reply ROOM_KEY TEXT
-#   | raw ROOM_KEY SENDER_SHORT | rawlist ROOM_KEY | rawevent ROOM_KEY EVENT_ID | react ROOM_KEY SENDER_SHORT [SECONDS]
+#   | raw ROOM_KEY SENDER_SHORT | rawlist ROOM_KEY | rawevent ROOM_KEY EVENT_ID | fetchapp ROOM_KEY KIND OUTDIR [SECONDS] | react ROOM_KEY SENDER_SHORT [SECONDS]
 #   (raw reads the room's /messages as the server returns it, through its own
 #   short-lived login; react waits for a decrypted reaction from the sender)
 #   (wait3 reads the room as the third user). One command from the driver:
@@ -44,6 +44,9 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenario_lib as lib  # noqa: E402
 
+# Pause between two timeline reads while waiting for an event (the wait bound itself is unchanged).
+PEER_POLL_S = 0.5
+
 
 # Bounded budget for confirming a queued reply (same as the react wait).
 REPLY_FLUSH_SECS = 60
@@ -58,7 +61,7 @@ def env(name):
 
 
 # purpose: One console-tool call as `user`; returns the parsed JSON dict.
-def console(user, pw, args, store_name):
+def console(user, pw, args, store_name, timeout=180):
     d = os.path.join(env("SCENARIO_DIR"), "peer-store", store_name)
     os.makedirs(d, exist_ok=True)
     key = base64.b64encode(hashlib.sha256(("bc_and-store-" + store_name).encode()).digest()).decode()
@@ -72,7 +75,7 @@ def console(user, pw, args, store_name):
     if args[0] == "recover-backup":
         raise ValueError("console(): recover-backup also reads stdin; not supported here")
     r = subprocess.run([env("BC_CONSOLE_BIN"), args[0], user, "-"] + args[1:], env=e,
-                       input=pw + "\n", capture_output=True, text=True, timeout=180)
+                       input=pw + "\n", capture_output=True, text=True, timeout=timeout)
     # Keep the tool's own words for a failed call, for the step's failure evidence
     # (the runner stores this process's stderr); the password is cut out of them.
     if r.returncode != 0 or not (r.stdout or "").strip():
@@ -459,7 +462,7 @@ def main(argv):
             n = lib.reactions_from(r.get("events", []), lib.full_name(argv[2]))
             if n or time.time() > deadline:
                 break
-            time.sleep(5)
+            time.sleep(PEER_POLL_S)  # was 5 s; the bound is `deadline`, as before
         print("peer react %s room=%s decrypted_reactions=%d" % ("ok" if n else "FAIL", argv[1], n))
         return 0 if n else 1
     if cmd == "reply" and len(argv) >= 3:
@@ -492,6 +495,58 @@ def main(argv):
                   % (argv[1], hit[0]["event_id"], elapsed, flushes))
             return 0
         print("peer reply %s room=%s event_id=%s" % ("ok" if r.get("ok") else "FAIL", argv[1], r.get("event_id", "-")))
+        return 0 if r.get("ok") else 1
+    if cmd == "sendfile" and len(argv) >= 4:
+        # sendfile ROOM_LABEL PATH KIND [MIME]: one JSON line of the console's answer.
+        args = ["send-file", rooms[argv[1]], argv[2], "--kind", argv[3]]
+        if len(argv) > 4:
+            args += ["--mime", argv[4]]
+        r = console(peer_u, a[peer_u], args, peer_u)
+        print(json.dumps(r))
+        return 0 if r.get("ok") else 1
+    if cmd == "fetchmedia" and len(argv) >= 4:
+        # fetchmedia ROOM_LABEL EVENT_ID OUTDIR [WAIT_S]; EVENT_ID "name:<body>" = newest event of
+        # the other side with that body (polled for WAIT_S, default 60), for files the app sent.
+        # The fetch-media call itself gets max(180, WAIT_S) seconds (a 100 MiB file is slow).
+        ev = argv[2]
+        wait_s = int(argv[4]) if len(argv) > 4 else 60
+        if ev.startswith("name:"):
+            deadline = time.time() + wait_s
+            ev = ""
+            while True:
+                tl = console(peer_u, a[peer_u], ["timeline", rooms[argv[1]], "30"], peer_u)
+                hit = [e for e in tl.get("events", []) if e.get("body") == argv[2][5:]
+                       and not e.get("sender", "").startswith("@" + peer_u + ":")
+                       and e.get("event_id", "").startswith("$")]
+                if hit:
+                    ev = hit[-1]["event_id"]
+                    break
+                if time.time() > deadline:
+                    print(json.dumps({"ok": False, "error": "not_found"}))
+                    return 1
+                time.sleep(PEER_POLL_S)  # was 5 s; the bound is `deadline`, as before
+        r = console(peer_u, a[peer_u], ["fetch-media", rooms[argv[1]], ev, argv[3]], peer_u,
+                    timeout=max(180, wait_s))
+        print(json.dumps(r))
+        return 0 if r.get("ok") else 1
+    if cmd == "fetchapp" and len(argv) >= 4:
+        # fetchapp ROOM_LABEL KIND OUTDIR [WAIT_S]; KIND voice|video_note|sticker: the newest event the
+        # app sent that fetch-media reads as that kind (polled for WAIT_S); one JSON line, as fetchmedia.
+        import media_fixtures as mf
+        if argv[2] not in mf.APP_MSGTYPE:
+            print("peer: fetchapp kind must be one of %s" % ",".join(mf.APP_MSGTYPE), file=sys.stderr)
+            return 2
+        wait_s = int(argv[4]) if len(argv) > 4 else 60
+        r = mf.poll_app_media(
+            lambda: console(peer_u, a[peer_u], ["timeline", rooms[argv[1]], "30"], peer_u).get("events", []),
+            lambda ev: console(peer_u, a[peer_u], ["fetch-media", rooms[argv[1]], ev, argv[3]], peer_u,
+                               timeout=max(180, wait_s)),
+            argv[2], wait_s, peer_u)
+        print(json.dumps(r))
+        return 0 if r.get("ok") else 1
+    if cmd == "redactev" and len(argv) >= 3:
+        r = console(peer_u, a[peer_u], ["redact", rooms[argv[1]], argv[2]], peer_u)
+        print(json.dumps(r))
         return 0 if r.get("ok") else 1
     print("peer: bad arguments", file=sys.stderr)
     return 2

@@ -258,6 +258,7 @@ class _CropView extends StatelessWidget {
                     },
                     child: Container(
                       decoration: BoxDecoration(
+                        // Fixed on purpose: white crop handles and black scrim over the photo being edited.
                         border: Border.all(color: Colors.white, width: 2),
                       ),
                     ),

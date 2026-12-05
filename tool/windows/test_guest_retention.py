@@ -548,3 +548,225 @@ def test_listing_script_reads_flutter_build_from_e():
     listing = [s for s in seen if "FBITEM" in s][0]
     assert "E:\\bc-gb\\.dart_tool\\flutter_build" in listing
     assert "C:\\bc-gb\\.dart_tool" not in listing
+
+
+# ---- profile volume (C:\ProfileDisk\Users\<user>) and E: build locations ----
+
+import datetime as _dt  # noqa: E402
+import re as _re  # noqa: E402
+
+GIB = 1024 ** 3
+PT = "C:\\ProfileDisk\\Users\\advtest1\\AppData\\Local\\Temp"
+PD = "C:\\ProfileDisk\\Users\\advtest1\\AppData\\Local\\CrashDumps"
+UT = "E:\\bc-guest\\usertemp"
+NOW = "2026-12-05T15:00:00"
+OLD = "2026-12-05T08:00:00"      # 7 h before NOW
+NEW = "2026-12-05T13:00:00"      # 2 h before NOW
+
+
+def _profile_listing(free=5 * GIB, items=(), user="advtest1", extra=""):
+    top = "Local\\Microsoft=300000000;Local\\CrashDumps=5"
+    rows = [f"NOW|{NOW}", f"PROFILE|{user}|{free}|{20 * GIB}|777|{top}"]
+    rows += [f"TEMPITEM|{p}|{sz}|{mt}|{fl}" for p, sz, mt, fl in items]
+    return "\n".join(rows) + "\n" + extra
+
+
+class ProfFake:
+    """Fake guest: listing = LISTING + profile text; records every script."""
+    def __init__(self, listing, left=(), skip=(), free_after=None):
+        self.listing, self.left, self.skip = listing, set(left), set(skip)
+        self.free_after = free_after if free_after is not None else 5 * GIB
+        self.scripts, self.profile_deleted = [], []
+
+    def guest_ps(self, script, timeout=0):
+        self.scripts.append(script)
+        if "$quick = $true" in script:
+            return 0, _profile_listing(free=self.free_after)
+        if "Get-Item -LiteralPath $p" in script:
+            body = script.split("foreach ($p in @(", 1)[1].split(")) {", 1)[0]
+            paths = _re.findall(r"'([^']*)'", body)
+            out = ""
+            for p in paths:
+                if p in self.skip:
+                    out += f"SKIP|{p}\n"
+                elif p in self.left:
+                    out += f"LEFT|{p}|used by another process\n"
+                else:
+                    self.profile_deleted.append(p)
+                    out += f"GONE|{p}\n"
+            return 0, out
+        if "Remove-Item" in script:
+            paths = _re.findall(r"'([^']*)'", script.split("@(", 1)[1])
+            return 0, "".join(f"GONE|{p}\n" for p in paths)
+        return 0, LISTING + self.listing
+
+
+def _prof(monkeypatch, capsys, argv, fake):
+    monkeypatch.setattr(R, "run_ps", fake.guest_ps)
+    with pytest.raises(SystemExit) as e:
+        R.main(argv)
+    return e.value.code, capsys.readouterr().out
+
+
+def test_profile_line_parsed_from_listing(monkeypatch, capsys):
+    fake = ProfFake(_profile_listing())
+    code, out = _prof(monkeypatch, capsys, CAND, fake)
+    assert code == 0
+    assert (f"PROFILE guest_retention: advtest1 free={5 * GIB} "
+            f"total={20 * GIB} temp=777 "
+            "top=[Local\\Microsoft=300000000,Local\\CrashDumps=5]") in out
+
+
+def test_profile_script_enumerates_users_and_longest_volume_prefix():
+    s = R.PROFILE_SCRIPT
+    assert "advtest1" not in s and "C:\\ProfileDisk\\Users" in s
+    assert "Win32_Volume" in s and "Sort-Object { $_.Name.Length } -Descending" in s
+    assert "Get-PSDrive C" in s and "CrashDumps" in s
+
+
+def test_temp_older_than_6h_deleted_newer_and_root_kept(monkeypatch, capsys):
+    items = [(PT + "\\old.tmp", 100, OLD, "-"),
+             (PT + "\\newdir", 50, NEW, "-"),
+             (PD + "\\a.dmp", 400, OLD, "-"),
+             (PD + "\\b.dmp", 8, NEW, "-"),
+             (PT, 1, OLD, "-"),                       # the root itself
+             (PT + "\\sub\\deep.tmp", 1, OLD, "-"),   # not a direct child
+             (PD + "\\notes.txt", 1, OLD, "-")]       # not a dump
+    fake = ProfFake(_profile_listing(items=items))
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0
+    assert sorted(fake.profile_deleted) == sorted(
+        [PT + "\\old.tmp", PD + "\\a.dmp"])
+    assert "temp_removed=2 temp_freed=500 temp_locked=0" in out
+    assert "OK guest_retention: removed=6 freed=3512 " in out
+
+
+def test_temp_dry_run_deletes_nothing(monkeypatch, capsys):
+    fake = ProfFake(_profile_listing(items=[(PT + "\\old.tmp", 100, OLD, "-")]))
+    code, out = _prof(monkeypatch, capsys, CAND, fake)
+    assert code == 0 and "100 " + PT + "\\old.tmp" in out
+    assert "DRY guest_retention: n=5 bytes=3112" in out
+    assert fake.profile_deleted == []
+
+
+def test_reparse_point_in_temp_is_skipped(monkeypatch, capsys):
+    items = [(PT + "\\link", 0, OLD, "R"), (PT + "\\real", 10, OLD, "-")]
+    fake = ProfFake(_profile_listing(items=items))
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0
+    assert fake.profile_deleted == [PT + "\\real"]
+    assert not any("link" in s and "@(" in s and "Get-Item" in s
+                   for s in fake.scripts)
+
+
+def test_guest_side_guard_skip_is_counted_not_failure(monkeypatch, capsys):
+    items = [(PT + "\\d", 10, OLD, "-")]
+    fake = ProfFake(_profile_listing(items=items), skip=[PT + "\\d"])
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0 and "temp_removed=0" in out and "temp_skipped=1" in out
+    ps = R.PROFILE_DELETE_SCRIPT
+    assert "ReparsePoint" in ps and "Split-Path -Parent" in ps
+    assert "Remove-Item" in ps and "*" not in ps.replace("*[", "")
+
+
+def test_locked_temp_file_counted_and_run_still_ok(monkeypatch, capsys):
+    items = [(PT + "\\locked.tmp", 10, OLD, "-"), (PT + "\\ok.tmp", 20, OLD, "-")]
+    fake = ProfFake(_profile_listing(items=items), left=[PT + "\\locked.tmp"])
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0
+    assert "OK guest_retention:" in out
+    assert "temp_removed=1 temp_freed=20 temp_locked=1" in out
+
+
+def test_warn_when_profile_volume_below_1gib_after_cleanup(monkeypatch, capsys):
+    items = [(PT + "\\old.tmp", 100, OLD, "-")]
+    fake = ProfFake(_profile_listing(free=GIB - 1, items=items),
+                    free_after=GIB - 7)
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0
+    assert f"WARN guest_retention: advtest1 profile volume free={GIB - 7} " \
+        "< 1GiB" in out
+
+
+def test_no_warn_when_free_is_enough(monkeypatch, capsys):
+    fake = ProfFake(_profile_listing(free=GIB))
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0 and "WARN" not in out
+
+
+def test_existing_ok_prefix_unchanged_without_profile_work(monkeypatch, capsys):
+    fake = ProfFake("")
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0
+    assert "OK guest_retention: removed=4 freed=3012 temp_removed=0 " \
+        "temp_freed=0 temp_locked=0" in out
+
+
+@pytest.mark.parametrize("bad", [
+    PT, PD, PT + "\\a\\b", PT + "\\..\\x", PD + "\\a.txt", PT + "\\*",
+    "C:\\ProfileDisk\\Users\\x\\AppData\\Roaming\\a", UT, UT + "\\a\\b",
+    "E:\\bc-guest\\tmp", "E:\\bc-guest\\logs\\a"])
+def test_profile_guard_refuses(bad):
+    assert not R.is_profile_entry(bad)
+    with pytest.raises(R.G.GuestError):
+        R.check_profile_deletable(bad)
+
+
+def test_usertemp_old_entries_deleted_root_never(monkeypatch, capsys):
+    items = [(UT + "\\old", 7, OLD, "-"), (UT + "\\new", 7, NEW, "-"),
+             (UT + "\\lnk", 0, OLD, "R"), (UT, 1, OLD, "-")]
+    fake = ProfFake(_profile_listing(items=items))
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0 and fake.profile_deleted == [UT + "\\old"]
+    assert "temp_removed=1 temp_freed=7" in out
+    assert "usertemp" in R.PROFILE_DELETE_SCRIPT
+
+
+def test_e_tmp_input_cleaned_and_e_roots_protected(monkeypatch, capsys):
+    extra = ("ITEM|E:\\bc-guest\\tmp\\input77|40\n"
+             "ITEM|E:\\bc-guest\\tmp\\keep|1\n"
+             "ITEM|E:\\bc-guest\\logs|1\nITEM|E:\\bc-guest|1\n")
+    fake = ProfFake("")
+    fake.listing = extra
+    code, out = _prof(monkeypatch, capsys, CAND + ["--apply"], fake)
+    assert code == 0
+    delete = [s for s in fake.scripts if "Remove-Item" in s][0]
+    assert "E:\\bc-guest\\tmp\\input77" in delete
+    for nope in ("tmp\\keep", "logs", "'E:\\bc-guest'"):
+        assert nope not in delete
+    for root in ("E:\\bc-store", "E:\\bc-guest", "E:\\bc-store\\core",
+                 "E:\\bc-guest\\tmp", "E:\\bc-guest\\usertemp"):
+        assert R.is_protected(root)
+        with pytest.raises(R.G.GuestError):
+            R.check_deletable(root, R.keep_set([], []))
+    R.check_deletable("E:\\bc-guest\\tmp\\input77", R.keep_set([], []))
+
+
+def _core(drive, target, i, mt):
+    return (f"{drive}:\\bc-store\\core\\{target}\\id{i}", 10 + i,
+            f"2026-12-0{mt}T10:00:00")
+
+
+def test_e_store_keeps_newest_three_per_target():
+    store = [_core("E", "win", i, i + 1) for i in range(5)]
+    todo = [p for p, _ in R.select_store(store)]
+    assert todo == ["E:\\bc-store\\core\\win\\id1",
+                    "E:\\bc-store\\core\\win\\id0"] or \
+        sorted(todo) == ["E:\\bc-store\\core\\win\\id0",
+                         "E:\\bc-store\\core\\win\\id1"]
+
+
+def test_c_store_all_old_once_e_has_core_for_target():
+    store = ([_core("C", "win", i, i + 1) for i in range(3)]
+             + [_core("C", "linux", i, i + 1) for i in range(3)]
+             + [_core("E", "win", 0, 5)])
+    todo = sorted(p for p, _ in R.select_store(store))
+    assert todo == sorted(f"C:\\bc-store\\core\\win\\id{i}" for i in range(3))
+    # without an E: core the old keep-newest rule still holds for C:
+    assert R.select_store([_core("C", "win", i, i + 1) for i in range(3)]) == []
+    for p in todo + ["E:\\bc-store\\core\\win\\id0"]:
+        R.check_deletable(p, R.keep_set([], []))
+    for bad in ("E:\\bc-store\\core\\win", "E:\\bc-store\\core\\win\\a\\b",
+                "E:\\bc-store", "E:\\bc-store\\core\\..\\x\\y"):
+        with pytest.raises(R.G.GuestError):
+            R.check_deletable(bad, R.keep_set([], []))

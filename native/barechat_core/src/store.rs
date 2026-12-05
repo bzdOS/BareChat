@@ -225,6 +225,7 @@ pub extern "C" fn barechat_init(
         last_error: Default::default(),
         sync: Arc::new(Mutex::new(SyncState { next_batch: None, result: None, error: None, status: Default::default() })),
         sync_task: None,
+        crypto_flusher: None,
         redecrypted: Arc::new(Mutex::new(Vec::new())),
         redecrypt_task: None,
         jobs: Mutex::new(HashMap::new()),
@@ -292,12 +293,14 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
         // Box drop below, outside block_on, and a panic during that drop
         // is a panic-in-cleanup, which aborts and which catch_unwind cannot
         // catch.
+        let crypto_flusher = bc.crypto_flusher.take();
         let notification_settings = bc.notification_settings.get_mut().unwrap_or_else(|p| p.into_inner()).take();
         let auth_client = bc.auth.lock().ok().and_then(|mut a| a.client.take());
         let verification_state = bc.verification.lock().ok().map(|mut v| {
             (std::mem::take(&mut v.incoming), v.flow.take())
         });
         bc.rt.block_on(async move {
+            drop(crypto_flusher);
             drop(notification_settings);
             drop(auth_client);
             drop(verification_state);

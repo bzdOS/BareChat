@@ -14,7 +14,7 @@
 # intent: All input into the guest is real mouse and keyboard input through
 #   guest_input.py; nothing is pasted programmatically and no API call acts
 #   for a client. A step counts only when its frame was taken AND its
-#   automatic check (OCR of Latin text in the frame) passed; the frames still
+#   automatic check (the app's accessibility tree: UIA for A, AT-SPI for B) passed; the frames still
 #   have to be looked at by a person. Passwords go from the accounts file to
 #   the input command on stdin and are never printed or logged.
 # input:
@@ -69,6 +69,7 @@ from urllib.parse import quote, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import stand_media  # noqa: E402
 
 REQUIRED_ENV = ("STAND_HOMESERVER", "STAND_ACCOUNTS_FILE", "STAND_WIN_EXE_DIR",
                 "STAND_LINUX_BUNDLE", "STAND_OUT", "BC_GUEST_DOMAIN",
@@ -96,18 +97,15 @@ REACH_CONNECT_MAX = 5.0
 REACH_FILE = "preflight.txt"
 FW_PREFIX = "bc-scn-"   # prefix of the one guest firewall rule of a run
 
-# Screen points of the guest (1280x720), measured on the release window.
-MENU_MIN_X = 640            # the menu is a popup in the right half
-MENU = (1232, 67)            # three-dot menu, top right
-# overflow-menu items are found on a frame by their Russian label (l10n keys
-# chatListNewGroupMenuItem, settings, logout in lib/l10n/intl_ru.arb)
-MENU_NEW_GROUP_LABEL = "Новая группа"
-MENU_SETTINGS_LABEL = "Настройки"
-MENU_LOGOUT_LABEL = "Выйти"
+# No screen point of an app control is fixed: every control is found by UI
+# Automation (A) or AT-SPI (B), by AutomationId or by its l10n name.
+# overflow-menu items are found by UI Automation (uia_reader.MENU_ITEMS kinds:
+# AutomationId, or the l10n name in both locales)
+MENU_NEW_GROUP_LABEL = "new_group"
+MENU_SETTINGS_LABEL = "settings"
+MENU_LOGOUT_LABEL = "logout"
 MENU_CLOSE_WAIT = 1.5         # grace after an item click before the closed-check
-MENU_STABLE_FRAMES = 4         # frames read until the menu label holds still
-MENU_SAME_SPOT = 40           # px: label still at its menu spot means the menu is open
-LOGOUT_CONFIRM = (710, 393)
+MENU_SAME_SPOT = 40           # px: item still at its menu spot means the menu is open
 # The sign-in fields are never fixed points: find_login_fields locates each on
 # the frame by its label (the form moves with the layout and with the plain-HTTP
 # warning line). LOGIN_FIELD_INSET is how far the text area of a field lies
@@ -125,27 +123,10 @@ PARK_POINT = (200, 400)   # empty page area: the pointer leaves the form
 FOCUS_TRIES = 3
 TYPE_TRIES = 2   # typing + read-back rounds of type_and_verify
 GROUP_NOT_CREATED = "; the group was not created"
-FOCUS_MIN_BLUE = 50   # focused field border: blue exceeds red by this much
-PROBE = "x"   # one harmless character typed to prove the password focus
 PROBE_REFUSED = "password field not focused; password not typed"
-PASSWORD_LABEL = "пароль"      # floating label of the unfocused password field
-PASSWORD_HINT = "ваш пароль"   # what the focused empty password field shows
-SECRET_REFUSED = "sign-in form not filled as expected; password not typed"
-GROUP_NAME = (640, 284)
-GROUP_INVITE = (640, 396)
-GROUP_CREATE = (711, 464)   # Create of the narrow dialog: the fallback only
-FIRST_ROOM = (400, 376)
-BACK = (36, 67)
-ROOM_MENU_SETTINGS = (1096, 355)
-ENABLE_ENCRYPTION = (640, 189)
-ENABLE_CONFIRM = (886, 393)
 ENCRYPT_ENABLE_TRIES = 3   # enable presses, each judged by the frame read
 ENCRYPT_SETTLE_CAP = 45    # s to wait for the enable request to answer
 ENCRYPT_SETTLE_POLL = 3    # s between frame reads while it is in flight
-# the confirm dialog's question: on the frame only while the dialog is open
-# (the frozen UI of a request in flight shows it too)
-ENCRYPT_DIALOG_TEXT = "сквозное шифрование для этой"
-COMPOSER = (690, 633)
 # A right click on a peer bubble opens NO PopupMenu: it opens a white pill
 # toolbar above the bubble's top-left, with 5 coloured emoji and then dark
 # grey icons: the reply arrow FIRST, after it a forum icon (reply privately,
@@ -156,22 +137,25 @@ COMPOSER = (690, 633)
 # forum icon (~435) and copy icon (~459) follow the arrow. There is no "Ответить" text; find_reply_arrow
 # locates the arrow by pixels, there is no fixed offset.
 HEADER_BOX = (60, 20, 700, 100)      # A: room name in the chat header
-# Screen points of side B (Linux, 1280x800).
-B_SEARCH = (640, 104)
-# B_ROOM (the search result row's room name) was measured on frame
-# 06-b-invite of run 20261122T184644Z. The inline "Принять" has no fixed
-# point: other rows (the «ИИ-агент» row, run 20261204T152623Z) shift it, so
-# it is found by its label on the frame that showed it.
-B_ROOM = (165, 193)
-B_COMPOSER = (640, 688)
-# the composer pill on side B, measured on frame 07-b-sent of a real run
-# (empty pill: x 405-971, y 665-713); its OCR is read before Return
-B_COMPOSER_BOX = (405, 665, 971, 713)
-# the send button right of the pill: blue Icons.send pixels x 990-1009,
-# y 680-697 on frame 07-b-sent of a real run (1280x800); centre (999, 688)
-B_SEND = (999, 688)
-# B_COMPOSER above was NOT re-measured (no frame); B_SEARCH is confirmed
-# working.
+# Side B (Linux client) is read and driven through AT-SPI only, by the needles
+# tool/linux/wl_scenario.sh proves (search_needle, composer_needle,
+# accept_needle, the room row = the room's name). Every call goes through
+# Scenario.b_sem: `wl_semantics.py <verb> --pid <B's app pid>` with B's DISPLAY.
+# --pid takes the session bus from /proc/<pid>/environ: the app's own
+# dbus-run-session bus that stand_session.sh made, with the AT-SPI bridge on
+# (b_start_env: GTK_MODULES=gail:atk-bridge, NO_AT_BRIDGE unset).
+B_SEARCH_NEEDLE = r"(поиск комнат|search rooms)"
+B_COMPOSER_NEEDLE = r"^(сообщение|message|добавьте подпись|add a caption)"
+B_ACCEPT_NEEDLE = r"^(принять|accept)\b"
+B_GTK_MODULES = "gail:atk-bridge"
+B_SEM_TIMEOUT = 30           # seconds one wl_semantics.py call may take
+# B's send button has no fixed point: it is found by its accessible name
+# (lib/barechat/ui/widgets/chat_input.dart BCInputBar Semantics label =
+# l10n.send: lib/l10n/intl_en.arb "send" = Send, intl_ru.arb "send" =
+# Отправить) over AT-SPI (tool/linux/wl_semantics.py find --rects)
+B_SEND_NAME = r"(?m)^(Отправить|Send)$"
+WL_SEMANTICS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "..", "linux", "wl_semantics.py")
 B_START_WAIT = 30            # seconds side B's window may take to appear
 LOGIN_WAIT = 60              # seconds a sign-in may take after the password
 LOGIN_POLL = 3               # seconds between frames while it does
@@ -181,44 +165,17 @@ B_SYNC_WAIT = 120            # bound on side B's first list sync: measured
                              # ~60 s with 60 rooms and 17 invites (run
                              # 20261128T153525Z), so twice that as headroom
 # Words of an error under the form (heuristic, rus/eng); the message is the
-# OCR text around the first of them, login masked.
+# tree text around the first of them, login masked.
 LOGIN_ERROR_WORDS = ("неверн", "ошибк", "не удалось", "отклонен", "invalid",
                      "incorrect", "error", "forbidden", "failed",
                      "что-то пошло не так", "проверьте адрес",
                      "не ответил вовремя")
-# The reaction and its withdrawal aim at what the frame shows (a peer bubble,
-# the emoji row, the chip), never at fixed points.
-WITHDRAW_CHIP_BOX = (250, 158, 310, 195)   # where the chip's blue lay once
-WITHDRAW_CHIP_MIN_PX = 300          # blue pixels a reaction chip has at least
-GUEST_FRAME = (1280, 720)           # size of a frame of the guest's screen
-CHIP_BELOW_BUBBLE = 30              # px a chip may hang below its bubble
-A_BUBBLE_BOX = (0, 100, 1280, 600)   # A: between the header and the composer
-B_BUBBLE_BOX = (0, 70, 1280, 605)    # B: the same, in B's own frame
-# The withdrawn message must not turn into a redaction bubble. LIMIT: the host
-# tesseract is asked for rus+eng here; a wrong phrase can make the step red,
-# never green — green rests on the chip, which does not depend on language.
-DELETED_WORDS = ("сообщение удалено", "message deleted")
-PEER_BUBBLE_GREY = (205, 235)       # grey level of a peer bubble
-# The chat body ends above the composer divider (measured at y 601 on frame
-# 10b-toolbar-a of run 20261122T202243Z); the composer text field below it is
-# the same grey as a peer bubble and is always the lowest grey component.
-CHAT_BODY_BOTTOM = 600
-PEER_BUBBLE_MIN = (60, 20)          # smallest width, height of a peer bubble
-EMOJI_MIN_ROW = 3                   # coloured glyphs that make a row of emoji
-EMOJI_SIZE = (10, 40)               # px a glyph of the row may measure
-HANG_WORDS = ("not responding", "stopped working", "problem caused",
-              "не отвечает", "перестала работать", "прекращена")
-# Unread badge of the chat-list row (a filled rounded pill with the count, in
-# the theme's primary or, for a highlight, error colour; the row also says
-# "1 unread" in small grey text). Size limits tell it from the avatar (taller)
-# and from the lock icon (narrower than high, mostly empty).
+# The withdrawn message must not turn into a redaction bubble: its text is
+# chatViewMessageRemovedLabel (en "Message removed", ru "Сообщение удалено"),
+# read from the accessible names (deleted_words), plus the older wording.
+DELETED_WORDS_OLD = ("сообщение удалено", "message deleted")
+REACT_PEER_TEXT = "offline from B"   # B's last message before e2ee_reaction
 UNREAD_PROBE = "unread probe"        # text side B sends; + the run id
-UNREAD_SAT_MIN = 70                  # max-min of the channels of a pill pixel
-UNREAD_W = (16, 70)                  # px a pill may measure, width
-UNREAD_H = (12, 32)                  # px a pill may measure, height
-UNREAD_FILL_MIN = 0.5                # share of its box a pill fills
-UNREAD_X_MAX = 1230                  # right of this: the scrollbar / frame edge
-LIST_ROW_MIN_Y = 150                 # a room name above this is the header
 RESTART_POLL = 0.5                   # seconds between frames, restart block only
 STALE_PREVIEWS = ("no messages yet", "пока нет сообщений")
 PASSWORD_STEP = "guest_password_absent"   # last row of the table, after cleanup
@@ -432,6 +389,55 @@ def summary_line(ok, done, failed, reason, skipped=0):
     return line + tail
 
 
+def b_start_env(env):
+    """Environment of B's start: the AT-SPI bridge on (GTK_MODULES carries
+    atk-bridge, NO_AT_BRIDGE is gone), the way tool/linux/wl_scenario.sh
+    app_start starts the app."""
+    out = {k: v for k, v in env.items() if k != "NO_AT_BRIDGE"}
+    out["GTK_MODULES"] = B_GTK_MODULES
+    return out
+
+
+def arb_regex(*keys, anchor=True):
+    """Regex over the l10n texts of the keys in every stand locale (a
+    placeholder string cut at its first "{"): the accessible name the app
+    builds, matched case-insensitively by wl_semantics.py --regex."""
+    import uia_reader
+    names = []
+    for key in keys:
+        names += [n for n in uia_reader.arb_names(key) if n not in names]
+    return ("^" if anchor else "") + "(" + "|".join(
+        re.escape(n) for n in names) + ")"
+
+
+def b_room_needle(room):
+    """The room's row on B: its accessible name is the room's name (plus
+    ", <disambiguator>" when two rooms share it)."""
+    return "^" + re.escape(room) + r"(,|\n|$)"
+
+
+def deleted_words():
+    """Lower-case words of a removed-message bubble, en and ru."""
+    import uia_reader
+    return DELETED_WORDS_OLD + tuple(
+        uia_reader.arb_names("chatViewMessageRemovedLabel"))
+
+
+class _LoginNeedles(dict):
+    """B's sign-in field needles, built from the l10n labels on first use:
+    server loginHomeserverFieldLabel (login.dart:1776), user
+    loginUsernameFieldLabel (:1893), password `password` (:1930)."""
+    KEYS = {"server": "loginHomeserverFieldLabel",
+            "user": "loginUsernameFieldLabel", "password": "password"}
+
+    def __missing__(self, name):
+        self[name] = arb_regex(self.KEYS[name])
+        return self[name]
+
+
+B_LOGIN_NEEDLES = _LoginNeedles()
+
+
 # CONTRACT: (check, timeout, interval, clock, sleep) -> True once check() holds
 def poll(check, timeout, interval=5, clock=time.time, sleep=time.sleep):
     """Call check() until it is true or the time is up (always tries once)."""
@@ -444,74 +450,22 @@ def poll(check, timeout, interval=5, clock=time.time, sleep=time.sleep):
         sleep(interval)
 
 
-# CONTRACT: (ocr text, needle) -> needle is in the text, case and spacing folded
+# CONTRACT: (tree text, needle) -> needle is in the text, case and spacing folded
 def contains(text, needle):
     fold = lambda s: re.sub(r"\s+", " ", s.lower()).strip()
     return fold(needle) in fold(text)
 
 
-# Cyrillic letters the OCR returns for the Latin letters they resemble
-_CONFUSABLES = str.maketrans("\u0432\u0430\u0435\u043e\u0440\u0441\u0445\u043d\u0442\u043a\u043c",
-                             "baeopcxhtkm")
-
-
-def contains_ascii_tolerant(text, needle):
-    """contains() for an ASCII needle, with Cyrillic look-alikes in the OCR
-    text mapped to Latin and the Latin side folded the same way."""
-    fold = lambda s: re.sub(r"\s+", " ", s.lower().translate(_CONFUSABLES)
-                            ).strip()
-    return fold(needle) in fold(text)
-
-
-# the empty B composer shows the placeholder «Сообщение»; lang=eng OCR reads
-# it as coo6weune-like noise, so the hint is matched on the rus+eng read
+# the empty B composer may report the placeholder «Сообщение» as its text
 COMPOSER_HINT = "сообщение"
 
 
 def composer_empty(seen):
-    """Composer-box OCR text -> True when the field provably holds nothing:
+    """Composer text (AT-SPI) -> True when the field provably holds nothing:
     the read is empty or is only the placeholder (a partial read of typed
     text is never "empty", so a retype never overwrites real content)."""
     text = seen.strip().lower()
     return not text or contains(text, COMPOSER_HINT)
-
-
-# Room settings screen, encryption block. Both states hold the word
-# «зашифрована», so the bare word proves nothing: the OFF line is «Эта комната
-# не зашифрована — …» with the «Включить шифрование» button under it, the ON
-# line is «Эта комната зашифрована.» and the button does not exist (lib
-# barechat ui room_settings.dart, the if (_isEncrypted) / else branches).
-ENCRYPTED_LINE = "комната зашифрована"
-NOT_ENCRYPTED_LINE = "не зашифрована"
-ENCRYPT_ENABLE_BUTTON = "включить шифрование"
-
-
-# CONTRACT: room-settings OCR text -> the frame proves the encryption is ON:
-#   the enabled line is on it, and neither the disabled line nor the button is
-#   («не» is one letter-pair wide for the OCR — run 20261202T021748Z was
-#   judged OK on the OFF frame, so a dropped «не» must not flip the state)
-def encryption_on(seen):
-    return (contains(seen, ENCRYPTED_LINE)
-            and not contains(seen, NOT_ENCRYPTED_LINE)
-            and not contains(seen, ENCRYPT_ENABLE_BUTTON))
-
-
-# CONTRACT: room-settings OCR text -> the frame proves the encryption is still
-#   OFF with the button on screen: only this state justifies pressing the
-#   enable button again, because the button's place is then still true
-def encryption_off_button(seen):
-    return (contains(seen, NOT_ENCRYPTED_LINE)
-            or contains(seen, ENCRYPT_ENABLE_BUTTON))
-
-
-# the app is Russian ("1 реакция"); an English build says "reaction"
-REACTION_WORDS = ("реакци", "reaction")
-
-
-# CONTRACT: OCR text -> True when it holds the word for a reaction in either
-#   UI language
-def has_reaction_word(text):
-    return any(contains(text, w) for w in REACTION_WORDS)
 
 
 # CONTRACT: (/messages chunk, ids known before) -> the events that are new
@@ -545,65 +499,6 @@ def reaction_wire_problems(events, sender):
     return out
 
 
-# CONTRACT: pixel access, x, y -> the pixel has the blue of an own bubble
-def blue_px(px, x, y):
-    return px[x, y][2] > px[x, y][0] + 50 and px[x, y][2] > px[x, y][1] + 25
-
-
-# CONTRACT: png path, crop box -> for every own (blue) bubble in the right half
-#   the number of white text lines inside it, top to bottom
-def own_bubble_lines(path, box=(640, 40, 1280, 575)):
-    """A message bubble has its text line plus the time and the status lines;
-    one with only the last two is empty."""
-    from PIL import Image
-    img = Image.open(path).convert("RGB").crop(box)
-    w, h = img.size
-    px = img.load()
-    blue = [sum(1 for x in range(w) if blue_px(px, x, y)) >= 40
-            for y in range(h)]
-    spans, top, gap = [], None, 0
-    for y in range(h):
-        if blue[y]:
-            top, gap, last = (y if top is None else top), 0, y
-        elif top is not None:
-            gap += 1
-            if gap > 6:
-                spans.append((top, last))
-                top = None
-    if top is not None:
-        spans.append((top, last))
-    out = []
-    for a, b in spans:
-        if b - a < 15:   # a thin blue line is a border
-            continue
-        xs = [x for y in range(a, b + 1) for x in range(w) if blue_px(px, x, y)]
-        x0, x1 = min(xs) + 4, max(xs) - 4
-        rows = [y for y in range(a + 2, b - 1) if sum(
-            1 for x in range(x0, x1) if min(px[x, y]) > 200) >= 3]
-        lines = 0
-        for i, y in enumerate(rows):
-            if i == 0 or y - rows[i - 1] > 2:
-                lines += 1
-        out.append(lines)
-    return out
-
-
-# CONTRACT: png path, crop box -> height of the tallest run of rows that hold a
-#   narrow strip of blue, left half of the window: the reaction chip of a peer
-#   bubble (peer bubbles are grey, so nothing else is blue there)
-def reaction_chip_height(path, box=(0, 100, 640, 575)):
-    from PIL import Image
-    img = Image.open(path).convert("RGB").crop(box)
-    w, h = img.size
-    px = img.load()
-    best = run = 0
-    for y in range(h):
-        n = sum(1 for x in range(w) if blue_px(px, x, y))
-        run = run + 1 if 15 <= n <= 120 else 0
-        best = max(best, run)
-    return best
-
-
 # CONTRACT: set of (x, y) cells -> list of 4-connected components, each as
 #   (min x, min y, max x, max y, cell count)
 def components(cells, step=1):
@@ -626,828 +521,17 @@ def components(cells, step=1):
     return out
 
 
-# CONTRACT: png path -> (x, y) centre of the lowest grey peer bubble in the
-#   chat body (above CHAT_BODY_BOTTOM, never the composer), or None; the own bubble is blue and is never taken
-def find_peer_bubble(path, step=1):
-    box = peer_bubble_box(path, step)
-    if box is None:
-        return None
+def _node_box(res):
+    """(node, why) of a uia_reader lookup -> (box, why)."""
+    node, why = res
+    return (node["box"] if node is not None else None), why
+
+
+def _centre(box):
     return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
 
 
-# CONTRACT: png path -> (x0, y0, x1, y1) of the lowest grey peer bubble above
-#   CHAT_BODY_BOTTOM (the grey composer field below it is not scanned), or None
-def peer_bubble_box(path, step=1):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    px = img.load()
-    lo, hi = PEER_BUBBLE_GREY
-    cells = set()
-    for y in range(40, min(h, CHAT_BODY_BOTTOM), step):
-        for x in range(0, w, step):
-            r, g, b = px[x, y]
-            if lo <= r <= hi and max(r, g, b) - min(r, g, b) <= 6:
-                cells.add((x, y))
-    best = None
-    for x0, y0, x1, y1, n in components(cells, step):
-        bw, bh = x1 - x0, y1 - y0
-        if bw < PEER_BUBBLE_MIN[0] or bh < PEER_BUBBLE_MIN[1]:
-            continue
-        if n * step * step < 0.4 * bw * bh:   # a frame or a line, not a bubble
-            continue
-        if best is None or y1 > best[3]:
-            best = (x0, y0, x1, y1)
-    return best
-
-
-# the open message context menu is a flat light-grey panel (238) about 280 px
-# wide and over 400 px tall; the page behind it is 249, so the panel shows as
-# one long run of 238 grey in each of its rows (a real frame: 410 such rows,
-# the hover-bar frame: 21)
-MENU_GREY, MENU_GREY_TOL = 238, 2
-MENU_WIDTH = (250, 320)
-MENU_MIN_ROWS = 300
-
-
-# CONTRACT: png path -> True when the message context menu is open in the
-#   frame (at least MENU_MIN_ROWS rows hold a MENU_WIDTH run of grey)
-def message_menu_open(path):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    px = img.load()
-    rows = 0
-    for y in range(40, h):
-        run = best = 0
-        for x in range(w):
-            r, g, b = px[x, y]
-            if abs(r - MENU_GREY) <= MENU_GREY_TOL and r == g == b:
-                run += 1
-                best = max(best, run)
-            else:
-                run = 0
-        if MENU_WIDTH[0] <= best <= MENU_WIDTH[1]:
-            rows += 1
-    return rows >= MENU_MIN_ROWS
-
-
-# CONTRACT: png path, y of the right click, pick -> (x, y) centre of the
-#   pick-th (from 0, left to right) coloured glyph of the row of emoji above
-#   y, or None when no row of at least EMOJI_MIN_ROW glyphs is there
-def find_reaction_emoji(path, y, pick=1, **_):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    px = img.load()
-    top, bottom = max(40, y - 160), max(40, y - 2)
-    cells = set()
-    for yy in range(top, min(h, bottom)):
-        for xx in range(w):
-            r, g, b = px[xx, yy]
-            if max(r, g, b) - min(r, g, b) >= 60:
-                cells.add((xx, yy))
-    lo, hi = EMOJI_SIZE
-    glyphs = [((x0 + x1) / 2, (y0 + y1) / 2)
-              for x0, y0, x1, y1, n in components(cells)
-              if lo <= x1 - x0 <= hi and lo <= y1 - y0 <= hi]
-    rows = []
-    for g in sorted(glyphs, key=lambda p: p[1]):
-        if rows and abs(rows[-1][0][1] - g[1]) <= 8:
-            rows[-1].append(g)
-        else:
-            rows.append([g])
-    rows = [r for r in rows if len(r) >= EMOJI_MIN_ROW]
-    if not rows:
-        return None
-    row = sorted(max(rows, key=len))
-    if pick >= len(row):
-        return None
-    return round(row[pick][0]), round(row[pick][1])
-
-
-# CONTRACT: png path, peer = the right-clicked point -> (x, y) centre of the
-#   dark low-saturation glyph right of the last coloured emoji of the toolbar
-#   row above peer, or None when there is no such row or no such glyph
-def find_reply_arrow(path, peer):
-    from PIL import Image
-    n = 0
-    while find_reaction_emoji(path, peer[1], pick=n) is not None:
-        n += 1
-    if n == 0:
-        return None
-    lx, ly = find_reaction_emoji(path, peer[1], pick=n - 1)
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    px = img.load()
-    cells = {(x, y)
-             for y in range(max(0, ly - 14), min(h, ly + 15))
-             for x in range(lx + 12, min(w, lx + 60))
-             if max(px[x, y]) < 120 and max(px[x, y]) - min(px[x, y]) < 40}
-    # the arrow is the FIRST dark glyph right of the last emoji; icons after
-    # it (forum, copy) are separate components and must not be averaged in
-    comps = [c for c in components(cells) if c[4] >= 15]
-    if not comps:
-        return None
-    x0, y0, x1, y1, _n = min(comps, key=lambda c: c[0])
-    return round((x0 + x1) / 2), round((y0 + y1) / 2)
-
-
-# START_FIND_REACTION_CHIP
-# CONTRACT: png path -> (x, y) centre of the one reaction chip on the lowest
-#   peer bubble, or None when the frame is not GUEST_FRAME, there is no peer
-#   bubble, no chip in its band, or more than one: without certainty nothing
-#   is clicked.
-# Band: bx0..bx1 by by0..by1+CHIP_BELOW_BUBBLE of that bubble. A blue patch of
-#   at least WITHDRAW_CHIP_MIN_PX counts only lying ENTIRELY inside it: a link,
-#   an avatar or a button reaching out of the band is not a chip, whatever its
-#   centre says, and must not keep a withdrawn reaction "visible". The scan
-#   stays wider than the band on purpose — cut to the band it would only see
-#   the part of such a block inside the band and take it for a chip.
-def find_reaction_chip(path):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    if (w, h) != GUEST_FRAME:
-        return None
-    bubble = peer_bubble_box(path)
-    if bubble is None:
-        return None
-    bx0, by0, bx1, by1 = bubble
-    px = img.load()
-    cells = {(x, y) for y in range(40, min(h, 665)) for x in range(w // 2)
-             if blue_px(px, x, y)}
-    chips = [c for c in components(cells)
-             if c[4] >= WITHDRAW_CHIP_MIN_PX
-             and bx0 <= c[0] and c[2] <= bx1
-             and by0 <= c[1] and c[3] <= by1 + CHIP_BELOW_BUBBLE]
-    if len(chips) != 1:
-        return None
-    x0, y0, x1, y1, n = chips[0]
-    return round((x0 + x1) / 2), round((y0 + y1) / 2)
-# END_FIND_REACTION_CHIP
-
-
-# START_FIND_B_REACTION_CHIP
-# CONTRACT: png path (B's own frame, any size) -> (x, y) centre of the lightest
-#   reaction pill inside an own (blue) bubble on the right half of the frame,
-#   or None. The pill is a solid light patch 20..80 x 14..40 px, at least
-#   half filled, blue on both sides of it, with one to three dark or red
-#   glyphs (the heart, a count) inside; a badge with a word ("изменено")
-#   has many more and is not a chip; the white text of the bubble is made of small separate
-#   glyphs and is never that big. Several pills: the first from the top.
-def find_b_reaction_chip(path):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    px = img.load()
-    x_lo = w // 2
-    blue = {(x, y) for y in range(40, h) for x in range(x_lo, w)
-            if blue_px(px, x, y)}
-    bubbles = [c for c in components(blue)
-               if c[2] - c[0] >= 60 and c[3] - c[1] >= 30]
-    found = []
-    for bx0, by0, bx1, by1, _ in bubbles:
-        light = {(x, y) for y in range(by0, by1) for x in range(bx0, bx1)
-                 if min(px[x, y]) >= 200 and max(px[x, y]) - min(px[x, y]) <= 40
-                 and max(px[x, y]) < 252}
-        for x0, y0, x1, y1, n in components(light):
-            bw, bh = x1 - x0, y1 - y0
-            if not (20 <= bw <= 56 and 14 <= bh <= 40) or n < 0.5 * bw * bh:
-                continue
-            if not (x0 > bx0 + 2 and x1 < bx1 - 2 and y0 > by0 + 2
-                    and y1 < by1 - 2):
-                continue
-            ym = (y0 + y1) // 2
-            if not (blue_px(px, x0 - 3, ym) and blue_px(px, x1 + 2, ym)):
-                continue
-            marks = {(x, y) for y in range(y0, y1) for x in range(x0, x1)
-                     if (max(px[x, y]) < 150
-                         and max(px[x, y]) - min(px[x, y]) <= 40)
-                     or (px[x, y][0] > 170 and px[x, y][1] < 100
-                         and px[x, y][2] < 110)}
-            glyphs = [g for g in components(marks) if g[4] >= 4]
-            if sum(g[4] for g in glyphs) >= 12 and 1 <= len(glyphs) <= 3:
-                found.append((y0, round((x0 + x1) / 2), round((y0 + y1) / 2)))
-    if not found:
-        return None
-    found.sort()
-    return found[0][1], found[0][2]
-# END_FIND_B_REACTION_CHIP
-
-
-# CONTRACT: tesseract argument tail, per-call timeout -> completed process.
-#   OMP is pinned to one thread: the login frame OCRs in 0.32s single-threaded
-#   against 0.94s with tesseract's own thread pool (measured on the build host,
-#   2560x1440 frame), and a stalled pool must not multiply. One fresh retry on
-#   a timeout: run 20261203T041240Z lost the whole login step to one call that
-#   held its 120s while the same call takes under a second today.
-def tesseract_run(args, timeout):
-    env = dict(os.environ, OMP_THREAD_LIMIT="1")
-    try:
-        return subprocess.run(["tesseract"] + args, capture_output=True,
-                              text=True, timeout=timeout, env=env)
-    except subprocess.TimeoutExpired:
-        return subprocess.run(["tesseract"] + args, capture_output=True,
-                              text=True, timeout=timeout, env=env)
-
-
-# CONTRACT: png path, lang -> tesseract tsv of the frame at scale 2
-def tsv_of(path, lang="rus+eng"):
-    from PIL import Image
-    img = Image.open(path).convert("L")
-    big = path + ".tsv.png"
-    try:
-        img.resize((img.width * 2, img.height * 2)).save(big)
-        res = tesseract_run([big, "-", "-l", lang, "--psm", "11", "tsv"], 120)
-    finally:
-        if os.path.exists(big):
-            os.unlink(big)
-    return res.stdout
-
-
-def _border_lines(img, x0, x1, y0, y1, min_dark=200, dark=175):
-    """Horizontal field borders in the window: [(y, left, right)] of every
-    line (y = its first row; a tooltip touching a border makes it thick) with
-    at least min_dark dark pixels in a row, dense over its span (a row of text
-    is not); left and right are the ends of the widest dark cluster (gaps up to
-    150 px: the floating label cuts a gap into the top border)."""
-    gray = img.convert("L").crop((x0, y0, x1, y1))
-    w, h = gray.size
-    data = gray.load()
-    rows = []
-    for y in range(h):
-        xs = [x for x in range(w) if data[x, y] < dark]
-        if len(xs) < min_dark:
-            continue
-        clusters, cur = [], [xs[0]]
-        for x in xs[1:]:
-            if x - cur[-1] > 150:
-                clusters.append(cur)
-                cur = []
-            cur.append(x)
-        clusters.append(cur)
-        best = max(clusters, key=len)
-        if len(best) >= min_dark and len(best) >= 0.65 * (best[-1] - best[0]):
-            rows.append((y + y0, best[0] + x0, best[-1] + x0))
-    lines, cur = [], []
-    for r in rows:
-        if cur and r[0] - cur[-1][0] > 1:
-            lines.append(cur)
-            cur = []
-        cur.append(r)
-    if cur:
-        lines.append(cur)
-    return [(g[0][0], min(r[1] for r in g), max(r[2] for r in g))
-            for g in lines]
-
-
-def _field_pairs(lines, start):
-    """Consecutive (top, bottom) border pairs from lines[start]: the bottom is
-    the first later line 36..72 px below the top with the same left edge (lines
-    nearer than that are the selection or the text inside the field); stops
-    when a top finds no bottom."""
-    out, i = [], start
-    while i < len(lines):
-        a = lines[i]
-        j = next((k for k in range(i + 1, len(lines))
-                  if 36 <= lines[k][0] - a[0] <= 72
-                  and abs(lines[k][1] - a[1]) <= 4), None)
-        if j is None:
-            break
-        b = lines[j]
-        out.append((min(a[1], b[1]), a[0], max(a[2], b[2]), b[0] + 1))
-        i = j + 1
-    return out
-
-
-# CONTRACT: png path, names -> {name: (x0, y0, x1, y1)} box on the frame of the
-#   sign-in field of each of `names` ("server", "user", "password"). The form
-#   is found by its structure: a stack of bordered boxes 300..600 px wide with
-#   one left and right edge, the top one being the homeserver field, then the
-#   username and password fields, the form's own order. The stack counts as
-#   the form only when OCR of the server box reads its label or its address
-#   (grey and red channel: a focused field's small blue label is read only in
-#   red). A field not found raises StepFail naming it; there is no
-#   fixed-point fallback, and a frame without the form raises.
-def find_login_fields(path, names=("server", "user", "password")):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    lines = [ln for ln in _border_lines(img, 0, img.width, 0, img.height)
-             if 300 <= ln[2] - ln[1] <= 600]
-    rejected = []
-    for k, a in enumerate(lines):
-        if any(a is r for r in rejected):
-            continue
-        # the form is a stack of bordered boxes of one width; a tooltip or a
-        # line of warning text over the form does not match that width
-        lines_k = [ln for ln in lines[k:]
-                   if abs(ln[1] - a[1]) <= 6 and abs(ln[2] - a[2]) <= 6]
-        pairs = _field_pairs(lines_k, 0)
-        if len(pairs) < 2:
-            continue
-        found = dict(zip(("server", "user", "password"), pairs))
-        if not _server_box_reads(img, found["server"]):
-            # the lower boxes of a stack that is not a form must not be
-            # tried as the server field
-            rejected.extend(lines_k)
-            continue
-        for name in names:
-            if name not in found:
-                raise StepFail("sign-in field not found on the frame: "
-                               f"{LOGIN_FIELD_NAMES[name]}")
-        return {n: found[n] for n in names}
-    raise StepFail("sign-in field not found on the frame: homeserver")
-
-
-# CONTRACT: PIL RGB image, server field box -> True when OCR of the box (and
-#   the strip over its top border) reads the field's label or the address in
-#   it. The grey and the red channel are both tried: small blue text (the
-#   floating label of a focused field, the address) is dark in red only.
-def _server_box_reads(img, box):
-    x0, y0, x1, y1 = box
-    crop = img.crop((x0 - 10, max(0, y0 - 18), x1 + 10, y1 + 2))
-    for chan in (crop.convert("L"), crop.split()[0]):
-        big = os.path.join(tempfile.gettempdir(),
-                           f"bc-srv-{os.getpid()}-{id(chan)}.png")
-        try:
-            chan.resize((chan.width * 3, chan.height * 3)).save(big)
-            for psm in ("7", "6"):
-                res = tesseract_run([big, "-", "-l", "rus+eng", "--psm", psm], 60)
-                if re.search(r"http|://|домашн|сервер|homeserver",
-                             res.stdout.lower()):
-                    return True
-        finally:
-            if os.path.exists(big):
-                os.unlink(big)
-    return False
-
-
-# CONTRACT: png path, field box -> True when the field border is drawn in the
-#   focus colour (blue; an unfocused field has a grey border)
-def field_focused(path, box):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    x = box[2] - 40
-    for y in range(box[1] - 1, box[1] + 3):
-        r, _, b = img.getpixel((x, y))
-        if b - r >= FOCUS_MIN_BLUE:
-            return True
-    return False
-
-
-# The New Group dialog sits over a dimmed list: its field borders are grey 176
-# (a real frame), so a darker-than-175 test misses them while the dimmed page
-# outside the dialog is darker still. The search is therefore cut to the
-# dialog's own columns, around the click points of its fields.
-GROUP_DIALOG_HALF = 140
-GROUP_FIELD_NAMES = ("name", "topic", "invite")
 GROUP_FIELD_LABELS = {"name": "Room name", "invite": "Invite users"}
-
-
-# The dialog grew wide when it got the Encrypt switch with its long subtitle
-# (about 735 px on a 1280 frame): its fields are then about 690 px wide and
-# fill the whole narrow search window, so every border line there measures the
-# window width and the width filter drops all of them. The wide search looks
-# at a window that lies inside the dialog (the dimmed page beside the dialog
-# is darker than a field border and would join every border line) and takes
-# only lines that end inside that window: a line touching the window edge is
-# the dimmed page above the dialog or the search bar, not a field.
-GROUP_DIALOG_WIDE_HALF = 355
-GROUP_FIELD_MIN_WIDTH = 200
-
-
-# CONTRACT: png path -> {"name", "topic", "invite": (x0, y0, x1, y1)} boxes of
-#   the three bordered fields of the New Group dialog, found on the frame (a
-#   stack of three boxes of one width inside the dialog columns: first the
-#   narrow dialog, 200..270 px, then the wide one, whose fields end inside
-#   the cx +- GROUP_DIALOG_WIDE_HALF window); the boxes are the real extents
-#   of the fields; StepFail when the stack is not on the frame
-def find_group_fields(path):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    cx = GROUP_NAME[0]
-    narrow = [ln for ln in _border_lines(img, cx - GROUP_DIALOG_HALF,
-                                         cx + GROUP_DIALOG_HALF, 100, 600,
-                                         min_dark=150, dark=190)
-              if 200 <= ln[2] - ln[1] <= 270]
-    boxes = _group_stack(narrow)
-    if boxes is None:
-        wx0, wx1 = cx - GROUP_DIALOG_WIDE_HALF, cx + GROUP_DIALOG_WIDE_HALF
-        wide = [ln for ln in _border_lines(img, wx0, wx1, 100, 600,
-                                           min_dark=150, dark=190)
-                if ln[1] > wx0 + 2 and ln[2] < wx1 - 3
-                and ln[2] - ln[1] >= GROUP_FIELD_MIN_WIDTH]
-        boxes = _group_stack(wide)
-    if boxes is None:
-        raise StepFail("New Group dialog fields not found on the frame")
-    return dict(zip(GROUP_FIELD_NAMES, boxes))
-
-
-# The Create button is a filled blue (focus colour) block at the bottom right of
-# the dialog; the Cancel text beside it is the same blue but thin, so the
-# button is read as the rightmost run of columns with a tall blue stack.
-GROUP_CREATE_BLUE_MIN = 80    # blue exceeds red by this much in the fill
-GROUP_CREATE_COL_MIN = 20     # blue pixels in a column of the button
-GROUP_CREATE_ROW_MIN = 40     # blue pixels in a row of the button
-GROUP_CREATE_AREA = (285, 380, 995, 620)   # inside the dialog, below the fields
-
-
-# CONTRACT: png path -> (x, y) centre of the filled blue Create button of the
-#   New Group dialog on the frame (the click space is the frame space); the
-#   button is at the dialog's bottom right, so its position follows the
-#   dialog's width; StepFail when no such button is on the frame
-def find_group_create(path):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    x0, y0, x1, y1 = GROUP_CREATE_AREA
-    px = img.load()
-    blue = [[(px[x, y][2] - px[x, y][0] >= GROUP_CREATE_BLUE_MIN
-              and px[x, y][0] < 70) for x in range(x0, x1)]
-            for y in range(y0, y1)]
-    cols = [sum(blue[y][x] for y in range(y1 - y0)) >= GROUP_CREATE_COL_MIN
-            for x in range(x1 - x0)]
-    right = max((x for x in range(len(cols)) if cols[x]), default=None)
-    if right is None:
-        raise StepFail("Create button not found on the frame")
-    left = right
-    while left > 0 and cols[left - 1]:
-        left -= 1
-    if right - left < 40:
-        raise StepFail("Create button not found on the frame")
-    rows = [y for y in range(y1 - y0)
-            if sum(blue[y][left:right + 1]) >= GROUP_CREATE_ROW_MIN]
-    if not rows:
-        raise StepFail("Create button not found on the frame")
-    return (x0 + (left + right) // 2, y0 + (rows[0] + rows[-1]) // 2)
-
-
-# CONTRACT: border lines [(y, left, right)] -> three field boxes top to bottom
-#   or None
-def _group_stack(lines):
-    for k in range(len(lines)):   # a stray line above the stack is skipped
-        pairs = _field_pairs(lines, k)
-        if len(pairs) >= 3:
-            return pairs[:3]
-    return _group_boxes_on_grid(lines)
-
-
-# CONTRACT: border lines [(y, left, right)] -> three field boxes (x0, y0, x1,
-#   y1) or None. A field with a floated label (focused, or holding text) has
-#   a gap in its top border, so that line is too short to be seen: the stack
-#   is then read from the complete pairs (top and bottom line) plus single
-#   lines, each single line being taken as the top or as the bottom of a
-#   field of the same height, whichever puts it on the stack's pitch.
-def _group_boxes_on_grid(lines):
-    # a field is about 47 px high: a pair taller than 52 is the bottom of one
-    # field with the top of the next
-    best = []
-    for k in range(len(lines)):
-        pairs = []
-        for p in _field_pairs(lines, k):
-            if p[3] - p[1] > 52:
-                break
-            pairs.append(p)
-        if len(pairs) > len(best):
-            best = pairs
-    uniq = []
-    pairs = best
-    for p in pairs:
-        if not any(abs(p[1] - q[1]) <= 2 for q in uniq):
-            uniq.append(p)
-    if not uniq:
-        # every top border has a floated label: three bottom lines one pitch
-        # apart (a field is 47 px high by default)
-        for a in lines:
-            nxt = [b for b in lines if 50 <= b[0] - a[0] <= 62]
-            for b in nxt:
-                c = [c for c in lines if abs((c[0] - b[0]) - (b[0] - a[0])) <= 3]
-                if c:
-                    return [(ln[1], ln[0] - 46, ln[2], ln[0] + 1)
-                            for ln in (a, b, c[0])]
-        return None
-    uniq.sort(key=lambda p: p[1])
-    h = sorted(p[3] - p[1] for p in uniq)[len(uniq) // 2]
-    pitch = uniq[1][1] - uniq[0][1] if len(uniq) > 1 else 56
-    base = uniq[0][1]
-    boxes = list(uniq)
-    used = {p[1] for p in uniq} | {p[3] - 1 for p in uniq}
-    for y, left, right in lines:
-        if any(abs(y - u) <= 2 for u in used):
-            continue
-        on_grid = lambda top: min(abs((top - base) - pitch * k)
-                                  for k in range(-3, 4)) <= 4
-        if on_grid(y - h + 1) and not on_grid(y):
-            boxes.append((left, y - h + 1, right, y + 1))
-        elif on_grid(y):
-            boxes.append((left, y, right, y + h))
-        used.add(y)
-    boxes.sort(key=lambda b: b[1])
-    return boxes[:3] if len(boxes) >= 3 else None
-
-
-# CONTRACT: png path, field box, text -> True when OCR of the inside of the
-#   field holds the text (OCR misreads letters of a login: the digits of the
-#   text, 4 or more, are accepted on their own)
-def field_has_text(path, box, text):
-    inner = (box[0] + 6, box[1] + 6, box[2] - 6, box[3] - 6)
-    got = ocr(path, inner, 3)
-    if contains(got, text):
-        return True
-    digits = re.sub(r"\D", "", text)
-    return len(digits) >= 4 and digits in re.sub(r"\D", "", got)
-
-
-# the composer is a grey pill, no border, on a 249 page: 226 when idle (frame
-# s06-b_join-fail), 217 when it has the focus (frame s08-send_ab-fail of run
-# 20261123T053326Z, where a peer bubble sat 18 px above it)
-COMPOSER_FILLS = (226, 217)
-COMPOSER_MIN_WIDTH = 300
-
-
-# CONTRACT: png path -> (x0, y0, x1, y1) of the message composer pill: the
-#   lowest block, in the lower part of the window, of rows in which the pill
-#   grey (226, neutral) covers most of a span 300 px or more wide (typed text
-#   and the hint interrupt the fill, they do not end the block). None when no
-#   such block is on the frame.
-def find_composer(path):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    gray = img.convert("L")
-    top, bottom, x0, x1 = 540, 665, 250, 1100
-    rows = []
-    for y in range(top, bottom):
-        xs = [x for x in range(x0, x1)
-              if min(abs(gray.getpixel((x, y)) - f)
-                     for f in COMPOSER_FILLS) <= 4
-              and max(img.getpixel((x, y))) - min(img.getpixel((x, y))) <= 4]
-        if not xs:
-            continue
-        clusters, cur = [], [xs[0]]   # icons beside the pill are 20+ px away
-        for x in xs[1:]:
-            if x - cur[-1] > 14:
-                clusters.append(cur)
-                cur = []
-            cur.append(x)
-        clusters.append(cur)
-        xs = max(clusters, key=lambda c: c[-1] - c[0])
-        if len(xs) >= 150 and xs[-1] - xs[0] >= COMPOSER_MIN_WIDTH \
-                and len(xs) >= 0.6 * (xs[-1] - xs[0]):
-            rows.append((y, xs[0], xs[-1]))
-    if rows:   # a grey bubble just above has another left edge than the pill
-        rows = [r for r in rows if abs(r[1] - rows[-1][1]) <= 30]
-    blocks, cur = [], []
-    for r in rows:
-        if cur and r[0] - cur[-1][0] > 24:   # a band of text rows is a gap
-            blocks.append(cur)
-            cur = []
-        cur.append(r)
-    if cur:
-        blocks.append(cur)
-    # the composer ends at the window's bottom edge (y 657 of 665), a bubble
-    # of the same grey higher up does not
-    blocks = [b for b in blocks if 25 <= b[-1][0] - b[0][0] + 1 <= 80
-              and b[-1][0] >= 640]
-    if not blocks:
-        return None
-    b = blocks[-1]
-    # the median edges: a few rows reach a neighbouring icon or the watermark
-    med = lambda v: sorted(v)[len(v) // 2]
-    return (med([r[1] for r in b]), b[0][0], med([r[2] for r in b]),
-            b[-1][0] + 1)
-
-
-# CONTRACT: png path -> composer box; StepFail when the frame has none
-def composer_box(path):
-    box = find_composer(path)
-    if box is None:
-        raise StepFail("message composer not found on the frame")
-    return box
-
-
-# CONTRACT: png path, field box -> True when dark dots (a masked secret) are
-#   in the lower part of the field. Never OCR: the pixels are only counted.
-def field_has_secret(path, box):
-    from PIL import Image
-    img = Image.open(path).convert("L")
-    x0, y0, x1, y1 = box
-    top = y0 + (y1 - y0) * 4 // 10   # the floated label is above this
-    crop = img.crop((x0 + 12, top, x1 - 40, y1 - 4))
-    dark = sum(crop.histogram()[:90])
-    return dark >= SECRET_MIN_DARK
-
-
-SECRET_MIN_DARK = 60   # eight dots are far above this, an empty field is 0
-
-
-# CONTRACT: png path, password crop box -> number of mask dots in the field,
-#   or None when the pixels cannot tell (unreadable frame, dots merged into a
-#   blob, a run touching the crop edge). Pixels only: nothing is read as text,
-#   so the secret cannot reach any output. 0 only when the field is truly bare.
-def count_masks(path, box):
-    try:
-        from PIL import Image
-        img = Image.open(path).convert("L")
-        x0, y0, x1, y1 = box
-        top = y0 + (y1 - y0) * 4 // 10
-        left, right = x0 + 12, x1 - 40
-        crop = img.crop((left, top, right, y1 - 4))
-        w, h = crop.size
-        px = crop.load()
-        cols = [any(px[x, y] < 90 for y in range(h)) for x in range(w)]
-    except Exception:
-        return None
-    if sum(crop.histogram()[:90]) < SECRET_MIN_DARK:
-        return 0
-    runs, start = [], None
-    for x, dark in enumerate(cols + [False]):
-        if dark and start is None:
-            start = x
-        elif not dark and start is not None:
-            runs.append((start, x))
-            start = None
-    if not runs or runs[0][0] == 0 or runs[-1][1] >= w:
-        return None
-    rows = [y for y in range(h) if any(px[x, y] < 90 for x in range(w))]
-    height = rows[-1] - rows[0] + 1   # a dot is about as wide as it is tall
-    widths = sorted(b - a for a, b in runs)
-    if widths[-1] > 1.6 * height + 1:
-        return None   # touching dots: the count would be too low
-    return len(runs)
-
-
-# CONTRACT: mask count (or None), expected length -> "empty" when clearly
-#   wrong, "ok", or "unknown"
-def mask_verdict(count, expected):
-    if count is None:
-        return "unknown"
-    if count == 0 or (count == 1 and expected >= 3):
-        return "empty"
-    return "ok"
-
-
-# CONTRACT: field box -> (x, y) centre
-def field_centre(box):
-    return (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
-
-
-# CONTRACT: field name, field box -> crop box of the text area inside it
-def field_crop(name, box):
-    l, t, r, b = LOGIN_FIELD_INSET[name]
-    return box[0] + l, box[1] + t, box[2] + r, box[3] + b
-
-
-# CONTRACT: tesseract tsv text (scale 2) -> [(line key, text, x0, y0, x1, y1)]
-#   of every word, in screen pixels
-def tsv_words(tsv):
-    out = []
-    for line in tsv.splitlines()[1:]:
-        f = line.split("\t")
-        if len(f) < 12 or not f[11].strip():
-            continue
-        try:
-            x, y, w, h = (int(f[i]) for i in (6, 7, 8, 9))
-            key = tuple(int(f[i]) for i in (1, 2, 3, 4))
-        except ValueError:
-            continue
-        out.append((key, f[11], x // 2, y // 2, (x + w) // 2, (y + h) // 2))
-    return out
-
-
-# CONTRACT: tesseract tsv text (scale 2), room name -> y on the screen of the
-#   middle of the first word holding the name, or None
-def row_y_from_tsv(tsv, name):
-    for _, text, _, y0, _, y1 in tsv_words(tsv):
-        if name.lower() in text.lower():
-            return (y0 + y1) // 2
-    return None
-
-
-# CONTRACT: tesseract tsv text (scale 2), room name -> crop box (x0, y0, x1, y1)
-#   of that room's one row (name line + preview line), or None. Measured on
-#   frame 12a-preview of run 20261122T205350Z (1280x720): rows are ~68 px apart,
-#   the name's box top is ~284 and the preview line ends ~330, so the band runs
-#   from 10 px above the name's top to 45 px below it and stops short of the
-#   next row's name. The fixed band of the old code read the SECOND row (an
-#   older run's room), because this run's room is the first row.
-def room_row_band(tsv, name):
-    for _, text, _, y0, _, _ in tsv_words(tsv):
-        if name.lower() in text.lower():
-            return (0, max(0, y0 - 10), 1280, y0 + 45)
-    return None
-
-
-# CONTRACT: png path, row band (x0, y0, x1, y1) -> (x, y) centre of the unread
-#   badge in the band, or None. The badge is a saturated filled pill (see
-#   UNREAD_*): 4-connected saturated pixels whose box is within UNREAD_W/H, is
-#   at least as wide as high and is filled to UNREAD_FILL_MIN. An avatar (too
-#   high), a lock icon (narrow, hollow) and the frame edge are not one.
-def find_unread_badge(path, band):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    w, h = img.size
-    x0, y0, x1, y1 = band
-    px = img.load()
-    cells = {(x, y) for y in range(max(0, y0), min(h, y1))
-             for x in range(max(0, x0), min(w, x1, UNREAD_X_MAX))
-             if max(px[x, y]) - min(px[x, y]) >= UNREAD_SAT_MIN}
-    for cx0, cy0, cx1, cy1, n in components(cells):
-        bw, bh = cx1 - cx0 + 1, cy1 - cy0 + 1
-        if UNREAD_W[0] <= bw <= UNREAD_W[1] and UNREAD_H[0] <= bh <= UNREAD_H[1] \
-                and bw >= bh and n >= UNREAD_FILL_MIN * bw * bh:
-            return round((cx0 + cx1) / 2), round((cy0 + cy1) / 2)
-    return None
-
-
-# CONTRACT: ocr text of a room row -> True when it says "unread" (the small
-#   "1 unread" text next to the badge)
-def has_unread_word(text):
-    return contains(text, "unread")
-
-
-# CONTRACT: tesseract tsv text (scale 2), label, min x -> (x, y) centre on the
-#   screen of the words of the label (consecutive, one line, case folded,
-#   right of min x), or None
-def label_centre_from_tsv(tsv, label, min_x=0):
-    need = [w.lower() for w in label.split()]
-    words = [w for w in tsv_words(tsv) if w[2] >= min_x]
-    for i in range(len(words) - len(need) + 1):
-        run = words[i:i + len(need)]
-        if all(r[0] == run[0][0] for r in run) and \
-                [r[1].lower().strip(".,:;") for r in run] == need:
-            x0 = min(r[2] for r in run)
-            x1 = max(r[4] for r in run)
-            y0 = min(r[3] for r in run)
-            y1 = max(r[5] for r in run)
-            return ((x0 + x1) // 2, (y0 + y1) // 2)
-    return None
-
-
-# CONTRACT: tesseract tsv text (scale 2), room name -> (x, y) centre on the
-#   screen of the first word holding the name, or None
-def word_centre_from_tsv(tsv, name):
-    for _, text, x0, y0, x1, y1 in tsv_words(tsv):
-        if name.lower() in text.lower():
-            return ((x0 + x1) // 2, (y0 + y1) // 2)
-    return None
-
-
-# With a room search on, side B's list shows the room name three times: in the
-# search field (y about 103), in the line "1 комната соответствует «name»" (y
-# about 163) and as the row title (y about 194); measured on frame 06e-b-rows
-# of run 20261123T045710Z. The search field lies above this y.
-B_ROW_MIN_Y = 125
-MATCH_HINT_WORDS = ("соответству", "matches")
-
-
-# CONTRACT: tesseract tsv text (scale 2), room name, min y -> (x, y) centre on
-#   the screen of the row title: a word that IS the name (case folded, «»
-#   quotes and punctuation stripped), with its top at or below min_y, on a line
-#   that holds no match-hint word. The lowest such word, or None.
-def room_title_centre(tsv, name, min_y=B_ROW_MIN_Y):
-    strip = lambda s: re.sub(r"^[\W_]+|[\W_]+$", "", s.lower())
-    words = tsv_words(tsv)
-    hint_lines = {key for key, text, *_ in words
-                  if any(h in text.lower() for h in MATCH_HINT_WORDS)}
-    found = [w for w in words if strip(w[1]) == strip(name)
-             and w[3] >= min_y and w[0] not in hint_lines]
-    if not found:
-        return None
-    _, _, x0, y0, x1, y1 = max(found, key=lambda w: w[3])
-    return ((x0 + x1) // 2, (y0 + y1) // 2)
-
-
-SYNC_HEADER = re.compile(r"(чаты|chats)\s*[(\[{]\s*\d+", re.I)
-
-
-# CONTRACT: tesseract tsv text (scale 2) of a list frame -> True while the list
-#   is in its first sync: the header «Чаты (N)» / "Chats (N)" is there and no
-#   word of two or more letters or digits sits below it (the spinner is no
-#   word). Signed in and syncing, not a failure.
-def list_syncing(tsv):
-    words = tsv_words(tsv)
-    head = " ".join(w[1] for w in words if w[3] < B_ROW_MIN_Y)
-    below = [w for w in words if w[3] >= B_ROW_MIN_Y
-             and len(re.findall(r"\w", w[1])) >= 2]
-    return bool(SYNC_HEADER.search(head)) and not below
-
-
-# CONTRACT: tesseract tsv text (scale 2) of a list frame -> True when the
-#   list is up AND its first sync has finished: the header «Чаты (N)» /
-#   "Chats (N)" is there and a word of two or more letters or digits sits
-#   below it (a row, not the spinner). A frame without the header (the form
-#   still leaving, a blank window) is not ready either: searching for the
-#   room before then lands the clicks nowhere (run 20261128T153525Z).
-def list_ready(tsv):
-    words = tsv_words(tsv)
-    head = " ".join(w[1] for w in words if w[3] < B_ROW_MIN_Y)
-    return bool(SYNC_HEADER.search(head)) and not list_syncing(tsv)
-
-
-# CONTRACT: lower-cased OCR text of side B's list -> True while a filter chip
-#   is on (the clear link or the "shown 0 of" line is there)
-def b_filter_active(text):
-    return contains(text, "очистить") or contains(text, "показано 0 из")
 
 
 # CONTRACT: guest output of APP_STATE_PS -> (alive, responding)
@@ -1480,42 +564,6 @@ foreach ($d in 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive', 'C:\\P
 """
 
 
-# CONTRACT: png path -> number of own bubbles that hold no message text
-def empty_own_bubbles(path):
-    return sum(1 for n in own_bubble_lines(path) if n <= 2)
-
-
-# START_BUBBLE_COUNT
-# CONTRACT: png path, box -> number of message bubbles in the box: runs of rows
-#   with a wide span of own blue (right half) or peer grey (left half). A step
-#   that withdraws a reaction must not grow it: a redaction bubble would.
-def bubble_count(path, box):
-    from PIL import Image
-    img = Image.open(path).convert("RGB")
-    px = img.load()
-    lo, hi = PEER_BUBBLE_GREY
-    x0, y0, x1, y1 = box
-    mid = (x0 + x1) // 2
-    total = 0
-    for half, test in (((x0, mid), lambda p: lo <= p[0] <= hi
-                        and max(p) - min(p) <= 6),
-                       ((mid, x1), lambda p: p[2] > p[0] + 50
-                        and p[2] > p[1] + 25)):
-        gap, inside = 0, False
-        for y in range(y0, y1):
-            n = sum(1 for x in range(*half) if test(px[x, y]))
-            if n >= 60:
-                if not inside:
-                    total += 1
-                inside, gap = True, 0
-            elif inside:
-                gap += 1
-                if gap > 6:
-                    inside = False
-    return total
-# END_BUBBLE_COUNT
-
-
 # CONTRACT: ([name, ticks] of left-over files, run start ticks|None) ->
 #   ("", "") when nothing is left; else (fail_reason, warning). Files of this
 #   run fail the gate (the run's typed password must not linger); files older
@@ -1537,22 +585,9 @@ def password_files_reason(left, start):
     return "; ".join(p for p in (fail, warn) if p)
 
 
-# CONTRACT: ocr text of a room row -> the preview shows no last message
+# CONTRACT: preview text of a room row (UIA) -> the preview shows no last message
 def preview_is_empty(text):
     return any(contains(text, s) for s in STALE_PREVIEWS)
-
-
-# CONTRACT: ocr text of the window body -> the sign-in form is on screen
-def login_form_visible(body_text):
-    """Two signs, because the form has two looks. Focused or filled, the
-    homeserver field shows Latin text (the example hint, or the typed
-    address): "http" or "://". Unfocused and empty it shows only the Cyrillic
-    label, and then the Latin title "Вход в BareChat" is the sign. The launch
-    splash also says BareChat ("Starting BareChat...") and must not count,
-    hence "starting" vetoes the title; no other screen shows the word."""
-    return ((contains(body_text, "barechat")
-             and not contains(body_text, "starting"))
-            or contains(body_text, "http") or contains(body_text, "://"))
 
 
 def homeserver_host(url):
@@ -1562,8 +597,8 @@ def homeserver_host(url):
 
 
 def host_in_text(host, text):
-    """The host (ip digits and dots, or a name) is read in the OCR text of the
-    homeserver field; spaces OCR puts inside it do not count."""
+    """The host (ip digits and dots, or a name) is in the text of the
+    homeserver field."""
     return bool(host) and host in text.lower().replace(" ", "")
 
 
@@ -1616,15 +651,17 @@ def recv_diagnosis(log_text, since, event_id, sender):
 
 
 def mask_logins(text):
-    """Every login-shaped word of the OCR text becomes <login>."""
+    """Every login-shaped word of the text becomes <login>."""
     return re.sub(r"\b\w{2}_win_\w+", "<login>", text)
 
 
-def signin_state(user, text):
-    """OCR text after the password was sent -> (state, detail): "gone" (no
-    form), "error" (an error text on the form; detail is its masked snippet),
-    "progress" (the server-confirmed line shows, the button spins) or "form"."""
-    if not login_form_visible(text):
+def signin_state(form_open, text):
+    """(form is open, text of the screen) after the password was sent ->
+    (state, detail): "gone" (no form), "error" (an error text on the form;
+    detail is its masked snippet), "progress" (the server-confirmed line
+    shows, the button spins) or "form". The text is the names of the app's
+    accessibility tree (UIA for A, AT-SPI for B)."""
+    if not form_open:
         return "gone", ""
     low = text.lower()
     for word in LOGIN_ERROR_WORDS:
@@ -1637,74 +674,37 @@ def signin_state(user, text):
     return "form", ""
 
 
-# The OCR reads Latin letters as look-alike Cyrillic ones (real run: "anna"
-# came back as "аппа"); fold both cases to Latin before filtering.
-_HOMOGLYPHS = {ord(c): l for cs, l in zip(
-    "авеёкмнопрстух", "abeekmhonpctyx") for c in (cs, cs.upper())}
-
-
-def login_in_text(user, text):
-    """The typed login is in the OCR text. OCR misreads letters at the start
-    of the login (the real run read bc_ as be_), so the first 3 characters
-    are not compared; the rest, with the run digits, must match exactly."""
-    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower().translate(_HOMOGLYPHS))
-    want = fold(user)
-    # A short login (no bc_ prefix, no run digits) has nothing to skip:
-    # dropping 3 of 4 letters would leave a one-letter check. Compare it whole.
-    if len(want) > 6:
-        want = want[3:]
-    return want in fold(text)
-
-
-def form_ready_for_secret(user, text):
-    """OCR text of the sign-in form: the login is in the form and the password
-    field is there, showing its label. An unfocused empty field shows only the
-    label "Пароль"; the hint "ваш пароль" appears once it has focus."""
-    return login_in_text(user, text) and contains(text, PASSWORD_LABEL)
-
-
-def probe_landed_in_password_crop(user, user_crop, password_crop):
-    """Sides A and B, from the two field crops alone. Refuse when the username crop
-    shows the login followed by the probe, or when the password crop still
-    shows its hint or label (an empty focused field; the tooltip under the
-    field is outside the crop)."""
-    fold = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
-    if (fold(user)[3:] + PROBE) in fold(user_crop):
-        return False
-    return not contains(password_crop, PASSWORD_LABEL)
-
-
-# CONTRACT: png path, crop box -> lower-cased OCR text, both polarities
-def ocr(path, box=None, scale=2, lang="eng"):
-    """Latin text of a frame; white-on-blue bubbles need the inverted pass."""
-    from PIL import Image, ImageOps
-    img = Image.open(path).convert("L")
-    if box:
-        img = img.crop(box)
-    img = img.resize((img.width * scale, img.height * scale))
-    out = []
-    fd, tmp = tempfile.mkstemp(suffix=".ocr.png")
-    os.close(fd)
-    try:
-        for variant in (img, ImageOps.invert(img)):
-            variant.save(tmp)
-            res = tesseract_run([tmp, "-", "-l", lang, "--psm", "11"], 120)
-            out.append(res.stdout)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-    return " ".join(out).replace("\n", " ").lower()
-
-
 # START_SCENARIO_ROOM_NAME
 # purpose: Room name of one scenario run, unique across days.
-# CONTRACT: time.struct_time -> "scen-<DDHHMMSS>", one OCR word of digits and
+# CONTRACT: time.struct_time -> "scen-<DDHHMMSS>", one word of digits and
 #   one hyphen. The day of the month is in it because the fixed account pair
 #   keeps every earlier run's room on the server: HHMMSS alone met an older
 #   room started at the same second of another day. Local time, like run.
 def scenario_room_name(now):
     return time.strftime("scen-%d%H%M%S", now)
 # END_SCENARIO_ROOM_NAME
+
+
+# Session-0 script: this run's own exe only (full path, case-insensitive).
+STOP_APP_PS = r"""
+$exe = @EXE@
+$mine = @(Get-CimInstance Win32_Process | Where-Object {
+    $_.ExecutablePath -and
+    ($_.ExecutablePath.Replace('/', '\').ToLower() -eq $exe) })
+foreach ($p in $mine) {
+    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+$end = (Get-Date).AddSeconds(10)
+do {
+    $alive = @($mine | Where-Object {
+        Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+    if ($alive.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 300
+} while ((Get-Date) -lt $end)
+foreach ($p in $mine) {
+    if (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue) {
+        Write-Output "LEFT $($p.ProcessId)" }
+    else { Write-Output "STOPPED $($p.ProcessId)" } }
+"""
 
 
 class Scenario:
@@ -1797,31 +797,40 @@ class Scenario:
             except Exception:
                 pass
 
+    def read_app_files(self):
+        """This cycle's app output files: [(name, path, raw bytes or None,
+        error text or None)]. read_guest first; the running app still holds the
+        file open, so on failure a share-tolerant copy is read. Never reads
+        past one file's failure."""
+        import guest_agent
+        tmp = guest_agent.guest_tmp().rstrip("\\")
+        out = []
+        for name in app_log_files(self.run, self.launches):
+            path = tmp + "\\" + name
+            try:
+                try:
+                    raw = self.read_guest(path)
+                except Exception as first:
+                    # sharing violation: read a share-tolerant copy instead
+                    try:
+                        raw = self.read_shared_copy(path)
+                    except Exception as second:
+                        raise type(first)(f"{first}; shared copy: {second}")
+                out.append((name, path, raw, None))
+            except Exception as exc:
+                out.append((name, path, None, str(exc)))
+        return out
+
     def fetch_app_log(self):
         """The app's stdout and stderr (redirected by guest_launch into the
         guest scratch) -> app.log in the run directory, logins masked. Never
         raises: a file that cannot be read is named in scenario.log."""
         try:
-            import guest_agent
-            tmp = guest_agent.guest_tmp().rstrip("\\")
             parts = []
-            for name in app_log_files(self.run, self.launches):
-                path = tmp + "\\" + name
-                try:
-                    try:
-                        raw = self.read_guest(path)
-                    except Exception as first:
-                        # The running app still holds the file open: the
-                        # agent's own open fails with a sharing violation.
-                        # Read a share-tolerant copy instead.
-                        try:
-                            raw = self.read_shared_copy(path)
-                        except Exception as second:
-                            raise type(first)(
-                                f"{first}; shared copy: {second}")
-                except Exception as exc:
+            for name, path, raw, err in self.read_app_files():
+                if raw is None:
                     self.say(f"app.log: guest file {path} could not be "
-                             f"read: {mask_app_log(' '.join(str(exc).split()))[:200]}")
+                             f"read: {mask_app_log(' '.join(err.split()))[:200]}")
                     parts.append(f"--- {name}: not available ---\n")
                     continue
                 text = raw.decode("utf-8-sig", "replace")
@@ -1888,10 +897,6 @@ class Scenario:
         self.last_frame = path
         return path
 
-    def body_a(self, path):   # window body, no title bar/taskbar; the guest
-        # UI is Russian and the callers look for Cyrillic words too
-        return ocr(path, (0, 40, 1280, 665), lang="rus+eng")
-
     def frame_b(self, name):
         path = os.path.join(self.out, f"{name}-{self.run}.png")
         res = subprocess.run(["import", "-window", "root", path],
@@ -1907,10 +912,97 @@ class Scenario:
         import guest_agent
         return guest_agent.guest_ps(script, timeout=120)
 
+    def ps1(self, script):
+        """One read-only PowerShell script run in the guest's interactive
+        session 1 -> (rc, text). The agent's own session 0 (ps) sees an empty
+        desktop; the app and its UI Automation tree are in session 1."""
+        import guest_input
+        return guest_input.run_session1_text(script)
+
     def xdo(self, *args, stdin=None):
         subprocess.run(["xdotool", *args], env={**self.env,
                        "DISPLAY": self.disp}, input=stdin, text=True,
                        check=True, timeout=60)
+
+    def b_sem(self, verb, needle=None, role=None, rects=False, regex=True):
+        """One wl_semantics.py call on side B -> (rc, stdout, stderr).
+        B's tree is reached over B's own session bus: `--pid` takes
+        DBUS_SESSION_BUS_ADDRESS from /proc/<B's app pid>/environ (the
+        dbus-run-session stand_session.sh made, AT-SPI bridge on, see
+        b_start_env), and DISPLAY is B's display. rc 124: no answer in time."""
+        cmd = [sys.executable, WL_SEMANTICS, verb]
+        if regex and needle is not None:
+            cmd.append("--regex")
+        cmd += ["--pid", str(self.pid_b)]
+        if rects:
+            cmd.append("--rects")
+        if role:
+            cmd += ["--role", role]
+        if needle is not None:
+            cmd.append(needle)
+        try:
+            r = subprocess.run(cmd, env={**self.env, "DISPLAY": self.disp},
+                               capture_output=True, text=True,
+                               timeout=B_SEM_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return 124, "", f"no answer in {B_SEM_TIMEOUT}s"
+        return r.returncode, (r.stdout or "").strip(), r.stderr or ""
+
+    @staticmethod
+    def b_miss(what, needle, rc, out, err):
+        """The StepFail text of a wl_semantics.py miss: the reason and rc."""
+        why = {1: "no such node in B's tree", 2: out or "no accessibility "
+               "bus or app", 3: "the node has no screen rectangle",
+               4: "no such node in B's tree",
+               124: err.strip() or "the tree read did not answer"}.get(
+                   rc, f"rc {rc}")
+        shown = "" if needle is None else f" {needle!r}"
+        return (f"{what}: AT-SPI missed{shown}: {why} (rc {rc}, output "
+                f"{out[:200]!r}, stderr {err.strip()[:200]!r})")
+
+    def b_sem_must(self, what, verb, needle=None, role=None, rects=False):
+        """b_sem that must answer rc 0 -> stdout, else a StepFail with the
+        wl_semantics reason and rc."""
+        rc, out, err = self.b_sem(verb, needle, role=role, rects=rects)
+        if rc != 0:
+            raise StepFail(self.b_miss(what, needle, rc, out, err))
+        return out
+
+    def b_has(self, what, needle):
+        """Is a node matching needle in B's tree: True / False (the tree was
+        read and has none); a tree that cannot be read fails the step."""
+        rc, out, err = self.b_sem("has", needle)
+        if rc in (0, 1):
+            return rc == 0
+        raise StepFail(self.b_miss(what, needle, rc, out, err))
+
+    def b_act(self, what, needle, role=None):
+        """Run the action of the first node matching needle (Tap, else Focus)
+        instead of clicking a rectangle; a miss fails the step."""
+        out = self.b_sem_must(what, "act", needle, role=role)
+        self.say(f"{what}: {out or 'acted'} (AT-SPI)")
+
+    def b_field(self, what, needle, role=None):
+        """The text content of the field matching needle in B's tree."""
+        return self.b_sem_must(what, "field", needle, role=role)
+
+    def b_text(self):
+        """Names and descriptions of B's whole tree, one per line, lower."""
+        return self.b_sem_must("B tree text", "text").lower()
+
+    def b_send_point(self):
+        """Centre of B's send button from B's accessibility tree, or a
+        StepFail with the reason: no coordinate is ever guessed."""
+        out = self.b_sem_must("B send button", "find", B_SEND_NAME,
+                              role="push button", rects=True)
+        try:
+            x, y, w, h = (int(v) for v in out.split()[:4])
+        except ValueError:
+            x = None
+        if x is None or w <= 0 or h <= 0:
+            raise StepFail(f"B send button: AT-SPI missed {B_SEND_NAME!r}: "
+                           f"no usable rectangle (output {out[:200]!r})")
+        return (x + w // 2, y + h // 2)
 
     def click_b(self, pt):
         self.xdo("mousemove", *map(str, pt))
@@ -1942,13 +1034,13 @@ class Scenario:
         self.wait_b_room_ready(prefix)
         seen = ""
         for attempt, delay in enumerate((25, 90, 150), start=1):
-            self.click_b(B_COMPOSER)
+            self.b_act("B composer", B_COMPOSER_NEEDLE, role="text")
             time.sleep(FIELD_FOCUS_SETTLE)
             self.type_b(text, delay=delay)
             time.sleep(FIELD_FOCUS_SETTLE)
-            shot = self.frame_b(f"{prefix}-b-typed")
-            seen = ocr(shot, B_COMPOSER_BOX, 3, lang="rus+eng")
-            if contains_ascii_tolerant(seen, text):
+            self.frame_b(f"{prefix}-b-typed")   # evidence only
+            seen = self.b_field("B composer", B_COMPOSER_NEEDLE, role="text")
+            if contains(seen, text):
                 break
             if not composer_empty(seen):
                 raise StepFail(f"B composer holds {seen.strip()!r}, expected "
@@ -1959,20 +1051,22 @@ class Scenario:
         else:
             raise StepFail(f"B composer holds {seen.strip()!r}, expected "
                            f"{text!r} before send")
-        self.click_b(B_SEND)
+        self.click_b(self.b_send_point())
 
     def wait_b_room_ready(self, prefix):
         """Wait until B's timeline has loaded before typing: the spinner
-        «Загрузка сообщений» stood on B's frames from the moment the room
-        opened to the end of run 20261127T193809Z (>= 80 s) and the send
-        was lost while the view was still loading."""
-        def ready(name):
-            return not contains(ocr(self.frame_b(name), lang="rus+eng"),
-                                "Загрузка")
-        if not poll(lambda: ready(f"{prefix}-b-ready"),
-                    self.cfg["sync_wait"] * 8, STEP_POLL):
+        «Загрузка сообщений» (l10n loadingMessages) stood in B's tree from
+        the moment the room opened to the end of run 20261127T193809Z (>= 80
+        s) and the send was lost while the view was still loading. Ready =
+        the composer is in B's tree and the loading text is not."""
+        def ready():
+            self.frame_b(f"{prefix}-b-ready")   # evidence only
+            return (self.b_has("B composer", B_COMPOSER_NEEDLE)
+                    and not self.b_has("B loading text", arb_regex(
+                        "loadingMessages", anchor=False)))
+        if not poll(ready, self.cfg["sync_wait"] * 8, STEP_POLL):
             raise StepFail("side B timeline still loading: «Загрузка "
-                           "сообщений» never left B's frames")
+                           "сообщений» never left B's tree (or no composer)")
 
     def await_b_event(self, before_ids, what):
         """Bounded poll for a NEW event of B's sender in the scenario room,
@@ -1989,16 +1083,30 @@ class Scenario:
         raise StepFail(f"{what} did not leave side B: no new event of B "
                        "in the scenario room")
 
-    def wait_text(self, shoot, name, needle, timeout=None, lang=None):
-        """Re-shoot until the frame's OCR holds needle (a str, or a tuple of
-        alternatives); True/False."""
+    def a_text(self, step, need_tree=False):
+        """Lower-case text of A's UIA tree (names and readable values). With
+        need_tree an EMPTY tree fails the step: a negative check over an
+        unreadable tree proves nothing."""
+        import uia_reader
+        nodes = self.uia_nodes(step)
+        if need_tree and not nodes:
+            raise StepFail(f"{step}: UIA missed: the tree is empty "
+                           f"[{uia_reader.LAST_STATS}]")
+        return uia_reader.text_of(nodes)
+
+    def wait_text(self, name, needle, timeout=None):
+        """Poll A's UIA text until it holds needle (a str, or a tuple of
+        alternatives); True/False. A frame is taken per poll as evidence
+        only, it decides nothing."""
         t = self.cfg["sync_wait"] * 2 if timeout is None else timeout
         needles = (needle,) if isinstance(needle, str) else needle
-        kw = {"lang": lang} if lang else {}
-        return poll(lambda: any(contains(ocr(shoot(name), **kw), n)
-                                for n in needles), t)
 
-    # -- steps ------------------------------------------------------------
+        def seen():
+            self.frame_a(name)
+            text = self.a_text(name)
+            return any(contains(text, n) for n in needles)
+        return poll(seen, t, STEP_POLL)
+
     def start_app(self):
         exe = self.cfg["STAND_WIN_EXE_DIR"].rstrip("\\/") + "\\barechat.exe"
         try:
@@ -2106,100 +1214,173 @@ class Scenario:
             pass   # nothing was running; guest_reset_app refuses if it still is
         self.tool("guest_reset_app.py")
 
-    def fields_a(self, path, names=("server", "user", "password")):
-        """Sign-in field boxes of side A: by UIA AutomationId first; OCR of
-        the frame (find_login_fields) only when an id is missing or the read
-        fails, and that fallback is logged."""
+    def uia_nodes(self, step):
+        """A fresh UIA read of A's window; a read that raises fails the step
+        with `<step>: UIA missed: read failed: ...`."""
+        import uia_reader
         try:
-            import uia_reader
-            found, missing = uia_reader.login_boxes(
-                uia_reader.read_tree(self.ps), names)
-        except Exception as e:  # noqa: BLE001 - any read failure -> fallback
-            found, missing = {}, [f"read failed: {type(e).__name__}: {e}"]
-        if not missing:
-            self.say("login fields by UIA id: " + " ".join(names))
-            return found
-        self.say("login fields: UIA ids missing (" + "; ".join(missing)
-                 + "); falling back to OCR of the frame")
-        return find_login_fields(path, names)
+            return uia_reader.read_tree(self.ps1, self.say)
+        except Exception as e:  # noqa: BLE001 - reported as the miss
+            raise StepFail(f"{step}: UIA missed: read failed: "
+                           f"{type(e).__name__}: {e}")
 
-    def focus_field(self, name, names, frame_name):
-        """Click the field of a fresh frame and confirm on another fresh frame
+    def uia_pick(self, step, pick):
+        """-> value from pick(nodes) -> (value, why) over a fresh UIA read;
+        a `why` fails the step with `<step>: UIA missed: <why>` and the read's
+        counts. App state is asked from the app through UI Automation only;
+        no frame search follows a miss."""
+        import uia_reader
+        value, why = pick(self.uia_nodes(step))
+        if why is not None:
+            raise StepFail(f"{step}: UIA missed: {why} "
+                           f"[{uia_reader.LAST_STATS}]")
+        return value
+
+    def uia_locate(self, step, pick):
+        """-> box from pick(nodes) -> (box, why) over a fresh UIA read (see
+        uia_pick); a box of None is a miss too."""
+        import uia_reader
+        nodes = self.uia_nodes(step)
+        box, why = pick(nodes)
+        if box is None:
+            miss = f"{step}: UIA missed: {why} [{uia_reader.LAST_STATS}]"
+            self.say("UIA miss in full: " + " ".join(miss.split()))
+            raise StepFail(miss)
+        return box
+
+    def click_uia(self, step, pick):
+        """Click the centre of the node pick(nodes) -> (node, why) names, from
+        a fresh UIA read; a miss fails the step with the reason and counts."""
+        box = self.uia_locate(step, lambda nodes: _node_box(pick(nodes)))
+        pt = _centre(box)
+        self.say(f"{step}: click at {pt} (UIA)")
+        self.click(pt)
+
+    def click_back(self, step="back", must=True):
+        """Click the visible Back control (settings pages by id, the chat view
+        by its 'Back to rooms' label) -> True; with must=False no control in
+        the tree is False, else a miss fails the step."""
+        import uia_reader
+        nodes = self.uia_nodes(step)
+        node, why = uia_reader.back_button(nodes)
+        if node is None:
+            if must:
+                raise StepFail(f"{step}: UIA missed: {why} "
+                               f"[{uia_reader.LAST_STATS}]")
+            self.say(f"{step}: no back control in the tree")
+            return False
+        pt = _centre(node["box"])
+        self.say(f"{step}: click at {pt} (UIA)")
+        self.click(pt)
+        return True
+
+    def a_start_state(self, limit):
+        """Wait up to limit s until A's tree shows the sign-in form ("form")
+        or the signed-in app (the chat list's menu button, an open chat or a
+        back control: "app"); a splash or an empty tree is neither."""
+        import uia_reader
+        waited = 0
+        while True:
+            nodes = self.uia_nodes("start state")
+            if uia_reader.login_form_open(nodes):
+                return "form"
+            if (uia_reader.menu_button(nodes, "list")[0] is not None
+                    or uia_reader.chat_open(nodes)
+                    or uia_reader.back_button(nodes)[0] is not None):
+                return "app"
+            if waited >= limit:
+                raise StepFail("start state: UIA missed: neither the sign-in "
+                               "form nor the app is in the tree after "
+                               f"{waited}s [{uia_reader.LAST_STATS}]")
+            time.sleep(2)
+            waited += 2
+
+    def login_node(self, name):
+        """locate(nodes) -> (node, why) of a sign-in field by AutomationId."""
+        import uia_reader
+        return lambda nodes: uia_reader.node_by_id(
+            nodes, uia_reader.login_ids()[name])
+
+    def focus_field(self, name):
+        """Click the sign-in field and confirm through UIA HasKeyboardFocus
         that it took focus; click again up to FOCUS_TRIES times, then fail."""
         self.verify_focus(f"{LOGIN_FIELD_NAMES[name]} field",
-                          lambda p: self.fields_a(p, names)[name],
-                          frame_name)
+                          self.login_node(name))
 
-    def verify_focus(self, label, locate, frame_name, tail="", focused=None):
-        """The one focus step of every input: locate(frame path) gives the
-        field box on a fresh frame, click its centre, confirm the focus colour
-        on another fresh frame; click again up to FOCUS_TRIES times, then fail
-        naming the field. Frames: <frame_name>-pre and <frame_name>-<n>."""
+    def verify_focus(self, label, locate, tail=""):
+        """The one focus step of every input: locate(nodes) -> (node, why)
+        gives the field of a fresh UIA read, click its centre, then confirm on
+        another fresh read that the node HasKeyboardFocus; click again up to
+        FOCUS_TRIES times, then fail naming the field."""
+        import uia_reader
         for attempt in range(FOCUS_TRIES):
-            box = locate(self.frame_a(f"{frame_name}-pre"))
-            self.click(field_centre(box))
+            node = self.uia_pick(label, locate)
+            self.click(uia_reader.centre(node["box"]))
             time.sleep(FIELD_FOCUS_SETTLE)
-            shot = self.frame_a(f"{frame_name}-{attempt + 1}")
-            if (focused or field_focused)(shot, locate(shot)):
+            if self.uia_pick(label, locate)["focus"]:
                 return
         raise StepFail(f"{label} did not take focus after {FOCUS_TRIES} "
                        f"clicks{tail}")
 
-    def type_and_verify(self, label, locate, text, frame_name, typed_frame,
-                        mismatch, tail="", secret=False, tries=TYPE_TRIES,
-                        click=True, expect=None, focused=None):
+    def type_and_verify(self, label, locate, text, mismatch, tail="",
+                        tries=TYPE_TRIES, click=True, expect=None):
         """The one typing step of an input: focus the field (verify_focus),
-        type, read the field back on a fresh frame and compare it with text.
-        A mismatch selects all and types again, up to `tries` times, then
-        StepFail with `mismatch`. A secret is judged only by dots being in the
-        field (field_has_secret): it is never read by OCR nor put in a message.
-        Nothing is typed unless the focus is confirmed. click=False keeps the
-        focus the caller has (an edit box opened by a key): no click, and the
-        text read back is `expect` (the whole field after the typing), which
-        is also what a retry types after Ctrl+A. `focused` replaces the
-        focus-colour test for a field that has none."""
+        type, read the field's ValuePattern value back through UIA and compare
+        it with text. A mismatch selects all and types again, up to `tries`
+        times, then StepFail with `mismatch`. A field with no readable value
+        fails as `no UIA contract`. Nothing is typed unless the focus is
+        confirmed. click=False keeps the focus the caller has (an edit box
+        opened by a key): no click, and the text read back is `expect` (the
+        whole field after the typing), which is also what a retry types after
+        Ctrl+A."""
         for attempt in range(tries):
             if click:
-                self.verify_focus(label, locate, frame_name, tail, focused)
+                self.verify_focus(label, locate, tail)
             if attempt:
                 self.gi("key", "Ctrl+A")   # replace what the lost typing left
             self.type_a(expect if attempt and expect is not None else text)
             time.sleep(FIELD_FOCUS_SETTLE)
-            shot = self.frame_a(typed_frame)
-            box = locate(shot)
-            if (field_has_secret(shot, box) if secret else
-                    field_has_text(shot, box, text if expect is None
-                                   else expect)):
+            node = self.uia_pick(label, locate)
+            if node["value"] is None:
+                raise StepFail(f"{label}: UIA missed: no UIA contract: the "
+                               "field has no readable value")
+            want = text if expect is None else expect
+            if node["value"].strip() == want.strip():
                 return
         raise StepFail(mismatch)
 
+    def composer_node(self):
+        """locate(nodes) -> (node, why) of the message composer by
+        AutomationId (chat.chat-composer-field, chat_input.dart:936)."""
+        import uia_reader
+        return lambda nodes: uia_reader.node_by_id(nodes,
+                                                   uia_reader.composer_id())
+
     def type_composer(self, text, click=True, expect=None):
-        """Type into the message composer and prove it before Enter: the box
-        is found on a fresh frame (composer_box; StepFail if it is not on the
-        frame, nothing is typed blind), the text is read back, and a mismatch
-        is retyped. The composer has no focus colour, so the read-back is the
-        proof that the typing landed."""
+        """Type into the message composer and prove it before Enter: its
+        focus and the typed text come from UIA (HasKeyboardFocus, the
+        ValuePattern value), a mismatch is retyped."""
         self.type_and_verify(
-            "composer", composer_box, text, "composer-focus", "composer-typed",
+            "composer", self.composer_node(), text,
             "the typed text is not in the message composer; nothing was sent",
-            click=click, expect=expect, focused=lambda p, b: True)
+            click=click, expect=expect)
 
     def login(self):
         self.start_app()
-        shot = self.frame_a("01-start")
-        body = self.body_a(shot)
-        if not login_form_visible(body):   # an old session: sign out like a user
-            self.click(BACK)   # a left-over run may sit inside a room
-            time.sleep(2)
+        self.frame_a("01-start")   # evidence only
+        if self.a_start_state(B_START_WAIT) != "form":
+            # an old session: sign out like a user
+            self.click_back("back before logout", must=False)   # a left-over
+            time.sleep(2)                    # run may sit inside a room
             self.click_menu_item(MENU_LOGOUT_LABEL)
             time.sleep(1.5)
-            self.click(LOGOUT_CONFIRM)
+            import uia_reader
+            self.click_uia("logout confirm", uia_reader.confirm_button)
             time.sleep(5)
-            shot = self.frame_a("01b-out")
-            if not login_form_visible(self.body_a(shot)):
+            self.frame_a("01b-out")
+            if self.a_start_state(STEP_WAIT) != "form":
                 raise StepFail("could not reach the sign-in form")
-        fields = self.fields_a(shot, ("server",))
-        self.click(field_centre(fields["server"]))
+        self.focus_field("server")
         time.sleep(FIELD_FOCUS_SETTLE)   # keys sent at once are lost
         self.gi("key", "Ctrl+A")
         self.type_a(self.cfg["STAND_HOMESERVER"].rstrip("/"))
@@ -2207,65 +1388,78 @@ class Scenario:
         # a tooltip of the server field stays while the pointer is over it
         self.click(PARK_POINT)
         time.sleep(FIELD_FOCUS_SETTLE)
-        # the plain-HTTP warning line appears now and moves the form: look again
-        self.fields_a(self.frame_a("01a-server-typed"), ("server", "user"))
-        self.focus_field("user", ("server", "user"), "01b-user-focus")
+        # the plain-HTTP warning line appears now and moves the form: the
+        # fields are looked up again by their ids below
+        self.frame_a("01a-server-typed")   # evidence only
+        self.focus_field("user")
         self.type_a(self.user(self.ua))
         time.sleep(1)
-        # the username field on its own: whole-window OCR missed a login in a
-        # focused field (frame of a real run), a crop of it reads it
-        shot = self.frame_a("01c-user-typed")
-        fields = self.fields_a(shot)
-        server_box = field_crop("server", fields["server"])
-        user_box = field_crop("user", fields["user"])
-        pass_box = field_crop("password", fields["password"])
-        server = ocr(shot, server_box, 2, lang="rus+eng")
+        # what the fields hold is asked from the app: the ValuePattern value
+        # of each Edit node (the password's text is never read)
+        import uia_reader
+        ids = uia_reader.login_ids()
+        nodes = self.uia_nodes("login form")
+        server, why = uia_reader.value_of(nodes, ids["server"])
+        if why is not None:
+            raise StepFail(f"homeserver field: UIA missed: {why} "
+                           f"[{uia_reader.LAST_STATS}]")
         if not host_in_text(homeserver_host(self.cfg["STAND_HOMESERVER"]),
                             server):
             raise StepFail("homeserver not in field")
-        typed = ocr(shot, user_box, 2, lang="rus+eng")
-        if not login_in_text(self.user(self.ua), typed):
+        typed, why = uia_reader.value_of(nodes, ids["user"])
+        if why is not None:
+            raise StepFail(f"username field: UIA missed: {why} "
+                           f"[{uia_reader.LAST_STATS}]")
+        if self.user(self.ua) not in typed:
             raise StepFail("username not in field")
-        form = ocr(shot, (0, 40, 1280, 665), lang="rus+eng")
-        if not form_ready_for_secret(self.user(self.ua), form + " " + typed):
-            raise StepFail(SECRET_REFUSED)
-        self.focus_field("password", ("server", "user", "password"),
-                         "01c2-pass-focus")
-        self.type_a(PROBE)
-        time.sleep(1)
-        shot = self.frame_a("01d-probe")
-        if not probe_landed_in_password_crop(
-                self.user(self.ua),
-                ocr(shot, user_box, 2, lang="rus+eng"),
-                ocr(shot, pass_box, 2, lang="rus+eng")):
-            raise StepFail(PROBE_REFUSED)
-        self.gi("key", "BackSpace")
+        self.focus_field("password")
         secret = self.secret(self.ua)
         self.gi("type", "--stdin", stdin=secret)
         time.sleep(1)
-        typed_frame = self.frame_a("01e-pass-typed")
-        count = count_masks(typed_frame, pass_box)
-        shown = "unknown" if count is None else count
-        self.say(f"password masks in field: {shown}, expected {len(secret)}")
-        if mask_verdict(count, len(secret)) == "empty":
-            raise StepFail(f"password not in field: {count} masks, "
+        # the app hides the password value from semantics (utils.dart
+        # hideValueFromSemantics, login.dart): its length is logged when UIA
+        # gives one, and the sign-in result below is the verdict
+        count = self.password_length_or_none()
+        self.say(f"password length in field: "
+                 f"{'unknown' if count is None else count}, "
+                 f"expected {len(secret)}")
+        if count is not None and count != len(secret):
+            raise StepFail(f"password not in field: {count} characters, "
                            f"expected {len(secret)}")
         self.warm_up_path()
         self.gi("key", "Enter")
-        self.await_signin(
-            self.user(self.ua),
-            lambda: self.body_a(self.frame_a("02-after-login")),
-            masks=lambda: count_masks(self.last_frame, pass_box))
+        self.await_signin(self.a_signin_view,
+                          masks=self.password_length_or_none)
 
-    def await_signin(self, user, grab, masks=None):
-        """Poll frames until the sign-in form is gone, an error shows under
-        it, or LOGIN_WAIT runs out. The elapsed time is counted from the
-        waits, so a slow OCR only makes the real wait longer."""
+    def password_length_or_none(self):
+        """Characters in A's password field by UIA, None when it cannot be
+        read (reported as unknown, never guessed)."""
+        import uia_reader
+        try:
+            return uia_reader.password_length(
+                uia_reader.read_tree(self.ps1, self.say))[0]
+        except Exception:  # noqa: BLE001
+            return None
+
+    def a_signin_view(self):
+        """(form is open, tree text) of A after the password was sent. An
+        empty tree reads as "form still open": nothing proves it gone."""
+        import uia_reader
+        self.frame_a("02-after-login")   # evidence only
+        nodes = self.uia_nodes("sign-in result")
+        if not nodes:
+            return True, ""
+        return uia_reader.login_form_open(nodes), uia_reader.text_of(nodes)
+
+    def await_signin(self, grab, masks=None):
+        """Poll until the sign-in form is gone, an error shows under it, or
+        LOGIN_WAIT runs out. grab() -> (form open, tree text). The elapsed
+        time is counted from the waits."""
         waited = 0
         while True:
             time.sleep(LOGIN_POLL)
             waited += LOGIN_POLL
-            state, detail = signin_state(user, grab())
+            state, detail = signin_state(*grab())
             if state == "gone":
                 self.say(f"sign-in took about {waited}s")
                 return
@@ -2277,10 +1471,10 @@ class Scenario:
                 extra = ""
                 if masks is not None and state != "progress":
                     n = masks()
-                    extra = (", password mask count unknown" if n is None
+                    extra = (", password length unknown" if n is None
                              else ", password field emptied after Enter"
                              if n == 0 else
-                             f", password still filled ({n} masks)")
+                             f", password still filled ({n} characters)")
                 raise StepFail(f"{what} after {waited}s{extra}")
 
     def await_frame(self, shoot, ok, fail, noun, timeout=None,
@@ -2289,7 +1483,7 @@ class Scenario:
         a frame every STEP_POLL seconds until ok(frame path) is true, for up
         to timeout seconds (STEP_WAIT when not given). ok may raise StepFail
         itself to fail at once. The elapsed time is the sum of the waits
-        (slow OCR only lengthens it). poll is the wait between frames."""
+        (a slow tree read only lengthens it). poll is the wait between frames."""
         limit = STEP_WAIT if timeout is None else timeout
         waited = 0
         while True:
@@ -2302,45 +1496,42 @@ class Scenario:
             waited += poll
 
     def await_text_a(self, name, needle, fail, noun=None):
-        """await_frame on side A's frame: its OCR holds needle."""
+        """await_frame on side A: its UIA text holds needle (the frame is
+        evidence only)."""
         self.await_frame(lambda: self.frame_a(name),
-                         lambda path: contains(ocr(path), needle),
+                         lambda path: contains(self.a_text(name), needle),
                          fail, noun or needle)
 
-    def focus_group_field(self, name, frame_name):
-        """Click a field of the New Group dialog found on a fresh frame and
-        confirm on another fresh frame that it took focus; click again up to
-        FOCUS_TRIES times, then fail. Real run 20261123T004406Z: the click and
-        the typing of the room name were lost, the field stayed empty."""
-        self.verify_focus(f"{GROUP_FIELD_LABELS[name]} field of the New Group "
-                          "dialog",
-                          lambda p: find_group_fields(p)[name], frame_name,
-                          GROUP_NOT_CREATED)
+    def group_field_node(self, which):
+        """locate(nodes) -> (node, why) of a New Group dialog field by the
+        label the app builds (dialogs.dart:208 / :218, en and ru)."""
+        import uia_reader
+        return lambda nodes: uia_reader.group_field(nodes, which)
 
     def fill_group_dialog(self):
         """Fill room name and invite with type_and_verify: each is read back
-        from its field before Create is pressed."""
+        from its field's UIA value before Create is pressed."""
         self.type_and_verify(
             f"{GROUP_FIELD_LABELS['name']} field of the New Group dialog",
-            lambda p: find_group_fields(p)["name"], self.room,
-            "03a-name-focus", "03a-name-typed",
+            self.group_field_node("name"), self.room,
             "the room name is not in the Room name field after typing"
             + GROUP_NOT_CREATED, GROUP_NOT_CREATED)
         self.type_and_verify(
             f"{GROUP_FIELD_LABELS['invite']} field of the New Group dialog",
-            lambda p: find_group_fields(p)["invite"],
+            self.group_field_node("invite"),
             f"@{self.user(self.ub)}:{self.server_domain()}",
-            "03a-invite-focus", "03a-invite-typed",
             "the invitee is not in the Invite users field after typing"
             + GROUP_NOT_CREATED, GROUP_NOT_CREATED)
 
-    def group_dialog_open(self, path):
-        """Is the New Group dialog (its field stack) still on the frame."""
-        try:
-            find_group_fields(path)
-        except StepFail:
-            return False
-        return True
+    def group_dialog_open(self):
+        """Is the New Group dialog (its name field) in A's UIA tree. An empty
+        tree proves nothing and fails instead of reading as "closed"."""
+        import uia_reader
+        nodes = self.uia_nodes("New Group dialog")
+        if not nodes:
+            raise StepFail("New Group dialog: UIA missed: the tree is empty, "
+                           f"open or closed cannot be told [{uia_reader.LAST_STATS}]")
+        return uia_reader.group_dialog_open(nodes)
 
     def chat_list(self):
         self.click_menu_item(MENU_NEW_GROUP_LABEL)
@@ -2352,23 +1543,21 @@ class Scenario:
             if note:
                 raise StepFail(f"{exc} ({note})") from exc
             raise
-        dialog = self.frame_a("03a-group-dialog")
+        self.frame_a("03a-group-dialog")
         self.room_attempted = True
-        try:
-            create = find_group_create(dialog)
-        except StepFail:   # the narrow dialog's button, where it was proven
-            create = GROUP_CREATE
-            self.say("Create button not found on the frame; clicking the "
-                     "fixed point")
+        import uia_reader
+        create = uia_reader.centre(self.uia_locate(
+            "group create", uia_reader.group_create))
         self.click(create)
         time.sleep(2)
-        shot = self.frame_a("03b-after-create")
-        if self.group_dialog_open(shot):   # no retry: it would hide the defect
+        self.frame_a("03b-after-create")
+        if self.group_dialog_open():   # no retry: it would hide the defect
             raise StepFail("Create press not registered: New Group dialog "
                            "still open after click" + GROUP_NOT_CREATED)
         try:
-            self.await_text_a("03-chat-list", self.room,
-                              "the new room is not in the chat list", "room")
+            self.await_frame(lambda: self.frame_a("03-chat-list"),
+                             lambda path: self.room_listed(),
+                             "the new room is not in the chat list", "room")
         except StepFail as exc:
             try:
                 found = self.a_has_room()
@@ -2484,101 +1673,70 @@ class Scenario:
             self.domain = uid.split(":", 1)[1]
         return self.domain
 
-    def tsv_a(self, path):
-        """Tesseract TSV of a frame of side A, scale 2, Russian and English."""
-        return tsv_of(path)
+    def menu_item_box(self, kind):
+        """Box of an overflow-menu item from a fresh UIA read (ids
+        chatlist.menu-new-group / menu-logout, chat_list.dart:2652 / :2725;
+        Settings by its l10n name, :2709, en and ru)."""
+        import uia_reader
+        return self.uia_locate(f"menu item {kind}",
+                               lambda nodes: uia_reader.menu_item(nodes, kind))
 
-    def menu_label_stable(self, label):
-        """Frames of the open menu until two reads put the label at the same
-        spot (an animating menu or a lagging frame moves it). Returns the
-        stable centre and a note of every frame read."""
-        reads, prev_bytes, prev = [], None, None
-        for i in range(MENU_STABLE_FRAMES):
-            shot = self.frame_a("11a-menu" if i == 0 else f"11a{i + 1}-menu")
-            with open(shot, "rb") as fh:
-                data = fh.read()
-            if prev_bytes is not None and data == prev_bytes:
-                centre = prev   # the same frame reads the same
-            else:
-                centre = label_centre_from_tsv(self.tsv_a(shot), label,
-                                               MENU_MIN_X)
-            name = os.path.basename(shot)
-            self.say(f"menu item {label}: label centre {centre} in {name}")
-            reads.append(f"{centre} in {name}")
-            if centre is None:
-                raise StepFail(f"menu item {label} not found")
-            if prev is not None and max(abs(centre[0] - prev[0]),
-                                        abs(centre[1] - prev[1])
-                                        ) <= MENU_SAME_SPOT:
-                return centre, "; ".join(reads)
-            prev_bytes, prev = data, centre
-        raise StepFail(f"menu item {label}: label position never settled "
-                       f"over {MENU_STABLE_FRAMES} frames ({'; '.join(reads)})")
+    def menu_item_near(self, kind, centre):
+        """Is the menu item still where it was clicked (its box centre within
+        MENU_SAME_SPOT of centre). The same word elsewhere (a page title) is
+        not the menu still open."""
+        import uia_reader
+        nodes = self.uia_nodes(f"menu item {kind}")
+        if not nodes:
+            raise StepFail(f"menu item {kind}: UIA missed: the tree is empty "
+                           f"[{uia_reader.LAST_STATS}]")
+        box = uia_reader.menu_item(nodes, kind)[0]
+        if box is None:
+            return False
+        now = uia_reader.centre(box)
+        return max(abs(now[0] - centre[0]),
+                   abs(now[1] - centre[1])) <= MENU_SAME_SPOT
 
-    def click_menu_item(self, label):
-        """Open the overflow menu, find the item on a frame by its label."""
-        self.click(MENU)
+    def click_menu_item(self, kind):
+        """Open the overflow menu, find the item through UIA (by id or its
+        accessible name), click its centre and wait for the item to be gone
+        from where it was."""
+        import uia_reader
+        self.click_uia(
+            "menu button", lambda nodes: uia_reader.menu_button(
+                nodes, "room" if kind == "room_settings" else "list"))
         time.sleep(1)
-        centre, note = self.menu_label_stable(label)
+        centre = uia_reader.centre(self.menu_item_box(kind))
         self.menu_click_note = ""
-        self.say(f"menu item {label}: click at {centre}, label centre {note}")
+        self.say(f"menu item {kind}: click at {centre} (UIA)")
         self.click(centre)
-        # The click is only delivered once the menu closed: the item's label
-        # gone from where the menu had it. The same word elsewhere (a page
-        # title, a dialog button) is not the menu still open. One bounded
-        # retry, then the step fails under its own cause.
         for attempt in range(2):
             time.sleep(MENU_CLOSE_WAIT)
-            shot = self.frame_a("11b-menu" if attempt == 0 else "11c-menu")
-            post = label_centre_from_tsv(self.tsv_a(shot), label, MENU_MIN_X)
-            if post is None or max(abs(post[0] - centre[0]),
-                                   abs(post[1] - centre[1])) > MENU_SAME_SPOT:
+            if not self.menu_item_near(kind, centre):
                 return
-            self.say(f"menu item {label}: click {attempt + 1} left the menu open")
+            self.say(f"menu item {kind}: click {attempt + 1} left the menu "
+                     "open")
             if attempt == 0:
-                # A click the app handles late closes the menu and opens the
-                # dialog after this frame; a blind second click would then
-                # land on the dialog's barrier and dismiss it. Wait once more
-                # and click again only if the screen has not moved since.
-                with open(shot, "rb") as fh:
-                    before = fh.read()
-                time.sleep(MENU_CLOSE_WAIT)
-                with open(self.frame_a("11b2-menu"), "rb") as fh:
-                    moved = fh.read() != before
-                if moved:
-                    self.menu_click_note = (
-                        f"menu closed without dialog? click at {centre}, "
-                        f"label centre was {note}; the click tool delivered "
-                        f"it where the label was, so the app is the layer "
-                        f"to look at if no dialog followed")
-                    self.say(f"menu item {label}: screen moved, no second "
-                             f"click; {self.menu_click_note}")
-                    return
-                centre = post
-                self.say(f"menu item {label}: second click at {centre}, "
-                         f"label centre {post} in {os.path.basename(shot)}")
                 self.click(centre)
-        raise StepFail(f"menu item click not delivered: click at {centre}, "
-                       f"label centre was {note}; the menu stayed open, so "
-                       f"the click did not reach the item (click tool or "
-                       f"position layer)")
+        raise StepFail(f"menu item click not delivered: click at {centre}; "
+                       "the menu stayed open, so the click did not reach the "
+                       "item (click tool or position layer)")
 
     def open_room(self):
-        """Click the row of the scenario room, found in the frame by its name."""
-        path = self.frame_a("04a-list")
-        from PIL import Image
-        img = Image.open(path).convert("L")
-        big = path + ".tsv.png"
-        try:
-            img.resize((img.width * 2, img.height * 2)).save(big)
-            res = tesseract_run([big, "-", "--psm", "11", "tsv"], 120)
-        finally:
-            if os.path.exists(big):
-                os.unlink(big)
-        y = row_y_from_tsv(res.stdout, self.room)
-        if y is None:
-            raise StepFail("the room is not in the list on screen")
-        self.click((FIRST_ROOM[0], y))
+        """Click the row of the scenario room: the chat-list row node
+        (chatlist.room-row, named like the room) from a fresh UIA read, at the
+        centre of its rectangle; a row that is not in the tree fails the step."""
+        import uia_reader
+        self.frame_a("04a-list")
+        row = self.uia_pick("room row", lambda nodes: uia_reader.room_row(
+            nodes, self.room))
+        self.click(uia_reader.centre(row["box"]))
+
+    def room_listed(self):
+        """Is the scenario room's row in A's chat list (UIA)."""
+        import uia_reader
+        return uia_reader.room_row(self.uia_nodes("room row"),
+                                   self.room)[0] is not None
 
     def chat_open(self):
         self.open_room()
@@ -2595,82 +1753,87 @@ class Scenario:
             return ""
 
     def encrypt_settle(self):
-        """After the confirm click: read the frame until it proves ON or the
-        dialog is gone (the app answered), at most ENCRYPT_SETTLE_CAP s. The
-        enable request is a blocking call that freezes the UI while a slow
-        server holds it, so a dialog on the frame means "in flight", and no
-        press may be repeated meanwhile."""
+        """After the confirm click: read A's tree until it proves ON or the
+        confirm dialog is gone (the app answered), at most ENCRYPT_SETTLE_CAP
+        s -> (uia_reader.encryption_state, tree text). The enable request is
+        a blocking call that freezes the UI while a slow server holds it, so
+        a dialog in the tree means "in flight", and no press may be repeated
+        meanwhile."""
+        import uia_reader
         waited = 0
         while True:
             time.sleep(ENCRYPT_SETTLE_POLL)
             waited += ENCRYPT_SETTLE_POLL
-            seen = self.body_a(self.frame_a("05-encrypted"))
-            if encryption_on(seen) or not contains(seen, ENCRYPT_DIALOG_TEXT):
-                return seen
-            if waited >= ENCRYPT_SETTLE_CAP:
-                return seen
+            self.frame_a("05-encrypted")   # evidence only
+            nodes = self.uia_nodes("encryption state")
+            st = uia_reader.encryption_state(nodes)
+            if st["on"] or not st["dialog"] or waited >= ENCRYPT_SETTLE_CAP:
+                return st, uia_reader.text_of(nodes)
 
     def encrypt(self):
-        """Enable the room's end-to-end encryption, proven on the frame.
+        """Enable the room's end-to-end encryption, proven by UIA.
 
         The clicks are not proof: run 20261202T021748Z judged this step OK
-        on frame 05-encrypted that still read «Эта комната не зашифрована»
-        with the enable button untouched — the app stayed in the room
-        settings and recv_ba failed on it as a consequence. So the settings
-        frame is read back (rus+eng, the body): the step passes only when
-        the frame proves the ON state — the enabled line, and neither the
-        disabled line nor the button. When the frame provably still shows
-        the OFF state, the enable button is pressed again (bounded, every
-        attempt in the log); the button's coordinates hold, because the
-        same settings screen is still under them. A frame that shows
-        neither state fails at once: a re-click there could hit an unknown
-        screen."""
-        self.click(MENU)
-        time.sleep(1)
-        self.click(ROOM_MENU_SETTINGS)
+        on a frame that still read «Эта комната не зашифрована» with the
+        enable button untouched. So the room settings are read back from
+        A's tree (uia_reader.encryption_state): the step passes only when
+        it proves the ON state (the enabled line, neither the disabled line
+        nor the Enable button). When it provably still shows the OFF state,
+        the Enable button is pressed again (bounded, every attempt in the
+        log). A tree that shows neither state fails at once: a re-click
+        there could hit an unknown screen."""
+        import uia_reader
+        # The chat header opens the room settings (as on Android); the popup
+        # menu item has no name under MSAA.
+        self.click_uia("room settings header",
+                       uia_reader.room_settings_header)
         time.sleep(2.5)
         self.gi("scroll", 640, 400, 25)
         time.sleep(1)
         seen = ""
         for attempt in range(1, ENCRYPT_ENABLE_TRIES + 1):
-            self.click(ENABLE_ENCRYPTION)
+            self.click_uia("enable encryption button",
+                           uia_reader.enable_encryption_button)
             time.sleep(1.5)
-            self.click(ENABLE_CONFIRM)
-            seen = self.encrypt_settle()
-            if encryption_on(seen):
+            self.click_uia("enable confirm button", uia_reader.confirm_button)
+            st, seen = self.encrypt_settle()
+            if st["on"]:
                 break
             log = self.encrypt_app_log()
             if "enable_encryption" in log and "TimedOut" in log:
                 raise StepFail("env: stand did not answer PUT "
                                "m.room.encryption (app.log: enable_encryption "
                                "TimedOut)")
-            if contains(seen, ENCRYPT_DIALOG_TEXT):
+            if st["dialog"]:
                 raise StepFail(f"the enable request did not finish in "
                                f"{ENCRYPT_SETTLE_CAP} s: the dialog is still "
-                               f"on the frame {seen.strip()[:160]!r}")
-            if not encryption_off_button(seen):
-                raise StepFail(f"the frame after enabling reads "
+                               f"in the tree {seen.strip()[:160]!r}")
+            if not st["off_button"]:
+                raise StepFail(f"the tree after enabling reads "
                                f"{seen.strip()[:160]!r}: neither the enabled "
                                "line nor the «Включить шифрование» button is "
-                               "on it")
+                               "in it")
             if attempt < ENCRYPT_ENABLE_TRIES:
                 self.say(f"encryption not enabled after attempt {attempt}: "
-                         f"the frame still reads {seen.strip()[:160]!r}; "
+                         f"the tree still reads {seen.strip()[:160]!r}; "
                          "pressing «Включить шифрование» again")
         else:
             raise StepFail(f"encryption still not enabled after "
-                           f"{ENCRYPT_ENABLE_TRIES} attempts: the frame "
+                           f"{ENCRYPT_ENABLE_TRIES} attempts: the tree "
                            f"reads {seen.strip()[:160]!r}")
-        self.click(BACK)
+        self.click_back("back from room settings")
         time.sleep(2)
 
     def b_join(self):
         self.disp = free_display(os.path.exists)
         script = os.path.join(REPO, "tool", "linux", "stand_session.sh")
         home = os.path.join(self.out, f"homeB-{self.run}")
+        # B starts under stand_session.sh's dbus-run-session with the AT-SPI
+        # bridge on; its tree is read with wl_semantics.py --pid <app pid>
+        # (that bus) and DISPLAY (b_sem)
         res = subprocess.run([script, self.cfg["STAND_LINUX_BUNDLE"], home,
                               self.disp], capture_output=True, text=True,
-                             env=self.env, timeout=120)
+                             env=b_start_env(self.env), timeout=120)
         m = re.search(r"pid=(\d+)", res.stdout)
         if res.returncode != 0 or not m:
             raise StepFail("side B did not start: " + res.stderr.strip()[-100:])
@@ -2679,96 +1842,58 @@ class Scenario:
         self.find_xvfb()
         self.b_sign_in()
         # The first sync of side B's list is not instant (run 20261128T153525Z:
-        # ~60 s at 60 rooms / 17 invites; the fixed sleep(15) then sent the
-        # search into «Чаты (0)» + spinner): wait until the header is there
-        # and a row sits below it, bounded, before searching for the room.
-        self.await_frame(lambda: self.frame_b("06-b-sync"),
-                         lambda path: list_ready(self.tsv_b(path)),
-                         "side B list did not finish its first sync",
-                         "B list synced", timeout=B_SYNC_WAIT)
-        self.click_b(B_SEARCH)
+        # ~60 s at 60 rooms / 17 invites): wait until the list's search field
+        # is in B's tree, bounded, before searching for the room.
+        self.await_b("06-b-sync", lambda: self.b_has(
+            "B chat list", B_SEARCH_NEEDLE),
+            "side B list did not finish its first sync", "B list synced",
+            timeout=B_SYNC_WAIT)
+        self.b_act("B room search", B_SEARCH_NEEDLE, role="text")
+        time.sleep(FIELD_FOCUS_SETTLE)
         self.type_b(self.room)
         time.sleep(2.5)
         self.b_accept_and_open()
 
-    def b_accept_and_open(self):
-        """Accept the invite, wait until it is gone, open the room: the chat
-        view shows the composer hint and no invite button."""
-        # The invite must be SEEN before the accept click counts: while the
-        # list is still first-syncing the screen holds no «Принять», and the
-        # gone check below would pass vacuously — an empty screen is not an
-        # accepted invite (run 20261128T153525Z: clicks into «Чаты (0)»,
-        # b_room_centre then failed "no row").
-        seen = []
-
-        def invite_shown(path):
-            seen.append(path)
-            return contains(ocr(path, lang="rus+eng"), "принять")
-        self.await_frame(lambda: self.frame_b("06-b-invite"), invite_shown,
-                         "side B invite button never showed",
-                         "invite button")
-        # The button is found by its label on that very frame: a fixed point
-        # hit the «ИИ-агент» row that search put above the room row.
-        accept = label_centre_from_tsv(self.tsv_b(seen[-1]), "Принять")
-        if accept is None:
-            raise StepFail(
-                "side B invite: «Принять» not found on the frame")
-        self.click_b(accept)
-
-        def accepted(path):
-            # gone AND still the chat list: another page (the agent key page)
-            # has no «принять» either, which proves nothing
-            text = ocr(path, lang="rus+eng")
-            return not contains(text, "принять") and \
-                contains(text, self.room)
-        self.await_frame(lambda: self.frame_b("06a-b-accepted"), accepted,
-                         "side B invite was not accepted", "invite gone")
-        self.b_clear_filter()
-        self.click_b(self.b_room_centre())
-
-        def in_chat(path):
-            text = ocr(path, lang="rus+eng")
-            return contains(text, "сообщение") and \
-                not contains(text, "принять")
-        self.await_frame(lambda: self.frame_b("06b-b-chat"), in_chat,
-                         "side B did not open the room", "B chat")
-
-    def tsv_b(self, path):
-        """Tesseract TSV of a frame of side B (same recipe as side A's)."""
-        return self.tsv_a(path)
-
-    def b_clear_filter(self):
-        """A filter chip left on (the click after the accept can hit one) hides
-        the room: clear it, then check on a fresh frame that it is gone."""
-        path = self.frame_b("06c-b-list")
-        if not b_filter_active(ocr(path, lang="rus+eng")):
-            return
-        centre = label_centre_from_tsv(self.tsv_b(path), "Очистить")
-        if centre is None:
-            raise StepFail("side B list is filtered, no clear link found")
-        self.click_b(centre)
-        self.await_frame(lambda: self.frame_b("06d-b-unfiltered"),
-                         lambda p: not b_filter_active(
-                             ocr(p, lang="rus+eng")),
-                         "side B list filter was not cleared", "no filter")
-
-    def b_room_centre(self):
-        """Centre of the scenario room's row on a fresh frame of side B, found
-        by its name; a fixed point once hit a filter chip instead."""
+    def await_b(self, name, check, fail, noun, timeout=None):
+        """Bounded poll of B's tree: check() every STEP_POLL seconds for up to
+        timeout (STEP_WAIT when not given). A frame is taken per poll as
+        evidence only. check may raise StepFail (an unreadable tree) at once."""
+        limit = STEP_WAIT if timeout is None else timeout
         waited = 0
         while True:
-            path = self.frame_b("06e-b-rows")
-            tsv = self.tsv_b(path)
-            centre = room_title_centre(tsv, self.room)
-            if centre is not None:
-                return centre
-            if not list_syncing(tsv):
-                raise StepFail(f"side B list has no row for {self.room}")
-            if waited >= STEP_WAIT:
-                raise StepFail("side B list: still first-sync spinner "
-                               f"after {waited}s (header Chats (N), no rows)")
+            self.frame_b(name)   # evidence only
+            if check():
+                self.say(f"{noun} shown after {waited}s")
+                return
+            if waited >= limit:
+                raise StepFail(f"{fail} after {waited}s")
             time.sleep(STEP_POLL)
             waited += STEP_POLL
+
+    def b_accept_and_open(self):
+        """Accept the invite, wait until it is gone, open the room: the chat
+        view shows the composer and no invite button, all from B's tree."""
+        # The invite must be SEEN before the accept counts: while the list is
+        # still first-syncing the tree holds no «Принять», and the gone check
+        # below would pass vacuously (run 20261128T153525Z).
+        self.await_b("06-b-invite", lambda: self.b_has(
+            "B invite button", B_ACCEPT_NEEDLE),
+            "side B invite button never showed", "invite button")
+        self.b_act("B invite Accept", B_ACCEPT_NEEDLE)
+        room = b_room_needle(self.room)
+        # gone AND still the chat list with the room in it: another page has
+        # no «Принять» either, which proves nothing
+        self.await_b("06a-b-accepted", lambda: (
+            not self.b_has("B invite button", B_ACCEPT_NEEDLE)
+            and self.b_has("B room row", room)),
+            "side B invite was not accepted", "invite gone")
+        self.b_act("B room row", room)
+
+        def in_chat():
+            return (self.b_has("B composer", B_COMPOSER_NEEDLE)
+                    and not self.b_has("B invite button", B_ACCEPT_NEEDLE))
+        self.await_b("06b-b-chat", in_chat, "side B did not open the room",
+                     "B chat")
 
     def b_window(self):
         """Id of side B's window on its display, or None while there is none."""
@@ -2790,84 +1915,73 @@ class Scenario:
         self.xdo("windowfocus", "--sync", wid)
 
     def b_form(self):
-        """Wait for the sign-in form itself, not just a window, then focus it."""
+        """Wait for the sign-in form itself, not just a window: its homeserver
+        and username fields are in B's tree (l10n loginHomeserverFieldLabel,
+        loginUsernameFieldLabel; login.dart:1776 / :1893), then focus it."""
         end = time.time() + B_START_WAIT
         while True:
             self.b_focus()
-            if login_form_visible(ocr(self.frame_b("06a-b-login"))):
+            self.frame_b("06a-b-login")   # evidence only
+            if (self.b_has("B homeserver field", B_LOGIN_NEEDLES["server"])
+                    and self.b_has("B username field",
+                                   B_LOGIN_NEEDLES["user"])):
                 return
             if time.time() >= end:
                 raise StepFail("side B did not show its sign-in form")
             time.sleep(1)
 
     def b_type_user(self, user):
-        """Type the login into B's field; retype when it did not land."""
+        """Type the login into B's field; retype when it did not land. What
+        the field holds is read from its AT-SPI text."""
+        needle = B_LOGIN_NEEDLES["user"]
         for attempt in range(3):
             self.b_focus()
-            fields = find_login_fields(self.frame_b("06a-b-login"), ("user",))
-            self.click_b(field_centre(fields["user"]))
+            self.b_act("B username field", needle, role="text")
             time.sleep(FIELD_FOCUS_SETTLE)
             if attempt:
                 self.xdo("key", "ctrl+a")
             self.type_b(user)
             time.sleep(1)
-            text = ocr(self.frame_b("06a-b-login"))
-            if not login_form_visible(text):
-                raise StepFail("B's sign-in form not on screen")
-            if login_in_text(user, text):
+            if user in self.b_field("B username field", needle, role="text"):
                 return
         raise StepFail("the login is not in the field after 3 tries")
 
     def b_sign_in(self):
-        """Fill B's sign-in form; the form leaving the frame proves it landed."""
+        """Fill B's sign-in form; the form leaving B's tree proves it landed."""
         self.b_form()
+        self.b_act("B homeserver field", B_LOGIN_NEEDLES["server"], role="text")
+        time.sleep(FIELD_FOCUS_SETTLE)
         self.xdo("key", "ctrl+a")
         self.type_b(self.cfg["STAND_HOMESERVER"].rstrip("/"))
+        time.sleep(1)
+        host = homeserver_host(self.cfg["STAND_HOMESERVER"])
+        if not host_in_text(host, self.b_field(
+                "B homeserver field", B_LOGIN_NEEDLES["server"], role="text")):
+            raise StepFail("homeserver not in B's field")
         self.b_type_user(self.user(self.ub))
         self.b_focus()
-        filled = self.frame_b("06b-b-form-filled")
-        if not form_ready_for_secret(self.user(self.ub), ocr(
-                filled, lang="rus+eng")):
-            raise StepFail(SECRET_REFUSED)
-        # B's form is the same Flutter form in the same 1280x720 window, so
-        # LOGIN_FIELD_INSET holds for B. Measured on real side-B frames
-        # 06b-b-form-filled / 06c-b-probe (1280x800: window plus a black band):
-        # username crop about (421, 240, 857, 275), password crop about
-        # (422, 300, 806, 341); the tooltip lies below the password field.
-        fields = find_login_fields(filled, ("user", "password"))
-        user_box = field_crop("user", fields["user"])
-        pass_box = field_crop("password", fields["password"])
-        self.click_b(field_centre(fields["password"]))
+        # the password field takes the keyboard focus (AT-SPI state FOCUSED)
+        # before the secret is typed; its text is hidden and never read
+        pw = B_LOGIN_NEEDLES["password"]
+        self.b_act("B password field", pw)
         time.sleep(FIELD_FOCUS_SETTLE)
-        self.type_b(PROBE)
-        time.sleep(1)
-        shot = self.frame_b("06c-b-probe")
-        if not probe_landed_in_password_crop(
-                self.user(self.ub),
-                ocr(shot, user_box, 2, lang="rus+eng"),
-                ocr(shot, pass_box, 2, lang="rus+eng")):
+        rc, out, err = self.b_sem("focused", pw)
+        if rc == 1:
             raise StepFail(PROBE_REFUSED)
-        self.xdo("key", "BackSpace")
+        if rc != 0:
+            raise StepFail(self.b_miss("B password field focus", pw, rc, out,
+                                       err))
         secret = self.secret(self.ub)
         self.xdo("type", "--delay", "25", "--file", "-", stdin=secret)
-        # side A's gate: the keystrokes may be dispatched (xdotool rc 0) and
-        # still not delivered to the app yet; count the masks instead of
-        # waiting LOGIN_WAIT for a form that cannot leave
         time.sleep(1)
-        typed = self.frame_b("06d-b-pass-typed")
-        count = count_masks(typed, pass_box)
-        shown = "unknown" if count is None else count
-        self.say(f"password masks in field: {shown}, expected {len(secret)}")
-        if mask_verdict(count, len(secret)) == "empty":
-            raise StepFail(f"input_not_delivered: B password field holds "
-                           f"{shown} masks after typing, expected "
-                           f"{len(secret)}")
+        self.frame_b("06d-b-pass-typed")   # evidence only: no secret shown
         self.xdo("key", "Return")
-        self.await_signin(self.user(self.ub),
-                          lambda: ocr(self.frame_b("06-login-gone"),
-                                      lang="rus+eng"),
-                          masks=lambda: count_masks(self.last_frame,
-                                                    pass_box))
+
+        def view():
+            self.frame_b("06-login-gone")   # evidence only
+            return (self.b_has("B homeserver field",
+                               B_LOGIN_NEEDLES["server"]), self.b_text())
+        self.await_signin(view)
 
     def recv_ba(self):
         # A's client learns that B joined only from B's first message, so B
@@ -2878,8 +1992,7 @@ class Scenario:
         self.send_b("hello from B")
         self.frame_b("07-b-sent")
         self.await_b_event(before, "B's message")
-        if not self.wait_text(lambda n: self.frame_a(n), "07-a-received",
-                              "hello from b"):
+        if not self.wait_text("07-a-received", "hello from b"):
             self.require_room_a("07-a-room", when="recv_ba")
             raise StepFail("A did not show B's message; "
                            + self.recv_note())
@@ -2893,15 +2006,18 @@ class Scenario:
             eid = ev.get("event_id", "")
             ts = ev.get("origin_server_ts")
             since = ts / 1000.0 if isinstance(ts, (int, float)) else 0.0
-            import guest_agent
-            tmp = guest_agent.guest_tmp().rstrip("\\")
             text = ""
-            for name in app_log_files(self.run, self.launches):
-                try:
-                    text += self.read_guest(tmp + "\\" + name).decode(
-                        "utf-8-sig", "replace") + "\n"
-                except Exception:
-                    pass
+            unread = []
+            for name, path, raw, err in self.read_app_files():
+                if raw is None:
+                    # the shared-copy error is the informative one
+                    why = " ".join(err.split()).split("shared copy: ")[-1]
+                    unread.append(f"{name}: " + mask_app_log(why)[:80])
+                else:
+                    text += raw.decode("utf-8-sig", "replace") + "\n"
+            if not text.strip():
+                why = "; ".join(unread) or "no app launch in this cycle"
+                return (f"b_event={eid or 'unknown'} a_log=unread ({why})")
             sender = f"@{self.user(self.ub)}:{self.server_domain()}"
             return (f"b_event={eid or 'unknown'} "
                     + recv_diagnosis(text, since, eid, sender)
@@ -2915,7 +2031,7 @@ class Scenario:
         self.type_composer("hello from A")
         self.gi("key", "Enter")
         self.await_new_a_event(before, "A's message")
-        self.frame_b("08-b-received")   # for the record, OCR does not decide
+        self.frame_b("08-b-received")   # evidence only
 
     def edit(self):
         before = self.room_event_ids()
@@ -2930,24 +2046,29 @@ class Scenario:
         self.await_text_a("09-edit-a", "to edit v1",
                           "the edited text is not shown", "edit")
         self.await_new_a_event(before, "A's edit")
-        self.frame_b("09b-edit-b")   # for the record, OCR does not decide
+        self.frame_b("09b-edit-b")   # evidence only
 
     def require_room_a(self, frame, when="reply"):
         """StepFail unless A's header still shows the scenario room."""
-        text = ocr(self.frame_a(frame), HEADER_BOX, lang="rus+eng")
-        if not contains(text, self.room):
+        import uia_reader
+        self.frame_a(frame)
+        names, hit = uia_reader.room_header(self.uia_nodes("room header"),
+                                            self.room, HEADER_BOX)
+        if not hit:
             raise StepFail(f"A left the scenario room during {when}: "
-                           f"header shows {text.strip()[:80]}")
+                           f"header shows {' | '.join(names)[:80]!r}")
 
-    # CONTRACT: frame name, finder(png path) -> the finder's (x, y) on the hover
-    # bar after a right click, else None; when the finder fails and the full
-    # message menu is open (the click beat the hover bar) press Escape once and
-    # look again in frame name + "2"; self.hover_menu_seen tells if the menu was seen
-    def hover_toolbar_item(self, frame, finder):
-        path = self.frame_a(frame)
-        found = finder(path)
+    # CONTRACT: finder(nodes) -> (box, why) over a fresh UIA read after a right
+    # click; returns the box centre. A miss when the full message menu is open
+    # (the click beat the hover bar: its Permalink item is in the tree) presses
+    # Escape once and reads again; self.hover_menu_seen tells if the menu was
+    # seen. A second miss fails with `fail` + the UIA reason and counts.
+    def hover_toolbar_item(self, finder, fail):
+        import uia_reader
+        nodes = self.uia_nodes(fail)
+        found, why = finder(nodes)
         self.hover_menu_seen = False
-        if found is None and message_menu_open(path):
+        if found is None and uia_reader.message_menu_open(nodes):
             # the click beat the hover bar: the full menu is open. Escape is
             # safe here (it pops the chat route only on a closed menu); the
             # cursor stays over the bubble, so the hover bar shows next.
@@ -2956,24 +2077,48 @@ class Scenario:
                      "bar: Escape, use the hover bar")
             self.gi("key", "Escape")
             time.sleep(1)
-            found = finder(self.frame_a(frame + "2"))
-        return found
+            found, why = finder(self.uia_nodes(fail))
+        if found is None:
+            raise StepFail(
+                f"{fail}: UIA missed: {why} [{uia_reader.LAST_STATS}]"
+                + ("; the message menu opened instead and Escape did not "
+                   "bring the hover bar" if self.hover_menu_seen else ""))
+        return uia_reader.centre(found)
+
+    def hover_emoji_open(self, step, y=None):
+        """Is the hover bar's emoji row in A's UIA tree (above y when given)."""
+        import uia_reader
+        return bool(uia_reader.hover_emojis(self.uia_nodes(step), y))
+
+    def reaction_chip_count(self, step):
+        """Reaction chips of A's open chat from UIA; a tree without the
+        chat's composer proves nothing about them and fails the step."""
+        import uia_reader
+        nodes = self.uia_nodes(step)
+        if not uia_reader.chat_open(nodes):
+            raise StepFail(f"{step}: UIA missed: the chat composer is not in "
+                           "the tree, the chip cannot be judged "
+                           f"[{uia_reader.LAST_STATS}]")
+        return len(uia_reader.reaction_chips(nodes))
+
+    def peer_point_uia(self, text, step="peer bubble"):
+        """-> (x, y) centre of the on-screen UIA node holding the peer's text;
+        a miss fails the step (`<step>: UIA missed: ...`), no frame search."""
+        import uia_reader
+        box = self.uia_locate(step, lambda nodes: uia_reader.box_by_text(
+            nodes, text))
+        return round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)
 
     def reply(self):
         known = self.room_event_ids()
-        peer = find_peer_bubble(self.frame_a("10-before-reply-a"))
-        if peer is None:
-            raise StepFail("no peer bubble in the frame to reply to")
+        self.frame_a("10-before-reply-a")
+        peer = self.peer_point_uia("hello from B", "reply")
         self.click(peer, right=True)   # opens the message toolbar
         time.sleep(1.5)
+        import uia_reader
         arrow = self.hover_toolbar_item(
-            "10b-toolbar-a", lambda path: find_reply_arrow(path, peer))
-        if arrow is None:
-            if self.hover_menu_seen:
-                raise StepFail("no reply arrow in the toolbar after the right "
-                               "click; the message menu opened instead and "
-                               "Escape did not bring the hover bar")
-            raise StepFail("no reply arrow in the toolbar after the right click")
+            lambda nodes: uia_reader.hover_reply(nodes, peer[1]),
+            "no reply arrow in the toolbar after the right click")
         self.click(arrow)
         time.sleep(1.5)
         self.require_room_a("10c-room-a")
@@ -2981,7 +2126,7 @@ class Scenario:
         self.gi("key", "Enter")
         time.sleep(3)
         self.frame_a("10a-reply-a")
-        # Judged by the room data, not by OCR of B's frame: a desktop
+        # Judged by the room data, not by B's screen: a desktop
         # notification of another room carries the same words. The room is
         # encrypted, so the proof is a new event of A in THIS room (a body
         # is checked too when the event is readable).
@@ -2990,23 +2135,23 @@ class Scenario:
             raise StepFail("the reply did not arrive in the scenario room")
 
     def settings(self):
-        self.click(BACK)
+        self.click_back("back to the list")
         time.sleep(2)
         self.click_menu_item(MENU_SETTINGS_LABEL)
-        # the run's unique suffix: OCR misreads the underscores of the full name
         self.await_text_a("11-settings", self.ua,
                           "the settings page does not show the account",
                           "settings")
-        self.click(BACK)
+        self.click_back("back from app settings")
         time.sleep(2)
 
     def unread_before_restart(self):
         """A is on the chat list, B sends one text into the room, and the
         room's row on A's list must carry an unread badge."""
-        shot = self.frame_a("11t-list")
-        band = room_row_band(self.tsv_a(shot), self.room)
-        if band is None or band[1] < LIST_ROW_MIN_Y:   # not on the list yet
-            self.click(BACK)
+        import uia_reader
+        self.frame_a("11t-list")
+        nodes = self.uia_nodes("room row")
+        if uia_reader.room_row(nodes, self.room)[0] is None:   # not on the list
+            self.click_back("back to the list")
             time.sleep(2)
         before = self.room_event_ids()
         self.b_event = None
@@ -3014,13 +2159,12 @@ class Scenario:
         self.frame_b("11b-b-sent")
         self.await_b_event(before, "B's unread probe")
 
-        def badge(path):
-            band = room_row_band(self.tsv_a(path), self.room)
-            if band is None:
+        def badge(_path):
+            nodes = self.uia_nodes("unread badge")
+            row, _why = uia_reader.room_row(nodes, self.room)
+            if row is None:
                 return False
-            if find_unread_badge(path, band) is not None:
-                return True
-            return has_unread_word(ocr(path, band, lang="rus+eng"))
+            return uia_reader.row_unread(nodes, row["box"])[0] is not None
         self.await_frame(lambda: self.frame_a("11u-unread-list"), badge,
                          "no unread badge on the room row of the list",
                          "unread badge")
@@ -3032,9 +2176,12 @@ class Scenario:
         self.t_relaunch = time.monotonic()
         self.listed_ms = None
         def room_listed(path):
-            if login_form_visible(ocr(path, (0, 40, 1280, 665))):
+            import uia_reader
+            nodes = self.uia_nodes("room row after the restart")
+            if any(n["id"] == uia_reader.login_ids()["server"]
+                   for n in nodes):
                 raise StepFail("the sign-in form after the restart")
-            return contains(ocr(path), self.room)
+            return uia_reader.room_row(nodes, self.room)[0] is not None
         self.await_frame(lambda: self.frame_a("12-restart"), room_listed,
                          "the room is not in the list after the restart",
                          "room after restart", poll=RESTART_POLL)
@@ -3048,7 +2195,10 @@ class Scenario:
         seen = []
 
         def both(path):
-            text = ocr(path)
+            # the message text is in the accessible names of the chat's nodes
+            import uia_reader
+            text = " ".join(n["name"] for n in self.uia_nodes(
+                "history after the restart") if uia_reader.visible(n))
             seen[:] = [n for n in needles if not contains(text, n)]
             return not seen
         try:
@@ -3082,7 +2232,7 @@ class Scenario:
     def await_new_a_event(self, before_ids, what, tries=3, fail=True):
         """A's events in the scenario room that are not in before_ids.
 
-        Judged by the room data, not by OCR of B's frame: a desktop
+        Judged by the room data, not by B's screen: a desktop
         notification of another room carries the same words. The room is
         encrypted, so the proof is a NEW event of A's sender in THIS room;
         what it says is not proven. fail=False returns the (maybe empty)
@@ -3182,14 +2332,16 @@ class Scenario:
                 self.say(f"B api logout: {exc}")
 
     def e2ee_preview_after_restart(self):
-        frame = self.frame_a("12a-preview")
-        band = room_row_band(self.tsv_a(frame), self.room)
-        if band is None:
-            raise StepFail("the scenario room is not in the chat list after "
-                           "the restart")
-        # Russian stale previews ("Пока нет сообщений") need rus+eng OCR
-        text = ocr(frame, band, lang="rus+eng")
-        self.say(f"preview ocr: {text[:120]}")
+        import uia_reader
+        self.frame_a("12a-preview")
+        row = self.uia_pick("room row after the restart",
+                            lambda nodes: uia_reader.room_row(nodes, self.room))
+        # Russian stale previews ("Пока нет сообщений") are matched in both
+        # locales; the preview line is the row's own UIA node
+        text = self.uia_pick("room preview after the restart",
+                             lambda nodes: uia_reader.row_preview(
+                                 nodes, row["box"]))
+        self.say(f"preview: {text[:120]}")
         if preview_is_empty(text):
             raise StepFail("the encrypted room preview says there are no "
                            "messages after the restart")
@@ -3201,17 +2353,19 @@ class Scenario:
         # the room is open since the reconnect block; B's bubble is the first
         before = self.b_messages()
         known = {e.get("event_id") for e in before}
-        shot = self.frame_a("16a-before-react")
-        empty_before = empty_own_bubbles(shot)
-        peer = find_peer_bubble(shot)
-        if peer is None:
-            raise StepFail("no peer bubble in the frame to react to")
+        self.frame_a("16a-before-react")   # evidence only
+        empty_before = self.empty_own_bubbles("own bubbles before the reaction")
+        # B's last message in A's open chat is "offline from B" (b_send_offline,
+        # shown by recv_after_restore); only A's "after restore from A" is
+        # newer, so it is on screen, unlike "hello from B" and the unread probe
+        # that may have scrolled out
+        peer = self.peer_point_uia(REACT_PEER_TEXT, "react")
         self.click(peer, right=True)
         time.sleep(1.5)
+        import uia_reader
         emoji = self.hover_toolbar_item(
-            "16b-toolbar", lambda path: find_reaction_emoji(path, peer[1]))
-        if emoji is None:
-            raise StepFail("no row of emoji after the right click")
+            lambda nodes: uia_reader.hover_emoji(nodes, peer[1]),
+            "no row of emoji after the right click")
         self.click(emoji)
         time.sleep(3)
         sender = f"@{self.user(self.ua)}:{self.server_domain()}"
@@ -3219,21 +2373,21 @@ class Scenario:
         # 20261204T122942Z: three identical frames after the click, app
         # rendering, no event from A). A tap that took effect closes the row at
         # once, so an open row AND no event from A on the wire means the click
-        # never landed: click once more on a fresh frame. The wire is read
+        # never landed: click once more on a fresh read. The wire is read
         # first so a merely slow tap is never toggled off by the second click.
-        still_open = (find_reaction_emoji(self.frame_a("16c-panel"), peer[1])
-                      is not None)
+        still_open = self.hover_emoji_open("emoji row after the click", peer[1])
         if still_open and not any(
                 e.get("sender") == sender
                 for e in new_events(self.b_messages(), known)):
-            again = find_reaction_emoji(self.frame_a("16c-retry"), peer[1])
+            again, _why = uia_reader.hover_emoji(
+                self.uia_nodes("emoji row retry"), peer[1])
             if again is not None:
                 self.say("emoji click not taken (row open, no event from A "
                          "on the wire): click once more")
-                self.click(again)
+                self.click(uia_reader.centre(again))
                 time.sleep(3)
-                still_open = (find_reaction_emoji(
-                    self.frame_a("16c-panel2"), peer[1]) is not None)
+                still_open = self.hover_emoji_open(
+                    "emoji row after the retry", peer[1])
         # The click normally closes the toolbar itself, and Escape on a closed
         # toolbar pops the chat route; so press it only while the emoji row is
         # still open (an open row would intercept the withdraw click).
@@ -3251,18 +2405,15 @@ class Scenario:
                 break
             time.sleep(self.cfg["sync_wait"] / 5)
         problems += reaction_wire_problems(wire, sender)
-        frame = self.frame_a("16c-after-react")
-        empty_after = empty_own_bubbles(frame)
+        self.frame_a("16c-after-react")   # evidence only
+        empty_after = self.empty_own_bubbles("own bubbles after the reaction")
         if empty_after > empty_before:
             problems.append(f"point 2: A shows {empty_after} empty own "
                             f"bubble(s) after the reaction, {empty_before} "
                             "before")
-        if reaction_chip_height(frame) < 15 and not any(
-                has_reaction_word(ocr(frame, (0, 100, 640, 575), k,
-                                      lang="rus+eng"))
-                for k in (3, 5)):
+        if self.reaction_chip_count("reaction chip on A") < 1:
             problems.append("point 3: A shows no reaction on B's message")
-        if not poll(lambda: self.b_shows_reaction(self.frame_b("16d-b-reaction")),
+        if not poll(lambda: self.b_shows_reaction("16d-b-reaction"),
                     self.cfg["sync_wait"] * 2):
             problems.append("point 3: B shows no reaction on B's message")
         if problems:
@@ -3299,51 +2450,67 @@ class Scenario:
             fh.write(text)
         return name
 
-    def b_shows_reaction(self, frame):
-        """B's frame shows the reaction: the chip (a light pill with a heart in
-        B's own bubble) OR a reaction word (REACTION_WORDS, rus+eng, at either
-        OCR scale of the whole frame). The word is accepted only while the
-        older chat that prints "1 реакция" may be on master; the newer chat
-        prints only the chip."""
-        if find_b_reaction_chip(frame) is not None:
-            return True
-        return any(has_reaction_word(ocr(frame, None, k, lang="rus+eng"))
-                   for k in (2, 3))
+    def empty_own_bubbles(self, step):
+        """Own message bubbles of A's open chat that hold no message text,
+        from UIA (uia_reader.empty_own_bubbles); a tree without the chat's
+        composer proves nothing and fails the step."""
+        import uia_reader
+        nodes = self.uia_nodes(step)
+        if not uia_reader.chat_open(nodes):
+            raise StepFail(f"{step}: UIA missed: the chat composer is not in "
+                           f"the tree [{uia_reader.LAST_STATS}]")
+        if uia_reader.own_bubbles_seen(nodes) == 0:
+            # 0 empty bubbles is only a verdict when bubbles were seen: the
+            # bubble is a label-less container (message_bubble.dart:2936), so
+            # without AutomationIds (MSAA) none is ever in the tree
+            raise StepFail(f"{step}: own bubbles not visible over UIA (MSAA "
+                           "exposes no bubble id): the count of empty ones "
+                           f"cannot be judged [{uia_reader.LAST_STATS}]")
+        return uia_reader.empty_own_bubbles(nodes)
 
-    def b_chip_gone(self, frame=None):
-        """Withdrawn on B: neither the chip nor a reaction word is on the
-        frame (see b_shows_reaction). Measured on run 20261122T214737Z:
-        "1 реакция" is read at scales 2-4 on the frame with the reaction and
-        at none on the frame without it."""
-        frame = frame or self.frame_b("17d-b-chip")
-        return not self.b_shows_reaction(frame)
+    def b_shows_reaction(self, frame_name):
+        """B shows the reaction: a reaction chip is in B's AT-SPI tree. The
+        chip's label is '<emoji> — N reaction(s) — Tap a reaction to toggle
+        · long-press to copy' (message_bubble.dart:4028-4032), matched by
+        its l10n hint chatViewTapReactionToToggleHint, en and ru. A frame is
+        taken as evidence only."""
+        self.frame_b(frame_name)
+        return self.b_has("B reaction chip", arb_regex(
+            "chatViewTapReactionToToggleHint", anchor=False))
+
+    def b_chip_gone(self, frame_name="17d-b-chip"):
+        """Withdrawn on B: no reaction chip in B's tree (see
+        b_shows_reaction; an unreadable tree fails, it never reads 'gone')."""
+        return not self.b_shows_reaction(frame_name)
 
     # START_WITHDRAW_VIEW
-    def withdraw_view_problems(self, tag, frame_a, frame_b, chips=True):
-        """No "Сообщение удалено" on A's frame and B's, and (when `chips`) no
-        reaction; `tag` names the moment. The bubble count is NOT judged: a
-        removed chip shrinks B's bubble and scrolls one more bubble of A into
-        view (3->4 on run 20261122T214737Z) without any new message. A missing
-        chip is judged by pixels (A) and by the reaction word (B), the deleted
-        text by OCR: a wrong phrase can make the step red, never green. B's
-        frame is judged at its own size (1280x800 on that run)."""
-        from PIL import Image
+    def withdraw_view_problems(self, tag, chips=True):
+        """No removed-message bubble in A's UIA tree and B's AT-SPI tree, and
+        (when `chips`) no reaction; `tag` names the moment. The bubble count
+        is NOT judged: a removed chip shrinks B's bubble and scrolls one more
+        bubble of A into view without any new message. Both trees must be
+        readable: an empty tree is a failure, never "nothing found"."""
         out = []
-        if chips and find_reaction_chip(frame_a):
-            out.append(f"(c) reaction chip on A {tag}")
-        with Image.open(frame_a) as im:
-            a_ok = im.size == GUEST_FRAME
-        if not a_ok:
-            out.append(f"(c) A {tag} could not be judged: frame size is not "
-                       f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
-        elif any(contains(ocr(frame_a, (0, 40, 1280, 665), lang="rus+eng"), w)
-                 for w in DELETED_WORDS):
-            out.append(f"deleted-message bubble on A {tag}")
-        if chips and not self.b_chip_gone(frame_b):
-            out.append(f"(c) reaction chip on B {tag}")
-        if any(contains(ocr(frame_b, lang="rus+eng"), w)
-               for w in DELETED_WORDS):
-            out.append(f"deleted-message bubble on B {tag}")
+        if chips:
+            try:
+                if self.reaction_chip_count(f"reaction chip on A {tag}"):
+                    out.append(f"(c) reaction chip on A {tag}")
+            except StepFail as exc:
+                out.append(f"(c) {exc}")
+        try:
+            a_text = self.a_text(f"removed bubble on A {tag}", need_tree=True)
+            if any(contains(a_text, w) for w in deleted_words()):
+                out.append(f"deleted-message bubble on A {tag}")
+        except StepFail as exc:
+            out.append(f"(c) A {tag} could not be judged: {exc}")
+        try:
+            if chips and not self.b_chip_gone(f"17g-b-chip-{tag[:5]}"):
+                out.append(f"(c) reaction chip on B {tag}")
+            b_text = self.b_text()
+            if any(contains(b_text, w) for w in deleted_words()):
+                out.append(f"deleted-message bubble on B {tag}")
+        except StepFail as exc:
+            out.append(f"(c) B {tag} could not be judged: {exc}")
         return out
     # END_WITHDRAW_VIEW
 
@@ -3351,12 +2518,11 @@ class Scenario:
         # A takes back its own reaction; the app has to stay alive and the
         # chip has to go from both sides
         since = self.guest_clock()
-        before = self.frame_a("17a-before-withdraw")
-        chip = find_reaction_chip(before)
-        if chip is None:
-            raise StepFail("no reaction chip in the frame to take back")
-        peer = find_peer_bubble(before)
-        self.click(chip)
+        import uia_reader
+        self.frame_a("17a-before-withdraw")
+        chip = self.uia_locate("reaction chip to take back",
+                               uia_reader.reaction_chip)
+        self.click(uia_reader.centre(chip))
         time.sleep(3)
         alive, responding = self.app_state()
         if not alive:
@@ -3365,47 +2531,41 @@ class Scenario:
                            f"guest crash evidence in {name}")
         problems = []
         try:
-            frame = self.frame_a("17b-after-withdraw")
+            self.frame_a("17b-after-withdraw")   # evidence only
         except StepFail as exc:
             raise StepFail(f"(b) no screenshot of A's window: {exc}")
         # The toolbar may stay open after the withdraw (17b of run
         # 20261122T214737Z). Escape only while the emoji row is still found:
         # on a closed toolbar it would pop the chat route.
-        peer = find_peer_bubble(frame) or peer
-        if peer is not None and find_reaction_emoji(frame, peer[1]) is not None:
+        if self.hover_emoji_open("emoji row after the withdraw"):
             self.say("emoji row still open after the withdraw: Escape")
             self.gi("key", "Escape")
             time.sleep(1)
         if not responding:
             problems.append("(b) A's window does not respond")
-        elif any(contains(ocr(frame, lang="rus+eng"), w) for w in HANG_WORDS):
-            problems.append("(b) A shows a hang or error window")
-        # CONTRACT: a frame that is not GUEST_FRAME proves nothing about the
-        #   chip (find_reaction_chip answers None for it), so "gone" needs a
-        #   frame of the right size; a wrong-sized last frame fails the step
+        # CONTRACT: a tree without the chat's composer proves nothing about
+        #   the chip, so "gone" needs a tree that has the open chat; a last
+        #   read without it fails the step
         seen = {}
 
         def chip_gone_on_a():
-            from PIL import Image
-            path = self.frame_a("17c-a-chip")
-            with Image.open(path) as im:
-                seen["size"] = im.size
-            if seen["size"] != GUEST_FRAME:
+            nodes = self.uia_nodes("reaction chip gone on A")
+            seen["chat"] = uia_reader.chat_open(nodes)
+            if not seen["chat"]:
                 return False
-            return find_reaction_chip(path) is None
+            return not uia_reader.reaction_chips(nodes)
         if not poll(chip_gone_on_a, self.cfg["sync_wait"]):
-            if seen.get("size") != GUEST_FRAME:
+            if not seen.get("chat"):
                 problems.append(
-                    "(c) the chip on A could not be judged: frame size "
-                    f"{seen.get('size')} is not "
-                    f"{GUEST_FRAME[0]}x{GUEST_FRAME[1]}")
+                    "(c) the chip on A could not be judged: the chat "
+                    "composer is not in the UIA tree")
             else:
                 problems.append("(c) the chip is still shown on A")
-        if not poll(lambda: self.b_chip_gone(), self.cfg["sync_wait"] * 2):
+        if not poll(lambda: self.b_chip_gone("17d-b-chip"),
+                    self.cfg["sync_wait"] * 2):
             problems.append("(c) the chip is still shown on B")
-        problems += self.withdraw_view_problems(
-            "after withdraw", frame, self.frame_b("17g-b-after"),
-            chips=False)
+        self.frame_b("17g-b-after")   # evidence only
+        problems += self.withdraw_view_problems("after withdraw", chips=False)
         if not self.app_state()[0]:
             name = self.save_crash_evidence(since)
             problems.append(f"(a) app process gone later; evidence {name}")
@@ -3414,9 +2574,9 @@ class Scenario:
                 self.restart()
                 self.open_room()
                 time.sleep(4)
-                problems += self.withdraw_view_problems(
-                    "after restart", self.frame_a("17h-a-restart"),
-                    self.frame_b("17i-b-restart"))
+                self.frame_a("17h-a-restart")   # evidence only
+                self.frame_b("17i-b-restart")   # evidence only
+                problems += self.withdraw_view_problems("after restart")
             except StepFail as exc:
                 problems.append(f"restart of A for the re-check: {exc}")
         if problems:
@@ -3471,9 +2631,11 @@ class Scenario:
         self.fw_block()
 
     def b_send_offline(self):
-        self.send_b("offline from B")
+        self.send_b(REACT_PEER_TEXT)
         time.sleep(self.cfg["sync_wait"])
-        if contains(ocr(self.frame_a("13-a-offline")), "offline from b"):
+        self.frame_a("13-a-offline")   # evidence only
+        if contains(self.a_text("A during the cut", need_tree=True),
+                    "offline from b"):
             raise StepFail("A got B's message during the cut: the block "
                            "does not work")
 
@@ -3482,8 +2644,8 @@ class Scenario:
 
     def recv_after_restore(self):
         # no restart of the app: it has to reconnect by itself
-        if not self.wait_text(lambda n: self.frame_a(n), "14-a-reconnected",
-                              "offline from b", self.cfg["sync_wait"] * 4):
+        if not self.wait_text("14-a-reconnected", "offline from b",
+                              self.cfg["sync_wait"] * 4):
             raise StepFail("A did not show B's message after the network "
                            "came back")
 
@@ -3493,7 +2655,7 @@ class Scenario:
         self.gi("key", "Enter")
         self.await_new_a_event(before, "A's message sent after the network "
                                "came back", tries=20)
-        self.frame_b("15-b-received")   # for the record, OCR does not decide
+        self.frame_b("15-b-received")   # evidence only
 
     def find_xvfb(self):
         n = self.disp[1:]
@@ -3523,8 +2685,43 @@ class Scenario:
                 " ".join(str(p) for p in left)
         try:
             self.gi("close", "barechat")
-        except StepFail:
-            pass
+        except Exception as exc:
+            self.stop_guest_app(str(exc))
+
+    def stop_guest_app(self, reason):
+        """The session-1 close failed: stop this run's own barechat.exe from
+        the agent's session 0 (SYSTEM), by full executable path, never by name
+        alone. Anything left, or a failed call, makes the run FAIL cleanup."""
+        import guest_agent
+        exe = self.cfg["STAND_WIN_EXE_DIR"].rstrip("\\/") + "\\barechat.exe"
+        script = STOP_APP_PS.replace("@EXE@", guest_agent.ps_quote(
+            exe.replace("/", "\\").lower()))
+        why = " ".join(reason.split())[:200]
+        try:
+            rc, text = self.ps(script)
+        except Exception as exc:
+            self.say(f"close failed: {why}; session 0 call failed: {exc}")
+            self.cleanup_left = self.cleanup_left or \
+                f"guest barechat {' '.join(str(exc).split())[:100]}"
+            return
+        stopped, left = [], []
+        for ln in (text or "").splitlines():
+            parts = ln.split()
+            if len(parts) == 2 and parts[1].isdigit():
+                if parts[0] == "STOPPED":
+                    stopped.append(parts[1])
+                elif parts[0] == "LEFT":
+                    left.append(parts[1])
+        self.say(f"close failed: {why}; stopped from session 0: "
+                 + (" ".join(stopped) if stopped else
+                    "nothing of ours was running") +
+                 (f"; still running: {' '.join(left)}" if left else ""))
+        if left:
+            self.cleanup_left = self.cleanup_left or \
+                "guest barechat " + " ".join(left)
+        elif rc != 0:
+            self.cleanup_left = self.cleanup_left or \
+                f"guest barechat session 0 script rc={rc}"
 
     def leftover(self, *args):
         """The shared leftover tool with these arguments -> (rc, its line)."""
@@ -3598,7 +2795,19 @@ class Scenario:
         return path
 
     def steps(self):
-        return [(n, self.wrapped(i + 1, n)) for i, n in enumerate(STEPS)]
+        out = [(n, self.wrapped(i + 1, n)) for i, n in enumerate(STEPS)]
+        if stand_media.enabled(os.environ):
+            for n in stand_media.STEP_NAMES:
+                kind = n[len("media_recv_"):]
+                out.append((n, self.wrapped(
+                    len(out) + 1, n,
+                    lambda kind=kind: stand_media.recv_step(self, kind))))
+            for n in stand_media.SEND_STEP_NAMES:
+                kind = n[len("media_send_"):]
+                out.append((n, self.wrapped(
+                    len(out) + 1, n,
+                    lambda kind=kind: stand_media.send_step(self, kind))))
+        return out
 
     def check_password_absent(self):
         """Last row, after the cleanup and whatever the outcome.
@@ -3688,9 +2897,6 @@ def main():
         cfg = load_config(os.environ)
     except StepFail as exc:
         print(summary_line(False, 0, "config", str(exc)))
-        return 1
-    if shutil.which("tesseract") is None:
-        print(summary_line(False, 0, "config", "tesseract is not installed"))
         return 1
     sc = Scenario({**cfg, "STAND_OUT": cfg["STAND_OUT"]})
     line, rc = sc.execute()

@@ -7,6 +7,7 @@
 // END_DEVICES_PAGE
 import 'dart:async';
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -447,7 +448,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   d.isVerified ? Icons.verified_user : Icons.devices,
                   size: 18,
                   color: d.isVerified
-                      ? Colors.green
+                      ? BCPalette.of(context).acc
                       : Theme.of(ctx).colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
@@ -1229,14 +1230,14 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 ),
                                 style: const TextStyle(fontSize: 11),
                               ),
-                              backgroundColor: Colors.green.withValues(
+                              backgroundColor: BCPalette.of(context).acc.withValues(
                                 alpha: 0.12,
                               ),
                               side: BorderSide.none,
-                              avatar: const Icon(
+                              avatar: Icon(
                                 Icons.verified_user,
                                 size: 14,
-                                color: Colors.green,
+                                color: BCPalette.of(context).acc,
                               ),
                             ),
                           ),
@@ -1371,12 +1372,12 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                         Icon(
                           Icons.check_circle_outline,
                           size: 14,
-                          color: Colors.green,
+                          color: BCPalette.of(context).acc,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           l10n.devicesAllVerifiedLabel,
-                          style: TextStyle(color: Colors.green, fontSize: 12),
+                          style: TextStyle(color: BCPalette.of(context).acc, fontSize: 12),
                         ),
                       ],
                     ),
@@ -1495,7 +1496,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                     ? Icons.verified_user
                                     : Icons.devices,
                                 color: d.isVerified
-                                    ? Colors.green
+                                    ? BCPalette.of(context).acc
                                     : theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -1506,8 +1507,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 child: Container(
                                   width: 10,
                                   height: 10,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.green,
+                                  decoration: BoxDecoration(
+                                    color: BCPalette.of(context).acc,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -1544,7 +1545,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 child: Icon(
                                   Icons.verified,
                                   size: 16,
-                                  color: Colors.green,
+                                  color: BCPalette.of(context).acc,
                                 ),
                               ),
                             ],
@@ -2027,7 +2028,7 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.verified_user, color: Colors.green),
+            Icon(Icons.verified_user, color: BCPalette.of(context).acc),
             const SizedBox(width: 12),
             Expanded(child: Text(l10n.devicesVerifiedExclaim)),
           ],

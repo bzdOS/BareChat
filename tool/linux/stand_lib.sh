@@ -2,18 +2,14 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # START_STAND_LIB
-# purpose: Pure helpers of the stand scenario that can be called without a stand:
-#   find a room row in an OCR table, classify a frame as list/chat/login/splash,
+# purpose: Pure helpers of the stand scenarios that can be called without a stand:
 #   check that the X displays are free and that nothing of an earlier run lives,
 #   stop only the Xvfb processes this run started, write the steps table, decide
 #   whether a step has a frame of its own, probe a loopback port, and read a
 #   room's state from a homeserver base URL (curl from PATH, any URL: no stand
 #   needed to call it, a stub in tests).
-# intent: A click goes to where the frame shows the row, never to a fixed point;
-#   "chat is open" is decided by the composer and back arrow, which the chat
-#   list does not have, not by a room name that the list shows too.
-# context: Sourced by stand_scenario.sh and by test_stand_lib.sh. Needs ImageMagick
-#   `convert` for pixel probes. STAND_X11_DIR overrides the socket directory.
+# intent: App state is never read from a frame: no OCR table, no pixel probe lives here.
+# context: Sourced by wl_scenario.sh and by test_stand_lib.sh. STAND_X11_DIR overrides the socket directory.
 # END_STAND_LIB
 
 # START_SCENARIO_ROOM_NAME
@@ -28,57 +24,6 @@ scenario_room_name() {
   if [ -n "${1:-}" ]; then date -d "@$1" +scen-%d%H%M%S; else date +scen-%d%H%M%S; fi
 }
 # END_SCENARIO_ROOM_NAME
-
-# purpose: Find the room row in a tesseract tsv table.
-# input: $1 tsv file, $2 room name, $3 scale the frame had when OCR ran (default 1),
-#   $4 smallest centre y in frame pixels (default 150: skips the search field,
-#   which shows the same text).
-# output: "<x> <y>" of the centre of the first match, in frame pixels; rc 1 if none.
-# sideEffects: none.
-find_row() {
-  local tsv="$1" name="$2" scale="${3:-1}" miny="${4:-150}" r
-  r="$(_tsv_hit "$tsv" "$name" "$scale" "$miny")"
-  [ -n "$r" ] || r="$(_tsv_hit "$tsv" "${name%%-*}-" "$scale" "$miny")"
-  [ -n "$r" ] || return 1
-  printf '%s\n' "$r"
-}
-
-# purpose: First word whose text contains the needle, below miny.
-# input: tsv file, needle, scale, miny.
-# output: "<x> <y>" or nothing.
-# sideEffects: none.
-_tsv_hit() {
-  awk -F'\t' -v n="$(printf '%s' "$2" | tr 'A-Z' 'a-z')" -v s="$3" -v m="$4" '
-    $1 == 5 && index(tolower($12), n) {
-      x = int(($7 + $9 / 2) / s); y = int(($8 + $10 / 2) / s)
-      if (y > m) { print x, y; exit }
-    }' "$1"
-}
-
-# purpose: Brightness 0-255 of one pixel of a frame.
-# input: png, x, y.
-# output: integer on stdout.
-# sideEffects: none.
-pixel_lum() {
-  convert "$1" -crop 1x1+"$2"+"$3" +repage -format '%[fx:int(255*luminance)]' info: 2>/dev/null
-}
-
-# purpose: Classify a frame.
-# input: $1 png, $2 OCR text of it, lower-cased.
-# output: chat | splash | login | list. chat = grey composer pill at the bottom and
-#   a dark back arrow top-left; neither exists in the chat list, which shows the
-#   room name and last message too.
-# sideEffects: none.
-classify_frame() {
-  local pill arrow
-  pill="$(pixel_lum "$1" 700 688)"; arrow="$(pixel_lum "$1" 24 36)"
-  if [ "${pill:-255}" -lt 235 ] && [ "${arrow:-255}" -lt 140 ]; then echo chat; return 0; fi
-  case "$2" in
-    *"starting barechat"*) echo splash ;;
-    *barechat*) echo login ;;
-    *) echo list ;;
-  esac
-}
 
 # purpose: Is an X display unused?
 # input: $1 display like :172.
@@ -141,18 +86,6 @@ frame_fresh() {
 # sideEffects: one short connection.
 port_listens() {
   (exec 3<>"/dev/tcp/${2:-127.0.0.1}/$1") 2>/dev/null
-}
-
-# purpose: Are two snapshots of the same screen area the same, up to a blinking caret?
-# input: $1 png, $2 png (same size), $3 most pixels that may differ (default 0).
-#   Colour differences under 5% are ignored (anti-aliasing noise).
-# output: none; rc 0 if at most $3 pixels differ, 1 if more or a file is unreadable.
-# sideEffects: none.
-region_settled() {
-  local n
-  n="$(compare -fuzz 5% -metric AE "$1" "$2" null: 2>&1)"; n="${n%% *}"; n="${n%%.*}"
-  case "$n" in ''|*[!0-9]*) return 1 ;; esac
-  [ "$n" -le "${3:-0}" ]
 }
 
 # purpose: Is a process alive (not a zombie)?
@@ -229,6 +162,14 @@ api_room_state() {
 }
 # END_API_ROOM_STATE
 
-# purpose: Tell from lower-cased OCR text of a frame whether the screen says the room is not encrypted.
-# input: $1 OCR text. output: none. rc 0 if such a sentence is present.
-frame_says_unencrypted() { printf '%s' "$1" | grep -Eq 'не зашифрован|not encrypted|unencrypted'; }
+# purpose: Decide whether the media steps of wl_scenario.sh run. input: env WL_MEDIA.
+# output: "1" (steps run) or "0" (skipped) on stdout, rc 0; any value other than unset/empty, 0 or 1:
+#   a message naming WL_MEDIA on stderr, rc 1.
+# CONTRACT: unset or empty means ON (as SCENARIO_MEDIA and STAND_MEDIA), only the exact value 0 turns the steps off. WL_MEDIA_LARGE stays opt-in elsewhere.
+wl_media_mode() {
+  case "${WL_MEDIA:-}" in
+    0) echo 0 ;;
+    ""|1) echo 1 ;;
+    *) echo "WL_MEDIA must be unset, 0 or 1 (got '$WL_MEDIA')" >&2; return 1 ;;
+  esac
+}

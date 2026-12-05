@@ -64,10 +64,12 @@ class _FakeBackend implements MatrixBackend {
     int? height,
     int? durationMs,
     bool isVoice = false,
+    bool videoNote = false,
     List<int>? thumbnailBytes,
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
+    String? sendToken,
   }) async {
     calls.add({
       'roomId': roomId,
@@ -76,6 +78,7 @@ class _FakeBackend implements MatrixBackend {
       'caption': caption,
       'replyEventId': replyEventId,
       'isVoice': isVoice,
+      'videoNote': videoNote,
     });
     if (queueOnSend != null) throw MessageQueuedException(queueOnSend!);
     if (failOnSend != null) throw failOnSend!;
@@ -241,6 +244,22 @@ void main() {
           expect(ctrl.events.single.content, isNull);
         },
       );
+    },
+  );
+
+  test(
+    'a video note send forwards videoNote to the backend; any other send does not',
+    () async {
+      final backend = _FakeBackend()..contentOnSend = const {};
+      BareChatBackend.injectTestBackend(backend);
+      final ctrl = ChatController(roomId, BareChatBackend());
+      addTearDown(ctrl.dispose);
+
+      await ctrl.sendMedia(bytes, 'video/mp4', 'video-note.mp4', 'm.video',
+          width: 480, height: 480, videoNote: true);
+      await ctrl.sendMedia(bytes, 'video/mp4', 'clip.mp4', 'm.video');
+
+      expect(backend.calls.map((c) => c['videoNote']), [true, false]);
     },
   );
 }

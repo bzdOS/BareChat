@@ -148,3 +148,161 @@ class HostLoadValueAndSettle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BlindPolls(unittest.TestCase):
+    """Blind polls (the dump failed, the fetch returned []) are no answer from the app: a delay
+    over the limit is late only when a READ poll without the change proves it."""
+
+    LIMIT, LATE = 10.0, 60.0
+
+    def run_script(self, script, check=lambda d: d == "label"):
+        """script: (time_s, kind) with kind readable-no-label 'none', 'blind', or 'label'."""
+        c = Clock()
+        it = iter(script)
+        last = [None]
+
+        def fetch():
+            t, kind = next(it, last[0])
+            last[0] = (t, kind)
+            c.t = max(c.t, t)
+            return [] if kind == "blind" else kind
+
+        info = {}
+        delay, _ = lib.measure_latency(fetch, check, c.now, c.sleep, 0.0, self.LIMIT, self.LATE,
+                                       error=lambda: "rc=0 ERROR: could not get idle state", info=info)
+        return delay, info
+
+    def test_blind_run_then_label_is_inconclusive_not_late(self):
+        script = [(0.5, "none")] + [(1.0 + 5.0 * i, "blind") for i in range(10)] + [(51.5, "label")]
+        delay, info = self.run_script(script)
+        self.assertEqual(info["status"], "inconclusive")
+        self.assertIsNone(delay)
+        self.assertGreaterEqual(info["blind_polls"], 9)
+        ok, note = lib.delete_verdict(True, "", True, delay, 10000, blind_info=info, load="13.39")
+        self.assertFalse(ok)
+        self.assertIn("blind poll(s)", note)
+        self.assertIn("could not get idle state", note)
+        self.assertIn("host load 13.39", note)
+        self.assertNotIn("shown late", note)
+
+    def test_read_poll_without_label_after_limit_is_really_late(self):
+        delay, info = self.run_script([(0.5, "none"), (12.0, "none"), (15.0, "label")])
+        self.assertEqual(info["status"], "seen")
+        self.assertEqual(delay, 15000)
+        ok, note = lib.latency_verdict(delay, 10000, "x")
+        self.assertFalse(ok)
+        self.assertIn("late after 15000 ms", note)
+
+    def test_label_at_first_read_poll_is_ok(self):
+        delay, info = self.run_script([(0.8, "label")])
+        self.assertEqual((delay, info["status"], info["blind_polls"]), (800, "seen", 0))
+        self.assertTrue(lib.latency_verdict(delay, 10000, "x")[0])
+
+    def test_all_blind_is_unreadable_with_last_error(self):
+        delay, info = self.run_script([(float(i * 6), "blind") for i in range(20)])
+        self.assertEqual(info["status"], "unreadable")
+        self.assertIsNone(delay)
+        note = lib.blind_note(info, 10000, "own reaction", "4.00")
+        self.assertIn("screen unreadable: %d blind poll(s)" % info["blind_polls"], note)
+        self.assertIn("could not get idle state", note)
+        self.assertNotIn("loss", note)
+        self.assertNotIn("late after", note)
+
+    def test_blind_then_never_seen_after_limit_read_is_loss(self):
+        delay, info = self.run_script([(0.5, "none"), (3.0, "blind"), (11.0, "none"), (40.0, "none"),
+                                       (70.0, "none")])
+        self.assertEqual(info["status"], "never")
+        self.assertIsNone(delay)
+
+    def test_blind_at_end_with_no_read_after_limit_is_inconclusive(self):
+        delay, info = self.run_script([(0.5, "none")] + [(float(5 + 6 * i), "blind") for i in range(20)])
+        self.assertEqual(info["status"], "inconclusive")
+
+    def test_gone_check_is_not_fooled_by_blind_dump(self):
+        # "gone" check: an empty dump would pass it by itself; a blind poll must not count.
+        delay, info = self.run_script([(0.5, "chip"), (1.5, "blind"), (3.0, "chip")] + [(4.0, "chip")] * 3,
+                                      check=lambda d: d == [] or d == "gone")
+        self.assertNotEqual(info["status"], "seen")
+
+
+def _xml_nodes(*rows):
+    from xml.sax.saxutils import quoteattr
+    body = "".join('<node class="android.widget.%s" text="" content-desc=%s bounds="%s"/>'
+                   % (cls, quoteattr(desc), b) for cls, desc, b in rows)
+    return lib.parse_dump("<hierarchy>" + body + "</hierarchy>")
+
+
+class BlindCallers(unittest.TestCase):
+    """The reaction-shown and own-reaction-gone steps use the same blind-aware rule: an unreadable
+    deciding window FAILs with the blind-poll text, never as a late show or a loss, no retry."""
+
+    CHIP = _xml_nodes(("Button", "You and x reacted \U0001F44D — tap to toggle", "[27,400][87,441]"))
+    MENU = _xml_nodes(("Button", "\U0001F44D", "[10,10][60,60]"))
+
+    def runner(self, script, fails):
+        """script: per-poll list of 'blind' or a node list; Dev serves it in order, then repeats the last."""
+        import scenario
+        clock = [0.0]
+        it = iter(script)
+        last = [None]
+
+        class Dev:
+            made = []
+            dump_failures = []
+
+            def adb(self, *a):
+                return "10\n" if "pidof" in a else ""
+
+            def nodes(self):
+                v = next(it, last[0])
+                last[0] = v
+                clock[0] += 5.0     # one dump cycle costs 5 s on a loaded host
+                if v == "blind":
+                    self.dump_failures = list(fails)
+                    return []
+                self.dump_failures = []
+                return v
+
+            def evidence(self, label):
+                return label, last[0] if last[0] != "blind" else []
+
+            def tap_node(self, n):
+                pass
+
+        real = (scenario.time.monotonic, scenario.time.sleep)
+        scenario.time.monotonic = lambda: clock[0]
+        scenario.time.sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+        self.addCleanup(lambda: (setattr(scenario.time, "monotonic", real[0]),
+                                 setattr(scenario.time, "sleep", real[1])))
+        return scenario, scenario.Runner(Dev(), {})
+
+    def test_redact_gone_unreadable_window_is_inconclusive_not_loss(self):
+        sc, r = self.runner([self.CHIP] + ["blind"] * 40, ["rc=0 ERROR: could not get idle state."])
+        ok, _, why = r.s_reaction_redact_app_alive()
+        self.assertFalse(ok)
+        self.assertIn("blind poll(s)", why)
+        self.assertIn("could not get idle state", why)
+        self.assertNotIn("loss", why)
+        self.assertEqual(r.latency, [("reaction_redact_app_alive", None, 10000)])
+
+    def test_reaction_shown_unreadable_window_is_inconclusive_not_late(self):
+        import os as _os
+        sc, r = self.runner([self.MENU, self.MENU] + ["blind"] * 40, ["rc=0 ERROR: could not get idle state."])
+        r.raw_before = None
+        r.peer_text = "peer-enc 1"
+        r.peer = lambda *a: (True, "peer raw ok room=enc plain_reactions=0 encrypted_from_sender=0")
+        r.open_menu_for = lambda text: self.MENU
+        old = _os.environ.get("SCENARIO_PHONE")
+        _os.environ["SCENARIO_PHONE"] = "x"
+        try:
+            ok, _, why = r.s_reaction_input()
+        finally:
+            if old is None:
+                _os.environ.pop("SCENARIO_PHONE", None)
+            else:
+                _os.environ["SCENARIO_PHONE"] = old
+        self.assertFalse(ok)
+        self.assertIn("screen unreadable", why)
+        self.assertNotIn("shown late", why)
+        self.assertNotIn("loss", why)

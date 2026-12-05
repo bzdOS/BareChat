@@ -301,6 +301,7 @@ class _BCImagePreviewState extends State<BCImagePreview>
     // whose harness registers no delegate; in the app they are dead text.
     final l10n = Localizations.of<L10n>(context, L10n);
     return Scaffold(
+      // Fixed on purpose: full-screen image viewer, black backdrop and white controls in every theme.
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,

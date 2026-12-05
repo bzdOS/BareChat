@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show RoomSettingsIds, RoomSettingsKeys;
@@ -1769,10 +1770,10 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       message: l10n.roomSettingsEndToEndEncrypted,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.shield, color: Colors.green),
-                          SizedBox(width: 6),
-                          Icon(Icons.lock, color: Colors.green),
+                        children: [
+                          Icon(Icons.shield, color: BCPalette.of(context).acc),
+                          const SizedBox(width: 6),
+                          Icon(Icons.lock, color: BCPalette.of(context).acc),
                         ],
                       ),
                     ),
@@ -1871,7 +1872,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                             _aclDenyServers.length,
                           ),
                   ),
-                  trailing: withSemanticsId(RoomSettingsIds.aclAdd, IconButton(
+                  trailing: withSemanticsIdAndTooltip(RoomSettingsIds.aclAdd, l10n.roomSettingsBlockAServer, IconButton(
                     icon: const Icon(Icons.add),
                     tooltip: l10n.roomSettingsBlockAServer,
                     onPressed: _aclSaving ? null : _addAclDenyServer,

@@ -49,7 +49,7 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<String?> sendMessage(String roomId, String body) async {
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) async {
     calls.add('msg:${(jsonDecode(body) as Map)['body']}');
     return 'evt-new';
   }

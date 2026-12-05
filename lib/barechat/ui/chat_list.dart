@@ -35,6 +35,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/domain/startup_progress.dart';
+import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
+import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
+import 'package:barechat/barechat/ui/room_directory.dart';
+import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/barechat/ui/widgets/startup_progress_label.dart';
 
 class BCChatList extends StatefulWidget {
@@ -56,7 +60,12 @@ class BCChatList extends StatefulWidget {
   final List<BCRoom>? rooms;
   final bool? isLoggedIn;
 
-  const BCChatList({super.key, this.rooms, this.isLoggedIn});
+  /// Set by a shell that already hosts this list (AdaptiveChatShell on a room
+  /// route): a tap then opens the room in that shell's pane. Null for a list
+  /// that hosts the shell itself on `/bc/rooms` or stands alone.
+  final ShellController? shell;
+
+  const BCChatList({super.key, this.rooms, this.isLoggedIn, this.shell});
 
   @override
   BCChatListController createState() => BCChatListController();
@@ -179,6 +188,21 @@ abstract class BCChatListState extends State<BCChatList>
 
   final Map<String, int> _lastNotificationCount = {};
   Timer? _notifDebounce;
+  // Backend notifications are coalesced: a server posting bursts of messages
+  // makes the backend notify hundreds of times a minute, and each one used to
+  // rebuild the whole list and re-arm the new-activity SnackBar.
+  static const Duration dataWindow = Duration(milliseconds: 250);
+  static const Duration dataMaxWait = Duration(seconds: 1);
+  Timer? _dataDebounce;
+  Timer? _dataMaxWait;
+  // Last time a room (not muted) gained unread messages; the banner is not
+  // re-armed until this is older than 4 s.
+  DateTime? _lastNotifSignal;
+  bool _dataDirty = false;
+  // Signature of what the rows show at the last applied update; an update
+  // that leaves it unchanged does not call setState.
+  int? _lastRoomsSig;
+  DateTime? _lastNotifShown;
 
   /// REQ-MISC-003 (FC #784, "Allow disabling user status segment in chat
   /// list"): direct-chat roomId -> the OTHER member's last-known presence
@@ -1214,25 +1238,106 @@ class BCChatListController extends BCChatListState
     _syncErrSub?.cancel();
     _app.removeListener(_onAppState);
     _notifDebounce?.cancel();
+    _dataDebounce?.cancel();
+    _dataMaxWait?.cancel();
     _searchDebounce?.cancel();
     _roomHighlightTimer?.cancel();
     scrollController.dispose();
     _searchCtrl.dispose();
     _searchFocusNode.dispose();
+    _hostShell?.dispose();
     super.dispose();
   }
 
+  /// Leading edge plus trailing debounce with a max wait: the first
+  /// notification after a quiet period applies at once; later ones only mark
+  /// the list dirty and restart a [dataWindow] timer, so a burst applies once
+  /// when it pauses, and a steady storm still applies every [dataMaxWait].
+  /// The last state is never dropped.
   void _onData() {
     if (!mounted) return;
+    if (_dataDebounce == null && _dataMaxWait == null) {
+      _applyData();
+      _dataDebounce = Timer(BCChatListState.dataWindow, _dataFlush);
+      return;
+    }
+    _dataDirty = true;
+    _dataDebounce?.cancel();
+    _dataDebounce = Timer(BCChatListState.dataWindow, _dataFlush);
+    _dataMaxWait ??= Timer(BCChatListState.dataMaxWait, _dataFlush);
+  }
+
+  void _dataFlush() {
+    _dataDebounce?.cancel();
+    _dataMaxWait?.cancel();
+    _dataDebounce = null;
+    _dataMaxWait = null;
+    if (!mounted || !_dataDirty) return;
+    _dataDirty = false;
+    _applyData();
+    // Opens a quiet window so the next notification does not apply at once.
+    _dataDebounce = Timer(BCChatListState.dataWindow, _dataFlush);
+  }
+
+  /// Cheap hash of everything a chat row shows (order, names, previews,
+  /// unread counts, membership); equal hashes mean the list looks the same.
+  int _roomsSignature() => Object.hashAll([
+    for (final r in rooms)
+      Object.hash(
+        r.id,
+        r.name,
+        r.avatarUrl,
+        r.membership,
+        r.notificationCount,
+        r.highlightCount,
+        r.unreadCount,
+        r.hasNewMessages,
+        r.isMarkedUnread,
+        r.isEncrypted,
+        r.latestEventTime,
+        r.activityTime,
+        r.latestEvent?.id,
+        r.latestEvent?.body,
+        r.latestEvent?.redacted,
+        Object.hashAll(r.tags.entries.map((e) => Object.hash(e.key, e.value))),
+        Object.hashAll(r.spaceChildren),
+        Object.hash(
+          r.displayName,
+          r.isDirectChat,
+          r.joinRule,
+          r.memberCount,
+          r.isMuted,
+          r.isFavourite,
+          r.isArchived,
+          Object.hashAll(r.typingUserIds),
+        ),
+        Object.hash(
+          r.latestEvent?.status,
+          r.latestEvent?.senderId,
+          r.latestEvent?.senderName,
+          r.latestEvent?.messageType,
+          r.latestEvent?.eventType,
+          r.latestEvent?.formattedBody,
+          r.latestEvent?.utdReason,
+          r.latestEvent?.originServerTs,
+        ),
+      ),
+  ]);
+
+  void _applyData() {
     // Rooms may have just arrived (first sync, a join): the restore in
     // initState ran against whatever was loaded then, so the vacuous-filter
     // check has to re-run here too — see _dropSpacesFilterWhenNoSpaces.
     _dropSpacesFilterWhenNoSpaces();
     _dropInvitesFilterWhenNoInvites(coldStart: true);
-    setState(() {
-      _initialLoading = false;
-      _syncError = null;
-    });
+    final sig = _roomsSignature();
+    if (_initialLoading || _syncError != null || sig != _lastRoomsSig) {
+      _lastRoomsSig = sig;
+      setState(() {
+        _initialLoading = false;
+        _syncError = null;
+      });
+    }
     // Sync mute flags for any new rooms from the backend
     _app.refreshMuted();
     // REQ-MISC-003: fire-and-forget — local-cache-only calls (see
@@ -1243,6 +1348,8 @@ class BCChatListController extends BCChatListState
     // REQ-PUSH-002: see inAppNotificationTextFor's doc comment for why this
     // is the only in-app substitute for the "app open" case, and why it
     // must show the sender's name.
+    final now = DateTime.now();
+    final signalBefore = _lastNotifSignal;
     for (final room in rooms) {
       if (room.membership != BCMembership.join) continue;
       final prev = _lastNotificationCount[room.id];
@@ -1251,10 +1358,24 @@ class BCChatListController extends BCChatListState
         prev,
         newMessageLabel: L10n.of(context).chatViewNewMessageTooltip,
       );
-      if (text != null) {
-        _notifDebounce?.cancel();
+      // A muted room, or an update that does not raise its unread count
+      // (text == null), never shows the banner. Every other would-be
+      // notification extends the burst; the banner shows only when the
+      // list was quiet for 4 s before it.
+      var cooling = true;
+      if (text != null && !room.isMuted) {
+        final signal = signalBefore;
+        cooling =
+            signal != null && now.difference(signal) < const Duration(seconds: 4);
+        _lastNotifSignal = now;
+      }
+      if (text != null &&
+          !room.isMuted &&
+          !cooling &&
+          _notifDebounce?.isActive != true) {
         _notifDebounce = Timer(const Duration(milliseconds: 400), () {
           if (mounted) {
+            _lastNotifShown = DateTime.now();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
@@ -1880,7 +2001,7 @@ class BCChatListController extends BCChatListState
       unawaited(_app.setRoomListFilter(BCChatFilter.all.name));
       unawaited(_app.setManualOrder(false));
     });
-    final more = withSemanticsId(ChatlistIds.moreFilters, PopupMenuButton<Object>(
+    final more = withSemanticsIdAndTooltip(ChatlistIds.moreFilters, l10n.chatListMoreFiltersTooltip, PopupMenuButton<Object>(
       key: ChatlistKeys.moreFilters,
       tooltip: l10n.chatListMoreFiltersTooltip,
       // The label sits on the icon the button already draws, so the button
@@ -1955,6 +2076,12 @@ class BCChatListController extends BCChatListState
     if (room.isSpace && _filter != BCChatFilter.all) {
       // In spaces view: tapping a space browses its contents
       context.push('/bc/spaces/${room.id}');
+      return;
+    }
+    // Three-column shell: the chat opens in the pane beside the list.
+    final pane = widget.shell ?? _hostShell;
+    if (pane != null && pane.paneActive) {
+      pane.openRoom(room.id);
       return;
     }
     context.go(roomLocation(room.id));
@@ -2067,6 +2194,7 @@ class BCChatListController extends BCChatListState
             keyboardHighlighted: room.id == _highlightedSearchRoomId,
             presence: _dmPresence[room.id],
             disambiguator: disambiguators[room.id],
+            selected: room.id == openPaneRoomId,
           ),
         ),
       );
@@ -2351,8 +2479,68 @@ class BCChatListController extends BCChatListState
     return width > column ? (width - column) / 2 : 0;
   }
 
+  /// The shell this list hosts itself on the `/bc/rooms` page (tabs on a
+  /// phone, rail + list + pane when wide). Null when used any other way: in a
+  /// test, as another shell's list column, or on another route.
+  ShellController? _hostShell;
+
   @override
   Widget build(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    final hosts =
+        widget.shell == null &&
+        widget.rooms == null &&
+        router != null &&
+        router.routeInformationProvider.value.uri.path == '/bc/rooms';
+    if (!hosts) return _listFollowingPane(context);
+    final shell = _hostShell ??= ShellController();
+    return ShellFrame(
+      controller: shell,
+      onNewChat: _showNewChatMenu,
+      chats: _listFollowingPane(context),
+      directory: const BCRoomDirectory(),
+      settings: const BCUserSettings(),
+    );
+  }
+
+  /// The room open in the right pane while the three-column layout shows it;
+  /// null in the phone layout and when no pane is hosted.
+  String? get openPaneRoomId {
+    final pane = widget.shell ?? _hostShell;
+    return pane != null && pane.paneActive ? pane.roomId.value : null;
+  }
+
+  /// The list, rebuilt when the pane opens another room so the open room's
+  /// row follows it.
+  Widget _listFollowingPane(BuildContext context) {
+    final pane = widget.shell ?? _hostShell;
+    if (pane == null) return _buildList(context);
+    return ValueListenableBuilder<String?>(
+      valueListenable: pane.roomId,
+      builder: (context, _, _) => _buildList(context),
+    );
+  }
+
+  /// Opens the same menu as the list's own "more" button, anchored to the
+  /// rail's new-chat button (the widest-window entry point to it).
+  void _showNewChatMenu() {
+    PopupMenuButtonState<String>? menu;
+    void visit(Element e) {
+      if (menu != null) return;
+      if (e is StatefulElement && e.state is PopupMenuButtonState<String>) {
+        menu = e.state as PopupMenuButtonState<String>;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    _moreMenuAnchor.currentContext?.visitChildElements(visit);
+    menu?.showButtonMenu();
+  }
+
+  final GlobalKey _moreMenuAnchor = GlobalKey();
+
+  Widget _buildList(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     final listItems = _chatListItems();
@@ -2581,9 +2769,12 @@ class BCChatListController extends BCChatListState
               ),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: MergeSemantics(child: Semantics(
-                identifier: ChatlistIds.popupRoomOptions,
-                child: PopupMenuButton<String>(
+              child: KeyedSubtree(
+                key: _moreMenuAnchor,
+                child: withSemanticsIdAndTooltip(
+                ChatlistIds.popupRoomOptions,
+                l10n.more,
+                PopupMenuButton<String>(
                 key: ChatlistKeys.popupRoomOptions,
               tooltip: l10n.more,
               // REQ-THEME-037: the label goes INSIDE the button, on the icon it
@@ -2729,7 +2920,8 @@ class BCChatListController extends BCChatListState
                 ),
               ],
             ),
-            )),
+            ),
+            ),
             ),
           ],
         ),

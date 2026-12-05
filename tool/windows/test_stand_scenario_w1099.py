@@ -4,115 +4,77 @@
 
 """Restart timing column and the unread badge step of the Windows stand scenario.
 
-The badge detector is falsified in both directions on PNGs drawn here: the
-same row once with the pill and once without. No stand login is in a fixture.
+The unread marker and the preview line are read through UIA (a fake tree,
+FakeUia): the same row once with the marker and once without. No stand login
+is in a fixture.
 """
 import os
 import sys
 
 import pytest
-from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stand_scenario as S  # noqa: E402
+import uia_reader as U  # noqa: E402
+from uia_fake import FakeUia  # noqa: E402
 
 ENV = {**{k: "x" for k in S.REQUIRED_ENV}, "STAND_PAIR_SUFFIX": "p1"}
-BAND = (0, 274, 1280, 329)          # room_row_band for a name at y 284
-PRIMARY = (30, 90, 220)
+ROW_ID = U.semantics_id("chatlist", "room-row")
+PREVIEW_ID = U.semantics_id("chatlist", "room-preview")
+ROW_BOX = (0, 274, 1280, 329)
 
 
-def _row_png(path, pill=None, avatar=True, lock=True, scrollbar=True):
-    img = Image.new("RGB", (1280, 720), (255, 255, 255))
-    d = ImageDraw.Draw(img)
-    if avatar:
-        d.ellipse((20, 280, 68, 328), fill=PRIMARY)          # 48 px, too high
-    d.rectangle((90, 284, 300, 296), fill=(40, 40, 40))      # name
-    d.rectangle((90, 308, 400, 318), fill=(120, 120, 120))   # preview
-    if lock:   # hollow, narrower than high
-        d.rectangle((310, 284, 322, 298), outline=PRIMARY, width=2)
-    if scrollbar:
-        d.rectangle((1270, 100, 1279, 600), fill=PRIMARY)
-    if pill:
-        x, y, w, h = pill
-        d.rounded_rectangle((x, y, x + w - 1, y + h - 1), radius=h // 2,
-                            fill=PRIMARY)
-        d.rectangle((x + w // 2 - 2, y + 4, x + w // 2 + 1, y + h - 5),
-                    fill=(255, 255, 255))                    # the digit
-    img.save(path)
-    return str(path)
+def _boom(*a, **k):
+    raise AssertionError("frame/OCR read of app state")
 
 
-def test_badge_found_on_the_row_with_it_and_not_on_the_same_row_without(
-        tmp_path):
-    with_badge = _row_png(tmp_path / "with.png", pill=(1100, 304, 20, 18))
-    without = _row_png(tmp_path / "without.png")
-    found = S.find_unread_badge(with_badge, BAND)
-    assert found is not None and abs(found[0] - 1110) <= 2 \
-        and abs(found[1] - 313) <= 2
-    assert S.find_unread_badge(without, BAND) is None
+def _no_frames(monkeypatch):
+    """The app's list is read through UIA only: every frame reader raises."""
+    for name in ("find_unread_badge", "find_room_row", "room_row_band",
+                 "has_unread_word"):
+        monkeypatch.setattr(S, name, _boom, raising=False)
 
 
-def test_badge_found_in_the_red_highlight_colour_and_a_wide_count(tmp_path):
-    path = tmp_path / "red.png"
-    img = Image.open(_row_png(tmp_path / "x.png"))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((1000, 304, 1030, 322), radius=9, fill=(200, 30, 30))
-    img.save(path)
-    assert S.find_unread_badge(str(path), BAND) is not None
+def test_the_frame_badge_finders_are_gone():
+    for name in ("find_unread_badge", "has_unread_word", "room_row_band",
+                 "find_room_row"):
+        assert not hasattr(S, name), name
 
 
-def test_avatar_lock_and_frame_edge_alone_are_not_a_badge(tmp_path):
-    only = _row_png(tmp_path / "o.png", avatar=True, lock=True, scrollbar=True)
-    assert S.find_unread_badge(only, BAND) is None
-    assert S.find_unread_badge(only, (0, 100, 1280, 600)) is None
-
-
-def test_a_badge_in_another_row_is_not_this_rows(tmp_path):
-    path = _row_png(tmp_path / "other.png", pill=(1100, 404, 20, 18))
-    assert S.find_unread_badge(path, BAND) is None
-    assert S.find_unread_badge(path, (0, 380, 1280, 440)) is not None
-
-
-def test_unread_word():
-    assert S.has_unread_word("scen-1 hello 1 unread")
-    assert not S.has_unread_word("scen-1 hello")
+def _tree(rooms=("scen-2",), unread=None, preview=None):
+    """A's chat list as UIA nodes: one row per room, an optional unread marker
+    inside the first row, an optional preview line."""
+    fu = FakeUia()
+    for i, name in enumerate(rooms):
+        y = 274 + i * 60
+        fu.add(ROW_ID, name, (0, y, 1280, y + 55))
+    if unread:
+        fu.add("", unread, (1100, 304, 1120, 322))
+    if preview is not None:
+        fu.add(PREVIEW_ID, preview, (90, 304, 700, 320))
+    return fu
 
 
 # -- the step ---------------------------------------------------------------
-def _unread_scenario(tmp_path, monkeypatch, frames):
-    """frames: png paths A's list shows, one per frame_a call of the step."""
+def _unread_scenario(tmp_path, monkeypatch, fu):
     sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
     sc.room = "scen-2"
     sc.say = lambda t: None
     clicks, sent, shots = [], [], []
     sc.click = clicks.append
-    it = iter(frames)
+    fu.attach(sc)
 
     def frame_a(name):
         shots.append(name)
-        return next(it)
+        return f"{name}.png"
     sc.frame_a = frame_a
     sc.frame_b = lambda name: name
-    sc.tsv_a = lambda path: ROWS
     sc.room_event_ids = lambda: set()
     sc.send_b = lambda text, prefix="07": sent.append(text)
     sc.await_b_event = lambda before, what: None
-    monkeypatch.setattr(S, "ocr", lambda *a, **k: "")
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    _no_frames(monkeypatch)
     return sc, clicks, sent, shots
-
-
-def _tsv(*rows):
-    head = "\t".join(["level", "page_num", "block_num", "par_num", "line_num",
-                      "word_num", "left", "top", "width", "height", "conf",
-                      "text"])
-    body = [f"5\t1\t1\t1\t{i}\t1\t{x * 2}\t{y * 2}\t100\t30\t90\t{w}"
-            for i, (w, x, y) in enumerate(rows)]
-    return "\n".join([head] + body)
-
-
-ROWS = _tsv(("scen-2", 90, 284))
-HEADER_ROWS = _tsv(("scen-2", 300, 60))   # the name in a chat's header
 
 
 def test_unread_step_is_before_restart_and_in_the_restart_block():
@@ -121,56 +83,90 @@ def test_unread_step_is_before_restart_and_in_the_restart_block():
     assert callable(S.Scenario.unread_before_restart)
 
 
-def test_unread_step_passes_with_a_badge_and_sends_the_probe(tmp_path,
-                                                             monkeypatch):
-    with_badge = _row_png(tmp_path / "w.png", pill=(1100, 304, 20, 18))
-    list_frame = _row_png(tmp_path / "l.png")
+def test_unread_step_passes_with_a_marker_and_sends_the_probe(tmp_path,
+                                                              monkeypatch):
     sc, clicks, sent, shots = _unread_scenario(
-        tmp_path, monkeypatch, [list_frame, with_badge])
+        tmp_path, monkeypatch, _tree(unread="1 unread"))
     sc.unread_before_restart()
     assert sent == [f"unread probe {sc.run}"]
     assert shots == ["11t-list", "11u-unread-list"]
     assert clicks == []   # already on the list: BACK is not pressed
 
 
-def test_unread_step_fails_without_a_badge(tmp_path, monkeypatch):
-    without = _row_png(tmp_path / "n.png")
+def test_unread_marker_is_found_by_the_name_of_the_pill_too(tmp_path,
+                                                            monkeypatch):
     sc, clicks, sent, shots = _unread_scenario(
-        tmp_path, monkeypatch, [without] * (3 + int(S.STEP_WAIT // S.STEP_POLL)))
+        tmp_path, monkeypatch, _tree(unread="3 UNREAD MESSAGES"))
+    sc.unread_before_restart()
+
+
+def test_unread_step_fails_without_a_marker(tmp_path, monkeypatch):
+    sc, clicks, sent, shots = _unread_scenario(tmp_path, monkeypatch, _tree())
     with pytest.raises(S.StepFail, match="no unread badge on the room row"):
         sc.unread_before_restart()
     assert sent == [f"unread probe {sc.run}"]
     assert shots[-1] == "11u-unread-list"
 
 
+def test_a_marker_in_another_row_is_not_this_rows(tmp_path, monkeypatch):
+    fu = _tree(rooms=("scen-2", "other"))
+    fu.add("", "2 unread", (1100, 334, 1120, 352))   # inside the second row
+    sc, clicks, sent, shots = _unread_scenario(tmp_path, monkeypatch, fu)
+    with pytest.raises(S.StepFail, match="no unread badge on the room row"):
+        sc.unread_before_restart()
+
+
 def test_unread_step_goes_back_when_a_chat_is_open(tmp_path, monkeypatch):
-    with_badge = _row_png(tmp_path / "w.png", pill=(1100, 304, 20, 18))
-    sc, clicks, sent, shots = _unread_scenario(
-        tmp_path, monkeypatch, [with_badge, with_badge])
-    sc.tsv_a = lambda path: HEADER_ROWS if len(shots) == 1 else ROWS
-    sc.unread_before_restart()
-    assert clicks == [S.BACK]
+    import uia_reader
+    fu = FakeUia()                # a chat is open: its Back label, no room row
+    fu.add("", uia_reader.arb_names("chatViewShortcutBackToRooms")[0],
+           (10, 10, 50, 30))
+    sc, clicks, sent, shots = _unread_scenario(tmp_path, monkeypatch, fu)
+    listed = _tree(unread="1 unread").nodes
 
-
-def test_unread_step_accepts_the_unread_word_when_no_pill_is_seen(
-        tmp_path, monkeypatch):
-    without = _row_png(tmp_path / "n.png")
-    sc, clicks, sent, shots = _unread_scenario(
-        tmp_path, monkeypatch, [without, without])
-    monkeypatch.setattr(S, "ocr", lambda *a, **k: "scen-2 hello 1 unread")
+    def on_read(f):
+        if clicks and len(f.nodes) == 1:     # BACK pressed: the list comes up
+            f.nodes[:] = listed
+    fu.on_read = on_read
     sc.unread_before_restart()
+    assert clicks == [(30, 20)]      # the centre of the Back label, by UIA
 
 
 # -- the preview step must accept the probe as the last message ---------------
-def test_preview_accepts_the_unread_probe_as_last_message(tmp_path,
-                                                          monkeypatch):
+def _preview_scenario(tmp_path, monkeypatch, fu):
     sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
     sc.room = "scen-2"
     sc.frame_a = lambda name: "f"
-    sc.tsv_a = lambda path: ROWS
     sc.say = lambda t: None
-    monkeypatch.setattr(S, "ocr", lambda *a, **k: "scen-2 unread probe 2026")
+    fu.attach(sc)
+    _no_frames(monkeypatch)
+    return sc
+
+
+def test_preview_accepts_the_unread_probe_as_last_message(tmp_path,
+                                                          monkeypatch):
+    sc = _preview_scenario(tmp_path, monkeypatch,
+                           _tree(preview="unread probe 2026"))
     sc.e2ee_preview_after_restart()
+
+
+def test_preview_with_no_messages_text_fails_in_both_locales(tmp_path,
+                                                             monkeypatch):
+    for text in ("No messages yet", "Пока нет сообщений"):
+        sc = _preview_scenario(tmp_path, monkeypatch, _tree(preview=text))
+        with pytest.raises(S.StepFail, match="there are no messages"):
+            sc.e2ee_preview_after_restart()
+
+
+def test_preview_miss_fails_through_uia_with_the_counts(tmp_path, monkeypatch):
+    sc = _preview_scenario(tmp_path, monkeypatch, _tree(rooms=("other",)))
+    with pytest.raises(S.StepFail, match="room row after the restart: UIA "
+                                         "missed: room row .*0 hits"):
+        sc.e2ee_preview_after_restart()
+    sc = _preview_scenario(tmp_path, monkeypatch, _tree())
+    with pytest.raises(S.StepFail, match="room preview after the restart: "
+                                         "UIA missed"):
+        sc.e2ee_preview_after_restart()
 
 
 # -- timing -------------------------------------------------------------------
@@ -207,15 +203,25 @@ def _timed(tmp_path, monkeypatch, list_after, history_after):
     sc.frame_a = lambda name: name
     sc.click = lambda *a: None
 
-    def shown(name):
-        after = list_after if name == "12-restart" else history_after
-        return clk.t - t_start["t"] >= after
+    fu = FakeUia()
 
-    def fake_ocr(path, *a, **k):
-        if not shown(path):
-            return "loading"
-        return "scen-2" if path == "12-restart" else "hello from b hello from a"
-    monkeypatch.setattr(S, "ocr", fake_ocr)
+    def tree(f):
+        """The UIA tree after that many seconds: the room row, later the
+        history text in the accessible names."""
+        f.clear()
+        f.add("", "BareChat", (0, 0, 1280, 720))   # window up, app not listed
+        f.add("", "Loading", (0, 0, 100, 20))
+        if "t" not in t_start:
+            return
+        el = clk.t - t_start["t"]
+        if el >= list_after:
+            f.add(U.semantics_id("chatlist", "room-row"), "scen-2",
+                  (10, 200, 300, 240))
+        if el >= history_after:
+            f.add("", "hello from b", (10, 300, 200, 330))
+            f.add("", "hello from a", (10, 340, 200, 370))
+    fu.on_read = tree
+    sc.uia = fu.attach(sc)
     monkeypatch.setattr(S.time, "sleep", sleep)
     monkeypatch.setattr(S.time, "monotonic", clk.mono)
     return sc, sleeps, clk

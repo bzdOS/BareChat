@@ -50,7 +50,7 @@ class _Backend implements MatrixBackend {
       gate?.future ?? Future<String?>.error(const MessageQueuedException('txn-q'));
 
   @override
-  Future<String?> sendMessage(String roomId, String contentJson) =>
+  Future<String?> sendMessage(String roomId, String contentJson, {String? sendToken}) =>
       sendTextMessage(roomId, contentJson);
 
   @override
@@ -94,9 +94,72 @@ void main() {
     expect(c.events, isEmpty);
   });
 
-  test('already_sent: false, bubble kept', () async {
+  test('already_sent, twin arrives after the old 10 s bound: redacted, not lost',
+      () async {
+    // Slow homeserver (sync rounds of 50 s seen): the confirmed copy lands
+    // well after the old 10 s wait. Delete used to give up and leave it.
     final (b, c) = await _open();
     b.outcome = 'already_sent';
+    final deleting = c.deleteMessage(c.events.single);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(b.redacted, isEmpty);
+    c.events = [
+      BCEvent(
+        r'$late1',
+        senderId: _me,
+        body: 'later',
+        messageType: 'm.text',
+        originServerTs: 1700000000000,
+        transactionId: 'txn1',
+      ),
+      ...c.events,
+    ];
+    c.notifyListeners();
+    expect(await deleting, isTrue);
+    expect(b.redacted, [r'$late1']);
+    expect(c.events.any((e) => e.id == 'queued-txn1'), isFalse);
+  });
+
+  test('in-flight delete ending queued, late twin: redacted, no plain copy',
+      () async {
+    final b = _Backend()..gate = Completer<String?>();
+    BareChatBackend.injectTestBackend(b);
+    b.outcome = 'not_found';
+    final c = ChatController(_roomId, BareChatBackend());
+    addTearDown(c.dispose);
+    c.events = [];
+    final sending = c.sendText('racing late');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final deleting = c.deleteMessage(c.events.single);
+    b.gate!.completeError(const MessageQueuedException('txn-late'));
+    await sending;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(c.events.where((e) => !e.redacted && e.body == 'racing late'),
+        isEmpty, reason: 'label stays while the confirmed copy is awaited');
+    c.events = [
+      BCEvent(
+        r'$late2',
+        senderId: _me,
+        body: 'racing late',
+        messageType: 'm.text',
+        originServerTs: 1700000000000,
+        transactionId: 'txn-late',
+      ),
+      ...c.events,
+    ];
+    c.notifyListeners();
+    expect(await deleting, isTrue);
+    expect(b.redacted, [r'$late2']);
+    expect(c.events.where((e) => !e.redacted && e.body == 'racing late'),
+        isEmpty);
+  });
+
+  test('already_sent, no twin ever: false, bubble kept', () async {
+    final (b, c) = await _open();
+    b.outcome = 'already_sent';
+    final old = ChatController.abortRaceWait;
+    ChatController.abortRaceWait = const Duration(milliseconds: 100);
+    addTearDown(() => ChatController.abortRaceWait = old);
     expect(await c.deleteMessage(c.events.single), isFalse);
     expect(b.aborts, hasLength(1));
     expect(b.redacted, isEmpty);

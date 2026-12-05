@@ -56,7 +56,7 @@ class _FakeBackend implements MatrixBackend {
   }) => replyGate.future;
 
   @override
-  Future<String?> sendMessage(String roomId, String body) =>
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) =>
       messageGate.future;
 
   @override

@@ -84,6 +84,45 @@ async fn token_client(hs: &str, token: &str) -> Result<Client, String> {
     Ok(client)
 }
 
+/// The sync a command's answer depends on. A rejected /sync (revoked token,
+/// 401 M_UNKNOWN_TOKEN) must be the command's failure, not an ok answer built
+/// from an empty local state.
+async fn first_sync(client: &Client) -> Result<(), String> {
+    first_sync_within(client, FIRST_SYNC_BOUND).await
+}
+
+/// The SDK retries a 5xx /sync without a limit, so a server answering 500
+/// would hang the command (and the probe that runs it) instead of failing it.
+const FIRST_SYNC_BOUND: Duration = Duration::from_secs(60);
+
+async fn first_sync_within(client: &Client, bound: Duration) -> Result<(), String> {
+    match tokio::time::timeout(bound, client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5)))).await {
+        Ok(r) => r.map(|_| ()).map_err(|e| format!("first sync failed: {}", error_chain(&e))),
+        Err(_) => Err(format!("first sync failed: no answer within {} s (server errors are being retried)", bound.as_secs())),
+    }
+}
+
+/// An error and every `source()` under it, joined by ": ", so a transport
+/// failure says why (refused, TLS, DNS) and not only "error sending request".
+fn error_chain(e: &dyn std::error::Error) -> String {
+    let mut out = e.to_string();
+    let mut cur = e.source();
+    let mut hops = 0;
+    while let Some(s) = cur {
+        let t = s.to_string();
+        if !out.contains(&t) {
+            out.push_str(": ");
+            out.push_str(&t);
+        }
+        cur = s.source();
+        hops += 1;
+        if hops >= 8 {
+            break;
+        }
+    }
+    out
+}
+
 async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<Client, String> {
     if let Ok(path) = std::env::var("BC_TOKEN_FILE") {
         if !path.is_empty() { return token_client(hs, &read_token_file(&path)?).await; }
@@ -183,7 +222,7 @@ async fn cmd_create_room(hs: &str, user: &str, pass: &str, device_id: Option<&st
 async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, body: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     // Один короткий синк, чтобы комната была известна локально.
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     // REQ-E2EE-003: refill this device's one-time-key pool against servers
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
@@ -206,7 +245,7 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
 
 async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, reply_to: &str, body: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     // REQ-E2EE-003: refill this device's one-time-key pool against servers
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
@@ -227,7 +266,7 @@ async fn cmd_send_reply(hs: &str, user: &str, pass: &str, device_id: Option<&str
 
 async fn cmd_react(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, event_id: &str, key: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     // REQ-E2EE-003: refill this device's one-time-key pool against servers
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
@@ -276,7 +315,7 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
 
 async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     // REQ-E2EE-003: refill this device's one-time-key pool against servers
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
@@ -289,7 +328,9 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
     // moment to retry over the (now restored) network before reading.
     client.send_queue().respawn_tasks_for_rooms_with_unsent_requests().await;
     tokio::time::sleep(Duration::from_secs(4)).await;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // A refresh after the first sync already succeeded: the cache read below
+    // answers either way, so a failed refresh does not fail the command.
+    let _ = first_sync(&client).await;
     // REQ-E2EE-003: refill this device's one-time-key pool against servers
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
@@ -361,6 +402,8 @@ fn console_event_json(val: &serde_json::Value) -> serde_json::Value {
         "origin_server_ts": val.get("origin_server_ts").and_then(|v| v.as_u64()).unwrap_or(0),
         "redacted": redacted,
     });
+    // Media events also carry url/file_url, mimetype, size, name, video_note, voice (new fields only).
+    if !redacted { barechat_core::console_media::add_media_fields(&mut ev, val); }
     // A reaction event names the event it annotates and the key (new fields only).
     if !redacted && val.get("type").and_then(|v| v.as_str()) == Some("m.reaction") {
         if let Some(rel) = val.get("content").and_then(|c| c.get("m.relates_to")) {
@@ -418,21 +461,66 @@ fn attach_reactions(events: &mut [serde_json::Value]) {
 /// `sync_once` plus GET /messages (and GET /state for `rooms`).
 async fn cmd_rooms(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     out(&barechat_core::console_rooms_json(&client, 50).await?);
     Ok(())
 }
 
 async fn cmd_view(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     out(&barechat_core::console_view_json(&client, room_id, limit).await?);
+    Ok(())
+}
+
+/// `send-file <room-id> <path> [--kind K] [--caption T] [--mime M] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]`
+fn parse_send_file_opts(args: &[&str]) -> Result<barechat_core::console_media::SendFileOpts, String> {
+    use barechat_core::console_media::{ConsoleMediaKind, SendFileOpts};
+    let mut o = SendFileOpts::default();
+    let mut i = 0;
+    while i < args.len() {
+        let v = args.get(i + 1).copied().ok_or_else(|| format!("{} needs a value", args[i]))?;
+        match args[i] {
+            "--kind" => o.kind = Some(ConsoleMediaKind::parse(v).ok_or_else(|| format!("unknown kind: {v}"))?),
+            "--caption" => o.caption = v.to_owned(),
+            "--mime" => o.mime = Some(v.to_owned()),
+            "--duration-ms" => o.duration_ms = Some(v.parse().map_err(|_| "bad --duration-ms".to_string())?),
+            "--dims" => {
+                let (w, h) = v.split_once('x').ok_or("--dims is WxH")?;
+                o.dims = Some((w.parse().map_err(|_| "bad --dims")?, h.parse().map_err(|_| "bad --dims")?));
+            }
+            "--thumb" => o.thumb = Some(PathBuf::from(v)),
+            "--wait" => o.wait_secs = Some(v.parse().map_err(|_| "bad --wait".to_string())?),
+            other => return Err(format!("unknown option: {other}")),
+        }
+        i += 2;
+    }
+    Ok(o)
+}
+
+async fn cmd_send_file(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, path: &str, opts: &barechat_core::console_media::SendFileOpts) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    barechat_core::refill_own_one_time_keys(&client).await;
+    let (line, confirmed) = barechat_core::console_media::console_send_file(&client, room_id, path, opts).await?;
+    out(&line);
+    if !confirmed { std::process::exit(1); }
+    Ok(())
+}
+
+async fn cmd_fetch_media(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, event_id: &str, out_dir: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    first_sync(&client).await?;
+    match barechat_core::console_media::console_fetch_media(&client, room_id, event_id, out_dir).await {
+        Ok(line) => out(&line),
+        Err((line, code)) => { out(&line); std::process::exit(code); }
+    }
     Ok(())
 }
 
 async fn cmd_invite(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, invitee: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     // REQ-E2EE-003: refill this device's one-time-key pool against servers
     // that never volunteer the count (see barechat_core::refill_own_one_time_keys).
     barechat_core::refill_own_one_time_keys(&client).await;
@@ -471,7 +559,7 @@ fn room_info_json(room_id: &str, encrypted: Option<bool>, joined: u64, invited: 
 
 async fn synced_room(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str) -> Result<matrix_sdk::Room, String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))
 }
@@ -600,7 +688,7 @@ fn backup_report(op: &str, core_json: &str, key_file: &str) -> Result<serde_json
 /// Same logic as `barechat_ensure_history_backup`, on the console's Client.
 async fn cmd_ensure_backup(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_file: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     let json = barechat_core::ensure_history_backup_for_client(&client).await;
     out(&ensure_backup_report(&json, key_file)?);
     Ok(())
@@ -610,7 +698,7 @@ async fn cmd_ensure_backup(hs: &str, user: &str, pass: &str, device_id: Option<&
 /// one (history only the old backup held is lost). The NEW key goes to the file.
 async fn cmd_reset_backup(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_file: &str) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     let json = barechat_core::reset_history_backup_for_client(&client).await;
     out(&reset_backup_report(&json, key_file)?);
     Ok(())
@@ -622,7 +710,7 @@ async fn cmd_reset_backup(hs: &str, user: &str, pass: &str, device_id: Option<&s
 async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<&str>, key_arg: &str) -> Result<(), String> {
     let key = resolve_secret(key_arg, &mut std::io::stdin().lock()).map_err(|e| e.replace("password", "recovery key"))?;
     let client = authed_client(hs, user, pass, device_id).await?;
-    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    first_sync(&client).await?;
     client.encryption().wait_for_e2ee_initialization_tasks().await;
     match client.encryption().recovery().recover_and_fix_backup(&key).await {
         Ok(()) => out(&serde_json::json!({"ok": true, "op": "recover-backup"})),
@@ -635,11 +723,13 @@ async fn cmd_recover_backup(hs: &str, user: &str, pass: &str, device_id: Option<
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     eprintln!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     eprintln!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     eprintln!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    eprintln!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
+    eprintln!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     eprintln!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
     eprintln!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
     eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
@@ -648,11 +738,13 @@ fn usage() -> ! {
 }
 
 fn print_help() -> ! {
-    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|send-file|fetch-media|react|redact|sync|timeline|rooms|view|e2ee-status|ensure-backup|reset-backup|recover-backup|first-sync|open-room|roundtrip|revoke-check> [args...]");
     println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]; <pass> may be - (stdin) or @FILE");
     println!("  ensure-backup <user> <pass> <key-file>: creates the key backup when absent, key goes to the file (mode 600), never stdout");
     println!("  reset-backup <user> <pass> <key-file>: recovery key lost: deletes the old server backup, creates a new one; the NEW key goes to the file (mode 600), never stdout");
     println!("  recover-backup <user> <pass> @KEYFILE: restore room keys from the backup");
+    println!("  send-file <user> <pass> <room-id> <path> [--kind file|image|video|audio|voice|video-note|sticker] [--caption TEXT] [--mime TYPE] [--duration-ms N] [--dims WxH] [--thumb PATH] [--wait SECS]: sends a file through the app's media path; prints one JSON line with event_id, kind, name, size, sha256 (exit 1 with queued:true when not confirmed in time)");
+    println!("  fetch-media <user> <pass> <room-id> <event-id> <out-dir>: downloads (decrypts) the attachment into <out-dir>/<name>; prints msgtype, name, size, sha256, video_note, voice, has_thumbnail (exit 2 with error redacted|not_found)");
     println!("  react <user> <pass> <room-id> <event-id> <key>: annotate an event; prints the reaction event id");
     println!("  timeline <user> <pass> <room-id> [limit]: events carry redacted and reactions [{{key,count}}]");
     println!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
@@ -1078,6 +1170,119 @@ mod tests {
         assert_eq!(body["m.relates_to"]["event_id"], "$target:mock");
         assert_eq!(body["m.relates_to"]["key"], "\u{1f44d}");
     }
+    /// Homeserver whose /sync is answered by `sync_status`/`sync_body`.
+    async fn sync_hs(listener: tokio::net::TcpListener, sync_status: &'static str, sync_body: &'static str) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        loop {
+            let (mut socket, _) = match listener.accept().await { Ok(x) => x, Err(_) => return };
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 16384];
+                let mut pending: Vec<u8> = Vec::new();
+                loop {
+                    let header_end = loop {
+                        if let Some(i) = pending.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; }
+                        match socket.read(&mut buf).await { Ok(0) | Err(_) => return, Ok(n) => pending.extend_from_slice(&buf[..n]) }
+                    };
+                    let head = String::from_utf8_lossy(&pending[..header_end]).to_string();
+                    let len: usize = head.lines()
+                        .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned()))
+                        .and_then(|v| v.parse().ok()).unwrap_or(0);
+                    while pending.len() < header_end + len {
+                        match socket.read(&mut buf).await { Ok(0) | Err(_) => return, Ok(n) => pending.extend_from_slice(&buf[..n]) }
+                    }
+                    pending.drain(..header_end + len);
+                    let path = head.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("").to_string();
+                    let (status, reply) = if path.contains("/login") {
+                        ("200 OK", "{\"user_id\":\"@u:mock\",\"access_token\":\"tok\",\"device_id\":\"DEV\"}")
+                    } else if path.contains("/sync") {
+                        (sync_status, sync_body)
+                    } else if path.contains("/versions") {
+                        ("200 OK", "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}")
+                    } else if path.contains("/whoami") {
+                        ("200 OK", "{\"user_id\":\"@u:mock\",\"device_id\":\"DEV\"}")
+                    } else if path.contains("/keys/upload") {
+                        ("200 OK", "{\"one_time_key_counts\":{\"signed_curve25519\":50}}")
+                    } else if path.contains("/keys/query") {
+                        ("200 OK", "{\"device_keys\":{},\"failures\":{}}")
+                    } else if path.contains("/members") || path.contains("/messages") {
+                        ("200 OK", "{\"chunk\":[]}")
+                    } else {
+                        ("200 OK", "{}")
+                    };
+                    let out = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{reply}", reply.len());
+                    if socket.write_all(out.as_bytes()).await.is_err() { return; }
+                    let _ = socket.flush().await;
+                }
+            });
+        }
+    }
+    const REVOKED: &str = "{\"errcode\":\"M_UNKNOWN_TOKEN\",\"error\":\"fake revoked\",\"soft_logout\":false}";
+    async fn with_sync_hs<F, Fut, T>(status: &'static str, body: &'static str, tag: &str, f: F) -> T
+    where F: FnOnce(String) -> Fut, Fut: std::future::Future<Output = T> {
+        // BARECHAT_DB_PATH is process-wide: one mock-homeserver test at a time.
+        static ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        let _guard = ENV_LOCK.lock().await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(sync_hs(listener, status, body));
+        let dir = std::env::temp_dir().join(format!("bc_console_first_sync_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        unsafe { std::env::set_var("BARECHAT_DB_PATH", dir.join("bc.db")); }
+        let r = f(url).await;
+        server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
+        r
+    }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn rooms_fails_when_the_first_sync_is_rejected_with_401() {
+        let r = with_sync_hs("401 Unauthorized", REVOKED, "rooms401", |u| async move { cmd_rooms(&u, "u", "pw", None).await }).await;
+        let e = r.expect_err("a rejected /sync must fail rooms, not answer ok with 0 rooms");
+        assert!(e.starts_with("first sync failed: "), "{e}");
+        assert!(e.contains("M_UNKNOWN_TOKEN"), "{e}");
+    }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn view_fails_when_the_first_sync_is_rejected_with_401() {
+        let r = with_sync_hs("401 Unauthorized", REVOKED, "view401", |u| async move { cmd_view(&u, "u", "pw", None, "!r:mock", 5).await }).await;
+        let e = r.expect_err("a rejected /sync must fail view");
+        assert!(e.starts_with("first sync failed: "), "{e}");
+        assert!(e.contains("M_UNKNOWN_TOKEN"), "{e}");
+    }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn rooms_is_still_ok_when_the_first_sync_succeeds_with_an_empty_body() {
+        let r = with_sync_hs("200 OK", "{\"next_batch\":\"s1\"}", "rooms200", |u| async move { cmd_rooms(&u, "u", "pw", None).await }).await;
+        assert_eq!(r, Ok(()));
+    }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn first_sync_fails_within_its_bound_when_the_server_keeps_answering_500() {
+        let r = with_sync_hs("500 Internal Server Error", "{\"errcode\":\"M_UNKNOWN\",\"error\":\"fake 500\"}", "sync500", |u| async move {
+            let c = authed_client(&u, "u", "pw", None).await?;
+            let t = std::time::Instant::now();
+            // outer guard: without the bound the SDK retries for ever and this test would hang
+            let r = tokio::time::timeout(Duration::from_secs(30), first_sync_within(&c, Duration::from_secs(3))).await
+                .map_err(|_| "first_sync_within did not return within 30 s".to_string())?;
+            Ok::<_, String>((r, t.elapsed()))
+        }).await;
+        let (r, took) = r.expect("client and bounded sync");
+        let e = r.expect_err("a /sync that keeps answering 500 must fail the command");
+        assert!(e.starts_with("first sync failed: no answer within 3 s"), "{e}");
+        assert!(took < Duration::from_secs(10), "{took:?}");
+    }
+    #[derive(Debug)]
+    struct E(&'static str, Option<Box<E>>);
+    impl std::fmt::Display for E {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(self.0) }
+    }
+    impl std::error::Error for E {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> { self.1.as_deref().map(|e| e as _) }
+    }
+    #[test]
+    fn error_chain_names_every_cause_once() {
+        let e = E("error sending request", Some(Box::new(E("client error (Connect)", Some(Box::new(E("Connection refused (os error 111)", None)))))));
+        assert_eq!(error_chain(&e), "error sending request: client error (Connect): Connection refused (os error 111)");
+        let dup = E("http error: timed out", Some(Box::new(E("timed out", None))));
+        assert_eq!(error_chain(&dup), "http error: timed out");
+    }
     #[test]
     fn secret_from_stdin() {
         let mut r = std::io::Cursor::new(b"hunter2\r\nrest".to_vec());
@@ -1237,6 +1442,11 @@ async fn main() {
         "send" => cmd_send(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "body")).await,
         "send-reply" => cmd_send_reply(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "reply-to-event-id"), get(4, "body")).await,
         "react" => cmd_react(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), get(4, "key")).await,
+        "send-file" => {
+            let opts = match parse_send_file_opts(&pos[pos.len().min(4)..]) { Ok(o) => o, Err(e) => fail(e) };
+            cmd_send_file(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "path"), &opts).await
+        }
+        "fetch-media" => cmd_fetch_media(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), get(4, "out-dir")).await,
         "invite" => cmd_invite(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "user-id")).await,
         "join" => cmd_join(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
         "redact" => cmd_redact(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "event-id"), pos.get(4).copied()).await,

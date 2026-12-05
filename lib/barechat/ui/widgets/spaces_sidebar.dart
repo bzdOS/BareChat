@@ -609,7 +609,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
           left: width - 4,
           child: Material(
             color: Colors.transparent,
-            child: withSemanticsId(SpacesSidebarIds.railCollapseButton, IconButton(
+            child: withSemanticsIdAndTooltip(SpacesSidebarIds.railCollapseButton, 'Hide spaces sidebar', IconButton(
               key: SpacesSidebarKeys.railCollapseButton,
               tooltip: 'Hide spaces sidebar',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

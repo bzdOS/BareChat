@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Design tokens of BareChat, design system 0.9: colours for the light and the dark
+theme, font families with their bundled faces, the type scale and the corner radii.
+The only source of the app's look; scripts/gen_design_tokens.py turns it into
+lib/barechat/generated/design_tokens.g.dart.
+-->
+<design_tokens version="0.9">
+  <colors>
+    <color id="bg" role="app background" light="#F4F3EE" dark="#0F1311"/>
+    <color id="bg1" role="side columns" light="#FBFAF7" dark="#121714"/>
+    <color id="sur" role="cards and bubbles of others" light="#FFFFFF" dark="#171D19"/>
+    <color id="sur2" role="inputs and chips" light="#F1F0EA" dark="#1D2420"/>
+    <color id="bd" role="border" light="#E3E1D8" dark="#262E29"/>
+    <color id="bd2" role="stronger border" light="#CFCDC2" dark="#3A443D"/>
+    <color id="ink" role="main text" light="#20241F" dark="#E8ECE6"/>
+    <color id="ink2" role="secondary text" light="#5A6157" dark="#9AA69B"/>
+    <color id="ink3" role="hints and captions" light="#8A9184" dark="#6E7A70"/>
+    <color id="acc" role="accent: send button, own bubble tint, unread badges, links" light="#0E7A5C" dark="#43C68B"/>
+    <color id="acc2" role="accent pressed" light="#0B654C" dark="#5AD49D"/>
+    <color id="accSoft" role="accent background" light="#E3F1E9" dark="#16342A"/>
+    <color id="accInk" role="text on accent" light="#FFFFFF" dark="#07130D"/>
+    <color id="blue" role="read ticks and info" light="#2F6BE4" dark="#7FB0FF"/>
+    <color id="blueSoft" role="info background" light="#E4ECFB" dark="#1B2A44"/>
+    <color id="amber" role="relay and warnings" light="#9A5B0B" dark="#F0B44C"/>
+    <color id="amberHi" role="relay and warnings, highlighted" light="#D97706" dark="#F0B44C"/>
+    <color id="amberSoft" role="warning background" light="#F7EBD9" dark="#3A2E17"/>
+    <color id="violet" role="review" light="#7A4FD0" dark="#B9A0F5"/>
+    <color id="violetSoft" role="review background" light="#ECE6F8" dark="#2A2340"/>
+    <color id="red" role="errors, dead end, destructive" light="#CE3B31" dark="#F08A7E"/>
+    <color id="redSoft" role="error background" light="#F9E5E2" dark="#3D211D"/>
+    <color id="slate" role="offline" light="#6E7681" dark="#97A1A8"/>
+    <color id="slateSoft" role="offline background" light="#ECEDEA" dark="#242B2E"/>
+    <color id="scrim" role="dimming behind dialogs" light="rgba(24,28,24,.5)" dark="rgba(0,0,0,.66)"/>
+  </colors>
+  <fonts>
+    <font id="text" family="Inter">
+      <face weight="400" asset="assets/fonts/Inter/Inter-Regular.ttf"/>
+      <face weight="500" asset="assets/fonts/Inter/Inter-Medium.ttf"/>
+      <face weight="600" asset="assets/fonts/Inter/Inter-SemiBold.ttf"/>
+      <face weight="700" asset="assets/fonts/Inter/Inter-Bold.ttf"/>
+      <face weight="800" asset="assets/fonts/Inter/Inter-ExtraBold.ttf"/>
+    </font>
+    <font id="mono" family="JetBrains Mono">
+      <face weight="400" asset="assets/fonts/JetBrainsMono/JetBrainsMono-Regular.ttf"/>
+      <face weight="500" asset="assets/fonts/JetBrainsMono/JetBrainsMono-Medium.ttf"/>
+      <face weight="600" asset="assets/fonts/JetBrainsMono/JetBrainsMono-SemiBold.ttf"/>
+      <face weight="700" asset="assets/fonts/JetBrainsMono/JetBrainsMono-Bold.ttf"/>
+    </font>
+    <font id="display" family="Unbounded">
+      <face weight="500" asset="assets/fonts/Unbounded/Unbounded-Medium.ttf"/>
+      <face weight="700" asset="assets/fonts/Unbounded/Unbounded-Bold.ttf"/>
+    </font>
+  </fonts>
+  <typography>
+    <style id="display" font="text" size="24" weight="800"/>
+    <style id="headline" font="text" size="21" weight="800"/>
+    <style id="title" font="text" size="16" weight="700"/>
+    <style id="itemTitle" font="text" size="13.5" weight="600"/>
+    <style id="body" font="text" size="13" weight="400"/>
+    <style id="bodySmall" font="text" size="12" weight="400"/>
+    <style id="label" font="text" size="12" weight="600"/>
+    <style id="caption" font="text" size="10.5" weight="700" letterSpacing="1.1" uppercase="true"/>
+    <style id="meta" font="text" size="11" weight="500" tabularFigures="true"/>
+    <style id="chip" font="text" size="10" weight="600"/>
+    <style id="mono" font="mono" size="12" weight="400"/>
+  </typography>
+  <radii>
+    <radius id="chip" value="6"/>
+    <radius id="input" value="10"/>
+    <radius id="card" value="14"/>
+    <radius id="bubble" value="16"/>
+    <radius id="pill" value="999"/>
+  </radii>
+</design_tokens>

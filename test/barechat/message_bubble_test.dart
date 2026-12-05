@@ -6,6 +6,7 @@
 // gesture disambiguation) and REQ-CHAT-058 (thread reply indicator).
 import 'dart:math' show pow;
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -4400,7 +4401,7 @@ void main() {
       return (container.decoration! as BoxDecoration).color;
     }
 
-    testWidgets('incoming unsupported bubble fill is surfaceContainerHighest', (
+    testWidgets('incoming unsupported bubble fill is the surface token', (
       tester,
     ) async {
       final e = BCEvent(
@@ -4415,7 +4416,7 @@ void main() {
       await tester.pumpWidget(bubbleWithTheme(e, outgoing: false));
       final scheme = darkScheme();
       final fill = bubbleDecorationColor(tester);
-      expect(fill, scheme.surfaceContainerHighest);
+      expect(fill, BCTokens.light.sur);
       expect(fill, isNot(scheme.primary));
     });
 

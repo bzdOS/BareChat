@@ -403,6 +403,37 @@ pub(crate) fn invite_echo_fingerprint(resp: &matrix_sdk::sync::SyncResponse) -> 
 /// round of an invite echo, never lose data.
 pub(crate) const EARLY_EMPTY_FINGERPRINT: u64 = 0xEA51_E000_E111_7700;
 
+/// Longest error text (in chars) a failed round's log line carries.
+pub(crate) const SYNC_ERROR_LOG_MAX_CHARS: usize = 300;
+
+// START_SYNC_ERROR_LOG_TEXT
+/// purpose: The text of a failed /sync round as it goes into the log line.
+/// intent: The error's own text can hold the request URL (reqwest prints
+///   `error sending request for url (...)`, with its query: the `since` batch
+///   token, the filter) and whatever message the server sent back. The
+///   client sends the access token as an `Authorization` header, never in
+///   the URL, so it is not in that text; the line goes through
+///   `mask_log_line` anyway (an `access_token=` value, a Bearer value, user
+///   ids, long opaque runs), and masking runs BEFORE the cut so a token cut
+///   in half cannot slip past the masker. Newlines become spaces: one round,
+///   one line.
+/// input: text: &str - `e.to_string()` of the round's error.
+/// output: String - masked, single-line, at most SYNC_ERROR_LOG_MAX_CHARS chars.
+/// sideEffects: none
+// END_SYNC_ERROR_LOG_TEXT
+pub(crate) fn sync_error_for_log(text: &str) -> String {
+    crate::log_mask::mask_log_line(text)
+        .chars()
+        .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
+        .take(SYNC_ERROR_LOG_MAX_CHARS)
+        .collect()
+}
+
+/// The part appended to the round-end line of a failed round.
+pub(crate) fn sync_error_log_suffix(kind: SyncErrorKind, text: &str) -> String {
+    format!(" error_kind={} error={}", kind.as_str(), sync_error_for_log(text))
+}
+
 // START_SYNC_ROUND_ECHO_CLASSIFY
 /// purpose: Classifies a successful /sync round for echo pacing (REQ-CHAT-089).
 ///   Two kinds of round are echoes: an invite-only round (see
@@ -570,7 +601,10 @@ pub(crate) fn sync_response_shape(resp: &matrix_sdk::sync::SyncResponse) -> Stri
 /// sideEffects: at most one flush task runs at a time; a kick that arrives
 ///   while it runs makes it go around once more, so a request produced during
 ///   a flush is never left waiting for the next round. Dropping the value
-///   aborts a running flush.
+///   aborts a running flush, so the value is owned by the client handle
+///   (`BareChatClient::crypto_flusher`, see `flusher_for`), never by the
+///   sync task: a sync restart aborts that task and must not abort a
+///   key upload in flight.
 // END_CRYPTO_FLUSHER
 pub(crate) struct CryptoFlusher {
     pub(crate) client: Client,
@@ -600,9 +634,16 @@ impl CryptoFlusher {
         let task = tokio::spawn(async move {
             loop {
                 rerun.store(false, Ordering::SeqCst);
-                if let Err(e) = client.send_outgoing_requests().await {
+                let pass_started = std::time::Instant::now();
+                let result = client.send_outgoing_requests().await;
+                if let Err(e) = &result {
                     tracing::warn!("crypto-flush: outgoing E2EE requests failed: {e}");
                 }
+                tracing::info!(
+                    "crypto-flush: pass done ok={} ms={}",
+                    result.is_ok(),
+                    pass_started.elapsed().as_millis()
+                );
                 if rerun.load(Ordering::SeqCst) {
                     continue;
                 }
@@ -631,6 +672,108 @@ impl Drop for CryptoFlusher {
     }
 }
 
+/// The flusher of this handle's client: the one in `slot` while it still
+/// belongs to the same account (user and device), else a fresh one that
+/// replaces it (the old one is dropped, which aborts its flush: the client it
+/// was sending for is gone). A sync restart on the same client therefore
+/// keeps the very same flusher and any flush running in it.
+pub(crate) fn flusher_for(slot: &mut Option<Arc<CryptoFlusher>>, client: &Client) -> Arc<CryptoFlusher> {
+    if let Some(f) = slot {
+        if f.client.user_id() == client.user_id() && f.client.device_id() == client.device_id() {
+            return f.clone();
+        }
+    }
+    let f = Arc::new(CryptoFlusher::new(client.clone()));
+    *slot = Some(f.clone());
+    f
+}
+
+// START_SYNC_LOOP_REGISTRY
+// purpose: At most ONE background sync loop per client session (user id +
+//   device id + store path) in this process, whatever the callers do. Every handle
+//   (`BareChatClient`) owns its own `sync_task`, and a restart on the SAME
+//   handle aborts the old task; but a second handle for the same session (a
+//   caller that opened the store again without destroying the first handle, a
+//   second engine in the process) used to keep its own loop running beside the
+//   new one, each long-polling /sync and each handing out the same receipts.
+// choice: starting while one runs STOPS THE OLD ONE FIRST and waits until it
+//   has ended, then starts the new one (not "return the running one"): the
+//   results of a loop go to the sync state of ITS handle, and the caller polls
+//   the handle it just started on, so keeping the old loop would leave that
+//   handle with no loop at all; and a restart is how a stale socket after an
+//   Android freeze is dropped.
+// sideEffects: the old task is aborted (its in-flight long-poll is dropped
+//   with it) and `SyncLoopGuard::drop` marks it ended, then the start goes on.
+//   Logs `sync loop start id=N`, `sync loop start: replacing running id=M`
+//   (warn) and `sync loop stop id=N reason=...`. No tokens in any line.
+// END_SYNC_LOOP_REGISTRY
+struct SyncLoopSlot {
+    id: u64,
+    abort: tokio::task::AbortHandle,
+    ended: Arc<(Mutex<bool>, std::sync::Condvar)>,
+    reason: Arc<Mutex<&'static str>>,
+}
+
+static SYNC_LOOPS: Mutex<std::collections::BTreeMap<String, SyncLoopSlot>> =
+    Mutex::new(std::collections::BTreeMap::new());
+static SYNC_START_LOCK: Mutex<()> = Mutex::new(());
+static NEXT_SYNC_LOOP_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// Dropped with the loop's future (task end, abort, runtime shutdown): logs the
+/// stop, frees the registry slot and wakes whoever waits for the end.
+struct SyncLoopGuard {
+    key: String,
+    id: u64,
+    ended: Arc<(Mutex<bool>, std::sync::Condvar)>,
+    reason: Arc<Mutex<&'static str>>,
+}
+
+impl SyncLoopGuard {
+    fn set_reason(&self, why: &'static str) {
+        *self.reason.lock().unwrap_or_else(|p| p.into_inner()) = why;
+    }
+}
+
+impl Drop for SyncLoopGuard {
+    fn drop(&mut self) {
+        let why = *self.reason.lock().unwrap_or_else(|p| p.into_inner());
+        tracing::info!("sync loop stop id={} reason={why}", self.id);
+        {
+            let mut loops = SYNC_LOOPS.lock().unwrap_or_else(|p| p.into_inner());
+            if loops.get(&self.key).map(|s| s.id) == Some(self.id) {
+                loops.remove(&self.key);
+            }
+        }
+        let (flag, cv) = &*self.ended;
+        *flag.lock().unwrap_or_else(|p| p.into_inner()) = true;
+        cv.notify_all();
+    }
+}
+
+/// How long a start waits for the loop it replaces to end.
+const SYNC_LOOP_STOP_WAIT: Duration = Duration::from_secs(5);
+
+/// Stop the running loop of `key`, if any, and wait until it has ended.
+fn stop_running_sync_loop(key: &str) {
+    let old = {
+        let loops = SYNC_LOOPS.lock().unwrap_or_else(|p| p.into_inner());
+        loops.get(key).map(|s| (s.id, s.abort.clone(), s.ended.clone(), s.reason.clone()))
+    };
+    let Some((id, abort, ended, reason)) = old else { return };
+    let (flag, cv) = &*ended;
+    if *flag.lock().unwrap_or_else(|p| p.into_inner()) { return; }
+    tracing::warn!("sync loop start: replacing running id={id}");
+    *reason.lock().unwrap_or_else(|p| p.into_inner()) = "replaced";
+    abort.abort();
+    let done = flag.lock().unwrap_or_else(|p| p.into_inner());
+    let (done, _) = cv
+        .wait_timeout_while(done, SYNC_LOOP_STOP_WAIT, |d| !*d)
+        .unwrap_or_else(|p| p.into_inner());
+    if !*done {
+        tracing::warn!("sync loop id={id} did not end within {:?} after abort", SYNC_LOOP_STOP_WAIT);
+    }
+}
+
 /// Start (or restart) the background sync loop. Non-blocking — returns
 /// immediately; results are polled via barechat_sync_poll.
 #[unsafe(no_mangle)]
@@ -649,9 +792,31 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
     spawn_redecrypt_listener(bc, client.clone());
     let redecrypted = bc.redecrypted.clone();
     let unread = bc.unread.clone();
+    let crypto_flusher = flusher_for(&mut bc.crypto_flusher, &client);
+    // One loop per session in the process: stop the old one (this handle's or
+    // another handle's of the same user and device) and wait for its end.
+    let _start_guard = SYNC_START_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(task) = bc.sync_task.take() { task.abort(); }
+    let loop_key = format!(
+        "{}|{}|{}",
+        client.user_id().map(|u| u.to_string()).unwrap_or_default(),
+        client.device_id().map(|d| d.to_string()).unwrap_or_default(),
+        bc.db_path.clone().unwrap_or_default()
+    );
+    stop_running_sync_loop(&loop_key);
+    let loop_id = NEXT_SYNC_LOOP_ID.fetch_add(1, Ordering::SeqCst);
+    let loop_ended = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+    let loop_reason: Arc<Mutex<&'static str>> = Arc::new(Mutex::new("aborted"));
+    let loop_guard = SyncLoopGuard {
+        key: loop_key.clone(),
+        id: loop_id,
+        ended: loop_ended.clone(),
+        reason: loop_reason.clone(),
+    };
+    tracing::info!("sync loop start id={loop_id}");
     sync_status_update(&state, |s| s.loop_started());
     let task = bc.rt.spawn(async move {
+        let loop_guard = loop_guard;
         // REQ-PUSH-008: `Client::latest_events()`'s `listen_to_room` below only
         // ever gets fed real data if the `EventCache` is actually subscribed to
         // sync responses first — matrix-sdk's own doc comment: "Starts
@@ -677,7 +842,6 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
         let mut delay = Duration::from_secs(5);
         let mut probe_down = false;
-        let crypto_flusher = CryptoFlusher::new(client.clone());
         let mut round_no: u64 = 0;
         // REQ-CHAT-089: invite-echo pacing state (see echo_step).
         let mut echo = EchoState::default();
@@ -728,6 +892,9 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             // What this round's response held, for the round-end log line:
             // a loop that returns at once every round is explained by this.
             let mut round_shape = String::new();
+            // Why a failed round failed (" error_kind=.. error=.."), empty for
+            // a round that answered; closes the "outcome=error" gap in the log.
+            let mut round_error = String::new();
             let round_outcome = match &resp {
                 Ok(Ok(_)) => "ok",
                 Ok(Err(_)) => "error",
@@ -883,6 +1050,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         st.error = Some(e.to_string());
                     }
                     let err_kind = classify_sync_error(e.client_api_error_kind(), server_answered);
+                    round_error = sync_error_log_suffix(err_kind, &e.to_string());
                     sync_status_update(&state, |s| s.round_failed(err_kind, ended));
                     startup_progress_update(&account, |p| p.sync_round_failed(&e.to_string()));
                     if ended {
@@ -894,6 +1062,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         // Dart (barechat_session_ended) and stop retrying.
                         session_ended.store(true, Ordering::SeqCst);
                         startup_progress_update(&account, |p| p.sync_session_ended());
+                        loop_guard.set_reason("session_ended");
                         break;
                     }
                 }
@@ -908,6 +1077,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                         st.error =
                             Some("sync round timed out; network unreachable".to_string());
                     }
+                    round_error = sync_error_log_suffix(SyncErrorKind::Network, "sync round timed out; network unreachable");
                     sync_status_update(&state, |s| s.round_failed(SyncErrorKind::Network, false));
                     startup_progress_update(&account, |p| p.sync_round_failed("sync round timed out; network unreachable"));
                 }
@@ -963,7 +1133,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                 }
             } else {
                 tracing::info!(
-                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}",
+                    "sync round end first={first_round} round={round_no} outcome={round_outcome} ms={}{round_error}",
                     round_started.elapsed().as_millis()
                 );
                 // Failure: back off 5s -> 10s -> ... -> 60s, but cut the sleep
@@ -982,6 +1152,10 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
             }
         }
     });
+    SYNC_LOOPS.lock().unwrap_or_else(|p| p.into_inner()).insert(
+        loop_key,
+        SyncLoopSlot { id: loop_id, abort: task.abort_handle(), ended: loop_ended, reason: loop_reason },
+    );
     bc.sync_task = Some(task);
     0
 }
@@ -991,9 +1165,12 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char {
     let bc = handle_mut!(handle, err_json("null client handle"));
-    let mut st = match bc.sync.lock() {
+    // UI-isolate read: never wait for the sync task's lock. Busy -> "{}" (nothing
+    // yet); the slot keeps its payload for the next poll.
+    let mut st = match bc.sync.try_lock() {
         Ok(s) => s,
-        Err(_) => return to_c_string(r#"{"error":"sync lock poisoned"}"#),
+        Err(std::sync::TryLockError::WouldBlock) => return to_c_string("{}"),
+        Err(std::sync::TryLockError::Poisoned(_)) => return to_c_string(r#"{"error":"sync lock poisoned"}"#),
     };
     if let Some(e) = st.error.take() {
         return to_c_string(&error_payload(&e));

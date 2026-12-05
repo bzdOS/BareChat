@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:flutter/material.dart';
 
@@ -13,6 +14,9 @@ class OledSettings {
 
 class BareChatTheme {
   static ThemeData oledDark(ThemeData base) {
+    final palette = base.extension<BCPalette>() ?? BCTokens.dark;
+    // Fixed on purpose: OLED mode is pure black plus a near-black ramp (0x05..0x14)
+    // so pixels switch off; the design system defines no OLED surfaces.
     return base.copyWith(
       scaffoldBackgroundColor: Colors.black,
       colorScheme: base.colorScheme.copyWith(
@@ -34,7 +38,7 @@ class BareChatTheme {
       bottomSheetTheme: base.bottomSheetTheme.copyWith(
         backgroundColor: const Color(0xFF0A0A0A),
       ),
-      dividerColor: Colors.grey.withValues(alpha: 0.15),
+      dividerColor: palette.bd,
       dialogTheme: DialogThemeData(backgroundColor: const Color(0xFF0A0A0A)),
     );
   }

@@ -1,0 +1,16 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+arm-photo-pack	arm-picker	-	-	-	-	files:my-photo-pack.zip	-	yes
+open-emoji-stickers-menu	tap	chat.chat-composer-emoji-stickers	-	-	-	-	-	yes
+pick-stickers	tap	chat.chat-composer-sticker-entry	-	-	-	-	-	yes
+expect-no-sticker-yet	expect-absent	sticker-manager.sticker-tile	-	-	-	-	-	yes
+tap-import-pack	tap	sticker-manager.import-pack	-	-	-	-	-	yes
+confirm-pack-name	tap-text	-	-	-	-	Ok	-	yes
+answer-no-background-removal	tap-text	-	-	skip	-	-	-	yes
+expect-backend-got-photo-bytes	expect-backend-call	-	-	-	-	uploadMedia:my-photo.png|1680|48b5463f6d1378d4758c54efd099a71ec3a8b0f43ec5da1cc9a0c2a500414b64|image/png	-	yes
+expect-one-upload	expect-backend-call	-	-	-	-	count:uploadMedia:=1	-	yes
+expect-sticker-in-picker	expect-count	sticker-manager.sticker-tile	-	-	-	1	-	yes
+tap-new-sticker	tap	sticker-manager.sticker-tile	-	-	-	-	-	yes
+expect-backend-got-m-sticker	expect-backend-call	-	-	-	-	sendSticker:mxc://localhost/upload-1|uploaded=true	-	yes
+expect-one-sticker-event	expect-backend-call	-	-	-	-	count:sendSticker:=1	-	yes

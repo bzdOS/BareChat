@@ -164,6 +164,7 @@ class _CoreLogOverlayState extends State<CoreLogOverlay> {
     final toggle = Align(
       alignment: Alignment.centerRight,
       child: Material(
+        // Fixed on purpose: debug log overlay is white text on a black scrim in every theme.
         color: Colors.black54,
         child: InkWell(
           onTap: () => setState(() => _collapsed = !_collapsed),

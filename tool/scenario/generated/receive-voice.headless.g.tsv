@@ -1,0 +1,7 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+expect-no-voice-yet	expect-absent	chat.message-bubble	-	voiceMessage	-	-	-	yes
+backend-emits-media	backend-emit	-	-	-	-	m.audio|voice-message.ogg|audio/ogg|20480|duration=4000|voice=1	-	yes
+expect-voice-player	expect-media	chat.message-bubble	-	-	-	audio	-	yes
+expect-one-new-bubble	expect-count	chat.message-bubble	-	-	-	4	-	yes

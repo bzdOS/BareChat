@@ -109,7 +109,15 @@ pub(crate) fn startup_progress_update(state: &AccountState, f: impl FnOnce(&mut 
 pub extern "C" fn barechat_startup_progress(handle: *mut BareChatClient) -> *mut c_char {
     if handle.is_null() { return to_c_string(&StartupProgress::default().to_json()); }
     let bc = unsafe { &*handle };
-    to_c_string(&bc.account.startup_progress.lock().unwrap_or_else(|p| p.into_inner()).to_json())
+    // UI-isolate read: never wait for a writer. Busy -> the last progress this read saw.
+    let now = match bc.account.startup_progress.try_lock() {
+        Ok(p) => Some(p.clone()),
+        Err(std::sync::TryLockError::Poisoned(p)) => Some(p.into_inner().clone()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    };
+    let mut last = bc.account.startup_progress_last.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(p) = now { *last = Some(p); }
+    to_c_string(&last.clone().unwrap_or_default().to_json())
 }
 // END_BARECHAT_STARTUP_PROGRESS
 

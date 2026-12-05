@@ -159,6 +159,8 @@ mod room_create;
 mod media;
 mod account_flows;
 mod backup;
+#[cfg(test)]
+mod sync_flusher_tests;
 mod devices;
 mod state_events;
 mod room_events;
@@ -185,6 +187,7 @@ mod autogen_ffi;
 mod tests_sync_truncation;
 mod unread;
 mod console_view;
+pub mod console_media;
 mod outbox;
 #[cfg(test)]
 mod tests_lifecycle;
@@ -196,13 +199,21 @@ mod tests_misc_b;
 #[cfg(test)]
 mod tests_sync_state;
 #[cfg(test)]
+mod tests_sync_single_loop;
+#[cfg(test)]
 mod tests_member_counts;
 #[cfg(test)]
 mod tests_room_open_requests;
 #[cfg(test)]
 mod tests_console_rooms;
 #[cfg(test)]
+mod tests_console_media;
+#[cfg(test)]
+mod tests_cancel_send;
+#[cfg(test)]
 mod tests_room_probe_store;
+#[cfg(test)]
+mod tests_ui_reads_no_lock_wait;
 #[cfg(test)]
 mod tests_room_probe_late_join;
 #[cfg(test)]

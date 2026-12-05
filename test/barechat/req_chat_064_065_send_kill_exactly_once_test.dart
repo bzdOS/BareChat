@@ -35,7 +35,7 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<String?> sendMessage(String roomId, String body) async {
+  Future<String?> sendMessage(String roomId, String body, {String? sendToken}) async {
     if (queueOnSend != null) throw MessageQueuedException(queueOnSend!);
     if (failOnSend != null) throw failOnSend!;
     return 'evt-real-id';

@@ -338,6 +338,7 @@ class _MediaTile extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
+                    // Fixed on purpose: black scrim with white glyphs over a thumbnail in every theme.
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(4),
                   ),

@@ -56,6 +56,10 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
+import 'package:barechat/barechat/ui/widgets/shell_nav.dart';
+import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AdaptiveShellIds, AdaptiveShellKeys;
 import 'package:barechat/barechat/ui/utils.dart';
@@ -87,7 +91,18 @@ class AdaptiveChatShell extends StatefulWidget {
   /// backend just to prove which branch renders.
   final Widget? sidebar;
 
-  const AdaptiveChatShell({super.key, required this.chat, this.sidebar});
+  /// Design system 0.9 shell (ShellFrame): render the list/chat split on any
+  /// window wide enough, whatever the `roomListSidebar` setting says, since
+  /// the three-column layout is the default there. The collapse button is not
+  /// offered then; it would only flip a setting this mode ignores.
+  final bool forceSplit;
+
+  const AdaptiveChatShell({
+    super.key,
+    required this.chat,
+    this.sidebar,
+    this.forceSplit = false,
+  });
 
   @override
   State<AdaptiveChatShell> createState() => _AdaptiveChatShellState();
@@ -144,6 +159,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
   @override
   void dispose() {
     _foldSub?.cancel();
+    _routeCtl?.dispose();
     super.dispose();
   }
 
@@ -180,6 +196,18 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
     }
   }
 
+  ShellController? _routeCtl;
+
+  Widget _routeShell(BuildContext context) {
+    final ctl = _routeCtl ??= ShellController();
+    return ShellFrame(
+      controller: ctl,
+      initialPane: widget.chat,
+      chats: BCChatList(shell: ctl),
+      onExternalTab: (tab) => context.push(shellTabLocation(tab)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settingEnabled = AppState().boolOf(SettingKeys.roomListSidebar);
@@ -197,9 +225,19 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
     // override for as long as the posture stays a book posture, without
     // touching the persisted setting when that isn't what triggered it.
     final bookPosture = _foldSignal.isBookPosture && !_foldOverrideDismissed;
-    final enabled = settingEnabled || bookPosture;
+    final enabled = widget.forceSplit || settingEnabled || bookPosture;
     final wide =
         wideByWidth || (bookPosture && totalWidth >= foldOverrideMinWidth);
+    // Design system 0.9: on a room route (the real app, never a test or a
+    // nested forced split) wide windows get the rail + list + pane shell
+    // whatever the room-list-sidebar setting says.
+    if (wide && !widget.forceSplit && widget.sidebar == null) {
+      final router = GoRouter.maybeOf(context);
+      final path = router?.routeInformationProvider.value.uri.path ?? '';
+      if (path.startsWith('/bc/rooms/') && !path.substring(10).contains('/')) {
+        return _routeShell(context);
+      }
+    }
     if (!enabled || !wide) return widget.chat;
     // Leave at least this much room for the chat pane itself — the drag
     // handle can't push the sidebar wide enough to squeeze the chat area
@@ -267,10 +305,11 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
           // of which one is actually responsible for the split showing right
           // now (either, both, or — after a future setting/signal change —
           // neither), so a single tap reliably collapses it either way.
+          if (!widget.forceSplit)
           Positioned(
             top: 8,
             left: width - 4,
-            child: withSemanticsId(AdaptiveShellIds.sidebarCollapseButton, IconButton(
+            child: withSemanticsIdAndTooltip(AdaptiveShellIds.sidebarCollapseButton, 'Hide room list sidebar', IconButton(
               key: AdaptiveShellKeys.sidebarCollapseButton,
               tooltip: 'Hide room list sidebar',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

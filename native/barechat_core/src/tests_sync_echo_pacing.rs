@@ -315,3 +315,42 @@ mod loop_tests {
         eprintln!("EARLY_EMPTY_SYNC_REQUESTS={n} payloads={payloads}");
     }
 }
+
+// ---- the error text of a failed round, as logged ----
+
+#[test]
+fn error_log_text_strips_an_access_token_query_value() {
+    let t = "error sending request for url (http://hs.example:8008/_matrix/client/v3/sync?timeout=30000&access_token=syt_SECRETVALUE123&since=s5)";
+    let out = sync_error_for_log(t);
+    assert!(!out.contains("SECRETVALUE123"), "{out}");
+    assert!(out.contains("/_matrix/client/v3/sync"), "the rest of the text stays: {out}");
+}
+
+#[test]
+fn error_log_text_strips_a_bearer_value_and_is_one_line() {
+    let out = sync_error_for_log("denied\nAuthorization: Bearer abc.def.ghi\r\nnext");
+    assert!(!out.contains("abc.def.ghi"), "{out}");
+    assert!(!out.contains('\n') && !out.contains('\r'), "{out:?}");
+    assert!(out.contains("denied") && out.contains("next"), "{out}");
+}
+
+#[test]
+fn error_log_text_is_cut_to_300_chars_and_a_cut_token_is_still_masked() {
+    let long = format!("{}access_token={}", "x ".repeat(147), "A1b2".repeat(20));
+    let out = sync_error_for_log(&long);
+    assert!(out.chars().count() <= SYNC_ERROR_LOG_MAX_CHARS, "{}", out.chars().count());
+    assert!(!out.contains("A1b2A1b2"), "token (cut or whole) must not appear: {out}");
+    let plain = sync_error_for_log(&"err ".repeat(250));
+    assert_eq!(plain.chars().count(), 300);
+}
+
+#[test]
+fn error_log_suffix_names_the_kind_and_the_text() {
+    use crate::sync_state::SyncErrorKind;
+    assert_eq!(
+        sync_error_log_suffix(SyncErrorKind::Server, "M_LIMIT_EXCEEDED"),
+        " error_kind=server error=M_LIMIT_EXCEEDED"
+    );
+    assert!(sync_error_log_suffix(SyncErrorKind::Network, "x").starts_with(" error_kind=network "));
+    assert!(sync_error_log_suffix(SyncErrorKind::Auth, "x").starts_with(" error_kind=auth "));
+}

@@ -10,6 +10,10 @@ sed -n '/^pb_keep_failed_run()/,/^}/p' "$SCRIPT" > "$TMP/fn.sh"
 [ -s "$TMP/fn.sh" ] || { echo "FAIL: функция pb_keep_failed_run не найдена"; exit 1; }
 now() { date -u +%FT%TZ; }
 JOURNAL="$TMP/j.tsv"; : > "$JOURNAL"
+# журнал дописывается через jappend (под $STATE/journal.lock): берём и её из скрипта
+STATE="$TMP"; grep '^jappend()' "$SCRIPT" > "$TMP/ja.sh"
+[ -s "$TMP/ja.sh" ] || { echo "FAIL: функция jappend не найдена"; exit 1; }
+. "$TMP/ja.sh"
 . "$TMP/fn.sh"
 fail=0
 RUN="$TMP/master.run"; mkdir -p "$RUN/scn"; echo x > "$RUN/scn/a.txt"
@@ -59,11 +63,12 @@ n=$(ls -1d "$RUN2".fail-* 2>/dev/null | wc -l | tr -d ' ')
 sed -n '/^pb_pin_run()/,/^}/p' "$SCRIPT" > "$TMP/pin.sh"
 [ -s "$TMP/pin.sh" ] || { echo "FAIL: функция pb_pin_run не найдена"; exit 1; }
 . "$TMP/pin.sh"
-PINF="$TMP/pin.txt"; : > "$PINF"; chmod 444 "$PINF"
-PB_PIN_FILE="$PINF" pb_pin_run scn-20261126-135042
+# отказ дописывания: путь-каталог (chmod 444 не останавливает root, каталог — никого)
+mkdir "$TMP/pin-denied"
+PB_PIN_FILE="$TMP/pin-denied" pb_pin_run scn-20261126-135042 2>/dev/null
 grep -q "pin-fail" "$JOURNAL" \
   || { echo "FAIL: отказ дописывания пина не попал в журнал"; fail=1; }
-chmod 644 "$PINF"
+PINF="$TMP/pin.txt"; : > "$PINF"
 PB_PIN_FILE="$PINF" pb_pin_run scn-20261126-135042
 grep -qxF "scn-20261126-135042" "$PINF" \
   || { echo "FAIL: пин не дописан в доступный файл"; fail=1; }

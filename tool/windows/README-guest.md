@@ -15,7 +15,7 @@ Environment, no defaults on purpose:
 - `BC_GUEST_DOMAIN` - libvirt domain of the guest (required).
 - `BC_GUEST_RUN_AS` - `DOMAIN\user` logged on in session 1 (only `guest_launch`,
   or pass `--run-as`).
-- `BC_GUEST_TMP` - guest scratch directory (default `C:\Windows\Temp\bc-guest`).
+- `BC_GUEST_TMP` - guest scratch directory (default `E:\bc-guest\tmp`; session-1 scripts get TEMP/TMP = `E:\bc-guest\usertemp`).
 
 Commands:
 
@@ -49,7 +49,7 @@ Commands:
   `OK guest_build: sha=<12> exe=<path> sha256=<hex> zip=<path> zip_sha256=<hex>`.
   `--clean` forces a cold build with strict freshness; `--verify-only` checks the
   existing bundle against `--rev` without building. Guest paths use forward slashes:
-  `guest_build.py --rev <sha|ref> --core-id ID`. Defaults: `--core-store /opt/barechat-core/store`, `--guest-store C:/bc-store`, `--webrtc-zip C:/bc-store/libwebrtc-win-x64-release.zip` (the zip lives in the guest store, not in a build directory).
+  `guest_build.py --rev <sha|ref> --core-id ID`. Defaults: `--core-store /opt/barechat-core/store`, `--guest-store E:/bc-store`, `--webrtc-zip E:/bc-store/libwebrtc-win-x64-release.zip` (the zip lives in the guest store, not in a build directory).
   The libwebrtc zip is not in git: `--webrtc-zip` copies it into the tree when
   absent and checks the copy by sha256 (FAIL with a hint if it is nowhere).
   `build.ps1` gets `-WorkDir <guest-dir>` and runs through `guest_ps`, i.e.

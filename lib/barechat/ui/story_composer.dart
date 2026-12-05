@@ -441,6 +441,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
             child: Container(
               key: _previewKey,
               width: double.infinity,
+              // Fixed on purpose: camera/media preview on black with white overlays in every theme.
               color: Colors.black,
               child: Stack(
                 fit: StackFit.expand,

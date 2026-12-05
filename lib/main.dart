@@ -47,9 +47,11 @@ import 'package:barechat/barechat/features/screen_security.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
 import 'package:barechat/barechat/features/temp_cleanup.dart';
 import 'package:barechat/barechat/features/window_theme.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/widgets/splash_screen.dart';
 import 'package:barechat/config/build_info.dart';
+import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/widgets/fluffy_chat_app.dart';
@@ -145,6 +147,9 @@ void main(List<String> args) async {
     installTextinputOutgoingProbe();
   }
   WidgetsFlutterBinding.ensureInitialized();
+  // Ahead of the router's own observer: a content:/file: intent data uri is
+  // never a route (see ForeignUriPushObserver).
+  WidgetsBinding.instance.addObserver(ForeignUriPushObserver());
   debugPrint('BAREMAIN 3 binding ready');
   // REQ-MEDIA-039: opt into AndroidX's real Photo Picker contract for every
   // "Photos & Videos" pick, on devices that have one, instead of always
@@ -232,10 +237,6 @@ void main(List<String> args) async {
   // lib/barechat/features/dev_inspect_server.dart for the protocol.
   unawaited(DevInspectServer.start());
 
-  final rawSplashColor = prefs.getInt('primary_color');
-  final splashSeedColor = rawSplashColor != null
-      ? Color(rawSplashColor)
-      : Color(AppSettings.colorSchemeSeedInt.defaultValue);
   final splashOledMode = bcReadBool(prefs, SettingKeys.oledMode);
 
   // Show splash immediately — prevents black screen on desktop (#3312) —
@@ -245,7 +246,6 @@ void main(List<String> args) async {
   runApp(
     _SplashApp(
       themeMode: splashThemeMode,
-      seedColor: splashSeedColor,
       oledMode: splashOledMode,
     ),
   );
@@ -591,33 +591,42 @@ Future<void> _pruneMediaCaches() async {
 
 class _SplashApp extends StatelessWidget {
   final ThemeMode themeMode;
-  final Color seedColor;
   final bool oledMode;
 
   const _SplashApp({
     required this.themeMode,
-    required this.seedColor,
     required this.oledMode,
   });
 
-  static ThemeData _theme(Brightness brightness, Color seed) {
+  // Design system 0.9: the splash uses the token colours of the brightness.
+  static ThemeData _theme(Brightness brightness) {
+    final palette = brightness == Brightness.dark
+        ? BCTokens.dark
+        : BCTokens.light;
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: BCTokens.fontText,
+      scaffoldBackgroundColor: palette.bg,
       colorScheme: ColorScheme.fromSeed(
         brightness: brightness,
-        seedColor: seed,
+        seedColor: palette.acc,
+      ).copyWith(
+        primary: palette.acc,
+        onPrimary: palette.accInk,
+        surface: palette.bg,
+        onSurface: palette.ink,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final darkTheme = _theme(Brightness.dark, seedColor);
+    final darkTheme = _theme(Brightness.dark);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
-      theme: _theme(Brightness.light, seedColor),
+      theme: _theme(Brightness.light),
       darkTheme: oledMode ? BareChatTheme.oledDark(darkTheme) : darkTheme,
       home: BCSplashScreen(message: 'Starting BareChat...'),
     );

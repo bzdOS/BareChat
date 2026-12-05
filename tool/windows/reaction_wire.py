@@ -46,7 +46,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "tool", "android_scenario"))
 USER_PREFIX = "bc_win_"
-GUEST_DIR = "C:\\bc-p1171"
+GUEST_DIR = "E:\\bc-p1171"
 
 GUEST_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
