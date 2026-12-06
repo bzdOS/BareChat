@@ -150,8 +150,14 @@ async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>
     let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
     let mut login = client.matrix_auth().login_username(user, pass)
         .initial_device_display_name("bc-console");
-    if let Some(d) = device_id {
-        if !d.is_empty() { login = login.device_id(d); }
+    // Every NEW session must carry a client-chosen, unique device_id
+    // (login.rs new_device_id, tests/login_device_id.rs): some homeservers
+    // answer a deviceless login with one shared id, so a second login of any
+    // user re-keys a device peers already know; matrix-sdk-crypto refuses the
+    // changed keys and nothing decrypts. A restored session keeps its old id.
+    match device_id {
+        Some(d) if !d.is_empty() => { login = login.device_id(d); }
+        _ => { login = login.device_id(ruma::DeviceId::new().as_str()); }
     }
     login.send().await.map_err(|e| e.to_string())?;
     // Persist session to disk so offline restore works.
@@ -187,9 +193,12 @@ async fn cmd_register(hs: &str, user: &str, pass: &str, device_id: Option<&str>)
     request.username = Some(user.to_owned());
     request.password = Some(pass.to_owned());
     request.initial_device_display_name = Some("bc-console".to_owned());
-    if let Some(d) = device_id {
-        if !d.is_empty() { request.device_id = Some(d.to_owned().into()); }
-    }
+    // Same rule as the login path above: a deviceless registration must not
+    // leave the id to the server (tests/login_device_id.rs).
+    request.device_id = Some(match device_id {
+        Some(d) if !d.is_empty() => d.to_owned().into(),
+        _ => ruma::DeviceId::new(),
+    });
     barechat_core::register_with_uia_loop(&client, request).await?;
     let session = client.matrix_auth().session().map(|s| {
         serde_json::json!({"user_id": s.meta.user_id.to_string(), "device_id": s.meta.device_id.to_string()})
