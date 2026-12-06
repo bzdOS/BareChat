@@ -20,6 +20,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/features/locale_names.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/locale_review_badge.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
@@ -148,7 +149,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
         header: true,
         child: tooltip == null
             ? label
-            : Tooltip(message: tooltip, child: label),
+            : BCHoverTip(message: tooltip, semanticsTooltip: true, child: label),
       ),
     );
   }
@@ -1158,7 +1159,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: Semantics(
+        leading: withHoverTooltip(l10n.close, Semantics(
           button: true,
           label: l10n.close,
           tooltip: l10n.close,
@@ -1170,7 +1171,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
-        ),
+        )),
         title: Semantics(
           header: true,
           child: Row(
@@ -1493,7 +1494,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           ),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: Tooltip(
+                            child: BCHoverTip(
+                              semanticsTooltip: true,
                               message: l10n.userSettingsHomeserverTooltip,
                               child: Text(
                                 l10n.userSettingsServerLabel(
@@ -1510,12 +1512,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           const SizedBox(height: 4),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: Tooltip(
+                            child: BCHoverTip(
+                              semanticsTooltip: true,
                               message: l10n.userSettingsBackendConnectedTooltip,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Tooltip(
+                                  BCHoverTip(
+                                    semanticsTooltip: true,
                                     message: l10n.userSettingsSyncStatusTooltip,
                                     child: Container(
                                       width: 8,

@@ -294,7 +294,15 @@ if [ "$hover_rc" = 0 ]; then
   shot 09-react-a g2_react
   a_react="$out/09-react-a.png"; tree_read g2_react; ta_react="$tree_txt"
   say "long-press on B's message, first quick reaction pressed through the accessibility tree (frames 08, 08-after, 09); whether it took is judged by the wire"
-  raw_after="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"; say "raw after: $raw_after"
+  # the encrypted reaction leaves the app after the click returns: one read right after the click saw
+  # encrypted_from_sender=0 while the chip later showed on B and the revoke read counted 1 (master run of
+  # 06.12 14:55Z); read once a second until the event is there, at most 20 reads
+  raw_after="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"
+  for i in $(seq 1 20); do
+    case "$(g_wire_verdict "$raw_before" "$raw_after")" in BLOCKED:*) ;; *) break ;; esac
+    sleep 1; raw_after="$(peer raw "$tokB" "$rid" "bc_lin_$ua")"
+  done
+  say "raw after: $raw_after"
   gate_row g2_wire "$(g_wire_verdict "$raw_before" "$raw_after")" "$a_react"
   gate_row g2_count "$(g_count_verdict "$msgs_before" "$(header_count "$ta_react")")" "$a_react"
   with_b shot b-06-react-b g2_both

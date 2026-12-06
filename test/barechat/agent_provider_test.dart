@@ -544,7 +544,8 @@ void main() {
       await store.saveSelection(AgentProvider.custom, null, null);
       await t.pumpWidget(_app(AgentSettingsPage(store: store, httpClient: _Rec().client)));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(AgentSettingsKeys.agentProviderRow('custom')));
+      // the provider list is a lazy ListView: the last row is not built until scrolled to
+      await t.scrollUntilVisible(find.byKey(AgentSettingsKeys.agentProviderRow('custom')), 200, scrollable: find.byType(Scrollable).first);
       await t.tap(find.byKey(AgentSettingsKeys.agentProviderRow('custom')));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentSettingsKeys.agentCustomBase), 'http://x.org/v1');

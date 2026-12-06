@@ -392,12 +392,13 @@ def _ids_chat(name, default):
 
 
 def node_centre(nodes, semid):
-    """Centre of the one on-screen node with this AutomationId, else None."""
-    hit = [n for n in nodes if n["id"] == semid and not n["offscreen"]
-           and n["box"][2] > n["box"][0] and n["box"][3] > n["box"][1]]
-    if len(hit) != 1:
+    """Centre of the one on-screen node of this widget (AutomationId, else
+    its accessible name under MSAA: uia_reader.unique_node_by_id), else None."""
+    import uia_reader
+    node, _why = uia_reader.unique_node_by_id(nodes, semid)
+    if node is None:
         return None
-    b = hit[0]["box"]
+    b = node["box"]
     return ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
 
 
@@ -510,10 +511,18 @@ def _visible(n):
 def named_node(nodes, labels, semid=None, exact=False):
     """First on-screen node (of AutomationId semid when given) whose accessible
     name is one of / contains one of labels, case-insensitive; None on a miss.
-    exact: the whole name must equal a label ("Skip" must not hit "Skip all")."""
+    exact: the whole name must equal a label ("Skip" must not hit "Skip all").
+    Under MSAA no node carries any AutomationId: when none carries semid, a
+    non-empty label matches by name alone, and labels [""] (id-only lookup) go
+    to uia_reader.unique_node_by_id (NAME_SPECS name, exactly one hit)."""
     low = [x.lower() for x in labels]
+    by_id = semid is not None and any(
+        _visible(n) and n["id"] == semid for n in nodes)
+    if semid is not None and not by_id and not any(low):
+        import uia_reader
+        return uia_reader.unique_node_by_id(nodes, semid)[0]
     for n in nodes:
-        if not _visible(n) or (semid is not None and n["id"] != semid):
+        if not _visible(n) or (by_id and n["id"] != semid):
             continue
         nm = n["name"].strip().lower()
         if any(nm == x if exact else x in nm for x in low):

@@ -647,6 +647,13 @@
     <verify>With the switch on, focusing the composer prints an attach line with a client id and unfocusing prints a detach line with the same id and trigger focus; typing three characters prints composer lines with len=3 and none of the typed characters; with the switch off nothing is printed.</verify>
     <issues>BareChat</issues>
   <user_summary>See in a diagnostic log whether the composer lost its connection or its text, without exposing what was typed.</user_summary></input_trace_connection_and_composer_req>
+  <semantics_trace_engine_replay_req ID="REQ-PLAT-065" ISSUES="0" OPEN="0">
+    <actor>Developer diagnosing a collapsed accessibility tree on Windows</actor>
+    <action>Runs a release build with the opt-in semantics trace (BARECHAT_SEMANTICS_TRACE set to an absolute file path) and navigates</action>
+    <goal>Every committed semantics update batch is appended to that file (ids, children, flags, actions, rectangle, identifier and text lengths only), together with every condition under which a replay of the desktop engine's accessibility-tree rules (AccessibilityBridge::CommitUpdates, AXTree::Unserialize) rejects the batch, reported with the engine's own wording; no label, value, hint, tooltip or other user text is ever written; with the variable unset nothing is written and the stock binding is used</goal>
+    <verify>With the path set, pumping a route push and pop writes SEMTRACE v1 U/N/V lines in which every U line is followed by exactly n N lines and no widget label text appears; a hand-built sequence that moves a node with an unsent child reports LEFT_PENDING with that child id, a reparent with the whole subtree re-sent reports nothing; with the variable unset no file is created.</verify>
+    <issues>BareChat</issues>
+  <user_summary>Find out from a log which accessibility update the desktop engine rejects, without exposing any text.</user_summary></semantics_trace_engine_replay_req>
   <communication_without_central_cloud_req ID="REQ-TRANSPORT-001" ISSUES="0" OPEN="0">
     <actor>A user chatting with a contact</actor>
     <action>sends a message, with each side running its own homeserver node on its own installation, either directly or through a relay</action>

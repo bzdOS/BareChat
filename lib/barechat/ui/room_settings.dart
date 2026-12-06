@@ -926,7 +926,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
         // devctl `activate "back"` found nothing to activate). Named here with
         // the same shape the app-bar controls use, carrying its own action so
         // naming it costs nothing.
-        leading: Semantics(
+        leading: withHoverTooltip(l10n.back, Semantics(
           identifier: RoomSettingsIds.back,
           button: true,
           label: l10n.back,
@@ -938,7 +938,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
             tooltip: l10n.back,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-        ),
+        )),
         title: Semantics(header: true, child: Text(l10n.roomSettingsTitle)),
       ),
       body: _loading
@@ -2063,42 +2063,55 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Tooltip(
-          message: l10n.roomSettingsNameShownInRoomList,
-          child: withSemanticsId(RoomSettingsIds.nameField, TextField(
-            controller: _nameCtrl,
-            decoration: InputDecoration(
-              labelText: l10n.roomSettingsRoomName,
-              border: const OutlineInputBorder(),
-              // Counter inside the field, not a separate line below it.
-              suffixText: '${_nameCtrl.text.length}/255',
-            ),
-            textInputAction: TextInputAction.done,
-            inputFormatters: [LengthLimitingTextInputFormatter(255)],
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) {
-              if (!widget.saving && _dirty) {
-                widget.onSave(_nameCtrl.text, _topicCtrl.text);
-              }
-            },
-          )),
+        // Each Tooltip is an OverlayPortal whose child Semantics carries a
+        // traversalParentIdentifier; two siblings with no boundary of their
+        // own merge into one node and only one identifier survives, so the
+        // hovered one's overlay node is sent with no parent listing it and the
+        // engine's AXTree rejects the update (UIA tree collapses on Windows).
+        // container: true keeps one node per Tooltip.
+        Semantics(
+          container: true,
+          child: Tooltip(
+            message: l10n.roomSettingsNameShownInRoomList,
+            child: withSemanticsId(RoomSettingsIds.nameField, TextField(
+              controller: _nameCtrl,
+              decoration: InputDecoration(
+                labelText: l10n.roomSettingsRoomName,
+                border: const OutlineInputBorder(),
+                // Counter inside the field, not a separate line below it.
+                suffixText: '${_nameCtrl.text.length}/255',
+              ),
+              textInputAction: TextInputAction.done,
+              inputFormatters: [LengthLimitingTextInputFormatter(255)],
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) {
+                if (!widget.saving && _dirty) {
+                  widget.onSave(_nameCtrl.text, _topicCtrl.text);
+                }
+              },
+            )),
+          ),
         ),
         const SizedBox(height: 8),
-        Tooltip(
-          message: l10n.roomSettingsWhatThisRoomIsAbout,
-          child: withSemanticsId(RoomSettingsIds.topicField, TextField(
-            controller: _topicCtrl,
-            decoration: InputDecoration(
-              labelText: l10n.roomSettingsTopicLabel,
-              hintText: l10n.roomSettingsAddATopic,
-              border: const OutlineInputBorder(),
-              // Counter inside the field, not a separate line below it.
-              suffixText: '${_topicCtrl.text.length}/255',
-            ),
-            maxLines: 3,
-            inputFormatters: [LengthLimitingTextInputFormatter(255)],
-            onChanged: (_) => setState(() {}),
-          )),
+        // Its own node, as the name field's Tooltip above.
+        Semantics(
+          container: true,
+          child: Tooltip(
+            message: l10n.roomSettingsWhatThisRoomIsAbout,
+            child: withSemanticsId(RoomSettingsIds.topicField, TextField(
+              controller: _topicCtrl,
+              decoration: InputDecoration(
+                labelText: l10n.roomSettingsTopicLabel,
+                hintText: l10n.roomSettingsAddATopic,
+                border: const OutlineInputBorder(),
+                // Counter inside the field, not a separate line below it.
+                suffixText: '${_topicCtrl.text.length}/255',
+              ),
+              maxLines: 3,
+              inputFormatters: [LengthLimitingTextInputFormatter(255)],
+              onChanged: (_) => setState(() {}),
+            )),
+          ),
         ),
         const SizedBox(height: 4),
         Align(
@@ -2110,7 +2123,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
               // tooltip: a tooltip alone leaves the node "tooltip-only"
               // (announced but not findable by label), an unlabeled icon
               // leaves it invisible to a screen reader entirely.
-              Semantics(
+              withHoverTooltip(l10n.roomSettingsCopyTheRoomName, Semantics(
                 identifier: RoomSettingsIds.copyRoomName,
                 button: true,
                 label: l10n.roomSettingsCopyTheRoomName,
@@ -2125,9 +2138,9 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                   },
                   icon: const Icon(Icons.copy),
                 ),
-              ),
+              )),
               const SizedBox(width: 4),
-              Semantics(
+              withHoverTooltip(l10n.chatViewShortcutCopyRoomId, Semantics(
                 identifier: RoomSettingsIds.copyRoomId,
                 button: true,
                 label: l10n.chatViewShortcutCopyRoomId,
@@ -2142,9 +2155,9 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                   },
                   icon: const Icon(Icons.tag),
                 ),
-              ),
+              )),
               const SizedBox(width: 4),
-              Semantics(
+              withHoverTooltip(l10n.chatViewCopyTopic, Semantics(
                 identifier: RoomSettingsIds.copyTopic,
                 button: true,
                 label: l10n.chatViewCopyTopic,
@@ -2159,7 +2172,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                   },
                   icon: const Icon(Icons.copy),
                 ),
-              ),
+              )),
               const SizedBox(width: 4),
               Tooltip(
                 message: l10n.save,

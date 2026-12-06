@@ -11,68 +11,10 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:barechat/barechat/devtools/ax_tree_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// One updateNode call.
-class SpiedNode {
-  SpiedNode(this.id, this.label, this.identifier, this.rect, this.children);
-  final int id;
-  final String label;
-  final String identifier;
-  final ui.Rect rect;
-  final List<int> children;
-}
-
-class SemanticsUpdateViolation {
-  SemanticsUpdateViolation(this.updateIndex, this.node, this.reason);
-  final int updateIndex;
-  final SpiedNode node;
-  final String reason;
-  @override
-  String toString() =>
-      'update #$updateIndex node ${node.id} label="${node.label}" '
-      'identifier="${node.identifier}" rect=${node.rect}: $reason';
-}
-
-/// Model of the engine's tree. Feed it one update at a time.
-class AxTreeModel {
-  final Map<int, SpiedNode> nodes = {};
-  final List<SemanticsUpdateViolation> violations = [];
-  int updates = 0;
-
-  void apply(List<SpiedNode> update) {
-    final idx = updates++;
-    final before = Set<int>.of(nodes.keys);
-    for (final n in update) {
-      nodes[n.id] = n;
-    }
-    final reachable = <int>{};
-    void walk(int id) {
-      if (!reachable.add(id)) return;
-      final n = nodes[id];
-      if (n == null) return;
-      n.children.forEach(walk);
-    }
-
-    if (nodes.containsKey(0)) walk(0);
-    for (final n in update) {
-      if (n.id == 0) continue;
-      if (!reachable.contains(n.id)) {
-        violations.add(
-          SemanticsUpdateViolation(
-            idx,
-            n,
-            before.contains(n.id)
-                ? 'was in the tree but its parent no longer lists it'
-                : 'sent without any parent listing it (orphan)',
-          ),
-        );
-      }
-    }
-    // Forget nodes that left the tree, like AXTree does.
-    nodes.removeWhere((id, _) => !reachable.contains(id));
-  }
-}
+export 'package:barechat/barechat/devtools/ax_tree_model.dart';
 
 class _SpyBuilder implements ui.SemanticsUpdateBuilder {
   _SpyBuilder(this._inner, this._sink);
@@ -129,7 +71,16 @@ class _SpyBuilder implements ui.SemanticsUpdateBuilder {
     required String maxValue,
   }) {
     _batch.add(
-      SpiedNode(id, label, identifier, rect, childrenInTraversalOrder.toList()),
+      SpiedNode(
+        id,
+        label,
+        identifier,
+        rect,
+        childrenInTraversalOrder.toList(),
+        role: role.name,
+        flags: flags.toString(),
+        traversalParent: traversalParent,
+      ),
     );
     _inner.updateNode(
       id: id,

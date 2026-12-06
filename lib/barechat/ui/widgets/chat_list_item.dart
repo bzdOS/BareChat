@@ -315,7 +315,7 @@ class BCChatListItem extends StatelessWidget {
                             // everything; the timestamp then sits at the row's edge
                             // in every row.
                             Expanded(
-                              child: Tooltip(
+                              child: withTooltipBoundary(Tooltip(
                                 message: displayName,
                                 // Hover-only (full name when ellipsized): the
                                 // row's node already announces the name.
@@ -354,7 +354,7 @@ class BCChatListItem extends StatelessWidget {
                                           ),
                                         ),
                                 ),
-                              ),
+                              )),
                             ),
                             if (disambiguator != null)
                               withSemanticsId(ChatlistIds.chatListItemDisambiguator, Padding(

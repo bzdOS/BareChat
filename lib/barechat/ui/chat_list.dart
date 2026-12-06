@@ -2743,7 +2743,7 @@ class BCChatListController extends BCChatListState
             // and the label lands on the one with no action.
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: Semantics(
+              child: withHoverTooltip(l10n.userSettingsAddOrSwitchAccounts, Semantics(
                 button: true,
                 label: l10n.userSettingsAddOrSwitchAccounts,
                 tooltip: l10n.userSettingsAddOrSwitchAccounts,
@@ -2754,7 +2754,7 @@ class BCChatListController extends BCChatListState
                   tooltip: l10n.userSettingsAddOrSwitchAccounts,
                   onPressed: _switchAccount,
                 ),
-              ),
+              )),
             ),
             if (_inviteCount > 0)
               IconButton(

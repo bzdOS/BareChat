@@ -212,6 +212,20 @@ void main() {
     await settle(t);
   });
 
+  testWidgets('(d) an unplayed bubble shows play and runs no animation', (
+    t,
+  ) async {
+    await t.pumpWidget(_app(_bubble(r'$d')));
+    await settle(t);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // a never-ending indeterminate spinner would keep scheduling frames
+    expect(t.binding.hasScheduledFrame, isFalse);
+    expect(platform.calls, isEmpty);
+    await t.pumpWidget(_app(const SizedBox()));
+    await settle(t);
+  });
+
   testWidgets('(c) two bubbles make no create call', (t) async {
     await t.pumpWidget(
       _app(Column(children: [_bubble(r'$c1'), _bubble(r'$c2')])),

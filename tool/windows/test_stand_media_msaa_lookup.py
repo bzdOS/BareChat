@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_TEST_STAND_MEDIA_MSAA_LOOKUP_MODULE
+# MODULE: test_stand_media_msaa_lookup.py
+# purpose: Under MSAA every AutomationId is empty. stand_media.named_node (used
+#   by send_voice and send_sticker) must then find the record button, the
+#   sticker control, the Stickers entry, import-photos and the tile by their
+#   real en/ru names; an id-only lookup with two equal names is a miss; a node
+#   that carries the id still wins over names.
+# input: none (pytest)
+# output: pass/fail
+# sideEffects: none
+# usedBy: [pytest]
+# END_TEST_STAND_MEDIA_MSAA_LOOKUP_MODULE
+import os
+import sys
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import stand_media as M  # noqa: E402
+import uia_reader as U  # noqa: E402
+from uia_fake import FakeUia  # noqa: E402
+
+BTN = "ControlType.Button"
+SEND = "chat.chat-send-button"
+ID_ONLY = [
+    ("chat.chat-composer-emoji-stickers",
+     ["Emoji and stickers", "Эмодзи и стикеры"]),
+    ("chat.chat-composer-sticker-entry", ["Stickers", "Стикеры"]),
+    ("sticker-manager.import-photos",
+     ["Make stickers from your photos (JPEG, PNG)",
+      "Сделать стикеры из ваших фото (JPEG, PNG)"]),
+]
+
+
+def _nodes(fu):
+    return U.parse_tree(fu.render())
+
+
+@pytest.mark.parametrize("semid,names", ID_ONLY)
+def test_id_only_lookup_finds_real_name_under_msaa(semid, names):
+    for nm in names:
+        fu = FakeUia()
+        fu.add("", "Other", (0, 0, 10, 10), type=BTN, msaa=True)
+        fu.add("", nm, (100, 200, 140, 240), type=BTN, msaa=True)
+        n = M.named_node(_nodes(fu), [""], semid)
+        assert n is not None and n["box"] == (100, 200, 140, 240), nm
+
+
+@pytest.mark.parametrize("semid,names", ID_ONLY)
+def test_id_only_two_equal_names_is_a_miss(semid, names):
+    fu = FakeUia()
+    for i in range(2):
+        fu.add("", names[0], (100 + i * 50, 200, 140 + i * 50, 240),
+               type=BTN, msaa=True)
+    assert M.named_node(_nodes(fu), [""], semid) is None
+
+
+def test_stickers_entry_does_not_hit_emoji_and_stickers():
+    fu = FakeUia()
+    fu.add("", "Emoji and stickers", (0, 0, 40, 40), type=BTN, msaa=True)
+    assert M.named_node(_nodes(fu), [""], "chat.chat-composer-sticker-entry") \
+        is None
+
+
+@pytest.mark.parametrize("labels", [["Record voice message"],
+                                    ["Записать голосовое сообщение"]])
+def test_record_button_found_by_label_under_msaa(labels):
+    fu = FakeUia()
+    fu.add("", "Attach a file", (0, 0, 10, 10), type=BTN, msaa=True)
+    fu.add("", labels[0], (100, 200, 140, 240), type=BTN, msaa=True)
+    n = M.named_node(_nodes(fu), labels, SEND)
+    assert n is not None and n["box"] == (100, 200, 140, 240)
+
+
+def test_sticker_tile_found_by_pack_name_under_msaa():
+    fu = FakeUia()
+    fu.add("", "mypack", (100, 200, 140, 240), type=BTN, msaa=True)
+    n = M.named_node(_nodes(fu), ["mypack"], "sticker-manager.sticker-tile")
+    assert n is not None and n["box"] == (100, 200, 140, 240)
+
+
+def test_node_with_the_id_wins_over_a_same_name_node_without_it():
+    sid = "chat.chat-composer-emoji-stickers"
+    fu = FakeUia()
+    fu.add("", "Emoji and stickers", (0, 0, 40, 40), type=BTN)
+    fu.add(sid, "Emoji and stickers", (100, 200, 140, 240), type=BTN)
+    n = M.named_node(_nodes(fu), [""], sid)
+    assert n["box"] == (100, 200, 140, 240)
+    # id present: a label lookup stays restricted to that id
+    fu = FakeUia()
+    fu.add("", "Record voice message", (0, 0, 40, 40), type=BTN)
+    fu.add(SEND, "Stop recording", (100, 200, 140, 240), type=BTN)
+    assert M.named_node(_nodes(fu), ["Record voice message"], SEND) is None

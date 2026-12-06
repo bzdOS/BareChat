@@ -37,6 +37,7 @@ import 'package:barechat/barechat/ui/sticker_manager.dart';
 import 'package:barechat/barechat/ui/thread_view.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/barechat/ui/widgets/composer_focus_ring.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_data.dart';
@@ -2089,6 +2090,9 @@ class BCChatViewController extends BCChatViewState
     _scrollToEvent(target);
   }
 
+  /// A post-frame retry of [_maybeJumpToUnreadOnOpen] is already queued.
+  bool _unreadJumpRetryQueued = false;
+
   /// FC #2142: when a room first opens and it has loaded events above the
   /// read marker, land on the first unread message instead of the newest one
   /// so new content is immediately visible. Runs once per room open and is
@@ -2096,7 +2100,20 @@ class BCChatViewController extends BCChatViewState
   /// Deliberately skips until [ChatController.fullyRead] has loaded (it races
   /// the first message batch), so a pending jump retries on the next notify.
   void _maybeJumpToUnreadOnOpen() {
-    if (_autoJumpedUnread || !_scrollController.hasClients) return;
+    if (_autoJumpedUnread) return;
+    if (!_scrollController.hasClients) {
+      // The controller's notify that delivers the first batch lands before
+      // the frame that builds the list, and a quiet room sends no later
+      // notify; ask again once that frame has attached the scroll position.
+      if (!_unreadJumpRetryQueued && mounted) {
+        _unreadJumpRetryQueued = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _unreadJumpRetryQueued = false;
+          if (mounted) _maybeJumpToUnreadOnOpen();
+        });
+      }
+      return;
+    }
     final fr = _ctrl.fullyRead;
     if (fr == null || fr.isEmpty) return;
     final marker = _ctrl.events.indexWhere((e) => e.id == fr);
@@ -2126,9 +2143,27 @@ class BCChatViewController extends BCChatViewState
     }
     if (_revealRetriesLeft <= 0 || !mounted) return;
     _revealRetriesLeft--;
+    _bringRowIntoBuildRange(eventId);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _revealEventWhenBuilt(eventId);
     });
+  }
+
+  /// A reversed ListView builds only the rows near the viewport, so a row far
+  /// above it has no render box for [_revealEvent] to measure and waiting
+  /// never builds it. Jump to a proportional estimate of where it is (this
+  /// only has to get the row built; [_revealEvent] then measures the real
+  /// offset), and let the next retry refine it.
+  void _bringRowIntoBuildRange(String eventId) {
+    if (!_scrollController.hasClients) return;
+    if (_timelineRowKeys[eventId]?.currentContext != null) return;
+    final index = _ctrl.events.indexWhere((e) => e.id == eventId);
+    if (index <= 0) return;
+    final position = _scrollController.position;
+    final estimate = position.maxScrollExtent * index / _ctrl.events.length;
+    _scrollController.jumpTo(
+      estimate.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   /// Scrolls so [eventId]'s row sits flush with the leading edge, measured
@@ -2829,9 +2864,11 @@ class BCChatViewController extends BCChatViewState
   /// Compact muted 'icon + count' unit used by the media summary line.
   Widget _mediaTypeChip(IconData icon, int count, String label) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Tooltip(
-      message: label,
-      child: Row(
+    // Sits under the jump button's ExcludeSemantics, where a plain Tooltip
+    // would orphan its overlay node (see withHoverTooltip).
+    return withHoverTooltip(
+      label,
+      Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 11, color: muted),
@@ -5346,7 +5383,7 @@ class BCChatViewController extends BCChatViewState
       if (c.selectionMode && c.selected.isNotEmpty)
         const SizedBox(height: 24, child: VerticalDivider(width: 12)),
       if (!c.selectionMode)
-        Semantics(
+        withHoverTooltip(l10n.chatViewSearchCtrlFTooltip, Semantics(
           button: true,
           // REQ-THEME-036: the tooltip stays "Search (Ctrl+F)" in both
           // states (pre-existing, out of this requirement's scope), but
@@ -5372,14 +5409,14 @@ class BCChatViewController extends BCChatViewState
             tooltip: l10n.chatViewSearchCtrlFTooltip,
             onPressed: _toggleMessageSearch,
           ),
-        ),
+        )),
       // A2: three controls left the bar. The refresh button: live sync
       // already does it, so the action is gone entirely. Copying your own
       // user ID was already an overflow item (`copy_user_id`), so the
       // header carried a second door to the same door — for a slot the
       // header does not have.
       if (!c.selectionMode)
-        Semantics(
+        withHoverTooltip(l10n.chatViewSelectMessagesTooltip, Semantics(
           button: true,
           label: l10n.chatViewSelectMessagesTooltip,
           tooltip: l10n.chatViewSelectMessagesTooltip,
@@ -5394,9 +5431,9 @@ class BCChatViewController extends BCChatViewState
               onPressed: _toggleSelectionMode,
             ),
           ),
-        ),
+        )),
       if (!c.selectionMode)
-        Semantics(
+        withHoverTooltip(l10n.chatViewRoomOptionsTooltip, Semantics(
           button: true,
           label: l10n.chatViewRoomOptionsTooltip,
           tooltip: l10n.chatViewRoomOptionsTooltip,
@@ -5952,7 +5989,7 @@ class BCChatViewController extends BCChatViewState
               ),
             ],
           ),
-        ),
+        )),
     ];
     final room = Focus(
       autofocus: true,
@@ -6869,7 +6906,7 @@ class BCChatViewController extends BCChatViewState
                             if (mediaTotal > 0)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
-                                child: Semantics(
+                                child: withHoverTooltip(l10n.chatViewMediaJumpTooltip(_mediaBreakdown(media)), Semantics(
                                   button: true,
                                   label: l10n.chatViewMediaJumpLabel(
                                     _mediaBreakdown(media),
@@ -6878,11 +6915,7 @@ class BCChatViewController extends BCChatViewState
                                     type: MaterialType.transparency,
                                     child: InkWell(
                                       onTap: _jumpToNewestMedia,
-                                      child: Tooltip(
-                                        message: l10n.chatViewMediaJumpTooltip(
-                                          _mediaBreakdown(media),
-                                        ),
-                                        child: ExcludeSemantics(
+                                      child: ExcludeSemantics(
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
@@ -6922,10 +6955,9 @@ class BCChatViewController extends BCChatViewState
                                             ],
                                           ),
                                         ),
-                                      ),
                                     ),
                                   ),
-                                ),
+                                )),
                               ),
                           ],
                           if (c.editing != null) ...[
@@ -6969,7 +7001,7 @@ class BCChatViewController extends BCChatViewState
             leading: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Semantics(
+                withHoverTooltip(l10n.chatViewShortcutBackToRooms, Semantics(
                   button: true,
                   // REQ-THEME-036: no shortcut text to preserve, so the label
                   // reuses the tooltip's own words.
@@ -6994,7 +7026,7 @@ class BCChatViewController extends BCChatViewState
                       onPressed: () => context.go('/bc/rooms'),
                     ),
                   ),
-                ),
+                )),
                 Tooltip(
                   message: l10n.chatViewOpenRoomSettingsTooltip,
                   child: Semantics(
@@ -7571,6 +7603,13 @@ class BCChatViewController extends BCChatViewState
                                       child: ListView.builder(
                                       controller: _scrollController,
                                       reverse: true,
+                                      findChildIndexCallback: (key) {
+                                        if (key is! ValueKey<String>) return null;
+                                        final i = events.indexWhere(
+                                          (e) => e.id == key.value,
+                                        );
+                                        return i < 0 ? null : i;
+                                      },
                                       padding: compactMode
                                           ? const EdgeInsets.only(
                                               top: 2,
@@ -7957,11 +7996,16 @@ class BCChatViewController extends BCChatViewState
                                         // whenever a page is prepended, and a jump that
                                         // resolved to the wrong row would be worse than one
                                         // that did not resolve at all.
+                                        //
+                                        // The row's identity in the list is a ValueKey (with
+                                        // [findChildIndexCallback] below), not the GlobalKey:
+                                        // a GlobalKey row re-inserted at a shifted index moved
+                                        // its semantics nodes under a different parent, which
+                                        // the Windows accessibility bridge does not survive.
+                                        // The GlobalKey for jumping sits on the row's inner
+                                        // Column, so it never leaves its row.
                                         return KeyedSubtree(
-                                          key: _timelineRowKeys.putIfAbsent(
-                                            event.id,
-                                            GlobalKey.new,
-                                          ),
+                                          key: ValueKey<String>(event.id),
                                           // B4: this timeline row is full width (a
                                           // ListView gives each item a tight cross-axis
                                           // constraint), so aligning the row's children by
@@ -7970,6 +8014,10 @@ class BCChatViewController extends BCChatViewState
                                           // instead of both floating in the middle of a
                                           // centred row.
                                           child: Column(
+                                            key: _timelineRowKeys.putIfAbsent(
+                                              event.id,
+                                              GlobalKey.new,
+                                            ),
                                             crossAxisAlignment: outgoing
                                                 ? CrossAxisAlignment.end
                                                 : CrossAxisAlignment.start,
@@ -8260,7 +8308,10 @@ class BCChatViewController extends BCChatViewState
                                               horizontal: 12,
                                               vertical: 6,
                                             ),
-                                            child: Tooltip(
+                                            // BCHoverTip: a Tooltip under ExcludeSemantics
+                                            // has no node, so its overlay node would be
+                                            // sent without a parent (engine NOT_IN_TREE).
+                                            child: BCHoverTip(
                                               message: l10n
                                                   .chatViewUnreadMessagesBelowTooltip,
                                               child: ExcludeSemantics(
@@ -8538,29 +8589,42 @@ class BCChatViewController extends BCChatViewState
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Tooltip(
-                                    message: l10n.chatViewDraftKeptTooltip,
-                                    child: Icon(
-                                      Icons.save_outlined,
-                                      size: 13,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                  // container: true on each Tooltip: a semantics
+                                  // node holds one traversalParentIdentifier, two
+                                  // sibling Tooltips merged into one node orphan the
+                                  // second one's overlay node (engine NOT_IN_TREE).
+                                  Semantics(
+                                    container: true,
+                                    child: Tooltip(
+                                      message: l10n.chatViewDraftKeptTooltip,
+                                      child: Icon(
+                                        Icons.save_outlined,
+                                        size: 13,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Tooltip(
-                                    message: l10n.chatViewMessageLengthTooltip,
-                                    child: Text(
-                                      l10n.chatViewCharsCount(
-                                        _textController.text.length,
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: _textController.text.length > 800
-                                            ? Colors.amber
-                                            : theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                        fontStyle: FontStyle.italic,
+                                  Semantics(
+                                    container: true,
+                                    child: Tooltip(
+                                      message:
+                                          l10n.chatViewMessageLengthTooltip,
+                                      child: Text(
+                                        l10n.chatViewCharsCount(
+                                          _textController.text.length,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color:
+                                              _textController.text.length > 800
+                                              ? Colors.amber
+                                              : theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                          fontStyle: FontStyle.italic,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -8864,26 +8928,38 @@ class BCChatViewController extends BCChatViewState
                         keyboardInset: keyboardInset,
                         screenHeight: screenHeight,
                         child: _withComposerFocusRing(
-                          _isLeftRoom
-                              ? Tooltip(
-                                  message:
-                                      l10n.chatViewLeftRoomRejoinToSendTooltip,
-                                  child: AbsorbPointer(child: composer),
-                                )
-                              : c.replyTo != null
-                              ? Tooltip(
-                                  message: l10n.chatViewReplyComposerTooltip,
-                                  child: composer,
-                                )
-                              : _textController.text.isEmpty
-                              ? Tooltip(
-                                  message: l10n.chatViewTypeMessageTooltip,
-                                  child: composer,
-                                )
-                              : Tooltip(
-                                  message: l10n.chatViewSendMessageTooltip,
-                                  child: composer,
-                                ),
+                          // BCHoverTip, not Tooltip (same reason as the reaction
+                          // chip's): a Tooltip's overlay text is a semantics node
+                          // that the framework grafts under a "traversal parent"
+                          // node, and a SemanticsNode can hold only ONE such
+                          // identifier. This wrapper has no semantics node of its
+                          // own, so it merges into the chat pane's node, which the
+                          // reply bar's Tooltip already claims; the composer's tip
+                          // node was then sent to the engine with no parent and
+                          // the Windows engine rejected every later update. The
+                          // text goes onto the composer itself: its own container
+                          // node carries it as a semantics tooltip (the merged
+                          // copy a Tooltip left on the pane node lost to the
+                          // reply bar's).
+                          () {
+                            final tipMessage = _isLeftRoom
+                                ? l10n.chatViewLeftRoomRejoinToSendTooltip
+                                : c.replyTo != null
+                                ? l10n.chatViewReplyComposerTooltip
+                                : _textController.text.isEmpty
+                                ? l10n.chatViewTypeMessageTooltip
+                                : l10n.chatViewSendMessageTooltip;
+                            return BCHoverTip(
+                              message: tipMessage,
+                              child: Semantics(
+                                container: true,
+                                tooltip: tipMessage,
+                                child: _isLeftRoom
+                                    ? AbsorbPointer(child: composer)
+                                    : composer,
+                              ),
+                            );
+                          }(),
                         ),
                       ),
                       if (_showScrollFab)

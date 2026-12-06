@@ -18,6 +18,7 @@ import 'package:barechat/barechat/ui/chat_controller.dart'
     show kMediaEditMsgTypes;
 import 'package:barechat/barechat/ui/image_preview.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
@@ -1501,13 +1502,15 @@ void main() {
   // covers: REQ-L10N-003
   // covers: REQ-SMALL-003
   group('REQ-L10N-003/REQ-SMALL-003: locale-aware timestamps', () {
-    /// The full-timestamp tooltip lives on the same Tooltip as the message
-    /// ID (see BCMessageBubble.build), identified here by that fixed
-    /// substring rather than by exact text, since the timestamp portion is
-    /// exactly what's under test.
-    Tooltip fullTimestampTooltip(WidgetTester tester) => tester
-        .widgetList<Tooltip>(find.byType(Tooltip))
-        .firstWhere((t) => t.message?.contains('ID: ') ?? false);
+    /// The full-timestamp tip lives on the same hover tip as the message
+    /// ID (a BCHoverTip, see BCMessageBubble.build: a Material Tooltip there
+    /// orphans its overlay semantics node under the bubble's merged node),
+    /// identified here by that fixed substring rather than by exact text,
+    /// since the timestamp portion is exactly what's under test.
+    String fullTimestampTooltip(WidgetTester tester) => tester
+        .widgetList<BCHoverTip>(find.byType(BCHoverTip))
+        .map((t) => t.message)
+        .firstWhere((m) => m.contains('ID: '));
 
     testWidgets(
       'en_US renders a 12h clock with AM/PM; de_DE renders 24h with no AM/PM',
@@ -1522,7 +1525,7 @@ void main() {
           ),
         );
         await tester.pump();
-        final enMessage = fullTimestampTooltip(tester).message;
+        final enMessage = fullTimestampTooltip(tester);
 
         await tester.pumpWidget(
           bubbleOf(
@@ -1531,7 +1534,7 @@ void main() {
           ),
         );
         await tester.pump();
-        final deMessage = fullTimestampTooltip(tester).message;
+        final deMessage = fullTimestampTooltip(tester);
 
         expect(enMessage, contains('PM'));
         expect(deMessage, isNot(contains('PM')));

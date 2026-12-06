@@ -1061,7 +1061,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                     width: 140,
                     child: Tooltip(
                       message: l10n.messageFontSize,
-                      child: Slider(
+                      child: BCSlider(
                         value: _fontSize.clamp(11, 22),
                         min: 11,
                         max: 22,

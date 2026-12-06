@@ -196,6 +196,7 @@ public class W {
   Wiggle
   # stdout/stderr go to files; the app is otherwise started exactly as before
 @RUSTLOG@
+@SEMTRACE@
   $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutF -RedirectStandardError $stderrF
   $null = $p.Handle   # keep the handle open so ExitCode stays readable
   Rep ('pid=' + $p.Id)
@@ -480,6 +481,23 @@ def rust_log_lines(value):
     return f"  $env:RUST_LOG = {q}\n  Rep ('rust_log=' + {q})"
 
 
+SEMTRACE_NAME = "barechat-app@LOGTAG@-semtrace.txt"
+
+
+# CONTRACT: enabled -> PowerShell lines that point the app's semantics trace
+# (BARECHAT_SEMANTICS_TRACE) at a fresh file beside the stdout/stderr files
+# (same directory, which is under the guest scratch dir, never C:). The file
+# is appended to by the app, so a stale one of the same name is removed first.
+# Disabled -> "" and the variable is left untouched.
+def semantics_trace_lines(enabled):
+    if not enabled:
+        return ""
+    return (f"  $semF = Join-Path (Split-Path $out -Parent) '{SEMTRACE_NAME}'\n"
+            "  Remove-Item -LiteralPath $semF -Force -ErrorAction SilentlyContinue\n"
+            "  $env:BARECHAT_SEMANTICS_TRACE = $semF\n"
+            "  Rep ('semantics_trace=' + $semF)")
+
+
 # CONTRACT: argv -> precheck -> stage -> run in the user session -> collect -> verdict
 def main():
     # START_GUEST_LAUNCH_ARGS
@@ -499,6 +517,11 @@ def main():
                                            RUST_LOG_FILTER),
                     help="RUST_LOG for the app (or BC_GUEST_RUST_LOG); "
                          "empty leaves RUST_LOG unset")
+    ap.add_argument("--semantics-trace", dest="semantics_trace",
+                    action=argparse.BooleanOptionalAction, default=True,
+                    help="set BARECHAT_SEMANTICS_TRACE to "
+                         "barechat-app<tag>-semtrace.txt in the scratch dir "
+                         "(default on; --no-semantics-trace leaves it unset)")
     args = ap.parse_args()
     # END_GUEST_LAUNCH_ARGS
 
@@ -534,7 +557,10 @@ def main():
                   .replace("@LOGTAG@", log_tag_part(args.log_tag))
                   .replace("@CAPTURE_SEC@", str(CAPTURE_TIMEOUT))
                   .replace("@CLOSE_MS@", str(CLOSE_TIMEOUT * 1000))
-                  .replace("@RUSTLOG@", rust_log_lines(args.rust_log)))
+                  .replace("@RUSTLOG@", rust_log_lines(args.rust_log))
+                  .replace("@SEMTRACE@",
+                           semantics_trace_lines(args.semantics_trace)
+                           .replace("@LOGTAG@", log_tag_part(args.log_tag))))
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
         try:
             rc, text = G.guest_ps(START.replace("@S1TEMPPREP@", G.SESSION1_TEMP_PREP)

@@ -21,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'input_trace.dart';
+import 'semantics_trace.dart';
 
 const String _probeChannel = 'flutter/textinput';
 const String _marker = 'TEXTINPUT-PROBE-OUT';
@@ -37,7 +38,12 @@ void installTextinputOutgoingProbe() {
   _TextinputProbeBinding();
 }
 
-class _TextinputProbeBinding extends WidgetsFlutterBinding {
+// Also carries the semantics trace (REQ-PLAT-065): this binding is created
+// first whenever the probe is on (any debug run, or BARECHAT_INPUT_TRACE=1), and
+// SemanticsTrace.installBindingIfEnabled() then finds a binding already made.
+// The mixin passes the builder through untouched when the trace is off.
+class _TextinputProbeBinding extends WidgetsFlutterBinding
+    with SemanticsTraceMixin {
   BinaryMessenger? _probe;
 
   @override
