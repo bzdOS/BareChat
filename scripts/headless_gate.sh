@@ -30,8 +30,12 @@ set_prefix() {
   command -v ionice >/dev/null 2>&1 && PREFIX+=(ionice -c3)
 }
 
+# purpose: list the console env variables once.
+# intent: the strict check and the silent probe must see the same set.
+CONSOLE_ENV_VARS="BARECHAT_HS WL_USER_A WL_USER_B BC_CONSOLE_BIN"
+
 # purpose: parse arguments and pick the core driver default.
-# intent: console only when BC_CONSOLE_BIN names an executable, else skip the core part:
+# intent: console only when the full console env is present, else skip the core part:
 # the offline model driver does not know the backend steps of the newer scenarios,
 # and the app part already runs every scenario offline. model stays opt-in.
 parse_args() {
@@ -45,7 +49,10 @@ parse_args() {
     esac
   done
   if [ -z "$CORE" ]; then
-    if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ]; then CORE=console; else CORE=skip; fi
+    # intent: push_build always exports BC_CONSOLE_BIN (the shipped console), so the
+    # executable alone must not pull console in: without the HS and accounts the
+    # auto-picked core degrades to skip, not to a usage error.
+    if [ -x "${BC_CONSOLE_BIN:-}" ] && console_env_ok; then CORE=console; else CORE=skip; fi
   fi
   case "$CORE" in model | console | skip) ;; *) usage_error "bad --core value" ;; esac
   case "$APP" in run | skip) ;; *) usage_error "bad --app value" ;; esac
@@ -55,8 +62,17 @@ parse_args() {
 # intent: report only the NAME of a missing variable, never any value.
 check_console_env() {
   local v
-  for v in BARECHAT_HS WL_USER_A WL_USER_B BC_CONSOLE_BIN; do
+  for v in $CONSOLE_ENV_VARS; do
     [ -n "${!v:-}" ] || usage_error "--core console needs env $v (missing)"
+  done
+}
+
+# purpose: tell whether the full console env is present, without failing.
+# intent: the auto-picked core degrades to skip; only an explicit --core console errors.
+console_env_ok() {
+  local v
+  for v in $CONSOLE_ENV_VARS; do
+    [ -n "${!v:-}" ] || return 1
   done
 }
 

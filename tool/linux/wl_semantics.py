@@ -8,7 +8,7 @@ semantics tree through ATK) instead of recognising text on a screenshot.
                                                   unless --rects: see _walk)
   wl_semantics.py tree  [--pid N]                 the FULL tree as text, one line per node, showing or not,
                                                   never pruned: depth, role, states, x,y,w,h (screen
-                                                  rectangle, -1 when the node gives none), name,
+                                                  rectangle only with --rects, else -1), name,
                                                   description (tab separated). For the evidence of a miss.
   wl_semantics.py text  [--pid N]                 the names and descriptions, one per line
   wl_semantics.py has   [--pid N] [--regex] [--role R] NEEDLE...   rc 0 when every needle is in some node's
@@ -547,7 +547,10 @@ def main(argv, reader=collect, out=sys.stdout, performer=None, selector=None, se
         if cmd in ("act", "field", "selectall", "settext"):
             nodes = reader(pid, rects=rects, match=lambda n: _role_ok(n, role) and _hit(n, words[0], regex), **kw)
         elif cmd == "tree":
-            nodes = reader(pid, rects=True, full=True, **kw)
+            # no screen rectangles unless --rects: get_extents on a Flutter semantics node blocks the app's GTK main
+            # thread inside atk-bridge (atspi_plug_component_get_extents waits on a D-Bus reply), so an evidence dump
+            # froze the app and the next step read "tree did not answer" (live run 06.12, gdb stack in the stall dump)
+            nodes = reader(pid, rects=rects, full=True, **kw)
         else:
             nodes = reader(pid, rects=rects, **kw)
     except Unavailable as e:

@@ -86,6 +86,17 @@ def test_driver_default_skip_and_console(tmp_path):
     assert "core=console:ok" in last(p)
 
 
+def test_console_bin_without_env_auto_skips(tmp_path):
+    # the autobuild exports BC_CONSOLE_BIN unconditionally; without the HS and
+    # accounts the auto-picked core must degrade to skip, not exit 2 on usage
+    binp = tmp_path / "bcc"
+    fake(binp)
+    p, logs = run(tmp_path, [], env={"BC_CONSOLE_BIN": str(binp)})
+    assert p.returncode == 0, p.stderr
+    assert argv(logs["python"]) is None
+    assert "core=skip:skip" in last(p)
+
+
 def test_both_skip(tmp_path):
     p, logs = run(tmp_path, ["--app", "skip", "--core", "skip"])
     assert p.returncode == 0

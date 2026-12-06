@@ -153,3 +153,43 @@ def test_room_settings_menu_item_by_id_then_by_name_tooltip_merged():
         assert U.menu_item(nodes, "room_settings") == ((2, 2, 60, 30), None)
     node, why = U.menu_item([N(name="Members")], "room_settings")
     assert node is None and "chat.menu-room-settings" in why
+
+
+def _close_world(flutter, titlebar):
+    from uia_fake import FakeUia
+    fu = FakeUia()
+    if titlebar:
+        fu.add("", "Закрыть", (1200, 0, 1280, 30), type="ControlType.Button")
+    if flutter:
+        fu.add("", "Закрыть. Закрыть", (10, 10, 50, 50),
+               type="ControlType.Button", msaa=True)
+    return U.parse_tree(fu.render())
+
+
+def test_back_button_takes_flutter_close_not_titlebar_close():
+    n, why = U.back_button(_close_world(True, True))
+    assert why is None and n["box"] == (10, 10, 50, 50) and n["msaa"]
+
+
+def test_back_button_titlebar_close_alone_is_a_miss():
+    n, why = U.back_button(_close_world(False, True))
+    assert n is None and "back control" in why
+
+
+def test_back_button_id_and_back_to_rooms_win_over_close():
+    nodes = _close_world(True, True)
+    b = N(sid("app-settings", "back"), box=(300, 300, 340, 340))
+    assert U.back_button(nodes + [b])[0] is b
+    lab = N(name=U.arb_names("chatViewShortcutBackToRooms")[0],
+            box=(400, 400, 440, 440))
+    assert U.back_button(nodes + [lab])[0] is lab
+
+
+def test_parse_tree_marks_msaa_nodes_and_merges_duplicates():
+    from uia_fake import FakeUia
+    fu = FakeUia()
+    fu.add("", "Pane", (0, 0, 9, 9), type="ControlType.Pane")
+    fu.add("", "Pane", (0, 0, 9, 9), type="ControlType.Pane", msaa=True)
+    fu.add("", "Закрыть", (5, 5, 9, 9), type="ControlType.Button")
+    nodes = U.parse_tree(fu.render())
+    assert [n["msaa"] for n in nodes] == [True, False]

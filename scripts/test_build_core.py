@@ -110,7 +110,7 @@ class BuildCore(unittest.TestCase):
     def ids(self):
         if not self.tdir().is_dir():
             return []
-        return sorted(p.name for p in self.tdir().iterdir() if p.is_dir() and not p.is_symlink())
+        return sorted(p.name for p in self.tdir().iterdir() if p.is_dir() and not p.is_symlink() and p.name != "pins")
 
     def manifest(self, sid):
         lines = (self.tdir() / sid / "MANIFEST").read_text().splitlines()
@@ -475,6 +475,86 @@ class BuildCore(unittest.TestCase):
         (self.tdir() / "keepme" / "MANIFEST").write_text("# other\n")
         self.assertEqual(self.build().returncode, 0)
         self.assertTrue((self.tdir() / "keepme").is_dir())
+
+    # ---- run pins ---------------------------------------------------------
+    def fake_bundle(self, sid):
+        d = self.tdir() / sid
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "MANIFEST").write_text(HEADER + "\nsource_id=" + sid + "\n")
+
+    def pin(self, name, text, age_min=0):
+        pd = self.tdir() / "pins"
+        pd.mkdir(parents=True, exist_ok=True)
+        f = pd / name
+        f.write_text(text)
+        if age_min:
+            t = datetime.datetime.now().timestamp() - age_min * 60
+            os.utime(f, (t, t))
+        return f
+
+    def three_ids(self):
+        """latest=A (plain build), candidate=B; returns (A, B)."""
+        self.assertEqual(self.build().returncode, 0)
+        a = os.readlink(self.tdir() / "latest")
+        self.commit("native/barechat_core/src/lib.rs", "v2\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        return a, os.readlink(self.tdir() / "candidate")
+
+    def test_pinned_id_survives_a_candidate_build(self):
+        a, b = self.three_ids()
+        c = "c" * 64
+        self.fake_bundle(c)
+        self.pin("run-aaaaaaaaaaaa", c + "\n")
+        self.commit("native/barechat_core/src/lib.rs", "v3\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        d = os.readlink(self.tdir() / "candidate")
+        self.assertEqual(self.ids(), sorted([a, c, d]))
+        self.assertNotIn(b, self.ids())
+        self.assertTrue((self.tdir() / "pins" / "run-aaaaaaaaaaaa").is_file())
+
+    def test_stale_pin_protects_nothing_and_is_deleted(self):
+        a, b = self.three_ids()
+        c = "c" * 64
+        self.fake_bundle(c)
+        f = self.pin("run-old", c + "\n", age_min=721)
+        self.commit("native/barechat_core/src/lib.rs", "v3\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        self.assertNotIn(c, self.ids())
+        self.assertFalse(f.exists())
+
+    def test_pin_max_age_is_configurable(self):
+        a, b = self.three_ids()
+        c = "c" * 64
+        self.fake_bundle(c)
+        self.pin("run-x", c + "\n", age_min=10)
+        self.commit("native/barechat_core/src/lib.rs", "v3\n")
+        self.assertEqual(self.build("--candidate", env={"BARECHAT_CORE_PIN_MAX_MIN": "5"}).returncode, 0)
+        self.assertNotIn(c, self.ids())
+
+    def test_malformed_pin_protects_nothing_and_does_not_crash(self):
+        a, b = self.three_ids()
+        c = "c" * 64
+        self.fake_bundle(c)
+        self.pin("run-short", "abc123\n")
+        self.pin("run-upper", "C" * 64 + "\n")
+        self.pin("run-empty", "")
+        self.pin("run-long", c + "ff\n")
+        self.commit("native/barechat_core/src/lib.rs", "v3\n")
+        r = self.build("--candidate")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn(c, self.ids())
+        self.assertNotIn(b, self.ids())
+        self.assertTrue((self.tdir() / "pins").is_dir())
+
+    def test_promote_keeps_pinned_ids(self):
+        a, b = self.three_ids()
+        c = "c" * 64
+        self.fake_bundle(c)
+        self.pin("run-p", c + "\n")
+        r = run(["bash", str(self.repo / "scripts/build-core.sh"), TARGET, "--promote"], self.repo, dict(self.env))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.ids(), sorted([b, c]))
+        self.assertEqual(os.readlink(self.tdir() / "latest"), b)
 
 
 if __name__ == "__main__":

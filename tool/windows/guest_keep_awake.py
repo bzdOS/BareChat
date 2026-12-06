@@ -18,6 +18,12 @@
 #   DisableLockWorkstation=1 is set as well: the guest is an unattended
 #   scenario machine, nobody needs Win+L or a lock request from software
 #   there, and no scenario step uses LockWorkStation.
+#   The post-update Windows setup screen (CloudExperienceHost, "choose privacy
+#   settings for this device", wwahost -ServerName:App.wwa) also covers the
+#   desktop and made sign-in fail. Policy OOBE DisablePrivacyExperience=1 is
+#   set so it does not come back, and any such WWAHost in the user session is
+#   stopped; one that is still there afterwards is `ENVIRONMENT: Windows setup
+#   screen ...`. A probe only counts it.
 #   Autologon is only reported (yes/no), never changed and never printed.
 # input:
 #   --probe: read only, change nothing, print every value
@@ -26,8 +32,9 @@
 #   one line `OK guest_keep_awake: KEEPAWAKE ok ...` or
 #   `FAIL guest_keep_awake: <what failed>`; with --probe the values go before it
 # sideEffects:
-#   - powercfg /change on the active scheme, HKLM Policies keys, the
-#     screensaver values of the session-1 user's hive (under HKU)
+#   - powercfg /change on the active scheme, HKLM Policies keys (including
+#     OOBE DisablePrivacyExperience), stops the setup-screen WWAHost process in
+#     the user session, the screensaver values of the session-1 user's hive (under HKU)
 # usedBy: [stand_scenario]
 # END_GUEST_KEEP_AWAKE_MODULE
 """Keep the guest session from locking.
@@ -46,6 +53,10 @@ NAME = "guest_keep_awake"
 LOCKED_MSG = ("ENVIRONMENT: guest session locked (LogonUI/LockApp in session "
               "1); the settings cannot unlock it, sign in on the guest console")
 
+OOBE_MSG = ("ENVIRONMENT: Windows setup screen (CloudExperienceHost, wwahost "
+            "-ServerName:App.wwa) covers the guest session and could not be "
+            "closed")
+
 # name -> wanted value (as the script prints it); the read-back is compared to
 # these, so a setter that silently did nothing is found.
 WANT = {
@@ -57,6 +68,7 @@ WANT = {
     "InactivityTimeoutSecs": "0",
     "DisableLockWorkstation": "1",
     "NoLockScreen": "1",
+    "DisablePrivacyExperience": "1",
 }
 
 SCRIPT = r"""
@@ -96,6 +108,7 @@ Out-Kv 'user_sid' ($(if ($sid) { 'found' } else { 'none' }))
 $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization'
 $sys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
 $sys2 = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+$oobe = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
 $desk = if ($sid) { 'Registry::HKEY_USERS\' + $sid + '\Control Panel\Desktop' } else { '' }
 if ($set) {
   powercfg /change monitor-timeout-ac 0 | Out-Null
@@ -104,6 +117,7 @@ if ($set) {
   Set-Reg $sys 'InactivityTimeoutSecs' 0 'DWord'
   Set-Reg $sys 'DisableLockWorkstation' 1 'DWord'
   Set-Reg $pol 'NoLockScreen' 1 'DWord'
+  Set-Reg $oobe 'DisablePrivacyExperience' 1 'DWord'
   if ($desk) {
     Set-Reg $desk 'ScreenSaveActive' '0' 'String'
     Set-Reg $desk 'ScreenSaverIsSecure' '0' 'String'
@@ -115,6 +129,7 @@ Out-Kv 'hibernate_ac' (Get-AcIndex 'SUB_SLEEP' 'HIBERNATEIDLE')
 Out-Kv 'InactivityTimeoutSecs' (Get-Reg $sys 'InactivityTimeoutSecs')
 Out-Kv 'DisableLockWorkstation' (Get-Reg $sys 'DisableLockWorkstation')
 Out-Kv 'NoLockScreen' (Get-Reg $pol 'NoLockScreen')
+Out-Kv 'DisablePrivacyExperience' (Get-Reg $oobe 'DisablePrivacyExperience')
 if ($desk) {
   Out-Kv 'ScreenSaveActive' (Get-Reg $desk 'ScreenSaveActive')
   Out-Kv 'ScreenSaverIsSecure' (Get-Reg $desk 'ScreenSaverIsSecure')
@@ -131,6 +146,22 @@ Out-Kv 'autologon' ($(if ($aal -eq '1') { 'yes' } else { 'no' }))
 $inUs = { if ($null -ne $us) { $_.SessionId -eq $us } else { $_.SessionId -gt 0 } }
 Out-Kv 'LogonUI_s1' @(Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object $inUs).Count
 Out-Kv 'LockApp_s1' @(Get-Process LockApp -ErrorAction SilentlyContinue | Where-Object $inUs).Count
+# the setup screen (CloudExperienceHost) in the user session
+function Get-Oobe {
+  @(Get-CimInstance Win32_Process -Filter "Name='WWAHost.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match '-ServerName:App\.wwa' } | Where-Object $inUs)
+}
+$oobeN = @(Get-Oobe).Count
+Out-Kv 'oobe_s1' $oobeN
+if ($set -and $oobeN -gt 0) {
+  foreach ($p in @(Get-Oobe)) {
+    try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { }
+  }
+  Start-Sleep -Seconds 2
+  Out-Kv 'oobe_s1_after' @(Get-Oobe).Count
+} else {
+  Out-Kv 'oobe_s1_after' $oobeN
+}
 Write-Output 'END'
 """
 
@@ -164,6 +195,12 @@ def is_locked(kv):
                for k in ("LogonUI_s1", "LockApp_s1"))
 
 
+# CONTRACT: output kv -> True when the setup screen is still there after closing
+def oobe_open(kv):
+    v = kv.get("oobe_s1_after", "0")
+    return v.isdigit() and int(v) > 0
+
+
 # CONTRACT: (rc, text, set_values) -> (ok, verdict text)
 def judge(text, set_values=True):
     if not re.search(r"^END\s*$", text or "", re.M):
@@ -175,11 +212,13 @@ def judge(text, set_values=True):
         bad = mismatches(kv)
         if bad or errs:
             return False, "not kept: " + "; ".join(bad + errs)
+    if oobe_open(kv):
+        return False, OOBE_MSG
     locked = is_locked(kv)
     if locked:
         return False, LOCKED_MSG
     state = (f"autologon={kv.get('autologon', '?')} "
-             f"locked=0")
+             f"locked=0 oobe_closed={kv.get('oobe_s1', '0')}")
     if not set_values:
         return True, "probe only; " + state
     return True, "KEEPAWAKE ok " + state

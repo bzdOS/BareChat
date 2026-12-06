@@ -13,7 +13,7 @@ src="$tmp/scn.sh"; cp "$here/wl_scenario.sh" "$src"
 if [ -n "${MEDIA_UI_OLD:-}" ]; then sed -i 's|^    attach) media_sem_act attach "$(attach_needle)" \|\| return 1|    attach) media_sem_act attach "$(attach_needle)" \|\| click_at 38 987|' "$src"; fi
 # MEDIA_UI_DIALOG_OLD=1 puts a frame read (wl_frame + ocr) back into the dialog verb of the copy under test: must go red.
 if [ -n "${MEDIA_UI_DIALOG_OLD:-}" ]; then sed -i 's|^    dialog) SEM_APP_NAME=.*|    dialog) wl_frame "$out/.mui.png"; ocr "$out/.mui.png"; true|' "$src"; fi
-for fn in say mask_logins sem_tree_save sem_has sem_act media_sem_act chooser_confirm media_ui attach_needle files_needle chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle; do eval "$(sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "$src" | awk '!seen[$0]++ || 1')"; done
+for fn in say mask_logins sem_tree_save sem_has sem_act media_sem_act media_location_set chooser_confirm media_ui attach_needle files_needle chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle; do eval "$(sed -n "/^$fn() {/,/^}/p; /^$fn() { printf/p" "$src" | awk '!seen[$0]++ || 1')"; done
 type media_ui >/dev/null 2>&1 && type files_needle >/dev/null 2>&1 || { echo "TEST: FAIL functions missing"; exit 1; }
 out="$tmp/out"; mkdir -p "$out" "$tmp/run"; log="$tmp/log"; STAND_WL_RUN="$tmp/run"; echo 4242 >"$tmp/run/app.pid"
 wl_frame() { : >"$1"; }
@@ -156,6 +156,14 @@ chk "sticker-tile miss: names the needle" "$(printf '%s' "$msg" | grep -c 'no ti
 mk_sem 'exit 0'
 reset; media_ui sticker-tile wl-sticker-5.png; chk "sticker-tile hit: rc 0" "$?" 0
 chk "sticker-tile: asked with has and the escaped stem (no extension)" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" 'has --regex ^(sticker|стикер): .*wl-sticker-5'
+# sticker-send: the same tile is ACTED on (its tap sends); a miss names the reason
+mk_sem 'echo "MISS none"; exit 1'
+reset; msg="$(media_ui sticker-send wl-sticker-5.png)"; rc=$?
+chk "sticker-send miss: rc 1" "$rc" 1
+chk "sticker-send miss: the reason is on stdout" "$(printf '%s' "$msg" | grep -c 'semantics missed (rc 1): MISS none')" 1
+mk_sem 'echo "ACTED Tap"; exit 0'
+reset; media_ui sticker-send wl-sticker-5.png; chk "sticker-send hit: rc 0" "$?" 0
+chk "sticker-send: acts on the escaped stem" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls")" 'act --regex ^(sticker|стикер): .*wl-sticker-5'
 # video-note-absent: Files entry present and no Video message tile
 mk_sem 'case "$*" in *"^(video message"*) exit 1;; *) exit 0;; esac'
 reset; media_ui video-note-absent; chk "video-note-absent: Files there, no Video message: rc 0" "$?" 0
@@ -170,11 +178,11 @@ chk "video-note-absent: says the sheet is not readable" "$(printf '%s' "$msg" | 
 reset; : >"$tmp/inputs"; media_ui close-sheet; chk "close-sheet: Escape" "$(cat "$tmp/inputs")" "wl_input key Escape"
 # submit-multi: folder typed into the chooser, every row selected through the Table interface, count checked, Open pressed
 : >"$tmp/inputs"; : >"$tmp/typed"
-mk_sem 'case "$*" in selectall*) echo "SELECTED 3"; exit 0;; act*) echo ACTED; exit 0;; esac'
+mk_sem 'case "$*" in settext*) exit 1;; selectall*) echo "SELECTED 3"; exit 0;; act*) echo ACTED; exit 0;; esac'
 reset; : >"$tmp/inputs"; media_ui submit-multi /x/multi 3; chk "submit-multi hit: rc 0" "$?" 0
 chk "submit-multi: Ctrl+L, folder typed, NO Return key (the folder is confirmed by the Open action)" "$(cat "$tmp/inputs" | tr '\n' '|')" "wl_input key ctrl+l|wl_input type|"
 chk "submit-multi: the folder is what was typed" "$(tail -n1 "$tmp/typed")" "/x/multi"
-chk "submit-multi: Open (push button) confirms the folder, selectall on the chooser's Files table, then Open again" "$(sed -E 's/--pid [0-9]+ //' "$tmp/sem.calls" | tr '\n' '|')" "act --regex --app-name ^(?!barechat\$) --role push button $(chooser_open_needle)|selectall --regex --app-name ^(?!barechat\$) --role table ^files|act --regex --app-name ^(?!barechat\$) --role push button $(chooser_open_needle)|"
+chk "submit-multi: Open (push button) confirms the folder, selectall on the chooser's Files table, then Open again" "$(sed -E 's/--pid [0-9]+ //; s/ --text [^|]*//' "$tmp/sem.calls" | tr '\n' '|')" "settext --regex --role text --app-name ^(?!barechat\$) ^|act --regex --app-name ^(?!barechat\$) --role push button $(chooser_open_needle)|selectall --regex --app-name ^(?!barechat\$) --role table $(chooser_files_needle)|act --regex --app-name ^(?!barechat\$) --role push button $(chooser_open_needle)|"
 mk_sem 'case "$*" in selectall*) echo "SELECTED 2"; exit 0;; act*) echo ACTED; exit 0;; esac'
 reset; msg="$(media_ui submit-multi /x/multi 3)"; rc=$?
 chk "submit-multi: 2 of 3 rows: rc 1" "$rc" 1
@@ -183,11 +191,13 @@ chk "submit-multi: after a wrong count only the folder's own Open ran, the final
 mk_sem 'case "$*" in selectall*) echo "MISS no node with a Table interface"; exit 1;; esac'
 reset; msg="$(media_ui submit-multi /x/multi 3)"; rc=$?
 chk "submit-multi: no table found: rc 1 with its reason" "$rc$(printf '%s' "$msg" | grep -c 'MISS no node with a Table interface')" 11
+chk "submit-multi: no table found: the chooser tree is read (tree --app-name chooser)" "$(grep -c '^tree .*--app-name ^(?!barechat\$)' "$tmp/sem.calls")" 1
+chk "submit-multi: no table found: the tree dump file exists and the reason names it" "$([ -f "$out/16-multi-atspi.txt" ] && printf '%s' "$msg" | grep -c "tree dump: $out/16-multi-atspi.txt")" 1
 mk_sem 'case "$*" in selectall*) echo "SELECTED 3"; exit 0;; act*) echo "MISS no Open" >&2; exit 1;; esac'
 reset; msg="$(media_ui submit-multi /x/multi 3)"; rc=$?
 chk "submit-multi: Open not found: rc 1 with its reason" "$rc$(printf '%s' "$msg" | grep -c 'semantics missed (rc 1): MISS no Open')" 11
 # submit-multi, the chooser has no Open action for the folder (act misses): Return is the fallback, then the same table check
-mk_sem 'case "$*" in selectall*) echo "SELECTED 3"; exit 0;; act*) echo "MISS no Open" >&2; exit 1;; esac'
+mk_sem 'case "$*" in settext*) exit 1;; selectall*) echo "SELECTED 3"; exit 0;; act*) echo "MISS no Open" >&2; exit 1;; esac'
 reset; : >"$tmp/inputs"; msg="$(media_ui submit-multi /x/multi 3)"
 chk "submit-multi: no Open action for the folder: Return is pressed once after the typing" "$(cat "$tmp/inputs" | tr '\n' '|')" "wl_input key ctrl+l|wl_input type|wl_input key Return|"
 # voice-source: parecord + ffmpeg + pactl on PATH and one source on the app's pulse
@@ -200,10 +210,13 @@ chk "voice-source: asked on the app's own runtime dir" "$(cat "$tmp/pactl")" "pa
 PACTL_OUT=""
 reset; msg="$(media_ui voice-source)"; rc=$?
 chk "voice-source: no source: rc 1" "$rc" 1
-chk "voice-source: reason names pactl and the null sink" "$(printf '%s' "$msg" | grep -c 'no PulseAudio source (pactl list short sources is empty or failed')" 1
+chk "voice-source: reason names pactl and the null sink" "$(printf '%s' "$msg" | grep -c 'no PulseAudio source (pactl saw no source row')" 1
 PACTL_OUT=x; PACTL_RC=1
 reset; msg="$(media_ui voice-source)"; rc=$?
-chk "voice-source: pactl failing (no server) with output still fails only if empty" "$rc" 0
+chk "voice-source: pactl failing with no source row: rc 1" "$rc" 1
+PACTL_OUT='Connection failure: Connection refused'; PACTL_RC=0
+reset; msg="$(media_ui voice-source)"; rc=$?
+chk "voice-source: pactl error text is not a source: rc 1" "$rc" 1
 PACTL_RC=0; PACTL_OUT=""
 for b in parecord ffmpeg; do
   NOCMD=$b; msg="$(media_ui voice-source)"; rc=$?
@@ -265,4 +278,55 @@ chk "cancel needle: not the chooser's Cancel" "$(rx "$(cancel_needle)" 'Cancel')
 chk "waiting needle: en / ru" "$(rx "$(waiting_needle)" 'Waiting to send…')$(rx "$(waiting_needle)" 'Ожидает отправки…')" hithit
 chk "notsent needle: en / ru" "$(rx "$(notsent_needle)" 'Not sent — tap to retry')$(rx "$(notsent_needle)" 'Не отправлено — нажмите, чтобы повторить')" hithit
 chk "notsent needle: not the waiting state" "$(rx "$(notsent_needle)" 'Waiting to send')" miss
+# ---- a read timeout (rc 124) is retried once, as in wl_gates tree_read; the app's threads are dumped at the first miss.
+# The 06.12 scn-20261206-063501 media_send_archive class: after the chooser's Open the tree read did not answer (rc 124,
+# the app alive, sync rounds green), and stall_dump was not even defined in the app-send ui subprocess
+# ("environment: line 10: stall_dump: command not found" in steps.tsv — the export -f list lacked stall_dump). ----
+stall_dump() { echo "stall_dump $*" >>"$DUMPSF"; }
+export stall_dump
+export out log STAND_WL_RUN
+SEMLOG="$tmp/sem.calls"; export SEMLOG
+DUMPSF="$tmp/dumps"; export DUMPSF
+mk_sem 'case "$(grep -c . "$SEMLOG")" in 1) exit 124;; *) echo ACTED; exit 0;; esac'
+reset; : >"$tmp/dumps"; media_ui attach; rc=$?
+chk "read timeout: retried once, the second read decides: rc 0" "$rc" 0
+chk "read timeout: the reader was asked twice" "$(grep -c . "$tmp/sem.calls")" 2
+chk "read timeout: one dump at the first miss" "$(cat "$tmp/dumps")" "stall_dump act-attach"
+mk_sem 'exit 124'
+reset; : >"$tmp/dumps"; media_sem_act attach "$(attach_needle)" >/dev/null 2>&1; rc=$?
+chk "read timeout twice: rc 124" "$rc" 124
+chk "read timeout twice: the reason names the read timeout, not the interrupted reader output" "$(grep -c 'attach: semantics missed (rc 124): the tree read did not answer within 6s' "$log")" 1
+chk "read timeout twice: still exactly one dump" "$(cat "$tmp/dumps")" "stall_dump act-attach"
+# the app-send ui subprocess runs media_ui through the exported functions (media_send_steps export -f): every rc 124
+# call site of wl_scenario.sh must find stall_dump there, not "command not found"
+mk_sem 'exit 124'
+reset; : >"$tmp/dumps"
+sub="$(export -f $(sed -n 's/^  export -f //p' "$src" | head -1) 2>/dev/null; bash -c 'media_ui "$@"' media_ui attach 2>&1)"
+chk "exported ui subprocess: no command not found on the rc 124 path" "$(printf '%s' "$sub" | grep -c 'command not found')" 0
+chk "exported ui subprocess: the child records the dump" "$(cat "$tmp/dumps")" "stall_dump act-attach"
+chk "exported ui subprocess: the reason names the read timeout" "$(grep -c 'attach: semantics missed (rc 124): the tree read did not answer within 6s' "$log")" 1
+# ---- a miss (rc 1) saves the app's whole tree once per verb, capped per run, and names it in the reason: the 06.12
+# scn-20261206-082554 sticker step missed its import button among 30 nodes and left nothing to fix it from ----
+mk_sem 'case "$1" in tree) printf "1\tbutton\tshowing\t0,0,1,1\tStub node\t\n"; exit 0;; esac; echo "MISS no node of 30 matches /x/" >&2; exit 1'
+rm -f "$out"/miss-*; reset; media_sem_act "make stickers from photos" x >/dev/null 2>&1; rc=$?
+chk "miss dump: rc stays 1" "$rc" 1
+chk "miss dump: file named after the verb" "$(ls "$out" | grep -c '^miss-make-stickers-from-photos\.txt$')" 1
+chk "miss dump: the file is the tree read" "$(grep -c 'Stub node' "$out/miss-make-stickers-from-photos.txt")" 1
+chk "miss dump: the reason names the dump" "$(grep -c "make stickers from photos: semantics missed (rc 1): MISS no node of 30 matches /x/; tree dump: $out/miss-make-stickers-from-photos.txt" "$log")" 1
+reset; media_sem_act "make stickers from photos" x >/dev/null 2>&1
+chk "miss dump: once per verb (no second tree read)" "$(grep -c '^tree' "$tmp/sem.calls")" 0
+for v in a b c d; do media_sem_act "verb $v" x >/dev/null 2>&1; done
+chk "miss dump: at most 3 files per run" "$(ls "$out" | grep -c '^miss-')" 3
+mk_sem 'case "$1" in tree) echo TREE; exit 0;; esac; echo "UNAVAILABLE no accessibility bus: x"; exit 2'
+rm -f "$out"/miss-*; reset; media_sem_act attach x >/dev/null 2>&1
+chk "miss dump: an unavailable bus (rc 2) saves nothing" "$(ls "$out" | grep -c '^miss-')" 0
+mk_sem 'case "$1" in tree) echo TREE; exit 0;; esac; echo ACTED; exit 0'
+rm -f "$out"/miss-*; reset; media_sem_act attach x >/dev/null 2>&1
+chk "miss dump: a hit saves nothing" "$(ls "$out" | grep -c '^miss-')" 0
+# the media children run media_sem_act through the exported functions: the dump must work there too
+mk_sem 'case "$1" in tree) echo TREE; exit 0;; esac; echo "MISS x" >&2; exit 1'
+rm -f "$out"/miss-*; reset
+sub="$(export -f $(sed -n 's/^  export -f //p' "$src" | head -1) 2>/dev/null; bash -c 'media_ui "$@"' media_ui attach 2>&1)"
+chk "miss dump in the exported ui subprocess: no command not found" "$(printf '%s' "$sub" | grep -c 'command not found')" 0
+chk "miss dump in the exported ui subprocess: file written" "$(ls "$out" | grep -c '^miss-attach\.txt$')" 1
 [ "$fails" = 0 ] && echo "TEST: PASS" || { echo "TEST: FAILED $fails"; exit 1; }

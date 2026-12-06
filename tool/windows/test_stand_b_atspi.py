@@ -93,7 +93,7 @@ def test_b_join_without_a_pid_line_fails_the_start(tmp_path, monkeypatch):
     lambda sc: sc.b_act("x", "Message"),
     lambda sc: sc.b_field("x", "Message"),
     lambda sc: sc.b_text(),
-    lambda sc: sc.b_send_point(),
+    lambda sc: sc.b_send(),
 ])
 def test_every_b_call_uses_bs_pid_for_its_bus_and_bs_display(monkeypatch, call):
     sc, at = _sc(monkeypatch)

@@ -35,6 +35,8 @@ mod zero_recipient_retry {
         bob: String,
         bob_device: String,
         bob_device_keys: serde_json::Value,
+        /// Optional second peer whose /keys/query always answers at once with its device.
+        carol: Option<(String, String, serde_json::Value)>,
         script: Mutex<VecDeque<Answer>>,
         peer_queries: Mutex<usize>,
         synced: Mutex<bool>,
@@ -52,12 +54,15 @@ mod zero_recipient_retry {
             serde_json::json!({"type": ty, "state_key": state_key, "sender": sender,
                 "event_id": format!("$ev{n}:localhost"), "origin_server_ts": 1000 + n, "content": content})
         };
-        let events = vec![
+        let mut events = vec![
             ev("m.room.create", "", &hs.alice, 1, serde_json::json!({"creator": hs.alice, "room_version": "10"})),
             ev("m.room.member", &hs.alice, &hs.alice, 2, serde_json::json!({"membership": "join"})),
             ev("m.room.member", &hs.bob, &hs.bob, 3, serde_json::json!({"membership": "join"})),
             ev("m.room.encryption", "", &hs.alice, 4, serde_json::json!({"algorithm": "m.megolm.v1.aes-sha2"})),
         ];
+        if let Some((c, _, _)) = &hs.carol {
+            events.push(ev("m.room.member", c, c, 5, serde_json::json!({"membership": "join"})));
+        }
         serde_json::json!({"next_batch": "s1", "rooms": {"join": {hs.room_id.clone(): {
             "state": {"events": events}, "timeline": {"events": [], "limited": false}}}}})
         .to_string()
@@ -103,6 +108,8 @@ mod zero_recipient_retry {
                             respond("200 OK", &peer)
                         }
                     }
+                } else if let Some((c, cd, ck)) = hs.carol.as_ref().filter(|(c, _, _)| body.contains(c.as_str())) {
+                    respond("200 OK", &serde_json::json!({"device_keys": {c.clone(): {cd.clone(): ck}}, "failures": {}}).to_string())
                 } else {
                     respond("200 OK", "{\"device_keys\":{},\"failures\":{}}")
                 }
@@ -153,7 +160,9 @@ mod zero_recipient_retry {
         }
     }
 
-    async fn fixture(label: &str) -> Fixture {
+    async fn fixture(label: &str) -> Fixture { fixture_with(label, false).await }
+
+    async fn fixture_with(label: &str, with_carol: bool) -> Fixture {
         let alice = format!("@zr_alice_{label}:localhost");
         let bob = format!("@zr_bob_{label}:localhost");
         let bob_device = format!("ZRBOB{label}").to_uppercase();
@@ -163,6 +172,12 @@ mod zero_recipient_retry {
             bob: bob.clone(),
             bob_device: bob_device.clone(),
             bob_device_keys: peer_device_keys(&bob, &bob_device).await,
+            carol: if with_carol {
+                let c = format!("@zr_carol_{label}:localhost");
+                let d = format!("ZRCAROL{label}").to_uppercase();
+                let k = peer_device_keys(&c, &d).await;
+                Some((c, d, k))
+            } else { None },
             script: Mutex::new(VecDeque::new()),
             peer_queries: Mutex::new(0),
             synced: Mutex::new(false),
@@ -277,5 +292,25 @@ mod zero_recipient_retry {
         assert!(lines[1].contains("elapsed_ms="), "{}", lines[1]);
         assert!(!text.contains(&f.hs.bob) && !text.contains(&f.hs.bob_device) && !text.contains(&f.hs.alice),
             "no identifiers in the line: {text}");
+    }
+
+    /// Two members: one with devices already known, the other (bob) whose
+    /// first /keys/query outlasts the first budget. Total known devices is
+    /// non-zero, yet bob could not decrypt: the forced refresh must run and
+    /// bob's device must be known when the guard returns.
+    #[tokio::test]
+    async fn member_without_devices_after_timeout_gets_forced_refresh_despite_other_devices() {
+        let st = AccountState::shared();
+        let f = fixture_with("two", true).await;
+        let carol = UserId::parse(&f.hs.carol.as_ref().unwrap().0).unwrap();
+        let bob = UserId::parse(&f.hs.bob).unwrap();
+        // Carol's device is known beforehand (an earlier shared room), Bob's is not.
+        f.room.client().encryption().request_user_identity(&carol).await.expect("carol query");
+        *f.hs.script.lock().unwrap() = VecDeque::from([Answer::SlowPeer(3000), Answer::Peer]);
+        let check = guard_recipient_devices_with(&st, &f.room, Duration::from_millis(800), RECIPIENT_FORCED_REFRESH_BUDGET).await;
+        assert_eq!(check, RecipientDeviceCheck::HasRecipients);
+        assert!(*f.hs.peer_queries.lock().unwrap() >= 2, "slow first query and a forced retry");
+        let bob_devices = f.room.client().encryption().get_user_devices(&bob).await.unwrap().devices().count();
+        assert_eq!(bob_devices, 1, "second member's device must be known before the send proceeds");
     }
 }

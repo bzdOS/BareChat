@@ -1245,24 +1245,14 @@ class Scenario:
         """Names and descriptions of B's whole tree, one per line, lower."""
         return self.b_sem_must("B tree text", "text").lower()
 
-    def b_send_point(self):
-        """Centre of B's send button from B's accessibility tree, or a
-        StepFail with the reason: no coordinate is ever guessed."""
-        out = self.b_sem_must("B send button", "find", B_SEND_NAME,
-                              role="push button", rects=True)
-        try:
-            x, y, w, h = (int(v) for v in out.split()[:4])
-        except ValueError:
-            x = None
-        if x is None or w <= 0 or h <= 0:
-            raise StepFail(f"B send button: AT-SPI missed {B_SEND_NAME!r}: "
-                           f"no usable rectangle (output {out[:200]!r})")
-        return (x + w // 2, y + h // 2)
-
-    def click_b(self, pt):
-        self.xdo("mousemove", *map(str, pt))
-        time.sleep(0.4)
-        self.xdo("click", "1")
+    def b_send(self):
+        """Press B's send button through its AT-SPI Tap action, found by
+        name in B's tree; a miss fails the step with the reason. No screen
+        rectangle is asked for: get_extents on a Flutter Linux semantics
+        node goes unanswered and the subtree under it stops answering too
+        (wl_semantics._walk), so the 06.12 run's `find --rects` saw no send
+        button although B showed it."""
+        self.b_act("B send button", B_SEND_NAME, role="push button")
 
     def type_b(self, text, delay=25):
         self.xdo("type", "--delay", str(delay), "--file", "-", stdin=text)
@@ -1306,7 +1296,7 @@ class Scenario:
         else:
             raise StepFail(f"B composer holds {seen.strip()!r}, expected "
                            f"{text!r} before send")
-        self.click_b(self.b_send_point())
+        self.b_send()
 
     def wait_b_room_ready(self, prefix):
         """Wait until B's timeline has loaded before typing: the spinner
@@ -2065,8 +2055,7 @@ class Scenario:
         self.click_uia("room settings header",
                        uia_reader.room_settings_header)
         time.sleep(2.5)
-        self.gi("scroll", 640, 400, 25)
-        time.sleep(1)
+        self.room_settings_reveal_enable()
         seen = ""
         for attempt in range(1, ENCRYPT_ENABLE_TRIES + 1):
             self.click_uia("enable encryption button",
@@ -2410,6 +2399,27 @@ class Scenario:
         mine = self.await_new_a_event(known, "the reply", fail=False)
         if not reply_event_arrived(mine):
             raise StepFail("the reply did not arrive in the scenario room")
+
+    def room_settings_reveal_enable(self):
+        """Scroll the room settings only when the Enable button is not in the
+        tree yet, and log the tree size before and after: in the 06.12 run
+        the tree went from 86 nodes to 5 (MSAA route node with no children)
+        right after the 25-step wheel scroll while the page showed the
+        button, and the framework tree of the same page is complete in the
+        semantics spy test, so the read before the scroll tells whether the
+        wheel scroll is what empties the bridge."""
+        import uia_reader
+        pre = self.uia_nodes("room settings")
+        if uia_reader.enable_encryption_button(pre)[0] is not None:
+            self.say(f"room settings: enable button in the tree "
+                     f"({len(pre)} nodes), no scroll")
+            return
+        self.say(f"room settings: no enable button in {len(pre)} nodes, "
+                 "scrolling")
+        self.gi("scroll", 640, 400, 25)
+        time.sleep(1)
+        post = self.uia_nodes("room settings after scroll")
+        self.say(f"room settings after scroll: {len(post)} nodes")
 
     def settings(self):
         self.click_back("back to the list")

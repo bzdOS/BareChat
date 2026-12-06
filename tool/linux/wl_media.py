@@ -14,7 +14,7 @@
 #   kinds: file archive nonlatin image image_exif images_multi video sticker voice video_note. The APP sends:
 #   its UI is driven by the command in env WL_MEDIA_UI_CMD (verbs: attach | files | browse | dialog | submit <path> |
 #   submit-multi <dir> <n> | send | sticker-menu | sticker-import | sticker-name-ok | sticker-skip | sticker-replace |
-#   sticker-tile <name> | voice-source | voice-start | voice-stop | video-note-absent | close-sheet; rc 0 = done/seen),
+#   sticker-tile <name> | sticker-send <name> | voice-source | voice-start | voice-stop | video-note-absent | close-sheet; rc 0 = done/seen),
 #   then the peer polls the timeline for the app's event (60 s), fetch-media it, compares sha256 (image_exif: Make;
 #   every file of images_multi; sticker: m.sticker, decodes, sha256 of the picked file; voice: m.audio with the
 #   voice flag, non-empty, audio mime). video_note has no send step: the tile does not exist on Linux (proven).
@@ -411,6 +411,11 @@ def app_events_summary(events, app_part, names, window=30, limit=5):
     return "app events in the last %d: %d (newest first: %s); undecrypted: %d%s" % (window, len(mine), "; ".join(parts), undec, tail)
 
 
+def _fetched_path(js, outdir):
+    """Where fetch-media wrote the file: its reported path, else (older console) <outdir>/<basename of name>."""
+    return js.get("path") or os.path.join(outdir, os.path.basename(str(js.get("name") or "")))
+
+
 def _send_file_route(kind, app_part, user, pw, room, d, run, binpath, ui, sleep, clock, dialog_wait, event_wait):
     try:
         fxs = app_fixtures(kind, os.path.join(d, "app-send"), run)
@@ -442,16 +447,18 @@ def _send_file_route(kind, app_part, user, pw, room, d, run, binpath, ui, sleep,
                     return False, "no event from the app named %s in the room within %ss; %s" % (
                         fx["name"], event_wait, app_events_summary(seen, app_part, [f["name"] for f in fxs]))
                 sleep(3)
-        rc, js = _fetch(binpath, user, pw, room, d, ev.get("event_id"), os.path.join(d, "fetched"))
+        outdir = os.path.join(d, "fetched")
+        rc, js = _fetch(binpath, user, pw, room, d, ev.get("event_id"), outdir)
         if js is None or rc != 0 or not js.get("ok"):
             return False, "fetch-media of the app's event rc=%s: %s" % (rc, (js or {}).get("error", "no JSON"))
         if js.get("sha256") != fx["sha"]:
             return False, "sha256 mismatch: received %s fixture %s" % (js.get("sha256"), fx["sha"])
         if fx["make"]:
+            tried = _fetched_path(js, outdir)
             try:
-                got = exif_make(open(js["path"], "rb").read())
-            except (OSError, KeyError):
-                return False, "received image could not be read for the EXIF check"
+                got = exif_make(open(tried, "rb").read())
+            except OSError as e:
+                return False, "received image could not be read for the EXIF check (path tried: %s: %s)" % (tried, e)
             if got != fx["make"]:
                 return False, "EXIF Make lost: received %r expected %r" % (got, fx["make"])
         done.append("%s sha256 %s" % (fx["name"], fx["sha"][:12]))
@@ -578,6 +585,9 @@ def _send_sticker(app_part, user, pw, room, d, run, binpath, ui, sleep, clock, d
         sleep(2)
     if not _wait_ui(ui, "sticker-tile", (fx["name"],), STICKER_TILE_WAIT_S, sleep, clock):
         return False, "imported sticker tile not found: no Sticker: %s tile%s" % (fx["name"], _why(ui))
+    # importing only adds the tile to the sheet; tapping the tile is what sends the sticker into the chat
+    if not ui("sticker-send", fx["name"]):
+        return False, "the imported sticker tile could not be tapped to send it: Sticker: %s%s" % (fx["name"], _why(ui))
     return _peer_app_media("sticker", app_part, user, pw, room, d, binpath, sleep, clock, event_wait, fx)
 
 
@@ -826,9 +836,10 @@ def large_send(app_part, user, pw, room, d, run, binpath=None, ui=None, limit=No
                     return False, "no event from the app named %s in the room within %ss (%d bytes); %s" % (
                         fx["name"], wait_s, size, app_events_summary(seen, app_part, [fx["name"]]))
                 sleep(3)
-        rc, js = _fetch(binpath, user, pw, room, d, ev.get("event_id"), os.path.join(d, "fetched"), timeout=wait_s)
-        if js and js.get("path"):
-            fetched = js["path"]
+        outdir = os.path.join(d, "fetched")
+        rc, js = _fetch(binpath, user, pw, room, d, ev.get("event_id"), outdir, timeout=wait_s)
+        if js and js.get("ok"):
+            fetched = _fetched_path(js, outdir)
         if js is None or rc != 0 or not js.get("ok"):
             return False, "fetch-media of the app's event rc=%s: %s" % (rc, (js or {}).get("error", "no JSON"))
         if js.get("sha256") != fx["sha"]:

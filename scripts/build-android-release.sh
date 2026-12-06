@@ -28,6 +28,10 @@
 # nothing measured". Only the first is a pass, so a SKIPPED verdict stops this
 # recipe too.
 #
+# check_apk_core.py: every APK built here must contain lib/<abi>/libbarechat_core.so
+# (always checked, also with BARECHAT_CORE_BUILD_FROM_SOURCE=1); a core-less APK
+# stops the recipe with exit 6 before delivery.
+#
 # Signing: with android/key.properties present the build is signed with the
 # release key, without it the build falls back to the DEBUG key. BASE.txt says
 # which. The key material itself is never read or printed here.
@@ -143,6 +147,15 @@ check_16kb() {
   rm -f "${check_out:?}"
 }
 stage_run check_16kb check_16kb || exit 5
+
+check_apk_core() {
+  log "checking that every APK carries libbarechat_core.so"
+  if ! python3 scripts/check_apk_core.py "${produced_apks[@]}" >&2; then
+    log "APK core check FAILED: an APK above lacks lib/<abi>/libbarechat_core.so (MISSING line names it); such an APK starts with 'libbarechat_core.so not available' and is never delivered"
+    return 6
+  fi
+}
+stage_run check_apk_core check_apk_core || exit 6
 
 deliver_release() {
   local sha short stage f signing

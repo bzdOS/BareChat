@@ -2612,31 +2612,6 @@ def test_group_dialog_open_with_an_empty_tree_fails_not_closed(
         sc.group_dialog_open()
 
 
-def _b_list(tmp_path, monkeypatch, texts, tsvs):
-    """B's list after the accept: OCR text and TSV per fresh frame."""
-    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
-    sc.room = "scen-77"
-    texts, tsvs = iter(texts), iter(tsvs)
-    lt, lv = [""], [""]
-    clicks = []
-
-    def nxt(*a, **k):
-        lt[0] = next(texts, lt[0])
-        return lt[0]
-
-    def tv(path):
-        if path.startswith("06-b-invite"):
-            return INVITE_TSV
-        lv[0] = next(tsvs, lv[0])
-        return lv[0]
-    monkeypatch.setattr(S, "ocr", nxt)
-    monkeypatch.setattr(S.time, "sleep", lambda s: None)
-    monkeypatch.setattr(sc, "frame_b", lambda name: name)
-    monkeypatch.setattr(sc, "click_b", clicks.append)
-    monkeypatch.setattr(sc, "tsv_b", tv)
-    return sc, clicks
-
-
 def _typing_world(sc, fu, modes):
     """The n-th typing of the guest: modes "ok" (the text lands), "wrong"
     (other text), "lost" (nothing)."""
@@ -3116,36 +3091,6 @@ def _enter_pressed(calls):
 
 
 SEND_PT = (1003, 691)
-
-
-def _send_b_scn(tmp_path, monkeypatch, readback):
-    sc = S.Scenario.__new__(S.Scenario)
-    sc.cfg = {"sync_wait": 1}
-    calls = []
-    # the readiness gate is the previous test's subject; here it is recorded
-    # so the order "ready before typing" can be asserted
-    sc.wait_b_room_ready = lambda prefix: calls.append(("ready", prefix))
-    sc.click_b = lambda pt: calls.append(("click", pt))
-    sc.b_send_point = lambda: SEND_PT
-    sc.type_b = lambda text, delay=25: calls.append(("type", text))
-    sc.xdo = lambda *a, **k: calls.append(("xdo",) + a)
-    sc.frame_b = lambda name: calls.append(("frame", name)) or name
-    monkeypatch.setattr(S, "ocr", lambda path, box=None, *a, **k: readback)
-    monkeypatch.setattr(S, "FIELD_FOCUS_SETTLE", 0)
-    return sc, calls
-
-
-ENCRYPT_OFF_FRAME = ("настройки комнаты шифрование эта комната не зашифрована "
-                     "— сообщения может прочитать кто угодно включить "
-                     "шифрование после включения шифрование остаётся навсегда")
-# The ON state's settings block (room_settings.dart, if (_isEncrypted)
-# branches): the enabled line, no «не», no button.
-ENCRYPT_ON_FRAME = ("шифрование сквозное шифрование эта комната зашифрована "
-                    "только подключённые устройства могут читать сообщения")
-
-
-ENCRYPT_DIALOG_FRAME = ("включить шифрование включить сквозное шифрование "
-                        "для этой комнаты? отмена включить")
 
 
 def _encrypt_scn(tmp_path, monkeypatch, reads, applog=""):
@@ -3702,14 +3647,19 @@ def _bsend(monkeypatch, with_button=True, rect=(980, 670, 40, 36),
     return sc, at
 
 
-def test_b_send_point_is_the_centre_of_the_button_rectangle(monkeypatch):
-    sc, at = _bsend(monkeypatch)
-    assert sc.b_send_point() == (1000, 688)
+def test_b_send_taps_the_named_push_button_with_no_rectangle(monkeypatch):
+    sc, at = _bsend(monkeypatch, rect=None)
+    tapped = []
+    at.on_act = tapped.append
+    sc.say = lambda *a: None
+    sc.b_send()
+    assert [n["name"] for n in tapped] == ["Send"]
     cmd, env = at.calls[0]
-    assert "find" in cmd and "--rects" in cmd and S.B_SEND_NAME in cmd
+    assert "act" in cmd and "--rects" not in cmd and S.B_SEND_NAME in cmd
+    assert cmd[cmd.index("--role") + 1] == "push button"
     assert cmd[cmd.index("--pid") + 1] == "777"   # B's own app, its bus
     assert env["DISPLAY"] == ":99"
-    assert not hasattr(S, "B_SEND")
+    assert not hasattr(S.Scenario, "b_send_point")
 
 
 def test_b_send_name_matches_both_locales_only_as_the_whole_name():
@@ -3722,14 +3672,13 @@ def test_b_send_name_matches_both_locales_only_as_the_whole_name():
 
 @pytest.mark.parametrize("kw,why,rc", [
     (dict(with_button=False), "no such node", 1),
-    (dict(available=False), "no accessibility bus", 2),
-    (dict(rect=None), "no screen rectangle", 3),
-    (dict(rect=(980, 670, 0, 0)), "AT-SPI missed", 0)])
-def test_b_send_point_miss_fails_with_reason_and_rc(monkeypatch, kw, why, rc):
+    (dict(available=False), "no accessibility bus", 2)])
+def test_b_send_miss_fails_with_reason_and_rc(monkeypatch, kw, why, rc):
     sc, _ = _bsend(monkeypatch, **kw)
+    sc.say = lambda *a: None
     with pytest.raises(S.StepFail, match=why) as e:
-        sc.b_send_point()
-    assert f"rc {rc}" in str(e.value) or rc == 0
+        sc.b_send()
+    assert f"rc {rc}" in str(e.value)
 
 
 
@@ -4092,3 +4041,38 @@ def test_skip_row_is_recorded_as_a_skip_row(tmp_path, monkeypatch):
     sc.skip_row("chat_open", "needs chat_list")
     assert sc.rows == [("chat_open", "SKIP", "-")]
     assert sc.skipped == ["chat_open"]
+
+
+# -- room settings: the wheel scroll runs only when the Enable button is missing
+def _reveal_sc(monkeypatch, reads):
+    import uia_reader as U
+    sc = S.Scenario.__new__(S.Scenario)
+    reads = list(reads)
+    log = []
+    sc.uia_nodes = lambda step: (log.append(("read", step)), reads.pop(0))[1]
+    sc.gi = lambda *a, **k: log.append(a)
+    sc.say = lambda m: log.append(("say", m))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    enable = {"id": U.semantics_id("room-settings", "enable-encryption"),
+              "type": "ControlType.Button", "name": "", "box": (0, 0, 9, 9),
+              "offscreen": False, "value": "", "focus": False}
+    other = dict(enable, id="", name="ACL")
+    return sc, log, enable, other
+
+
+def test_room_settings_with_enable_in_view_never_scrolls(monkeypatch):
+    sc, log, enable, other = _reveal_sc(monkeypatch, [])
+    sc.uia_nodes = lambda step: (log.append(("read", step)), [other, enable])[1]
+    sc.room_settings_reveal_enable()
+    assert not any(e[0] == "scroll" for e in log)
+    assert any(e[0] == "say" and "2 nodes" in e[1] for e in log)
+
+
+def test_room_settings_without_enable_scrolls_and_logs_both_sizes(monkeypatch):
+    sc, log, enable, other = _reveal_sc(monkeypatch, [])
+    reads = [[other] * 86, [other] * 5]
+    sc.uia_nodes = lambda step: (log.append(("read", step)), reads.pop(0))[1]
+    sc.room_settings_reveal_enable()
+    assert ("scroll", 640, 400, 25) in log
+    says = [e[1] for e in log if e[0] == "say"]
+    assert any("86 nodes" in m for m in says) and any("5 nodes" in m for m in says)

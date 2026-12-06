@@ -436,6 +436,12 @@ class RecipeCallsGuards(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.tree), "-c", "user.name=build-guard-test",
                         "-c", "user.email=build-guard-test@invalid",
                         "commit", "--allow-empty", "-q", "-m", "tree"], check=True)
+        # The preflight requires a prebuilt-core store directory; without
+        # BARECHAT_CORE_STORE it defaults to <tree>/../barechat-core/store. An
+        # empty one satisfies the preflight, and core_check (which would run
+        # native/core_prebuilt.cmake, absent from this bare tree) is skipped
+        # because the variable is unset (build() strips every BARECHAT_*).
+        (t / "barechat-core" / "store").mkdir(parents=True)
         self.flag = t / "flutter-called"
         fakebin = t / "bin"
         fakebin.mkdir()

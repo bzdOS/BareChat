@@ -21,6 +21,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _fresh_mkdirs_cache():
+    G._MKDIRS_DONE.clear()
+    yield
+    G._MKDIRS_DONE.clear()
+
+
 class FakeAgent:
     """agent() stub: the .out file is busy for the first `busy` opens; files
     written through guest-file-write are stored and returned by reads, so
@@ -215,3 +222,68 @@ def test_wrapper_ignores_processes_older_than_their_recorded_parent():
     assert "Get-Desc $_.ProcessId $_.CreationDate" in ps
     assert "$me = (Get-CimInstance Win32_Process -Filter \"ProcessId=$PID\").CreationDate" in ps
     assert "@(Get-Desc $PID $me)" in ps
+
+
+# --- round-trip overhead: _exec backoff and the mkdir cache ----------------
+def test_exec_backoff_returns_on_third_check_with_little_sleep(monkeypatch):
+    sleeps, checks = [], []
+
+    def fake_agent(cmd, *a, **k):
+        if cmd["execute"] == "guest-exec":
+            return {"pid": 5}
+        checks.append(1)
+        return {"exited": len(checks) >= 3, "exitcode": 7}
+    monkeypatch.setattr(G, "agent", fake_agent)
+    monkeypatch.setattr(G.time, "sleep", sleeps.append)
+    assert G._exec("p", [], 30) == 7
+    assert len(checks) == 3 and sum(sleeps) < 0.5 and sleeps == [0.05, 0.1]
+
+
+def test_exec_backoff_settles_at_one_second(monkeypatch):
+    sleeps, checks = [], []
+
+    def fake_agent(cmd, *a, **k):
+        if cmd["execute"] == "guest-exec":
+            return {"pid": 5}
+        checks.append(1)
+        return {"exited": len(checks) >= 8, "exitcode": 0}
+    monkeypatch.setattr(G, "agent", fake_agent)
+    monkeypatch.setattr(G.time, "sleep", sleeps.append)
+    G._exec("p", [], 30)
+    assert sleeps == [0.05, 0.1, 0.2, 0.4, 1, 1, 1]
+
+
+def test_exec_never_exiting_raises_the_same_error(monkeypatch):
+    t = [0.0]
+
+    def sleep(s):
+        t[0] += s
+    monkeypatch.setattr(G.time, "time", lambda: t[0])
+    monkeypatch.setattr(G.time, "sleep", sleep)
+    monkeypatch.setattr(G, "agent", lambda cmd, *a, **k:
+                        {"pid": 9} if cmd["execute"] == "guest-exec"
+                        else {"exited": False})
+    with pytest.raises(G.GuestError) as err:
+        G._exec("p", [], 3)
+    assert str(err.value) == "guest process 9 did not finish in 3s"
+
+
+def test_mkdirs_same_dir_twice_runs_one_guest_exec(monkeypatch):
+    calls = []
+    monkeypatch.setattr(G, "_exec", lambda p, a, t: calls.append(a) or 0)
+    G.guest_mkdirs("C:\\once\\d")
+    G.guest_mkdirs("C:\\once\\d")
+    assert len(calls) == 1
+
+
+def test_mkdirs_failure_is_not_cached(monkeypatch):
+    calls = []
+    monkeypatch.setattr(G, "_exec", lambda p, a, t: calls.append(a) or 1)
+    for _ in range(2):
+        with pytest.raises(G.GuestError, match="mkdir"):
+            G.guest_mkdirs("C:\\bad\\d")
+    # each attempt: the mkdir and the existence check
+    assert len(calls) == 4
+    monkeypatch.setattr(G, "_exec", lambda p, a, t: calls.append(a) or 0)
+    G.guest_mkdirs("C:\\bad\\d")
+    assert len(calls) == 5

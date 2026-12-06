@@ -1189,6 +1189,7 @@
         }
     },
     "chatViewVoiceNotSupported": "Запись голоса не поддерживается на этой платформе",
+    "chatViewVoiceStartFailed": "Не удалось начать запись голоса",
     "chatViewVoicesCount": "{count, plural, one{{count} голосовое сообщение} few{{count} голосовых сообщения} many{{count} голосовых сообщений} other{{count} голосовых сообщений}}",
     "chatViewCancelUpload": "Отменить отправку",
     "chatViewWaitingToSend": "Ожидает отправки…",

@@ -93,6 +93,38 @@ pub struct BareChatClient {
     pub(crate) account: Arc<AccountState>,
 }
 
+impl BareChatClient {
+    /// Test-only: an empty handle (no tasks, no jobs, no session) on `rt` with
+    /// `client`. Lets integration tests build a handle without listing every
+    /// field, so adding a field never breaks them. Not part of the FFI.
+    #[doc(hidden)]
+    pub fn for_tests(rt: Runtime, client: Option<Client>) -> Self {
+        BareChatClient {
+            rt,
+            client,
+            db_path: None,
+            store_key: None,
+            last_error: Default::default(),
+            sync: Default::default(),
+            sync_task: None,
+            crypto_flusher: None,
+            redecrypted: Default::default(),
+            redecrypt_task: None,
+            jobs: Default::default(),
+            auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
+            auth_task: None,
+            session_listener_task: None,
+            session_ended: Default::default(),
+            notification_settings: Default::default(),
+            media_upload_limit: Default::default(),
+            unread: Default::default(),
+            verification: Default::default(),
+            destroyed: AtomicBool::new(false),
+            account: AccountState::shared(),
+        }
+    }
+}
+
 // START_ACCOUNT_STATE
 /// purpose: Per-account state of one [`BareChatClient`]: startup/sync progress,
 ///   the room probe cache, the moments this session entered rooms and the
@@ -149,6 +181,7 @@ pub struct JobSlot {
 }
 
 /// Shared state between the background sync loop and FFI polling.
+#[derive(Default)]
 pub struct SyncState {
     pub next_batch: Option<String>,
     pub result: Option<String>,

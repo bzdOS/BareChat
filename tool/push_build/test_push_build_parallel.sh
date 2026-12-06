@@ -185,23 +185,36 @@ chk "f: old base format: refreshed to format 3" "$(cat "$S/build-base/.base-form
 chk "f: old base format: stale cmake output gone" "$(ls "$S/build-base/build/linux" 2>/dev/null | wc -l)" 0
 chk "f: old base format: stale hooks_runner gone" "$(ls -d "$S/build-base/.dart_tool/hooks_runner" 2>/dev/null | wc -l)" 0
 
+# base of the current format that still carries build/rust_builder (refreshed before build/ stopped being inherited): no mount, refreshed
+setup rustbase base
+mkdir -p "$S/build-base/build/rust_builder/intermediates"; echo stale > "$S/build-base/build/rust_builder/intermediates/stale"
+A="$(newc)"; touch "$T/hold.$A"; dispatcher
+waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"; sleep 3
+chk "f: base with build/: B waits for slot 1" "$([ -z "$(evpos "S ${B:0:12}")" ] && echo y)" y
+chk "f: base with build/: reason logged" "$(grep -c 'slot 2 unavailable: build-base carries build/ outputs' "$S/tick.log")" 1
+rm -f "$T/hold.$A"; wait "$DP"
+chk "f: base with build/: nothing mounted" "$(grep -c '^mount ' "$T/ev")" 0
+chk "f: base with build/: refreshed, build/rust_builder gone" "$(ls -d "$S/build-base/build/rust_builder" 2>/dev/null | wc -l)$(grep -c 'build-base: refreshed' "$S/tick.log")" 01
+
 # base refresh: only when nothing is mounted (after the dispatcher), never between a mount and its unmount
 setup refresh base
-# slot 1 tree with gradle/cmake output dirs, cargo output, and ordinary dirs; base starts with a stale gradle dir
-mkdir -p "$S/build-base/build/app"; echo old > "$S/build-base/build/app/old"
+# slot 1 tree with gradle/cmake output dirs, cargo output, and ordinary dirs; the base gets a stale gradle dir under the mount
+# (a base with build/ content before the mount is refused: see "base with build/" above)
 A="$(newc)"; touch "$T/hold.$A"; dispatcher
 waitfor "[ -n \"\$(evpos 'S ${A:0:12}')\" ]"; B="$(newc)"
 waitfor "[ -n \"\$(evpos 'mount wt-refresh-2 upper=slot-2')\" ]"
 : > "$S/base-refresh-wanted"; echo newer > "$WTD/warm2.txt"
-mkdir -p "$WTD/build/app/outputs" "$WTD/build/linux" "$WTD/build/rust_builder" "$WTD/.dart_tool" "$WTD/src" "$S/build-base/build/app"
+mkdir -p "$WTD/build/app/outputs" "$WTD/build/linux" "$WTD/build/rust_builder" "$WTD/.dart_tool" "$WTD/src" "$S/build-base/build/app"; echo old > "$S/build-base/build/app/old"
 mkdir -p "$WTD/.dart_tool/hooks_runner/shared/x/build"; echo c > "$WTD/.dart_tool/hooks_runner/shared/x/build/CMakeCache.txt"; echo '{}' > "$WTD/.dart_tool/package_config.json"
+mkdir -p "$S/build-base/build/rust_builder/intermediates"; echo stale > "$S/build-base/build/rust_builder/intermediates/stale"
 mkdir -p "$S/build-base/.dart_tool/hooks_runner/shared/old"; echo s > "$S/build-base/.dart_tool/hooks_runner/shared/old/s"
 echo x > "$WTD/build/app/outputs/x"; echo y > "$WTD/build/linux/y"; echo z > "$WTD/build/rust_builder/z"; echo a > "$WTD/.dart_tool/a"; echo b > "$WTD/src/b"
 rm -f "$T/hold.$A"; wait "$DP"
 chk "f: refresh did run once everything was released" "$([ -n "$(evpos rsync)" ] && echo y)" y
 chk "f: refresh only after the unmount" "$([ "$(evpos rsync)" -gt "$(evpos 'umount wt-refresh-2')" ] && echo y)" y
 chk "f: base got the slot-1 tree" "$(cat "$S/build-base/warm2.txt" 2>/dev/null)" newer
-chk "f: base keeps build/rust_builder, .dart_tool, src" "$(cat "$S/build-base/build/rust_builder/z" "$S/build-base/.dart_tool/a" "$S/build-base/src/b" 2>/dev/null | tr '\n' ' ')" "z a b "
+chk "f: base keeps .dart_tool, src" "$(cat "$S/build-base/.dart_tool/a" "$S/build-base/src/b" 2>/dev/null | tr '\n' ' ')" "a b "
+chk "f: base has no build/rust_builder (slot-1 one not inherited, stale one in the base removed)" "$(ls -d "$S/build-base/build/rust_builder" 2>/dev/null | wc -l)" 0
 chk "f: base has no build/app, no build/linux (gradle/cmake outputs, incl. a stale one)" "$(ls -d "$S/build-base/build/app" "$S/build-base/build/linux" 2>/dev/null | wc -l)" 0
 chk "f: base has package_config.json but no .dart_tool/hooks_runner (incl. a stale one)" "$(ls "$S/build-base/.dart_tool/package_config.json" 2>/dev/null | wc -l)$(ls -d "$S/build-base/.dart_tool/hooks_runner" 2>/dev/null | wc -l)" 10
 chk "f: base .git is not copied" "$(ls -d "$S/build-base/.git" 2>/dev/null | wc -l)" 0

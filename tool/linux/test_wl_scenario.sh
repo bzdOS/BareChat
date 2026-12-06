@@ -79,6 +79,10 @@ done
 w sem <<S
 #!/bin/sh
 printf '%s\n' "sem \$*" >>"$tmp/sem.calls"
+# sem_hang = "<needle substring>": a has call that carries the needle never answers (the caller's timeout kills it: rc 124)
+if [ -f "$tmp/sem_hang" ] && [ "\$1" = has ]; then
+  case "\$*" in *"\$(cat "$tmp/sem_hang")"*) exec /usr/bin/sleep 30 ;; esac
+fi
 # sem_down_nth = "<needle substring>:<N>": the Nth call that carries the needle finds no tree (rc 2, as without an a11y bus)
 if [ -f "$tmp/sem_down_nth" ]; then
   sdn_needle="\$(cut -d: -f1 "$tmp/sem_down_nth")"; sdn_n="\$(cut -d: -f2 "$tmp/sem_down_nth")"
@@ -144,6 +148,8 @@ w app <<S
 #!/bin/sh
 echo \$\$ >>"$tmp/app.pids"
 echo "first frame rendered"
+# app_dies: the app crashes a moment after its first frame (the 06.12 repeat case), the run must record crash-<pid>.txt
+[ -f "$tmp/app_dies" ] && { sleep 1; exit 139; }
 exec sleep 60
 S
 # app_start starts a PulseAudio daemon (voice source) when one is on PATH: the suite never starts the host's real
@@ -706,6 +712,33 @@ t media_send_steps_on_one_step_per_kind_in_order test "$send_on" = "$exp_send"
 t media_send_steps_on_calls_app_send_per_kind test "$(run_media_fn media_send_steps 1 | grep '^CALL app-send ' | sed 's/^CALL app-send //' | tr '\n' ' ')" = "file archive nonlatin image image_exif images_multi video sticker voice video_note "
 t media_send_steps_wait_for_the_names_of_file_archive_nonlatin bash -c 'o="$(cat)"; echo "$o" | grep -q "^WAIT media_send_file wl-doc-R1$" && echo "$o" | grep -q "^WAIT media_send_archive wl-arch-R1$" && echo "$o" | grep -q "^WAIT media_send_nonlatin отч" ' <<<"$(run_media_fn media_send_steps 1)"
 t media_send_steps_off_no_step_no_call test -z "$(run_media_fn media_send_steps 0)"
+# the media actions run in bash children (wl_media.py -> WL_MEDIA_UI_CMD "bash -c media_ui"); a tree read that times out
+# there calls stall_dump, so media_send_steps must export it (the 06.12 scn-20261206-063501 media_send_archive case logged
+# "stall_dump: command not found" and left no dump). The wl_media.py stub is a child bash that calls stall_dump.
+run_media_child_dump() {
+  local d; d="$(mktemp -d "$tmp/mc.XXXXXX")" || return 1
+  sed -n "/^media_send_steps() {/,/^}/p" "$dir/wl_scenario.sh" >"$d/fn.sh"
+  printf '#!/bin/bash\nstall_dump "child-$2" >/dev/null 2>&1 || echo "NODUMP $2" >>"%s/rec"\nprintf "OK file-$2"\n' "$d" >"$d/wl_media.py"
+  (
+    here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on=1; STAND_WL_RUN="$d/run"
+    mkdir -p "$out" "$STAND_WL_RUN"; : >"$d/rec"; PATH="$tmp/bin:$PATH"
+    say() { :; }
+    # shellcheck source=/dev/null
+    . "$dir/wl_stall.sh"
+    python3() { bash "$here/wl_media.py" "${@:2}"; }
+    pw_of() { echo pw; }; wait_text() { :; }; shot() { :; }; sleep() { :; }; fail() { :; }; step() { :; }
+    # shellcheck source=/dev/null
+    . "$d/fn.sh"
+    media_send_steps >/dev/null 2>&1
+    cat "$d/rec"; ls "$out" | grep '^stall-' || true
+  )
+}
+printf '#!/bin/sh\necho "STUBGDB $*"\nexit 0\n' >"$tmp/bin/gdb"; chmod +x "$tmp/bin/gdb"
+mc_out="$(run_media_child_dump)"
+t media_child_has_stall_dump bash -c '! printf "%s\n" "$0" | grep -q "^NODUMP"' "$mc_out"
+t media_child_dump_file_written bash -c 'printf "%s\n" "$0" | grep -qx "stall-child-file-1.txt"' "$mc_out"
+t media_child_dumps_capped_at_three_across_children test "$(printf '%s\n' "$mc_out" | grep -c '^stall-')" = 3
+rm -f "$tmp/bin/gdb"
 
 # ---- media_offline_steps (offline send, cancelled upload): extracted and run with stubs ----
 # purpose: run media_offline_steps from the scenario under test. $1 media_on, $2 the wl_media.py verb that answers FAIL
@@ -900,7 +933,8 @@ echo fail >"$tmp/act_mode"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tm
 last21b="$(run_scn "$tmp/out21b")"; log21b="$(ls -dt "$tmp"/out21b/scn-*/scenario.log | head -1)"
 t act_fail_run_fails_at_invite_a test "${last21b%% table=*}" = "SCENARIO: FAIL step=invite_a"
 t act_fail_no_pointer_move_at_all bash -c '! grep -q "^swaymsg .*cursor" "$0"' "$ev"
-t act_fail_reason_line_logged bash -c 'grep -q "^search field: semantics missed (rc 1): MISS stub: no node matches$" "$0"' "$log21b"
+t act_fail_reason_line_logged bash -c 'grep -q "^search field: semantics missed (rc 1): MISS stub: no node matches; tree dump: .*/miss-search-field.txt$" "$0"' "$log21b"
+t act_fail_tree_dump_saved test -f "$(dirname "$log21b")/miss-search-field.txt"
 t act_fail_no_frame_path_logged bash -c '! grep -q ": frame$" "$0"' "$log21b"
 t act_fail_step_note_has_reason bash -c 'grep -q "room search field: search field: semantics missed (rc 1)" "$0"' "$(ls -dt "$tmp"/out21b/scn-*/steps.tsv | head -1)"
 # act UNAVAILABLE (no bus): the same failure, rc 2 and the reason in the line
@@ -909,6 +943,27 @@ last21c="$(run_scn "$tmp/out21c")"; log21c="$(ls -dt "$tmp"/out21c/scn-*/scenari
 t act_unavailable_run_fails_at_invite_a test "${last21c%% table=*}" = "SCENARIO: FAIL step=invite_a"
 t act_unavailable_reason_line bash -c 'grep -q "^search field: semantics missed (rc 2): UNAVAILABLE no accessibility bus: stub$" "$0"' "$log21c"
 rm -f "$tmp/act_mode"
+
+# stall_dump from the first line of the scenario: the login-phase tree read times out (rc 124, the 06.12 scn-20261206-042550
+# login_a case), wl_gates.sh is not sourced yet (WL_GATES unset); the dump file and its log line must exist
+printf '#!/bin/sh\necho "STUBGDB $*"\nexit 0\n' >"$tmp/bin/gdb"; chmod +x "$tmp/bin/gdb"
+echo "поиск комнат" >"$tmp/sem_hang"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last22="$(unset WL_GATES; export WL_SEMANTICS_TIMEOUT=1; run_scn "$tmp/out22")"; log22="$(ls -dt "$tmp"/out22/scn-*/scenario.log | head -1)"
+t stall_login_run_fails_at_login_a test "${last22%% table=*}" = "SCENARIO: FAIL step=login_a"
+t stall_login_reason_is_rc124 bash -c 'grep -q "accessibility tree unavailable (rc 124)" "$0"' "$(ls -dt "$tmp"/out22/scn-*/steps.tsv | head -1)"
+t stall_login_dump_file_written bash -c 'f=$(ls "$(dirname "$0")"/stall-*-1.txt 2>/dev/null | head -1); test -n "$f" && grep -q "^== threads" "$f" && grep -q "STUBGDB" "$f"' "$log22"
+t stall_login_log_line bash -c 'grep -Eq "^stall_dump step=sem-[a-z_]+ file=stall-sem-[a-z_]+-1.txt stack=gdb$" "$0"' "$log22"
+t stall_login_dumps_capped_at_three bash -c 'test "$(ls "$(dirname "$0")"/stall-*.txt | wc -l)" -le 3' "$log22"
+rm -f "$tmp/sem_hang" "$tmp/bin/gdb"; good_fixtures
+
+# the app dies mid-run: the failing step's fail() leaves crash-<pid>.txt with coredumpctl info of that pid and a log line
+printf '#!/bin/sh\necho "STUBCORE $*"\necho "Signal: 11 (SEGV)"\n' >"$tmp/bin/coredumpctl"; chmod +x "$tmp/bin/coredumpctl"
+touch "$tmp/app_dies"; echo "поиск комнат" >"$tmp/sem_hang"; good_fixtures; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"
+last23="$(unset WL_GATES; export WL_SEMANTICS_TIMEOUT=1 WL_STALL_DUMP=0; run_scn "$tmp/out23")"; log23="$(ls -dt "$tmp"/out23/scn-*/scenario.log | head -1)"
+t crash_run_fails test "${last23#SCENARIO: FAIL}" != "$last23"
+t crash_file_written bash -c 'f=$(ls "$(dirname "$0")"/crash-*.txt 2>/dev/null | head -1); test -n "$f" && grep -q "^STUBCORE info [0-9]* --no-pager$" "$f" && grep -q "Signal: 11" "$f"' "$log23"
+t crash_log_line bash -c 'grep -Eq "^crash_dump pid=[0-9]+ file=crash-[0-9]+.txt$" "$0"' "$log23"
+rm -f "$tmp/app_dies" "$tmp/sem_hang" "$tmp/bin/coredumpctl"; good_fixtures
 
 # composer_read: the tree's text (lower case, one line) into composer_txt; a miss or an unavailable tree fails the step with
 # the reason; no colour mask, no OCR (the stubs record a call and the test goes red)

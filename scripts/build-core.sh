@@ -28,7 +28,11 @@
 # and removes the candidate pointer.
 # The candidate is a second symlink beside `latest` (not a flag inside MANIFEST):
 # it survives rebuilds that are not candidates, and prune can see it by name.
-# Prune keeps exactly the ids latest and candidate point at.
+# Prune keeps the ids latest and candidate point at, and every id named by a run
+# pin: <store>/core/<target>/pins/<name>, first line a 64-hex core id. A run that
+# found its core in the store pins it for its lifetime (push_build.sh), so another
+# slot's candidate build cannot prune it from under the run. A pin older than
+# BARECHAT_CORE_PIN_MAX_MIN minutes (default 720) is deleted and protects nothing.
 #
 # Environment:
 #   BARECHAT_CORE_TARGET_DIR  base of cargo target dirs; cargo uses <base>/by-target/<target>
@@ -70,6 +74,29 @@ STORE="${BARECHAT_CORE_STORE:-$ROOT/../barechat-core/store}"
 mkdir -p "$TARGET_DIR" "$STORE"
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd -P)"
 STORE="$(cd "$STORE" && pwd -P)"
+# START_CORE_PINS
+# purpose: Print the core ids that run pins under <target store>/pins protect from prune.
+# intent: A pin file is `pins/<name>` whose first line is a 64-hex id. A pin older than
+#   BARECHAT_CORE_PIN_MAX_MIN minutes (default 720) is deleted, so a crashed run cannot pin
+#   forever; a line that is not 64 hex protects nothing. The pins directory has no MANIFEST,
+#   so bg_prune_store leaves it alone as a non-bundle.
+# contract: core_pinned_ids <target store dir>; one id per line on stdout, always rc 0.
+core_pinned_ids() {
+  local pd="$1/pins" max="${BARECHAT_CORE_PIN_MAX_MIN:-720}" f line
+  [ -d "$pd" ] || return 0
+  case "$max" in ''|*[!0-9]*) max=720;; esac
+  for f in "$pd"/*; do
+    [ -f "$f" ] || continue
+    if [ -n "$(find "$f" -maxdepth 0 -mmin "+$max" 2>/dev/null)" ]; then rm -f -- "$f"; continue; fi
+    line=""; IFS= read -r line < "$f" || true
+    case "$line" in
+      *[!0-9a-f]*|'') ;;
+      *) [ "${#line}" = 64 ] && printf '%s\n' "$line";;
+    esac
+  done
+  return 0
+}
+# END_CORE_PINS
 # START_CORE_PROMOTE
 # purpose: Make the candidate the final core (latest) and remove the candidate pointer.
 # intent: Builds nothing; the old latest id is pruned.
@@ -81,7 +108,8 @@ if [ -n "$PROMOTE" ]; then
   CID="$(readlink "$TS/candidate")"
   bg_set_latest "$TS" "$CID" || exit 1
   rm -f "$TS/candidate"
-  BG_BUNDLE_MARKER=MANIFEST BG_BUNDLE_HEADER="$BG_CORE_BUNDLE_HEADER" bg_prune_store "$TS" "$CID"
+  PKEEP=("$CID"); while IFS= read -r pid; do PKEEP+=("$pid"); done < <(core_pinned_ids "$TS")
+  BG_BUNDLE_MARKER=MANIFEST BG_BUNDLE_HEADER="$BG_CORE_BUNDLE_HEADER" bg_prune_store "$TS" "${PKEEP[@]}"
   printf 'promoted: %s latest -> %s, candidate снят\n' "$TARGET" "$CID"
   exit 0
 fi
@@ -296,12 +324,13 @@ if [ -z "$CANDIDATE" ] || [ ! -L "$TSTORE/latest" ]; then
 fi
 [ -z "$CANDIDATE" ] || BG_LATEST_NAME=candidate bg_set_latest "$TSTORE" "$SOURCE_ID"
 
-# Keep what both pointers name (the new id is one of them, or it would be
+# Keep what both pointers name and what run pins name (the new id is one of them, or it would be
 # pruned right after being built).
 KEEP=()
 for ptr in latest candidate; do
   if [ -L "$TSTORE/$ptr" ]; then KEEP+=("$(readlink "$TSTORE/$ptr")"); fi
 done
+while IFS= read -r pid; do KEEP+=("$pid"); done < <(core_pinned_ids "$TSTORE")
 BG_BUNDLE_MARKER=MANIFEST BG_BUNDLE_HEADER="$BG_CORE_BUNDLE_HEADER" bg_prune_store "$TSTORE" "${KEEP[@]}"
 # START_LEGACY_DIR_CLEANUP
 # purpose: After a successful publish, remove this target's old-layout cargo dir (and the shared host dir with the last one).

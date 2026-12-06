@@ -12,6 +12,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/room_settings.dart';
 import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -74,6 +75,11 @@ void main() {
           path: '/bc/rooms/:roomid',
           builder: (context, state) =>
               BCChatView(roomId: state.pathParameters['roomid']!),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid/settings',
+          builder: (context, state) =>
+              BCRoomSettings(roomId: state.pathParameters['roomid']!),
         ),
         GoRoute(
           path: '/bc/login',
@@ -183,6 +189,16 @@ void main() {
             directory: const Center(child: Text('directory')),
             settings: const Center(child: Text('settings')),
           ),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid',
+          builder: (context, state) =>
+              BCChatView(roomId: state.pathParameters['roomid']!),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid/settings',
+          builder: (context, state) =>
+              BCRoomSettings(roomId: state.pathParameters['roomid']!),
         ),
         GoRoute(
           path: '/bc/login',
@@ -297,5 +313,195 @@ void main() {
       expect(d.label, isNotEmpty, reason: '$id: no label');
     }
     handle.dispose();
+  });
+
+  testWidgets('open chat, header opens room settings, scroll to bottom: tree '
+      'stays valid', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    BareChatBackend.injectTestBackend(B3ChatBackend());
+    addTearDown(BareChatBackend.resetBackend);
+    final handle = tester.ensureSemantics();
+    final rooms = [BCRoom('!r:localhost', name: 'Room', memberCount: 2)];
+    await tester.pumpWidget(app(rooms));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Room').first);
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byType(BCChatView), findsOneWidget);
+    await tester.tap(find.byTooltip('Open room settings'));
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byType(BCRoomSettings), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(
+        find.byType(Scrollable).last,
+        const Offset(0, -600),
+      );
+      for (var j = 0; j < 5; j++) {
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+    }
+    await tester.fling(find.byType(Scrollable).last, const Offset(0, -3000), 3000);
+    for (var j = 0; j < 10; j++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    // The case under test: unencrypted room, the enable button is on screen.
+    expect(find.text('Enable encryption'), findsOneWidget);
+    expect(
+      _dataByIdentifier(
+        tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!,
+        RoomSettingsIds.enableEncryption,
+      ),
+      isNotNull,
+    );
+    // ignore: avoid_print
+    print('updates: total=${spy.recorded.length} '
+        'violations=${spy.model.violations}');
+    expect(
+      spy.model.violations,
+      isEmpty,
+      reason: spy.model.violations.join('\n'),
+    );
+    handle.dispose();
+  });
+
+  // Walks the framework tree from the root: child counts per depth, and the
+  // node carrying [id] with its ancestor chain.
+  SemanticsNode? findNode(SemanticsNode n, String id) {
+    if (n.getSemanticsData().identifier == id) return n;
+    SemanticsNode? found;
+    n.visitChildren((c) {
+      found ??= findNode(c, id);
+      return found == null;
+    });
+    return found;
+  }
+
+  List<int> depthCounts(SemanticsNode root, int maxDepth) {
+    final counts = List<int>.filled(maxDepth + 1, 0);
+    void walk(SemanticsNode n, int d) {
+      counts[d]++;
+      if (d == maxDepth) return;
+      n.visitChildren((c) {
+        walk(c, d + 1);
+        return true;
+      });
+    }
+
+    walk(root, 0);
+    return counts;
+  }
+
+  Future<void> roomSettingsInShell(
+    WidgetTester tester, {
+    required Size size,
+    required int chatPumps,
+    required String label,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    BareChatBackend.injectTestBackend(B3ChatBackend());
+    addTearDown(BareChatBackend.resetBackend);
+    final handle = tester.ensureSemantics();
+    final rooms = [BCRoom('!r:localhost', name: 'Room', memberCount: 2)];
+    await tester.pumpWidget(shellApp(rooms));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Room').first);
+    await tester.pump();
+    for (var i = 0; i < chatPumps; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(BCChatView), findsOneWidget);
+    await tester.tap(find.byTooltip('Open room settings'));
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(BCRoomSettings), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+      for (var j = 0; j < 5; j++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+    await tester.fling(
+      find.byType(Scrollable).last,
+      const Offset(0, -3000),
+      3000,
+    );
+    for (var j = 0; j < 15; j++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Enable encryption'), findsOneWidget);
+    final root = tester
+        .binding
+        .renderViews
+        .first
+        .owner!
+        .semanticsOwner!
+        .rootSemanticsNode!;
+    final counts = depthCounts(root, 4);
+    final node = findNode(root, RoomSettingsIds.enableEncryption);
+    // ignore: avoid_print
+    print('$label: depth0..4 counts=$counts updates=${spy.recorded.length} '
+        'violations=${spy.model.violations}');
+    expect(
+      spy.model.violations,
+      isEmpty,
+      reason: spy.model.violations.join('\n'),
+    );
+    expect(node, isNotNull, reason: 'enable button not reachable from root');
+    for (SemanticsNode? a = node; a != null; a = a.parent) {
+      expect(a.isInvisible, isFalse, reason: 'hidden ancestor ${a.id}');
+      expect(a.rect.isEmpty, isFalse, reason: 'empty rect on ${a.id}');
+    }
+    handle.dispose();
+  }
+
+  testWidgets('wide shell 1280x672: header -> room settings -> scroll',
+      (tester) async {
+    await roomSettingsInShell(
+      tester,
+      size: const Size(1280, 672),
+      chatPumps: 15,
+      label: 'wide',
+    );
+  });
+
+  testWidgets('narrow shell 400x800: header -> room settings -> scroll',
+      (tester) async {
+    await roomSettingsInShell(
+      tester,
+      size: const Size(400, 800),
+      chatPumps: 15,
+      label: 'narrow',
+    );
+  });
+
+  testWidgets('wide shell: header tapped 100 ms after the chat opens',
+      (tester) async {
+    await roomSettingsInShell(
+      tester,
+      size: const Size(1280, 672),
+      chatPumps: 1,
+      label: 'wide-early',
+    );
+  });
+
+  testWidgets('narrow shell: header tapped 100 ms after the chat opens',
+      (tester) async {
+    await roomSettingsInShell(
+      tester,
+      size: const Size(400, 800),
+      chatPumps: 1,
+      label: 'narrow-early',
+    );
   });
 }

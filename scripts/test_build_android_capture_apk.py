@@ -57,7 +57,10 @@ case "$*" in
     if [ -d "$H" ]; then echo "staging_at_apk=1" >> "$FAKE_CALLS"; else echo "staging_at_apk=0" >> "$FAKE_CALLS"; fi
     mkdir -p build/app/outputs/apk/release build/app/outputs/flutter-apk
     for abi in arm64-v8a x86_64; do
-      echo "rel-$abi-$BARECHAT_BUILD_ID" > build/app/outputs/apk/release/app-$abi-release.apk
+      python3 -c 'import sys,zipfile
+z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("id.txt",sys.argv[2])
+if not sys.argv[4]: z.writestr("lib/%s/libbarechat_core.so"%sys.argv[3],"core")' \
+        build/app/outputs/apk/release/app-$abi-release.apk "rel-$abi-$BARECHAT_BUILD_ID" "$abi" "${FAKE_NO_CORE:-}"
       cp build/app/outputs/apk/release/app-$abi-release.apk build/app/outputs/flutter-apk/
     done ;;
 esac
@@ -122,6 +125,8 @@ class TreeCase(unittest.TestCase):
             src = os.path.join(SCRIPTS, name)
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(tree, 'scripts'))
+        shutil.copy(os.path.join(SCRIPTS, 'check_apk_core.py'),
+                    os.path.join(tree, 'scripts'))
         shutil.copytree(os.path.join(SCRIPTS, 'lib'),
                         os.path.join(tree, 'scripts', 'lib'))
         write_exec(os.path.join(tree, 'scripts', 'check_16kb_alignment.py'),

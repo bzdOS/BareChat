@@ -331,6 +331,7 @@ def recv_step(sc, kind, nodes=None, poll=None):
     kinds that print no name) a changed set of message bubbles; nodes() -> the
     UIA node list of a fresh read."""
     import stand_scenario as S
+    import uia_reader
     nodes = nodes or (lambda: sc.uia_nodes(f"media_recv_{kind}"))
     poll = poll or S.poll
     binary = console_binary()
@@ -354,6 +355,7 @@ def recv_step(sc, kind, nodes=None, poll=None):
 
         def shown(item=item, before=before):
             ns = nodes()
+            seen["last"] = ns
             if name_shown(ns, item["name"]):
                 seen["how"] = "name"
                 return True
@@ -366,7 +368,9 @@ def recv_step(sc, kind, nodes=None, poll=None):
                              "chat (UIA: no node named like it"
                              + ("" if kind in NAME_KINDS else
                                 ", no new message bubble")
-                             + ")")
+                             + "); named nodes seen: ["
+                             + uia_reader.visible_names(seen.get("last", []), width=120)
+                             + "]")
         notes.append(seen["how"])
     if "bubble" in notes:
         sc.say(f"media_recv_{kind}: evidence is the new message bubble, not "

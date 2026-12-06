@@ -621,8 +621,15 @@ class _BCStickerManagerState extends State<BCStickerManager> {
               ),
             ),
           if (!_importing)
+            // the text is the LABEL of the one actionable node (as chat_input's attach button): AT-SPI names a node
+            // from its label, and a tooltip-only IconButton reached the Linux reader with no name
             Semantics(
               identifier: StickerManagerIds.importPhotos,
+              button: true,
+              label: l10n.importPhotosTooltip,
+              tooltip: l10n.importPhotosTooltip,
+              excludeSemantics: true,
+              onTap: _importPhotos,
               child: IconButton(
                 icon: const Icon(Icons.add_photo_alternate_outlined),
                 tooltip: l10n.importPhotosTooltip,

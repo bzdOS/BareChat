@@ -158,7 +158,8 @@ PY
 export WL_SEMANTICS_CMD="python3 $tmp/sem.py" SEMLOG="$tmp/semlog" SEMTREE="$tmp/semtree" STAND_WL_RUN="$tmp/run"; mkdir -p "$tmp/run"
 : >"$SEMLOG"
 sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p;/^list_needle() /p;/^composer_needle() /p;/^sem_has() {/,/^}/p;/^sem_text() {/,/^}/p;/^media_sem_act() {/,/^}/p;/^composer_read() {/,/^}/p' "$scen_src" >"$tmp/scn.sh"
-sed -n '/^stall_dump() {/,/^}/p;/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >"$tmp/wrap.sh"
+sed -n '/^stall_dump() {/,/^}/p;/^crash_dump() {/,/^}/p' "${WL_TEST_STALL:-$here/wl_stall.sh}" >"$tmp/wrap.sh"
+sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >>"$tmp/wrap.sh"
 # shellcheck source=/dev/null
 . "$tmp/scn.sh"
 # shellcheck source=/dev/null
@@ -531,7 +532,45 @@ guard_reset; mkdir -p "$sd_tmp/out"; rm -f "$sd_tmp"/out/stall-*
 ( out="$sd_tmp/out"; STAND_WL_RUN="$sd_tmp/run"; stall_dumps=0; PATH="$sd_tmp/bin:$PATH"; say() { :; }
   SEM_FOCUS=yes WL_STALL_DUMP=1 WL_SEMANTICS_TIMEOUT=1 WL_TREE_RETRY_PAUSE=0 SEM_SLOW=1 composer_focused ) >/dev/null 2>&1
 t stalldump_composer_one_file test -f "$sd_tmp/out/stall-composer-1.txt"
-kill "$sd_app" 2>/dev/null
+# crash_dump: the app process is gone (the 06.12 repeat crash, main thread in do_coredump): coredumpctl info of that pid
+# goes to crash-<pid>.txt, polled until it names a Signal; nothing while the process lives
+mkdir -p "$sd_tmp/cdbin" "$sd_tmp/cdnone"
+printf '#!/bin/sh\nn=$(cat "%s/cdn" 2>/dev/null || echo 0); n=$((n+1)); echo $n >"%s/cdn"\n[ "$n" -ge 2 ] && { echo "STUBCORE $*"; echo "Signal: 11 (SEGV)"; exit 0; }\necho "No match found."; exit 1\n' "$sd_tmp" "$sd_tmp" >"$sd_tmp/cdbin/coredumpctl"
+chmod +x "$sd_tmp/cdbin/coredumpctl"
+for c in date cat timeout sleep basename; do ln -sf "$(command -v $c)" "$sd_tmp/cdnone/$c"; done
+cd_run() { # $1 PATH prefix (or "-" for no coredumpctl); says into $tmp/said
+  : >"$tmp/said"; rm -f "$sd_tmp"/out/crash-* "$sd_tmp/cdn"
+  ( out="$sd_tmp/out"; STAND_WL_RUN="$sd_tmp/run"; WL_CRASH_WAIT=3; STAND_WL_PARENT="${cd_parent:-}"
+    if [ "$1" = - ]; then PATH="$sd_tmp/cdnone"; else PATH="$1:$PATH"; fi
+    say() { printf '%s\n' "$*" >>"$tmp/said"; }; sleep() { :; }
+    crash_dump; crash_dump ) >/dev/null 2>&1
+  cdrc=$?
+}
+cd_run "$sd_tmp/cdbin"
+t crashdump_alive_no_file test "$(ls "$sd_tmp/out" | grep -c '^crash-')" = 0
+t crashdump_alive_no_coredumpctl_call test ! -e "$sd_tmp/cdn"
+kill "$sd_app" 2>/dev/null; wait "$sd_app" 2>/dev/null
+cd_run "$sd_tmp/cdbin"
+t crashdump_dead_rc0 test "$cdrc" = 0
+t crashdump_dead_file_named_pid test -f "$sd_tmp/out/crash-$sd_app.txt"
+t crashdump_dead_has_info_of_pid grep -Fq "STUBCORE info $sd_app --no-pager" "$sd_tmp/out/crash-$sd_app.txt"
+t crashdump_dead_polls_until_signal grep -Fq "Signal: 11 (SEGV)" "$sd_tmp/out/crash-$sd_app.txt"
+t crashdump_dead_once_per_pid test "$(cat "$sd_tmp/cdn")" = 2
+t crashdump_dead_log_line grep -Eq "^crash_dump pid=$sd_app file=crash-$sd_app.txt$" "$tmp/said"
+# the session around the app: parent display socket and nested sway, so a dead session reads as environment
+python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$sd_tmp/parent.sock"
+command sleep 300 & cd_sway=$!; echo "$cd_sway" >"$sd_tmp/run/sway.pid"
+cd_parent="$sd_tmp/parent.sock" cd_run "$sd_tmp/cdbin"
+t crashdump_session_parent_present grep -Fxq "parent_socket=present" "$sd_tmp/out/crash-$sd_app.txt"
+t crashdump_session_sway_alive grep -Fxq "nested_sway=alive" "$sd_tmp/out/crash-$sd_app.txt"
+kill "$cd_sway" 2>/dev/null; wait "$cd_sway" 2>/dev/null; rm -f "$sd_tmp/parent.sock"
+cd_parent="$sd_tmp/parent.sock" cd_run "$sd_tmp/cdbin"
+t crashdump_session_parent_gone grep -Fxq "parent_socket=gone" "$sd_tmp/out/crash-$sd_app.txt"
+t crashdump_session_sway_gone grep -Fxq "nested_sway=gone" "$sd_tmp/out/crash-$sd_app.txt"
+rm -f "$sd_tmp/run/sway.pid"
+cd_run -
+t crashdump_no_tool_says_so grep -Fq "no coredumpctl on this host" "$sd_tmp/out/crash-$sd_app.txt"
+t crashdump_no_tool_rc0 test "$cdrc" = 0
 # ---- B's chip arrives by sync: chip_wait reads the tree again until the wanted state shows (bounded), a state that
 # never shows is rc 1 after exactly WL_CHIP_TRIES reads. The tree is scripted: line N of $tmp/cq is read N.
 w=hello-from-b-180737

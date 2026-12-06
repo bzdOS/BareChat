@@ -248,6 +248,16 @@ fn is_redacted_raw(ev: &Value) -> bool {
             && ev.get("content").and_then(|c| c.as_object()).map_or(true, |o| o.is_empty()))
 }
 
+/// The success line of `fetch-media`; `path` is the file actually written.
+pub fn fetch_ok_json(event_id: &str, msgtype: &str, name: &str, bytes: &[u8], dest: &std::path::Path,
+                     fields: &serde_json::Map<String, Value>) -> Value {
+    json!({
+        "ok": true, "event_id": event_id, "msgtype": msgtype, "name": name,
+        "size": bytes.len(), "sha256": sha256_hex(bytes), "path": dest.to_string_lossy(),
+        "video_note": fields["video_note"], "voice": fields["voice"], "has_thumbnail": fields["has_thumbnail"],
+    })
+}
+
 /// Result of `fetch-media`: `Ok(line)` with exit 0, `Err((line, code))` otherwise.
 pub type FetchResult = Result<Value, (Value, i32)>;
 
@@ -315,9 +325,6 @@ pub async fn console_fetch_media(client: &Client, room_id: &str, event_id: &str,
     std::fs::create_dir_all(out_dir).map_err(|e| fetch_err("write_failed", &e.to_string(), 1))?;
     let dest = std::path::Path::new(out_dir).join(safe_out_name(&name));
     std::fs::write(&dest, &bytes).map_err(|e| fetch_err("write_failed", &e.to_string(), 1))?;
-    Ok(json!({
-        "ok": true, "event_id": event_id, "msgtype": msgtype, "name": name,
-        "size": bytes.len(), "sha256": sha256_hex(&bytes),
-        "video_note": fields["video_note"], "voice": fields["voice"], "has_thumbnail": fields["has_thumbnail"],
-    }))
+    Ok(fetch_ok_json(event_id, &msgtype, &name, &bytes, &dest, &fields))
 }
+
