@@ -14,6 +14,50 @@ The first BareChat version. BareChat forked from
 Matrix engine, so this is a new 1.x line rather than a continuation of
 FluffyChat's version numbers.
 
+### Added
+
+- **New look (design system 0.9).** Three columns on wide windows, bottom tabs
+  on phones, one theme with bundled Inter, JetBrains Mono and Unbounded fonts.
+- **Redesigned message bubbles.** Your messages get a soft accent fill, incoming
+  ones a bordered surface; status colours, call buttons and settings follow the
+  theme.
+- **Wide windows:** the new-chat button opens the full menu (join, direct chat,
+  group, space), and an open chat stays open when the window turns narrow.
+- **Chat list filters** are now All and Unread chips plus a "More filters" menu,
+  so the list starts right under the search field.
+- **AI agents.** An agent row in the chat list opens a chat with an assistant that
+  calls the model from your device with your own key.
+- **One key per provider.** Agent settings keep a separate key for each provider
+  (Anthropic, OpenRouter, OpenCode Zen, Command Code, Z.ai or any
+  OpenAI-compatible server), with a model and reasoning effort per agent.
+- **Agent tools.** Agents can list your rooms, set reminders and send a message
+  only after you confirm; one button turns an agent reply into a task.
+- **MCP tools (desktop).** Agents can use any MCP server you configure, with a
+  confirmation before every tool call.
+- **Local hub page (desktop)** with open tasks, journal and presence.
+- **Media of every kind** can be sent and received: files, archives, files with
+  non-Latin names, photos, several photos in one message, video and voice.
+- **Photos keep their EXIF data** when sent.
+- **Voice messages** carry the standard voice marker (MSC3245), so other clients
+  show them as voice; recording is now also available on Linux and Windows.
+- **Round video notes** can be recorded and sent on Android and show as circles.
+- **Stickers** are sent and shown as standard sticker events, and you can make a
+  sticker pack from your own photos (JPEG or PNG).
+- **Optional sticker background removal.** The Android app is about 18 MB
+  smaller; the model library downloads on first use.
+- **Auto-save to the gallery.** A per-room switch (off by default) saves incoming
+  photos and videos to the gallery.
+- **Permanent media archive.** Sent and received media survive cache cleanup.
+- **Cancel an upload** that is still sending or queued.
+- **Offline send queue.** A message sent while offline is delivered once when the
+  network returns, as one bubble.
+- **Startup progress** is shown in the chat list while the first sync runs.
+- **Messages fold behind "Show more"** only past 8 lines by default.
+- **Add account** opens a sign-in page from the chat list or settings, with
+  Close returning to your current account.
+- **Translations:** 12 more languages now cover every message, and the recent
+  agent, hub, camera and video-note strings are translated everywhere.
+
 ### Changed
 
 - **The Matrix backend is now [`matrix-rust-sdk`](https://github.com/matrix-org/matrix-rust-sdk),
@@ -63,6 +107,35 @@ FluffyChat's version numbers.
   "Session expired — please sign in again" line, and `M_UNRECOGNIZED`
   (which used to crash the Settings screen via `getOwnDisplayName`) now
   surfaces as "This server doesn't support that yet".
+- **Revoked sign-in** (token no longer accepted) stops the sync loop and returns
+  to the sign-in screen instead of retrying forever.
+- **Restart opens the account you last used**, not always the first one.
+- **Sign-in with a backup this device cannot open** stays on the chat list and
+  offers Restore in a snack bar.
+- **Faster app and room opening.** Network and store calls moved off the UI
+  isolate, so a slow server no longer freezes the app (room open, chat list,
+  sending, leaving, tags, devices, settings).
+- **Large accounts:** the chat list renders from synced data without waiting for
+  the network, and a burst of messages redraws it only a few times a second.
+- **Idle redraws removed:** the app no longer rebuilds every sync tick, and the
+  chat list ignores updates that change nothing visible.
+- **Edits, replies, thread replies and polls** show at once, not after the server
+  answers.
+- **Deleting your own message** shows the removed stub at once, even while it is
+  still sending or queued.
+- **Notifications** follow your account's real push rules and skip deleted messages.
+- **Saved files keep non-Latin names.**
+- **Voice messages:** unplayed ones show a play button instead of an endless
+  spinner, fit any width, and a recording that fails to start says so.
+- **Media auto-save** no longer fails when the open chat decrypts the same file.
+- **Screen readers on Windows and Linux** keep a complete accessibility tree:
+  hover tips and timestamps no longer drop nodes, and the chat list, files,
+  stickers and media carry readable labels.
+- **Sending a sticker** from the picker keeps the chat open.
+- **Received stickers and video** render properly instead of as unsupported
+  messages.
+- **Android and Linux packaging:** the release build refuses an APK without the
+  core library, and the Linux .deb is install-tested.
 
 ### Security
 

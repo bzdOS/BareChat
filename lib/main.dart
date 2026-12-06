@@ -25,6 +25,7 @@ import 'package:barechat/barechat/features/session_end_router.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/devtools/input_trace.dart';
+import 'package:barechat/barechat/devtools/semantics_trace.dart';
 import 'package:barechat/barechat/devtools/textinput_outgoing_probe.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
@@ -146,6 +147,9 @@ void main(List<String> args) async {
   if (!bindingInitialized) {
     installTextinputOutgoingProbe();
   }
+  // REQ-PLAT-065: opt-in semantics trace; with BARECHAT_SEMANTICS_TRACE unset
+  // this is a no-op and the stock binding is created below.
+  SemanticsTrace.installBindingIfEnabled();
   WidgetsFlutterBinding.ensureInitialized();
   // Ahead of the router's own observer: a content:/file: intent data uri is
   // never a route (see ForeignUriPushObserver).

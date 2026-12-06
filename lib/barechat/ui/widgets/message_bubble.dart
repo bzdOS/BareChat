@@ -25,6 +25,7 @@ import 'package:barechat/barechat/ui/chat_controller.dart'
     show kMediaEditMsgTypes;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
 import 'package:barechat/barechat/ui/widgets/poll_view.dart';
@@ -698,7 +699,7 @@ class BCMessageBubble extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                          child: Tooltip(
+                          child: withTooltipBoundary(Tooltip(
                             // FC: the header name is a hover target for the
                             // full Matrix ID; long-pressing it copies the ID
                             // to the clipboard (same gesture the reply-quote
@@ -776,7 +777,7 @@ class BCMessageBubble extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ),
+                          )),
                         ),
                   if (bridgeName != null)
                     Padding(
@@ -1426,7 +1427,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   ) !=
                                                   null) ...[
                                                 const SizedBox(width: 4),
-                                                Tooltip(
+                                                withTooltipBoundary(Tooltip(
                                                   message:
                                                       l10n?.chatViewDurationTooltip ??
                                                       'Duration',
@@ -1449,7 +1450,7 @@ class BCMessageBubble extends StatelessWidget {
                                                                 ),
                                                     ),
                                                   ),
-                                                ),
+                                                )),
                                               ],
                                               if (fileSizeText.isNotEmpty) ...[
                                                 const SizedBox(width: 4),
@@ -2387,7 +2388,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
-                                                    Tooltip(
+                                                    BCHoverTip(
                                                       message:
                                                           (outgoing
                                                               ? l10n?.chatViewSentTimestampTooltip(
@@ -2659,7 +2660,7 @@ class BCMessageBubble extends StatelessWidget {
                                       ],
                                       if (outgoing) ...[
                                         const SizedBox(width: 4),
-                                        Tooltip(
+                                        withTooltipBoundary(Tooltip(
                                           message:
                                               l10n?.chatViewSendStatusTooltip ??
                                               'Send status',
@@ -2697,7 +2698,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   ),
                                                 )
                                               : _StatusIcon(event.status, color: theme.colorScheme.onPrimary, delivery: deliveryState, deleted: event.isRemoteDeleted),
-                                        ),
+                                        )),
                                         if (event.status ==
                                             BCEventStatus.sending) ...[
                                           const SizedBox(width: 3),
@@ -4102,7 +4103,11 @@ class BCMessageBubble extends StatelessWidget {
         ),
       ),
     );
-    return Tooltip(message: fullLabel, child: body);
+    // BCHoverTip, not Tooltip: a Tooltip's own semantics merged the same
+    // sentence into the enclosing bubble node as its `tooltip`, and its
+    // overlay text became a second node while hovered, so a reader got the
+    // toggle hint two or three times. The chip node above already carries it.
+    return BCHoverTip(message: fullLabel, child: body);
   }
 
   Widget _moreReactionChip(BuildContext context, ThemeData theme, int hidden) {
@@ -8171,7 +8176,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
         ],
       );
     }
-    return Tooltip(
+    return withTooltipBoundary(Tooltip(
       message: widget.durationSeconds != null
           ? 'Voice message (${widget.durationSeconds}s)'
           : 'Voice message',
@@ -8180,13 +8185,16 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Tooltip(
+          withTooltipBoundary(Tooltip(
             message: widget.durationSeconds != null
                 ? 'Play/pause voice message (${widget.durationSeconds} s)'
                 : 'Play/pause voice message',
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              icon: _ready
+              // No player yet means nothing is loading (it is created on the
+              // first play): show play, not a spinner that would animate for as
+              // long as the bubble is on screen.
+              icon: _ready || _player == null
                   ? Icon(
                       _playing ? Icons.pause : Icons.play_arrow,
                       color: color,
@@ -8201,8 +8209,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
                     ),
               onPressed: _toggle,
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message: l10n?.chatViewSkipBackTooltip ?? 'Skip back 10 seconds',
             child: IconButton(
               visualDensity: VisualDensity.compact,
@@ -8213,8 +8221,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
               ),
               onPressed: _skipBack10,
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message:
                 l10n?.chatViewSkipForwardTooltip ?? 'Skip forward 10 seconds',
             child: IconButton(
@@ -8226,8 +8234,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
               ),
               onPressed: _skipForward10,
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message: _muted ? 'Unmute' : 'Mute',
             child: IconButton(
               visualDensity: VisualDensity.compact,
@@ -8238,8 +8246,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
               ),
               onPressed: _toggleMute,
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message: 'Volume: ${(_volume * 100).round()}%',
             child: SizedBox(
               width: 60,
@@ -8254,16 +8262,21 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
                     overlayRadius: 10,
                   ),
                 ),
-                child: Slider(
+                // Own node: this Slider's value-indicator OverlayPortal and the
+                // enclosing Tooltip's each flag their semantics node as a
+                // traversal parent; merged into one node only the first flag
+                // survives and the Slider's overlay node is sent with no
+                // parent listing it (UIA tree collapse on Windows).
+                child: withTooltipBoundary(BCSlider(
                   value: _volume,
                   onChanged: _setVolume,
                   activeColor: color,
                   inactiveColor: color.withValues(alpha: 0.2),
-                ),
+                )),
               ),
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message:
                 Localizations.of<L10n>(context, L10n)?.messageBubbleSpeedTooltip(_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)) ??
                 'Speed: ${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}× — tap to cycle',
@@ -8289,8 +8302,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
               ),
               onPressed: _cycleRate,
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message: l10n?.chatViewLoopTooltip ?? 'Loop',
             child: IconButton(
               visualDensity: VisualDensity.compact,
@@ -8301,8 +8314,8 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
               ),
               onPressed: _toggleLoop,
             ),
-          ),
-          Tooltip(
+          )),
+          withTooltipBoundary(Tooltip(
             message: widget.sizeText.isEmpty
                 ? 'Download audio'
                 : 'Download audio (${widget.sizeText})',
@@ -8328,7 +8341,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
                   await launchUrl(uri);
               },
             ),
-          ),
+          )),
           if (_total != null && _total!.inSeconds > 0) ...[
             Column(
               mainAxisSize: MainAxisSize.min,
@@ -8405,7 +8418,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 

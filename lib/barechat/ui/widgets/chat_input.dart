@@ -346,16 +346,22 @@ class BCReplyBar extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       )
-                    : Tooltip(
-                        message: isStory
-                            ? 'Replying to a story'
-                            : 'Replying to a message',
-                        child: Text(
-                          isStory ? '$label story' : label,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w600,
+                    // container: true on each Tooltip of this bar: one semantics
+                    // node holds one traversalParentIdentifier, so two Tooltips
+                    // merged into one node orphan the second's overlay node.
+                    : Semantics(
+                        container: true,
+                        child: Tooltip(
+                          message: isStory
+                              ? 'Replying to a story'
+                              : 'Replying to a message',
+                          child: Text(
+                            isStory ? '$label story' : label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -368,15 +374,18 @@ class BCReplyBar extends StatelessWidget {
               ],
             ),
           ),
-          Tooltip(
-            message: label == 'Editing' ? 'Cancel editing' : 'Cancel reply',
-            child: IconButton(
-              icon: const Icon(Icons.close, size: 18),
-              onPressed: onCancel,
-              padding: EdgeInsets.zero,
-              // REQ-PLAT-039: 48dp minimum tap target (icon stays visually
-              // the same size — see BCPendingAttachmentBar above).
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          Semantics(
+            container: true,
+            child: Tooltip(
+              message: label == 'Editing' ? 'Cancel editing' : 'Cancel reply',
+              child: IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: onCancel,
+                padding: EdgeInsets.zero,
+                // REQ-PLAT-039: 48dp minimum tap target (icon stays visually
+                // the same size — see BCPendingAttachmentBar above).
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              ),
             ),
           ),
         ],
@@ -594,7 +603,7 @@ class _BCInputBarState extends State<BCInputBar> {
         label = hoverTooltip = send;
         semanticTooltip = sendLater;
     }
-    return Semantics(
+    return withHoverTooltip(hoverTooltip, Semantics(
       identifier: ChatIds.chatSendButton,
       button: true,
       label: label,
@@ -620,7 +629,7 @@ class _BCInputBarState extends State<BCInputBar> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   void _onText() {
@@ -818,7 +827,7 @@ class _BCInputBarState extends State<BCInputBar> {
                           // to the IconButton's own `onPressed` below as `onTap:` here keeps
                           // the label AND restores a real, working tap action on the same
                           // merged node.
-                          Semantics(
+                          withHoverTooltip(l10n?.chatInputEmojiStickersTooltip ?? 'Emoji and stickers', Semantics(
                             identifier: ChatIds.chatComposerEmojiStickers,
                             button: true,
                             label:
@@ -895,7 +904,7 @@ class _BCInputBarState extends State<BCInputBar> {
                                       ],
                                     ),
                             ),
-                          ),
+                          )),
                           const SizedBox(width: 4),
                           Semantics(
                             identifier: ChatIds.chatComposerAttachFile,
@@ -1214,7 +1223,7 @@ class _BCInputBarState extends State<BCInputBar> {
     // nothing, and a later one had no `onTap` at all and let the tooltip's own
     // node answer the label — both left the screen-reader path named and inert.
     // One node, one action, the one the button itself uses.
-    return Semantics(
+    return withHoverTooltip(l10n?.chatInputFormatMenuTooltip ?? 'Formatting', Semantics(
       button: true,
       label: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
       tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
@@ -1269,7 +1278,7 @@ class _BCInputBarState extends State<BCInputBar> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   /// The six formatting commands, in the order they used to appear in the row.

@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:barechat/barechat/features/dev_media_seek.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
+import 'package:barechat/barechat/ui/utils.dart' show BCSlider;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -346,7 +347,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                                           enabledThumbRadius: 6,
                                                         ),
                                                   ),
-                                              child: Slider(
+                                              child: BCSlider(
                                                 value: value
                                                     .position
                                                     .inMilliseconds

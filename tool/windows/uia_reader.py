@@ -525,6 +525,35 @@ NAME_SPECS = {
     ("app-settings", "back"): (
         ("back",), "exact", False, True,
         "app_settings_page.dart:67-77 label and tooltip l10n.back"),
+    ("chat", "chat-composer-attach-file"): (
+        ("chatInputAttachFileTooltip",), "exact", False, True,
+        "chat_input.dart:900-912 IconButton Semantics(button) label and "
+        "tooltip l10n.chatInputAttachFileTooltip"),
+    ("chat", "attach-sheet-files"): (
+        ("files",), "exact", False, True,
+        "media_sheet.dart:103-112 ListTile title l10n.files"),
+    ("chat", "recent-files-browse"): (
+        ("literal:Browse files\u2026",), "prefix", False, True,
+        "recent_files_picker.dart:108-116 TextButton.icon label: a hardcoded "
+        "English literal 'Browse files\u2026', NOT localized (no l10n key, "
+        "so no ru name exists)"),
+    ("chat", "chat-composer-emoji-stickers"): (
+        ("chatInputEmojiStickersTooltip",), "exact", False, True,
+        "chat_input.dart:822-830 Semantics(button) label and tooltip "
+        "chatInputEmojiStickersTooltip"),
+    ("chat", "chat-composer-sticker-entry"): (
+        ("chatInputStickersTooltip",), "exact", False, False,
+        "chat_input.dart:881-891 popup entry Text chatInputStickersTooltip "
+        "('Stickers'); exact, so 'Emoji and stickers' never matches"),
+    ("chat", "chat-send-button"): (
+        ("send",), "exact", False, True,
+        "chat_input.dart:597-602 Semantics(button) label l10n.send with the "
+        "attachment staged (tooltip send or chatInputScheduleSendTooltip, a "
+        "separate name part); exact, so 'Send later' alone never matches"),
+    ("sticker-manager", "import-photos"): (
+        ("importPhotosTooltip",), "exact", False, True,
+        "sticker_manager.dart:626-632 Semantics(button) label and tooltip "
+        "importPhotosTooltip"),
 }
 
 
@@ -548,7 +577,9 @@ def name_spec_for_id(automation_id):
 def spec_names(spec):
     out = []
     for k in spec[0]:
-        out += [n for n in arb_names(k) if n not in out]
+        names = ([k[len("literal:"):].lower()] if k.startswith("literal:")
+                 else arb_names(k))
+        out += [n for n in names if n not in out]
     return out
 
 
@@ -581,6 +612,29 @@ def node_by_id(nodes, automation_id):
     return None, (f"id {automation_id}: {len(hit)} hits; name "
                   f"/{'|'.join(names)}/: 0 hits; buttons seen: "
                   f"[{button_names(nodes)}]")
+
+
+def unique_node_by_id(nodes, automation_id):
+    """-> (node, None) of the ONE visible node of the widget, by its
+    AutomationId, else (when none carries it) by its NAME_SPECS accessible
+    name; else (None, why). Several hits at either step are a miss, never a
+    pick between them (node_by_id takes the smallest by name; this does not)."""
+    hit = [n for n in nodes if n["id"] == automation_id and visible(n)]
+    if len(hit) == 1:
+        return hit[0], None
+    if hit:
+        return None, f"id {automation_id}: {len(hit)} hits"
+    spec = name_spec_for_id(automation_id)
+    if spec is None:
+        return None, f"id {automation_id}: 0 hits; no label to match by name"
+    names = spec_names(spec)
+    by_name = nodes_by_name(nodes, names, mode=spec[1], edit=spec[2])
+    if spec[3]:
+        by_name = [n for n in by_name if "Button" in n["type"]] or by_name
+    if len(by_name) == 1:
+        return by_name[0], None
+    return None, (f"id {automation_id}: 0 hits; name /{'|'.join(names)}/: "
+                  f"{len(by_name)} hits")
 
 
 def nodes_by_name(nodes, names, mode="exact", edit=False, skip_ids=()):
@@ -756,6 +810,10 @@ def reaction_chip(nodes):
     hit = reaction_chips(nodes)
     if len(hit) == 1:
         return hit[0]["box"], None
+    global LAST_MISS_DETAIL
+    LAST_MISS_DETAIL = "; ".join(
+        f"type={n['type']} box={tuple(n['box'])} "
+        f"name={n['name'][:60]!r}" for n in hit)
     return None, f"chat.reaction-chip:{len(hit)} hits"
 
 
@@ -986,6 +1044,7 @@ RETRY_WAITS = (1, 2, 2, 4)
 
 
 LAST_STATS = ""   # the counts line of the latest read, for "UIA missed" reasons
+LAST_MISS_DETAIL = ""   # the hits a picker refused to choose between, for the log
 
 
 def read_tree(ps, log=None):

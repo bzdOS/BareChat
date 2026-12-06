@@ -64,7 +64,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: Semantics(
+        leading: withHoverTooltip(l10n.back, Semantics(
           identifier: AppSettingsIds.back,
           button: true,
           label: l10n.back,
@@ -76,7 +76,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
             tooltip: l10n.back,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-        ),
+        )),
         title: Semantics(header: true, child: Text(l10n.appSettingsTitle)),
       ),
       body: ListView(
@@ -126,7 +126,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                   leading: Icon(bcIcon(row.icon)),
                   trailing: SizedBox(
                     width: 150,
-                    child: Slider(
+                    child: BCSlider(
                       value: _app.doubleOf(row.key),
                       min: row.min,
                       max: row.max,

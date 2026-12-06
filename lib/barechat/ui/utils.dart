@@ -1714,6 +1714,106 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
 Widget withSemanticsId(String id, Widget child) =>
     MergeSemantics(child: Semantics(identifier: id, child: child));
 
+/// purpose: A Material [Slider] that is first built one frame after its
+///   parent. A Slider keeps an always-shown OverlayPortal (its value
+///   indicator) in the Navigator's Overlay, and that overlay child's semantics
+///   node is grafted under the Slider's own node. In the first frame of a
+///   pushed page the page content is not yet in the semantics tree, while the
+///   overlay child is: the update then carries the overlay node with no parent
+///   listing it, the desktop accessibility tree rejects it ("will not be in
+///   the tree and is not the new root") and every later update with it (the
+///   UIA tree collapses on Windows). Mounted after the first frame, the
+///   Slider and its page content arrive in the same update. Measured with
+///   the AxTreeModel (test/barechat/tooltip_hover_semantics_sweep_test.dart).
+/// input: same arguments as the [Slider] the page used before.
+/// output: Widget — an empty box for the first frame, then the [Slider].
+class BCSlider extends StatefulWidget {
+  const BCSlider({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.min = 0.0,
+    this.max = 1.0,
+    this.divisions,
+    this.label,
+    this.activeColor,
+    this.inactiveColor,
+  });
+
+  final double value;
+  final ValueChanged<double>? onChanged;
+  final double min;
+  final double max;
+  final int? divisions;
+  final String? label;
+  final Color? activeColor;
+  final Color? inactiveColor;
+
+  @override
+  State<BCSlider> createState() => _BCSliderState();
+}
+
+class _BCSliderState extends State<BCSlider> {
+  bool _mounted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _mounted = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_mounted) return const SizedBox.shrink();
+    return Slider(
+      value: widget.value,
+      onChanged: widget.onChanged,
+      min: widget.min,
+      max: widget.max,
+      divisions: widget.divisions,
+      label: widget.label,
+      activeColor: widget.activeColor,
+      inactiveColor: widget.inactiveColor,
+    );
+  }
+}
+
+/// purpose: Give a Tooltip (or an IconButton with `tooltip:`) its own
+///   semantics node, so it is not merged into a sibling's or parent's node.
+///   Every Tooltip is an OverlayPortal whose child is flagged as a traversal
+///   parent; when two of them merge into one node only the first flag
+///   survives, and hovering the other sends its overlay node with no parent
+///   listing it, an update the desktop accessibility tree rejects (UIA tree
+///   collapses on Windows). Same cause and fix as the room settings
+///   name/topic form (RoomNameTopicForm: Semantics(container: true)).
+/// input: child: Widget — the Tooltip, or the control that builds one.
+/// output: Widget — [child] under its own container node.
+Widget withTooltipBoundary(Widget child) =>
+    Semantics(container: true, child: child);
+
+/// purpose: Keep the hover tooltip of an IconButton that sits under
+///   `Semantics(excludeSemantics: true)` (or a MergeSemantics) from orphaning its
+///   overlay node. The IconButton's own Tooltip is an OverlayPortal whose child
+///   node is flagged as a traversal parent; excluded or merged away, that node is
+///   not in the tree, so on hover the overlay's node is sent with no parent
+///   listing it, an update the desktop accessibility tree rejects (UIA tree
+///   collapses on Windows; see the room settings name/topic comment). The tooltip
+///   is hoisted OUTSIDE the excluding node into its own container node, and the
+///   inner one is switched off; the wrapped node keeps its id, label and action.
+/// input: message: String — the same text the control's own `tooltip:` carries;
+///   child: Widget — the `Semantics(excludeSemantics: true, child: IconButton)`.
+/// output: Widget — child under a container node, Tooltip and TooltipVisibility.
+Widget withHoverTooltip(String message, Widget child) => Semantics(
+  container: true,
+  child: Tooltip(
+    message: message,
+    excludeFromSemantics: true,
+    child: TooltipVisibility(visible: false, child: child),
+  ),
+);
+
 /// purpose: [withSemanticsId] for a tooltip-bearing control (a PopupMenuButton
 ///   or IconButton given `tooltip:`) without orphaning semantics nodes. The
 ///   control's own Tooltip is an OverlayPortal whose child node is flagged as a

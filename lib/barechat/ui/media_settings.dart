@@ -149,7 +149,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             subtitle: Text('${_app.doubleOf(SettingKeys.fontSize)}'),
             trailing: SizedBox(
               width: 150,
-              child: withSemanticsId(MediaSettingsIds.fontSizeSlider, Slider(
+              child: withSemanticsId(MediaSettingsIds.fontSizeSlider, BCSlider(
                 value: _app.doubleOf(SettingKeys.fontSize),
                 min: 11,
                 max: 22,
@@ -239,7 +239,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             subtitle: Text('${_app.doubleOf(SettingKeys.stickerSize).toInt()}%'),
             trailing: SizedBox(
               width: 150,
-              child: withSemanticsId(MediaSettingsIds.stickerSizeSlider, Slider(
+              child: withSemanticsId(MediaSettingsIds.stickerSizeSlider, BCSlider(
                 value: _app.doubleOf(SettingKeys.stickerSize),
                 min: 50,
                 max: 150,
@@ -254,7 +254,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             subtitle: Text('${_app.doubleOf(SettingKeys.previewLines).toInt()}'),
             trailing: SizedBox(
               width: 150,
-              child: withSemanticsId(MediaSettingsIds.previewLinesSlider, Slider(
+              child: withSemanticsId(MediaSettingsIds.previewLinesSlider, BCSlider(
                 value: _app.doubleOf(SettingKeys.previewLines) == 0
                     ? 8
                     : _app.doubleOf(SettingKeys.previewLines),
@@ -273,7 +273,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             ),
             trailing: SizedBox(
               width: 150,
-              child: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, Slider(
+              child: withSemanticsId(MediaSettingsIds.bubbleRadiusSlider, BCSlider(
                 value: _app.doubleOf(SettingKeys.bubbleRadius) == 0
                     ? 12
                     : _app.doubleOf(SettingKeys.bubbleRadius),

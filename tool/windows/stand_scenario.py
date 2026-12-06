@@ -799,6 +799,28 @@ def app_log_files(run, launches):
             for n in range(1, launches + 1) for kind in ("stdout", "stderr")]
 
 
+def semtrace_guest_files(run, launches):
+    """[(guest file name, host file name)] of each launch's semantics trace."""
+    return [(f"barechat-app-{run}_{n}-semtrace.txt", f"semtrace-{run}_{n}.txt")
+            for n in range(1, launches + 1)]
+
+
+def semtrace_summary(text, host_name):
+    """(summary line, up to 5 violation lines) of a semantics trace text.
+    U lines are updates, V lines the app's verdicts (violations)."""
+    updates = 0
+    viol = []
+    for line in text.splitlines():
+        if line.startswith("U "):
+            updates += 1
+        elif line.startswith("V "):
+            viol.append(line)
+    first = viol[0][:300] if viol else "-"
+    summary = (f"semantics trace: {host_name} updates={updates} "
+               f"violations={len(viol)} first={first}")
+    return summary, ["semantics violation: " + v[:300] for v in viol[:5]]
+
+
 def mask_app_log(text):
     """The app's own output with every login masked: the scenario's
     mask_logins, then any other test-account shape as <L>."""
@@ -1101,6 +1123,42 @@ class Scenario:
                 self.say(f"app.log: not written: {exc}")
             except Exception:
                 pass
+        self.fetch_semtrace()
+
+    def fetch_semtrace(self):
+        """Each launch's semantics trace (written by the app into the guest
+        scratch) -> semtrace-<run>_<launch>.txt in the run directory, with a
+        one-line summary per launch in scenario.log. Never raises."""
+        try:
+            import guest_agent
+            tmp = guest_agent.guest_tmp().rstrip("\\")
+            pairs = semtrace_guest_files(self.run, self.launches)
+        except Exception:
+            return
+        for gname, hname in pairs:
+            try:
+                path = tmp + "\\" + gname
+                try:
+                    raw = self.read_guest(path)
+                except Exception as first:
+                    try:
+                        raw = self.read_shared_copy(path)
+                    except Exception as second:
+                        raise type(first)(f"{first}; shared copy: {second}")
+                text = mask_app_log(raw.decode("utf-8-sig", "replace"))
+                with open(os.path.join(self.out, hname), "w",
+                          encoding="utf-8") as fh:
+                    fh.write(text)
+                summary, viols = semtrace_summary(text, hname)
+                self.say(summary)
+                for v in viols:
+                    self.say(v)
+            except Exception as exc:
+                try:
+                    why = mask_app_log(" ".join(str(exc).split()))[:120]
+                    self.say(f"semantics trace: {hname} not available: {why}")
+                except Exception:
+                    pass
 
     def tool(self, script, *args, stdin=None):
         cmd = [sys.executable, os.path.join(HERE, script), *map(str, args)]
@@ -1487,6 +1545,10 @@ class Scenario:
         if box is None:
             miss = f"{step}: UIA missed: {why} [{uia_reader.LAST_STATS}]"
             self.say("UIA miss in full: " + " ".join(miss.split()))
+            detail = getattr(uia_reader, "LAST_MISS_DETAIL", "")
+            if detail:
+                self.say(f"UIA miss hits: {detail}")
+                uia_reader.LAST_MISS_DETAIL = ""
             raise StepFail(miss)
         return box
 

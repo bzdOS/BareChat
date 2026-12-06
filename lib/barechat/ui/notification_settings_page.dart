@@ -14,6 +14,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/icon_map.dart';
 import 'package:barechat/barechat/ui/setting_labels.dart';
+import 'package:barechat/barechat/ui/utils.dart' show BCSlider;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -118,7 +119,7 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
                 _ => ListTile(
                   leading: Icon(bcIcon(row.icon)),
                   title: Text(settingLabel(l10n, row)),
-                  subtitle: Slider(
+                  subtitle: BCSlider(
                     value: _app.doubleOf(row.key),
                     min: row.min,
                     max: row.max,
