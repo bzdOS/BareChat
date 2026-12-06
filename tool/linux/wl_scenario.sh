@@ -222,7 +222,11 @@ sem_has() {
     1) return 1 ;;
   esac
   why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
-  [ "$rc" = 124 ] && why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
+  if [ "$rc" = 124 ]; then
+    why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
+    # the app's threads at the moment of the timeout (wl_gates.sh stall_dump, when loaded)
+    if declare -F stall_dump >/dev/null; then stall_dump "sem-${step:-has}"; fi
+  fi
   sem_why="accessibility tree unavailable (rc $rc): ${why:-no output}"
   return 2
 }

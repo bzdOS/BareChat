@@ -158,7 +158,7 @@ PY
 export WL_SEMANTICS_CMD="python3 $tmp/sem.py" SEMLOG="$tmp/semlog" SEMTREE="$tmp/semtree" STAND_WL_RUN="$tmp/run"; mkdir -p "$tmp/run"
 : >"$SEMLOG"
 sed -n '/^has_all() {/,/^}/p;/^chats_syncing() {/,/^}/p;/^list_needle() /p;/^composer_needle() /p;/^sem_has() {/,/^}/p;/^sem_text() {/,/^}/p;/^media_sem_act() {/,/^}/p;/^composer_read() {/,/^}/p' "$scen_src" >"$tmp/scn.sh"
-sed -n '/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >"$tmp/wrap.sh"
+sed -n '/^stall_dump() {/,/^}/p;/^tree_read() {/,/^}/p;/^composer_focused() {/,/^}/p;/^react_needle() /p;/^hover_react() {/,/^}/p;/^close_bar() {/,/^}/p;/^login_state() {/,/^}/p;/^ui_login_sync_wait() {/,/^}/p;/^ui_login() {/,/^}/p;/^r_room_of() {/,/^}/p;/^r_room_read() {/,/^}/p;/^chip_wait() {/,/^}/p' "$gates_src" >"$tmp/wrap.sh"
 # shellcheck source=/dev/null
 . "$tmp/scn.sh"
 # shellcheck source=/dev/null
@@ -476,6 +476,62 @@ cf_slow 2
 t composer_retry_two_timeouts_rc2 test "$cfs" = 2
 t composer_retry_two_timeouts_phrase test -n "$(printf '%s' "$composer_why" | grep -F 'accessibility tree unavailable (rc 124)')"
 t composer_retry_two_timeouts_two_calls test "$(wc -l <"$SEMLOG")" = 2
+# ---- stall_dump: at the FIRST rc 124 of a tree read a dump of the app's threads is written (measuring tool only)
+sd_tmp="$tmp/sd"; mkdir -p "$sd_tmp/bin" "$sd_tmp/nogdb" "$sd_tmp/run" "$sd_tmp/badbin"
+for c in bash cat cut date timeout python3 env sleep basename grep wc tr mkdir rm dirname ls head tail sed seq; do
+  p="$(command -v $c)"; [ -n "$p" ] && ln -sf "$p" "$sd_tmp/nogdb/$c"; done
+printf '#!/bin/sh\necho "STUBGDB $*"\nexit 0\n' >"$sd_tmp/bin/gdb"
+printf '#!/bin/sh\necho "ptrace: Operation not permitted"\nexit 1\n' >"$sd_tmp/badbin/gdb"
+chmod +x "$sd_tmp/bin/gdb" "$sd_tmp/badbin/gdb"
+command sleep 300 & sd_app=$!
+printf '%s' "$sd_app" >"$sd_tmp/run/app.pid"
+printf 'Чат One\nhello\n' >"$SEMTREE"
+sd_run() { # $1 SEM_SLOW, $2 PATH prefix dir or "-" for the stackless PATH, $3 reads, rest env; says into $tmp/said
+  local slow="$1" pdir="$2" reads="${3:-1}"; shift 3
+  guard_reset; : >"$tmp/said"; mkdir -p "$sd_tmp/out"; rm -f "$sd_tmp"/out/stall-*
+  ( out="$sd_tmp/out"; STAND_WL_RUN="$sd_tmp/run"; stall_dumps=0
+    export WL_SEMANTICS_TIMEOUT=1 WL_TREE_RETRY_PAUSE=0 SEM_SLOW="$slow" "$@"
+    if [ "$pdir" = - ]; then PATH="$sd_tmp/nogdb"; else PATH="$pdir:$PATH"; fi
+    say() { printf '%s\n' "$*" >>"$tmp/said"; }
+    for i in $(seq "$reads"); do : >"$SEMLOG"; tree_read st; done ) >/dev/null 2>&1
+  sdrc=$?
+}
+sd_files() { ls "$sd_tmp/out" 2>/dev/null | grep -c '^stall-'; }
+sd_run 1 "$sd_tmp/bin" 1 WL_STALL_DUMP=1
+t stalldump_slow_rc0 test "$sdrc" = 0
+t stalldump_one_file test "$(sd_files)" = 1
+t stalldump_file_named_step_1 test -f "$sd_tmp/out/stall-st-1.txt"
+t stalldump_file_has_pid grep -Fq "pid=$sd_app" "$sd_tmp/out/stall-st-1.txt"
+t stalldump_file_has_thread_wchan grep -Eq "^tid [0-9]+ comm=.* state=[A-Z] wchan=" "$sd_tmp/out/stall-st-1.txt"
+t stalldump_file_has_stack_tool_output grep -Fq "STUBGDB -p $sd_app -batch -nx" "$sd_tmp/out/stall-st-1.txt"
+t stalldump_file_asks_all_threads grep -Fq "thread apply all bt 40" "$sd_tmp/out/stall-st-1.txt"
+t stalldump_log_gdb grep -Eq '^stall_dump step=st file=stall-st-1.txt stack=gdb$' "$tmp/said"
+sd_run 1 - 1 WL_STALL_DUMP=1
+t stalldump_nogdb_rc0_retry_ok test "$sdrc" = 0
+t stalldump_nogdb_file grep -Fq "no stack tool" "$sd_tmp/out/stall-st-1.txt"
+t stalldump_nogdb_log grep -Eq 'stall_dump step=st file=stall-st-1.txt stack=none$' "$tmp/said"
+t stalldump_nogdb_retry_tree_read grep -Eq '^tree_read ms=[0-9]+ nodes=2$' "$tmp/said"
+sd_run 0 "$sd_tmp/bin" 1 WL_STALL_DUMP=1
+t stalldump_no_stall_no_file test "$(sd_files)" = 0
+sd_run 1 "$sd_tmp/bin" 1 WL_STALL_DUMP=0
+t stalldump_switch_off_no_file test "$(sd_files)" = 0
+t stalldump_switch_off_rc0 test "$sdrc" = 0
+sd_run 1 "$sd_tmp/bin" 5 WL_STALL_DUMP=1
+t stalldump_cap_three_files test "$(sd_files)" = 3
+sd_run 1 "$sd_tmp/badbin" 1 WL_STALL_DUMP=1
+t stalldump_badgdb_text_kept grep -Fq "ptrace: Operation not permitted" "$sd_tmp/out/stall-st-1.txt"
+t stalldump_badgdb_result_unchanged test "$sdrc" = 0
+t stalldump_badgdb_tree_kept grep -Eq '^tree_read ms=[0-9]+ nodes=2$' "$tmp/said"
+# two timeouts: the dump is taken on the first only, and the step still fails as before
+sd_run 2 "$sd_tmp/bin" 1 WL_STALL_DUMP=1
+t stalldump_two_timeouts_one_file test "$(sd_files)" = 1
+t stalldump_two_timeouts_still_fail test "$sdrc" = 7
+# composer_focused: first rc 124 dumps too
+guard_reset; mkdir -p "$sd_tmp/out"; rm -f "$sd_tmp"/out/stall-*
+( out="$sd_tmp/out"; STAND_WL_RUN="$sd_tmp/run"; stall_dumps=0; PATH="$sd_tmp/bin:$PATH"; say() { :; }
+  SEM_FOCUS=yes WL_STALL_DUMP=1 WL_SEMANTICS_TIMEOUT=1 WL_TREE_RETRY_PAUSE=0 SEM_SLOW=1 composer_focused ) >/dev/null 2>&1
+t stalldump_composer_one_file test -f "$sd_tmp/out/stall-composer-1.txt"
+kill "$sd_app" 2>/dev/null
 # ---- B's chip arrives by sync: chip_wait reads the tree again until the wanted state shows (bounded), a state that
 # never shows is rc 1 after exactly WL_CHIP_TRIES reads. The tree is scripted: line N of $tmp/cq is read N.
 w=hello-from-b-180737
