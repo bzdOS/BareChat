@@ -136,6 +136,14 @@ def test_image_fails_when_bubble_unchanged(env):
         run(env, "image", text="", box_seq=[(0, 0, 9, 9)])
 
 
+def test_miss_lists_the_named_nodes_of_the_last_read(env):
+    with pytest.raises(S.StepFail) as exc:
+        run(env, "file", text="Long-press to save image\nsome other.jpg",
+            box_seq=[(0, 0, 9, 9)])
+    assert "named nodes seen: [" in str(exc.value)
+    assert "Long-press to save image / some other.jpg" in str(exc.value)
+
+
 def test_multi_sends_three(env):
     run(env, "images_multi", text="x", box_seq=[(0, 0, 1, 1), (0, 2, 1, 3)] * 3)
     assert len(open(env / "log").read().splitlines()) == 3

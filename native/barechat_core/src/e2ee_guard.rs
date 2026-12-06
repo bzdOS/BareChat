@@ -180,6 +180,8 @@ impl RefreshOutcome {
 /// sender, in an arbitrary but stable order (an index, never an id).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RefreshReport {
+    /// The members the outcomes belong to, same order (never logged).
+    pub(crate) members: Vec<OwnedUserId>,
     pub(crate) outcomes: Vec<RefreshOutcome>,
     pub(crate) elapsed_ms: u64,
 }
@@ -188,6 +190,20 @@ impl RefreshReport {
     /// True when every member's list was answered by a live query.
     fn all_ok(&self) -> bool {
         self.outcomes.iter().all(|o| *o == RefreshOutcome::Ok)
+    }
+    /// Members whose refresh did not succeed (failed or ran out of budget)
+    /// and who have no known device: they could not decrypt a message sent
+    /// now, even when other members' devices are known.
+    async fn unrefreshed_without_devices(&self, room: &Room) -> usize {
+        let client = room.client();
+        let mut n = 0;
+        for (member, outcome) in self.members.iter().zip(self.outcomes.iter()) {
+            if !matches!(outcome, RefreshOutcome::Failed | RefreshOutcome::TimedOut) { continue; }
+            let known = client.encryption().get_user_devices(member).await
+                .map(|d| d.devices().count()).unwrap_or(0);
+            if known == 0 { n += 1; }
+        }
+        n
     }
     fn labels(&self) -> String {
         let v: Vec<&str> = self.outcomes.iter().map(|o| o.label()).collect();
@@ -266,7 +282,7 @@ pub(crate) async fn refresh_recipient_devices(state: &AccountState, room: &Room,
     };
     // Never stall a send on these queries; on timeout proceed with what is known.
     let _ = tokio::time::timeout(budget, refresh).await;
-    RefreshReport { outcomes, elapsed_ms: started.elapsed().as_millis() as u64 }
+    RefreshReport { members, outcomes, elapsed_ms: started.elapsed().as_millis() as u64 }
 }
 
 /// The send guard: refresh stale members, count recipient devices, and when
@@ -288,10 +304,32 @@ pub(crate) async fn guard_recipient_devices_with(
     let first = refresh_recipient_devices(state, room, false, first_budget).await;
     let mut check = check_recipient_devices(room).await;
     let mut forced: Option<RefreshReport> = None;
-    if check == RecipientDeviceCheck::ZeroRecipients && !first.all_ok() {
+    let missing_after_first = first.unrefreshed_without_devices(room).await;
+    if (check == RecipientDeviceCheck::ZeroRecipients && !first.all_ok()) || missing_after_first > 0 {
         let report = refresh_recipient_devices(state, room, true, forced_budget).await;
         check = check_recipient_devices(room).await;
         forced = Some(report);
+    }
+    // Counts only: a member that still has no device cannot decrypt this
+    // message. The send is not blocked (other members' devices are known).
+    let still_missing = if missing_after_first == 0 { 0 } else {
+        let mut n = 0;
+        let client = room.client();
+        for m in first.members.iter() {
+            let known = client.encryption().get_user_devices(m).await
+                .map(|d| d.devices().count()).unwrap_or(0);
+            if known == 0 { n += 1; }
+        }
+        n
+    };
+    if check != RecipientDeviceCheck::ZeroRecipients && still_missing > 0 {
+        tracing::warn!("members_without_devices: count={} of={} forced_refresh={}", still_missing, first.members.len(),
+            forced.as_ref().map(|r| r.labels()).unwrap_or_else(|| "none".to_string()));
+    }
+    if first.outcomes.iter().any(|o| matches!(o, RefreshOutcome::Failed | RefreshOutcome::TimedOut)) || missing_after_first > 0 {
+        let counts: Vec<String> = recipient_device_counts(room).await.iter().map(|c| c.to_string()).collect();
+        tracing::info!("recipient_refresh: first_refresh={} devices=[{}] unrefreshed_without_devices={} forced={}",
+            first.labels(), counts.join(","), missing_after_first, forced.is_some());
     }
     if check == RecipientDeviceCheck::ZeroRecipients {
         let devices = recipient_device_counts(room).await;

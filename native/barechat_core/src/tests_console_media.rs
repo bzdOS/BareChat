@@ -397,6 +397,8 @@ mod console_media_tests {
         assert_eq!(line["voice"], false);
         assert_eq!(line["has_thumbnail"], false);
         assert_eq!(std::fs::read(out.join(CYR)).unwrap(), bytes);
+        // the line names the file actually written
+        assert_eq!(line["path"], out.join(CYR).to_string_lossy().as_ref());
         server.abort();
         let _ = std::fs::remove_dir_all(&out);
     }

@@ -309,8 +309,19 @@ class VoiceUseCase {
   }
 
   /// purpose: Check if recording is supported on this platform.
+  ///
+  /// Linux and Windows record through the `record` package's own desktop
+  /// backends (record_linux shells out to parecord piped into ffmpeg,
+  /// record_windows is in pubspec.lock), so they belong here: the chat view
+  /// passes onVoice on every platform, and a false gate here made the button
+  /// claim no support while a working recorder sat behind it.
   bool get isSupported =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+      !kIsWeb &&
+      (Platform.isAndroid ||
+          Platform.isIOS ||
+          Platform.isMacOS ||
+          Platform.isLinux ||
+          Platform.isWindows);
 
   /// purpose: Send a voice message to a room.
   /// [media] is [stopAndUpload]'s result: `{"url":...}` or `{"file":...}`.

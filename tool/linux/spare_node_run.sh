@@ -17,7 +17,8 @@
 #   wl_scenario.sh once (no WL_GATES, no repeats; REPEAT=1 in the final line), wl_lite_checks.sh console (signs in as the
 #   scenario's own accounts, same WL_RUN_ID), wl_lite_checks.sh showcase (seed.py --dry-run). The lite parts register no
 #   account. Default full.
-#   WL_CONSOLE_BIN: when empty after the env file and $SPARE_STORE/<sha8>/bc_console exists, it is exported as that file.
+#   WL_CONSOLE_BIN: when $SPARE_STORE/<sha8>/bc_console exists it is exported as that file (over the env file and caller)
+#   unless WL_CONSOLE_BIN_FORCE=1; the chosen console and its sha256 prefix go to stderr.
 #   Env: SPARE_MODE, SPARE_STORE, SPARE_SRC_ROOT, SPARE_RUNS, FR_ENV_FILE (sourced: the WL_* settings of
 #   the node; this script reads no credentials itself), FR_CANARY (/run/ups-guard.canary),
 #   FR_TEMP_CMD (prints degrees C; tests), FR_SYSTEMD_RUN (default systemd-run; tests).
@@ -46,8 +47,13 @@ flock -n 9 || { echo "spare_node_run: another run is active on the node ($RUNS/.
 scn="$SRC_ROOT/wl-scn-src-$s8/tool/linux/wl_scenario.sh"
 [ -f "$scn" ] && [ -d "$STORE/$s8" ] || { echo "spare_node_run: build or scenario sources of $s8 missing (push first)" >&2; exit 2; }
 mkdir -p "$RUNS"
-# the peer console the push shipped with this build serves the media steps; a WL_CONSOLE_BIN of the env file wins
-if [ -z "${WL_CONSOLE_BIN:-}" ] && [ -x "$STORE/$s8/bc_console" ]; then export WL_CONSOLE_BIN="$STORE/$s8/bc_console"; fi
+# the peer console the push shipped with this build (built from the same sha) serves the media steps; it wins over a
+# WL_CONSOLE_BIN of the env file or caller, which is used only when none was shipped or WL_CONSOLE_BIN_FORCE=1
+# (a fixed console from an old master kept console fixes away from the media steps)
+if [ "${WL_CONSOLE_BIN_FORCE:-0}" != 1 ] && [ -x "$STORE/$s8/bc_console" ]; then export WL_CONSOLE_BIN="$STORE/$s8/bc_console"; fi
+if [ -n "${WL_CONSOLE_BIN:-}" ]; then
+  echo "spare_node_run: console $WL_CONSOLE_BIN sha256=$(sha256sum "$WL_CONSOLE_BIN" 2>/dev/null | cut -c1-12)" >&2
+fi
 export WL_BUNDLE="$STORE/$s8" WL_OUT="$RUNS" WL_EXPECT_BUILD="$s8"
 log="$(mktemp)"; sampler=""
 cleanup() { [ -z "$sampler" ] || kill "$sampler" 2>/dev/null; rm -f "$log"; }

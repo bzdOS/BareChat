@@ -305,7 +305,9 @@ $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 $null = schtasks /Delete /TN $tn /F 2>&1
 @SESSION1RU@
-$cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File @SCRIPT@'
+# A console window of its own, even hidden, takes the foreground from the
+# app and swallows typed keys: the headless host gives the task no window.
+$cmd = 'conhost.exe --headless powershell -NoProfile -ExecutionPolicy Bypass -File @SCRIPT@'
 $r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU $ru /IT /RL HIGHEST /F
 Write-Output $r
 if (-not $schOk) { exit 4 }

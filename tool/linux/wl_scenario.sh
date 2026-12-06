@@ -35,6 +35,8 @@ repo="$(cd "$here/../.." && pwd)"
 . "$here/stand_wl.sh"
 # shellcheck source=stand_lib.sh
 . "$here/stand_lib.sh"
+# shellcheck source=wl_stall.sh
+. "$here/wl_stall.sh"   # stall_dump, needed from the login phase on
 # shellcheck source=wl_gates_lib.sh
 . "$here/wl_gates_lib.sh"   # the gates' verdict functions; wl_gates.sh sources it again, harmlessly
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
@@ -139,6 +141,7 @@ mask_logins() {
 fail() {
   local why; why="$(mask_logins "${2:-step did not complete}")"
   verdict_printed=1
+  crash_dump   # the app process is gone: what the system kept about its death goes to crash-<pid>.txt (wl_stall.sh)
   steps_row "$table" "$1" FAIL "$last_frame" "$why"
   say "FAIL $1 ${2:+$why}"
   printf 'SCENARIO: FAIL step=%s table=%s\n' "$1" "$table"; exit 1
@@ -169,7 +172,7 @@ composer_read() {
   case "$rc" in
     0) composer_txt="$(printf '%s' "$c" | tr '\n' ' ' | python3 -c 'import sys; print(" ".join(sys.stdin.read().split()).lower())')" ;;
     1) fail "${1:-composer}" "accessibility tree has no composer text field matching $(composer_needle)" ;;
-    124) fail "${1:-composer}" "accessibility tree unavailable (rc 124): the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s" ;;
+    124) stall_dump "${1:-composer}"; fail "${1:-composer}" "accessibility tree unavailable (rc 124): the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s" ;;
     *) fail "${1:-composer}" "accessibility tree unavailable (rc $rc): $(printf '%s\n' "$c" | grep -v '^$' | tail -n1)" ;;
   esac
 }
@@ -224,8 +227,8 @@ sem_has() {
   why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
   if [ "$rc" = 124 ]; then
     why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
-    # the app's threads at the moment of the timeout (wl_gates.sh stall_dump, when loaded)
-    if declare -F stall_dump >/dev/null; then stall_dump "sem-${step:-has}"; fi
+    # the app's threads at the moment of the timeout (wl_stall.sh)
+    stall_dump "sem-${step:-has}"
   fi
   sem_why="accessibility tree unavailable (rc $rc): ${why:-no output}"
   return 2
@@ -258,18 +261,36 @@ sem_act() {
 # purpose: The only way the scenario acts on an element of the app: a semantics action, never a click at frame
 #   coordinates. On a miss ONE line with the reason goes to the log, `<verb>: semantics missed (rc N): <why>`
 #   (the last output line of wl_semantics.py, or "no output"), the same text is in the global sem_why, and the
-#   caller fails its step with it. input: $1 verb (for the log), $2 regex (name/description, case-insensitive),
+#   caller fails its step with it. A read timeout (rc 124 only) is asked once more, same timeout, as in wl_gates
+#   tree_read: the app's threads are dumped at the first miss (stall_dump, wl_stall.sh) and a one-off slow window
+#   under load does not fail the step; when the second read misses too, the why names the read timeout instead of
+#   the reader's interrupted output. input: $1 verb (for the log), $2 regex (name/description, case-insensitive),
 #   $3 optional AT-SPI role name (only where the role is proven right). output: none; rc 0 acted, else the rc
 #   of wl_semantics.py (1 no actionable match, 2 no bus/app), sets sem_why. env SEM_ACTION (optional): run the action
 #   of that name (LongPress, ...) and nothing else (wl_semantics.py act --action), a node without it is a miss.
 #   env SEM_APP_NAME (optional regex): act in the application(s) of that name (the portal's file chooser) instead of the app's pid.
+#   A miss (rc 1) also writes $out/miss-<verb>.txt (sem_tree_save; once per verb, WL_MISS_DUMP_MAX files per run, default
+#   3) and names it at the end of sem_why.
 media_sem_act() {
-  local pid all rc why; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
-  all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} "$2" 2>&1; echo "rc=$?")"
-  rc="${all##*rc=}"
+  local pid all rc why mf try=0; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
+  while :; do
+    all="$(timeout "${WL_SEMANTICS_TIMEOUT:-6}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} act --regex ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} ${3:+--role "$3"} ${SEM_ACTION:+--action "$SEM_ACTION"} "$2" 2>&1; echo "rc=$?")"
+    rc="${all##*rc=}"
+    if [ "$rc" != 124 ] || [ "$try" != 0 ]; then break; fi
+    try=1; stall_dump "act-$1"; sleep "${WL_TREE_RETRY_PAUSE:-1}"
+  done
   if [ "$rc" = 0 ]; then say "$1: semantics"; sem_why=""; return 0; fi
   why="$(printf '%s\n' "${all%rc=*}" | grep -v '^$' | tail -n1)"
+  [ "$rc" = 124 ] && why="the tree read did not answer within ${WL_SEMANTICS_TIMEOUT:-6}s"
   sem_why="$1: semantics missed (rc $rc): ${why:-no output}"
+  # a miss (rc 1) saves the app's whole tree once per verb, at most WL_MISS_DUMP_MAX (3) per run counted as files, so
+  # the fix is made from what the screen exposed, not guessed (06.12: the sticker sheet's import button, 30 nodes)
+  if [ "$rc" = 1 ] && [ -n "${out:-}" ]; then
+    mf="$out/miss-$(printf '%s' "$1" | tr -c 'A-Za-z0-9' '-').txt"
+    if [ ! -e "$mf" ] && [ "$(find "$out" -maxdepth 1 -name 'miss-*.txt' 2>/dev/null | wc -l)" -lt "${WL_MISS_DUMP_MAX:-3}" ]; then
+      sem_tree_save "$mf"; sem_why="$sem_why; tree dump: $mf"
+    fi
+  fi
   say "$sem_why"
   return "$rc"
 }
@@ -333,17 +354,21 @@ sticker_tile_needle() {
 }
 chooser_cancel_needle() { printf '%s' '^(отмена|cancel)\b'; }
 chooser_open_needle() { printf '%s' '^(открыть|open|выбрать|select)\b'; }
+# purpose: The portal file chooser's file list (role table), by its name in the chooser's own locale: "Файлы" under the
+#   node's ru_RU session (measured in the 06.12 tree dump), "Files" under C/en; the whole name, so a file named "файлы-…" is not it. output: a regex.
+chooser_files_needle() { printf '%s' '(?m)^(файлы|files)$'; }
 # purpose: Focus the chat composer through the accessibility tree only (role text, composer_needle).
 #   output: none; rc 0 done, else media_sem_act's rc with the reason line logged and in sem_why.
 composer_focus() { media_sem_act composer "$(composer_needle)" text; }
 # purpose: Save the FULL accessibility tree as text (wl_semantics.py tree: every node, showing or not, unpruned, with
-#   role, states, bounds, name, description) next to the step's screenshot, so a miss is decidable without the image.
+#   role, states, name, description; bounds stay -1: get_extents on the Flutter app freezes its main thread) next to the step's screenshot, so a miss is decidable without the image.
 #   Only logins are masked (mask_logins, as in every other log line). input: $1 the file. output: the file always
 #   exists after the call (the reader's own words when the tree could not be read); rc 0.
 sem_tree_save() {
   local pid raw; pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)"
   raw="$(timeout "${WL_SEMANTICS_TREE_TIMEOUT:-20}" ${WL_SEMANTICS_CMD:-python3 "$here/wl_semantics.py"} tree ${pid:+--pid "$pid"} ${SEM_APP_NAME:+--app-name "$SEM_APP_NAME"} 2>&1; echo "rc=$?")"
   { printf '# depth\trole\tstates\tx,y,w,h\tname\tdescription\n'; mask_logins "${raw%rc=*}"; printf '# reader rc=%s\n' "${raw##*rc=}"; } >"$1" 2>/dev/null
+  [ "${raw##*rc=}" = 124 ] && stall_dump "tree-save"
   say "wait_text: full accessibility tree saved to $1"
   return 0
 }
@@ -402,11 +427,29 @@ app_start() {
       done >"$3"
       # voice messages: the Linux recorder is parecord | ffmpeg and needs a PulseAudio source. A null sink on a unix
       # socket in the own XDG_RUNTIME_DIR of this session provides one (its .monitor); no TCP/native-tcp/zeroconf module,
-      # nothing listens on the network. The daemon dies with app_stop (its pid is in $4).
+      # nothing listens on the network. The daemons die with app_stop (their pids are in $4).
       if command -v pulseaudio >/dev/null 2>&1; then
         pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no -L module-native-protocol-unix \
           -L "module-null-sink sink_name=wl_null" >"$3.pulse.log" 2>&1 </dev/null &
         echo $! >"$4"
+        for d in 1 2 3 4 5 6 7 8 9 10; do pactl set-default-source wl_null.monitor >/dev/null 2>&1 && break; sleep 0.5; done
+      elif command -v pipewire >/dev/null 2>&1 && command -v pipewire-pulse >/dev/null 2>&1 && ! pactl info >/dev/null 2>&1; then
+        # hosts without the pulseaudio binary get the same private unix-socket server from the
+        # pipewire stack: core + pulse compat, wireplumber for the default-source metadata
+        # (parecord records the default; set-default-source is refused without it), then the
+        # null sink through pactl. An app instance that finds the server already up only
+        # reuses it: no second bind, no duplicate sink.
+        pipewire >"$3.pipewire.log" 2>&1 </dev/null &
+        echo $! >"$4"
+        pipewire-pulse >"$3.pulse.log" 2>&1 </dev/null &
+        echo $! >>"$4"
+        if command -v wireplumber >/dev/null 2>&1; then
+          wireplumber >"$3.wireplumber.log" 2>&1 </dev/null &
+          echo $! >>"$4"
+        fi
+        for d in 1 2 3 4 5 6 7 8 9 10; do pactl info >/dev/null 2>&1 && break; sleep 0.5; done
+        pactl list short sinks 2>/dev/null | grep -qw wl_null || \
+          for d in 1 2 3 4 5 6 7 8 9 10; do pactl load-module module-null-sink sink_name=wl_null >/dev/null 2>&1 && break; sleep 0.5; done
         for d in 1 2 3 4 5 6 7 8 9 10; do pactl set-default-source wl_null.monitor >/dev/null 2>&1 && break; sleep 0.5; done
       fi
       echo $$ >"$1"
@@ -414,7 +457,7 @@ app_start() {
     ' _ "$STAND_WL_RUN/app.pid" "$WL_BUNDLE" "$home/.keyring.pid" "$home/.pulse.pid" >"$lg" 2>&1 </dev/null &
   drs=$!
   for i in $(seq 1 40); do [ -s "$STAND_WL_RUN/app.pid" ] && break; sleep 0.5; done
-  app_pids="$drs $(cat "$STAND_WL_RUN/app.pid" 2>/dev/null) $(pgrep -P "$drs" -x dbus-daemon | head -1) $(grep -E '^[0-9]+$' "$home/.keyring.pid" 2>/dev/null | head -1) $(grep -E '^[0-9]+$' "$home/.pulse.pid" 2>/dev/null | head -1)"
+  app_pids="$drs $(cat "$STAND_WL_RUN/app.pid" 2>/dev/null) $(pgrep -P "$drs" -x dbus-daemon | head -1) $(grep -E '^[0-9]+$' "$home/.keyring.pid" 2>/dev/null | head -1) $(grep -E '^[0-9]+$' "$home/.pulse.pid" 2>/dev/null | tr '\n' ' ')"
   pids="$pids $app_pids"
 }
 # purpose: Stop the app of app_pids and drop them from the list. output: none.
@@ -835,11 +878,13 @@ media_ui() {
       local want="$3" got=""
       wl_input key ctrl+l; sleep 1; media_location_set "$2"; sleep 1; chooser_confirm submit-multi; sleep 3
       for t0 in 1 2 3 4 5 6; do
-        got="$(SEM_APP_NAME="$(chooser_app_re)" sem_select_all '^files' table)"
+        got="$(SEM_APP_NAME="$(chooser_app_re)" sem_select_all "$(chooser_files_needle)" table)"
         [ "$got" = "SELECTED $want" ] && break
         sleep 2
       done
-      [ "$got" = "SELECTED $want" ] || { printf 'chooser table: %s (wanted SELECTED %s) in %s\n' "${got:-no output}" "$want" "$2"; return 1; }
+      # a miss saves the chooser's whole tree (roles, interfaces, names), so the next fix reads what the dialog exposes
+      [ "$got" = "SELECTED $want" ] || { SEM_APP_NAME="$(chooser_app_re)" sem_tree_save "$out/16-multi-atspi.txt"
+        printf 'chooser table: %s (wanted SELECTED %s) in %s; tree dump: %s\n' "${got:-no output}" "$want" "$2" "$out/16-multi-atspi.txt"; return 1; }
       SEM_APP_NAME="$(chooser_app_re)" media_sem_act open "$(chooser_open_needle)" "push button" || { printf '%s\n' "$sem_why"; return 1; }
       sleep 3 ;;
     sticker-menu) media_sem_act "emoji and stickers" "$(emoji_needle)" || { printf '%s\n' "$sem_why"; return 1; }
@@ -857,11 +902,14 @@ media_ui() {
     sticker-tile) sem_has "$(sticker_tile_needle "$2")"; rc=$?
       [ "$rc" = 0 ] || printf 'no tile matching /%s/ in the app tree (rc %s)%s\n' "$(sticker_tile_needle "$2")" "$rc" "${sem_why:+: $sem_why}"
       return "$rc" ;;
+    sticker-send) # the tile's tap sends the sticker and closes the sheet (sticker_manager.dart _accessibleStickerTile onTap)
+      media_sem_act "send sticker" "$(sticker_tile_needle "$2")" || { printf '%s\n' "$sem_why"; return 1; }
+      sleep 2 ;;
     voice-source) # the Linux recorder (record_linux) is parecord piped into ffmpeg: both binaries and one source on the app's pulse
       local m
       for m in parecord ffmpeg pactl; do command -v "$m" >/dev/null 2>&1 || { printf 'no %s on PATH (the recorder needs parecord and ffmpeg)\n' "$m"; return 1; }; done
-      XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" pactl list short sources 2>&1 | grep -q . \
-        || { printf 'the app session has no PulseAudio source (pactl list short sources is empty or failed; app_start starts a null sink on a unix socket)\n'; return 1; } ;;
+      XDG_RUNTIME_DIR="$STAND_WL_RUN/xdg" pactl list short sources 2>&1 | awk -F'\t' '$1 ~ /^[0-9]+$/ {f=1} END {exit !f}' \
+        || { printf 'the app session has no PulseAudio source (pactl saw no source row; app_start starts a null sink on a unix socket)\n'; return 1; } ;;
     voice-start) media_sem_act "record" "$(record_needle)" || { printf '%s\n' "$sem_why"; return 1; }
       for t0 in 1 2 3 4 5 6 7 8; do
         sem_has "$(stop_needle)" && return 0
@@ -895,7 +943,7 @@ media_ui() {
   esac
 }
 # purpose: Semantics names for the offline-send / cancel-upload steps (l10n en / ru, ERE, case-insensitive, at the start
-#   of "name\ndescription"). cancel_needle: message_bubble.dart START_CANCEL_UPLOAD_CONTROL, withSemanticsId(cancelUpload)
+#   of "name\ndescription"). cancel_needle: message_bubble.dart anchor CANCEL_UPLOAD_CONTROL, withSemanticsId(cancelUpload)
 #   over Icon(semanticLabel chatViewCancelUpload) "Cancel upload" / «Отменить отправку»; waiting_needle: the queued
 #   status Text chatViewWaitingToSend "Waiting to send…" / «Ожидает отправки…»; notsent_needle: the permanent failure
 #   status chatViewNotSentTapToRetry "Not sent — tap to retry" / «Не отправлено — нажмите…».
@@ -906,7 +954,7 @@ notsent_needle() { printf '%s' '(не отправлено|not sent)'; }
 # input: none (globals media_on, ua, ub, rid, out, run, log, here). A no-op when media_on != 1.
 media_send_steps() {
   export out STAND_WL_RUN STAND_IO here log WL_SEMANTICS_CMD WL_SEMANTICS_TIMEOUT
-  export -f wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
+  export -f stall_dump wl_on wl_input media_ui chooser_confirm media_staged_needle media_location_set media_location_check media_stage_wait media_sent_check say mask_logins sem_tree_save sem_has sem_act composer_focus composer_needle attach_needle files_needle media_sem_act chooser_app_re chooser_cancel_needle chooser_open_needle emoji_needle sticker_entry_needle sticker_import_needle ok_needle skip_needle replace_needle record_needle stop_needle video_note_needle sticker_tile_needle sem_select_all cancel_needle waiting_needle notsent_needle
   if [ "$media_on" = 1 ]; then
     export WL_MEDIA_UI_CMD="bash -c 'media_ui \"\$@\"' media_ui"
     for mk in file archive nonlatin image image_exif images_multi video sticker voice video_note; do

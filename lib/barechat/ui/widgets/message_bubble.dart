@@ -7778,7 +7778,11 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   static const _rates = <double>[1.0, 1.5, 2.0];
   static const double _barWidth = 80;
 
-  AudioPlayer _player = AudioPlayer();
+  // Created lazily by _ensurePlayer on the first user action that needs it:
+  // a native player (on Linux the first one runs gst_init on the UI thread,
+  // seconds with a cold registry) must not exist for a bubble that was only
+  // built, scrolled or disposed.
+  AudioPlayer? _player;
   bool _playing = false;
   bool _ready = false;
   bool _muted = false;
@@ -7800,7 +7804,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   void initState() {
     super.initState();
     _seekOwner = Object();
-    _attachPlayer(_player);
+    _publishSeekRegistry();
   }
 
   void _publishSeekRegistry() {
@@ -7808,6 +7812,25 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     DevMediaSeek.audioSeek = _safeSeek;
     DevMediaSeek.audioPosition = () => _position;
     DevMediaSeek.audioDuration = () => _total;
+  }
+
+  /// The player, created on first use with the current volume/mute, rate
+  /// and loop state applied (setters called earlier only changed the fields).
+  AudioPlayer _ensurePlayer() {
+    final existing = _player;
+    if (existing != null) return existing;
+    final player = AudioPlayer();
+    _player = player;
+    _attachPlayer(player);
+    final volume = _muted ? 0.0 : _volume;
+    if (volume != 1.0) unawaited(player.setVolume(volume).catchError((_) {}));
+    if (_rate != 1.0) {
+      unawaited(player.setPlaybackRate(_rate).catchError((_) {}));
+    }
+    if (_loop) {
+      unawaited(player.setReleaseMode(ReleaseMode.loop).catchError((_) {}));
+    }
+    return player;
   }
 
   void _attachPlayer(AudioPlayer player) {
@@ -7858,7 +7881,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   }
 
   Future<void> _safeSeek(Duration position) async {
-    final seekFuture = _player.seek(position);
+    final seekFuture = _ensurePlayer().seek(position);
     final wrapped = seekFuture.timeout(_seekTimeout);
     _seekInFlight = wrapped;
     try {
@@ -7881,14 +7904,16 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     final wasPlaying = _playing;
     final restore = position;
     _seekInFlight = null;
+    final old = _player;
     try {
-      await _player.release();
+      await old?.release();
     } catch (_) {}
     try {
-      await _player.dispose();
+      await old?.dispose();
     } catch (_) {}
-    _player = AudioPlayer();
-    _attachPlayer(_player);
+    final fresh = AudioPlayer();
+    _player = fresh;
+    _attachPlayer(fresh);
     await _applyPlayerConfig();
     if (mounted) {
       setState(() {
@@ -7901,13 +7926,13 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       final source = await _source();
       if (source != null) {
         try {
-          await _player.play(source);
+          await fresh.play(source);
         } catch (_) {
           if (mounted) setState(() => _loadError = true);
           return;
         }
         try {
-          await _player.seek(restore).timeout(_seekTimeout);
+          await fresh.seek(restore).timeout(_seekTimeout);
         } catch (_) {}
         if (mounted) setState(() => _playing = true);
       }
@@ -7915,10 +7940,12 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   }
 
   Future<void> _applyPlayerConfig() async {
+    final player = _player;
+    if (player == null) return;
     try {
-      await _player.setVolume(_muted ? 0.0 : _volume);
-      await _player.setPlaybackRate(_rate);
-      await _player.setReleaseMode(_loop ? ReleaseMode.loop : ReleaseMode.stop);
+      await player.setVolume(_muted ? 0.0 : _volume);
+      await player.setPlaybackRate(_rate);
+      await player.setReleaseMode(_loop ? ReleaseMode.loop : ReleaseMode.stop);
     } catch (_) {}
   }
 
@@ -7927,7 +7954,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url || oldWidget.file != widget.file) {
       _rate = 1.0;
-      _player.setPlaybackRate(1.0);
+      _player?.setPlaybackRate(1.0);
     }
   }
 
@@ -7942,7 +7969,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       DevMediaSeek.audioDuration = null;
       DevMediaSeek.audioOwner = null;
     }
-    _player.dispose();
+    _player?.dispose();
     super.dispose();
   }
 
@@ -7962,7 +7989,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
 
   Future<void> _toggle() async {
     if (_playing) {
-      await _player.pause();
+      await _ensurePlayer().pause();
       if (mounted) setState(() => _playing = false);
     } else {
       final source = await _source();
@@ -7970,7 +7997,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
         if (mounted) setState(() => _loadError = true);
         return;
       }
-      await _player.play(source);
+      await _ensurePlayer().play(source);
       if (mounted) setState(() => _playing = true);
     }
   }
@@ -7990,7 +8017,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
         });
       return;
     }
-    await _player.play(source);
+    await _ensurePlayer().play(source);
   }
 
   Future<void> _toggleMute() async {
@@ -7999,7 +8026,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       _muted = muted;
       if (!muted && _volume <= 0) _volume = 1.0;
     });
-    await _player.setVolume(muted ? 0.0 : _volume);
+    await _player?.setVolume(muted ? 0.0 : _volume);
   }
 
   /// Toggle loop mode: `ReleaseMode.loop` makes the platform restart the
@@ -8008,7 +8035,9 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   Future<void> _toggleLoop() async {
     final loop = !_loop;
     setState(() => _loop = loop);
-    await _player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
+    await _player?.setReleaseMode(
+      loop ? ReleaseMode.loop : ReleaseMode.stop,
+    );
   }
 
   Future<void> _setVolume(double v) async {
@@ -8017,7 +8046,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       _volume = value;
       _muted = value <= 0.0;
     });
-    await _player.setVolume(value);
+    await _player?.setVolume(value);
   }
 
   /// Seek to the tapped position on the progress bar: the local tap offset
@@ -8039,7 +8068,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     final idx = _rates.indexOf(_rate);
     final next = _rates[(idx + 1) % _rates.length];
     setState(() => _rate = next);
-    await _player.setPlaybackRate(next);
+    await _player?.setPlaybackRate(next);
   }
 
   /// Seek 10 seconds back from the current position, clamped at the start

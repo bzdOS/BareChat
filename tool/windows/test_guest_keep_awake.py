@@ -24,13 +24,16 @@ BEFORE = {"monitor_ac": "600", "standby_ac": "1800", "hibernate_ac": "0",
           "ScreenSaveActive": "1", "ScreenSaverIsSecure": "unset",
           "InactivityTimeoutSecs": "900", "DisableLockWorkstation": "unset",
           "NoLockScreen": "unset", "autologon": "yes",
-          "LogonUI_s1": "0", "LockApp_s1": "0"}
+          "LogonUI_s1": "0", "LockApp_s1": "0",
+          "DisablePrivacyExperience": "unset", "oobe_s1": "0",
+          "oobe_s1_after": "0"}
 
 
 class FakeGuest:
     """Applies the script's setters to a table, prints the table."""
 
-    def __init__(self, state=None, stuck=()):
+    def __init__(self, state=None, stuck=(), oobe_sticks=False):
+        self.oobe_sticks = oobe_sticks
         self.state = dict(BEFORE if state is None else state)
         self.stuck = set(stuck)   # settings the guest refuses to take
         self.scripts = []
@@ -41,6 +44,12 @@ class FakeGuest:
             for name, want in K.WANT.items():
                 if name not in self.stuck and self._issues(script, name):
                     self.state[name] = want
+            n = self.state.get("oobe_s1", "0")
+            closes = "Stop-Process" in script and "WWAHost" in script
+            if n.isdigit() and int(n) > 0 and closes and not self.oobe_sticks:
+                self.state["oobe_s1_after"] = "0"
+            else:
+                self.state["oobe_s1_after"] = n
         out = "".join(f"kv {k}={v}\n" for k, v in self.state.items())
         return 0, out + "END\n"
 
@@ -75,6 +84,7 @@ def test_step_issues_every_setter_and_reads_back(monkeypatch, capsys):
                 "Set-Reg $sys 'InactivityTimeoutSecs' 0",
                 "Set-Reg $sys 'DisableLockWorkstation' 1",
                 "Set-Reg $pol 'NoLockScreen' 1",
+                "Set-Reg $oobe 'DisablePrivacyExperience' 1",
                 "'ScreenSaveActive' '0'", "'ScreenSaverIsSecure' '0'"):
         assert cmd in s
     for k, v in K.WANT.items():
@@ -111,6 +121,32 @@ def test_locked_session_is_an_environment_failure(monkeypatch, capsys, proc):
     assert run(monkeypatch, g) == 1
     out = capsys.readouterr().out
     assert "ENVIRONMENT: guest session locked" in out
+
+
+def test_setup_screen_is_closed_and_reported(monkeypatch, capsys):
+    g = FakeGuest(state={**BEFORE, "oobe_s1": "1", "oobe_s1_after": "1"})
+    assert run(monkeypatch, g) == 0
+    out = capsys.readouterr().out
+    assert "KEEPAWAKE ok" in out and "oobe_closed=1" in out
+
+
+def test_setup_screen_that_will_not_close_is_an_environment_failure(
+        monkeypatch, capsys):
+    g = FakeGuest(state={**BEFORE, "oobe_s1": "1", "oobe_s1_after": "1"},
+                  oobe_sticks=True)
+    assert run(monkeypatch, g) == 1
+    out = capsys.readouterr().out
+    assert "ENVIRONMENT: Windows setup screen" in out
+    assert "KEEPAWAKE ok" not in out
+
+
+def test_probe_does_not_close_the_setup_screen(monkeypatch, capsys):
+    before = {**BEFORE, "oobe_s1": "1", "oobe_s1_after": "1"}
+    g = FakeGuest(state=before)
+    assert run(monkeypatch, g, probe=True) == 1
+    out = capsys.readouterr().out
+    assert "kv oobe_s1_after=1" in out
+    assert g.state == before
 
 
 def test_unfinished_script_fails(monkeypatch, capsys):

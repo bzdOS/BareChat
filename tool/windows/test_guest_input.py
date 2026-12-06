@@ -228,8 +228,8 @@ class _FakeGuest:
         self.removals = 0
 
     def guest_ps(self, script, timeout=0):
-        if "schtasks /End" in script or "Win32_Process" in script \
-                or "Stop-Process" in script:
+        if "Win32_Process" in script or "Stop-Process" in script or (
+                "schtasks /End" in script and "Remove-Item" not in script):
             return 0, "CHECKED\n"
         if "Remove-Item" in script:
             self.removals += 1
@@ -310,8 +310,20 @@ def test_cleanup_ends_the_task_retries_up_to_20s_and_a_left_file_still_fails():
     finally:
         I.G.guest_ps = orig
     # 40 tries 500 ms apart: about 20 s for a file a scanner still holds
-    assert "schtasks /End" in seen[0]
-    assert "foreach ($t in 1..40)" in seen[2] and "Start-Sleep -Milliseconds 500" in seen[2]
+    # nothing LEFT: the one fast call ends the task, removes once, no loop
+    assert len(seen) == 1
+    assert "schtasks /End" in seen[0] and "Remove-Item" in seen[0]
+    assert "1..40" not in seen[0]
+    left_then = []
+    I.G.guest_ps = lambda s, timeout=0: (left_then.append(s) or (
+        0, "LEFT C:\\g\\o.ps1\nCHECKED" if "schtasks /End" in s else "CHECKED"))
+    try:
+        I.scrub_guest("C:\\g\\o", "C:\\g\\o.ps1")
+    finally:
+        I.G.guest_ps = orig
+    # something LEFT: slow path with 40 tries 500 ms apart (about 20 s)
+    loop = [x for x in left_then if "foreach ($t in 1..40)" in x]
+    assert loop and "Start-Sleep -Milliseconds 500" in loop[0]
     # the script carries the typed text (a password at login): a file still
     # present after every retry stays a FAIL, never a warning
     left, _ = _scrub_with([(0, "LEFT C:\\g\\o.ps1\nCHECKED")])
@@ -370,8 +382,8 @@ def _scrub_with(replies, secret=True):
             state["r"] = next(it)
             if isinstance(state["r"], Exception):
                 raise state["r"]
-            return (0, "CHECKED") if "CHECKED" in state["r"][1] else state["r"]
-        if "Remove-Item" in s:
+            return state["r"]
+        if "1..40" in s:
             return state["r"]
         return 0, "CHECKED"
     orig, I.G.guest_ps = I.G.guest_ps, fake
@@ -422,7 +434,7 @@ def test_scrub_still_fails_when_the_file_is_left(monkeypatch):
 
 def test_scrub_script_retry_window_is_at_least_20_tries():
     import re
-    _, seen = _scrub_with([(0, "CHECKED")])
+    _, seen = _scrub_with([(0, "LEFT C:\\g\\o.ps1\nCHECKED")] * 2)
     d = [x for x in seen if "foreach ($t in 1.." in x[0]][0]
     n = int(re.search(r"foreach \(\$t in 1\.\.(\d+)\)", d[0]).group(1))
     assert n >= 20 and d[1] >= n * 0.5 + 30
@@ -443,7 +455,7 @@ class _HolderSim:
         self.killed = []
 
     def guest_ps(self, s, timeout=0):
-        if "schtasks /End" in s:
+        if "schtasks /End" in s and "Remove-Item" not in s:
             return 0, "CHECKED\n"
         if "Win32_Process" in s:
             rows = "".join(f"PROC\t{p}\t{n}\t{c}\n"
@@ -711,3 +723,118 @@ def test_good_csharp_compiles_without_addtype_line(tmp_path):
     # line (the later user32 call fails on a non-Windows host: not the point)
     rep = _run_pwsh_report(I.build_script("click", x=1, y=2), tmp_path)
     assert "ADDTYPE" not in rep, rep
+
+
+# The scheduled task's program and arguments, split as Windows splits /TR.
+def _task_argv(start):
+    m = re.search(r"^\$cmd = '([^']*)'$", start, re.MULTILINE)
+    assert m, "no task command"
+    return m.group(1).split()
+
+
+def test_task_runs_under_a_headless_console_host():
+    # a console window of the task's own became the foreground and took the
+    # keys meant for the app; the headless host creates no window at all
+    import guest_launch as L
+    for start in (I.START, L.START):
+        argv = _task_argv(start)
+        assert argv[:3] == ["conhost.exe", "--headless", "powershell"]
+        assert argv[-2:] == ["-File", "@SCRIPT@"]
+        assert "-WindowStyle" not in argv
+
+
+# --- round-trip overhead: scrub fast path, report polling ------------------
+def test_scrub_once_happy_path_is_one_guest_call(monkeypatch):
+    calls = []
+
+    def ps(s, timeout=0):
+        calls.append(s)
+        return 0, "CHECKED\n"
+    monkeypatch.setattr(I.G, "guest_ps", ps)
+    monkeypatch.setattr(I, "_list_procs", lambda: pytest.fail("listed procs"))
+    assert I._scrub_once(OUT, SCR) == ([], [])
+    assert len(calls) == 1
+    assert "schtasks /End" in calls[0] and "schtasks /Delete" in calls[0]
+    assert "Remove-Item" in calls[0] and "1..40" not in calls[0]
+    assert "Stop-Process" not in calls[0]
+
+
+def test_scrub_once_left_runs_the_slow_path_for_own_holders_only(monkeypatch):
+    calls = []
+    procs = [(11, "powershell.exe", f"powershell -File {SCR}"),
+             (12, "powershell.exe", "powershell -File C:\\u.ps1")]
+    listed = []
+    n = {"loop": 0}
+
+    def ps(s, timeout=0):
+        calls.append(s)
+        if "schtasks /End" in s:
+            return 0, f"LEFT {SCR}\nCHECKED\n"
+        if "1..40" in s:
+            n["loop"] += 1
+            return 0, "CHECKED\n"
+        return 0, "CHECKED\n"
+    monkeypatch.setattr(I.G, "guest_ps", ps)
+    monkeypatch.setattr(I, "_list_procs", lambda: listed.append(1) or procs)
+    assert I._scrub_once(OUT, SCR) == ([], [])
+    assert listed == [1] and n["loop"] == 1
+    stops = [c for c in calls if "Stop-Process" in c]
+    assert len(stops) == 1 and "-Id 11 " in stops[0] and "12" not in stops[0]
+
+
+def test_scrub_once_first_call_without_checked_raises(monkeypatch):
+    monkeypatch.setattr(I.G, "guest_ps", lambda s, timeout=0: (0, "oops"))
+    monkeypatch.setattr(I, "_list_procs", lambda: pytest.fail("listed procs"))
+    with pytest.raises(I.G.GuestError, match="task end not confirmed"):
+        I._scrub_once(OUT, SCR)
+
+
+def test_scrub_once_loop_without_checked_raises_cleanup_not_confirmed(
+        monkeypatch):
+    def ps(s, timeout=0):
+        if "schtasks /End" in s:
+            return 0, f"LEFT {SCR}\nCHECKED\n"
+        if "1..40" in s:
+            return 0, ""
+        return 0, "CHECKED\n"
+    monkeypatch.setattr(I.G, "guest_ps", ps)
+    monkeypatch.setattr(I, "_list_procs", lambda: [])
+    with pytest.raises(I.G.GuestError, match="cleanup not confirmed"):
+        I._scrub_once(OUT, SCR)
+
+
+def test_session_report_first_read_after_half_a_second(monkeypatch):
+    sleeps = []
+    fake = _FakeGuest(report=b"session=1\nEND\n")
+    monkeypatch.setattr(I.G, "guest_ps", fake.guest_ps)
+    monkeypatch.setattr(I.G, "guest_read", fake.guest_read)
+    monkeypatch.setattr(I.G, "guest_write", fake.guest_write)
+    monkeypatch.setattr(I.time, "sleep", sleeps.append)
+    assert "END" in I.session_report("start", OUT, SCR, blob=b"x")
+    assert sleeps == [0.5]
+
+
+def test_session_report_polls_every_second_after_the_first(monkeypatch):
+    sleeps, reads = [], []
+    fake = _FakeGuest()
+
+    def read(p):
+        reads.append(1)
+        if len(reads) < 3:
+            raise I.G.GuestError("no report")
+        return b"END\n"
+    monkeypatch.setattr(I.G, "guest_ps", fake.guest_ps)
+    monkeypatch.setattr(I.G, "guest_read", read)
+    monkeypatch.setattr(I.G, "guest_write", fake.guest_write)
+    monkeypatch.setattr(I.time, "sleep", sleeps.append)
+    I.session_report("start", OUT, SCR, blob=b"x")
+    assert sleeps == [0.5, 1, 1]
+
+
+def test_normal_click_op_round_trips(monkeypatch):
+    """Cleanup of a finished run costs one guest_ps (was three)."""
+    fake = _S1Guest(GOOD)
+    _s1(monkeypatch, fake)
+    cleanup = [s for s in fake.scripts if "schtasks /End" in s
+               or "Win32_Process" in s or "Remove-Item" in s]
+    assert len(cleanup) == 1

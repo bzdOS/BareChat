@@ -616,6 +616,37 @@ class TreeCommandTests(unittest.TestCase):
         self.assertEqual(lines[2].split("\t")[0], "2")
         self.assertEqual(lines[2].split("\t")[4], "Chat pane")
 
+    def test_tree_asks_no_screen_rectangles_unless_rects_is_given(self):
+        seen = []
+
+        def read(pid, **kw):
+            seen.append(kw.get("rects"))
+            return self.reader()(pid, **kw)
+        s.main(["tree"], reader=read, out=io.StringIO())
+        s.main(["tree", "--rects"], reader=read, out=io.StringIO())
+        self.assertEqual(seen, [False, True])
+
+    def test_tree_without_rects_never_calls_get_extents(self):
+        calls = []
+
+        class Comp:
+            def get_extents(self, _ct):
+                calls.append(1)
+                raise AssertionError("get_extents asked")
+
+        class CompAcc(FakeAcc):
+            def get_component_iface(self):
+                return Comp()
+        class CoordAtspi(FakeAtspi):
+            class CoordType:
+                SCREEN = 0
+        app = CompAcc("barechat", 100, kids=[CompAcc("Chat pane", 100)])
+        buf = io.StringIO()
+        rc = s.main(["tree"], reader=lambda pid, **kw: s.collect(pid, atspi=CoordAtspi([app]), wait=0, **kw), out=buf)
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, [])
+        self.assertIn("-1,-1,-1,-1", buf.getvalue().splitlines()[-1])
+
     def test_dump_still_omits_non_showing_nodes(self):
         buf = io.StringIO()
         s.main(["dump"], reader=self.reader(), out=buf)
@@ -684,6 +715,36 @@ class SelectAllTests(unittest.TestCase):
 
     def test_selectall_without_needle_is_usage(self):
         self.assertEqual(self.go(["selectall"])[0], 64)
+
+    @staticmethod
+    def scenario_files_needle():
+        """The needle wl_scenario.sh passes for the chooser's file list, from running its chooser_files_needle."""
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        fn = subprocess.run(["sed", "-n", "/^chooser_files_needle() {/p", os.path.join(here, "wl_scenario.sh")],
+                            capture_output=True, text=True, check=True).stdout
+        return subprocess.run(["bash", "-c", fn + "\nchooser_files_needle"], capture_output=True, text=True, check=True).stdout
+
+    # the 06.12 chooser tree (ru_RU node session): the file list is the table "Файлы", next to its column headers
+    RU_CHOOSER = [
+        {"role": "file chooser", "name": "flutter picker", "description": "", "x": 0, "y": 0, "w": 729, "h": 1062, "selectable": False},
+        {"role": "table", "name": "Файлы", "description": "", "x": 198, "y": 114, "w": 417, "h": 892, "selectable": True},
+        {"role": "table column header", "name": "Имя", "description": "", "x": 198, "y": 114, "w": 116, "h": 25, "selectable": False},
+        {"role": "table cell", "name": "wl-multi1-080451.jpg", "description": "", "x": 228, "y": 140, "w": 88, "h": 23, "selectable": False},
+    ]
+
+    def test_scenario_needle_finds_the_russian_file_list(self):
+        rc, out, _, sel = self.go(["selectall", "--regex", "--role", "table", self.scenario_files_needle()], nodes=self.RU_CHOOSER)
+        self.assertEqual((rc, out, sel.nodes), (0, "SELECTED 3", ["Файлы"]))
+
+    def test_scenario_needle_finds_the_english_file_list(self):
+        rc, out, _, sel = self.go(["selectall", "--regex", "--role", "table", self.scenario_files_needle()])
+        self.assertEqual((rc, out, sel.nodes), (0, "SELECTED 3", ["Files"]))
+
+    def test_scenario_needle_does_not_take_a_file_named_like_the_list(self):
+        nodes = [dict(self.RU_CHOOSER[1], name="файлы-отчёт.pdf")]
+        rc, _, _, sel = self.go(["selectall", "--regex", "--role", "table", self.scenario_files_needle()], nodes=nodes)
+        self.assertEqual((rc, sel.nodes), (1, []))
 
 
     def test_field_role_text_reaches_the_chooser_location_entry(self):

@@ -1832,6 +1832,7 @@
         }
     },
     "chatViewVoiceNotSupported": "Voice recording not supported on this platform",
+    "chatViewVoiceStartFailed": "Could not start voice recording",
     "chatViewVoicesCount": "{count, plural, =1{1 voice} other{{count} voices}}",
     "@chatViewVoicesCount": {
         "placeholders": {

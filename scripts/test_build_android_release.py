@@ -8,6 +8,8 @@
 * order: guard, split-per-abi apk, 16 KB check, delivery; the app bundle is
   built only with --with-aab (then guard again between the two builds);
 * the stage journal gets one line per stage, also for a failing stage;
+* an APK without lib/<abi>/libbarechat_core.so stops the recipe (exit 6)
+  before delivery;
 * a failing 16 KB check, and one that says SKIPPED (nothing measured), stop
   the recipe and deliver nothing;
 * BASE.txt: full commit sha, both build commands, signing mode (release key or
@@ -22,7 +24,7 @@ import hashlib
 import os
 import unittest
 
-from test_build_android_capture_apk import TreeCase
+from test_build_android_capture_apk import FAKE_FLUTTER, TreeCase, write_exec
 
 
 ALL3 = 'android-arm,android-arm64,android-x64'
@@ -30,6 +32,12 @@ ALL3 = 'android-arm,android-arm64,android-x64'
 
 class ReleaseTest(TreeCase):
     script_name = 'build-android-release.sh'
+
+    def setUp(self):
+        super().setUp()
+        # the default target list builds all three ABIs, like real flutter
+        write_exec(os.path.join(self.bin, 'flutter'), FAKE_FLUTTER.replace(
+            'for abi in arm64-v8a x86_64; do', 'for abi in arm64-v8a x86_64 armeabi-v7a; do'))
 
     def apk_call(self):
         return [l for l in self.flutter_calls().splitlines() if l.startswith('build apk')][0]
@@ -86,7 +94,7 @@ class ReleaseTest(TreeCase):
             names = [l.split()[0] for l in fh.read().splitlines()]
         self.assertEqual(names, ['stage=pub_get', 'stage=core_prepare',
                                  'stage=appbundle', 'stage=core_prepare',
-                                 'stage=apk_split_per_abi', 'stage=check_16kb',
+                                 'stage=apk_split_per_abi', 'stage=check_16kb', 'stage=check_apk_core',
                                  'stage=deliver'])
         os.remove(j)
         r = self.run_script(env_extra=self.env(FAKE_16KB_RC='1'))
@@ -133,6 +141,25 @@ class ReleaseTest(TreeCase):
         self.assertIn('SKIPPED', r.stderr)
         self.assertFalse(os.path.exists(self.store))
 
+    def test_core_less_apk_stops_before_delivery(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env(FAKE_NO_CORE='1'))
+        self.assertEqual(r.returncode, 6, r.stderr)
+        self.assertIn('MISSING', r.stderr)
+        self.assertIn('app-x86_64-release.apk', r.stderr)
+        self.assertIn('lib/x86_64/libbarechat_core.so', r.stderr)
+        self.assertFalse(os.path.exists(self.store))
+        with open(os.path.join(self.root, '.buildlogs', 'android-stages.log')) as fh:
+            self.assertIn('stage=check_apk_core', fh.read())
+
+    def test_apks_with_core_are_delivered(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('OK ', r.stderr)
+        d = os.path.join(self.store, 'android-release-latest')
+        self.assertTrue(os.path.isfile(os.path.join(d, 'app-x86_64-release.apk')))
+
     def base_txt(self, name='android-release-latest'):
         return open(os.path.join(self.store, name, 'BASE.txt')).read()
 
@@ -148,7 +175,7 @@ class ReleaseTest(TreeCase):
         self.assertIn('signing: DEBUG key', base)
         d = os.path.join(self.store, 'android-release-latest')
         files = sorted(f for f in os.listdir(d) if f != 'BASE.txt')
-        self.assertEqual(files, ['app-arm64-v8a-release.apk',
+        self.assertEqual(files, ['app-arm64-v8a-release.apk', 'app-armeabi-v7a-release.apk',
                                  'app-release.aab', 'app-x86_64-release.apk'])
         for f in files:
             digest = hashlib.sha256(open(os.path.join(d, f), 'rb').read()).hexdigest()

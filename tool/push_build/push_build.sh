@@ -596,6 +596,9 @@ overlay_ready() { # prints the reason and returns 1 when overlay slots cannot be
   # an older base carries gradle/cmake output dirs (CMakeCache of slot 1's path: "CMakeCache.txt directory ...
   # is different"): no mount on it, ask for a refresh, which runs once no overlay is mounted
   [ "$(cat "$BASE/.base-format" 2>/dev/null)" = "$BASE_FORMAT" ] || { : > "$STATE/base-refresh-wanted"; echo "build-base predates format $BASE_FORMAT (inherited build outputs), refreshed after the next slot-1 build"; return 1; }
+  # build/ of the base must be empty (a base refreshed before build/rust_builder/ stopped being inherited still has it,
+  # and a slot on it shipped APKs without libbarechat_core.so): no mount on it, ask for a refresh
+  [ -z "$(ls -A "$BASE/build" 2>/dev/null)" ] || { : > "$STATE/base-refresh-wanted"; echo "build-base carries build/ outputs, refreshed after the next slot-1 build"; return 1; }
   # a refresh holds base-refresh.lock exclusively; a mount holds it shared while it registers itself
   ( flock -n -s 8 ) 8> "$STATE/base-refresh.lock" 2>/dev/null || { echo "build-base is being refreshed"; return 1; }
   return 0
@@ -762,12 +765,13 @@ base_refresh_do() {
     if any_overlay_mounted; then say "build-base: refresh skipped${ctx}, an overlay slot is mounted"; exit 0; fi
     ok=0
     rm -f "$BASE/.base-ready"; mkdir -p "$BASE"
-    # build/ is not inherited except build/rust_builder/ (cargo output, overwritten file by file: copy-up handles that).
+    # build/ is not inherited at all (build/rust_builder/ included: the core is a prebuilt copied by android/rust_builder/build.gradle,
+    # so the dir only brought stale gradle output dirs, and the slot then shipped APKs without libbarechat_core.so).
     # fuse-overlayfs cannot delete-then-recreate a lowerdir directory, which gradle/cmake do to their output dirs
     # (packageRelease: FileNotFoundException/EEXIST, cleanMergeReleaseAssets: Unable to delete directory).
     # --delete-excluded makes an existing base lose those dirs on the next refresh.
     # .dart_tool/hooks_runner/ is not inherited either: native-asset hook builds (webcrypto, CMake) cache absolute build-tree paths; the hooks rebuild in the slot.
-    if rsync -a --delete --delete-excluded --exclude=/.git --exclude=/.dart_tool/hooks_runner/ --include=/build/ --include='/build/rust_builder/***' --exclude='/build/*' "$WT1/" "$BASE/" > "$STATE/base-refresh.log" 2>&1; then
+    if rsync -a --delete --delete-excluded --exclude=/.git --exclude=/.dart_tool/hooks_runner/ --exclude='/build/*' "$WT1/" "$BASE/" > "$STATE/base-refresh.log" 2>&1; then
       git -C "$WT1" rev-parse HEAD > "$BASE/.base-sha" 2>/dev/null && echo "$BASE_FORMAT" > "$BASE/.base-format" && : > "$BASE/.base-ready" && ok=1
     fi
     if [ "$ok" = 1 ]; then rm -f "$STATE/base-refresh-wanted"; say "build-base: refreshed from $WT1 at $(cat "$BASE/.base-sha")${ctx:+ (${ctx# })}"
@@ -926,6 +930,12 @@ phase_build() {
   id="$(cmake -DROOT="$WT" -P native/core_source_id.cmake | sed -n 's/^core-source-id \([0-9a-f]\{64\}\)$/\1/p')"
   [ -n "$id" ] || { echo "STAGE source-id FAIL"; return 91; }
   echo "STAGE source-id OK $id"
+  # Pin this run's id in every target's store before the store check: another slot's candidate
+  # build prunes everything but latest, candidate and pinned ids. process() removes the pins.
+  for t in $CORE_TARGETS; do
+    mkdir -p "$store/core/$t/pins"
+    printf '%s\n' "$id" > "$store/core/$t/pins/.run-${sha:0:12}.tmp" && mv -f "$store/core/$t/pins/.run-${sha:0:12}.tmp" "$store/core/$t/pins/run-${sha:0:12}"
+  done
   for t in $CORE_TARGETS; do
     mkdir -p "$store/core/$t"
     if [ -f "$store/core/$t/$id/MANIFEST" ]; then echo "core $t: in private store"; continue; fi
@@ -1159,6 +1169,39 @@ stand_probe() { # $@: single-try command printing "<code> <time>"; prints "SLOW:
   printf 'SLOW:%d stand:%s\n' "$slow" "$out"
 }
 
+# START_CONSOLE_FOR_SHA
+# purpose: Make the peer console (bc_console) of a run come from that run's own sha.
+# intent: Key = tree hash of native/ at the build tree HEAD; cache "$STATE/console/{bc_console,key}".
+#   Same key: reuse. Else cargo build (PB_CONSOLE_BUILD_CMD replaces the command; persistent
+#   CARGO_TARGET_DIR "$STATE/console-target" keeps rebuilds incremental) under flock. On success
+#   BC_CONSOLE_BIN is exported as the cached file; on any failure it is the fixed PB_CONSOLE_BIN
+#   (old behaviour) and the run is never failed. PB_CONSOLE_FROM_SHA=0 turns it all off.
+# END_CONSOLE_FOR_SHA
+console_for_sha() { # log dir
+  [ "${PB_CONSOLE_FROM_SHA:-1}" = 1 ] || return 0
+  local key cdir="$STATE/console" rc
+  key="$(git -C "$WT" rev-parse "HEAD:native" 2>/dev/null)" || key=""
+  if [ -z "$key" ]; then say "console: no native/ tree key, using PB_CONSOLE_BIN"; return 0; fi
+  mkdir -p "$cdir" "$1"
+  (
+    flock 9
+    if [ -x "$cdir/bc_console" ] && [ "$(cat "$cdir/key" 2>/dev/null)" = "$key" ]; then
+      say "console: reused key=${key:0:12}"; exit 0
+    fi
+    if ( cd "$WT/native/barechat_core" && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}" CARGO_TARGET_DIR="$STATE/console-target" \
+           nice -n19 ionice -c3 ${PB_CONSOLE_BUILD_CMD:-cargo build --offline --release --bin bc_console} ) > "$1/console-build.log" 2>&1 \
+       && [ -f "$STATE/console-target/release/bc_console" ] \
+       && cp "$STATE/console-target/release/bc_console" "$cdir/bc_console.tmp" \
+       && chmod +x "$cdir/bc_console.tmp" && mv -f "$cdir/bc_console.tmp" "$cdir/bc_console"; then
+      printf '%s\n' "$key" > "$cdir/key"; say "console: built key=${key:0:12}"; exit 0
+    fi
+    rm -f "$cdir/bc_console.tmp" "$cdir/key"
+    say "console: build FAILED (see console-build.log), using PB_CONSOLE_BIN"; exit 1
+  ) 9> "$STATE/console.lock"; rc=$?
+  if [ "$rc" = 0 ]; then export BC_CONSOLE_BIN="$cdir/bc_console"; else export BC_CONSOLE_BIN="$CONSOLE_BIN"; fi
+  return 0
+}
+
 # START_LINUX_STEP
 # purpose: After the Android verdict of a sha, build the Linux bundle of the same sha, push it to
 #   the spare node, run the scenario there and pull the evidence, then say one Linux line.
@@ -1224,6 +1267,8 @@ pb_pin_run() {  # $1 = имя прогона scn-…
   # the spare node runs one scenario at a time: our own parallel runs queue here (a blocking lane) so the
   # node's .run.lock BUSY wait below is only for runs that are not ours
   local lanerr=""
+  # the console of this sha is built before the lane, so a rebuild never holds the spare node
+  [ "$grc" != 0 ] || console_for_sha "$ld"
   if [ "$grc" = 0 ]; then
     lane_acquire linux-node "$STATE/linux-node.lock" "" && say "LANE linux-node: waited ${LANE_WAITED}s ${sha:0:12}"
     echo "STAGE linux waited ${LANE_WAITED}s for linux-node" > "$ld/lane.log"
@@ -1408,7 +1453,11 @@ headless_step() { # dir
   if [ -z "${PB_HEADLESS_CMD:-}" ] && [ ! -x "$WT/$gate" ]; then
     printf 'HEADLESS off step=- gate script missing\n' > "$dir/headless.line"; return 0
   fi
-  if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ]; then args=(--core console); fi
+  console_for_sha "$hd"
+  # --core console needs the console env too (scripts/headless_gate.sh check_console_env): without it the gate stays core=skip
+  if [ -n "${BC_CONSOLE_BIN:-}" ] && [ -x "${BC_CONSOLE_BIN}" ] && [ -n "${BARECHAT_HS:-}" ] && [ -n "${WL_USER_A:-}" ] && [ -n "${WL_USER_B:-}" ]; then
+    args=(--core console)
+  fi
   # the gate uses the fixed stand accounts: one gate at a time over all runs (wait is outside its timeout)
   lane_acquire headless "$STATE/headless.lock" ""
   echo "STAGE headless waited ${LANE_WAITED}s for headless" > "$hd/lane.log"
@@ -1530,12 +1579,13 @@ process() { # sha branch
   [ -z "${PB_PIPELINE_CMD:-}" ] || REUSE_android=""   # a stubbed pipeline builds nothing here
   ( pipeline "$sha" "$br" "$run" ) > "$run/run.log" 2>&1 &
   ppid=$!; lpid=""; wpid=""
-  trap 'kill "$ppid" $lpid $wpid 2>/dev/null; exit 143' TERM INT HUP   # a killed run takes its stages with it
+  trap 'kill "$ppid" $lpid $wpid 2>/dev/null; rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}; exit 143' TERM INT HUP   # a killed run takes its stages with it, and drops its core pins
   while [ ! -e "$run/cores.done" ] && kill -0 "$ppid" 2>/dev/null; do sleep "${PB_POLL:-1}" 9>&-; done
   linux_step "$sha" "$br" "$run" "$task" "$dir" & lpid=$!
   windows_step "$sha" "$br" "$run" "$task" "$dir" & wpid=$!
   wait "$ppid"; rc=$?
   wait "$lpid"; wait "$wpid"
+  rm -f "$CORE_STORE_DIR"/core/*/pins/run-${sha:0:12}   # the stages are done with the cores
   trap - TERM INT HUP
   if [ "$rc" = 75 ]; then rm -rf "$run"; say "DEFER $br ${sha:0:12}: heavy step could not start (rc 75)"; return 0; fi
   local v=OK; [ "$rc" = 0 ] || v=FAIL

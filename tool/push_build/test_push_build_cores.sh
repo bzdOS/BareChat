@@ -41,12 +41,15 @@ phase() { rm -rf "$ST" "$T/built"; mkdir -p "$ST/core-store"
 built() { sort "$T/built" 2>/dev/null | tr '\n' ' '; }
 
 phase >/dev/null
+chk "pins: phase_build leaves a pin per target" "$(cat "$ST"/core-store/core/*/pins/run-deadbeef 2>/dev/null | sort -u)" "$ID"
+chk "pins: one pin per android target" "$(ls "$ST"/core-store/core/*/pins/run-deadbeef 2>/dev/null | wc -l)" 3
 chk "lanes off: nothing built" "$(built)" ""
 phase PB_LINUX=1 >/dev/null
 chk "linux on: linux core built" "$(built)" "x86_64-unknown-linux-gnu "
 phase PB_WINDOWS=1 >/dev/null
 chk "windows on: windows core built" "$(built)" "x86_64-pc-windows-gnu "
 phase PB_LINUX=1 PB_WINDOWS=1 >/dev/null
+chk "pins: desktop targets pinned too" "$(cat "$ST"/core-store/core/x86_64-pc-windows-gnu/pins/run-deadbeef "$ST"/core-store/core/x86_64-unknown-linux-gnu/pins/run-deadbeef 2>/dev/null | sort -u)" "$ID"
 chk "both on: both built" "$(built)" "x86_64-pc-windows-gnu x86_64-unknown-linux-gnu "
 rm -rf "$SH"; mkcore "$SH" x86_64-unknown-linux-gnu; mkcore "$SH" x86_64-pc-windows-gnu
 out="$(phase PB_LINUX=1 PB_WINDOWS=1 PB_SHARED_STORE="$SH")"
@@ -63,9 +66,10 @@ n="$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_E
 git -C "$C" update-ref refs/heads/master "$n"
 newc() { local p t; p="$(git -C "$C" rev-parse refs/heads/master)"; t="$(git -C "$C" rev-parse "$p^{tree}")"
   git -C "$C" update-ref refs/heads/master "$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git -C "$C" commit-tree "$t" -p "$p" -m "m $RANDOM")"; }
-printf '#!/bin/sh\necho "$0 $*" > /dev/null\n' > "$T/pipe.sh"
+# the stub pipeline plays phase_build: it pins its sha's core in the private store
+printf '#!/bin/sh\nmkdir -p "%s/core/x/pins"; printf "%%s\\n" "%s" > "%s/core/x/pins/run-$(printf %%s "$1" | cut -c1-12)"\n' "$S2/core-store" "$ID" "$S2/core-store" > "$T/pipe.sh"
 printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
-printf '#!/bin/sh\necho "store=${BARECHAT_CORE_STORE-UNSET}" > "%s/lseen"\n' "$T" > "$T/lbuild.sh"
+printf '#!/bin/sh\necho "store=${BARECHAT_CORE_STORE-UNSET}" > "%s/lseen"\nls "${BARECHAT_CORE_STORE}"/core/*/pins/ >> "%s/lseen" 2>&1\n' "$T" "$T" > "$T/lbuild.sh"
 printf '#!/bin/sh\nexec "$@"\n' > "$T/guard.sh"
 printf '#!/bin/sh\ncase "$1" in run) echo "GATE=1 table=/x/scn-1/steps.tsv";; esac\n' > "$T/fed.sh"
 printf '#!/bin/sh\nexit 0\n' > "$T/ping.sh"; cp "$T/ping.sh" "$T/ret.sh"
@@ -82,6 +86,8 @@ lane() { env -u PB_HOMESERVER -u PB_CEILING_KB -u PB_MIN_DISK_KB PB_DF_OVERRIDE_
   bash "$SCRIPT" >/dev/null 2>&1; }
 lane; newc; lane
 chk "linux build sees the private store" "$(head -1 "$T/lseen" 2>/dev/null)" "store=$S2/core-store"
+chk "pins: pin file exists while the linux stage runs" "$(sed -n 2p "$T/lseen" | cut -c1-4)" "run-"
+chk "pins: pin file is gone after process() returned" "$(ls "$S2"/core-store/core/x/pins/ 2>/dev/null | wc -l)" 0
 chk "windows build sees the private store" "$(head -1 "$T/wseen" 2>/dev/null)" "store=$S2/core-store"
 
 if [ "$fail" = 0 ]; then echo "test_push_build_cores: $total/$total ok"; else echo "test_push_build_cores: $((total-fail))/$total ok, $fail FAILED"; exit 1; fi

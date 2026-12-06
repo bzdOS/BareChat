@@ -277,7 +277,9 @@ $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 @GRANTFILE@
 $null = schtasks /Delete /TN $tn /F 2>&1
 @SESSION1RU@
-$cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File @SCRIPT@'
+# A console window of its own, even hidden, takes the foreground from the
+# app and swallows typed keys: the headless host gives the task no window.
+$cmd = 'conhost.exe --headless powershell -NoProfile -ExecutionPolicy Bypass -File @SCRIPT@'
 $r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU $ru /IT /RL HIGHEST /F
 Write-Output $r
 if (-not $schOk) { exit 4 }
@@ -523,8 +525,10 @@ def session_report(start_ps, out, script, blob=None, secret=True):
             raise G.GuestError(f"could not start the session-1 task "
                                f"({rc}): {text.strip()[-300:]}")
         limit = time.time() + 90
+        first = True
         while time.time() < limit:
-            time.sleep(2)
+            time.sleep(0.5 if first else 1)
+            first = False
             try:
                 report = G.guest_read(out + "\\report.txt").decode(
                     "utf-8-sig", "replace")
@@ -585,20 +589,34 @@ def _list_procs():
 
 
 # START_SCRUB_ONCE
-# purpose: One cleanup pass: end and delete the scheduled task, stop the
+# purpose: One cleanup pass. Fast path, one guest call: end and delete the
+#   scheduled task and try to delete the two paths once, then report which
+#   are LEFT; nothing left means done. Only when something is LEFT: stop the
 #   powershell processes that name the run's own exact paths (and only
 #   those), delete the two paths with retries, then look again.
 # input: out, script - guest paths
 # output: ([left paths], [(pid, name) still naming a left path])
-# sideEffects: [guest task, guest powershell holders, guest files removed]
+# sideEffects: [guest task, guest powershell holders (slow path only), guest
+#   files removed]
 # tags: [io]
+def _left_check_ps(out_, script_):
+    return (f"foreach ($p in {G.ps_quote(out_)}, {G.ps_quote(script_)}) {{\n"
+            "  if (Test-Path -LiteralPath $p) { 'LEFT ' + $p }\n"
+            "}\n"
+            "'CHECKED'\n")
+
+
 def _scrub_once(out, script):
     rc, text = G.guest_ps(
         f"$null = schtasks /End /TN {task_name()} 2>&1\n"
         f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
-        "'CHECKED'\n", timeout=90)
+        f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
+        f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
+        + _left_check_ps(out, script), timeout=90)
     if "CHECKED" not in text:
         raise G.GuestError("task end not confirmed")
+    if not any(ln.startswith("LEFT ") for ln in text.splitlines()):
+        return [], []
     holders = own_holders(_list_procs(), [out, script])
     if holders:
         ids = ",".join(str(pid) for pid, _ in holders)
@@ -611,10 +629,7 @@ def _scrub_once(out, script):
         f"if (-not ((Test-Path -LiteralPath {G.ps_quote(out)}) -or "
         f"(Test-Path -LiteralPath {G.ps_quote(script)}))) {{ break }}\n"
         f"Start-Sleep -Milliseconds 500 }}\n"
-        f"foreach ($p in {G.ps_quote(out)}, {G.ps_quote(script)}) {{\n"
-        "  if (Test-Path -LiteralPath $p) { 'LEFT ' + $p }\n"
-        "}\n"
-        "'CHECKED'\n", timeout=90)
+        + _left_check_ps(out, script), timeout=90)
     if "CHECKED" not in text:
         raise G.GuestError("cleanup not confirmed")
     left = [ln[5:].strip() for ln in text.splitlines()

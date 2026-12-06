@@ -315,9 +315,13 @@ def parse_tree(text):
     """Node dicts from the guest output; lines not starting with the mark
     (banners, errors) are ignored, malformed node lines are skipped."""
     nodes = []
-    seen = set()
+    seen = {}
+    in_msaa = False      # lines after the UIAM header come from the MSAA walk
     for line in text.splitlines():
         p = line.rstrip("\r").split("\t")
+        if p and p[0] == "UIAM":
+            in_msaa = True
+            continue
         if len(p) < 8 or p[0] != MARK:
             continue
         try:
@@ -335,13 +339,16 @@ def parse_tree(text):
         # an id-less node with the same type, name and box twice is one node
         key = (p[2], name, (x, y, w, h)) if not p[1] else None
         if key is not None and key[1] and key in seen:
+            if in_msaa:      # the same node is also in Flutter's tree
+                seen[key]["msaa"] = True
             continue
-        if key is not None:
-            seen.add(key)
         nodes.append({"id": p[1], "type": p[2], "name": name,
                       "box": (x, y, x + w, y + h), "offscreen": bool(off),
                       "focus": len(p) > 9 and p[9].strip() == "1",
-                      "value": value, "secret_len": secret_len})
+                      "value": value, "secret_len": secret_len,
+                      "msaa": in_msaa})
+        if key is not None:
+            seen[key] = nodes[-1]
     return nodes
 
 
@@ -969,10 +976,12 @@ def stray_lines(text):
     return " | ".join(bad)[:200]
 
 
-# Waits (seconds) before re-reads 2..5: at most 5 reads, ~9 s of sleeping.
-# Flutter Windows turns semantics on at the first WM_GETOBJECT of the
-# FLUTTERVIEW child window (MSAA or UIA query) and the accessibility bridge
-# fills only with the next frame(s), so the first read sees the top Pane alone.
+# Waits (seconds) before re-reads 2..5 of a read that came back empty: at most
+# 5 reads, ~9 s of sleeping. Flutter Windows turns semantics on at the first
+# WM_GETOBJECT of the FLUTTERVIEW child window (MSAA or UIA query), keeps them on
+# for the life of the process, and the accessibility bridge fills only with the
+# next frame(s). So the wake (one more ~13 s guest task) runs once, only after
+# an empty first read (fresh launch: the top Pane alone), never before a read.
 RETRY_WAITS = (1, 2, 2, 4)
 
 
@@ -981,11 +990,13 @@ LAST_STATS = ""   # the counts line of the latest read, for "UIA missed" reasons
 
 def read_tree(ps, log=None):
     """Run the reader through ps(script) -> (rc, text); ps must run in session
-    1. Flutter builds its semantics tree only after the first UIA query, so a
-    read that has the window but no node with an AutomationId or a name is
-    repeated after 1, 2, 2 and 4 s (5 reads in all), stopping at the first read
-    that has an id or two named nodes, never more. Every read is reported through
-    log(line) when given: the counts line, the rc and any stray output."""
+    1. Reads first: a read with an id or two named nodes (or no window) is
+    returned at once with one ps() call. Flutter builds its semantics tree only
+    after the first accessibility query, so a read that has the window but no
+    AutomationId and < 2 named nodes runs the wake query once and is repeated
+    after 1, 2, 2 and 4 s (5 reads in all), stopping at the first non-empty read.
+    Every step is reported through log(line) when given: the counts line, the
+    rc, any stray output, and the wake line (only when a wake ran)."""
     def say(line):
         if log is not None:
             log(line)
@@ -1025,14 +1036,15 @@ def read_tree(ps, log=None):
         via = [ln.rstrip("\r").split("\t", 1)[1] for ln in text.splitlines()
                if ln.startswith("UIAV\t")]
         say(f"UIA wake: rc={rc} " + (via[0] if via else "no UIAV line"))
-    wake()
     nodes, wins = once()
+    if not empty(nodes, wins):
+        return nodes
+    wake()
     for wait in RETRY_WAITS:
+        time.sleep(wait)
+        nodes, wins = once()
         if not empty(nodes, wins):
             break
-        time.sleep(wait)
-        wake()
-        nodes, wins = once()
     return nodes
 
 
@@ -1088,14 +1100,28 @@ BACK_IDS = (("room-settings", "back"),   # room_settings.dart:929-938
 def back_button(nodes):
     """-> (node, None) of the visible Back control: a settings page's id
     first (room-settings.back, app-settings.back), else the chat view's
-    'Back to rooms' label (chat_view.dart:6960-6976, no id); (None, why)
-    when none shows (the list itself has no back control)."""
+    'Back to rooms' label (chat_view.dart:6960-6976, no id), else the app
+    settings page's Close control (BCUserSettings app bar leading,
+    user_settings.dart:1158-1172: Semantics button, label and tooltip
+    l10n.close, an X icon, no back arrow; MSAA names it "Закрыть. Закрыть").
+    Close is taken ONLY from a node of Flutter's tree (node["msaa"], the
+    MSAA walk of FLUTTERVIEW): the window's own title-bar Close button has
+    the same name «Закрыть» / "Close" but comes from the managed UIA walk,
+    and clicking it kills the app. (None, why) when none shows (the list
+    itself has no back control)."""
     for group, key in BACK_IDS:
         n, _ = node_by_id(nodes, semantics_id(group, key))
         if n is not None:
             return n, None
-    return smallest_by_name(nodes, arb_names("chatViewShortcutBackToRooms"),
-                            "back control")
+    n, why = smallest_by_name(nodes, arb_names("chatViewShortcutBackToRooms"),
+                              "back control")
+    if n is not None:
+        return n, None
+    flutter = [x for x in nodes if x.get("msaa")]
+    close = nodes_by_name(flutter, arb_names("close"))
+    if close:
+        return min(close, key=area), None
+    return None, why + "; no Flutter-tree Close either"
 
 
 def encryption_state(nodes):

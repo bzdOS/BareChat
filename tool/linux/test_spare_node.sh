@@ -245,7 +245,9 @@ printf 'echo "console=${WL_CONSOLE_BIN-unset}"\necho "SCENARIO: OK steps=1 table
 rcon() { env -u WL_CONSOLE_BIN "$@" FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$R/tool/linux/spare_node_run.sh" "$R8" 2>&1; }
 chk "run: scenario sees WL_CONSOLE_BIN at the shipped file" "$(rcon | grep -c "^console=$T/node/store/$R8/bc_console\$")" 1
 printf 'WL_CONSOLE_BIN=/node/own/console\n' > "$T/con.env"
-chk "run: WL_CONSOLE_BIN of the env file wins" "$(rcon FR_ENV_FILE="$T/con.env" | grep -c '^console=/node/own/console$')" 1
-chk "run: caller-set WL_CONSOLE_BIN stays" "$(env WL_CONSOLE_BIN=/caller/con FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$R/tool/linux/spare_node_run.sh" "$R8" 2>&1 | grep -c '^console=/caller/con$')" 1
+chk "run: shipped console wins over the env file" "$(rcon FR_ENV_FILE="$T/con.env" | grep -c "^console=$T/node/store/$R8/bc_console\$")" 1
+chk "run: shipped console wins over the caller" "$(env WL_CONSOLE_BIN=/caller/con FR_CANARY="$T/none" FR_TEMP_CMD="bash $T/cool" bash "$R/tool/linux/spare_node_run.sh" "$R8" 2>&1 | grep -c "^console=$T/node/store/$R8/bc_console\$")" 1
+chk "run: WL_CONSOLE_BIN_FORCE=1 keeps the env file console" "$(rcon FR_ENV_FILE="$T/con.env" WL_CONSOLE_BIN_FORCE=1 | grep -c '^console=/node/own/console$')" 1
+chk "run: the chosen console is logged with its sha256" "$(rcon | grep -c "^spare_node_run: console $T/node/store/$R8/bc_console sha256=[0-9a-f]\{12\}\$")" 1
 if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; exit 0; fi
 echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1

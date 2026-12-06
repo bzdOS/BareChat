@@ -30,6 +30,8 @@
 
 # shellcheck source=wl_gates_lib.sh
 . "$here/wl_gates_lib.sh"
+# shellcheck source=wl_stall.sh
+. "$here/wl_stall.sh"
 
 # ---------- driving helpers ----------
 
@@ -45,44 +47,6 @@ gate_row() {
   if [ "$v" = GREEN ]; then steps=$((steps + 1)); steps_row "$table" "$1" OK "$3" "$2"
   else steps_row "$table" "$1" FAIL "$3" "$2"; [ -n "$gate_red" ] || gate_red="$1"; fi
   say "$1 $2"; printf 'GATE %s: %s\n' "$1" "$2"
-}
-# purpose: Capture what the app's threads are doing while its accessibility tree read has just timed out (the UI isolate
-#   stalls ~25 s = the D-Bus call timeout; the native stack names the blocking call). A measuring tool only, the app is not touched.
-#   input: $1 the step name. The pid is the one tree_read passes to wl_semantics.py (STAND_WL_RUN/app.pid of the current side).
-#   output: file $out/stall-<step>-<n>.txt (n = 1, 2, ... never overwritten) with the time and pid, one line per thread
-#   (tid, comm, state, wchan, readable without ptrace) and a native stack (gdb, else eu-stack, else a "no stack tool" line;
-#   a tool that fails, e.g. ptrace refused, leaves its output in the file as it is: that is the measurement); log line
-#   "stall_dump step=<step> file=<name> stack=<gdb|eu-stack|none>". Return 0 always.
-#   sideEffects: attaches gdb to the app for up to 20 s; WL_STALL_DUMP=0 turns it off (default on); at most
-#   WL_STALL_DUMP_MAX (default 3) dumps per run (global stall_dumps).
-stall_dump() {
-  local step="${1:-step}" pid f k=1 tool=none d
-  [ "${WL_STALL_DUMP:-1}" = 0 ] && return 0
-  [ -n "${out:-}" ] || return 0
-  [ "${stall_dumps:-0}" -ge "${WL_STALL_DUMP_MAX:-3}" ] && return 0
-  stall_dumps=$(( ${stall_dumps:-0} + 1 ))
-  pid="$(cat "$STAND_WL_RUN/app.pid" 2>/dev/null)" || true
-  while [ -e "$out/stall-$step-$k.txt" ]; do k=$((k + 1)); done
-  f="$out/stall-$step-$k.txt"
-  {
-    echo "== time/pid"; date -u +%FT%T.%3NZ || true; echo "pid=$pid"
-    echo "== threads (tid comm state wchan)"
-    for d in /proc/${pid:-0}/task/*; do
-      [ -d "$d" ] || continue
-      echo "tid $(basename "$d") comm=$(cat "$d/comm" 2>/dev/null || true) state=$(cut -d' ' -f3 "$d/stat" 2>/dev/null || true) wchan=$(cat "$d/wchan" 2>/dev/null || true)"
-    done
-    echo "== native stack"
-    if command -v gdb >/dev/null 2>&1; then
-      timeout 20 gdb -p "${pid:-0}" -batch -nx -ex 'set pagination off' -ex 'thread apply all bt 40' 2>&1 || true
-    elif command -v eu-stack >/dev/null 2>&1; then
-      timeout 20 eu-stack -p "${pid:-0}" 2>&1 || true
-    else
-      echo "no stack tool (gdb, eu-stack) on this host"
-    fi
-  } >"$f" 2>&1 || true
-  if command -v gdb >/dev/null 2>&1; then tool=gdb; elif command -v eu-stack >/dev/null 2>&1; then tool=eu-stack; fi
-  say "stall_dump step=$step file=$(basename "$f") stack=$tool" || true
-  return 0
 }
 # purpose: Read the accessibility tree text of the CURRENT side (STAND_WL_RUN, with_b swaps it) into the global
 #   tree_txt: the names and descriptions of its nodes, one per line, lower case (sem_text). Run it in the MAIN shell,

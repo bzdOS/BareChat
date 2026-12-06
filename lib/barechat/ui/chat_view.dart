@@ -326,11 +326,17 @@ class BCChatView extends StatefulWidget {
   /// message regardless of which one was actually named. Null for every
   /// ordinary "open this room" navigation.
   final String? initialEventId;
+
+  /// Test seam: builds the voice use case instead of the real recorder-backed
+  /// one. Null in production.
+  @visibleForTesting
+  final VoiceUseCase Function(MatrixBackend backend)? voiceFactory;
   const BCChatView({
     super.key,
     required this.roomId,
     this.initialReplyTo,
     this.initialEventId,
+    this.voiceFactory,
   });
 
   @override
@@ -467,7 +473,9 @@ abstract class BCChatViewState extends State<BCChatView>
   VoiceUseCase? _voiceCase;
   CallUseCase? _callBackend;
 
-  VoiceUseCase get _voice => _voiceCase ??= VoiceUseCase(_liveBackend());
+  VoiceUseCase get _voice => _voiceCase ??=
+      widget.voiceFactory?.call(_liveBackend()) ??
+      VoiceUseCase(_liveBackend());
   CallUseCase get _callUseCase =>
       _callBackend ??= CallUseCase(_liveBackend());
 
@@ -4003,7 +4011,15 @@ class BCChatViewController extends BCChatViewState
         showError(L10n.of(context).chatViewVoiceNotSupported);
         return;
       }
-      await _voice.startRecording();
+      try {
+        await _voice.startRecording();
+      } catch (e) {
+        // No microphone/audio source, a recorder backend failure or a denied
+        // permission: stay out of the recording state and tell the user.
+        debugPrint('ChatView: starting voice recording failed: $e');
+        if (mounted) showError(L10n.of(context).chatViewVoiceStartFailed);
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _isRecording = true;

@@ -135,7 +135,9 @@ def test_step_finds_the_field_after_a_pane_only_first_read(monkeypatch):
     f = Fake(0, "")
     f.ps1 = guest
     assert f.fields_a()["server"] == (701, 187, 1090, 235)
-    assert guest.log[0] == "wake" and guest.reads == 2
+    # reads first (Pane only), then the wake, then the re-reads (the tree
+    # fills one read after the wake)
+    assert guest.log == ["read", "wake", "read", "read"] and guest.reads == 3
 
 
 def test_step_fails_when_the_reader_gives_up_after_the_first_read(monkeypatch):
@@ -179,7 +181,9 @@ def test_read_tree_window_without_ids_rereads_and_logs(monkeypatch):
     assert reads[0].startswith("UIA read: windows=1 nodes=0 with_id=0 ")
     assert reads[1].startswith("UIA read: windows=1 nodes=1 with_id=1 ")
     assert "x.y" not in reads[1]
-    assert logged[0] == "UIA wake: rc=0 via=msaa-wake views=1 sent=2"
+    # the wake runs after the empty first read, before the re-read
+    wake_at = logged.index("UIA wake: rc=0 via=msaa-wake views=1 sent=2")
+    assert logged.index(reads[0]) < wake_at < logged.index(reads[1])
 
 
 def test_read_tree_rereads_at_most_five_reads(monkeypatch):
@@ -257,9 +261,9 @@ def test_pane_only_first_read_then_the_tree_after_the_wake(monkeypatch):
     monkeypatch.setattr(U.time, "sleep", lambda s: None)
     guest = WakeGatedGuest()
     nodes = U.read_tree(guest)
-    assert guest.log[0] == "wake"
+    assert guest.log[0] == "read" and guest.log[1] == "wake"
     assert "login.homeserver" in [n["id"] for n in nodes]
-    assert guest.reads == 2
+    assert guest.reads == 3
 
 
 def test_without_the_wake_query_the_tree_never_comes(monkeypatch):
@@ -292,7 +296,14 @@ def test_a_failing_wake_is_logged_and_the_reads_go_on(monkeypatch):
             raise OSError("no guest")
         return 0, "UIAW\t1\n" + _node("x.y")
     assert len(U.read_tree(ps, logged.append)) == 1
-    assert logged[0] == "UIA wake failed: OSError"
+    # the first read is non-empty: no wake at all, so nothing fails
+    assert not any("wake" in l for l in logged)
+    logged.clear()
+    texts = iter(["UIAW\t1\n", "UIAW\t1\n" + _node("x.y")])
+    ps2 = lambda script: (_ for _ in ()).throw(OSError("no guest")) \
+        if "BcWake" in script else (0, next(texts))
+    assert len(U.read_tree(ps2, logged.append)) == 1
+    assert "UIA wake failed: OSError" in logged
 
 
 def test_scenario_ps1_runs_in_session_1_not_through_the_agent(monkeypatch):
@@ -399,3 +410,52 @@ def test_box_by_text_cases():
     assert U.box_by_text(nodes, "hello from B") == ((318, 415, 404, 435), None)
     box, why = U.box_by_text(nodes, "absent")
     assert box is None and "0 hits" in why
+
+
+def _order_guest(texts):
+    """ps fake recording which script ran: 'wake' or 'read'; reads are answered
+    from texts (the last one repeats)."""
+    order = []
+
+    def ps(script):
+        if script == U.wake_script():
+            order.append("wake")
+            return 0, WAKE_LINE
+        assert script == U.script()
+        order.append("read")
+        return 0, texts[min(order.count("read") - 1, len(texts) - 1)]
+    return ps, order
+
+
+def test_non_empty_first_read_is_one_ps_call_and_no_wake(monkeypatch):
+    monkeypatch.setattr(U.time, "sleep", lambda s: 1 / 0)
+    ps, order = _order_guest(["UIAW\t1\n" + _node("x.y")])
+    logged = []
+    assert len(U.read_tree(ps, logged.append)) == 1
+    assert order == ["read"]
+    assert not any(l.startswith("UIA wake") for l in logged)
+
+
+def test_empty_then_non_empty_is_read_wake_read(monkeypatch):
+    monkeypatch.setattr(U.time, "sleep", lambda s: None)
+    ps, order = _order_guest(["UIAW\t1\n", "UIAW\t1\n" + _node("x.y")])
+    assert len(U.read_tree(ps)) == 1
+    assert order == ["read", "wake", "read"]
+
+
+def test_always_empty_is_read_wake_and_four_more_reads(monkeypatch):
+    monkeypatch.setattr(U.time, "sleep", lambda s: None)
+    ps, order = _order_guest(["UIAW\t1\n"])
+    assert U.read_tree(ps) == []
+    assert order == ["read", "wake"] + ["read"] * 4
+
+
+def test_read_failure_rc_still_raises_without_a_wake():
+    order = []
+
+    def ps(script):
+        order.append("wake" if script == U.wake_script() else "read")
+        return 5, "boom"
+    with pytest.raises(RuntimeError, match="rc=5"):
+        U.read_tree(ps)
+    assert order == ["read"]

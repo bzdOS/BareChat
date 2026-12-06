@@ -292,18 +292,25 @@ def guest_read(path, retries=3):
 # END_GUEST_READ
 
 
+# sleeps between the first status checks of _exec: a short command is seen
+# within tens of ms, a long one settles at 1 s per check
+_EXEC_BACKOFF = (0.05, 0.1, 0.2, 0.4)
+
+
 # CONTRACT: agent(guest-exec) -> poll guest-exec-status -> exitcode | GuestError
 def _exec(path, args, timeout):
     """guest-exec and wait; returns the exit code (output is not captured)."""
     pid = agent({"execute": "guest-exec",
                  "arguments": {"path": path, "arg": args}})["pid"]
     deadline = time.time() + timeout
+    n = 0
     while time.time() < deadline:
         res = agent({"execute": "guest-exec-status",
                      "arguments": {"pid": pid}})
         if res.get("exited"):
             return res.get("exitcode")
-        time.sleep(1)
+        time.sleep(_EXEC_BACKOFF[n] if n < len(_EXEC_BACKOFF) else 1)
+        n += 1
     raise GuestError(f"guest process {pid} did not finish in {timeout}s")
 
 
@@ -348,9 +355,14 @@ def _guest_dir_exists(d):
     return _exec("C:\\Windows\\System32\\cmd.exe", ["/c", f"cd /d {d}"], 60) == 0
 
 
+# directories already created successfully by this process (never a failure)
+_MKDIRS_DONE = set()
+
+
 # START_GUEST_MKDIRS
 # purpose: Create guest directories; a directory that exists afterwards is
-#   success whatever mkdir said.
+#   success whatever mkdir said. A directory created once by this process is
+#   not asked for again (a failure is never remembered).
 # rationale: two guest commands at once both see the directory missing and one
 #   mkdir then fails with "already exists", although the directory is there
 #   and the action is done; a FAIL for that is false, so the outcome is
@@ -361,10 +373,13 @@ def guest_mkdirs(*dirs):
     for d in dirs:
         if any(c in d for c in " '\""):
             raise GuestError(f"guest_mkdirs: unsupported path {d!r}")
+        if d in _MKDIRS_DONE:
+            continue
         rc = _exec("C:\\Windows\\System32\\cmd.exe",
                    ["/c", f"if not exist {d}\\nul mkdir {d}"], 60)
         if rc != 0 and not _guest_dir_exists(d):
             raise GuestError(f"mkdir {d} failed with code {rc}")
+        _MKDIRS_DONE.add(d)
 # END_GUEST_MKDIRS
 
 

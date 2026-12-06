@@ -151,7 +151,7 @@ if cmd == "fetch-media":
     if mode == "strip_exif":
         i = data.find(b"Exif"); data = data[:i - 4] + data[i - 4 + 2 + int.from_bytes(data[i - 2:i], "big"):]
     out = os.path.join(sys.argv[6], name); open(out, "wb").write(data)
-    print(json.dumps({"ok": True, "name": name, "path": out, "sha256": hashlib.sha256(data).hexdigest()})); sys.exit(0)
+    print(json.dumps({"ok": True, "name": name, **({} if mode == "nopath" else {"path": out}), "sha256": hashlib.sha256(data).hexdigest()})); sys.exit(0)
 sys.exit(3)
 ''' % (mode, src, name, list(more)))
     p.chmod(0o755)
@@ -161,12 +161,12 @@ sys.exit(3)
 FILE_ORDER = ["attach", "files", "browse", "submit", "send"]
 ORDERS = {
     "images_multi": ["attach", "files", "browse", "submit-multi", "send"],
-    "sticker": ["sticker-menu", "sticker-import", "submit", "sticker-name-ok", "sticker-skip", "sticker-tile"],
+    "sticker": ["sticker-menu", "sticker-import", "submit", "sticker-name-ok", "sticker-skip", "sticker-tile", "sticker-send"],
     "voice": ["voice-source", "voice-start", "voice-stop"],
     "video_note": ["attach", "video-note-absent", "close-sheet"],
 }
 IGNORED = ("dialog", "dialog-diag", "sticker-replace")
-LAST = {"sticker": "sticker-tile", "voice": "voice-stop"}  # the verb after which the app's event exists
+LAST = {"sticker": "sticker-send", "voice": "voice-stop"}  # the verb after which the app's event exists
 
 
 def order_for(kind):
@@ -294,6 +294,33 @@ def test_app_send_fail_no_event_from_app(tmp_path, kind):
 def test_app_send_fail_sha_mismatch_names_both(tmp_path, kind):
     ok, text, _, fx = run_app(tmp_path, kind, mode="tamper")
     assert not ok and "sha256 mismatch" in text and fx["sha"] in text
+
+
+def test_app_send_exif_check_reads_the_file_when_fetch_json_has_no_path(tmp_path):
+    ok, text, _, fx = run_app(tmp_path, "image_exif", mode="nopath")
+    assert ok, text
+    assert os.path.exists(os.path.join(str(tmp_path / "o"), "fetched", fx["name"]))
+
+
+def test_app_send_exif_check_uses_the_reported_path(tmp_path):
+    ok, text, _, _ = run_app(tmp_path, "image_exif", mode="ok")
+    assert ok, text
+
+
+def test_app_send_exif_unreadable_names_the_path_tried(tmp_path):
+    d = str(tmp_path / "o")
+    fx = wl_media.app_fixture("image_exif", os.path.join(d, "app-send"), "5")
+    binp = fake_peer(tmp_path, "nopath", fx["path"], fx["name"])
+    ui = FakeUI(kind="image_exif")
+    ui.sent_marker = os.path.join(os.path.dirname(binp), "app-sent")
+    orig = wl_media._fetched_path
+    try:
+        wl_media._fetched_path = lambda js, outdir: os.path.join(outdir, "nonexistent.jpg")
+        c = Clock()
+        ok, text = wl_media.app_send_kind("image_exif", APP, "u", PW, "!r:s", d, "5", binp, ui, sleep=c.sleep, clock=c)
+    finally:
+        wl_media._fetched_path = orig
+    assert not ok and "could not be read" in text and "nonexistent.jpg" in text
 
 
 def test_app_send_fail_image_exif_lost(tmp_path):
@@ -469,6 +496,7 @@ def test_sticker_ok_submits_the_fixture_path_and_waits_for_the_named_tile(tmp_pa
     ok, text, ui = run_media(tmp_path, "sticker")
     picked = [c[1] for c in ui.calls if c[0] == "submit"][0]
     assert ok and ("sticker-tile", os.path.basename(picked)) in ui.calls
+    assert ("sticker-send", os.path.basename(picked)) in ui.calls, "the tile is tapped: importing alone sends nothing"
     assert wl_media.sha256_of(picked)[:12] in text
 
 
@@ -495,14 +523,17 @@ def test_sticker_replace_is_pressed_when_skip_is_not_there_yet(tmp_path):
     assert ("sticker-replace",) in ui.calls and ui.skips == 2
 
 
-@pytest.mark.parametrize("verb", ["sticker-menu", "sticker-import", "submit", "sticker-name-ok", "sticker-skip", "sticker-tile"])
+@pytest.mark.parametrize("verb", ["sticker-menu", "sticker-import", "submit", "sticker-name-ok", "sticker-skip", "sticker-tile",
+                                  "sticker-send"])
 def test_sticker_control_not_found_names_it(tmp_path, verb):
     ok, text, ui = run_media(tmp_path, "sticker", ui=FakeUI(kind="sticker", fail_verb=verb))
     assert not ok and text
-    assert not any(c[0] == "sticker-tile" for c in ui.calls) or verb == "sticker-tile"
+    later = ORDERS["sticker"][ORDERS["sticker"].index(verb) + 1:]
+    assert not any(c[0] in later for c in ui.calls), "nothing after the missing control is tried"
     want = {"sticker-menu": "sticker control not found", "sticker-import": "sticker sheet did not open",
             "submit": "typing the path", "sticker-name-ok": "pack name dialog has no Ok",
-            "sticker-skip": "background-removal dialog has no Skip", "sticker-tile": "imported sticker tile not found"}[verb]
+            "sticker-skip": "background-removal dialog has no Skip", "sticker-tile": "imported sticker tile not found",
+            "sticker-send": "could not be tapped to send it"}[verb]
     assert want in text
 
 
