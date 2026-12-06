@@ -179,6 +179,8 @@ mod tests_e2ee_send;
 #[cfg(test)]
 mod tests_zero_recipient;
 #[cfg(test)]
+mod tests_media_guard;
+#[cfg(test)]
 mod tests_send_repro;
 #[cfg(test)]
 mod tests_abort_send;

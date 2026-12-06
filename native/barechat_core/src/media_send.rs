@@ -333,7 +333,10 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
         // queueing" fix barechat_send_message already applies — now via the
         // local-only encryption_state() check (see ensure_recipient_devices_
         // fresh's own doc comment for the regression this fixed).
-        ensure_recipient_devices_fresh(&state, &room).await;
+        // REQ-E2EE-021/024/025: the same guards as the text send, before
+        // anything is uploaded or queued; counts inside the 20 s budget.
+        let pre_send = pre_send_guard(&state, &room).await?;
+        if inflight_cancelled(send_token.as_deref()) { return Ok(MediaSendOutcome::Cancelled); }
         let queue = room.send_queue();
         let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
         let mut note_content: Option<serde_json::Value> = None;
@@ -436,6 +439,9 @@ pub(crate) async fn run_media_send(state: Arc<AccountState>, room: Room, args: M
                 Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
                     if transaction_id == txn_id =>
                 {
+                    // REQ-E2EE-025/026: confirmed sent is not enough; the room
+                    // key must also have reached someone.
+                    post_send_check(&room, &pre_send).await?;
                     return Ok(MediaSendOutcome::Sent(event_id.to_string(), latest_content));
                 }
                 Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))

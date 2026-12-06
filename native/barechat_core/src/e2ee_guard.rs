@@ -838,3 +838,40 @@ pub(crate) fn withheld_device_without_olm_session(withheld: &[bool], has_session
             .zip(has_session.iter())
             .any(|(was_withheld, session)| *was_withheld && !*session)
 }
+
+/// Known devices and their `m.no_olm` flags, read before a send is queued, so
+/// the same read after the send can be diffed (REQ-E2EE-025/026).
+pub(crate) struct PreSendSnapshot {
+    pub(crate) known_devices: Vec<(OwnedUserId, ruma::OwnedDeviceId)>,
+    pub(crate) pre_send_withheld: Vec<bool>,
+}
+
+/// Pre-send half of the e2ee send guard, shared by every path that queues an
+/// event into a room (media send): REQ-E2EE-016/021/024 recipient-device
+/// guard (`ZeroRecipients` is an error, nothing queued), then the REQ-E2EE-025
+/// snapshot. Same error string as the text send.
+pub(crate) async fn pre_send_guard(state: &AccountState, room: &Room) -> Result<PreSendSnapshot, String> {
+    if guard_recipient_devices(state, room).await == RecipientDeviceCheck::ZeroRecipients {
+        return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
+    }
+    let known_devices = known_recipient_devices(room).await;
+    let pre_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
+    Ok(PreSendSnapshot { known_devices, pre_send_withheld })
+}
+
+/// Post-send half, run once the event is confirmed sent: REQ-E2EE-025 no_olm
+/// diff and REQ-E2EE-026 live Olm-session check. Same error string as the text send.
+pub(crate) async fn post_send_check(room: &Room, snap: &PreSendSnapshot) -> Result<(), String> {
+    let post_send_withheld = no_olm_withheld_flags(room, &snap.known_devices).await;
+    if all_known_devices_newly_went_no_olm(&snap.pre_send_withheld, &post_send_withheld) {
+        return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+    }
+    let mut post_send_sessions = Vec::with_capacity(snap.known_devices.len());
+    for (user, device_id) in snap.known_devices.iter() {
+        post_send_sessions.push(olm_session_exists(room, user, device_id).await);
+    }
+    if withheld_device_without_olm_session(&snap.pre_send_withheld, &post_send_sessions) {
+        return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+    }
+    Ok(())
+}
