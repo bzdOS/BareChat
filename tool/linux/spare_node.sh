@@ -34,7 +34,7 @@ KEEP_RUNS="${SPARE_KEEP_RUNS:-5}"
 # placing a build waits for the node run lock: replacing STORE/<sha8> under a running app breaks the run
 LOCK_WAIT="${SPARE_PUSH_LOCK_WAIT:-2400}"
 # scenario on/off switches cmd_run forwards to the node when set in the caller's environment (each must be 0 or 1)
-RUN_SWITCHES="WL_MEDIA WL_MEDIA_LARGE"
+RUN_SWITCHES="WL_MEDIA WL_MEDIA_LARGE WL_AGENT"
 die() { echo "spare_node.sh: $*" >&2; exit 1; }
 rsh() { [ -n "$SSH" ] || die "SPARE_SSH is not set (the ssh command that reaches the spare node)"; $SSH "$@"; }
 
