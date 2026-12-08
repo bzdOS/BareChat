@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The generated rpm spec and PKGBUILD agree with packages.yaml and pubspec.
+
+The committed files are parsed as data (spec tags and %global lines, the
+PKGBUILD by sourcing it in bash and declaring its variables); the expected
+values are computed here straight from packages.yaml and pubspec.yaml. The
+--check cases run on temp copies, never on the real generated files.
+
+Run: python3 -m pytest scripts/test_gen_linux_packaging.py
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GEN = os.path.join(ROOT, 'scripts/gen_linux_packaging.py')
+SCHEMA = os.path.join(ROOT, 'linux/packaging/packages.yaml')
+GENERATED = os.path.join(ROOT, 'linux/packaging/generated')
+
+
+def pubspec_version():
+    for line in open(os.path.join(ROOT, 'pubspec.yaml'), encoding='utf-8'):
+        m = re.match(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$', line)
+        if m:
+            return m.group(1), m.group(2)
+    raise AssertionError('no version in pubspec.yaml')
+
+
+def schema():
+    return yaml.safe_load(open(SCHEMA, encoding='utf-8'))
+
+
+def schema_deps(family):
+    names = []
+    for row in schema()['requires']:
+        n = row.get(family, row['rpm'] if family == 'el' else None)
+        if n and n not in names:
+            names.append(n)
+    return names
+
+
+def parse_spec(path):
+    """{'tags': {Name: value}, 'globals': {name: value}, 'requires':
+    {'suse'|'el'|'default': [..]}} from the spec text."""
+    tags, globs = {}, {}
+    requires = {'suse': [], 'el': [], 'default': []}
+    branch = None
+    for line in open(path, encoding='utf-8').read().splitlines():
+        if line.startswith('%if 0%{?suse_version}'):
+            branch = 'suse'
+        elif line.startswith('%elif 0%{?rhel}'):
+            branch = 'el'
+        elif line.startswith('%else'):
+            branch = 'default'
+        elif line.startswith('%endif'):
+            branch = None
+        m = re.match(r'^%global\s+(\S+)\s+(.*)$', line)
+        if m:
+            globs[m.group(1)] = m.group(2)
+            continue
+        m = re.match(r'^([A-Za-z0-9]+):\s+(.*)$', line)
+        if m:
+            if m.group(1) == 'Requires' and branch:
+                requires[branch].append(m.group(2).strip())
+            else:
+                tags[m.group(1)] = m.group(2).strip()
+    return {'tags': tags, 'globals': globs, 'requires': requires}
+
+
+def pkgbuild_vars(path):
+    out = subprocess.run(
+        ['bash', '-c', 'source "$1"; declare -p pkgname pkgver pkgrel depends arch options', '_', path],
+        capture_output=True, text=True, check=True).stdout
+    vals = {}
+    for line in out.splitlines():
+        m = re.match(r'^declare -[-a]+ (\w+)=(.*)$', line)
+        assert m, line
+        raw = m.group(2)
+        if raw.startswith('('):
+            vals[m.group(1)] = re.findall(r'\[\d+\]="([^"]*)"', raw)
+        else:
+            vals[m.group(1)] = raw.strip('"')
+    return vals
+
+
+@pytest.fixture(scope='module')
+def spec():
+    return parse_spec(os.path.join(GENERATED, 'barechat.spec'))
+
+
+@pytest.fixture(scope='module')
+def pkgbuild():
+    return pkgbuild_vars(os.path.join(GENERATED, 'PKGBUILD'))
+
+
+def test_spec_version_release_from_pubspec(spec):
+    version, release = pubspec_version()
+    assert spec['tags']['Version'] == version
+    assert spec['tags']['Release'] == release
+    assert spec['tags']['Name'] == schema()['package']['name']
+    assert spec['tags']['License'] == schema()['package']['license']
+
+
+def test_pkgbuild_version_release_from_pubspec(pkgbuild):
+    version, release = pubspec_version()
+    assert pkgbuild['pkgver'] == version
+    assert pkgbuild['pkgrel'] == release
+    assert pkgbuild['pkgname'] == schema()['package']['name']
+    assert pkgbuild['arch'] == ['x86_64', 'aarch64']
+    assert pkgbuild['options'] == ['!strip', '!debug']
+
+
+def test_spec_requires_equal_schema(spec):
+    assert spec['requires']['suse'] == schema_deps('suse')
+    assert spec['requires']['el'] == schema_deps('el')
+    assert spec['requires']['default'] == schema_deps('rpm')
+    # the families really differ where the schema says so
+    assert 'libgtk-3-0' in spec['requires']['suse'] and 'gtk3' in spec['requires']['default']
+
+
+def test_pkgbuild_depends_equal_schema(pkgbuild):
+    assert pkgbuild['depends'] == schema_deps('arch')
+
+
+def test_spec_filters_bundled_and_jvm(spec):
+    g = spec['globals']
+    assert g['debug_package'] == '%{nil}'
+    assert g['_build_id_links'] == 'none'
+    inst = schema()['layout']['install_dir']
+    ex_from = re.compile(g['__requires_exclude_from'])
+    assert ex_from.match(inst + '/lib/libfake.so')
+    assert ex_from.match(inst + '/barechat')
+    assert not ex_from.match('/usr/bin/other')
+    assert re.compile(g['__provides_exclude_from']).match(inst + '/lib/libfake.so')
+    ex = re.compile(g['__requires_exclude'])
+    for so in schema()['filter']['sonames']:
+        assert ex.match(so + '()(64bit)')
+    assert not ex.match('libgtk-3.so.0()(64bit)')
+
+
+def test_icon_dir_matches_real_png_size(spec):
+    with open(os.path.join(ROOT, schema()['layout']['icon']['src']), 'rb') as f:
+        head = f.read(24)
+    w = int.from_bytes(head[16:20], 'big')
+    assert w == 1024  # hicolor has no 1024x1024 directory: 512x512@2
+    with open(os.path.join(GENERATED, 'barechat.spec'), encoding='utf-8') as f:
+        files = f.read().split('%files', 1)[1].split()
+    assert '/usr/share/icons/hicolor/512x512@2/apps/barechat.png' in files
+
+
+def run_check(out_dir, *extra):
+    return subprocess.run([sys.executable, GEN, '--check', '--out-dir', out_dir, *extra],
+                          capture_output=True, text=True)
+
+
+def test_check_passes_on_committed_files():
+    r = run_check(GENERATED)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize('name,old,new', [
+    ('barechat.spec', 'Requires:       gtk3', 'Requires:       gtk4'),
+    ('PKGBUILD', "'gtk3'", "'gtk4'"),
+])
+def test_check_fails_after_hand_edit(tmp_path, name, old, new):
+    d = tmp_path / 'generated'
+    shutil.copytree(GENERATED, d)
+    p = d / name
+    text = p.read_text()
+    assert old in text
+    p.write_text(text.replace(old, new, 1))
+    r = run_check(str(d))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert 'DRIFT' in r.stdout and name in r.stdout
+
+
+def test_check_fails_after_schema_change_without_regeneration(tmp_path):
+    s = schema()
+    s['requires'][0]['rpm'] = 'gtk4'
+    p = tmp_path / 'packages.yaml'
+    p.write_text(yaml.safe_dump(s))
+    r = run_check(GENERATED, '--schema', str(p))
+    assert r.returncode == 1, r.stdout + r.stderr
+
+
+def test_check_fails_after_version_bump_without_regeneration(tmp_path):
+    p = tmp_path / 'pubspec.yaml'
+    p.write_text('name: x\nversion: 9.9.9+7\n')
+    r = run_check(GENERATED, '--pubspec', str(p))
+    assert r.returncode == 1, r.stdout + r.stderr
+
+
+def test_check_fails_when_generated_file_missing(tmp_path):
+    r = run_check(str(tmp_path))
+    assert r.returncode == 1

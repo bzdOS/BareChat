@@ -36,6 +36,11 @@ VERSION="$3"
 OUT_DEB="$4"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Package name, metadata and install layout come from the one schema
+# (linux/packaging/packages.yaml) through the generated deb.env.
+# shellcheck source=/dev/null
+. "$REPO_ROOT/linux/packaging/generated/deb.env"
+
 # START_DEB_PKG_PRUNE
 # purpose: When the .deb is written into a per-build package directory
 #   <store>/<sha>-pkg, keep only that directory and the candidate revisions,
@@ -107,19 +112,15 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 PKGROOT="$WORK/pkgroot"
-INSTALL_DIR="$PKGROOT/usr/lib/barechat"
-install -d "$INSTALL_DIR" "$PKGROOT/usr/bin" "$PKGROOT/usr/share/applications" "$PKGROOT/DEBIAN"
+INSTALL_DIR="$PKGROOT$DEB_INSTALL_DIR"
+INSTALL_REL="${DEB_INSTALL_DIR#/}"
+install -d "$INSTALL_DIR" "$PKGROOT$(dirname "$DEB_BIN_SYMLINK")" "$PKGROOT/DEBIAN"
 
 cp -r "$BUNDLE_DIR"/. "$INSTALL_DIR/"
-ln -s ../lib/barechat/barechat "$PKGROOT/usr/bin/barechat"
+ln -s "$DEB_BIN_TARGET" "$PKGROOT$DEB_BIN_SYMLINK"
 
-install -Dm644 "$REPO_ROOT/linux/packaging/barechat.desktop" \
-  "$PKGROOT/usr/share/applications/barechat.desktop"
-
-for size in 16 32 64 128 256 512; do
-  install -Dm644 "$REPO_ROOT/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_${size}.png" \
-    "$PKGROOT/usr/share/icons/hicolor/${size}x${size}/apps/barechat.png"
-done
+install -Dm644 "$REPO_ROOT/$DEB_DESKTOP_SRC" "$PKGROOT$DEB_DESKTOP_DEST"
+install -Dm644 "$REPO_ROOT/$DEB_ICON_SRC" "$PKGROOT$DEB_ICON_DEST"
 
 # `dpkg-shlibdeps` refuses to run at all without a debian/control it can
 # read a package name from (verified: `dpkg-shlibdeps: error: cannot read
@@ -130,13 +131,13 @@ DEPENDS=""
 if command -v dpkg-shlibdeps >/dev/null 2>&1; then
   install -d "$PKGROOT/debian"
   {
-    echo "Source: barechat"
+    echo "Source: ${DEB_NAME}"
     echo "Priority: optional"
-    echo "Maintainer: BareChat <noreply@barechat.im>"
+    echo "Maintainer: ${DEB_MAINTAINER}"
     echo
-    echo "Package: barechat"
+    echo "Package: ${DEB_NAME}"
     echo "Architecture: ${DEB_ARCH}"
-    echo "Description: Secure, decentralized Matrix chat client"
+    echo "Description: ${DEB_SUMMARY}"
   } > "$PKGROOT/debian/control"
   # The many "$ORIGIN ... could not be identified"/"cannot find library
   # lib*_plugin.so" warnings below are expected and harmless: those are
@@ -157,7 +158,7 @@ if command -v dpkg-shlibdeps >/dev/null 2>&1; then
   # no BareChat Dart code imports package:jni, so nothing dlopens it at run
   # time. It stays in the package (removing it needs proof nothing loads it);
   # it is only left out of the dependency scan.
-  SHLIBS_ARGS=(-e "usr/lib/barechat/barechat")
+  SHLIBS_ARGS=(-e "$INSTALL_REL/barechat")
   while IFS= read -r so; do
     case "$so" in
       */libdartjni.so) continue ;;
@@ -167,13 +168,13 @@ if command -v dpkg-shlibdeps >/dev/null 2>&1; then
     fi
   done < <(find "$INSTALL_DIR/lib" -type f -name '*.so*' 2>/dev/null | sort)
   SHLIBS_OUT="$(cd "$PKGROOT" && dpkg-shlibdeps -O --ignore-missing-info \
-    -l"usr/lib/barechat/lib" "${SHLIBS_ARGS[@]}" 2>/dev/null || true)"
+    -l"$INSTALL_REL/lib" "${SHLIBS_ARGS[@]}" 2>/dev/null || true)"
   DEPENDS="$(printf '%s\n' "$SHLIBS_OUT" | sed -n 's/^shlibs:Depends=//p')"
   rm -rf "$PKGROOT/debian"
 fi
 
 {
-  echo "Package: barechat"
+  echo "Package: ${DEB_NAME}"
   echo "Version: ${VERSION}"
   echo "Section: net"
   echo "Priority: optional"
@@ -181,11 +182,11 @@ fi
   if [ -n "$DEPENDS" ]; then
     echo "Depends: ${DEPENDS}"
   fi
-  echo "Maintainer: BareChat <noreply@barechat.im>"
-  echo "Homepage: https://github.com/barechat/barechat"
-  echo "Description: Secure, decentralized Matrix chat client"
-  echo " BareChat is a Matrix chat client built on matrix-rust-sdk, communicating"
-  echo " with the Matrix protocol directly over dart:ffi with no web/Electron layer."
+  echo "Maintainer: ${DEB_MAINTAINER}"
+  echo "Homepage: ${DEB_HOMEPAGE}"
+  echo "Description: ${DEB_SUMMARY}"
+  # Long description: each line indented by one space, empty line as " .".
+  printf '%s\n' "$DEB_DESCRIPTION" | sed -e 's/^$/./' -e 's/^/ /'
 } > "$PKGROOT/DEBIAN/control"
 
 mkdir -p "$(dirname "$OUT_DEB")"
