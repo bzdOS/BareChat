@@ -94,10 +94,11 @@ def linux_steps(env=None):
 
 def windows_steps(env):
     """Scenario.steps names after the base steps, under the given environment."""
-    old = {k: os.environ.get(k) for k in ("STAND_MEDIA", "SCENARIO_MEDIA_LARGE")}
+    old = {k: os.environ.get(k) for k in ("STAND_MEDIA", "SCENARIO_MEDIA_LARGE", "STAND_AGENT")}
     try:
         for k in old:
             os.environ.pop(k, None)
+        os.environ["STAND_AGENT"] = "0"   # the agent steps sit inside the base block
         os.environ.update(env)
         sc = stand_scenario.Scenario.__new__(stand_scenario.Scenario)
         sc.rows = []

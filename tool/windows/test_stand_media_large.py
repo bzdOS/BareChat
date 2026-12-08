@@ -27,6 +27,7 @@ SMALL = 3 * M.LARGE_CHUNK + 5
 def _plan(monkeypatch, large):
     sc = S.Scenario.__new__(S.Scenario)
     sc.rows = []
+    monkeypatch.setenv("STAND_AGENT", "0")  # agent steps are covered by test_stand_agent.py
     monkeypatch.delenv("STAND_MEDIA", raising=False)
     if large is None:
         monkeypatch.delenv(M.LARGE_ENV, raising=False)

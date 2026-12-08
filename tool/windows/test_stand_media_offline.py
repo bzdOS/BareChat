@@ -122,12 +122,18 @@ class FakeSc:
             out.append(node("chat.chat-send-button", (340, 350, 360, 370), "Send"))
         if self.screen in ("chat", "staged"):
             for i, (kind, label) in enumerate(self.bubbles):
-                y = 1000 + 100 * i
+                y = self.kw.get("y0", 200) + 100 * i
                 out.append(node("chat.message-bubble", (0, y, 50, y + 50), label))
                 if not self.kw.get("no_pending") and self.cut:
                     out.append(node("", (60, y, 90, y + 20), "Waiting to send…"))
                     if kind == "file" and not self.kw.get("no_cancel"):
                         out.append(node("chat.cancel-upload", (100, y, 120, y + 20), "Cancel upload"))
+        # window and chat list last, so click() still hits the control first
+        out.append({"id": "", "type": "ControlType.Pane", "name": "BareChat",
+                    "box": (0, 0, 1280, 900), "offscreen": False})
+        if self.kw.get("list") is not False:
+            out.append({"id": "chat.message-list", "type": "ControlType.Group",
+                        "name": "", "box": (0, 100, 1280, 800), "offscreen": False})
         return out
 
     def click(self, pt):
@@ -278,3 +284,28 @@ def test_cancel_control_not_found(env):
 def test_cancel_file_still_arrives_fails(env):
     with pytest.raises(S.StepFail, match="cancelled upload reached the room"):
         drive(env, M.cancel_step, ignore_cancel=True)
+
+
+def test_cancel_control_below_list_fails_without_click(env):
+    """The tree lists the control (not flagged offscreen) but below the chat
+    list and window: a named failure, and no click, scroll or retry."""
+    clicks = []
+    orig = FakeSc.click
+    FakeSc.click = lambda self, pt: (clicks.append(pt), orig(self, pt))[1]
+    try:
+        with pytest.raises(S.StepFail,
+                           match=r"cancel control of cancel123456.bin is outside the "
+                                 r"visible (chat list|window) .*did not scroll to the "
+                                 r"new pending bubble") as e:
+            drive(env, M.cancel_step, y0=1000)
+        assert "chat list" in str(e.value) or "window" in str(e.value)
+        cancel_clicks = [c for c in clicks if c[1] >= 800]
+        assert cancel_clicks == []
+    finally:
+        FakeSc.click = orig
+
+
+def test_cancel_control_below_list_inside_window_names_list(env):
+    """Inside the window (y 850) but below the list box: the list is named."""
+    with pytest.raises(S.StepFail, match=r"outside the visible chat list"):
+        drive(env, M.cancel_step, y0=820)

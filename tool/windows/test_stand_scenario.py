@@ -4173,7 +4173,9 @@ def test_room_step_resets_first_when_a_skip_left_the_screen_unknown():
 
 
 def test_plan_covers_every_step_and_media_name_and_needs_are_earlier():
-    order = S.STEPS + S.MEDIA_STEPS
+    cut = S.STEPS.index("restart_history") + 1   # the agent steps sit after the restart block
+    order = (S.STEPS[:cut] + S.stand_agent.STEP_NAMES + S.STEPS[cut:]
+             + S.MEDIA_STEPS)
     assert len(set(order)) == len(order)
     assert set(S.PLAN) == set(order)
     assert set(S.MEDIA_STEPS) == (
