@@ -13,11 +13,11 @@
 
 package_name: barechat
 
-# NEEDED sonames that may be "not found" by ldd without failing the matrix:
-# libdartjni.so NEEDs libjvm.so, no desktop code loads it, and the packages
-# deliberately do not require it (packages.yaml `filter.sonames`).
-ldd_ignore:
-  - libjvm.so
+# `package_flavor` (rpm targets): which rpm to install, el or suse; the files
+# are told apart by the flavor's dist suffix (packages.yaml `rpm_flavors`,
+# build with scripts/build-rpm.sh ... <flavor>). The NEEDED sonames that may
+# be "not found" by ldd (libjvm.so) are packages.yaml `filter.sonames`, not
+# repeated here.
 
 targets:
   - id: debian-12
@@ -51,6 +51,7 @@ targets:
   - id: fedora41
     image: fedora:41
     format: rpm
+    package_flavor: el
     prepare: "true"
     install: dnf install -y {pkg}
     remove: dnf remove -y {name}
@@ -58,6 +59,7 @@ targets:
   - id: fedora42
     image: fedora:42
     format: rpm
+    package_flavor: el
     prepare: "true"
     install: dnf install -y {pkg}
     remove: dnf remove -y {name}
@@ -67,6 +69,7 @@ targets:
   - id: almalinux-9
     image: almalinux:9
     format: rpm
+    package_flavor: el
     prepare: dnf install -y epel-release && (crb enable || true)
     install: dnf install -y {pkg}
     remove: dnf remove -y {name}
@@ -74,6 +77,7 @@ targets:
   - id: rockylinux-9
     image: rockylinux:9
     format: rpm
+    package_flavor: el
     prepare: dnf install -y epel-release && (crb enable || true)
     install: dnf install -y {pkg}
     remove: dnf remove -y {name}
@@ -81,13 +85,16 @@ targets:
   - id: opensuse-tumbleweed
     image: opensuse/tumbleweed
     format: rpm
-    prepare: zypper --non-interactive refresh
+    package_flavor: suse
+    # the minimal tumbleweed image has no find, which the ldd check runs
+    prepare: zypper --non-interactive refresh && zypper --non-interactive install --no-confirm findutils
     install: zypper --non-interactive --no-gpg-checks install --no-confirm {pkg}
     remove: zypper --non-interactive remove {name}
     xvfb_pkg: xvfb-run xauth
   - id: opensuse-leap-15.6
     image: opensuse/leap:15.6
     format: rpm
+    package_flavor: suse
     prepare: zypper --non-interactive refresh
     install: zypper --non-interactive --no-gpg-checks install --no-confirm {pkg}
     remove: zypper --non-interactive remove {name}

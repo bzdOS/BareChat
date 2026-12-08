@@ -67,8 +67,8 @@ class FakeContainer:
 def _pkgs(tmp_path):
     d = tmp_path / "pkgs"
     d.mkdir()
-    for n in ("barechat_1_amd64.deb", "barechat_1_arm64.deb", "barechat-1-1.x86_64.rpm",
-              "barechat-1-1.aarch64.rpm", "barechat-1-1-x86_64.pkg.tar.zst"):
+    for n in ("barechat_1_amd64.deb", "barechat_1_arm64.deb", "barechat-1-1.el9.x86_64.rpm",
+              "barechat-1-1.suse.x86_64.rpm", "barechat-1-1.el9.aarch64.rpm", "barechat-1-1-x86_64.pkg.tar.zst"):
         (d / n).write_text("x")
     return str(d)
 
@@ -123,9 +123,73 @@ def test_package_picked_by_format_and_arch(tmp_path):
     FakeContainer.log, FakeContainer.plan = [], {}
     m.main([_pkgs(tmp_path), str(tmp_path / "w"), "--only", "debian-12,almalinux-9,archlinux"], make_container=C)
     assert "/pkg/barechat_1_amd64.deb" in seen["debian:12"]
-    assert "/pkg/barechat-1-1.x86_64.rpm" in seen["almalinux:9"]
+    assert "/pkg/barechat-1-1.el9.x86_64.rpm" in seen["almalinux:9"]
     assert "epel-release" in seen["almalinux:9"]
     assert "/pkg/barechat-1-1-x86_64.pkg.tar.zst" in seen["archlinux:latest"]
+
+
+def test_rpm_flavor_chooses_the_package(tmp_path):
+    data = m.load_matrix(m.DEFAULT_MATRIX)
+    flavors = {t["id"]: t["package_flavor"] for t in data["targets"] if t["format"] == "rpm"}
+    assert flavors["opensuse-tumbleweed"] == flavors["opensuse-leap-15.6"] == "suse"
+    assert {flavors[i] for i in ("fedora41", "fedora42", "almalinux-9", "rockylinux-9")} == {"el"}
+    seen = {}
+    class C(FakeContainer):
+        def run(self, script, timeout):
+            seen.setdefault(self.image, script)
+            return super().run(script, timeout)
+    FakeContainer.log, FakeContainer.plan = [], {}
+    m.main([_pkgs(tmp_path), str(tmp_path / "w"), "--only",
+            "opensuse-tumbleweed,opensuse-leap-15.6,fedora41,rockylinux-9"], make_container=C)
+    for img in ("opensuse/tumbleweed", "opensuse/leap:15.6"):
+        assert "/pkg/barechat-1-1.suse.x86_64.rpm" in seen[img], seen[img]
+    for img in ("fedora:41", "rockylinux:9"):
+        assert "/pkg/barechat-1-1.el9.x86_64.rpm" in seen[img], seen[img]
+
+
+def test_flavor_without_its_package_fails_even_if_other_flavor_exists(tmp_path):
+    d = tmp_path / "only_el"
+    d.mkdir()
+    (d / "barechat-1-1.el9.x86_64.rpm").write_text("x")
+    FakeContainer.log, FakeContainer.plan = [], {}
+    rc = m.main([str(d), str(tmp_path / "w"), "--only", "opensuse-leap-15.6"], make_container=FakeContainer)
+    assert rc == 1 and FakeContainer.log == []
+    assert ".suse.x86_64.rpm" in (tmp_path / "w" / "matrix.tsv").read_text()
+
+
+def test_rpm_target_needs_a_flavor(tmp_path):
+    f = tmp_path / "bad.yaml"
+    f.write_text("targets:\n  - {id: x, image: i, format: rpm, install: a, remove: b, prepare: c, xvfb_pkg: p}\n")
+    with pytest.raises(ValueError) as e:
+        m.load_matrix(str(f))
+    assert "package_flavor" in str(e.value)
+
+
+def test_matrix_yaml_has_no_ldd_ignore_of_its_own():
+    assert "ldd_ignore" not in m.load_matrix(m.DEFAULT_MATRIX)
+
+
+def test_ldd_ignore_comes_from_packages_yaml(tmp_path):
+    pk = tmp_path / "packages.yaml"
+    import yaml
+    s = yaml.safe_load(open(m.DEFAULT_PACKAGES))
+    s["filter"]["sonames"] = ["libsentinel.so", "libother.so"]
+    pk.write_text(yaml.safe_dump(s))
+    assert m.packaging(str(pk))[1] == ["libsentinel.so", "libother.so"]
+    scripts = []
+    class C(FakeContainer):
+        def run(self, script, timeout):
+            scripts.append(script)
+            return 0, ""
+    m.main([_pkgs(tmp_path), str(tmp_path / "w"), "--only", "debian-12", "--packages", str(pk)], make_container=C)
+    assert "libsentinel\\.so|libother\\.so" in scripts[1]
+    assert "libjvm" not in scripts[1]
+    # and with the real schema the allow-list is its filter.sonames
+    (tmp_path / "second").mkdir()
+    scripts.clear()
+    real = yaml.safe_load(open(m.DEFAULT_PACKAGES))["filter"]["sonames"]
+    m.main([_pkgs(tmp_path / "second"), str(tmp_path / "w2"), "--only", "debian-12"], make_container=C)
+    assert "|".join(x.replace(".", "\\.") for x in real) in scripts[1]
 
 
 def test_missing_package_fails_install(tmp_path):

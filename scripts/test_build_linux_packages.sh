@@ -10,8 +10,14 @@
 # so rpm's automatic dependency generation, left unfiltered, would require
 # libfake.so and libjvm.so.
 #
+# The rpm is built in both flavors (el, suse; build-rpm.sh): each must require
+# exactly its own family's names from packages.yaml and none of the other
+# family's names that its own table lacks (the spec's %if branch only works in
+# the matching distro's container).
+#
 # Falsification built in: an rpm is also built from a spec with the requires
-# filter lines removed; the rpm assertions must FAIL on it.
+# filter lines removed, and the el-flavor rpm is checked against the SUSE
+# names; the rpm assertions must FAIL on both.
 #
 # Needs docker (almalinux:9, archlinux:latest are pulled by build-rpm.sh /
 # build-arch.sh), dpkg-deb, cc, python3 with yaml. Usage:
@@ -23,7 +29,9 @@ export NO_PROXY='*' PYTHONDONTWRITEBYTECODE=1
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-eval "$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --env)"
+eval "$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --env --flavor el)"
+DIST_EL="$PKG_RPM_DIST"
+DIST_SUSE="$(python3 "$REPO_ROOT/scripts/gen_linux_packaging.py" --env --flavor suse | sed -n 's/^PKG_RPM_DIST=//p')"
 FULLVER="${PKG_VERSION}-${PKG_RELEASE}"
 FAILS=0
 fail() { echo "FAIL: $*" >&2; FAILS=$((FAILS + 1)); }
@@ -47,6 +55,15 @@ import sys, yaml
 for row in yaml.safe_load(open(sys.argv[1]))['requires']:
     print(row.get('el', row['rpm']))
 PY
+python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_suse.txt" <<'PY'
+import sys, yaml
+for row in yaml.safe_load(open(sys.argv[1]))['requires']:
+    print(row['suse'])
+PY
+# names only the other family requires (a flavor's rpm must not carry them)
+grep -vxFf "$WORK/expected_suse.txt" "$WORK/expected_el.txt" > "$WORK/only_el.txt" || true
+grep -vxFf "$WORK/expected_el.txt" "$WORK/expected_suse.txt" > "$WORK/only_suse.txt" || true
+[ -s "$WORK/only_el.txt" ] && [ -s "$WORK/only_suse.txt" ] || fail "schema: el and suse name sets do not differ"
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_arch.txt" <<'PY'
 import sys, yaml
 for row in yaml.safe_load(open(sys.argv[1]))['requires']:
@@ -87,7 +104,7 @@ has_line "$SCHEMA_DESKTOP" "$WORK/deb_files.txt" || fail "deb: file list lacks t
 
 # --- rpm ---------------------------------------------------------------------
 RPM_OUT="$WORK/rpm"
-RPM="$RPM_OUT/${PKG_NAME}-${FULLVER}.x86_64.rpm"
+RPM="$RPM_OUT/${PKG_NAME}-${FULLVER}${DIST_EL}.x86_64.rpm"
 bash "$REPO_ROOT/scripts/build-rpm.sh" "$B" x86_64 "$RPM_OUT" > "$WORK/rpm.log" 2>&1 ||
   { tail -30 "$WORK/rpm.log" >&2; fail "build-rpm.sh failed"; }
 rpm_q() { # <rpm-dir> <rpm-args...>
@@ -95,17 +112,23 @@ rpm_q() { # <rpm-dir> <rpm-args...>
   nice -n19 ionice -c3 docker run --rm --memory 6g --network none -v "$dir:/pkg:ro" barechat-linux-pkg-rpm:1 \
     rpm "$@"
 }
-check_rpm() { # <rpm file> ; returns 1 on any failed assertion (prints each)
-  local f="$1" dir name ok=0 req="$WORK/rpm_req.txt"
+check_rpm() { # <rpm file> <flavor> [<expected-flavor>] ; returns 1 on any failed assertion (prints each)
+  # The rpm built for <flavor> is checked against <expected-flavor>'s names
+  # (default: the same; a different one is the falsification).
+  local f="$1" flavor="$2" want="${3:-$2}" dir name ok=0 dist req="$WORK/rpm_req.txt"
   dir="$(dirname "$f")"; name="$(basename "$f")"
+  case "$flavor" in el) dist="$DIST_EL" ;; suse) dist="$DIST_SUSE" ;; esac
   rpm_q "$dir" -qpR "/pkg/$name" | sed 's/ .*//' > "$req"
   echo "== rpm -qpR ($name)"; cat "$req"
   grep -q 'libfake\.so' "$req" && { echo "  rpm: requires libfake.so (bundled soname)" >&2; ok=1; }
   grep -q 'libjvm\.so' "$req" && { echo "  rpm: requires libjvm.so" >&2; ok=1; }
   while read -r n; do
     has_line "$n" "$req" || { echo "  rpm: schema requirement $n missing" >&2; ok=1; }
-  done < "$WORK/expected_el.txt"
-  [ "$(rpm_q "$dir" -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "/pkg/$name")" = "${PKG_NAME} ${FULLVER} x86_64" ] ||
+  done < "$WORK/expected_$want.txt"
+  while read -r n; do
+    has_line "$n" "$req" && { echo "  rpm: requires $n, a name of the other rpm family only" >&2; ok=1; }
+  done < "$WORK/only_$([ "$want" = el ] && echo suse || echo el).txt"
+  [ "$(rpm_q "$dir" -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "/pkg/$name")" = "${PKG_NAME} ${FULLVER}${dist} x86_64" ] ||
     { echo "  rpm: name/version/arch wrong" >&2; ok=1; }
   rpm_q "$dir" -qpl "/pkg/$name" > "$WORK/rpm_files.txt"
   for p in /usr/lib/barechat/barechat /usr/bin/barechat /usr/lib/barechat/lib/libfake.so /usr/lib/barechat/data/asset.txt; do
@@ -115,7 +138,20 @@ check_rpm() { # <rpm file> ; returns 1 on any failed assertion (prints each)
   grep -q '^/usr/share/icons/hicolor/.*/apps/barechat\.png$' "$WORK/rpm_files.txt" || { echo "  rpm: no icon" >&2; ok=1; }
   return $ok
 }
-if check_rpm "$RPM"; then echo "rpm: OK"; else fail "rpm assertions on the generated spec"; fi
+if check_rpm "$RPM" el; then echo "rpm el: OK"; else fail "rpm assertions on the el rpm"; fi
+
+# --- rpm suse flavor: built in an openSUSE container, SUSE Requires ----------
+bash "$REPO_ROOT/scripts/build-rpm.sh" "$B" x86_64 "$RPM_OUT" suse > "$WORK/rpm_suse.log" 2>&1 ||
+  { tail -30 "$WORK/rpm_suse.log" >&2; fail "build-rpm.sh suse failed"; }
+RPM_SUSE="$RPM_OUT/${PKG_NAME}-${FULLVER}${DIST_SUSE}.x86_64.rpm"
+[ -f "$RPM_SUSE" ] && [ -f "$RPM" ] && [ "$RPM" != "$RPM_SUSE" ] || fail "rpm: the two flavors do not give two distinct files"
+if check_rpm "$RPM_SUSE" suse; then echo "rpm suse: OK"; else fail "rpm assertions on the suse rpm"; fi
+echo "== falsification: the el-flavor rpm checked against the SUSE names (assertions must fail)"
+if check_rpm "$RPM" el suse 2> "$WORK/falsify_suse.err"; then
+  fail "FALSIFICATION: the el rpm passed the SUSE-requires assertions"
+else
+  echo "falsified OK, assertions failed as they must:"; head -5 "$WORK/falsify_suse.err" | sed 's/^/  /'
+fi
 
 # --- rpm falsification: spec without the requires filter must fail -----------
 grep -v -e '^%global __requires_exclude' -e '^%global __provides_exclude' \
@@ -123,7 +159,7 @@ grep -v -e '^%global __requires_exclude' -e '^%global __provides_exclude' \
 BARECHAT_PKG_SPEC="$WORK/nofilter.spec" bash "$REPO_ROOT/scripts/build-rpm.sh" "$B" x86_64 "$WORK/rpm_nofilter" > "$WORK/rpm_nofilter.log" 2>&1 ||
   { tail -30 "$WORK/rpm_nofilter.log" >&2; fail "build-rpm.sh (no-filter spec) failed"; }
 echo "== falsification: rpm built from a spec WITHOUT the requires filter (assertions must fail)"
-if check_rpm "$WORK/rpm_nofilter/${PKG_NAME}-${FULLVER}.x86_64.rpm" 2> "$WORK/falsify.err"; then
+if check_rpm "$WORK/rpm_nofilter/${PKG_NAME}-${FULLVER}${DIST_EL}.x86_64.rpm" el 2> "$WORK/falsify.err"; then
   fail "FALSIFICATION: the rpm assertions passed on a spec without the filter"
 else
   echo "falsified OK, assertions failed as they must:"; sed 's/^/  /' "$WORK/falsify.err"
@@ -153,4 +189,4 @@ pac -Qlp "$PKGFILE" | sed 's/^barechat //' | sed 's|/$||' > "$WORK/arch_files.tx
 check_files arch "$WORK/arch_files.txt"
 
 if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS assertion(s)" >&2; exit 1; fi
-echo "ALL PACKAGE TESTS PASSED (deb, rpm, arch, rpm falsification)"
+echo "ALL PACKAGE TESTS PASSED (deb, rpm el + suse, arch, rpm falsification)"

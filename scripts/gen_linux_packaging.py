@@ -10,8 +10,10 @@ Usage:
   python3 scripts/gen_linux_packaging.py --check    exit 1 when the committed
                                                     files differ from a fresh
                                                     generation
-  python3 scripts/gen_linux_packaging.py --env      print shell assignments
-                                                    (version, names, paths)
+  python3 scripts/gen_linux_packaging.py --env [--flavor el|suse]
+                                                    print shell assignments
+                                                    (version, names, paths,
+                                                    rpm flavor image/dist)
                                                     for the build scripts
 
 Inputs: linux/packaging/packages.yaml (everything but the version) and
@@ -101,6 +103,7 @@ def model(schema_path, pubspec):
         'bundled_dir': schema['filter']['bundled_dir'],
         'filter_sonames': schema['filter']['sonames'],
         'deps': families(schema),
+        'rpm_flavors': schema['rpm_flavors'],
     }
 
 
@@ -128,7 +131,7 @@ def gen_spec(m):
     a('')
     a('Name:           %s' % m['name'])
     a('Version:        %s' % m['version'])
-    a('Release:        %s' % m['release'])
+    a('Release:        %s%%{?pkg_dist}' % m['release'])
     a('Summary:        %s' % m['summary'])
     a('License:        %s' % m['license'])
     a('URL:            %s' % m['homepage'])
@@ -140,12 +143,15 @@ def gen_spec(m):
     a('%if 0%{?suse_version}')
     for n in m['deps']['suse']:
         a('Requires:       %s' % n)
-    a('%elif 0%{?rhel}')
+    # Nested %if, not %elif: rpm 4.14 (openSUSE Leap) has no %elif.
+    a('%else')
+    a('%if 0%{?rhel}')
     for n in m['deps']['el']:
         a('Requires:       %s' % n)
     a('%else')
     for n in m['deps']['rpm']:
         a('Requires:       %s' % n)
+    a('%endif')
     a('%endif')
     a('')
     a('%description')
@@ -235,6 +241,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--env', action='store_true')
+    ap.add_argument('--flavor', default='el',
+                    help='rpm flavor for --env (a key of packages.yaml rpm_flavors)')
     ap.add_argument('--schema', default=os.path.join(ROOT, 'linux/packaging/packages.yaml'))
     ap.add_argument('--pubspec', default=os.path.join(ROOT, 'pubspec.yaml'))
     ap.add_argument('--out-dir', default=os.path.join(ROOT, 'linux/packaging/generated'))
@@ -246,6 +254,12 @@ def main():
         print('PKG_DESKTOP_NAME=%s' % shlex.quote(os.path.basename(m['desktop_dest'])))
         print('PKG_ICON_NAME=%s' % shlex.quote(m['icon_name']))
         print('PKG_BUNDLE_TAR=%s' % shlex.quote(BUNDLE_TAR))
+        fl = m['rpm_flavors'].get(args.flavor)
+        if fl is None:
+            sys.exit('unknown rpm flavor %r (known: %s)' % (args.flavor, ', '.join(m['rpm_flavors'])))
+        print('PKG_RPM_IMAGE=%s' % shlex.quote(fl['image']))
+        print('PKG_RPM_DIST=%s' % shlex.quote(fl['dist']))
+        print('PKG_RPM_BUILDDEPS=%s' % shlex.quote(fl['builddeps']))
         return 0
     files = render(m)
     if args.check:

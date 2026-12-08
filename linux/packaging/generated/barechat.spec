@@ -16,7 +16,7 @@
 
 Name:           barechat
 Version:        0.6.0
-Release:        2
+Release:        2%{?pkg_dist}
 Summary:        A secure, decentralized Matrix chat client
 License:        AGPL-3.0-or-later
 URL:            https://github.com/bzdOS/BareChat
@@ -54,7 +54,8 @@ Requires:       libayatana-appindicator3-1
 Requires:       glibc
 Requires:       libstdc++6
 Requires:       libgcc_s1
-%elif 0%{?rhel}
+%else
+%if 0%{?rhel}
 Requires:       gtk3
 Requires:       atk
 Requires:       cairo-gobject
@@ -112,6 +113,7 @@ Requires:       libayatana-appindicator-gtk3
 Requires:       glibc
 Requires:       libstdc++
 Requires:       libgcc
+%endif
 %endif
 
 %description
