@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
+import 'package:barechat/barechat/agent/hub/hub_feature.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_page.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
@@ -38,6 +39,10 @@ class AgentChatView extends StatefulWidget {
   /// Loaded once, when the chat opens, bounded by [extraToolsTimeout]; a
   /// failure or timeout means no extra tools. Ignored when [tools] is given.
   final Future<List<AgentTool>> Function()? extraTools;
+
+  /// Whether the hub overview button is built. Off in 0.6 release builds,
+  /// see [kHubViewEnabled]; a parameter so tests can exercise both values.
+  final bool hubViewEnabled;
   static const extraToolsTimeout = Duration(seconds: 5);
   const AgentChatView({
     super.key,
@@ -45,6 +50,7 @@ class AgentChatView extends StatefulWidget {
     this.store,
     this.tools,
     this.extraTools,
+    this.hubViewEnabled = kHubViewEnabled,
   });
 
   @override
@@ -387,7 +393,7 @@ class _AgentChatViewState extends State<AgentChatView> {
           ],
         ),
         actions: [
-          if (_hubTool != null)
+          if (widget.hubViewEnabled && _hubTool != null)
             withSemanticsIdAndTooltip(AgentChatIds.agentHubOverview, l10n.agentHubOverviewTitle, IconButton(
               key: AgentChatKeys.agentHubOverview,
               tooltip: l10n.agentHubOverviewTitle,
