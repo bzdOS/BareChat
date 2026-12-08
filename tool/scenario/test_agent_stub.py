@@ -159,3 +159,29 @@ def test_stopped_stub_refuses_and_restarts_on_the_same_port(tmp_path):
         assert log.read_text().count("status=200") == 2  # the log is appended to, not truncated
     finally:
         p2.terminate(); p2.wait(5)
+
+
+def test_hang_accepts_chat_but_never_answers_and_leaves_the_rest_alone(tmp_path):
+    p, port, log = start(tmp_path, "--hang")
+    base = "http://127.0.0.1:%s" % port
+    try:
+        # models list and the bad key are unchanged
+        assert call(base + "/v1/models", KEY)[0] == 200
+        assert call(base + "/v1/chat/completions", "wrong", {"model": "stub-free-a", "messages": []})[0] == 401
+        # the right key: the request arrives (logged) and no answer comes within the deadline
+        r = urllib.request.Request(base + "/v1/chat/completions", headers={
+            "Content-Type": "application/json", "Authorization": "Bearer " + KEY},
+            data=json.dumps({"model": "stub-free-a", "messages": [{"role": "user", "content": "x"}]}).encode())
+        with pytest.raises(Exception) as ei:
+            urllib.request.urlopen(r, timeout=1.5)
+        assert "timed out" in str(ei.value)
+        assert "POST /v1/chat/completions model=stub-free-a status=0" in log.read_text()
+    finally:
+        p.terminate()
+        p.wait(5)
+    assert p.returncode is not None  # a hanging handler does not keep the stub alive after it is stopped
+
+
+def test_default_stub_still_answers_chat_without_hang(stub):
+    base, _ = stub
+    assert call(base + "/v1/chat/completions", KEY, {"model": "stub-free-a", "messages": []})[0] == 200
