@@ -1958,8 +1958,21 @@ class BCChatViewController extends BCChatViewState
     final newestId = _ctrl.events.isNotEmpty ? _ctrl.events.first.id : null;
     final newMessageArrived = newestId != null && newestId != _lastNewestId;
     if (newMessageArrived) _lastNewestId = newestId;
+    // An own send that has just appeared as a pending bubble (text, file,
+    // media, voice; sending or queued): the user wants to see it, so it
+    // pulls the list to the bottom wherever the user had scrolled to, as the
+    // text send already did on its own. Without it a file sent from a list
+    // scrolled a little up stayed below the viewport.
+    final newest = _ctrl.events.isNotEmpty ? _ctrl.events.first : null;
+    final ownPendingArrived =
+        newMessageArrived &&
+        newest != null &&
+        newest.senderId == _backend.userId &&
+        (newest.status == BCEventStatus.sending ||
+            newest.status == BCEventStatus.queued);
     setState(() {
       if (newMessageArrived &&
+          !ownPendingArrived &&
           _scrollController.hasClients &&
           _scrollController.position.pixels >= 100) {
         _newBelow = true;
@@ -1967,7 +1980,7 @@ class BCChatViewController extends BCChatViewState
     });
     // FC #2113: keep pinned to the newest message when already at the bottom.
     if (_scrollController.hasClients &&
-        _scrollController.position.pixels < 60) {
+        (ownPendingArrived || _scrollController.position.pixels < 60)) {
       _scrollController.animateTo(
         0,
         duration: const Duration(milliseconds: 200),

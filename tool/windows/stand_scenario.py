@@ -78,6 +78,7 @@ from urllib.parse import quote, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import stand_agent  # noqa: E402
 import stand_media  # noqa: E402
 
 REQUIRED_ENV = ("STAND_HOMESERVER", "STAND_ACCOUNTS_FILE", "STAND_WIN_EXE_DIR",
@@ -178,6 +179,15 @@ MEDIA_STEPS = (stand_media.STEP_NAMES + stand_media.SEND_STEP_NAMES
                + stand_media.OFFLINE_STEP_NAMES + stand_media.LARGE_STEP_NAMES)
 for _n in MEDIA_STEPS:
     PLAN[_n] = _e(("chat_open", "b_join", "net_restore"), room=True)
+# The agent-chat steps (stand_agent, STAND_AGENT=0 turns them off) sit after the restart block and
+# before the network cut, like the Linux steps; each needs the one before it (the stub dies with
+# the first failure); agent_return runs after any attempt and brings the app back to the room chat.
+_prev = "chat_list"
+for _n in stand_agent.STEP_NAMES:
+    PLAN[_n] = _e((_prev,) if _n != "agent_return" else ("chat_open",))
+    if _n != "agent_return":
+        _prev = _n
+PLAN["agent_return"]["after_attempt"] = ("agent_setup",)
 ROOM_CLEANUP_STEP = "room_cleanup"   # extra row, never part of the verdict
 # The guest must reach the stand before the app is launched; a slower first
 # connect than this is an environment fault, not a sign-in defect.
@@ -3138,6 +3148,7 @@ class Scenario:
             except Exception as exc:
                 self.say(f"firewall cleanup: {exc}")
                 self.cleanup_left = "firewall"
+        stand_agent.stop(self)   # the stub of the agent steps, whatever happened
         # only what this run started, by recorded pid and start time
         left = stop_recorded(self.owned)
         if left:
@@ -3262,7 +3273,13 @@ class Scenario:
         return path
 
     def steps(self):
-        out = [(n, self.wrapped(i + 1, n)) for i, n in enumerate(STEPS)]
+        out = []
+        for i, n in enumerate(STEPS):
+            out.append((n, self.wrapped(i + 1, n)))
+            if n == "restart_history":   # the agent steps: after the restart block
+                for a in stand_agent.agent_step_names(os.environ):
+                    out.append((a, self.wrapped(
+                        i + 1, a, lambda fn=stand_agent.step_runner(a): fn(self))))
         for n in stand_media.media_step_names(os.environ):
             out.append((n, self.wrapped(
                 len(out) + 1, n,

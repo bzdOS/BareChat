@@ -1206,13 +1206,27 @@ def cancel_step(sc, nodes=None, poll=None, put=None, sleep=None,
         hit = {}
 
         def ctl():
-            hit["pt"] = node_centre(nodes(), cid)
+            hit["ns"] = nodes()
+            hit["pt"] = node_centre(hit["ns"], cid)
             return hit["pt"] is not None
         if not poll(ctl, CANCEL_BUBBLE_WAIT):
             raise S.StepFail(f"cancel control ({cid}) not found on the "
                              f"pending bubble of {fx['name']} [{LAST_MISS}] "
                              f"(screen had: "
                              f"{_screen_summary(nodes())})")
+        # The tree lists cache-extent items the MSAA bridge does not flag
+        # offscreen: a control below the chat list is "found" but a click
+        # there does nothing. That is the app not showing its newest own
+        # message, so fail with that reason (no scrolling, no retry).
+        import uia_reader
+        bounds = uia_reader.viewport_bounds(
+            hit["ns"], _ids_chat("message-list", "chat.message-list"))
+        out = uia_reader.outside_bounds(hit["pt"], bounds)
+        if out is not None:
+            raise S.StepFail(
+                f"cancel control of {fx['name']} is outside the visible "
+                f"{out[0]} (centre {hit['pt']}, {out[0]} box {tuple(out[1])}): "
+                f"the chat did not scroll to the new pending bubble")
         sc.click(hit["pt"])
         if not poll(lambda: not name_shown(nodes(), fx["name"]),
                     CANCEL_GONE_WAIT):

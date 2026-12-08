@@ -211,6 +211,7 @@ def test_exif_survives_parser(env):
 def test_steps_appended_only_when_switch_on(monkeypatch):
     sc = S.Scenario.__new__(S.Scenario)
     sc.rows = []
+    monkeypatch.setenv("STAND_AGENT", "0")  # agent steps are covered by test_stand_agent.py
     monkeypatch.setenv("STAND_MEDIA", "0")
     off = [n for n, _ in sc.steps()]
     monkeypatch.delenv("STAND_MEDIA", raising=False)

@@ -460,6 +460,30 @@ def visible(n):
             and n["box"][3] > n["box"][1])
 
 
+def viewport_bounds(nodes, list_id=None):
+    """[(label, box)] of the areas a clicked node must lie in: the app window
+    (the largest visible node of the read: the top Pane) and, when the tree
+    exposes exactly one visible node with `list_id`, the chat list. Flutter
+    keeps cache-extent items in the tree and MSAA does not flag them
+    offscreen, so `visible` alone cannot tell a node below the list."""
+    vis = [n for n in nodes if visible(n)]
+    out = []
+    if vis:
+        out.append(("window", max(vis, key=area)["box"]))
+    lst = [n for n in vis if list_id and n["id"] == list_id]
+    if len(lst) == 1:
+        out.append(("chat list", lst[0]["box"]))
+    return out
+
+
+def outside_bounds(pt, bounds):
+    """(label, box) of the first area `pt` (x, y) is NOT inside, else None."""
+    for label, b in bounds:
+        if not (b[0] <= pt[0] < b[2] and b[1] <= pt[1] < b[3]):
+            return label, b
+    return None
+
+
 def area(n):
     return (n["box"][2] - n["box"][0]) * (n["box"][3] - n["box"][1])
 
