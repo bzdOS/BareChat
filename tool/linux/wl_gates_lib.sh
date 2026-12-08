@@ -38,10 +38,18 @@ g_count_verdict() {
 }
 
 # purpose: Judge the chat-list row of the encrypted room after a restart.
-# input: $1 tree text of the list (lower case), $2 last message token. output: verdict line.
+# input: $1 tree text of the list (lower case, one node per line), $2 last message token, $3 optional run room name.
+#   With $3 only the lines of that room's row are judged: a room an older run failed to leave stays in the list
+#   (a fresh device cannot read its history, so its row reads "no messages yet") and must not judge this run's row.
+# output: verdict line.
 g_preview_verdict() {
-  case "$1" in *"пока нет сообщений"*|*"no messages yet"*) echo "RED: row shows the no-messages placeholder instead of the last message"; return ;; esac
-  case "$1" in *"$2"*) echo "GREEN: row shows the last message $2" ;; *) echo "BLOCKED: neither the last message nor the placeholder found in the list text" ;; esac
+  local t="$1"
+  if [ -n "${3:-}" ]; then
+    t="$(printf '%s\n' "$1" | grep -E -- "$(g_room_re "$3")")"
+    [ -n "$t" ] || { echo "BLOCKED: no row of room $3 in the list text"; return; }
+  fi
+  case "$t" in *"пока нет сообщений"*|*"no messages yet"*) echo "RED: row shows the no-messages placeholder instead of the last message"; return ;; esac
+  case "$t" in *"$2"*) echo "GREEN: row shows the last message $2" ;; *) echo "BLOCKED: neither the last message nor the placeholder found in the row text" ;; esac
 }
 
 # purpose: Classify the line typed into a composer. input: $1 the composer's text field value read from the app's

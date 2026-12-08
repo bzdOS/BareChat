@@ -19,7 +19,9 @@
 #   every file of images_multi; sticker: m.sticker, decodes, sha256 of the picked file; voice: m.audio with the
 #   voice flag, non-empty, audio mime). video_note has no send step: the tile does not exist on Linux (proven).
 #   wl_media.py large-send <app-user-part> <peer-user> <room-id> <out-dir> <run-id>   (peer password on stdin; env
-#   WL_UPLOAD_LIMIT = server m.upload.size in bytes or empty, WL_LARGE_WAIT_S optional): step media_send_large.
+#   WL_UPLOAD_LIMIT = server m.upload.size in bytes or empty, WL_LARGE_WAIT_S optional): step media_send_file_large.
+#   wl_media.py kinds recv|send   prints the kinds of the media_recv_<kind> / media_send_<kind> steps, in step order (the
+#   scenario's loops run exactly these); the lists, names and parameters all come from tool/scenario/media_steps.json.
 # END_WL_MEDIA
 import base64
 import hashlib
@@ -32,11 +34,49 @@ import sys
 import time
 import zipfile
 
-KINDS = ("file", "archive", "nonlatin", "image", "image_exif", "images_multi",
-         "video", "voice", "video_note", "sticker")
+PLATFORM = "linux"
+# One source for the media steps of all three stand harnesses: tool/scenario/media_steps.json (names, order, fixture
+# names / mimes / sizes, large-file rule, per-platform exceptions with their reasons).
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scenario", "media_steps.json"),
+          encoding="utf-8") as _f:
+    SHARED = json.load(_f)
+_STEPS = {s["name"]: s for s in SHARED["steps"]}
+STEP_ORDER = tuple(SHARED["platform_order"][PLATFORM])
+
+
+def step_names(large_on=True):
+    """The media steps this harness runs, in order; large_on=False leaves out the large-file steps (WL_MEDIA_LARGE=0)."""
+    return [n for n in STEP_ORDER if large_on or _STEPS[n].get("optional") != "large"]
+
+
+def step_kinds(direction):
+    """Fixture kinds of the recv / send steps (the large file has its own verb), in the order of the steps."""
+    return tuple(_STEPS[n]["kind"] for n in STEP_ORDER
+                 if _STEPS[n]["direction"] == direction and _STEPS[n].get("optional") != "large")
+
+
+def _kind(kind):
+    return SHARED["kinds"][kind]
+
+
+def _name(kind, run, i=1):
+    return _kind(kind)["names"][PLATFORM].format(run=run, i=i)
+
+
+def _args(kind):
+    k = _kind(kind)
+    out = ["--mime", k["mime"]]
+    if "dims" in k:
+        out += ["--dims", k["dims"]]
+    if "duration_ms" in k:
+        out += ["--duration-ms", str(k["duration_ms"])]
+    return out
+
+
+KINDS = step_kinds("recv")
 OLD_BINARY = "peer console has no send-file (old binary)"
 NO_BIN = "WL_CONSOLE_BIN is not set (media steps need the peer console binary)"
-MAKE = "BareChatCam"
+MAKE = SHARED["exif_make"]
 
 
 def minimal_pdf(path):
@@ -117,47 +157,45 @@ def fixtures(kind, d, run):
     """List of items {path, name, kind, extra args} for one step kind; files are made under d."""
     os.makedirs(d, exist_ok=True)
     p = lambda n: os.path.join(d, n)
-    if kind == "file":
-        n = "wl-doc-%s.pdf" % run
+    if kind not in SHARED["kinds"] or kind == "file_large":
+        raise ValueError("unknown media kind: " + kind)
+    ck = _kind(kind)["console_kind"]
+    if kind in ("file", "nonlatin"):
+        n = _name(kind, run)
         minimal_pdf(p(n))
-        return [dict(path=p(n), name=n, kind="file", args=["--mime", "application/pdf"], caption=False)]
+        return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=False)]
     if kind == "archive":
-        n = "wl-arch-%s.zip" % run
+        n = _name(kind, run)
         with zipfile.ZipFile(p(n), "w") as z:
             z.writestr("a.txt", "barechat media step " + run)
-        return [dict(path=p(n), name=n, kind="file", args=["--mime", "application/zip"], caption=False)]
-    if kind == "nonlatin":
-        n = "отчёт-тест.pdf"
-        minimal_pdf(p(n))
-        return [dict(path=p(n), name=n, kind="file", args=["--mime", "application/pdf"], caption=False)]
+        return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=False)]
     if kind in ("image", "image_exif"):
-        n = "wl-img-%s%s.jpg" % (run, "x" if kind == "image_exif" else "")
+        n = _name(kind, run)
         _jpeg(p(n), "navy")
         if kind == "image_exif":
             add_exif(p(n))
-        return [dict(path=p(n), name=n, kind="image", args=["--mime", "image/jpeg", "--dims", "640x480"], caption=True)]
+        return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     if kind == "images_multi":
         out = []
-        for i, c in enumerate(("red", "green", "blue"), 1):
-            n = "wl-multi%d-%s.jpg" % (i, run)
+        for i, c in enumerate(("red", "green", "blue")[:_kind(kind)["count"][PLATFORM]], 1):
+            n = _name(kind, run, i)
             _jpeg(p(n), c)
-            out.append(dict(path=p(n), name=n, kind="image", args=["--mime", "image/jpeg", "--dims", "640x480"], caption=True))
+            out.append(dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True))
         return out
     if kind in ("video", "video_note"):
-        n = "wl-%s-%s.mp4" % ("vid" if kind == "video" else "note", run)
+        n = _name(kind, run)
         _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x320:rate=10",
               "-t", "2", "-pix_fmt", "yuv420p", p(n)])
-        return [dict(path=p(n), name=n, kind="video" if kind == "video" else "video-note",
-                     args=["--mime", "video/mp4", "--dims", "320x320", "--duration-ms", "2000"], caption=True)]
+        return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     if kind == "voice":
-        n = "wl-voice-%s.ogg" % run
+        n = _name(kind, run)
         _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
               "-c:a", "libopus", p(n)])
-        return [dict(path=p(n), name=n, kind="voice", args=["--mime", "audio/ogg", "--duration-ms", "2000"], caption=True)]
+        return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     if kind == "sticker":
-        n = "wl-sticker-%s.png" % run
+        n = _name(kind, run)
         _run(["convert", "-size", "512x512", "xc:orange", p(n)])
-        return [dict(path=p(n), name=n, kind="sticker", args=["--mime", "image/png", "--dims", "512x512"], caption=True)]
+        return [dict(path=p(n), name=n, kind=ck, args=_args(kind), caption=True)]
     raise ValueError("unknown media kind: " + kind)
 
 
@@ -226,16 +264,16 @@ def send_kind(kind, user, pw, room, d, run, binpath=None):
     return True, " && ".join(needles)
 
 
-FILE_KINDS = ("file", "archive", "nonlatin", "image", "image_exif", "images_multi", "video")
-APP_KINDS = FILE_KINDS + ("sticker", "voice", "video_note")
+APP_KINDS = step_kinds("send")
+FILE_KINDS = tuple(k for k in APP_KINDS if k not in SHARED["app_flow_kinds"])
 NO_UI = "WL_MEDIA_UI_CMD is not set (app-send steps need the UI driver of the scenario)"
 OLD_FETCH = "peer console has no fetch-media (old binary)"
 RECORD_S = 2.5
 STICKER_TILE_WAIT_S = 60  # the import uploads the picture before its tile shows
 UI_WAIT_S = 20
 FETCH_WAIT_S = 60
-APP_MSGTYPE = {"voice": "m.audio", "sticker": "m.sticker"}
-APP_MIME_OK = {"voice": ("audio/", "application/ogg", "video/mp4", "video/3gpp"), "sticker": ("image/",)}
+APP_MSGTYPE = {k: v["msgtype"] for k, v in SHARED["app_expect"].items() if PLATFORM in v["platforms"]}
+APP_MIME_OK = {k: tuple(v["mime_ok"]) for k, v in SHARED["app_expect"].items() if PLATFORM in v["platforms"]}
 # Why there is no send step for a video note on Linux: the tile is built only where the image picker has a
 # camera delegate (video_note.dart videoNoteSupported -> supportsImageSource(camera), video_note_recorder.dart:21)
 # and no lib/ code sets one, image_picker_linux has none: the attach sheet has no "Video message" tile.
@@ -251,8 +289,9 @@ def app_fixture(kind, d, run):
 def app_fixtures(kind, d, run):
     """Every fixture the app sends for a file-route kind. images_multi lives in a directory of its own
     (d/multi) holding exactly those files: the chooser selects every row of it."""
-    src = {"file": "file", "archive": "archive", "nonlatin": "nonlatin", "image": "image",
-           "image_exif": "image_exif", "images_multi": "images_multi", "video": "video"}[kind]
+    if kind not in FILE_KINDS:
+        raise KeyError(kind)
+    src = kind
     if kind == "images_multi":
         d = os.path.join(d, "multi")
     return [dict(path=it["path"], name=it["name"], sha=sha256_of(it["path"]),
@@ -639,17 +678,17 @@ def app_send_kind(kind, app_part, user, pw, room, d, run, binpath=None, ui=None,
 # ---- offline send and cancelled upload (steps media_offline_send, media_cancel_upload) ----
 # The scenario cuts the server (stop.sh) around these; this side drives the app's file send and reads what the peer sees.
 CANCEL_WAIT_S = 30  # how long the peer is watched for a cancelled file (it must never show up)
-CANCEL_BYTES = 3 * 1024 * 1024
+CANCEL_BYTES = SHARED["cancel_bytes"][PLATFORM]
 
 
 def offline_text(run):
-    return "wl-offline-text-%s" % run
+    return SHARED["offline_names"][PLATFORM]["text"].format(run=run)
 
 
 def offline_fixture(d, run):
     """The small file A sends while the server is away: {path, name, sha}."""
     os.makedirs(d, exist_ok=True)
-    n = "wl-off-%s.pdf" % run
+    n = SHARED["offline_names"][PLATFORM]["offline"].format(run=run)
     path = os.path.join(d, n)
     minimal_pdf(path)
     return dict(path=path, name=n, sha=sha256_of(path))
@@ -658,7 +697,7 @@ def offline_fixture(d, run):
 def cancel_fixture(d, run):
     """A file big enough to be a real upload (3 MiB of random bytes): {path, name, sha}."""
     os.makedirs(d, exist_ok=True)
-    n = "wl-cancel-%s.bin" % run
+    n = SHARED["offline_names"][PLATFORM]["cancel"].format(run=run)
     path = os.path.join(d, n)
     with open(path, "wb") as f:
         f.write(os.urandom(CANCEL_BYTES))
@@ -691,7 +730,19 @@ def offline_stage(d, run, ui=None, sleep=time.sleep, clock=time.monotonic, dialo
         return False, "bubble of %s not shown while offline%s" % (fx["name"], _why(ui))
     if not _wait_ui(ui, "has-cancel-control", [], ui_wait, sleep, clock):
         return False, "bubble of %s shows no cancel-upload control, so it is not pending%s" % (fx["name"], _why(ui))
-    if not ui("not-failed"):
+    # the not-failed check reads the tree too; one slow or stalled read (scn-053855: a single 6 s
+    # timeout killed the whole step while the sibling checks answered) is retried until the same
+    # ui_wait budget; a read tree answers at once, a read tree with the not-sent node fails at once
+    not_failed = False
+    t0 = clock()
+    while True:
+        not_failed = ui("not-failed")
+        if not_failed or not _tree_unread(ui):
+            break
+        if clock() - t0 >= ui_wait:
+            break
+        sleep(2)
+    if not not_failed:
         if _tree_unread(ui):
             return False, "the accessibility tree could not be read for the not-sent check while offline%s" % _why(ui)
         return False, "bubble shows the permanent not-sent state while offline%s" % _why(ui)
@@ -763,18 +814,18 @@ def cancel_verify(app_part, user, pw, room, d, run, binpath=None, sleep=time.sle
         sleep(3)
 
 
-# ---- one large file from the app (step media_send_large) ----
+# ---- one large file from the app (step media_send_file_large) ----
 # Same size as the Android scenario's file_large (tool/android_scenario/media_fixtures.py LARGE_SIZE: 100 MiB + 1 byte,
 # one byte over the round 100 MiB so no chunk boundary hides an off-by-one), but never above the server's own
 # m.upload.size (env WL_UPLOAD_LIMIT, bytes; empty = the server states none).
-LARGE_SIZE = 100 * 1024 * 1024 + 1
-LARGE_CHUNK = 1024 * 1024
+LARGE_SIZE = SHARED["large"]["size_bytes"]
+LARGE_CHUNK = SHARED["large"]["chunk_bytes"]
 # Seconds the peer waits for the app's event, and then again for the fetch. Sized from the file: the bytes cross the
 # stand twice (the app uploads them, the peer downloads them), and the slowest link we accept is 1/3 MiB/s, i.e. 3 s per
 # MiB of the biggest file this step makes: 100 MiB -> 300 s, the same figure as the Android LARGE_WAIT_S. A clamped,
 # smaller file only finishes sooner. The scenario's own bubble wait uses the same number (LARGE_WAIT_S in wl_scenario.sh;
 # env WL_LARGE_WAIT_S overrides both sides). No other timeout is raised for it.
-LARGE_WAIT_S = 300
+LARGE_WAIT_S = SHARED["large"]["wait_s"]
 
 
 def large_wait_s():
@@ -797,12 +848,12 @@ def large_fixture(d, run, size):
     """wl-large-<run>.bin of exactly `size` deterministic pseudo-random bytes (chunk i = SHAKE-256 of a counter),
     written chunk by chunk, sha256 computed while writing. {path, name, sha, size}."""
     os.makedirs(d, exist_ok=True)
-    n = "wl-large-%s.bin" % run
+    n = _name("file_large", run)
     path = os.path.join(d, n)
     h, left, i = hashlib.sha256(), size, 0
     with open(path, "wb") as f:
         while left > 0:
-            b = hashlib.shake_256(b"barechat-wl-large-%d" % i).digest(min(LARGE_CHUNK, left))
+            b = hashlib.shake_256((SHARED["large"]["seed_prefix"][PLATFORM] + "%d" % i).encode()).digest(min(LARGE_CHUNK, left))
             f.write(b)
             h.update(b)
             left -= len(b)
@@ -868,6 +919,9 @@ def large_send(app_part, user, pw, room, d, run, binpath=None, ui=None, limit=No
 
 
 def main(argv):
+    if len(argv) == 3 and argv[1] == "kinds" and argv[2] in ("recv", "send"):
+        print(" ".join(step_kinds(argv[2])))
+        return 0
     if len(argv) == 8 and argv[1] == "app-send" and argv[2] in APP_KINDS:
         pw = sys.stdin.read().strip()
         ok, text = app_send_kind(argv[2], argv[3], argv[4], pw, argv[5], argv[6], argv[7])

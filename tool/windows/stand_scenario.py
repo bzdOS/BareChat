@@ -3263,28 +3263,10 @@ class Scenario:
 
     def steps(self):
         out = [(n, self.wrapped(i + 1, n)) for i, n in enumerate(STEPS)]
-        if stand_media.enabled(os.environ):
-            for n in stand_media.STEP_NAMES:
-                kind = n[len("media_recv_"):]
-                out.append((n, self.wrapped(
-                    len(out) + 1, n,
-                    lambda kind=kind: stand_media.recv_step(self, kind))))
-            for n in stand_media.SEND_STEP_NAMES:
-                kind = n[len("media_send_"):]
-                out.append((n, self.wrapped(
-                    len(out) + 1, n,
-                    lambda kind=kind: stand_media.send_step(self, kind))))
-            out.append(("media_offline_send", self.wrapped(
-                len(out) + 1, "media_offline_send",
-                lambda: stand_media.offline_step(self))))
-            out.append(("media_cancel_upload", self.wrapped(
-                len(out) + 1, "media_cancel_upload",
-                lambda: stand_media.cancel_step(self))))
-            for n, fn in zip(stand_media.large_step_names(os.environ),
-                             (stand_media.large_recv_step,
-                              stand_media.large_send_step)):
-                out.append((n, self.wrapped(
-                    len(out) + 1, n, lambda fn=fn: fn(self))))
+        for n in stand_media.media_step_names(os.environ):
+            out.append((n, self.wrapped(
+                len(out) + 1, n,
+                lambda fn=stand_media.step_runner(n): fn(self))))
         return out
 
     def check_password_absent(self):

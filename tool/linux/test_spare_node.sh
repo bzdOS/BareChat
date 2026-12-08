@@ -27,6 +27,7 @@ cp "$here"/build.sh "$here"/spare_node.sh "$here"/spare_node_run.sh "$R/tool/lin
 mkdir -p "$R/scripts"; cp "$here/../../scripts/build_guard.sh" "$R/scripts/"
 printf 'scenario\n' > "$R/tool/linux/wl_scenario.sh"
 mkdir -p "$R/tool/showcase"; printf 'seed\n' > "$R/tool/showcase/seed.py"
+mkdir -p "$R/tool/scenario"; printf 'steps\n' > "$R/tool/scenario/media_steps.json"; printf 'stub\n' > "$R/tool/scenario/agent_stub.py"
 mkdir -p "$R/schema"; printf 'tokens\n' > "$R/schema/design_tokens.xml"
 printf 'accounts\n' > "$R/scripts/stand_accounts.sh"; printf 'leftover\n' > "$R/scripts/leftover_check.py"
 case "${FED_MUTATE:-}" in
@@ -73,6 +74,7 @@ SPARE_PUSH_LOCK_WAIT=1 push "$A" >/dev/null 2>&1; chk "push under a held run loc
 chk "the running build stays in place" "$([ -f "$T/node/store/$A8/in-use" ] && echo y)" y
 wait $holder; push "$A" >/dev/null 2>&1; chk "push after the run rc" "$?" 0
 chk "push after the run replaces the build" "$([ -f "$T/node/store/$A8/in-use" ] && echo y || echo n)" n
+chk "shared scenario tables and stubs on node (wl_media.py and the agent steps read ../scenario)" "$(cat "$T/node/src/wl-scn-src-$A8/tool/scenario/media_steps.json" "$T/node/src/wl-scn-src-$A8/tool/scenario/agent_stub.py" 2>/dev/null | tr '\n' ' ')" "steps stub "
 chk "showcase sources on node (the lite run seeds from them)" "$(cat "$T/node/src/wl-scn-src-$A8/tool/showcase/seed.py" 2>/dev/null)" seed
 chk "launcher installed" "$(cmp -s "$here/spare_node_run.sh" "$T/node/store/spare_node_run.sh" && echo y)" y
 printf '%s\n' "$A8" > "$T/node/store/GREEN"

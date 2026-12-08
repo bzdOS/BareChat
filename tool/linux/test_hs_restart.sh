@@ -93,4 +93,28 @@ printf '{"name": "Не удалось отправить файл"}' >"$T/tree"
 chk "restore with a no-network node names it" "$(SEM_TREE="$T/tree" restore)" 'FAIL media_x: app still shows the no-network state after the server returned (matched: {"name": "Не удалось отправить файл"};)'
 chk "restore without a no-network node passes" "$(SEM_TREE="$T/none" restore)" ok
 
+# 6: the scenario's own queued text, delivered after the reconnect, is not a no-network state (seen 08.12 run 065102:
+#    the text was named wl-offline-text-*, the real offline_re searches "offline" in every node, and the delivered
+#    bubble kept media_net_restore failing). The real regex and the real shared text, a tree with only that bubble.
+eval "$(grep -m1 '^offline_re=' "$here/wl_scenario.sh")"
+ot6="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["offline_names"]["linux"]["text"].format(run="065102"))' "$here/../scenario/media_steps.json")"
+# a tree read that applies the needles with wl_semantics.py's own matcher (match_all) to the nodes in $SEM_TREE
+cat >"$T/sem6" <<S
+#!/usr/bin/env python3
+import json, os, sys
+sys.path.insert(0, "$here")
+import wl_semantics
+nodes = [json.load(open(os.environ["SEM_TREE"], encoding="utf-8"))]
+ok, hits = wl_semantics.match_all(nodes, [a for a in sys.argv[2:] if a != "--regex"], regex=True)
+for n in hits: print(json.dumps(n, ensure_ascii=False))
+sys.exit(0 if ok else 1)
+S
+chmod +x "$T/sem6"
+restore_real() { ( hs_start_wait() { :; }; sleep() { :; }; fail() { echo "FAIL $1: $2"; exit 1; }
+  SECONDS=0; net_wait=0; STAND_WL_RUN="$T"; WL_SEMANTICS_CMD="$T/sem6"; media_net_restore media_x; echo "ok" ); }
+printf '{"name": "%s\\nОтправлено 8 дек., 07:22\\nЗашифровано", "role": "button"}' "$ot6" >"$T/tree6"
+chk "delivered queued-text bubble is not a no-network state" "$(SEM_TREE="$T/tree6" restore_real)" ok
+printf '{"name": "Нет соединения с сервером"}' >"$T/tree7"
+chk "real offline_re still catches a no-network banner" "$(SEM_TREE="$T/tree7" restore_real | grep -c '^FAIL media_x: app still shows the no-network state')" 1
+
 if [ -z "$fails" ]; then echo "TEST: OK $total/$total"; else echo "TEST: FAIL $(echo $fails | wc -w) of $total:$fails"; exit 1; fi

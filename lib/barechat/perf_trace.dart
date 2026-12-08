@@ -23,6 +23,17 @@
 ///    heartbeat stops for 3 s outside any FFI call.
 ///  * frame timings from the engine (`addTimingsCallback`): a frame over
 ///    100 ms is logged, and every 10 s a summary when any frame was over 16 ms.
+///  * `route_push`: a NavigatorObserver (`PerfTrace.navigatorObserver`, attached
+///    to the app's GoRouter) times each push/replace from `didPush` to the end
+///    of the first frame after it; a line `{"k":"route_push","name","ms"}` is
+///    written at 50 ms or more, a per-name count/max is kept for /trace. The
+///    name is the route's settings name, else the route type plus the page
+///    widget type: never a room id, a user id or text from the UI.
+///  * `tap_slow`: input-to-response latency. A global pointer route notes a
+///    pointer down and, after the up, the end of the next frame; a line
+///    `{"k":"tap_slow","ms","route"}` is written at 120 ms or more. Holds over
+///    400 ms, moves over 18 px and multi-touch give no sample; no coordinates
+///    or widget content are recorded.
 ///  * core calls that run on another isolate (`PerfTrace.background`): they
 ///    cannot freeze the UI, so they are not reported by the watchdog; they get
 ///    `bg:<name>` totals, a `bg_slow` line when one lasted 200 ms or more, and
@@ -50,7 +61,10 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show MaterialPage;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart' show NavigatorObserver, Page, Route;
 
 class PerfTrace {
   PerfTrace._();
@@ -181,6 +195,160 @@ class PerfTrace {
       'ms': ?ms,
       if (e != null) 'error': e.length > 160 ? e.substring(0, 160) : e,
     });
+  }
+
+  /// A route push whose first frame took this long gets a `route_push` line.
+  static const int slowRoutePushMs = 50;
+
+  /// A tap whose answer took this long gets a `tap_slow` line.
+  static const int slowTapMs = 120;
+
+  /// Longer than this a press is a long press, not a tap: no sample.
+  static const int _tapMaxHoldMs = 400;
+
+  /// Moved further than this (logical px) it is a drag: no sample.
+  static const double _tapMaxMovePx = 18;
+
+  static const int _maxRouteNames = 128;
+
+  /// The observer to hand to the router's `observers`.
+  static final NavigatorObserver navigatorObserver = _PerfRouteObserver();
+
+  // route_push: per route name [count, max ms], and the current top route.
+  static final Map<String, List<int>> _routeStats = <String, List<int>>{};
+  static Route<dynamic>? _topRoute;
+
+  // tap_slow: the pointer being tracked (-1 = none) and its state.
+  static bool _inputProbe = false;
+  static int _tapPointer = -1;
+  static bool _tapValid = false;
+  static int _tapStartUs = 0; // when the input happened (best estimate)
+  static int _tapDownHandledUs = 0; // when the down was handled here
+  static double _tapX = 0, _tapY = 0;
+  static bool _tapFramePending = false;
+  static int _tapPendingStartUs = 0;
+
+  /// A route name that cannot carry an id or text: the settings name when it
+  /// looks like a path pattern, else the route type and the page widget type.
+  static String _routeName(Route<dynamic>? route) {
+    if (route == null) return '';
+    final settings = route.settings;
+    final n = settings.name;
+    if (n != null &&
+        n.isNotEmpty &&
+        !n.contains('!') &&
+        !n.contains('@') &&
+        !n.contains('%') &&
+        !n.contains('?')) {
+      return n.length > 64 ? n.substring(0, 64) : n;
+    }
+    var name = '${route.runtimeType}';
+    if (settings is MaterialPage) {
+      name = '$name/${settings.child.runtimeType}';
+    } else if (settings is Page) {
+      name = '$name/${settings.runtimeType}';
+    }
+    return name.length > 96 ? name.substring(0, 96) : name;
+  }
+
+  static void _routePushed(Route<dynamic> route) {
+    final start = Timeline.now;
+    final name = _routeName(route);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final ms = (Timeline.now - start) ~/ 1000;
+      var st = _routeStats[name];
+      if (st == null && _routeStats.length < _maxRouteNames) {
+        st = _routeStats[name] = <int>[0, 0];
+      }
+      if (st != null) {
+        st[0]++;
+        if (ms > st[1]) st[1] = ms;
+      }
+      if (ms >= slowRoutePushMs) {
+        _emit(<String, Object?>{'k': 'route_push', 'name': name, 'ms': ms});
+      }
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Registers the global pointer route behind `tap_slow`. Called by [start];
+  /// safe to call twice.
+  @visibleForTesting
+  static void startInputProbe() {
+    if (!enabled || _inputProbe) return;
+    try {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+      _inputProbe = true;
+    } catch (_) {}
+  }
+
+  @visibleForTesting
+  static void stopInputProbe() {
+    if (!_inputProbe) return;
+    try {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    } catch (_) {}
+    _inputProbe = false;
+    _tapPointer = -1;
+    _tapValid = false;
+    _tapFramePending = false;
+  }
+
+  static void _onPointer(PointerEvent e) {
+    if (e is PointerMoveEvent) {
+      if (_tapValid && e.pointer == _tapPointer) {
+        final dx = e.position.dx - _tapX, dy = e.position.dy - _tapY;
+        if (dx * dx + dy * dy > _tapMaxMovePx * _tapMaxMovePx) {
+          _tapValid = false;
+        }
+      }
+    } else if (e is PointerDownEvent) {
+      final now = Timeline.now;
+      if (_tapPointer != -1 && e.pointer != _tapPointer) {
+        _tapValid = false; // a second finger: not a tap
+        return;
+      }
+      _tapPointer = e.pointer;
+      _tapValid = true;
+      _tapDownHandledUs = now;
+      // The event's own time stamp also counts the wait in the queue while the
+      // UI isolate was busy; it is only trusted when on the same clock as
+      // Timeline.now (never in the future, at most 10 s old).
+      final stamp = e.timeStamp.inMicroseconds;
+      _tapStartUs = (stamp > 0 && stamp <= now && now - stamp < 10000000)
+          ? stamp
+          : now;
+      _tapX = e.position.dx;
+      _tapY = e.position.dy;
+    } else if (e is PointerUpEvent) {
+      if (e.pointer != _tapPointer) return;
+      final ok = _tapValid &&
+          (Timeline.now - _tapDownHandledUs) <= _tapMaxHoldMs * 1000;
+      _tapPointer = -1;
+      _tapValid = false;
+      if (!ok || _tapFramePending) return;
+      _tapFramePending = true;
+      _tapPendingStartUs = _tapStartUs;
+      SchedulerBinding.instance.addPostFrameCallback(_afterTapFrame);
+      SchedulerBinding.instance.ensureVisualUpdate();
+    } else if (e is PointerCancelEvent) {
+      if (e.pointer == _tapPointer) {
+        _tapPointer = -1;
+        _tapValid = false;
+      }
+    }
+  }
+
+  static void _afterTapFrame(Duration _) {
+    _tapFramePending = false;
+    final ms = (Timeline.now - _tapPendingStartUs) ~/ 1000;
+    if (ms >= slowTapMs) {
+      _emit(<String, Object?>{
+        'k': 'tap_slow',
+        'ms': ms,
+        'route': _routeName(_topRoute),
+      });
+    }
   }
 
   // ── wrappers for the typed FFI function fields ─────────────────────────
@@ -403,6 +571,7 @@ class PerfTrace {
     try {
       SchedulerBinding.instance.addTimingsCallback(_onFrames);
     } catch (_) {}
+    startInputProbe();
     await _spawnWatchdog();
   }
 
@@ -557,6 +726,10 @@ class PerfTrace {
         'over1000': _f1000All,
       },
       'ffi': rows.take(30).toList(),
+      'routes': <Object?>[
+        for (final e in _routeStats.entries)
+          <String, Object?>{'name': e.key, 'count': e.value[0], 'maxMs': e.value[1]},
+      ],
       'recent': recent,
     };
   }
@@ -583,6 +756,7 @@ class PerfTrace {
     try {
       SchedulerBinding.instance.removeTimingsCallback(_onFrames);
     } catch (_) {}
+    stopInputProbe();
     _watchdog?.send('stop');
     _watchdog = null;
     final s = _sink;
@@ -593,6 +767,36 @@ class PerfTrace {
       await s?.flush();
       await s?.close();
     } catch (_) {}
+  }
+}
+
+/// Feeds `route_push` (see [PerfTrace.slowRoutePushMs]) and keeps the top
+/// route for `tap_slow`. Does nothing when the trace is off.
+class _PerfRouteObserver extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (!PerfTrace.enabled) return;
+    PerfTrace._topRoute = route;
+    PerfTrace._routePushed(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (!PerfTrace.enabled || newRoute == null) return;
+    PerfTrace._topRoute = newRoute;
+    PerfTrace._routePushed(newRoute);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (!PerfTrace.enabled) return;
+    PerfTrace._topRoute = previousRoute;
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (!PerfTrace.enabled) return;
+    if (identical(route, PerfTrace._topRoute)) PerfTrace._topRoute = previousRoute;
   }
 }
 

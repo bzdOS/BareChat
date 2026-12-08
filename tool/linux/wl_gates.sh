@@ -473,8 +473,8 @@ g1_restart() {
   lt1="$text"
   sleep 5; shot "$2-list-settled" restart_a; tree_read restart_a; lt2="$tree_txt"
   g_room_listed "$lt2" "$room" || { gate_row "$1" "BLOCKED: room $room not in the list after restart ($3)" "$last_frame"; return; }
-  v="$(g_preview_verdict "$lt1" "$ml")"
-  case "$v" in RED*) v="$v (first list frame, $3 restart)" ;; *) v="$(g_preview_verdict "$lt2" "$ml") ($3 restart)" ;; esac
+  v="$(g_preview_verdict "$lt1" "$ml" "$room")"
+  case "$v" in RED*) v="$v (first list frame, $3 restart)" ;; *) v="$(g_preview_verdict "$lt2" "$ml" "$room") ($3 restart)" ;; esac
   gate_row "$1" "$v" "$last_frame"
 }
 g1_restart g1_preview 13 term

@@ -182,6 +182,7 @@ SEMANTICS_IDS = {
         'agent-mcp': 'agent-chat.agent-mcp',
         'agent-confirm-text': 'agent-chat.agent-confirm-text',
         'agent-model-chip': 'agent-chat.agent-model-chip',
+        'agent-provider-select': 'agent-chat.agent-provider-select',
         'agent-model-option': 'agent-chat.agent-model-option',
         'agent-model-manual': 'agent-chat.agent-model-manual',
         'agent-model-use': 'agent-chat.agent-model-use',

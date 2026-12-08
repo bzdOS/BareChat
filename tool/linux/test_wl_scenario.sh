@@ -22,8 +22,13 @@ here="$(cd "$(dirname "$0")" && pwd)"; dir="${STAND_TEST_WL_DIR:-$here}"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 SECRET=pw-Sekret-9f3k
 RUN=123456; ROOM="scn-$RUN"
+AGSHA="$(printf "%s" "agent-ping-$RUN" | sha256sum | cut -c1-8)"   # what agent_stub.py puts after the model name
+sha8() { printf "%s" "$1" | sha256sum | cut -c1-8; }
+H_SW="$(sha8 "agent-switch-$RUN")"; H_KO="$(sha8 "agent-key-ok-$RUN")"; H_NO="$(sha8 "agent-net-ok-$RUN")"; H_TW="$(sha8 "agent-two-$RUN")"; H_EF="$(sha8 "agent-effort-$RUN")"
 # the scenario under test lives in a copy so that it finds its own repo layout
 mkdir -p "$tmp/repo/tool" "$tmp/repo/scripts"; cp -r "$dir" "$tmp/repo/tool/linux"
+mkdir -p "$tmp/repo/tool/scenario"; cp "$dir/../scenario/media_steps.json" "$tmp/repo/tool/scenario/media_steps.json"
+cp "$dir/../scenario/agent_stub.py" "$dir/../scenario/agent_free_models.json" "$tmp/repo/tool/scenario/"   # the agent steps start the real stub   # wl_media.py reads the shared media list from there
 if [ "${WL_TEST_MUTATE:-0}" = 1 ]; then sed -i '/WL_HS_DIR\/stop.sh/d' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
 # deliberately broken copies for the semantics-act cases: sem_act never acts / sem_field never reads
 if [ "${WL_TEST_MUTATE:-0}" = noact ]; then sed -i 's/^sem_act() {$/sem_act() { return 1/' "$tmp/repo/tool/linux/wl_scenario.sh"; fi
@@ -53,7 +58,7 @@ S
 w wtype <<S
 #!/bin/sh
 echo "wtype \$*" >>"$ev"
-for a in "\$@"; do [ "\$a" = - ] && cat >>"$tmp/stdin"; done
+for a in "\$@"; do [ "\$a" = - ] && { cat >"$tmp/last_typed"; cat "$tmp/last_typed" >>"$tmp/stdin"; }; done
 exit 0
 S
 w grim <<S
@@ -62,7 +67,8 @@ f="$tmp/fix/\$(basename "\$1" .png)"
 if [ -f "\$f.late" ] && [ -f "\$f.seen" ]; then f="\$f.late"; fi
 [ -f "\$f.late" ] && : >"\$f.seen"
 if [ -f "\$f.search" ] && [ "\$(grep -o -F "$ROOM" "$tmp/stdin" 2>/dev/null | wc -l)" -ge "\$(cat "$tmp/search_min")" ]; then f="\$f.search"; fi
-if [ -f "\$f" ]; then sed "s/@ROOM@/$ROOM/g; s/@RUN@/$RUN/g" "\$f" >"\$1"; else echo unknown-screen >"\$1"; fi
+AP="\$(ls -t "$tmp"/out*/scn-*/agent-stub.out 2>/dev/null | head -1 | xargs -r sed -n 's/^PORT //p')"
+if [ -f "\$f" ]; then sed "s/@ROOM@/$ROOM/g; s/@RUN@/$RUN/g; s/@APORT@/\$AP/g; s/@AGSHA@/$AGSHA/g; s/@H_SW@/$H_SW/g; s/@H_KO@/$H_KO/g; s/@H_NO@/$H_NO/g; s/@H_TW@/$H_TW/g; s/@H_EF@/$H_EF/g" "\$f" >"\$1"; else echo unknown-screen >"\$1"; fi
 cp "\$1" "$tmp/lastframe"
 S
 # the frame readers: any call is recorded and fails (frames_called is checked by the no_frame_helper_called tests)
@@ -103,6 +109,15 @@ fi
 if [ -f "$tmp/act_miss_accept" ] && [ "\$1" = act ]; then
   case "\$*" in *"принять"*) printf '%s\n' "sem \$*" >>"$ev"; echo "MISS stub: no node matches" >&2; exit 1 ;; esac
 fi
+# the fake app's network side: the chip press asks the stub for the model list, the send press posts the typed message
+if [ "\$1" = act ]; then
+  case "\$*" in
+    *" · "*) python3 "$tmp/agent_post.py" "$tmp" models >>"$tmp/agent_post.out" 2>&1 ;;
+    *"отправить"*) python3 "$tmp/agent_post.py" "$tmp" chat "$RUN" >>"$tmp/agent_post.out" 2>&1 ;;
+    # the fake app's own choices: an option click of the picker sets the model (or the effort) the next send carries
+    *"^stub-"*|*"(high|высокий)"*) python3 "$tmp/agent_post.py" "$tmp" pick "\$*" >>"$tmp/agent_post.out" 2>&1 ;;
+  esac
+fi
 [ "\$1" = act ] && printf '%s\n' "sem \$*" >>"$ev"
 # act: \$tmp/act_mode = unset or ok (the app took the action) | fail (no such node / no action: rc 1, reason on stderr) | unavailable.
 # field: prints $tmp/field_text when that file exists (rc 0), else the line(s) of the last frame the needle matches (rc 1 when none); independent of sem_mode
@@ -130,6 +145,39 @@ case "\$(cat "$tmp/sem_mode" 2>/dev/null)" in
      grep -Eiq -- "\$last" "$tmp/lastframe" 2>/dev/null ;;
 esac
 S
+cat >"$tmp/agent_post.py" <<'PY'
+import glob, json, os, sys, urllib.request
+tmp, kind = sys.argv[1], sys.argv[2]
+outs = sorted(glob.glob(tmp + "/out*/scn-*/agent-stub.out"), key=os.path.getmtime)
+d = os.path.dirname(outs[-1])
+port = [l.split()[1] for l in open(outs[-1]) if l.startswith("PORT ")][0]
+key = open(d + "/agent-key.txt").read().strip()
+base = "http://127.0.0.1:%s/v1" % port
+op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+h = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+def rd(name, default=None):
+    f = tmp + "/" + name
+    return open(f).read().strip() if os.path.exists(f) else default
+if kind == "pick":
+    import re
+    m = re.search(r"\^(stub-[a-z-]+)\$", sys.argv[3])
+    if m:
+        open(tmp + "/agent_model_cur", "w").write(m.group(1))
+    elif "(high|" in sys.argv[3] and not rd("agent_effort_off"):
+        open(tmp + "/agent_effort", "w").write("high")
+    sys.exit(0)
+if kind == "models":
+    r = urllib.request.Request(base + "/models", headers=h)
+else:
+    # the model: a forced one (a deliberately wrong app), else the last picked, else stub-free-b; the text: what was typed last
+    model = rd("agent_model_force") or rd("agent_model_cur", "stub-free-b")
+    text = rd("last_typed") or "agent-ping-" + sys.argv[3]
+    body = {"model": model, "messages": [{"role": "user", "content": text}]}
+    if rd("agent_effort"):
+        body["reasoning_effort"] = rd("agent_effort")
+    r = urllib.request.Request(base + "/chat/completions", data=json.dumps(body).encode(), headers=h)
+print(op.open(r, timeout=5).status)
+PY
 w curl <<S
 #!/bin/sh
 [ -e "$tmp/hs/up" ]
@@ -249,8 +297,10 @@ good_fixtures() {
 }
 # media steps are on unless WL_MEDIA=0: the stubbed runs switch them off; media_env overrides that
 media_env=(WL_MEDIA=0)
+# agent chat steps are on unless WL_AGENT=0: the older runs switch them off; agent_env switches them on (and sets the free-model hook)
+agent_env=(WL_AGENT=0)
 run_scn() { # run_scn <outdir> [scenario-path]: the scenario with all stubs on PATH; prints its last line
-  env -u WL_MEDIA "${media_env[@]}" PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
+  env -u WL_MEDIA -u WL_AGENT -u WL_AGENT_KEYS_FILE -u WL_AGENT_FREE_SPEC "${media_env[@]}" "${agent_env[@]}" PATH="$tmp/bin:$PATH" WL_BUNDLE="$tmp/bundle" WL_HS_DIR="$tmp/hs" WL_HS_URL=http://stub.invalid:1 WL_SERVER_NAME=stub.invalid \
     WL_ACCOUNTS="$tmp/acc" WL_OUT="$1" STAND_WL_PARENT=parent STAND_WL_CONF="$tmp/conf" \
     WL_RUN_ID=$RUN WL_USER_A=fixa WL_USER_B=fixb WL_PEER_CMD="$tmp/peer" WL_ACCOUNTS_CMD="$tmp/accounts" WL_LEFTOVER_CHECK="$tmp/leftover.py" \
     WL_SEMANTICS_CMD="$tmp/bin/sem" WL_WAIT_PCT=4 WL_NET_WAIT=3 STAND_WL_SWAY_WAIT=5 STAND_WL_SETTLE=0 bash "${2:-$scn}" 2>>"$tmp/stderr" | tail -1
@@ -358,7 +408,7 @@ t fail4b_net_up_blank test "${last4b%% table=*}" = "SCENARIO: FAIL step=net_up"
 # steps table, an unavailable tree fails with "accessibility tree unavailable"; no frame helper is ever called ----
 tbl_of() { ls -dt "$tmp/$1"/scn-*/steps.tsv 2>/dev/null | head -1; }
 down_nth() { printf '%s\n' "$1" >"$tmp/sem_down_nth"; : >"$tmp/sem_down_hits"; }
-clean_run() { good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/sem_mode" "$tmp/act_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits" "$tmp/acc_has_miss" "$tmp/acc_has_hits" "$tmp/act_miss_accept"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; }
+clean_run() { good_fixtures; rm -f "$tmp"/fix/*.seen "$tmp"/fix/*.late "$tmp/sem_mode" "$tmp/act_mode" "$tmp/sem_down_nth" "$tmp/sem_down_hits" "$tmp/acc_has_miss" "$tmp/acc_has_hits" "$tmp/act_miss_accept" "$tmp/agent_model_cur" "$tmp/agent_model_force" "$tmp/agent_effort" "$tmp/agent_effort_off" "$tmp/last_typed"; : >"$ev"; rm -f "$tmp/sway.pids" "$tmp/app.pids"; }
 # the good run above already asked for the banner, the offline text and the back-online text
 t room_state_asked_the_tree_for_the_banner grep -q '^sem has --regex --pid [0-9]* не защищена сквозным шифрованием|is not end-to-end encrypted$' "$tmp/sem.calls"
 t tree_hit_good_run_passes_room_state_net_down_net_up bash -c 'grep -q "^room_state	OK" "$0" && grep -q "^net_down	OK.*app shows: нет сети" "$0" && grep -q "^net_up	OK" "$0"' "$table1"
@@ -688,6 +738,7 @@ run_media_fn() {
     here="$d"; out="$d/o"; log="$d/log"; run=R1; ua=ua; ub=ub; rid='!r:x'; media_on="$mon"; rec="$d/rec"; : >"$rec"
     mkdir -p "$out"
     printf '#!/bin/bash\nprintf "CALL %%s %%s\\n" "$1" "$2" >>"%s"\n[ "$2" = "${FAIL_KIND:-}" ] && { printf "FAIL no event"; exit 1; }\nprintf "OK file-$2"\n' "$rec" >"$d/wl_media.py"
+    media_kinds() { command python3 "$dir/wl_media.py" kinds "$1"; }   # the real shared list, not the stub
     python3() { bash "$here/wl_media.py" "${@:2}"; }
     pw_of() { echo pw; }
     wait_text() { echo "WAIT $2 $3" >>"$rec"; return 0; }
@@ -731,6 +782,7 @@ run_media_child_dump() {
     say() { :; }
     # shellcheck source=/dev/null
     . "$dir/wl_stall.sh"
+    media_kinds() { command python3 "$dir/wl_media.py" kinds "$1"; }
     python3() { bash "$here/wl_media.py" "${@:2}"; }
     pw_of() { echo pw; }; wait_text() { :; }; shot() { :; }; sleep() { :; }; fail() { :; }; step() { :; }
     # shellcheck source=/dev/null
@@ -776,7 +828,7 @@ run_off_fn() {
   )
 }
 off_ok="$(run_off_fn 1 none ok | tr '\n' ' ')"
-t offline_steps_pass_order test "$off_ok" = "CUT media_offline_send TEXT wl-offline-text-R1 media_offline_send CALL offline-stage RESTORE media_offline_send CALL offline-verify STEP media_offline_send CUT media_cancel_upload CALL cancel-stage RESTORE media_cancel_upload CALL cancel-verify STEP media_cancel_upload "
+t offline_steps_pass_order test "$off_ok" = "CUT media_offline_send TEXT wl-queued-text-R1 media_offline_send CALL offline-stage RESTORE media_offline_send CALL offline-verify STEP media_offline_send CUT media_cancel_upload CALL cancel-stage RESTORE media_cancel_upload CALL cancel-verify STEP media_cancel_upload "
 t offline_steps_off_nothing test -z "$(run_off_fn 0 none ok)"
 t offline_steps_control_not_found_fails_offline_send bash -c '[ "$(cat)" = "FAILCALLED media_offline_send" ] || exit 1' <<<"$(run_off_fn 1 offline-stage ok | grep FAILCALLED)"
 t offline_steps_message_never_leaves_fails_offline_send bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_offline_send$" && ! echo "$o" | grep -q "^STEP"' <<<"$(run_off_fn 1 offline-verify ok)"
@@ -785,7 +837,7 @@ t offline_steps_cancel_control_not_found_fails_cancel bash -c 'o="$(cat)"; echo 
 t offline_steps_cancelled_file_arrives_fails_cancel bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_cancel_upload$" && ! echo "$o" | grep -q "^STEP media_cancel_upload"' <<<"$(run_off_fn 1 cancel-verify ok)"
 t offline_steps_cancel_restores_the_server_before_verify bash -c 'o="$(cat)"; r=$(echo "$o" | grep -n "^RESTORE media_cancel_upload" | cut -d: -f1); v=$(echo "$o" | grep -n "^CALL cancel-verify" | cut -d: -f1); [ -n "$r" ] && [ "$r" -lt "$v" ]' <<<"$(run_off_fn 1 none ok)"
 
-# ---- media_send_large_steps (one large file from the app): extracted and run with stubs ----
+# ---- media_send_large_steps (step media_send_file_large, one large file from the app): extracted and run with stubs ----
 # purpose: run media_send_large_steps from the scenario under test. $1 media_on, $2 what `peer uploadlimit` prints
 #   (empty and rc 1 for "fail"), $3 "failmedia" = wl_media.py large-send answers FAIL, "nobubble" = the file name never
 #   shows. Prints the recorded calls in order; the large-send call records its env WL_UPLOAD_LIMIT / WL_LARGE_WAIT_S.
@@ -815,16 +867,16 @@ run_large_fn() {
   )
 }
 lg_ok="$(run_large_fn 1 2048 ok | tr '\n' ' ')"
-t large_pass_order test "$lg_ok" = "PEER uploadlimit /t/b CALL large-send limit=[2048] wait=[300] WAIT media_send_large wl-large-R1 300 STEP media_send_large "
+t large_pass_order test "$lg_ok" = "PEER uploadlimit /t/b CALL large-send limit=[2048] wait=[300] WAIT media_send_file_large wl-large-R1 300 STEP media_send_file_large "
 t large_off_nothing test -z "$(run_large_fn 0 2048 ok)"
 t large_default_on_unset_runs_step test "$(run_large_fn 1 2048 ok unset | tr '\n' ' ')" = "$lg_ok"
 t large_zero_no_step_no_peer_call test -z "$(run_large_fn 1 2048 ok 0)"
 t large_unset_but_media_off_nothing test -z "$(run_large_fn 0 2048 ok unset)"
 t large_one_on_but_media_off_nothing test -z "$(run_large_fn 0 2048 ok 1)"
 t large_limit_none_passes_no_limit test "$(run_large_fn 1 none ok | grep -c 'limit=\[\]')" = 1
-t large_limit_lookup_fails_passes_no_limit_and_still_runs bash -c 'o="$(cat)"; echo "$o" | grep -q "limit=\[\]" && echo "$o" | grep -q "^STEP media_send_large$"' <<<"$(run_large_fn 1 fail ok)"
-t large_media_fail_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_send_large$" && ! echo "$o" | grep -q "^STEP\|^WAIT"' <<<"$(run_large_fn 1 2048 failmedia)"
-t large_bubble_never_appears_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^WAIT media_send_large wl-large-R1 300$" && echo "$o" | grep -q "^FAILCALLED media_send_large$" && ! echo "$o" | grep -q "^STEP"' <<<"$(run_large_fn 1 2048 nobubble)"
+t large_limit_lookup_fails_passes_no_limit_and_still_runs bash -c 'o="$(cat)"; echo "$o" | grep -q "limit=\[\]" && echo "$o" | grep -q "^STEP media_send_file_large$"' <<<"$(run_large_fn 1 fail ok)"
+t large_media_fail_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^FAILCALLED media_send_file_large$" && ! echo "$o" | grep -q "^STEP\|^WAIT"' <<<"$(run_large_fn 1 2048 failmedia)"
+t large_bubble_never_appears_fails_step bash -c 'o="$(cat)"; echo "$o" | grep -q "^WAIT media_send_file_large wl-large-R1 300$" && echo "$o" | grep -q "^FAILCALLED media_send_file_large$" && ! echo "$o" | grep -q "^STEP"' <<<"$(run_large_fn 1 2048 nobubble)"
 t large_wait_constant_is_300_and_not_a_raised_existing_timeout bash -c 'grep -q "^LARGE_WAIT_S=\"\${WL_LARGE_WAIT_S:-300}\"" "$0"' "$dir/wl_scenario.sh"
 t large_runs_after_send_steps_before_offline bash -c 'a=$(grep -n "^media_send_steps$" "$0" | cut -d: -f1); b=$(grep -n "^media_send_large_steps$" "$0" | cut -d: -f1); c=$(grep -n "^media_offline_steps$" "$0" | cut -d: -f1); [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]' "$dir/wl_scenario.sh"
 # wl_peer.py uploadlimit against a stub server: the number, the word none, and an error that is not hidden
@@ -1205,6 +1257,227 @@ acc_last="$(run_scn "$tmp/out_accdown")"; acc_tbl="$(ls -dt "$tmp"/out_accdown/s
 t accept_tree_unreadable_fails_join_a test "${acc_last%% table=*}" = "SCENARIO: FAIL step=join_a"
 t accept_tree_unreadable_reason bash -c 'grep -q "^join_a	FAIL.*accessibility tree unavailable (rc 2)" "$0" && ! grep -q "Accept button of the invite row" "$0"' "$acc_tbl"
 t accept_tree_unreadable_no_act test "$(grep -c '^sem act .*принять' "$ev")" = 0
+clean_run
+
+
+# ---- agent chat steps (7b): the fake app models the Custom provider against the REAL tool/scenario/agent_stub.py ----
+# A multi-line frame: the tree stub greps `^` needles per line, so each node is a line.
+nl=$'\n'
+CUST="custom (openai-compatible)"
+MASK="stu••••••ab12"
+af() { f "$1" "$2"; }
+agent_fixtures() {
+  local pre
+  for pre in agent-0 agent-1 agent-2 agent-3 agent-two agent-effort agent-search agent-return agent-f-stubfree agent-f-stubfree-chat; do af "$pre-list" "search rooms${nl}ai agent"; done
+  for pre in agent-setup agent-restart agent-f-stubfree; do
+    af "$pre-user-settings" "app settings"
+    af "$pre-app-settings" "ai agents / api key"
+    af "$pre-agent-page" "$CUST${nl}openrouter"
+  done
+  af agent-setup-row "base url${nl}api key${nl}$CUST"
+  af agent-setup-saved "$MASK${nl}replace key${nl}$CUST"
+  af agent-restart-entry "search rooms${nl}ai agent"
+  af agent-restart-masked "$MASK${nl}replace key${nl}$CUST"
+  af agent-restart-base "base url http://127.0.0.1:@APORT@/v1${nl}$CUST"
+  af agent-pick-chat "$CUST · stub-free-a${nl}message the agent"
+  af agent-pick-dialog "choose model${nl}stub-free-a${nl}stub-free-b"
+  af agent-pick-done "$CUST · stub-free-b${nl}message the agent"
+  af agent-reply "$CUST · stub-free-b${nl}message the agent${nl}STUB-REPLY stub-free-b @AGSHA@"
+  af agent-chat-restart-open "$CUST · stub-free-b${nl}message the agent"
+  af agent-chat-restart-chip "$CUST · stub-free-b${nl}message the agent${nl}history loading"
+  af agent-chat-restart-history "$CUST · stub-free-b${nl}STUB-REPLY stub-free-b @AGSHA@${nl}history restored"
+  # the new steps (after agent_chat_restart): the chat as the user sees it
+  af agent-switch-dialog "choose model${nl}stub-free-a${nl}stub-free-b${nl}stub-gone"
+  af agent-switch-chip "$CUST · stub-free-a${nl}message the agent"
+  af agent-switch-reply "$CUST · stub-free-a${nl}STUB-REPLY stub-free-b @AGSHA@${nl}STUB-REPLY stub-free-a @H_SW@"
+  af agent-gone-dialog "choose model${nl}stub-free-a${nl}stub-free-b${nl}stub-gone"
+  af agent-gone-chip "$CUST · stub-gone${nl}message the agent"
+  af agent-gone-error "$CUST · stub-gone${nl}the service returned an error (http 404). try again later."
+  af agent-back-dialog "choose model${nl}stub-free-a${nl}stub-free-b${nl}stub-gone"
+  af agent-gone-back "$CUST · stub-free-a${nl}message the agent"
+  af agent-badkey-error "$CUST · stub-free-a${nl}the api key was rejected. check or replace it in settings."
+  af agent-badkey-ok "$CUST · stub-free-a${nl}STUB-REPLY stub-free-a @H_KO@"
+  af agent-net-error "$CUST · stub-free-a${nl}network error. check your connection and try again."
+  af agent-net-ok "$CUST · stub-free-a${nl}STUB-REPLY stub-free-a @H_NO@"
+  af agent-two-empty "say hello to your agent.${nl}message the agent"
+  af agent-two-chip "$CUST · stub-free-a${nl}say hello to your agent."
+  af agent-two-dialog "choose model${nl}stub-free-a${nl}stub-free-b${nl}stub-gone"
+  af agent-two-pick "$CUST · stub-free-b${nl}say hello to your agent."
+  af agent-two-reply "$CUST · stub-free-b${nl}STUB-REPLY stub-free-b @H_TW@"
+  af agent-two-reopen "$CUST · stub-free-b${nl}STUB-REPLY stub-free-b @H_TW@"
+  af agent-two-kept "$CUST · stub-free-b${nl}STUB-REPLY stub-free-b @H_TW@"
+  af agent-effort-picker "choose model${nl}reasoning effort${nl}default${nl}stub-free-b"
+  af agent-effort-menu "default${nl}low${nl}high${nl}very high"
+  af agent-effort-reopen "$CUST · stub-free-b${nl}message the agent"
+  af agent-effort-kept "choose model${nl}reasoning effort${nl}high${nl}stub-free-b"
+  af agent-effort-reply "$CUST · stub-free-b${nl}STUB-REPLY stub-free-b @H_EF@"
+  af agent-search-typed "0 rooms match \"ai agent\"${nl}search rooms"
+  af agent-search-cleared "search rooms${nl}ai agent"
+  af agent-search-open "$CUST · stub-free-b${nl}message the agent"
+  af agent-return-search "@ROOM@ 1 комната соответствует @ROOM@"
+  af agent-return-chat "@ROOM@ hello-from-a-@RUN@ hello-from-b-@RUN@ сообщение agent-return"
+  # the free-model leg (one entry in a test spec)
+  af agent-f-stubfree-row "api key${nl}openrouter"
+  af agent-f-stubfree-saved "replace key"
+  af agent-f-stubfree-chat-open "$CUST · stub-free-a"
+  af agent-f-stubfree-picker "choose model$nl$CUST · stub-free-a"
+  af agent-f-stubfree-dialog "choose model${nl}free-m"
+  af agent-f-stubfree-reply "Reply with exactly this token: AGENT-OK-$RUN-stubfree${nl}AGENT-OK-$RUN-stubfree"
+}
+
+agent_tbl() { ls -dt "$tmp"/$1/scn-*/steps.tsv 2>/dev/null | head -1; }
+agent_key() { cat "$(dirname "$(agent_tbl "$1")")/agent-key.txt" 2>/dev/null; }
+# ---- 16: the agent steps, a good run ----
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); : >"$tmp/stdin"; : >"$tmp/sem.calls"
+lastA="$(run_scn "$tmp/out_ag")"; tblA="$(agent_tbl out_ag)"; keyA="$(agent_key out_ag)"
+[ -n "${WL_TEST_DEBUG:-}" ] && { echo "lastA=$lastA" >&2; cat "$tblA" >&2; tail -8 "$tmp/stderr" >&2; }
+t agent_run_passes test "${lastA%% table=*}" = "SCENARIO: OK steps=28"
+t agent_steps_in_order test "$(cut -f1 "$tblA" | tr '\n' ' ')" = "leftover_start start_a login_a invite_a join_a room_state b_to_a a_to_b edit next_after_edit restart_a restart_chat agent_setup agent_restart agent_pick_model agent_reply agent_chat_restart agent_switch_mid_chat agent_model_missing agent_bad_key agent_no_network agent_two_chats agent_effort_restart agent_search agent_return net_down net_up send_after recv_after leftover_end "
+t agent_rows_ok bash -c '! grep -P "^agent_" "$0" | cut -f2 | grep -qv OK' "$tblA"
+t agent_frames_distinct bash -c 'test "$(cut -f3 "$0" | grep . | sort | uniq | wc -l)" = "$(cut -f3 "$0" | grep -c .)"' "$tblA"
+t agent_key_is_random_and_long test "${#keyA}" -ge 16
+t agent_key_file_mode_600 test "$(stat -c %a "$(dirname "$tblA")/agent-key.txt")" = 600
+t agent_key_typed_through_stdin grep -qF -- "$keyA" "$tmp/stdin"
+t agent_key_not_in_argv bash -c '! grep -qF -- "$0" "$1" "$2"' "$keyA" "$ev" "$tmp/sem.calls"
+t agent_key_nowhere_in_the_run_dir bash -c '! grep -rlF --exclude=agent-key.txt -- "$0" "$1"' "$keyA" "$(dirname "$tblA")"
+t agent_stub_saw_the_key_and_model bash -c 'grep -q "^POST /v1/chat/completions model=stub-free-b status=200" "$0/agent-stub.log" && grep -q "^GET /v1/models model=- status=200" "$0/agent-stub.log"' "$(dirname "$tblA")"
+t agent_stub_log_has_no_key bash -c '! grep -qF -- "$0" "$1/agent-stub.log"' "$keyA" "$(dirname "$tblA")"
+aportA="$(sed -n 's/^PORT //p' "$(dirname "$tblA")/agent-stub.out")"
+t agent_stub_gone_after_the_run bash -c '! (exec 3<>"/dev/tcp/127.0.0.1/$0") 2>/dev/null' "$aportA"
+t agent_no_frame_helper test ! -s "$tmp/frames_called"
+t agent_acts_by_semantics_only bash -c 'grep -q "^sem act --regex --pid [0-9]* \^(save key|сохранить ключ)" "$0" && ! grep -q "^swaymsg.*cursor" "$0"' "$ev"
+# the new steps in the good run: the stub is where each claim is checked
+dA="$(dirname "$tblA")"
+t agent_new_stub_saw_one_401 test "$(grep -c '^POST /v1/chat/completions model=stub-free-a status=401' "$dA/agent-stub.log")" = 1
+t agent_new_stub_saw_two_404_for_gone test "$(grep -c '^POST /v1/chat/completions model=stub-gone status=404' "$dA/agent-stub.log")" = 2
+t agent_new_stub_answered_after_restart_on_same_port bash -c 'test "$(grep -c "^POST /v1/chat/completions model=stub-free-a status=200" "$0/agent-stub.log")" -ge 3 && test "$(grep -c "^PORT " "$0/agent-stub.out")" = 1' "$dA"
+t agent_new_each_conversation_its_model bash -c 'test "$(grep -c "model=stub-free-b effort=- status=200" "$0/agent-stub.detail")" -ge 2 && grep -q "model=stub-free-b effort=high status=200" "$0/agent-stub.detail"' "$dA"
+t agent_new_no_deny_file_left test ! -e "$dA/agent-deny"
+t agent_new_every_row_has_a_reason bash -c 'for s in agent_switch_mid_chat agent_model_missing agent_bad_key agent_no_network agent_two_chats agent_effort_restart agent_search; do grep -q "^$s	OK	[^	]*	.\{20,\}" "$0" || exit 1; done' "$tblA"
+t agent_new_key_not_in_stub_detail bash -c '! grep -qF -- "$0" "$1/agent-stub.detail"' "$keyA" "$dA"
+agent_fail() { # agent_fail <tag> <step> <reason ERE> <frame> <text>: one frame changed, the run must fail at that step with that reason
+  clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af "$4" "$5"
+  local l tb; l="$(run_scn "$tmp/out_$1")"; tb="$(agent_tbl out_$1)"
+  t "new_$1_fails" test "${l%% table=*}" = "SCENARIO: FAIL step=$2"
+  t "new_$1_reason" grep -Eq "^$2	FAIL	[^	]*	.*$3" "$tb"
+}
+# agent_switch_mid_chat
+agent_fail sw_old_gone agent_switch_mid_chat "earlier stub-free-b reply is gone" agent-switch-reply "$CUST · stub-free-a${nl}STUB-REPLY stub-free-a @H_SW@"
+agent_fail sw_old_model agent_switch_mid_chat "no reply .STUB-REPLY stub-free-a" agent-switch-reply "$CUST · stub-free-a${nl}STUB-REPLY stub-free-b @AGSHA@${nl}STUB-REPLY stub-free-b @H_SW@"
+agent_fail sw_chip agent_switch_mid_chat "chip does not show stub-free-a" agent-switch-chip "$CUST · stub-free-b"
+# agent_model_missing: no error text, the spinner instead, the error with the spinner
+agent_fail gone_silent agent_model_missing "no visible error about a model the provider answers 404 for \(HTTP 404\) within 30 s$" agent-gone-error "$CUST · stub-gone${nl}message the agent"
+agent_fail gone_spinner agent_model_missing "spinner is still shown: endless wait" agent-gone-error "$CUST · stub-gone${nl}the agent is working…"
+agent_fail gone_wrong_error agent_model_missing "no visible error about a model" agent-gone-error "$CUST · stub-gone${nl}network error. check your connection and try again."
+agent_fail gone_error_and_spinner agent_model_missing "spinner is still there: the composer stays busy" agent-gone-error "the service returned an error (http 404). try again later.${nl}the agent is working…"
+agent_fail gone_not_listed agent_model_missing "model picker did not list stub-gone" agent-gone-dialog "choose model${nl}stub-free-a${nl}stub-free-b"
+# agent_bad_key
+agent_fail key_silent agent_bad_key "no visible error about the API key" agent-badkey-error "$CUST · stub-free-a"
+agent_fail key_spinner agent_bad_key "spinner is still shown" agent-badkey-error "the agent is working…"
+agent_fail key_stuck agent_bad_key "no reply .STUB-REPLY stub-free-a [0-9a-f]{8}. after the stub accepts the key again" agent-badkey-ok "$CUST · stub-free-a"
+# agent_no_network
+agent_fail net_silent agent_no_network "no visible error about the network" agent-net-error "$CUST · stub-free-a"
+agent_fail net_spinner agent_no_network "spinner is still shown" agent-net-error "the agent is working…"
+agent_fail net_stuck agent_no_network "no reply .STUB-REPLY stub-free-a [0-9a-f]{8}. after the stub is back on the same port" agent-net-ok "$CUST · stub-free-a"
+# the stub cannot come back on the same port (a stub copy that refuses a fixed port, as if the port were taken)
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1)
+mv "$tmp/repo/tool/scenario/agent_stub.py" "$tmp/repo/tool/scenario/agent_stub_real.py"
+cat >"$tmp/repo/tool/scenario/agent_stub.py" <<'W'
+import os, subprocess, sys
+here = os.path.dirname(os.path.abspath(__file__))
+a = sys.argv[1:]
+if a[a.index("--port") + 1] != "0":
+    sys.stderr.write("Address already in use\n"); sys.exit(1)
+os.execv(sys.executable, [sys.executable, os.path.join(here, "agent_stub_real.py")] + a)
+W
+lastN="$(run_scn "$tmp/out_nr")"
+rm "$tmp/repo/tool/scenario/agent_stub.py"; mv "$tmp/repo/tool/scenario/agent_stub_real.py" "$tmp/repo/tool/scenario/agent_stub.py"
+t new_no_restart_fails test "${lastN%% table=*}" = "SCENARIO: FAIL step=agent_no_network"
+t new_no_restart_reason grep -Eq "^agent_no_network	FAIL	[^	]*	.*did not restart on port [0-9]+" "$(agent_tbl out_nr)"
+t new_no_restart_net_error_was_seen bash -c 'grep -q "^agent_bad_key	OK" "$0"' "$(agent_tbl out_nr)"
+# agent_two_chats
+agent_fail two_not_empty agent_two_chats "not empty after Clear conversation" agent-two-empty "message the agent"
+agent_fail two_not_kept agent_two_chats "chip is not stub-free-b with its reply" agent-two-kept "$CUST · stub-free-a"
+agent_fail two_no_reply agent_two_chats "no reply .STUB-REPLY stub-free-b [0-9a-f]{8}. in the new conversation" agent-two-reply "$CUST · stub-free-b"
+# agent_effort_restart
+agent_fail eff_none agent_effort_restart "offers no Reasoning effort control" agent-effort-picker "choose model${nl}stub-free-b"
+agent_fail eff_lost agent_effort_restart "effort was not kept" agent-effort-kept "choose model${nl}reasoning effort${nl}default${nl}stub-free-b"
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); echo 1 >"$tmp/agent_effort_off"
+lastE="$(run_scn "$tmp/out_eoff")"; rm -f "$tmp/agent_effort_off"
+t new_eff_not_sent_fails test "${lastE%% table=*}" = "SCENARIO: FAIL step=agent_effort_restart"
+t new_eff_not_sent_reason grep -Eq "^agent_effort_restart	FAIL	[^	]*	.*did not carry reasoning_effort=high" "$(agent_tbl out_eoff)"
+# agent_search
+agent_fail srch_row_listed agent_search "agent row is still listed while searching" agent-search-typed "0 rooms match \"ai agent\"${nl}ai agent"
+agent_fail srch_not_applied agent_search "search summary for .ai agent. is not shown" agent-search-typed "search rooms"
+agent_fail srch_not_back agent_search "not back in the chat list after the search is cleared" agent-search-cleared "search rooms"
+# ---- 17: WL_AGENT=0 leaves no agent row and starts no stub ----
+clean_run; agent_fixtures; agent_env=(WL_AGENT=0)
+lastA0="$(run_scn "$tmp/out_ag0")"; tblA0="$(agent_tbl out_ag0)"
+t agent_off_passes test "${lastA0%% table=*}" = "SCENARIO: OK steps=15"
+t agent_off_no_agent_rows bash -c '! grep -q "^agent_" "$0"' "$tblA0"
+t agent_off_no_stub_files bash -c 'test ! -e "$0/agent-stub.log" && test ! -e "$0/agent-key.txt"' "$(dirname "$tblA0")"
+# ---- 18: falsification (c): the masked key is not shown after the restart -> agent_restart FAIL ----
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-masked "replace key${nl}$CUST"
+lastA1="$(run_scn "$tmp/out_ag1")"; tblA1="$(agent_tbl out_ag1)"
+t agent_restart_no_mask_fails test "${lastA1%% table=*}" = "SCENARIO: FAIL step=agent_restart"
+t agent_restart_no_mask_reason bash -c 'grep -q "^agent_restart	FAIL.*masked key not shown after restart" "$0"' "$tblA1"
+t agent_restart_no_mask_setup_ok bash -c 'grep -q "^agent_setup	OK" "$0"' "$tblA1"
+# the list asking for a key again after the restart is also agent_restart
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-entry "search rooms${nl}ai agent${nl}add an api key to chat"
+lastA1b="$(run_scn "$tmp/out_ag1b")"
+t agent_restart_asks_key_again_fails test "${lastA1b%% table=*}" = "SCENARIO: FAIL step=agent_restart"
+# the base was lost
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-restart-base "base url${nl}$CUST"
+lastA1c="$(run_scn "$tmp/out_ag1c")"
+t agent_restart_base_lost_fails test "${lastA1c%% table=*}" = "SCENARIO: FAIL step=agent_restart"
+# ---- 19: the reply names another model -> agent_reply FAIL ----
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-reply "$CUST · stub-free-b${nl}STUB-REPLY stub-free-a @AGSHA@"
+lastA2="$(run_scn "$tmp/out_ag2")"; tblA2="$(agent_tbl out_ag2)"
+t agent_wrong_model_reply_fails test "${lastA2%% table=*}" = "SCENARIO: FAIL step=agent_reply"
+t agent_wrong_model_reason bash -c 'grep -q "^agent_reply	FAIL.*no reply .STUB-REPLY stub-free-b" "$0"' "$tblA2"
+# the screen is right but the app sent another model (the stub log is the second witness)
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); echo stub-free-a >"$tmp/agent_model_force"
+lastA2b="$(run_scn "$tmp/out_ag2b")"; rm -f "$tmp/agent_model_force"
+t agent_sent_other_model_fails test "${lastA2b%% table=*}" = "SCENARIO: FAIL step=agent_reply"
+t agent_sent_other_model_reason bash -c 'grep -q "^agent_reply	FAIL.*stub log has no accepted request for model stub-free-b" "$0"' "$(agent_tbl out_ag2b)"
+# the model list never asked for -> agent_pick_model
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1); af agent-pick-chat "$CUST · stub-free-a${nl}message the agent"
+sed -i 's/\*" · "\*) python3/*" ·· "*) python3/' "$tmp/bin/sem"
+lastA3="$(run_scn "$tmp/out_ag3")"
+sed -i 's/\*" ·· "\*) python3/*" · "*) python3/' "$tmp/bin/sem"
+t agent_no_model_list_request_fails test "${lastA3%% table=*}" = "SCENARIO: FAIL step=agent_pick_model"
+# ---- 20: after a failure in the agent block nothing is left running (stub, app) ----
+t agent_fail_stub_port_closed bash -c '! (exec 3<>"/dev/tcp/127.0.0.1/$0") 2>/dev/null' "$(sed -n 's/^PORT //p' "$(dirname "$tblA2")/agent-stub.out")"
+t agent_fail_app_gone none_alive "$tmp/app.pids"
+# ---- 21: the free-model leg: absent keys file = no rows; present = the row, the key only on stdin ----
+cat >"$tmp/free_spec.json" <<J
+[{"provider":"stubfree","title":"OpenRouter","model":"free-m","env":"STUBFREE_KEY"}]
+J
+FREEKEY="free-Key-$RANDOM$RANDOM-zq9"
+printf 'OTHER=nope\nSTUBFREE_KEY=%s\n' "$FREEKEY" >"$tmp/keys.env"
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1 WL_AGENT_FREE_SPEC="$tmp/free_spec.json" WL_AGENT_KEYS_FILE="$tmp/absent.env")
+lastF0="$(run_scn "$tmp/out_fr0")"
+t free_no_keys_file_no_row bash -c '! grep -q "^agent_free_" "$0"' "$(agent_tbl out_fr0)"
+t free_no_keys_file_still_ok test "${lastF0%% table=*}" = "SCENARIO: OK steps=28"
+clean_run; agent_fixtures; : >"$tmp/stdin"; : >"$tmp/sem.calls"; agent_env=(WL_AGENT=1 WL_AGENT_FREE_SPEC="$tmp/free_spec.json" WL_AGENT_KEYS_FILE="$tmp/keys.env")
+lastF1="$(run_scn "$tmp/out_fr1")"; tblF1="$(agent_tbl out_fr1)"
+[ -n "${WL_TEST_DEBUG:-}" ] && { echo "lastF1=$lastF1" >&2; cat "$tblF1" >&2; tail -8 "$tmp/stderr" >&2; }
+t free_leg_passes test "${lastF1%% table=*}" = "SCENARIO: OK steps=29"
+t free_leg_row_is_ok bash -c 'grep -q "^agent_free_stubfree	OK" "$0"' "$tblF1"
+t free_key_on_stdin_only grep -qF -- "$FREEKEY" "$tmp/stdin"
+t free_key_not_in_argv bash -c '! grep -qF -- "$0" "$1" "$2"' "$FREEKEY" "$ev" "$tmp/sem.calls"
+t free_key_not_in_run_dir bash -c '! grep -rlF -- "$0" "$1"' "$FREEKEY" "$(dirname "$tblF1")"
+t free_key_not_in_table bash -c '! grep -qF -- "$0" "$1"' "$FREEKEY" "$tblF1"
+# no reply carrying the token -> the free step fails
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1 WL_AGENT_FREE_SPEC="$tmp/free_spec.json" WL_AGENT_KEYS_FILE="$tmp/keys.env"); af agent-f-stubfree-reply "Reply with exactly this token: AGENT-OK-$RUN-stubfree"
+lastF2="$(run_scn "$tmp/out_fr2")"
+t free_no_reply_fails test "${lastF2%% table=*}" = "SCENARIO: FAIL step=agent_free_stubfree"
+# a keys file without the named line
+printf 'OTHER=nope\n' >"$tmp/keys2.env"
+clean_run; agent_fixtures; agent_env=(WL_AGENT=1 WL_AGENT_FREE_SPEC="$tmp/free_spec.json" WL_AGENT_KEYS_FILE="$tmp/keys2.env")
+lastF3="$(run_scn "$tmp/out_fr3")"
+t free_missing_key_line_fails test "${lastF3%% table=*}" = "SCENARIO: FAIL step=agent_free_stubfree"
+agent_env=(WL_AGENT=0)
 clean_run
 
 # the gates lane (WL_GATES=1, the Linux verdict) takes over by sourcing wl_gates.sh and exits there: every function its

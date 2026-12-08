@@ -87,6 +87,13 @@ class RoomStore {
   /// the last visible message: keep the one already known.
   static bool _keepsExistingLatest(BCRoom room) =>
       (room.latestEvent == null && room.latestEventTime == 0) ||
+      (room.latestEvent?.isUnpreviewable ?? false);
+
+  /// Whether this tick says nothing about the room's order or time: no latest
+  /// event, or a reaction or a redaction. A state event still counts here (an
+  /// own join bumps the room, see [bumpsOrder]) although it is no preview.
+  static bool _keepsExistingTime(BCRoom room) =>
+      (room.latestEvent == null && room.latestEventTime == 0) ||
       (room.latestEvent?.isInvisibleForPreview ?? false);
 
   static BCEvent? _mergedLatest(BCRoom existing, BCRoom room) {
@@ -104,7 +111,7 @@ class RoomStore {
       return ev;
     }
     final old = existing.latestEvent;
-    return (old == null || old.isInvisibleForPreview) ? null : old;
+    return (old == null || old.isUnpreviewable) ? null : old;
   }
 
   /// Records the resolved member display name on the room's latest event.
@@ -120,13 +127,13 @@ class RoomStore {
   /// reaction or a redaction has none either: the newest visible message
   /// lies deeper in the timeline.
   static bool lacksPreview(BCRoom room) =>
-      room.latestEvent == null || room.latestEvent!.isInvisibleForPreview;
+      room.latestEvent == null || room.latestEvent!.isUnpreviewable;
 
   /// Sets [ev] as the room's preview only if the room has none yet (a later
   /// sync batch with a real latest event always wins). Returns whether set.
   bool hydratePreview(String id, BCEvent ev) {
     final r = _rooms[id];
-    if (r == null || !lacksPreview(r) || ev.isInvisibleForPreview) {
+    if (r == null || !lacksPreview(r) || ev.isUnpreviewable) {
       return false;
     }
     _rooms[id] = r.copyWith(
@@ -332,10 +339,10 @@ class RoomStore {
           // timeline instead of erasing it and sinking the room.
           latestEvent: _mergedLatest(existing, room),
           activityTime: _activityFor(
-            _keepsExistingLatest(room) ? existing : room,
+            _keepsExistingTime(room) ? existing : room,
             existing,
           ),
-          latestEventTime: _keepsExistingLatest(room)
+          latestEventTime: _keepsExistingTime(room)
               ? existing.latestEventTime
               : room.latestEventTime,
           joinedAtTime: room.joinedAtTime > 0

@@ -79,6 +79,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import scenario_lib as lib
 import redaction_gate as gate  # noqa: E402
+import agent_steps  # noqa: E402
 
 PKG = lib.APP_PKG
 
@@ -108,6 +109,12 @@ class Device:
         """Like adb(), but returns (returncode, stdout, stderr) as text."""
         r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+    def adb_stdin(self, script):
+        """Run `script` in an `adb shell` that reads it from STDIN (so the text is no host argv word). Returns the rc."""
+        r = subprocess.run(["adb", "-s", self.serial, "shell"], input=script.encode("utf-8"),
+                           capture_output=True, timeout=120)
+        return r.returncode
 
     def adb_state(self):
         """State of this serial in `adb devices` ('device', 'offline', ...), '' when absent."""
@@ -1462,8 +1469,12 @@ class Runner:
     def execute(self, plan):
         """Run the plan: a failed dirty step relaunches the app, a failed media step runs the
         bounded chat recovery and, when that fails, the later media steps are skipped at once."""
-        return lib.run_plan(plan, self.step, self.skip, reset=self.s_home,
-                            recover=self.recover_media_chat)
+        try:
+            return lib.run_plan(plan, self.step, self.skip, reset=self.s_home,
+                                recover=self.recover_media_chat)
+        finally:
+            for why in agent_steps.cleanup(self):  # the agent stub and its adb reverse never outlive the plan
+                self.notes.append("agent cleanup: " + why)
 
     # The step table: data, not code. needs = steps that must have passed; dirty = a failure
     # leaves the app in an unknown state (crash, stuck start), so the app is force-stopped and
@@ -1502,6 +1513,8 @@ class Runner:
                 ["reaction_redacted_no_trace"]),
               e("delete_message_both_sides", self.s_delete_message, ["reopen_encrypted_chat"]),
               ] + self.media_plan() + [
+              e(x["name"], x["fn"], x["needs"], dirty=x.get("dirty", False)) for x in agent_steps.plan_entries(self)
+              ] + [
               e("net_cut", self.logcat_on_fail("net_cut", self.s_net_cut), ["reopen_encrypted_chat"]),
               e("net_offline_peer_message", self.logcat_on_fail("net_offline_peer_message", self.s_net_offline_peer_message), ["net_cut"]),
               e("net_restore", self.logcat_on_fail("net_restore", self.s_net_restore), cleanup_for="net_cut"),
@@ -1612,25 +1625,11 @@ class Runner:
             return []
         import media_fixtures as mf
         need = ["reopen_encrypted_chat"]
-        p = [dict(name="media_recv_" + k, fn=self.media_guard(lambda k=k: mf.step_recv(self, k)), needs=list(need), recover=True)
-             for k in mf.KINDS]
-        p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.step_send(self, k)), needs=list(need), recover=True)
-              for k in mf.SEND_KINDS]
-        p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.APP_SEND_STEPS[k](self)), needs=list(need), recover=True)
-              for k in mf.APP_SEND_KINDS]
         lg = self.peer_env.get("SCENARIO_MEDIA_LARGE", "")
         if lg not in ("", "0", "1"):
             raise SystemExit("scenario: SCENARIO_MEDIA_LARGE must be unset, 0 (off) or 1 (on), got %r" % lg)
-        if lg != "0":
-            p += [dict(name="media_recv_" + k, fn=self.media_guard(lambda k=k: mf.step_recv(self, k)), needs=list(need), recover=True)
-                  for k in mf.LARGE_KINDS]
-            p += [dict(name="media_send_" + k, fn=self.media_guard(lambda k=k: mf.step_send(self, k)), needs=list(need), recover=True)
-                  for k in mf.LARGE_KINDS]
-        p.append(dict(name="media_autosave_gallery", fn=self.media_guard(lambda: mf.step_autosave_gallery(self)), needs=list(need), recover=True))
-        p += [dict(name="media_offline_send", fn=self.media_guard(lambda: mf.step_send_offline(self)), needs=list(need), recover=True),
-              dict(name="media_cancel_upload", fn=self.media_guard(lambda: mf.step_cancel_upload(self)), needs=list(need), recover=True),
-              dict(name="media_saved_file_sha", fn=self.media_guard(lambda: mf.step_recv_saved_sha(self)), needs=list(need), recover=True)]
-        return p
+        return [dict(name=n, fn=self.media_guard(lambda n=n: mf.step_runner(n)(self)), needs=list(need), recover=True)
+                for n in mf.step_names(lg != "0")]
 
 
 def installed_sha(dev):

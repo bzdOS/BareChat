@@ -488,6 +488,10 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentModelChip);
   static Finder get agentModelChipByKey =>
       find.byKey(AgentChatKeys.agentModelChip);
+  static Finder get agentProviderSelect =>
+      find.bySemanticsIdentifier(AgentChatIds.agentProviderSelect);
+  static Finder get agentProviderSelectByKey =>
+      find.byKey(AgentChatKeys.agentProviderSelect);
   static Finder get agentModelOption =>
       find.bySemanticsIdentifier(AgentChatIds.agentModelOption);
   static Finder agentModelOptionByKey(String model) =>
@@ -780,6 +784,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentMcp: AgentChatKeys.agentMcp,
   AgentChatIds.agentConfirmText: AgentChatKeys.agentConfirmText,
   AgentChatIds.agentModelChip: AgentChatKeys.agentModelChip,
+  AgentChatIds.agentProviderSelect: AgentChatKeys.agentProviderSelect,
   AgentChatIds.agentModelManual: AgentChatKeys.agentModelManual,
   AgentChatIds.agentModelUse: AgentChatKeys.agentModelUse,
   AgentChatIds.agentEffortSelect: AgentChatKeys.agentEffortSelect,

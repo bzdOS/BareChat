@@ -351,6 +351,7 @@ abstract final class AgentChatIds {
   static const agentMcp = 'agent-chat.agent-mcp';
   static const agentConfirmText = 'agent-chat.agent-confirm-text';
   static const agentModelChip = 'agent-chat.agent-model-chip';
+  static const agentProviderSelect = 'agent-chat.agent-provider-select';
   static const agentModelOption = 'agent-chat.agent-model-option';
   static const agentModelManual = 'agent-chat.agent-model-manual';
   static const agentModelUse = 'agent-chat.agent-model-use';
@@ -371,6 +372,8 @@ abstract final class AgentChatKeys {
   static const agentMcp = ValueKey<String>('agent_mcp');
   static const agentConfirmText = ValueKey<String>('agent_confirm_text');
   static const agentModelChip = ValueKey<String>('agent_model_chip');
+  static const agentProviderSelect =
+      ValueKey<String>('agent_chat_provider_select');
   static ValueKey<String> agentModelOption(String model) =>
       ValueKey<String>('agent_model_option_$model');
   static const agentModelManual = ValueKey<String>('agent_model_manual');

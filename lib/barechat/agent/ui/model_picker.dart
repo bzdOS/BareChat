@@ -68,28 +68,31 @@ Future<String?> showAgentModelPicker(
                     decoration: InputDecoration(
                       labelText: l10n.agentProviderLabel,
                     ),
-                    child: DropdownButton<AgentProvider>(
-                      key: const ValueKey('agent_chat_provider_select'),
-                      value: provider,
-                      isExpanded: true,
-                      isDense: true,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final p in AgentProvider.values)
-                          DropdownMenuItem(
-                            value: p,
-                            child: Text(
-                              noKey.contains(p)
-                                  ? '${p.title} (${l10n.agentProviderNoKey})'
-                                  : p.title,
+                    child: withSemanticsId(
+                      AgentChatIds.agentProviderSelect,
+                      DropdownButton<AgentProvider>(
+                        key: AgentChatKeys.agentProviderSelect,
+                        value: provider,
+                        isExpanded: true,
+                        isDense: true,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final p in AgentProvider.values)
+                            DropdownMenuItem(
+                              value: p,
+                              child: Text(
+                                noKey.contains(p)
+                                    ? '${p.title} (${l10n.agentProviderNoKey})'
+                                    : p.title,
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (p) {
-                        if (p == null) return;
-                        if (p != provider) onProvider(p);
-                        Navigator.of(ctx).pop();
-                      },
+                        ],
+                        onChanged: (p) {
+                          if (p == null) return;
+                          if (p != provider) onProvider(p);
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
                     ),
                   ),
                 if (failed) Text(l10n.agentModelLoadFailed),
