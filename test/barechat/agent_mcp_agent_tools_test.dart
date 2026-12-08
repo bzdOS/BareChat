@@ -223,6 +223,7 @@ void main() {
       await t.pumpWidget(app(AgentChatView(client: client, store: store, extraTools: extra)));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pumpAndSettle();
       expect(find.text('fine'), findsOneWidget);
@@ -250,6 +251,7 @@ void main() {
       await t.pumpWidget(app(AgentChatView(client: client, store: store, extraTools: () => never.future)));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+      await t.pump(); // Send follows the field: it is enabled by the frame after typing
       await t.tap(find.byKey(AgentChatKeys.agentSend));
       await t.pump(const Duration(seconds: 6));
       await t.pumpAndSettle();

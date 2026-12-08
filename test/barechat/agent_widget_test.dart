@@ -113,6 +113,7 @@ void main() {
     await t.pumpWidget(_app(AgentChatView(client: client, store: store)));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(AgentChatKeys.agentInput), 'hello');
+    await t.pump(); // Send follows the field: it is enabled by the frame after typing
     await t.tap(find.byKey(AgentChatKeys.agentSend));
     await t.pumpAndSettle();
     expect(find.text('hello'), findsOneWidget);
@@ -121,6 +122,7 @@ void main() {
 
     status = 401;
     await t.enterText(find.byKey(AgentChatKeys.agentInput), 'again');
+    await t.pump(); // Send follows the field: it is enabled by the frame after typing
     await t.tap(find.byKey(AgentChatKeys.agentSend));
     await t.pumpAndSettle();
     expect(find.textContaining('API key was rejected'), findsOneWidget);

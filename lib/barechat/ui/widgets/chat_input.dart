@@ -490,7 +490,7 @@ class BCInputBar extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSend;
-  final VoidCallback onPickMedia;
+  final VoidCallback? onPickMedia;
   final VoidCallback? onEmoji;
   final VoidCallback? onVoice;
   final bool isRecording;
@@ -519,12 +519,40 @@ class BCInputBar extends StatefulWidget {
   final Duration? selfDestructTimer;
   final ValueChanged<Duration?>? onSelfDestructTimerChanged;
 
+  /// A bar with the message field and Send only: no emoji/sticker, attach or
+  /// formatting buttons, no voice. For a conversation that takes text and
+  /// nothing else (the agent chat), so it looks and types like the room chat.
+  /// A [textOnly] bar needs no [onPickMedia].
+  final bool textOnly;
+
+  /// Replaces the field's placeholder and its accessible name ("Message...").
+  final String? hintText;
+
+  /// False greys Send out even when there is text (a reply is being written).
+  final bool sendEnabled;
+
+  /// Test/automation handles of a bar that is not the room composer: the key
+  /// of the [TextField], the semantics identifier of the field and of the
+  /// Send button, the key of the Send button. Each defaults to the room
+  /// composer's own.
+  final Key? textFieldKey;
+  final String? fieldSemanticsId;
+  final Key? sendKey;
+  final String? sendSemanticsId;
+
   const BCInputBar({
     super.key,
     required this.controller,
     required this.focusNode,
     required this.onSend,
-    required this.onPickMedia,
+    this.onPickMedia,
+    this.textOnly = false,
+    this.hintText,
+    this.sendEnabled = true,
+    this.textFieldKey,
+    this.fieldSemanticsId,
+    this.sendKey,
+    this.sendSemanticsId,
     this.onEmoji,
     this.onVoice,
     this.onSticker,
@@ -535,7 +563,10 @@ class BCInputBar extends StatefulWidget {
     this.onScheduleSend,
     this.selfDestructTimer,
     this.onSelfDestructTimerChanged,
-  });
+  }) : assert(
+         textOnly || onPickMedia != null,
+         'a bar with attach needs onPickMedia',
+       );
 
   @override
   State<BCInputBar> createState() => _BCInputBarState();
@@ -561,6 +592,7 @@ class _BCInputBarState extends State<BCInputBar> {
   _PrimaryAction get _primaryAction {
     if (widget.isRecording) return _PrimaryAction.stopRecording;
     // A staged attachment is sent as is, with or without a caption.
+    if (!widget.sendEnabled) return _PrimaryAction.sendDisabled;
     if (widget.hasPendingAttachment) return _PrimaryAction.send;
     if (widget.controller.text.trim().isEmpty) {
       return widget.onVoice != null
@@ -604,7 +636,7 @@ class _BCInputBarState extends State<BCInputBar> {
         semanticTooltip = sendLater;
     }
     return withHoverTooltip(hoverTooltip, Semantics(
-      identifier: ChatIds.chatSendButton,
+      identifier: widget.sendSemanticsId ?? ChatIds.chatSendButton,
       button: true,
       label: label,
       tooltip: semanticTooltip,
@@ -620,7 +652,7 @@ class _BCInputBarState extends State<BCInputBar> {
           width: 48,
           height: 48,
           child: IconButton(
-            key: ChatKeys.chatSendButton,
+            key: widget.sendKey ?? ChatKeys.chatSendButton,
             icon: Icon(icon),
             color: action == _PrimaryAction.stopRecording
                 ? BCPalette.of(context).red
@@ -943,7 +975,7 @@ class _BCInputBarState extends State<BCInputBar> {
                       // ordinary order after it.
                       final fieldCore = FocusTraversalOrder(
                         order: const NumericFocusOrder(0),
-                        child: withSemanticsId(ChatIds.chatComposerField, Focus(
+                        child: withSemanticsId(widget.fieldSemanticsId ?? ChatIds.chatComposerField, Focus(
                           // REQ-PLAT-056: this `Focus` exists purely to intercept
                           // Enter/Shift+Enter/Ctrl+V key events ahead of the TextField
                           // below, which already owns [widget.focusNode] and reports its
@@ -1040,11 +1072,12 @@ class _BCInputBarState extends State<BCInputBar> {
                           // routes rather than one.
                           child: MergeSemantics(
                             child: Semantics(
-                              label: widget.captionableAttachment
-                                  ? (l10n?.chatInputAddCaptionHint ??
-                                        'Add a caption...')
-                                  : (l10n?.chatInputMessageHint ??
-                                        'Message...'),
+                              label: widget.hintText ??
+                                  (widget.captionableAttachment
+                                      ? (l10n?.chatInputAddCaptionHint ??
+                                            'Add a caption...')
+                                      : (l10n?.chatInputMessageHint ??
+                                            'Message...')),
                               // REQ-PLAT-058 (device pass): the Tooltip on the FIELD is what
                               // put the name somewhere other than the field -- a tooltip
                               // carries its own semantics node, and the uiautomator dump
@@ -1056,6 +1089,7 @@ class _BCInputBarState extends State<BCInputBar> {
                               // in the dump came from -- label and hint said the same word
                               // and the platform announced it twice.
                               child: TextField(
+                                key: widget.textFieldKey,
                                 controller: widget.controller,
                                 focusNode: widget.focusNode,
                                 textInputAction: TextInputAction.send,
@@ -1078,11 +1112,12 @@ class _BCInputBarState extends State<BCInputBar> {
                                   // caption on Send rather than a separate message — the hint
                                   // says so, since nothing else in the UI otherwise reveals
                                   // that.
-                                  hintText: widget.captionableAttachment
-                                      ? (l10n?.chatInputAddCaptionHint ??
-                                            'Add a caption...')
-                                      : (l10n?.chatInputMessageHint ??
-                                            'Message...'),
+                                  hintText: widget.hintText ??
+                                      (widget.captionableAttachment
+                                          ? (l10n?.chatInputAddCaptionHint ??
+                                                'Add a caption...')
+                                          : (l10n?.chatInputMessageHint ??
+                                                'Message...')),
                                   // REQ-THEME-018: capped to 1 line — verified via widget test
                                   // that with several fixed-width icon buttons crowding this
                                   // Row on a narrow phone screen, the TextField's own available
@@ -1146,7 +1181,9 @@ class _BCInputBarState extends State<BCInputBar> {
                       );
                       return Row(
                         children: [
-                          if (isNarrow)
+                          if (widget.textOnly)
+                            const SizedBox(width: 8)
+                          else if (isNarrow)
                             Expanded(
                               flex: 1,
                               child: SingleChildScrollView(
@@ -1166,7 +1203,10 @@ class _BCInputBarState extends State<BCInputBar> {
                                 _formatMenuButton(l10n),
                               ],
                             ),
-                          Expanded(flex: isNarrow ? 3 : 1, child: fieldCore),
+                          Expanded(
+                            flex: isNarrow && !widget.textOnly ? 3 : 1,
+                            child: fieldCore,
+                          ),
                           const SizedBox(width: 4),
                           _buildPrimaryActionButton(context, l10n),
                         ],

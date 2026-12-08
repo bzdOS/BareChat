@@ -247,6 +247,7 @@ void main() {
     );
     await t.pumpAndSettle();
     await t.enterText(find.byKey(AgentChatKeys.agentInput), 'tell them');
+    await t.pump(); // Send follows the field: it is enabled by the frame after typing
     await t.tap(find.byKey(AgentChatKeys.agentSend));
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(AgentChatKeys.agentConfirmCard), findsOneWidget);
@@ -281,6 +282,7 @@ void main() {
     );
     await t.pumpAndSettle();
     await t.enterText(find.byKey(AgentChatKeys.agentInput), 'tell them');
+    await t.pump(); // Send follows the field: it is enabled by the frame after typing
     await t.tap(find.byKey(AgentChatKeys.agentSend));
     await t.pump(const Duration(milliseconds: 100));
     await t.tap(find.byKey(AgentChatKeys.agentConfirmDecline));
